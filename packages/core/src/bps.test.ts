@@ -1,7 +1,27 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { ceilDiv, diffCentiBps, divide, floorAfterSlippage, floorDiv, mulDiv } from "./bps";
-import { MAX_SLIPPAGE_BPS, type Raw, raw, U64_MAX } from "./model/amount";
+import {
+  ceilDiv,
+  convert,
+  crossPrice,
+  diffCentiBps,
+  divide,
+  floorAfterSlippage,
+  floorDiv,
+  mulDiv,
+  rawToUsd,
+  usdToRaw,
+} from "./bps";
+import {
+  MAX_SLIPPAGE_BPS,
+  mint,
+  type Price,
+  type PriceE18,
+  type Raw,
+  raw,
+  U64_MAX,
+  type UsdE18,
+} from "./model/amount";
 
 const big = fc.bigInt({ min: -(10n ** 40n), max: 10n ** 40n });
 const nonZero = big.filter((d) => d !== 0n);
@@ -135,5 +155,101 @@ describe("diffCentiBps", () => {
         expect(d > 0n).toBe(actual < reference);
       }),
     );
+  });
+});
+
+const SOL = mint("So11111111111111111111111111111111111111112");
+const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+const E18 = 10n ** 18n;
+const price = (value: bigint, base = SOL, quote: Price["quote"] = USDC): Price => ({
+  value: value as PriceE18,
+  base,
+  quote,
+});
+
+describe("convert", () => {
+  it("converts at a price per whole token across decimals", () => {
+    const solUsdc = price(150_250_000_000_000_000_000n); // 150.25 USDC per SOL
+    expect(convert({ mint: SOL, raw: raw("1000000000") }, 9, solUsdc, 6, "floor")).toEqual({
+      mint: USDC,
+      raw: 150_250_000n,
+    });
+    // 1 lamport is worth 0.00015025 USDC raw units: floor 0, ceil 1
+    expect(convert({ mint: SOL, raw: raw("1") }, 9, solUsdc, 6, "floor")?.raw).toBe(0n);
+    expect(convert({ mint: SOL, raw: raw("1") }, 9, solUsdc, 6, "ceil")?.raw).toBe(1n);
+  });
+
+  it("refuses a price for another mint or in USD", () => {
+    const amount = { mint: USDC, raw: raw("1") };
+    expect(() => convert(amount, 6, price(E18), 9, "floor")).toThrow(/unit mismatch/);
+    const usd = price(E18, USDC, "usd");
+    expect(() => convert(amount, 6, usd, 6, "floor")).toThrow(/unit mismatch/);
+    expect(() => convert(amount, 19, price(E18, USDC, SOL), 9, "floor")).toThrow(RangeError);
+  });
+
+  it("is null above u64", () => {
+    const huge = price(10n ** 40n);
+    expect(convert({ mint: SOL, raw: raw(U64_MAX) }, 0, huge, 0, "floor")).toBeNull();
+  });
+
+  it("is within one raw unit of the exact value for decimals 0..18", () => {
+    const dec = fc.integer({ min: 0, max: 18 });
+    const priceValue = fc.bigInt({ min: 1_000_000n, max: 10n ** 30n });
+    fc.assert(
+      fc.property(rawAmount, dec, dec, priceValue, (amount, from, to, p) => {
+        const floor = convert({ mint: SOL, raw: amount }, from, price(p), to, "floor");
+        const ceil = convert({ mint: SOL, raw: amount }, from, price(p), to, "ceil");
+        const num = amount * 10n ** BigInt(to) * p;
+        const den = 10n ** BigInt(from) * E18;
+        if (floor !== null) {
+          expect(floor.raw * den <= num && num < (floor.raw + 1n) * den).toBe(true);
+        }
+        if (floor !== null && ceil !== null) {
+          expect(ceil.raw - floor.raw).toBe(num % den === 0n ? 0n : 1n);
+        }
+      }),
+    );
+  });
+});
+
+describe("rawToUsd and usdToRaw", () => {
+  const solUsd = price(150n * E18, SOL, "usd");
+
+  it("values signed amounts in USD × 1e18", () => {
+    expect(rawToUsd({ mint: SOL, raw: 2_000_000_000n }, 9, solUsd, "floor")).toBe(300n * E18);
+    expect(rawToUsd({ mint: SOL, raw: -1n }, 9, solUsd, "floor")).toBe(-150_000_000_000n);
+    expect(rawToUsd({ mint: SOL, raw: -1n }, 9, price(1n, SOL, "usd"), "ceil")).toBe(0n);
+    expect(rawToUsd({ mint: SOL, raw: -1n }, 9, price(1n, SOL, "usd"), "floor")).toBe(-1n);
+  });
+
+  it("converts USD back to a raw amount of the priced mint", () => {
+    expect(usdToRaw((300n * E18) as UsdE18, 9, solUsd, "floor")).toEqual({
+      mint: SOL,
+      raw: 2_000_000_000n,
+    });
+    expect(usdToRaw(-1n as UsdE18, 9, solUsd, "floor")).toBeNull();
+  });
+
+  it("refuses non-USD prices and other mints", () => {
+    expect(() => rawToUsd({ mint: SOL, raw: 1n }, 9, price(E18), "floor")).toThrow(/unit/);
+    expect(() => rawToUsd({ mint: USDC, raw: 1n }, 6, solUsd, "floor")).toThrow(/unit/);
+    expect(() => usdToRaw(1n as UsdE18, 9, price(E18), "floor")).toThrow(/unit/);
+  });
+});
+
+describe("crossPrice", () => {
+  it("divides two USD legs into a token price", () => {
+    const solUsd = price(150n * E18, SOL, "usd");
+    const usdcUsd = price(999_800_000_000_000_000n, USDC, "usd"); // 0.9998
+    const cross = crossPrice(solUsd, usdcUsd, "floor");
+    expect(cross?.base).toBe(SOL);
+    expect(cross?.quote).toBe(USDC);
+    expect(cross?.value).toBe((150n * E18 * E18) / 999_800_000_000_000_000n);
+  });
+
+  it("is null below 1e-12 and refuses non-USD legs", () => {
+    const tiny = price(1_000_000n, USDC, "usd");
+    expect(crossPrice(tiny, price(2n * E18, SOL, "usd"), "floor")).toBeNull();
+    expect(() => crossPrice(price(E18), price(E18), "floor")).toThrow(/unit/);
   });
 });

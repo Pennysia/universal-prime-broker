@@ -2,7 +2,20 @@
  * Exact integer math for amounts, prices and basis points. Every division names its rounding;
  * a zero divisor throws instead of producing a number.
  */
-import { type CentiBps, MAX_SLIPPAGE_BPS, type Raw } from "./model/amount";
+import { MIN_PRICE_E18 } from "./decimal";
+import {
+  type CentiBps,
+  decimals as checkDecimals,
+  E18,
+  MAX_SLIPPAGE_BPS,
+  type Mint,
+  type Price,
+  type PriceE18,
+  type Raw,
+  type TokenAmount,
+  U64_MAX,
+  type UsdE18,
+} from "./model/amount";
 
 /** 100 % in basis points. */
 export const BPS_ONE = 10_000n;
@@ -59,4 +72,79 @@ export function floorAfterSlippage(out: Raw, bps: number): Raw {
 export function diffCentiBps(actual: bigint, reference: bigint): CentiBps | null {
   if (reference <= 0n) return null;
   return ceilDiv((reference - actual) * CENTI_BPS_ONE, reference) as CentiBps;
+}
+
+/** An amount of a mint that may be negative: a difference of two raw amounts. */
+export interface SignedAmount {
+  mint: Mint;
+  raw: bigint;
+}
+
+function pow10(decimals: number): bigint {
+  return 10n ** BigInt(checkDecimals(decimals));
+}
+
+function toRaw(mint: Mint, value: bigint): TokenAmount | null {
+  return value < 0n || value > U64_MAX ? null : { mint, raw: value as Raw };
+}
+
+function unitError(what: string): RangeError {
+  return new RangeError(`unit mismatch: ${what}`);
+}
+
+/**
+ * Converts `amount` (of `price.base`) into `price.quote` at `price`, with one rounding. Throws
+ * when the price is not for this mint or is in USD (use rawToUsd); null when the result does
+ * not fit in u64.
+ */
+export function convert(
+  amount: TokenAmount,
+  fromDecimals: number,
+  price: Price,
+  toDecimals: number,
+  rounding: Rounding,
+): TokenAmount | null {
+  if (price.base !== amount.mint) throw unitError(`price of ${price.base} for ${amount.mint}`);
+  if (price.quote === "usd") throw unitError("convert needs a token quote; use rawToUsd");
+  const out = mulDiv(
+    amount.raw * pow10(toDecimals),
+    price.value,
+    pow10(fromDecimals) * E18,
+    rounding,
+  );
+  return toRaw(price.quote, out);
+}
+
+/** The USD value of a (possibly negative) amount at a USD price of that mint. */
+export function rawToUsd(
+  amount: SignedAmount,
+  decimals: number,
+  price: Price,
+  rounding: Rounding,
+): UsdE18 {
+  if (price.base !== amount.mint) throw unitError(`price of ${price.base} for ${amount.mint}`);
+  if (price.quote !== "usd") throw unitError("rawToUsd needs a USD price");
+  return mulDiv(amount.raw, price.value, pow10(decimals), rounding) as UsdE18;
+}
+
+/** The raw amount of `price.base` worth `usd`; null when negative or above u64. */
+export function usdToRaw(
+  usd: UsdE18,
+  decimals: number,
+  price: Price,
+  rounding: Rounding,
+): TokenAmount | null {
+  if (price.quote !== "usd") throw unitError("usdToRaw needs a USD price");
+  return toRaw(price.base, mulDiv(usd, pow10(decimals), price.value, rounding));
+}
+
+/**
+ * `base` in units of `quote` from two USD prices (base/usd ÷ quote/usd). Null when the result
+ * is below the smallest price we accept (1e-12).
+ */
+export function crossPrice(base: Price, quote: Price, rounding: Rounding): Price | null {
+  if (base.quote !== "usd" || quote.quote !== "usd") throw unitError("crossPrice needs USD legs");
+  const value = mulDiv(base.value, E18, quote.value, rounding);
+  if (value < MIN_PRICE_E18) return null;
+  return { value: value as PriceE18, base: base.base, quote: quote.base };
 }
