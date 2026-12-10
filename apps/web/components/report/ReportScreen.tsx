@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
-import { reportAttribution, rowSources } from "../../lib/report/attribution";
+import { reportAttribution } from "../../lib/report/attribution";
 import { reportPrecision } from "../../lib/report/plan";
 import { useNow } from "../../lib/report/useNow";
 import { useReport } from "../../lib/report/useReport";
@@ -51,7 +51,7 @@ export function ReportScreen({ reportId }: { reportId: string }) {
     );
   }
 
-  const links = reportAttribution(view.plan, rowSources(view.rows));
+  const links = reportAttribution(meta.data?.attribution ?? null, view.rows);
   const row = open === null ? null : (view.rows.find((r) => r.signature === open) ?? null);
   return (
     <main>
