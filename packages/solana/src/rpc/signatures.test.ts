@@ -26,6 +26,9 @@ const HISTORY = Array.from({ length: 25 }, (_, i) => 24 - i).map((n) => ({
   confirmationStatus: "finalized",
 }));
 
+const pages = (c: ReturnType<typeof testCaller>) => (o: { limit: number; before?: string }) =>
+  getSignaturesForAddress(c, WALLET, o);
+
 function history() {
   return fakeRpc({
     getSignaturesForAddress: ([, config]) => {
@@ -58,7 +61,7 @@ describe("getSignaturesForAddress", () => {
 describe("scanSignatures", () => {
   it("pages with the before cursor, drops failed rows and stops at the cap", async () => {
     const rpc = history();
-    const scan = await scanSignatures(testCaller(rpc.fetch), WALLET, { cap: 10 });
+    const scan = await scanSignatures(pages(testCaller(rpc.fetch)), { cap: 10 });
     expect(scan.signatures.map((s) => s.signature)).toEqual([
       "sig24",
       "sig23",
@@ -80,7 +83,7 @@ describe("scanSignatures", () => {
 
   it("stops at the start of the window and marks the scan complete", async () => {
     const rpc = history();
-    const scan = await scanSignatures(testCaller(rpc.fetch), WALLET, {
+    const scan = await scanSignatures(pages(testCaller(rpc.fetch)), {
       cap: 200,
       from: unixMs((T0 + 18 * 60) * 1000),
       to: unixMs((T0 + 22 * 60) * 1000),
@@ -91,11 +94,11 @@ describe("scanSignatures", () => {
   });
 
   it("ends when the history ends and bounds pages", async () => {
-    const all = await scanSignatures(testCaller(history().fetch), WALLET, { cap: 200 });
+    const all = await scanSignatures(pages(testCaller(history().fetch)), { cap: 200 });
     expect(all).toMatchObject({ scanned: 25, failed: 5, complete: true });
     expect(all.signatures).toHaveLength(20);
     const rpc = history();
-    const bounded = await scanSignatures(testCaller(rpc.fetch), WALLET, { cap: 3, maxPages: 1 });
+    const bounded = await scanSignatures(pages(testCaller(rpc.fetch)), { cap: 3, maxPages: 1 });
     expect(bounded.signatures).toHaveLength(3);
     expect(rpc.calls).toHaveLength(1);
   });

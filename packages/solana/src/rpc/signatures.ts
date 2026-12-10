@@ -56,22 +56,23 @@ export interface SignatureScan {
   complete: boolean;
 }
 
+/** One page of signatures, newest first (Rpc.getSignaturesForAddress bound to an address). */
+export type SignaturePage = (options: {
+  limit: number;
+  before?: string;
+}) => Promise<SignatureInfo[]>;
+
 /** Pages back with the `before` cursor until the cap, the window start or the history ends. */
 export async function scanSignatures(
-  caller: RpcCaller,
-  account: Address,
+  page: SignaturePage,
   options: ScanOptions,
 ): Promise<SignatureScan> {
   const maxPages = options.maxPages ?? 5;
   const out: SignatureScan = { signatures: [], scanned: 0, failed: 0, complete: false };
   let before: string | undefined;
-  for (let page = 0; page < maxPages; page++) {
+  for (let n = 0; n < maxPages; n++) {
     const want = Math.min(MAX_PAGE, Math.max(1, options.cap - out.signatures.length));
-    const rows = await getSignaturesForAddress(
-      caller,
-      account,
-      before === undefined ? { limit: want } : { limit: want, before },
-    );
+    const rows = await page(before === undefined ? { limit: want } : { limit: want, before });
     for (const row of rows) {
       if (row.blockTime !== null && options.from !== undefined && row.blockTime < options.from) {
         out.complete = true;
