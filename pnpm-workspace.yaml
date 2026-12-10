@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Exact versions only: `pnpm add` must never write a ^ or ~ range.
+savePrefix: ""
+
+# Refuse to install on a Node outside `engines`.
+engineStrict: true
+
+# Install scripts are opt-in and none run. esbuild (under tsx and vitest)
+# ships its platform binary as an optional package, so its postinstall is
+# not needed.
+allowBuilds:
+  esbuild: false

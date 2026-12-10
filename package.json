@@ -1,0 +1,18 @@
+{
+  "name": "@upb/root",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Universal Prime Broker: best-price Solana spot trading and an honest receipt for every fill.",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @upb/server-app --filter @upb/web dev",
+    "dev:server": "pnpm --filter @upb/server-app dev",
+    "dev:web": "pnpm --filter @upb/web dev",
+    "build": "pnpm typecheck && pnpm --filter @upb/web build",
+    "smoke": "pnpm --filter @upb/server-app exec tsx ../../scripts/smoke.ts"
+  }
+}
