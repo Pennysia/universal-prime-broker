@@ -10,6 +10,7 @@ import { notImplemented } from "../../module";
 import { buildOrder } from "./build/order";
 import { createContextBook } from "./context";
 import { buildRoute, submitRoute } from "./routes";
+import { createSettler } from "./settler";
 import { submitOrder } from "./submit/submit";
 import { viewOf } from "./view";
 
@@ -64,6 +65,15 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
           { signal, now },
         ),
       );
+      const settler = createSettler({
+        store: ctx.stores.orders,
+        rpc: ctx.rpc,
+        sender,
+        programAt: (id) => contexts.programAt(id),
+        clock: ctx.clock,
+        timers: ctx.timers,
+        log: ctx.log,
+      });
       const submit = submitRoute(async (id, signed, now) => {
         const order = await submitOrder(
           {
@@ -73,7 +83,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
             sender,
             clock: ctx.clock,
             log: ctx.log,
-            onSent: () => undefined,
+            onSent: () => settler.wake(),
           },
           id,
           signed,
@@ -82,6 +92,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
       });
       return {
         routes: [build, submit],
+        stop: () => settler.stop(),
         api: {
           get: () => notImplemented("orders.get"),
           findBySignature: () => notImplemented("orders.findBySignature"),
