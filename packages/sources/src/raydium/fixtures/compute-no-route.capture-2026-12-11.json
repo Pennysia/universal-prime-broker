@@ -1,0 +1,4 @@
+{
+  "_provenance": "GET /compute/swap-base-in from SOL to a mint with no Raydium pool (a wallet address), 2026-12-11: HTTP 200.",
+  "json": { "id": "3ed29c8c-dc71-418e-b8d9-12bc6b7fb7e4", "success": false, "version": "V1", "msg": "ROUTE_NOT_FOUND" }
+}
