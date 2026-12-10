@@ -1,0 +1,23 @@
+.terms {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.terms dt {
+  color: var(--text-muted);
+}
+
+.terms dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  margin: 0;
+  color: var(--negative);
+  font-size: var(--text-sm);
+}

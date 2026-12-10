@@ -1,8 +1,11 @@
-import { canRebuild, checkLabel, failureLine, STEPS, stepStatus } from "../../lib/trade/order-copy";
+import Link from "next/link";
+import { canRebuild, failureLine, STEPS, stepStatus } from "../../lib/trade/order-copy";
+import { orderPath } from "../../lib/trade/order-page";
 import type { OrderEvent } from "../../lib/trade/run-order";
 import { txUrl } from "../../lib/ui/links";
 import { Card } from "../ui/Card";
 import { ExternalLink } from "../ui/ExternalLink";
+import { ChecksList } from "./ChecksList";
 import { Countdown } from "./Countdown";
 import styles from "./OrderProgress.module.css";
 
@@ -40,19 +43,7 @@ export function OrderProgress({ event, now, onRebuild, onDismiss }: OrderProgres
           </li>
         ))}
       </ol>
-      {ticket !== null && ticket.checks.length > 0 ? (
-        <ul className={styles["checks"]} aria-label="Checks">
-          {ticket.checks.map((check) => (
-            <li key={check.id} className={styles["check"]}>
-              <span className={styles["ok"]} aria-hidden="true">
-                ✓
-              </span>
-              <span>{checkLabel(check.id)}</span>
-              <span className={styles["detail"]}>{check.detail}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {ticket !== null ? <ChecksList checks={ticket.checks} /> : null}
       {link !== null && signature !== null ? (
         <div className={styles["row"]}>
           <span>Transaction</span>
@@ -76,6 +67,9 @@ export function OrderProgress({ event, now, onRebuild, onDismiss }: OrderProgres
       ) : null}
       {event.phase === "done" ? (
         <div className={styles["actions"]}>
+          <Link className={styles["secondary"]} href={orderPath(event.order.orderId)}>
+            Share receipt
+          </Link>
           <button type="button" className={styles["secondary"]} onClick={onDismiss}>
             New swap
           </button>
