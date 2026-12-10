@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { base58Encode } from "../model/base58";
 import { decode, encode, parseWire } from "./codec";
+import { FILL_ROW_EXAMPLE } from "./examples/report";
 import {
   BuildRequestSchema,
   BuildTicketSchema,
@@ -17,6 +18,7 @@ import {
 // Constructed payloads (hand-made, not captured).
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 const TAKER = "11111111111111111111111111111111";
 const OFF_CURVE = "DjCPq5X1JVdPDCCxpu7fHdTDcDNrKjAouMPs78xKtPxG";
 const SIG = base58Encode(new Uint8Array(64).fill(3));
@@ -81,6 +83,8 @@ function view(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const receipt = { orderId: "o_CONSTRUCTED_0000001", row: FILL_ROW_EXAMPLE };
+
 describe("base64 transactions", () => {
   it("decodes canonical base64 only", () => {
     expect(decodeBase64("AQID")).toEqual(Uint8Array.of(1, 2, 3));
@@ -132,6 +136,17 @@ describe("order schemas", () => {
     ["an unknown check", { checks: [{ id: "vibes", ok: true, detail: "x" }] }],
     ["minimum above expected", { terms: { ...terms, minOut: { mint: USDC, raw: "150000001" } } }],
     ["minimum in another mint", { terms: { ...terms, minOut: { mint: SOL, raw: "1" } } }],
+    ["minimum in a third mint", { terms: { ...terms, minOut: { mint: USDT, raw: "1" } } }],
+    [
+      "a buy mint equal to the sell mint",
+      {
+        terms: {
+          ...terms,
+          minOut: { mint: SOL, raw: "990000000" },
+          expectedOut: { mint: SOL, raw: "1000000000" },
+        },
+      },
+    ],
     ["a numeric block height", { lastValidBlockHeight: 360000150 }],
   ])("refuses a ticket with %s", (_name, overrides) => {
     expect(parseWire(BuildTicketSchema, ticket(overrides)).ok).toBe(false);
@@ -150,6 +165,13 @@ describe("order schemas", () => {
     ["an unknown reason", { state: "failed", failure: "bad_luck" }, false],
     ["landed without a signature", { state: "landed", signature: null }, false],
     ["built with no signature yet", { state: "built", signature: null, submittedAt: null }, true],
+    ["landed with its receipt", { state: "landed", receipt }, true],
+    ["a receipt before landing", { receipt }, false],
+    [
+      "a receipt of another order",
+      { state: "landed", receipt: { ...receipt, orderId: "o_CONSTRUCTED_0000002" } },
+      false,
+    ],
   ])("order view %s", (_name, overrides, valid) => {
     expect(parseWire(OrderViewSchema, view(overrides)).ok).toBe(valid);
   });

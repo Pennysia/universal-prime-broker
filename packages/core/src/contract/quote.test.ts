@@ -182,4 +182,10 @@ describe("quote book", () => {
     expect(parseWire(QuoteBookSchema, book({ outcomes })).ok).toBe(false);
     expect(parseWire(QuoteBookSchema, book({ offers: [offer(), offer()] })).ok).toBe(false);
   });
+
+  it("refuses a book that expires before it was created", () => {
+    const createdAt = 1_765_400_000_000;
+    expect(parseWire(QuoteBookSchema, book({ expiresAt: createdAt })).ok).toBe(true);
+    expect(parseWire(QuoteBookSchema, book({ expiresAt: createdAt - 1 })).ok).toBe(false);
+  });
 });

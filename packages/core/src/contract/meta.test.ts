@@ -61,6 +61,16 @@ describe("MetaViewSchema", () => {
     ["error plan", { plan: { ...unresolved, state: "error" } }, true],
     ["resolved without an id", { plan: { ...resolved, plan: null } }, false],
     ["unresolved with an id", { plan: { ...unresolved, plan: "demo" } }, false],
+    [
+      "resolved with neither id nor precision",
+      { plan: { ...resolved, plan: null, precision: null } },
+      false,
+    ],
+    [
+      "unresolved with an id and a precision",
+      { plan: { ...unresolved, plan: "demo", precision: "minute" } },
+      false,
+    ],
     ["unknown plan", { plan: { ...resolved, plan: "enterprise" } }, false],
     ["unknown provider", { providers: [{ id: "acme", enabled: true, needsKey: false }] }, false],
     [

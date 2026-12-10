@@ -153,7 +153,14 @@ describe("other primitives", () => {
 
   it("https URLs only, without credentials", () => {
     expect(ok(HttpsUrlSchema, "https://www.coingecko.com/en/api")).toBe(true);
-    for (const bad of ["http://x.com", "javascript:alert(1)", "https://u:p@x.com", "x"]) {
+    for (const bad of [
+      "http://x.com",
+      "javascript:alert(1)",
+      "https://u:p@x.com",
+      "https://u@x.com",
+      "https://:p@x.com",
+      "x",
+    ]) {
       expect(ok(HttpsUrlSchema, bad)).toBe(false);
     }
   });

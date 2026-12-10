@@ -190,6 +190,12 @@ describe("report schemas", () => {
     expect(parseWire(FillRowSchema, row({ landedNet: 149499250 })).ok).toBe(false);
   });
 
+  it("refuses evidence without a pool", () => {
+    const noPool = row();
+    (noPool.reference as { evidence: { pools: string[] } }).evidence.pools = [];
+    expect(parseWire(FillRowSchema, noPool).ok).toBe(false);
+  });
+
   it("create request takes any address and nothing else", () => {
     expect(parseWire(CreateReportRequestSchema, { wallet: WALLET }).ok).toBe(true);
     expect(parseWire(CreateReportRequestSchema, { wallet: "nope" }).ok).toBe(false);
