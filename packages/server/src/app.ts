@@ -20,13 +20,7 @@ import type { AnyRoute } from "./http/types";
 import { createCacheFactory } from "./infra/cache";
 import { healthRoutes } from "./infra/health";
 import { crashFields } from "./infra/log";
-import {
-  isNotImplemented,
-  unwiredCoinGecko,
-  unwiredOrderStore,
-  unwiredProviders,
-  unwiredRpc,
-} from "./infra/unwired";
+import { isNotImplemented, unwiredCoinGecko, unwiredProviders, unwiredRpc } from "./infra/unwired";
 import type {
   AppModule,
   ModuleContext,
@@ -36,6 +30,7 @@ import type {
   ServiceLookup,
 } from "./module";
 import { MODULES } from "./modules";
+import { createMemoryOrderStore } from "./services/orders/store";
 import { createMemoryReportStore } from "./services/report/store";
 
 export interface AppDeps {
@@ -134,10 +129,9 @@ export async function createApp(
         createProviderRegistry({ jupiter: config.providers.jupiterKey }, { clock, timers, rpc }),
       unwiredProviders,
     );
-  // In memory: reports expire after 24 h. The order store lands with the orders lane; until
-  // then it fails closed.
+  // In memory: orders and reports expire after 24 h (a restart forgets them; the chain does not).
   const stores = {
-    orders: overrides.orderStore ?? standIn(log, "order store", unwiredOrderStore),
+    orders: overrides.orderStore ?? createMemoryOrderStore({ clock }),
     reports: overrides.reportStore ?? createMemoryReportStore({ clock }),
   };
   const caches = createCacheFactory({ clock, log, timers });
