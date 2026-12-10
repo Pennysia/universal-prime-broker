@@ -45,6 +45,16 @@ describe("known values", () => {
     );
   });
 
+  it("Amount shows every digit when exact", () => {
+    expect(structure(<Amount raw={149_130_600n} decimals={6} why="" />)).toContain(">149.13<");
+    expect(structure(<Amount raw={149_130_600n} decimals={6} why="" exact />)).toContain(
+      ">149.1306<",
+    );
+    expect(structure(<Amount raw={U64_MAX} decimals={18} why="" exact />)).toContain(
+      ">18.446744073709551615<",
+    );
+  });
+
   it("Usd shows the sign, or the magnitude when asked", () => {
     expect(structure(<Usd value={usd(-3_100_000_000_000_000_000n)} why="" />)).toContain(
       ">−$3.10<",
