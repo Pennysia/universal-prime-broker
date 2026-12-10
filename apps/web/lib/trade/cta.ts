@@ -13,7 +13,11 @@ import { errorCopy } from "../ui/errors";
 /** Re-quote instead of building when the offer has less than this left. */
 export const MIN_OFFER_LEFT_MS = 3_000;
 
-export type CtaAction = "connect" | "swap" | "requote" | "none";
+/**
+ * "requote_swap": the button says Swap, but the offer has under 3 s left, so the click re-quotes
+ * and the order starts on the new book if the button still allows it then.
+ */
+export type CtaAction = "connect" | "swap" | "requote" | "requote_swap" | "none";
 
 export interface CtaState {
   label: string;
@@ -95,16 +99,15 @@ export function ctaState(input: CtaInput): CtaState {
     }
     return off("No offers");
   }
-  if (offer.expiresAt - input.now < MIN_OFFER_LEFT_MS) {
-    return { label: "Refresh quote", enabled: true, reason: "Offer expired", action: "requote" };
-  }
   if (input.funds !== null && !input.funds.ok) {
     return off(input.funds.reason === "insufficient_sol" ? "Not enough SOL" : "Not enough funds");
   }
   if (needsRiskTick(offer.vsMarket) && !riskAccepted(input.tick, offer)) {
     return off("Swap", "Accept the price risk first");
   }
-  return { label: "Swap", enabled: true, reason: null, action: "swap" };
+  // Never build from an offer about to expire: re-quote first, then build from the new one.
+  const action = offer.expiresAt - input.now < MIN_OFFER_LEFT_MS ? "requote_swap" : "swap";
+  return { label: "Swap", enabled: true, reason: null, action };
 }
 
 /** The click's check: the button must still say what the click does. */
