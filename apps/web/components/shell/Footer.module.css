@@ -12,6 +12,6 @@
   font-size: var(--text-xs);
 }
 
-.link {
+.inner a {
   color: var(--text-muted);
 }

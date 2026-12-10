@@ -1,4 +1,5 @@
 import type { AttributionLine } from "@upb/core/contract/meta";
+import { ExternalLink } from "../ui/ExternalLink";
 import styles from "./Footer.module.css";
 
 /**
@@ -21,15 +22,9 @@ export function Footer({ lines }: { lines: readonly AttributionLine[] | null }) 
     <footer className={styles["footer"]}>
       <div className={styles["inner"]}>
         {footerLines(lines).map((line) => (
-          <a
-            key={`${line.text} ${line.href}`}
-            href={line.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles["link"]}
-          >
+          <ExternalLink key={`${line.text} ${line.href}`} href={line.href}>
             {line.text}
-          </a>
+          </ExternalLink>
         ))}
       </div>
     </footer>
