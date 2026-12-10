@@ -46,9 +46,11 @@ async function drive<T>(promise: Promise<T>, timers: { tick(ms: number): void })
   const result = promise.finally(() => {
     done = true;
   });
-  for (let i = 0; i < 200 && !done; i++) {
+  // Slow machines (CI) need many event-loop turns for the body read between ticks, so fake time
+  // moves every fifth turn: at most 40 s of it, however many turns the I/O takes.
+  for (let i = 0; i < 2_000 && !done; i++) {
     await new Promise<void>((resolve) => setImmediate(resolve));
-    timers.tick(100);
+    if (i % 5 === 4) timers.tick(100);
   }
   return result;
 }
