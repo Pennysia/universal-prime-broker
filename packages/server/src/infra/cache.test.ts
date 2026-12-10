@@ -111,6 +111,24 @@ describe("SWR cache", () => {
     expect(cache.peek("k")).toBe("fresh");
   });
 
+  it("an old flight that settles first does not drop the newer flight", async () => {
+    const { cache, factory } = setup();
+    const a = deferred<string>();
+    const b = deferred<string>();
+    const first = cache.get("k", a.load);
+    cache.delete("k");
+    const second = cache.get("k", b.load);
+    a.resolve("old");
+    expect(await first).toBe("old");
+    // B is still the key's flight: a third caller shares it, no third load starts.
+    const third = cache.get("k", value("unused"));
+    b.resolve("new");
+    expect(await second).toBe("new");
+    expect(await third).toBe("new");
+    expect(cache.peek("k")).toBe("new");
+    expect(factory.stats()[0]).toMatchObject({ loads: 2 });
+  });
+
   it("evicts at the hard max age, on read and by the sweep", async () => {
     const { clock, timers, factory, cache } = setup();
     factory.start();
