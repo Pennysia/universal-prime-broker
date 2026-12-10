@@ -195,6 +195,13 @@ describe("account events", () => {
     expect(await pending).toBe("not_connected");
   });
 
+  it("never asks the new account to sign for the address the signer was made for", async () => {
+    const s = await connected();
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    expect(await codeOf(s.signer.signTransaction(unsigned(), s.at(30_000)))).toBe("not_connected");
+    expect(s.fake.signed).toHaveLength(0);
+  });
+
   it("no signing account left means disconnected; a change without accounts is ignored", async () => {
     const s = await connected();
     s.fake.emit({ chains: ["solana:mainnet"] });

@@ -141,11 +141,18 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     for (const listener of listeners) listener();
   };
 
-  async function sign(transaction: Uint8Array, expiresAt: UnixMs): Promise<Uint8Array> {
+  /** Signs with `signer`'s account only: after an account change the wallet is never asked. */
+  async function sign(
+    signer: Wallet,
+    transaction: Uint8Array,
+    expiresAt: UnixMs,
+  ): Promise<Uint8Array> {
     const current = target;
     const from = account;
     const at = generation;
-    if (current === null || from === null) throw new WalletError("not_connected");
+    if (current === null || from === null || from.address !== signer) {
+      throw new WalletError("not_connected");
+    }
     const ms = expiresAt - deps.clock.now();
     if (ms <= 0) throw new WalletError("expired");
     let timer: ReturnType<typeof deps.timers.setTimeout> | null = null;
@@ -260,7 +267,10 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     signer() {
       const address = state.address;
       if (state.status !== "connected" || address === null) return null;
-      return { address, signTransaction: sign };
+      return {
+        address,
+        signTransaction: (transaction, expiresAt) => sign(address, transaction, expiresAt),
+      };
     },
   };
 }
