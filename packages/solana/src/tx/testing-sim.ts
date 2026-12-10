@@ -79,6 +79,8 @@ export interface Simulated {
   pre: World;
   post: World;
   fee: bigint;
+  /** Inner instructions the simulation reports (none for the honest swap). */
+  inner?: SimResult["inner"];
 }
 
 /** The honest outcome of a case: the swap takes `amount` and delivers DELIVERED. */
@@ -166,7 +168,7 @@ export function simResult(s: Simulated, edit: Partial<SimResult> = {}): SimResul
       fee: lamports(s.fee),
     },
     accounts: s.info.writable.map((a) => s.post.get(a) ?? null),
-    inner: [],
+    inner: s.inner ?? [],
     ...edit,
   };
 }

@@ -14,15 +14,26 @@
  *   the fee + the tip + the rent of the output account we open.
  *
  * Limitation: when buying SOL the guarded wSOL account is closed by our own tidy, so its
- * post-swap amount is not in the final state; delivery is then the wallet's SOL change (fee,
- * tip and rent added back) and must still reach the floor, which the on-chain guard enforced.
+ * post-swap amount is not in the final state; delivery is then the wallet's SOL change with
+ * only what we composed added back (the fee, our tip, the rent of our own instructions) and
+ * must still reach the floor. A tip or rent the wallet pays inside the swap is the swap's
+ * cost, never added back: the on-chain guard watches only the wSOL account, so this is the
+ * one check of the SOL the wallet keeps.
  */
 import type { Address } from "@solana/kit";
 import { type Lamports, type Raw, raw } from "@upb/core/model/amount";
 import { deliveredBySwap, walletFee } from "../balance/delivered";
 import { ownerDeltas } from "../balance/deltas";
 import { ixToParsed } from "../balance/known-ix";
-import { SYSTEM_PROGRAM, WSOL_MINT } from "../constants";
+import {
+  ATA_PROGRAM,
+  COMPUTE_BUDGET_PROGRAM,
+  LIGHTHOUSE_PROGRAM,
+  SYSTEM_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  TOKEN_PROGRAM,
+  WSOL_MINT,
+} from "../constants";
 import type { Ix } from "../types";
 import type { OrderAccounts } from "./compose";
 import { refuse } from "./refuse";
@@ -49,6 +60,16 @@ export interface Effects {
   solSpent: bigint;
   solBound: bigint;
 }
+
+/** Programs of the instructions we compose around the swap (never a swap program). */
+const COMPOSED_PROGRAMS = new Set<Address>([
+  COMPUTE_BUDGET_PROGRAM,
+  SYSTEM_PROGRAM,
+  TOKEN_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  ATA_PROGRAM,
+  LIGHTHOUSE_PROGRAM,
+]);
 
 const failed = (reason: string, detail: Record<string, string> = {}) =>
   refuse("simulation_failed", reason, detail);
@@ -126,7 +147,17 @@ export function checkEffects(n: NormalisedSim, ctx: EffectsContext): Effects {
   }
   checkWalletAccounts(n.changes, ctx);
 
-  const evidence = { balances, instructions: ctx.instructions.map((ix) => ixToParsed(ix)), inner };
+  // Evidence of SOL outside the swap: our instructions and their own inner ones, never the
+  // swap's inner instructions (a tip or an account opened there is the swap's cost).
+  const ours = inner.filter((g) => {
+    const top = ctx.instructions[g.index];
+    return top !== undefined && COMPOSED_PROGRAMS.has(top.programAddress);
+  });
+  const evidence = {
+    balances,
+    instructions: ctx.instructions.map((ix) => ixToParsed(ix)),
+    inner: ours,
+  };
   const result = deliveredBySwap(evidence, wallet, buy.mint);
   if (!result.ok) {
     if (result.reason === "fee_missing") throw refuse("simulation_unavailable", "fee_missing");

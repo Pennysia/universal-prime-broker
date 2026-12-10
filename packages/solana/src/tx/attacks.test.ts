@@ -9,9 +9,10 @@ import { type Address, address } from "@solana/kit";
 import { lamports, raw } from "@upb/core/model/amount";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
+import { ixToParsed } from "../balance/known-ix";
 import { addr } from "../balance/test-helpers";
-import { SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../constants";
-import type { Ix } from "../types";
+import { JITO_TIP_ACCOUNTS, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../constants";
+import type { Ix, ParsedIx } from "../types";
 import { systemTransfer, u64le } from "./builders";
 import { compileV0, type ResolvedTable, staticPolicyKeys } from "./compile";
 import { compose } from "./compose";
@@ -125,6 +126,22 @@ function withAccount(s: Simulated, a: Address): Simulated {
   const decoded = { ...s.info.decoded, keys: [...s.info.decoded.keys, key] };
   return { ...s, info: { ...s.info, decoded, writable: [...s.info.writable, a] } };
 }
+
+const TAKEN = 100_000_000n;
+
+/**
+ * Buying SOL, the swap moves TAKEN of the wallet's own lamports out inside itself, as an inner
+ * instruction that the delivery function would otherwise add back (a tip, or rent).
+ */
+function drainedInsideSwap(s: Simulated, to: Address, inner: ParsedIx): Simulated {
+  const at = s.c.instructions.indexOf(s.c.input.parts.swap);
+  addLamports(s.post, WALLET, -TAKEN);
+  addLamports(s.post, to, TAKEN);
+  return { ...s, inner: [{ index: at, instructions: [inner] }] };
+}
+
+const JITO_TIP = JITO_TIP_ACCOUNTS[0] ?? addr(98);
+const ROUTER_PDA = addr(97);
 
 const KEY = testKeypair();
 const SIGNER = address(KEY.wallet);
@@ -429,6 +446,37 @@ const ATTACKS: Attack[] = [
       }),
     code: "simulation_failed",
     reason: "sol_spend",
+  },
+  {
+    name: "buying SOL, an inner tip from the wallet inside the swap",
+    run: () =>
+      effects("token_sol", (base) => {
+        const s = withAccount(base, JITO_TIP);
+        const tip = ixToParsed(systemTransfer(WALLET, JITO_TIP, TAKEN), 2);
+        return drainedInsideSwap(s, JITO_TIP, tip);
+      }),
+    code: "simulation_failed",
+    reason: "below_floor",
+  },
+  {
+    name: "buying SOL, an inner account opened with the wallet's SOL inside the swap",
+    run: () =>
+      effects("token_sol", (base) => {
+        const s = withAccount(base, ROUTER_PDA);
+        const create: ParsedIx = {
+          programId: SYSTEM_PROGRAM,
+          accounts: [WALLET, ROUTER_PDA],
+          parsed: {
+            type: "createAccount",
+            info: { source: WALLET, newAccount: ROUTER_PDA, lamports: TAKEN },
+          },
+          data: null,
+          stackHeight: 2,
+        };
+        return drainedInsideSwap(s, ROUTER_PDA, create);
+      }),
+    code: "simulation_failed",
+    reason: "below_floor",
   },
 ];
 
