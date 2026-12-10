@@ -306,3 +306,41 @@ describe("QuoteApi.loadQuotedOffer", () => {
     expect(instance.api.loadQuotedOffer("q_unknown000000000000", offer.id, clock.now())).toBeNull();
   });
 });
+
+describe("QuoteApi.recordPrioritySample", () => {
+  /** The priority line of a fresh book (each request gets a new amount, so no cache hit). */
+  async function priorityAt(
+    s: ReturnType<typeof setup>,
+    amount: number,
+  ): Promise<bigint | undefined> {
+    const path = QUERY.replace("amount=1000000000", `amount=${amount}`);
+    const { book } = await bookOf(await s.app.fetch(path));
+    return book.offers[0]?.fees.find((f) => f.kind === "priority")?.amount.raw;
+  }
+
+  it("prices priority from the build sample while it is at most 60 s old", async () => {
+    const s = setup((now) => [fixtureProvider("jupiter", ok("jupiter", 149_000_000n, now))]);
+    expect(await priorityAt(s, 1)).toBe(600n); // the floor: 1,000 µL × 600,000 CU
+    s.instance.api.recordPrioritySample({ microLamportsPerCu: 50_000n, at: s.clock.now() });
+    const ages: [number, bigint][] = [
+      [0, 30_000n],
+      [30_000, 30_000n],
+      [30_000, 30_000n], // 60 s old: still used
+      [1, 600n], // 60.001 s old: back to the floor
+    ];
+    let amount = 2;
+    for (const [advance, expected] of ages) {
+      s.clock.advance(advance);
+      expect(await priorityAt(s, amount++)).toBe(expected);
+    }
+  });
+
+  it("keeps the newest sample and ignores malformed ones", async () => {
+    const s = setup((now) => [fixtureProvider("jupiter", ok("jupiter", 149_000_000n, now))]);
+    const at = s.clock.now();
+    s.instance.api.recordPrioritySample({ microLamportsPerCu: 20_000n, at });
+    s.instance.api.recordPrioritySample({ microLamportsPerCu: 90_000n, at: unixMs(at - 1) });
+    s.instance.api.recordPrioritySample({ microLamportsPerCu: -1n, at });
+    expect(await priorityAt(s, 1)).toBe(12_000n);
+  });
+});

@@ -12,7 +12,7 @@ import type { ProviderId, ProviderStatus, QuoteBook, QuoteRequest } from "@upb/c
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
 import type { ProviderRegistry } from "@upb/sources/types";
 import type { PrioritySample, QuoteApi } from "../../apis";
-import { notImplemented, type RandomFn } from "../../module";
+import type { RandomFn } from "../../module";
 import { buildBook } from "./book";
 import { createQuoteCache, type QuoteEntry } from "./cache";
 import { fanOut, HARD_DEADLINE_MS } from "./fanout";
@@ -46,7 +46,8 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
   const { clock, timers } = deps;
   const cache = createQuoteCache({ clock });
   const lastStatus = new Map<ProviderId, ProviderStatus>();
-  const sample: PrioritySample | null = null;
+  /** The newest compute-unit price a build measured; quotes use it while ≤ 60 s old. */
+  let sample: PrioritySample | null = null;
 
   const load = async (request: QuoteRequest, pair: Pair): Promise<QuoteEntry> => {
     // The load belongs to the cache, not to the first caller: a caller that leaves does not
@@ -101,7 +102,11 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
      * null with 409 quote_expired and the web re-quotes.
      */
     loadQuotedOffer: (quoteId, offerId, now) => cache.loadQuotedOffer(quoteId, offerId, now),
-    recordPrioritySample: () => notImplemented("quote.recordPrioritySample"),
+    /** Build reports the price it measured; an older or malformed sample is ignored. */
+    recordPrioritySample(next) {
+      const valid = next.microLamportsPerCu >= 0n && Number.isSafeInteger(next.at) && next.at > 0;
+      if (valid && (sample === null || next.at >= sample.at)) sample = { ...next };
+    },
     providerStatus: (id) => lastStatus.get(id) ?? null,
     clear: () => cache.clear(),
   };
