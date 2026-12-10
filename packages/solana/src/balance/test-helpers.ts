@@ -3,7 +3,7 @@ import { type Address, address } from "@solana/kit";
 import { lamports, type Mint, mint, raw } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
 import { TOKEN_PROGRAM } from "../constants";
-import type { BalanceSnapshot, TokenBalance } from "../types";
+import type { BalanceSnapshot, ParsedIx, TokenBalance } from "../types";
 
 /** A deterministic address from one byte (never a real account). */
 export function addr(n: number): Address {
@@ -53,4 +53,28 @@ export function snapshot(
     postTokens: tokens.flatMap((t) => (t.post === undefined ? [] : [balance(t, t.post)])),
     fee: fee === null ? null : lamports(fee),
   };
+}
+
+export function parsedIx(
+  programId: Address,
+  type: string,
+  info: Record<string, unknown>,
+  stackHeight = 1,
+): ParsedIx {
+  return { programId, accounts: [], parsed: { type, info }, data: null, stackHeight };
+}
+
+export function rawIx(programId: Address, accounts: Address[], data: number[]): ParsedIx {
+  return {
+    programId,
+    accounts,
+    parsed: null,
+    data: base58Encode(Uint8Array.from(data)),
+    stackHeight: 1,
+  };
+}
+
+/** Little-endian u64 bytes. */
+export function u64le(value: bigint): number[] {
+  return Array.from({ length: 8 }, (_, i) => Number((value >> BigInt(8 * i)) & 0xffn));
 }
