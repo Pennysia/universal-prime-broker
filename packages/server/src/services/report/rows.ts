@@ -3,15 +3,16 @@
  * function that builds an order's receipt. Fees come from the landed transaction (base and
  * priority when the wallet paid, tips, third-party transfers, rent) and landedNet is the one
  * netOut. When neither leg is SOL, SOL fees need SOL in USD at the fill's time: the job passes
- * the SOL/USD observations its own references carry, and netOut decides whether the nearest
- * is fresh enough. None nearby: landedNet stays null (never a guess).
+ * the SOL/USD observations its own references carry, and the nearest that netOut would accept
+ * is used. None usable: landedNet stays null (never a guess).
  */
 
 import { buildFillRow, type ParsedSwap, type PricedFill } from "@upb/core/fill-row";
 import type { Price, UnixMs } from "@upb/core/model/amount";
 import type { PriceLookup } from "@upb/core/model/fees";
-import type { Observed } from "@upb/core/model/observed";
+import { MAX_AGE_MS, type Observed } from "@upb/core/model/observed";
 import type { FillRow } from "@upb/core/model/report";
+import { usable } from "@upb/core/observed";
 import { WSOL_MINT } from "@upb/solana/constants";
 import type { ScreenedSwap } from "./screen";
 
@@ -44,19 +45,21 @@ export function solUsdObservations(priced: readonly (PricedFill | null)[]): Obse
   return out;
 }
 
-/** A lookup that answers SOL/USD with the observation nearest `at` (not after it, if any). */
+/**
+ * A lookup that answers SOL/USD with the observation nearest `at` among those netOut accepts
+ * (at most MAX_AGE_MS.feeConversion old, at most the future skew ahead), preferring one at or
+ * before `at`. An old observation before the fill never hides a usable one just after it.
+ */
 export function solUsdNear(observations: readonly Observed<Price>[], at: UnixMs): PriceLookup {
   let best: Observed<Price> | null = null;
-  const distance = (o: Observed<Price>) =>
-    o.observedAt === null ? Number.POSITIVE_INFINITY : Math.abs(at - o.observedAt);
+  const before = (o: Observed<Price>) => o.observedAt !== null && o.observedAt <= at;
+  const distance = (o: Observed<Price>) => Math.abs(at - (o.observedAt ?? at));
   for (const o of observations) {
-    if (o.observedAt === null) continue;
-    const before = o.observedAt <= at;
-    const bestBefore = best?.observedAt != null && best.observedAt <= at;
+    if (!usable(o, at, MAX_AGE_MS.feeConversion)) continue;
     if (
       best === null ||
-      (before && !bestBefore) ||
-      (before === bestBefore && distance(o) < distance(best))
+      (before(o) && !before(best)) ||
+      (before(o) === before(best) && distance(o) < distance(best))
     ) {
       best = o;
     }

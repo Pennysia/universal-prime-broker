@@ -168,4 +168,24 @@ describe("SOL/USD observations", () => {
     expect(solUsdNear(list, AT)(USDC, "usd")).toBeNull();
     expect(solUsdNear([], AT)(SOL, "usd")).toBeNull();
   });
+
+  it("skips an observation netOut would refuse for one just after the fill", () => {
+    const old = near(AT - 3 * 3_600_000);
+    expect(solUsdNear([old, near(AT + 10_000)], AT)(SOL, "usd")?.observedAt).toBe(AT + 10_000);
+    // Too old, or too far ahead: nothing rather than a value netOut refuses.
+    expect(solUsdNear([old, near(AT + 31_000)], AT)(SOL, "usd")).toBeNull();
+  });
+
+  it("gives a non-SOL row landedNet from a SOL/USD observation just after it", () => {
+    const usdcBonk = screened(USDC, 10n ** 6n, BONK, 10n ** 5n);
+    const bonkRef = {
+      ...reference,
+      price: observed(USDC, BONK, E18, AT - 80_000),
+      buyUsd: observed(BONK, "usd", E18, AT - 80_000),
+    };
+    const priced = { reference: bonkRef, unpricedReason: null, ownTradeInWindow: false };
+    const solUsd = [near(AT - 3 * 3_600_000), near(AT + 10_000)];
+    expect(rowFor(usdcBonk, priced, solUsd).landedNet).not.toBeNull();
+    expect(rowFor(usdcBonk, priced, [near(AT - 3 * 3_600_000)]).landedNet).toBeNull();
+  });
 });
