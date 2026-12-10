@@ -346,3 +346,20 @@ pnpm smoke                                 # the README path end to end (below)
 - **Rules** (`scripts/check-rules.test.ts`) turn the hard rules into checks: `process.env` only
   in config, no inline styles, exact versions, no real sleeps in tests, layering, no secrets in
   the tree, file length.
+
+## Attribution
+
+Market data comes from the [CoinGecko API](https://www.coingecko.com/en/api/). In the app,
+each line sits next to the data it credits, worded per CoinGecko's
+[attribution guide](https://brand.coingecko.com/resources/attribution-guide) and linked:
+"[Price data by CoinGecko](https://www.coingecko.com)" on the trade screen,
+"[On-chain data provided by GeckoTerminal](https://www.geckoterminal.com)" on the report,
+"Source: GeckoTerminal" with a link to the pool in the fill drawer, and
+"[Powered by CoinGecko API](https://www.coingecko.com/en/api/)" in the footer; with a paid key
+the first two read "[Data provided by CoinGecko](https://www.coingecko.com/en/api)". Token
+logos are loaded from CoinGecko's image host. This project is not affiliated with or endorsed
+by CoinGecko.
+
+Quotes come from the public APIs of Jupiter, Raptor (Solana Tracker) and Raydium; on-chain
+guards use the Lighthouse program; transactions land through Helius Sender and Solana RPC.
+Names and marks belong to their owners.
