@@ -62,10 +62,16 @@ describe("decodeTokenAccount", () => {
       },
     ],
     [
-      "an SPL account with extra bytes",
+      "an SPL account with extra bytes (even a Token-2022 account type)",
       {
         ...tokenAccount(ACCOUNT, { mint: MINT, owner: OWNER, amount: 1n }),
-        data: new Uint8Array(170),
+        data: Uint8Array.from([
+          ...tokenAccountData({ mint: MINT, owner: OWNER, amount: 1n }),
+          2,
+          0,
+          0,
+          0,
+        ]),
       },
     ],
   ])("null for %s", (_name, info) => {

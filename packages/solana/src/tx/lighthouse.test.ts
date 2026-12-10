@@ -130,6 +130,15 @@ describe("decoders accept only our own encoding", () => {
     expect(readAssertTokenDelta(Uint8Array.from([...base, 0]))).toBeNull();
   });
 
+  it("assert: a bound outside ±(2^64 − 1)", () => {
+    const above = assertTokenDelta(PAYER, SOURCE, 0n).data.slice();
+    above[14] = 1; // 2^64
+    expect(readAssertTokenDelta(above)).toBeNull();
+    const below = assertTokenDelta(PAYER, SOURCE, -1n).data.slice();
+    below.fill(0, 6, 14); // −2^64
+    expect(readAssertTokenDelta(below)).toBeNull();
+  });
+
   it("close: wrong tag, id or length", () => {
     expect(readMemoryClose(Uint8Array.of(0, 1, 254))).toBeNull();
     expect(readMemoryClose(Uint8Array.of(1, 3, 254))).toBeNull();

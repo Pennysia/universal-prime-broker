@@ -152,10 +152,10 @@ export function checkValues(message: DecodedMessage, shape: Shape, ctx: PolicyCo
   const { wallet } = ctx.accounts;
   const [payer] = message.keys;
   const signers = message.keys.filter((k) => k.signer);
-  if (message.header.signers !== 1 || message.header.readonlySigners !== 0) fail("signers");
-  if (signers.length !== 1 || payer === undefined || !is(payer, wallet) || !payer.writable) {
-    fail("signers");
-  }
+  // Signers are the first header.signers keys, so one signer that is not read-only is the
+  // wallet as a writable fee payer.
+  if (message.header.readonlySigners !== 0) fail("signers");
+  if (signers.length !== 1 || payer === undefined || !is(payer, wallet)) fail("signers");
   const limit = shape.limit.units;
   if (limit <= 0 || limit > MAX_COMPUTE_UNIT_LIMIT) fail("compute_limit");
   const priority = priorityLamports(limit, microLamportsPerCu(shape.price.microLamportsPerCu));

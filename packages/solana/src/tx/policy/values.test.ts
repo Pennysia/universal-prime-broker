@@ -9,7 +9,7 @@ import {
   systemTransfer,
 } from "../builders";
 import { compileV0, type ResolvedTable, staticPolicyKeys } from "../compile";
-import { assertTokenDelta, deriveMemory } from "../lighthouse";
+import { assertTokenDelta, deriveMemory, memoryClose, memoryWrite } from "../lighthouse";
 import { reasonOf } from "../refuse";
 import {
   AMOUNT,
@@ -34,6 +34,8 @@ interface Options {
   unpin?: (c: Awaited<ReturnType<typeof composed>>) => string[];
   payer?: typeof WALLET;
   tip?: PolicyContext["tip"];
+  /** Edit the compiled message bytes before decoding. */
+  bytes?: (message: Uint8Array) => Uint8Array;
 }
 
 async function run(kind: Case, options: Options = {}) {
@@ -50,7 +52,8 @@ async function run(kind: Case, options: Options = {}) {
     tables,
     keepStatic: keep,
   }).message;
-  const decoded = decodeMessage(message, tables, [ROUTER_RULE]);
+  const bytes = options.bytes ? options.bytes(message.slice()) : message;
+  const decoded = decodeMessage(bytes, tables, [ROUTER_RULE]);
   const ctx: PolicyContext = {
     accounts: c.accounts,
     amount: AMOUNT,
@@ -102,6 +105,15 @@ describe("values: attack list, part 1", () => {
 
   it("another fee payer", async () => {
     expect(await reason("token_token", { payer: ATTACKER })).toBe("signers");
+  });
+
+  it("the wallet as a read-only signer", async () => {
+    // v0 message: version prefix, then numSigners, numReadonlySigners, numReadonlyNonSigners.
+    const bytes = (m: Uint8Array) => {
+      m[2] = 1;
+      return m;
+    };
+    expect(await reason("token_token", { bytes })).toBe("signers");
   });
 
   type Pick = (c: Awaited<ReturnType<typeof composed>>) => typeof WALLET;
@@ -176,6 +188,23 @@ describe("values: attack list, part 1", () => {
         assertTokenDelta(theirs.address, c.accounts.output, FLOOR),
       )(list);
     expect(await reason("token_token", { mutate })).toBe("output_guard");
+  });
+
+  it("a guard memory with another bump", async () => {
+    const isWrite = (ix: Ix) => ix.programAddress === LIGHTHOUSE_PROGRAM && ix.data[0] === 0;
+    const isClose = (ix: Ix) => ix.programAddress === LIGHTHOUSE_PROGRAM && ix.data[0] === 1;
+    const write: Options["mutate"] = (list, c) => {
+      const [mem0] = c.accounts.memory;
+      const wrong = { ...mem0, bump: mem0.bump - 1 };
+      return replaceAt(indexOf(list, isWrite), memoryWrite(WALLET, wrong, c.accounts.input))(list);
+    };
+    expect(await reason("token_token", { mutate: write })).toBe("guard_write");
+    const close: Options["mutate"] = (list, c) => {
+      const [, mem1] = c.accounts.memory;
+      const wrong = { ...mem1, bump: mem1.bump - 1 };
+      return replaceAt(indexOf(list, isClose), memoryClose(WALLET, wrong))(list);
+    };
+    expect(await reason("token_token", { mutate: close })).toBe("guard_close");
   });
 
   it("wrapping more than the amount", async () => {
