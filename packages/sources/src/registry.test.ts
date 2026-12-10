@@ -5,6 +5,7 @@ import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { RAPTOR_RULES } from "./raptor/rules";
+import { RAYDIUM_RULES } from "./raydium/rules";
 import {
   buildRegistry,
   createProviderRegistry,
@@ -50,20 +51,21 @@ function fake(id: Provider["id"], rules: readonly SwapProgramRule[] = [RULE]): P
 const keyed: ProviderEntry = { id: "zerox", key: "required", create: () => fake("zerox") };
 
 describe("createProviderRegistry", () => {
-  it("serves Jupiter and Raptor keyless, in provider order, with their rules", () => {
+  it("serves Jupiter, Raptor and Raydium keyless, in provider order, with their rules", () => {
     const registry = createProviderRegistry(keyless, deps);
     expect(registry.list().map((p) => [p.id, p.kind, p.needsKey, p.needsWallet])).toEqual([
       ["jupiter", "aggregator", false, false],
       ["raptor", "aggregator", false, false],
+      ["raydium", "aggregator", false, false],
     ]);
     expect(registry.get("raptor")?.id).toBe("raptor");
-    expect(registry.get("raydium")).toBeNull();
-    expect(registry.rules()).toEqual([...JUPITER_RULES, ...RAPTOR_RULES]);
+    expect(registry.get("zerox")).toBeNull();
+    expect(registry.rules()).toEqual([...JUPITER_RULES, ...RAPTOR_RULES, ...RAYDIUM_RULES]);
   });
 
   it("takes an optional Jupiter key without changing what is enabled", () => {
     const registry = createProviderRegistry({ jupiter: secret("k") }, deps);
-    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor"]);
+    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium"]);
   });
 
   it("stays on the fail-closed stand-in until the composition root passes its deps", () => {
@@ -74,6 +76,7 @@ describe("createProviderRegistry", () => {
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
       { id: "raptor", enabled: true, needsKey: false },
+      { id: "raydium", enabled: true, needsKey: false },
     ]);
     expect(PROVIDER_ENTRIES.every((e) => e.key !== "required")).toBe(true);
   });
@@ -96,7 +99,7 @@ describe("buildRegistry", () => {
     const entries = [keyed, ...PROVIDER_ENTRIES];
     const keys = { jupiter: null, zerox: secret("k") };
     const registry = buildRegistry(keys, deps, entries);
-    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "zerox"]);
+    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "zerox"]);
     expect(registry.rules().at(-1)).toBe(RULE);
   });
 

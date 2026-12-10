@@ -12,6 +12,8 @@ import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { createRaptorProvider } from "./raptor/provider";
 import { RAPTOR_RULES } from "./raptor/rules";
+import { createRaydiumProvider } from "./raydium/provider";
+import { RAYDIUM_RULES } from "./raydium/rules";
 import type { Provider, ProviderKeys, ProviderRegistry } from "./types";
 
 /** What providers need from the composition root; quote and build calls bring the rest. */
@@ -44,6 +46,17 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
     key: "none",
     create: (_key, deps) =>
       createRaptorProvider({ clock: deps.clock, timers: deps.timers, rules: RAPTOR_RULES }),
+  },
+  {
+    id: "raydium",
+    key: "none",
+    create: (_key, deps) =>
+      createRaydiumProvider({
+        clock: deps.clock,
+        timers: deps.timers,
+        rpc: deps.rpc,
+        rules: RAYDIUM_RULES,
+      }),
   },
 ]);
 
