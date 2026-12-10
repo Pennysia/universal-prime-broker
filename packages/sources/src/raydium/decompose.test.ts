@@ -139,18 +139,63 @@ describe("decomposeRaydium", () => {
       providerMin: 5_841_133n,
     });
     expect(swap.programAddress).toBe(RAYDIUM_ROUTER);
-    expect(swap.accounts).toHaveLength(19);
-    expect(swap.accounts.slice(0, 7)).toEqual([
-      { address: TOKEN_PROGRAM, role: "r" },
-      { address: address("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"), role: "r" },
-      { address: ATA_PROGRAM, role: "r" },
-      { address: address("11111111111111111111111111111111"), role: "r" },
+    // Every account, resolved: static keys with their header roles, then the table's keys.
+    const key = (text: string, role: string) => ({ address: address(text), role });
+    expect(swap.accounts).toEqual([
+      { address: TOKEN_PROGRAM, role: "r" }, // table index 2
+      key("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", "r"), // table index 3
+      { address: ATA_PROGRAM, role: "r" }, // table index 7
+      key("11111111111111111111111111111111", "r"), // table index 0
       { address: accounts.taker, role: "ws" },
       { address: accounts.source, role: "w" },
       { address: accounts.destination, role: "w" },
+      key("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK", "r"), // table index 16
+      { address: accounts.destination, role: "w" },
+      key("So11111111111111111111111111111111111111112", "w"),
+      key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "w"),
+      key("HfERMT5DRA6C1TAqecrJQFpmkf3wsWTMncqnj3RDg5aw", "w"),
+      key("2QdhepnKRTLjjSqPL1PtKNwqrUkoLee5Gqs8bvZhRdMv", "w"),
+      key("E2BcoCeJLTa27mAXDA4xwEq3pBUcyH6XXEHYk4KvKYTv", "w"),
+      key("4d35yC7C8zhCDec7JbPptL9SEb4NUddKHxURgmvD8hfo", "w"),
+      key("4fEjbMXTet3w8qhScPmT6X79ypagRydKLHPqcGsrhcmP", "w"),
+      key("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "r"),
+      key("9z9VTNvaTpJuwjn4LSnjHwZgUR9iGuy59BwXTNbxRF6s", "w"),
+      key("BBG3DNdnJZXSxURzXSYZ7f8tW42EEDzsTt3Wj9AT1BBH", "w"),
     ]);
-    expect(swap.accounts[7]?.address).toBe("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK");
     expect(Buffer.from(swap.data).toString("hex")).toBe("0000e1f50500000000ed20590000000000");
+  });
+
+  it("puts every loaded writable key before every loaded readonly key", async () => {
+    // The capture loads readonly keys only. Load table index 9 as writable too: it takes
+    // account index 15, the readonly keys move up by one, and the swap also lists it last.
+    const loaded = altered((m) => {
+      const [swap, ...rest] = m.instructions;
+      const shift = (i: number) => (i >= m.staticAccounts.length ? i + 1 : i);
+      const indices = (swap?.accountIndices ?? []).map(shift);
+      return {
+        ...m,
+        addressTableLookups: (m.addressTableLookups ?? []).map((l) => ({
+          ...l,
+          writableIndexes: [9],
+        })),
+        instructions: [
+          { ...swap, programAddressIndex: 12, accountIndices: [...indices, 15] },
+          ...rest,
+        ],
+      };
+    });
+    const { result } = await run(loaded);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.parts.swap.accounts.slice(0, 4).map((a) => a.address)).toEqual([
+      TOKEN_PROGRAM,
+      "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      ATA_PROGRAM,
+      "11111111111111111111111111111111",
+    ]);
+    expect(result.parts.swap.accounts.at(-1)).toEqual({
+      address: "EUqojwWA2rd19FZrzeBncJsm38Jm1hEhE3zsmX3bRc2o",
+      role: "w",
+    });
   });
 
   it("refuses a route that needs more than one transaction", async () => {
@@ -199,6 +244,29 @@ describe("decomposeRaydium", () => {
         return { ...m, instructions: [{ ...swap, programAddressIndex: 12, data }, ...rest] };
       },
       "swap_amount",
+    ],
+    [
+      "a swap whose minimum is not the compute's",
+      (m) => {
+        const [swap, ...rest] = m.instructions;
+        const data = new Uint8Array(swap?.data ?? []);
+        data.fill(0, 9, 17); // minimum_out 0
+        return { ...m, instructions: [{ ...swap, programAddressIndex: 12, data }, ...rest] };
+      },
+      "swap_minimum",
+    ],
+    [
+      "a first hop that delivers to the input account",
+      (m) => {
+        const [swap, ...rest] = m.instructions;
+        const indices = [...(swap?.accountIndices ?? [])];
+        indices[8] = 1; // the taker's input account
+        return {
+          ...m,
+          instructions: [{ ...swap, programAddressIndex: 12, accountIndices: indices }, ...rest],
+        };
+      },
+      "swap_hop_output",
     ],
     [
       "a swap that is not swap base in",
