@@ -80,6 +80,17 @@ export function originOf(url: URL | { origin: string }): string {
   return url.origin;
 }
 
+/** Class and code of a thrown value, for the crash log: never its message or stack. */
+export function crashFields(thrown: unknown): LogFields {
+  if (!(thrown instanceof Error)) return { errorClass: typeof thrown, errorCode: null };
+  const code = (thrown as { code?: unknown }).code;
+  const safeCode =
+    (typeof code === "string" && /^[A-Za-z0-9_.:-]{1,40}$/.test(code)) || typeof code === "number"
+      ? code
+      : null;
+  return { errorClass: thrown.constructor.name.slice(0, 40), errorCode: safeCode };
+}
+
 type Primitive = string | number | boolean | null;
 
 function clean(event: EventName, fields: LogFields | undefined): Record<string, Primitive> {

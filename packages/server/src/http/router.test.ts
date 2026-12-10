@@ -4,7 +4,8 @@ import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { crashFields, createRouter, type RouterOptions } from "./router";
+import { crashFields } from "../infra/log";
+import { createRouter, type RouterOptions } from "./router";
 import type { AnyRoute, Schema } from "./types";
 
 const TOKEN = "k".repeat(40);

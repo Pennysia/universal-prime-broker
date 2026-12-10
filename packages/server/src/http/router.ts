@@ -8,6 +8,7 @@ import { ApiError } from "@upb/core/model/errors";
 import type { Clock, LogFields, Logger, Secret, Timers } from "@upb/core/model/runtime";
 import { clientKey } from "../infra/client-ip";
 import { createGlobalLimiter, type GlobalLimiter, withAdmission } from "../infra/global-limit";
+import { crashFields } from "../infra/log";
 import { createRateLimiter, type RateLimiter, rateLimitHeaders } from "../infra/rate-limit";
 import { internalAuth } from "./auth";
 import { isJsonContentType } from "./body";
@@ -52,17 +53,6 @@ export const UNMATCHED = "unmatched";
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Class and code of a thrown value, for the crash log: never its message or stack. */
-export function crashFields(thrown: unknown): LogFields {
-  if (!(thrown instanceof Error)) return { errorClass: typeof thrown, errorCode: null };
-  const code = (thrown as { code?: unknown }).code;
-  const safeCode =
-    (typeof code === "string" && /^[A-Za-z0-9_.:-]{1,40}$/.test(code)) || typeof code === "number"
-      ? code
-      : null;
-  return { errorClass: thrown.constructor.name.slice(0, 40), errorCode: safeCode };
 }
 
 function withFields(log: Logger, extra: LogFields): Logger {
