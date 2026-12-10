@@ -6,7 +6,7 @@ import type { Lamports } from "@upb/core/model/amount";
 import type { FetchFn } from "@upb/core/model/runtime";
 import { createSender } from "@upb/solana/send/sender";
 import type { AppModule, ModuleContext } from "../../module";
-import { notImplemented } from "../../module";
+import { createOrdersApi } from "./api";
 import { buildOrder } from "./build/order";
 import { createContextBook } from "./context";
 import { createReceiptQueue } from "./receipts";
@@ -100,17 +100,12 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         );
         return viewOf(order, now);
       });
-      const read = viewRoute((id, now) => {
-        const order = ctx.stores.orders.get(id);
-        return order === null ? null : viewOf(order, now);
-      });
+      const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
+      const read = viewRoute((id) => api.get(id));
       return {
         routes: [build, submit, read],
         stop: () => settler.stop(),
-        api: {
-          get: () => notImplemented("orders.get"),
-          findBySignature: () => notImplemented("orders.findBySignature"),
-        },
+        api,
       };
     },
   };
