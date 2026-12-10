@@ -295,3 +295,48 @@ flowchart LR
 | `packages/sources` | One folder per quote provider, plus the registry |
 | `packages/server` | Router, infrastructure, and the meta, quote, orders and report services |
 | `apps/server`, `apps/web` | The API process and the Next.js front end |
+
+## Configuration
+
+Everything is optional. [`.env.example`](.env.example) lists every variable with its default;
+an empty value means the default. Both dev processes read the one root `.env`. A bad value
+stops the start with a message naming the variable, never its value.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `COINGECKO_API_KEY` | unset (keyless) | A Demo or paid CoinGecko key |
+| `COINGECKO_PLAN` | `auto` | Which host the key belongs to: `auto`, `demo` or `pro` (`demo` and `pro` need a key) |
+| `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC (https, or http on localhost); may carry a key, never logged |
+| `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
+| `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |
+| `API_HOST` | `127.0.0.1` | Address the API binds to |
+| `API_PORT` | `4020` | Port the API listens on |
+| `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (0-5) |
+| `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
+| `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
+
+`.env.example` is checked against the config schema by a test, so the two cannot drift.
+
+## Tests
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test   # Biome, TypeScript, unit tests (no network)
+pnpm test:live                             # keyless, read-only calls to the real services
+pnpm smoke                                 # the README path end to end (below)
+```
+
+- **Unit tests** (Vitest) run with injected clocks and fake fetch and RPC, never the network:
+  exact-math invariants with fast-check, number-correctness fixtures, the security attack
+  tests (each refused), the router's steps in order, and every provider parser.
+- **Live tests** (`*.live.test.ts`) call the real keyless services one file at a time and never
+  sign; each skips itself unless `UPB_LIVE=1`.
+- **`pnpm smoke`** starts the API on a free port with every default, builds and starts the
+  production web pointed at it, then requests meta, tokens and one keyless SOL → USDC quote
+  through the web, checks the CSP and its nonce on every script of the Trade and Report pages,
+  and checks that no example payload reached the build. CI runs it on a clean runner with the
+  commands from [Run it](#run-it) (`.github/workflows/smoke.yml`).
+- **Rules** (`scripts/check-rules.test.ts`) turn the hard rules into checks: `process.env` only
+  in config, no inline styles, exact versions, no real sleeps in tests, layering, no secrets in
+  the tree, file length.
