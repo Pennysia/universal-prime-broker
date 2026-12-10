@@ -167,6 +167,33 @@ describe("createCoinGecko", () => {
     await cg.stop();
   });
 
+  it("a 401 on minute candles is a plan_error for that call only, never a downgrade", async () => {
+    const minute = {
+      pool: "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+      timeframe: "minute",
+      currency: "usd",
+      token: SOL,
+      beforeMs: unixMs(1_796_904_000_000),
+      limit: 10,
+    } as const;
+    const { cg, log } = setup(true, "pro", {
+      [PRO_KEY]: { json: {} },
+      [routeOf("analyst", ohlcvRequest(minute))]: {
+        status: 401,
+        json: { status: { error_code: 401 } },
+      },
+    });
+    await cg.start();
+    expect(await cg.candles(minute, "report")).toMatchObject({ ok: false, reason: "plan_error" });
+    const state = cg.plan();
+    expect(state.state === "resolved" && state.profile).toMatchObject({
+      secondCandles: true,
+      badge: "Analyst · 1-second candles",
+    });
+    expect(log.events()).not.toContain("coingecko.second_candles_refused");
+    await cg.stop();
+  });
+
   it("reads wallet trades only on Analyst: other plans get plan_error without a call", async () => {
     const { cg, calls } = setup(false, "auto", {});
     await cg.start();
