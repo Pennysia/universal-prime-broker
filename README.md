@@ -96,3 +96,82 @@ placed next to the data they credit (`packages/coingecko/src/attribution.ts`):
 | Report, under the cards and the fills | "On-chain data provided by GeckoTerminal" | "Data provided by CoinGecko" |
 | Fill drawer | "Source: GeckoTerminal", linked to the pool's page | same |
 | Every page footer | "Powered by CoinGecko API" | same |
+
+## How Solana is used
+
+**Wallets sign, they never send.** The web finds wallets through the
+[Wallet Standard](https://github.com/wallet-standard/wallet-standard) (`@wallet-standard/app`)
+and lists every one that supports `solana:mainnet`, `standard:connect` and
+`solana:signTransaction` for version 0 transactions. The web asks the wallet only to sign;
+there is no send path in the web at all.
+
+**Quotes cost no RPC call.** One order is quoted by the keyless providers at once (Jupiter
+`/swap/v2/build`, Raptor `/quote`, Raydium Trade API `/compute/swap-base-in`), each from the
+endpoint we later build from, so the price shown is the price built. A provider that fails
+returns a typed error, never a made-up offer.
+
+**The server builds every transaction.** For the chosen offer it asks the provider again for
+the real wallet, keeps only the provider's one swap instruction (its setup, cleanup and compute
+budget are discarded) and composes a v0 message in this order and no other
+(`packages/solana/src/tx/compose.ts`):
+
+```
+compute budget   limit and price, set by us (priority fee capped at 0.001 SOL)
+setup            create the output token account; when selling SOL, wrap exactly the amount
+guard write      Lighthouse snapshots the input and the output token accounts
+swap             the provider's one swap instruction
+guard assert     output rose by at least the reviewed minimum; input fell by at most the amount
+guard close      the two Lighthouse memories, rent back to the wallet
+tidy             close the wSOL account back to the wallet when SOL is on either side
+tip              5,000 to 10,000 lamports to a published Helius Sender tip account (if on)
+```
+
+Lookup tables are read from the chain by us, and every account of every instruction except the
+swap stays static, so nothing the checks compare can hide in a table.
+
+**Then it checks what it built** (`packages/solana/src/tx/policy/`), and any failure is a
+refusal, never a warning:
+
+1. **Decode:** every instruction is one of the exact shapes the composer writes, or an
+   instruction of a swap program an enabled provider declared; the message must re-encode to
+   the same bytes.
+2. **Grammar:** the sequence above, with exactly one swap and nothing between the swap and its
+   guards.
+3. **Value rules:** one signer (the wallet, as fee payer); the guards name the accounts we
+   derived, with the reviewed minimum and the exact amount; the tip is within bounds and goes to
+   a published tip account.
+4. **Swap rules:** the swap's program and its first data bytes (the instruction discriminator)
+   are on a per-provider allowlist read from the programs' on-chain IDLs; the only wallet-owned
+   writable accounts it may touch are the input, the output and the wSOL account.
+5. **One simulation** of the exact bytes, then the effects: delivery at or above the minimum
+   into the guarded account; no other wallet token account decreased or closed; no delegate,
+   delegated amount, owner or close authority changed on any writable account (so no token
+   approval can ever be granted); the wallet still a plain System account; its SOL spend
+   within amount, fee, tip and the rent we expect.
+
+The two Lighthouse guards make the minimum and the maximum hold on chain as well: if the swap
+delivers less than the minimum or takes more than the amount, the whole transaction fails.
+
+**Exact bytes.** The server stores the message bytes it checked. On submit it accepts only a
+transaction that is exactly one 64-byte signature followed by those bytes, verifies the
+signature against the wallet's ed25519 key, simulates the signed bytes again, and sends its own
+serialization (`packages/solana/src/tx/verify-signed.ts`).
+
+**Sending.** The same bytes go to Helius Sender (keyless, `swqos_only=true`) and to the
+configured RPC at once, with `skipPreflight: true, maxRetries: 0`; the server confirms and
+resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=off` sends through the RPC alone
+and drops the tip from both the composer and the checks.
+
+**Reading swaps for the report.** `getSignaturesForAddress` for the window, then
+`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) in batches of 10. Amounts
+are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
+wallet signed it and it succeeded; balances are summed per account the wallet owns, with wSOL
+merged into SOL; the network fee counts only when the wallet paid it; rent comes from the
+accounts actually opened and closed; tips and other SOL sent outside the swap path are listed
+as fees, not as execution cost. A swap must end with exactly one token out and one token in.
+Token-2022 mints with an extension that changes amounts, their meaning or who controls them
+(transfer fee, interest-bearing, transfer hook, permanent delegate, scaled amount, pausable,
+confidential transfer fee, or any extension not reviewed) are shown as unsupported (`packages/solana/src/read/`).
+
+The RPC client paces itself under the public endpoint's limits (8 requests per second
+overall, 3 per method) and never retries into a 429.
