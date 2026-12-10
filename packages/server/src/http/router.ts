@@ -74,8 +74,16 @@ function finish(response: Response): Response {
   });
 }
 
+/** The only routes that may run with no rate limit (design 2.6: "null only for health"). */
+export const UNLIMITED_PATHS: ReadonlySet<string> = new Set(["/healthz", "/readyz"]);
+
 export function createRouter(options: RouterOptions): Router {
   const { clock, log, random, timers, trustedProxyHops } = options;
+  for (const route of options.routes) {
+    if (route.limit === null && !UNLIMITED_PATHS.has(route.path)) {
+      throw new RangeError(`route ${route.method} ${route.path}: limit null is only for health`);
+    }
+  }
   const table = routeTable(options.routes);
   const checkInternal = internalAuth(options.internalToken);
   const limiter = options.limiter ?? createRateLimiter({ clock });

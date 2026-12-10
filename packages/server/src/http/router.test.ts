@@ -139,7 +139,7 @@ describe("router order", () => {
       method: "GET",
       path: "/api/v1/q",
       access: "public",
-      limit: null,
+      limit: { perClient: { perMinute: 60, burst: 10 } },
       query,
       cache: { maxAgeS: 5, swrS: 10 },
       deadlineMs: 1000,
@@ -151,6 +151,20 @@ describe("router order", () => {
     expect(ok.headers.get("cache-control")).toBe("public, max-age=5, stale-while-revalidate=10");
     expect((await send(new Request("http://api.test/api/v1/q?q=a&q=b"))).status).toBe(400);
     expect((await send(new Request("http://api.test/api/v1/q"))).status).toBe(400);
+  });
+});
+
+describe("route limits", () => {
+  it("refuses limit null on any route but health", () => {
+    for (const path of ["/healthz", "/readyz"] as const) {
+      expect(() =>
+        setup([echo({ method: "GET", path, access: "public", limit: null })]),
+      ).not.toThrow();
+    }
+    expect(() => setup([echo({ path: "/api/v1/reports", access: "public", limit: null })])).toThrow(
+      "limit null is only for health",
+    );
+    expect(() => setup([echo({ limit: null })])).toThrow("POST /internal/echo");
   });
 });
 
@@ -211,7 +225,7 @@ describe("handler results", () => {
         method: "GET",
         path: "/api/v1/orders/:id",
         access: "public",
-        limit: null,
+        limit: { perClient: { perMinute: 60, burst: 10 } },
         body: undefined as never,
         handler: async () => {
           clock.advance(42);
