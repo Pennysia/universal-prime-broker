@@ -1,0 +1,181 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { accountRent, baseFee, SOL_MINT, thirdPartyFee, tipFee } from "./fees";
+import { buildFillRow, type OrderStages, type ParsedSwap, type PricedFill } from "./fill-row";
+import {
+  type CentiBps,
+  lamports,
+  type Mint,
+  mint,
+  type Price,
+  type PriceE18,
+  type Raw,
+  raw,
+  type UnixMs,
+  unixMs,
+  wallet,
+} from "./model/amount";
+import type { Observed } from "./model/observed";
+import type { FillReference } from "./model/report";
+
+const E18 = 10n ** 18n;
+const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+const BONK = mint("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+const BLOCK = unixMs(Date.UTC(2026, 11, 10, 12, 0, 0));
+const CANDLE = (BLOCK - 75_000) as UnixMs;
+
+function observed(value: bigint, base: Mint, quote: Price["quote"], at = CANDLE): Observed<Price> {
+  return {
+    value: { value: value as PriceE18, base, quote },
+    source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+    observedAt: at,
+    fetchedAt: BLOCK,
+  };
+}
+
+function swap(landed: bigint, fees = [baseFee(1)]): ParsedSwap {
+  return {
+    signature: "5ig",
+    slot: 300_000_000n,
+    blockTime: BLOCK,
+    wallet: wallet("11111111111111111111111111111112"),
+    sell: {
+      mint: SOL_MINT,
+      raw: raw("1000000000"),
+      decimals: 9,
+      program: "spl-token",
+      symbol: "SOL",
+    },
+    buy: { mint: USDC, raw: raw(landed), decimals: 6, program: "spl-token", symbol: "USDC" },
+    venue: { programs: ["JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"], label: "Jupiter" },
+    fees,
+    anomalous: false,
+  };
+}
+
+function reference(band: bigint | null): FillReference {
+  return {
+    price: observed(150n * E18, SOL_MINT, USDC), // 150 USDC per SOL
+    ageUpperS: 75,
+    bandCentiBps: band as CentiBps | null,
+    evidence: {
+      method: "pair_1m",
+      pools: ["pool"],
+      tokenParam: [SOL_MINT],
+      timeframe: "minute",
+      lastCandleStart: CANDLE,
+      window: { from: (BLOCK - 180_000) as UnixMs, to: BLOCK },
+      distinctPrices: 4,
+      steppedBackFrom: null,
+    },
+    buyUsd: observed(E18, USDC, "usd"),
+  };
+}
+
+const priced = (band: bigint | null = 1_000n): PricedFill => ({
+  reference: reference(band),
+  unpricedReason: null,
+  ownTradeInWindow: false,
+});
+
+const stages = (builtMin: bigint, simulated: bigint): OrderStages => ({
+  quoteMarket: observed(150n * E18, SOL_MINT, USDC, BLOCK),
+  quoted: 149_000_000n as Raw,
+  builtMin: builtMin as Raw,
+  simulated: simulated as Raw,
+});
+
+describe("buildFillRow", () => {
+  it("builds an external row: gross stages, landedNet via netOut, fees apart", () => {
+    const row = buildFillRow(swap(148_500_000n), priced(), null);
+    expect(row.via).toBe("external");
+    expect(row.stages).toEqual({
+      quoteMarket: null,
+      quoted: null,
+      builtMin: null,
+      simulated: null,
+      landed: 148_500_000n,
+    });
+    // 5,000 lamports at the reference's 150 USDC/SOL = 750 raw USDC
+    expect(row.landedNet).toBe(148_499_250n);
+    expect(row.cost.vsMarketCentiBps).toBe(10_000n);
+    expect(row.cost.costUsd).toBe(1_500_000_000_000_000_000n);
+    expect(row.cost.feesUsd).toBe(750_000_000_000_000n);
+    expect(row.cost.class).toBe("cost");
+    expect(row.unpricedReason).toBeNull();
+    expect(row.flags).toEqual([]);
+  });
+
+  it("builds a upb row with every ladder stage", () => {
+    const row = buildFillRow(swap(148_600_000n), priced(), stages(148_000_000n, 148_700_000n));
+    expect(row.via).toBe("upb");
+    expect(row.stages.builtMin).toBe(148_000_000n);
+    expect(row.stages.simulated).toBe(148_700_000n);
+    expect(row.stages.landed).toBe(148_600_000n);
+  });
+
+  it("refuses stages that break the guard's invariants", () => {
+    expect(() =>
+      buildFillRow(swap(148_600_000n), priced(), stages(149_000_000n, 148_700_000n)),
+    ).toThrow(/simulated/);
+    expect(() =>
+      buildFillRow(swap(147_000_000n), priced(), stages(148_000_000n, 148_700_000n)),
+    ).toThrow(/failure/);
+  });
+
+  it("gives the receipt and the report row identically from the same input", () => {
+    const input = [swap(148_600_000n), priced(), stages(148_000_000n, 148_700_000n)] as const;
+    expect(buildFillRow(...input)).toEqual(buildFillRow(...input));
+  });
+
+  it("leaves landedNet null when a fee cannot be converted, unless given the price", () => {
+    const bonkFee = thirdPartyFee({ mint: BONK, raw: raw("100000") }, "taker");
+    const row = buildFillRow(swap(148_500_000n, [bonkFee]), priced(), null);
+    expect(row.landedNet).toBeNull();
+    expect(row.cost.feesUsd).toBeNull();
+    expect(row.cost.costUsd).toBe(1_500_000_000_000_000_000n); // execution cost unaffected
+  });
+
+  it("marks a thin pool, keeps its cost, and carries flags", () => {
+    const row = buildFillRow(
+      { ...swap(148_500_000n), anomalous: true },
+      { ...priced(null), ownTradeInWindow: true },
+      null,
+    );
+    expect(row.unpricedReason).toBe("thin_pool");
+    expect(row.cost.vsMarketCentiBps).toBe(10_000n);
+    expect(row.cost.class).toBeNull();
+    expect(row.flags).toEqual(["anomalous", "own_trade_in_window"]);
+  });
+
+  it("passes an unpriced reason through with no cost", () => {
+    const row = buildFillRow(
+      swap(148_500_000n),
+      { reference: null, unpricedReason: "pending" },
+      null,
+    );
+    expect(row.unpricedReason).toBe("pending");
+    expect(row.cost.marketOut).toBeNull();
+    expect(row.landedNet).toBeNull(); // the SOL fee has no price without a reference
+  });
+
+  it("landedNet = landed − counted fees, exactly, for fees in the buy mint", () => {
+    const arb = fc.record({
+      landed: fc.bigInt({ min: 0n, max: 10n ** 15n }),
+      fee: fc.bigInt({ min: 0n, max: 10n ** 9n }),
+      rent: fc.bigInt({ min: 0n, max: 10n ** 7n }),
+      tip: fc.bigInt({ min: 0n, max: 10n ** 5n }),
+    });
+    fc.assert(
+      fc.property(arb, ({ landed, fee, rent, tip }) => {
+        const fees = [
+          thirdPartyFee({ mint: USDC, raw: raw(fee) }, "taker"),
+          accountRent(lamports(rent), true),
+          tipFee(lamports(tip), "tip", "exact", "other"),
+        ];
+        const row = buildFillRow(swap(landed, fees), priced(), null);
+        expect(row.landedNet).toBe(fee >= landed ? 0n : landed - fee);
+      }),
+    );
+  });
+});
