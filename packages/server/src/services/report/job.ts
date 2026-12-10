@@ -117,7 +117,7 @@ export function startJob(
     }
     for (let waits = 0; ; waits += 1) {
       if (signal.aborted) return "ok";
-      const outcome = await pricer.price(fillOf(swap), ownSwapsOf(s.swaps));
+      const outcome = await pricer.price(fillOf(swap), ownSwapsOf(s));
       if (outcome.kind === "plan_error") return "plan_error";
       if (outcome.kind === "priced") {
         const r = outcome.result;

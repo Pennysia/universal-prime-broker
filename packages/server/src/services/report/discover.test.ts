@@ -149,4 +149,15 @@ describe("discoverReport", () => {
     const found = await discoverReport(client, options(0));
     expect(found).toMatchObject({ swaps: [], overLimit: 3 });
   });
+
+  it("lists every dated swap as the wallet's own, including those over the limit", async () => {
+    const { client } = setup();
+    const found = await discoverReport(client, options(1));
+    expect(found.swaps.map((s) => s.swap.signature)).toEqual([sig(1)]);
+    expect(found.own).toEqual([
+      { signature: sig(1), blockTime: (T + 50) * 1000, mints: [SOL, USDC] },
+      { signature: sig(2), blockTime: (T + 40) * 1000, mints: [USDC, SOL] },
+      { signature: sig(3), blockTime: (T + 30) * 1000, mints: [USDC, mintOf(7)] },
+    ]);
+  });
 });

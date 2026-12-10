@@ -4,7 +4,10 @@
  * The report then keeps the newest swaps up to its (budget-shrunk) swap limit. Every
  * signature ends somewhere it can be counted: a kept swap, a skip reason, a missing
  * transaction (history pruned, or no block time to price at) or a swap over the limit.
+ * Every dated swap, kept or not, is also listed as one of the wallet's own trades, so the
+ * own-trade step-back sees a swap the report found but does not price.
  */
+import type { PriceFillInput } from "@upb/coingecko/types";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { SkipReason } from "@upb/core/model/report";
@@ -32,6 +35,8 @@ export interface ReportDiscovery {
   missing: number;
   /** Swaps found beyond the swap limit (older than the ones kept). */
   overLimit: number;
+  /** Every swap found with a block time (kept or over the limit), for the step-back. */
+  own: PriceFillInput["ownSwaps"];
   /** False when the scan cap cut the window short. */
   complete: boolean;
 }
@@ -126,6 +131,11 @@ export async function discoverReport(
     skipped: { ...found.skipped },
     missing,
     overLimit: dated.length - kept.length,
+    own: dated.map(({ swap, blockTime }) => ({
+      signature: swap.signature,
+      blockTime,
+      mints: [swap.sell.mint, swap.buy.mint],
+    })),
     complete: found.complete,
   };
 }

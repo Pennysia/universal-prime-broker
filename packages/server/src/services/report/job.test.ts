@@ -16,16 +16,20 @@ import {
   scenarioRpc,
   scenarioSpec,
 } from "./testing-job";
-import { queuedView } from "./view";
+import { type JobSpec, queuedView } from "./view";
 
-function setup(failCandles?: CandleFailure, rpcHandlers = scenarioRpc()) {
+function setup(
+  failCandles?: CandleFailure,
+  rpcHandlers = scenarioRpc(),
+  change: (spec: JobSpec) => JobSpec = (spec) => spec,
+) {
   const clock = fixedClock(NOON + 60 * 60_000);
   const timers = fakeTimers(clock);
   const log = captureLog();
   const rpc = fakeRpc(rpcHandlers);
   const coingecko = scenarioCoinGecko(clock, failCandles);
   const store = createMemoryReportStore({ clock });
-  const spec = scenarioSpec(clock.now());
+  const spec = change(scenarioSpec(clock.now()));
   store.put({ view: queuedView(spec, clock.now()), plan: "keyless", finishedAt: null });
   const events: JobEvent[] = [];
   let onWaiting: (e: JobEvent) => void = () => {};
@@ -69,6 +73,21 @@ describe("startJob", () => {
     expect(v?.progress.estimateCalls).toBeGreaterThan(0);
     expect(() => encode(ReportViewSchema, v as NonNullable<typeof v>)).not.toThrow();
     expect(log.events()).toContain("report.finished");
+  });
+
+  it("steps back from the wallet's own swaps even when they are over the swap limit", async () => {
+    // Swaps 2 and 3 (20 s and 10 s past noon, both on SOL) lie in swap 1's reference window.
+    // With a swap limit of 1 they get no row, but they are still the wallet's own trades: the
+    // reference steps back to before the earliest of them.
+    const { job, view } = setup(undefined, scenarioRpc(), (spec) => ({
+      ...spec,
+      limits: { ...spec.limits, maxSwaps: 1 },
+    }));
+    await job.done;
+    const rows = view()?.rows ?? [];
+    expect(rows.map((r) => r.signature)).toEqual([signatureOf(1)]);
+    expect(rows[0]?.reference?.evidence.steppedBackFrom).toBe(signatureOf(3));
+    expect(view()?.summary?.scanned.swaps).toBe(3);
   });
 
   it("waits for the budget and shows when the next price comes", async () => {

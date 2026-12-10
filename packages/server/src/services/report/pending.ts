@@ -54,7 +54,7 @@ export function createPendingRepricer(
       const swap = state.swaps[i];
       if (swap === undefined) continue;
       lastTry.set(i, clock.now());
-      const outcome = await source.pricer().price(fillOf(swap), ownSwapsOf(state.swaps));
+      const outcome = await source.pricer().price(fillOf(swap), ownSwapsOf(state));
       // The budget or the plan says not now: try again on a later view.
       if (outcome.kind !== "priced") break;
       const r = outcome.result;

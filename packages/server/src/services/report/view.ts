@@ -49,13 +49,12 @@ export function fillOf(s: ScreenedSwap): FillToPrice {
   };
 }
 
-/** The wallet's swaps in this report, for the own-trade step-back. */
-export function ownSwapsOf(swaps: readonly ScreenedSwap[]): PriceFillInput["ownSwaps"] {
-  return swaps.map((s) => ({
-    signature: s.found.swap.signature,
-    blockTime: s.found.blockTime,
-    mints: [s.sell.mint, s.buy.mint],
-  }));
+/**
+ * The wallet's own swaps for the step-back: every dated swap discovery found, including those
+ * over the swap limit and those whose mints could not be read (not only the rows priced).
+ */
+export function ownSwapsOf(state: Pick<PricingState, "discovery">): PriceFillInput["ownSwaps"] {
+  return state.discovery.own;
 }
 
 /** Rows, summary and progress for the current state. */
