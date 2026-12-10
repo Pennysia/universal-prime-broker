@@ -1,3 +1,4 @@
+import { PLAN_PROFILES } from "@upb/coingecko/plan";
 import { encode } from "@upb/core/contract/codec";
 import { ReportViewSchema } from "@upb/core/contract/report";
 import { unixMs } from "@upb/core/model/amount";
@@ -239,6 +240,18 @@ describe("startJob", () => {
     expect(view()).toMatchObject({ state: "failed", error: "unavailable", rows: [] });
     expect(events.map((e) => e.kind)).toEqual(["running", "finished"]);
     expect(log.events()).not.toContain("report.crash");
+  });
+
+  it("a 401 on second candles: the job finishes on minute candles and its summary says so", async () => {
+    const seconds: CandleFailure = (q) =>
+      q.timeframe === "second" ? { reason: "plan_error", retryAt: null } : null;
+    const analyst = (spec: JobSpec): JobSpec => ({ ...spec, profile: PLAN_PROFILES.analyst });
+    const { job, view, coingecko, log } = setup(seconds, scenarioRpc(), analyst);
+    await job.done;
+    expect(view()).toMatchObject({ state: "done", error: null });
+    expect(view()?.summary?.methods).toEqual({ pair_1m: 2 });
+    expect(coingecko.candleCalls.filter((q) => q.timeframe === "second")).toHaveLength(1);
+    expect(log.events()).toContain("report.downgraded");
   });
 
   it("a plan error stops the job; rows not yet priced say plan_error, never no_candle", async () => {

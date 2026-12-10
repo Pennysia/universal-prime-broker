@@ -81,6 +81,21 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
   }),
 });
 
+/**
+ * The same plan without second candles (a 401 on `ohlcv/second`, design 4.2): minute methods
+ * only, and a badge that says so.
+ */
+export function withoutSecondCandles(profile: PlanProfile): PlanProfile {
+  if (!profile.secondCandles) return profile;
+  const name = profile.badge.split(" · ")[0] ?? profile.id;
+  return freeze({
+    ...profile,
+    secondCandles: false,
+    reportMethods: profile.reportMethods.filter((m) => timeframeOf(m) !== "second"),
+    badge: `${name} · minute candles`,
+  });
+}
+
 export function planProfile(id: PlanId): PlanProfile {
   return PLAN_PROFILES[id];
 }

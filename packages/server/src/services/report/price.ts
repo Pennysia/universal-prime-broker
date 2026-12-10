@@ -12,7 +12,7 @@
  *   again; a refusal further out (the day is spent) is the row's `budget` reason.
  */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
-import { timeframeOf } from "@upb/coingecko/plan";
+import { withoutSecondCandles } from "@upb/coingecko/plan";
 import { type PriceFillDeps, priceFill } from "@upb/coingecko/reference/price-fill";
 import type {
   CoinGecko,
@@ -55,13 +55,9 @@ export function reviewedPools(): ReadonlyMap<Mint, string> {
   return out;
 }
 
-/** The same plan without second candles. */
+/** The same plan without second candles (and a badge that says so). */
 export function minuteOnly(profile: PlanProfile): PlanProfile {
-  return Object.freeze({
-    ...profile,
-    secondCandles: false,
-    reportMethods: Object.freeze(profile.reportMethods.filter((m) => timeframeOf(m) !== "second")),
-  });
+  return withoutSecondCandles(profile);
 }
 
 /** What the job reads from CoinGecko; pool trades (prior_trade) only when the client has them. */

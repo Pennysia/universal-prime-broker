@@ -12,14 +12,16 @@ import { type CgCallResult, createCall } from "./call";
 import { createPoolsLoader } from "./endpoints/pools";
 import { createTradesLoader } from "./endpoints/trades";
 import type { CoinGeckoExtras } from "./extras";
-import { bucketOf } from "./plan";
+import { bucketOf, withoutSecondCandles } from "./plan";
 import { createPriceService } from "./price-service";
 import { createCandleLoader } from "./reference/finality";
 import { priceFill } from "./reference/price-fill";
 import { createPlanResolver } from "./resolve";
-import type { CgCounters, CgHost, CoinGecko, PlanProfile } from "./types";
+import type { CgCounters, CgHost, CoinGecko, PlanProfile, PlanState } from "./types";
 
 export const COUNTERS_LOG_MS = 60_000;
+/** After a plan error on second candles, minute candles only for this long, then try again. */
+export const SECOND_CANDLES_RETRY_MS = 60 * 60_000;
 const HOSTS: readonly CgHost[] = ["coins", "onchain"];
 
 export interface CoinGeckoOptions {
@@ -35,8 +37,21 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const { clock, timers, log } = options;
   const http = { fetch: options.fetch, clock, timers, log };
   const resolver = createPlanResolver({ key: options.key, plan: options.plan }, http);
-  const profile = (): PlanProfile | null => {
+  // A plan error on second candles (a 401 on ohlcv/second) downgrades the plan as served to
+  // minute candles for SECOND_CANDLES_RETRY_MS: meta's precision and badge say so, later
+  // reports start on minutes, and no call is spent on seconds meanwhile (design 4.2).
+  let secondsRefusedAt: number | null = null;
+  const plan = (): PlanState => {
     const state = resolver.state();
+    if (state.state !== "resolved" || secondsRefusedAt === null) return state;
+    if (clock.now() - secondsRefusedAt >= SECOND_CANDLES_RETRY_MS) {
+      secondsRefusedAt = null;
+      return state;
+    }
+    return { ...state, profile: withoutSecondCandles(state.profile) };
+  };
+  const profile = (): PlanProfile | null => {
+    const state = plan();
     return state.state === "resolved" ? state.profile : null;
   };
 
@@ -88,7 +103,15 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     observe,
   });
   const pools = createPoolsLoader(call, clock);
-  const candles = createCandleLoader(call, clock);
+  const loadCandles = createCandleLoader(call, clock);
+  const candles: typeof loadCandles = async (query, priority) => {
+    const result = await loadCandles(query, priority);
+    if (!result.ok && result.reason === "plan_error" && query.timeframe === "second") {
+      if (secondsRefusedAt === null) log.warn("coingecko.second_candles_refused", {});
+      secondsRefusedAt = clock.now();
+    }
+    return result;
+  };
   const trades = createTradesLoader(call, clock);
   const prices = createPriceService({ call, clock, log, profile });
 
@@ -110,7 +133,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
 
   let ticker: TimerHandle | null = null;
   return {
-    plan: () => resolver.state(),
+    plan,
     shopPrices: (mints) => prices.prices(mints),
     tokenPools: (mint, priority) => pools(mint, priority),
     candles: (query, priority) => candles(query, priority),
