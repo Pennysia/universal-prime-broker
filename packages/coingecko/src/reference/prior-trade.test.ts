@@ -149,6 +149,9 @@ describe("selectPriorTrade", () => {
       steppedBackFrom: "own",
       ownTradeInWindow: false,
     });
+    // The band ends at the stepped-back trade: c, after the own swap, is not in it.
+    expect(stepped.ok && stepped.bandCentiBps).toBe(TRADE_BAND_FLOOR);
+    expect(stepped.ok && stepped.window).toEqual({ from: AT - 260_000, to: AT - 60_000 });
     const nothingBefore = series([trade("c", 20, 2300n)]);
     expect(selectPriorTrade(nothingBefore, input([ownSwap("own", 60)]))).toMatchObject({
       ok: true,
@@ -156,6 +159,33 @@ describe("selectPriorTrade", () => {
       steppedBackFrom: null,
       ownTradeInWindow: true,
     });
+  });
+
+  it("steps back only within the 10-minute age, measured from the fill", () => {
+    const trades = series([trade("old", 610, 2000n), trade("c", 20, 2300n)]);
+    expect(selectPriorTrade(trades, input([ownSwap("own", 300)]))).toMatchObject({
+      ok: true,
+      trade: { txHash: "c" },
+      steppedBackFrom: null,
+      ownTradeInWindow: true,
+    });
+  });
+
+  it("steps back before the earliest own swap in the window, not the latest", () => {
+    const trades = series([trade("a", 550, 2000n), trade("b", 300, 2300n)]);
+    const got = selectPriorTrade(trades, input([ownSwap("late", 50), ownSwap("early", 500)]));
+    expect(got).toMatchObject({ ok: true, trade: { txHash: "a" }, steppedBackFrom: "early" });
+  });
+
+  it("does not step back for an own swap after the last trade", () => {
+    const got = selectPriorTrade(series(quiet), input([ownSwap("own", 20)]));
+    expect(got).toMatchObject({
+      ok: true,
+      trade: { txHash: "t2" },
+      steppedBackFrom: null,
+      ownTradeInWindow: false,
+    });
+    expect(got.ok && got.window.to).toBe(AT);
   });
 
   it("widens a flagged row's band window back past the own swap, to include its move", () => {
