@@ -1,0 +1,60 @@
+import type { Assumptions } from "@upb/core/contract/meta";
+import type { ReactNode } from "react";
+import { Age } from "../ui/Age";
+import { Bps } from "../ui/Bps";
+import { type Column, Table } from "../ui/Table";
+
+interface Row {
+  id: string;
+  what: string;
+  how: ReactNode;
+}
+
+const columns: Column<Row>[] = [
+  { id: "what", header: "Assumption", cell: (row) => row.what },
+  { id: "how", header: "Treatment", cell: (row) => row.how },
+];
+
+const UNKNOWN = "Not loaded from the API";
+
+/** The six modelling choices behind every number (design 3.6); floors and lag from meta. */
+export function assumptionRows(assumptions: Assumptions | null): Row[] {
+  const floors = assumptions?.bandFloorCentiBps ?? null;
+  return [
+    { id: "hops", what: "Per-hop impact", how: "Not measured; a route is costed as a whole" },
+    { id: "mev", what: "MEV", how: "Not attributed" },
+    {
+      id: "time",
+      what: "Fill time",
+      how: (
+        <>
+          Block time, 1 s resolution; candles used once final,{" "}
+          <Age ms={assumptions?.indexLagMs ?? null} why={UNKNOWN} /> after close
+        </>
+      ),
+    },
+    { id: "fees", what: "Route and referral fees", how: "Inside the swap: part of execution cost" },
+    {
+      id: "floor",
+      what: "Band floor",
+      how: (
+        <>
+          Candles <Bps value={floors?.candles ?? null} why={UNKNOWN} />, prior trade{" "}
+          <Bps value={floors?.priorTrade ?? null} why={UNKNOWN} />
+        </>
+      ),
+    },
+    { id: "usd", what: "Dollar value", how: "The bought token's USD candle, same pool" },
+  ];
+}
+
+export function AssumptionsTable({ assumptions }: { assumptions: Assumptions | null }) {
+  return (
+    <Table
+      label="Assumptions"
+      columns={columns}
+      rows={assumptionRows(assumptions)}
+      rowKey={(row) => row.id}
+    />
+  );
+}
