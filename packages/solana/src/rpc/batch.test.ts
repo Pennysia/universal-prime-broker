@@ -6,7 +6,7 @@ import { fakeRpc } from "@upb/testkit/rpc";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { createCaller } from "./batch";
-import { createPacer } from "./pace";
+import { createPacer, PUBLIC_RPC_LIMITS } from "./pace";
 import { testUrl } from "./test-helpers";
 import { createTransport } from "./transport";
 
@@ -28,6 +28,34 @@ describe("createCaller", () => {
     const items = await c.batch("getBalance", params);
     expect(items.map((item) => (item.ok ? item.result : null))).toEqual(params.map(([n]) => n));
     expect(c.counters()).toEqual({ calls: 23, rateLimited: 0, errors: 0 });
+  });
+
+  it("cuts batches to the method's own limit", async () => {
+    const sizes: number[] = [];
+    const fetch: FetchFn = async (input, init) => {
+      const body = (await new Request(input, init).json()) as { id: number; params: number[] }[];
+      sizes.push(body.length);
+      return json(body.map((req) => ({ jsonrpc: "2.0", id: req.id, result: req.params[0] })));
+    };
+    const clock = fixedClock();
+    const timers = fakeTimers(clock);
+    const transport = createTransport({ url: testUrl(), fetch, clock, timers, log: captureLog() });
+    const pacer = createPacer({
+      clock,
+      timers,
+      limits: { ...PUBLIC_RPC_LIMITS, methods: { getTransaction: 4 } },
+    });
+    const c = createCaller({ transport, pacer });
+    const pending = c.batch(
+      "getTransaction",
+      Array.from({ length: 6 }, (_, i) => [i]),
+    );
+    for (let t = 0; t < 12_000; t += 1_000) {
+      await new Promise((resolve) => setImmediate(resolve));
+      timers.tick(1_000);
+    }
+    expect((await pending).length).toBe(6);
+    expect(sizes).toEqual([4, 2]);
   });
 
   it("returns a per-item error and matches answers by id, not position", async () => {

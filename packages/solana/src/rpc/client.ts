@@ -7,7 +7,7 @@ import type { Clock, FetchFn, Logger, SecretUrl, Timers } from "@upb/core/model/
 import type { Rpc } from "../types";
 import { createCaller } from "./batch";
 import { getRecentPrioritizationFees } from "./fees";
-import { createPacer, type PaceLimits } from "./pace";
+import { createPacer, limitsFor, type PaceLimits } from "./pace";
 import { createReads } from "./reads";
 import { getSignatureStatuses, sendTransaction } from "./send";
 import { getSignaturesForAddress } from "./signatures";
@@ -21,7 +21,7 @@ export interface RpcOptions {
   clock: Clock;
   log: Logger;
   timers: Timers;
-  /** Default PUBLIC_RPC_LIMITS; a keyed endpoint may allow more. */
+  /** Default limitsFor(url.origin): the public mainnet endpoint's own, else PUBLIC_RPC_LIMITS. */
   limits?: PaceLimits;
   /** Per request; default 10 s. */
   timeoutMs?: number;
@@ -42,11 +42,7 @@ export function createRpc(options: RpcOptions): RpcClient {
     timers,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
-  const pacer = createPacer({
-    clock,
-    timers,
-    ...(options.limits === undefined ? {} : { limits: options.limits }),
-  });
+  const pacer = createPacer({ clock, timers, limits: options.limits ?? limitsFor(url.origin) });
   const caller = createCaller({ transport, pacer });
   const reads = createReads(caller);
   return {

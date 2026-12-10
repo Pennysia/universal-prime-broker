@@ -1,7 +1,14 @@
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createPacer, type PaceLimits } from "./pace";
+import {
+  createPacer,
+  limitsFor,
+  type PaceLimits,
+  PUBLIC_MAINNET_LIMITS,
+  PUBLIC_MAINNET_ORIGIN,
+  PUBLIC_RPC_LIMITS,
+} from "./pace";
 import { RpcError } from "./transport";
 
 const LIMITS: PaceLimits = {
@@ -80,6 +87,43 @@ describe("createPacer", () => {
     clock.advance(1);
     await go("getSlot");
     expect(granted).toEqual(["getSlot!backing_off", "getSlot!backing_off", "getSlot@5000"]);
+  });
+
+  it("holds a named method to its own, tighter limit", async () => {
+    const { go, granted, timers, pacer } = setup({ ...LIMITS, methods: { getTransaction: 2 } });
+    expect(pacer.maxCost("getTransaction")).toBe(2);
+    expect(pacer.maxCost("getSlot")).toBe(3);
+    for (let i = 0; i < 3; i++) void go("getTransaction");
+    await settle(timers, 11_000);
+    expect(granted).toEqual(["getTransaction@0", "getTransaction@0", "getTransaction@10000"]);
+    await expect(pacer.acquire("getTransaction", 3)).rejects.toThrow(RangeError);
+  });
+
+  it("sends a spaced method one item at a time, that far apart", async () => {
+    const { go, granted, timers, pacer } = setup({
+      ...LIMITS,
+      spacingMs: { getTransaction: 1_300 },
+    });
+    expect(pacer.maxCost("getTransaction")).toBe(1);
+    for (let i = 0; i < 3; i++) void go("getTransaction");
+    for (let t = 0; t < 4_000; t += 100) {
+      await flush();
+      timers.tick(100);
+    }
+    await flush();
+    expect(granted).toEqual(["getTransaction@0", "getTransaction@1300", "getTransaction@2600"]);
+  });
+
+  it("spaces getTransaction only on the public mainnet endpoint", () => {
+    expect(limitsFor(PUBLIC_MAINNET_ORIGIN)).toBe(PUBLIC_MAINNET_LIMITS);
+    expect(limitsFor("https://rpc.example.com")).toBe(PUBLIC_RPC_LIMITS);
+    const pacer = createPacer({
+      clock: fixedClock(0),
+      timers: fakeTimers(),
+      limits: PUBLIC_MAINNET_LIMITS,
+    });
+    expect(pacer.maxCost("getTransaction")).toBe(1);
+    expect(pacer.maxCost("getSignaturesForAddress")).toBe(30);
   });
 
   it("refuses a cost the window can never hold", async () => {

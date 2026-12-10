@@ -108,8 +108,9 @@ export function createCaller(deps: { transport: Transport; pacer: Pacer }): RpcC
     },
     async batch(method, paramsList) {
       const out: BatchItem[] = [];
-      for (let i = 0; i < paramsList.length; i += MAX_BATCH) {
-        out.push(...(await chunk(method, paramsList.slice(i, i + MAX_BATCH))));
+      const size = Math.min(MAX_BATCH, pacer.maxCost(method));
+      for (let i = 0; i < paramsList.length; i += size) {
+        out.push(...(await chunk(method, paramsList.slice(i, i + size))));
       }
       return out;
     },
