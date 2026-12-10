@@ -63,13 +63,16 @@ export function receiptLadder(row: FillRow, bookMarketOut: Raw | null): ReceiptS
 export type BeforeFill =
   | { kind: "priced"; raw: bigint | null }
   | { kind: "pending" }
-  | { kind: "unpriced"; reason: NonNullable<FillRow["unpricedReason"]> };
+  /**
+   * Not scored, with the report's reason. A guarded row (decision 0006) keeps its reference
+   * but has no market out; a thin_pool row keeps both, shown but never counted.
+   */
+  | { kind: "unpriced"; reason: NonNullable<FillRow["unpricedReason"]>; raw: bigint | null };
 
-/** The market before the fill: priced, still pending (the candle is not final), or not priced. */
+/** The market before the fill: priced, still pending (the candle is not final), or not scored. */
 export function marketBeforeFill(row: FillRow): BeforeFill {
-  if (row.unpricedReason === "pending") return { kind: "pending" };
-  if (row.reference === null && row.unpricedReason !== null) {
-    return { kind: "unpriced", reason: row.unpricedReason };
-  }
+  const reason = row.unpricedReason;
+  if (reason === "pending") return { kind: "pending" };
+  if (reason !== null) return { kind: "unpriced", reason, raw: row.cost.marketOut };
   return { kind: "priced", raw: row.cost.marketOut };
 }

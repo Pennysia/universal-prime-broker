@@ -2,8 +2,8 @@ import { SOL_DECIMALS, SOL_MINT } from "@upb/core/fees";
 import type { Raw } from "@upb/core/model/amount";
 import type { FillRow } from "@upb/core/model/report";
 import { feeDecimals, feeLabel, feeNote, feeSymbol, keyedFees } from "../../lib/report/ladder";
-import { unpricedTitle } from "../../lib/report/reasons";
-import { marketBeforeFill, receiptLadder } from "../../lib/trade/receipt";
+import { unpricedLabel, unpricedTitle } from "../../lib/report/reasons";
+import { type BeforeFill, marketBeforeFill, receiptLadder } from "../../lib/trade/receipt";
 import { sourceLine, sourceName, sourceNoteText } from "../../lib/ui/source-note";
 import { Amount } from "../ui/Amount";
 import { Badge } from "../ui/Badge";
@@ -17,22 +17,39 @@ export interface ReceiptProps {
   bookMarketOut?: Raw | null;
 }
 
+/** The card's status: pending, or the report's label for a fill that is not scored. */
+function Status({ before }: { before: BeforeFill }) {
+  if (before.kind === "pending") {
+    return (
+      <Badge tone="warn" title="Waits until the candle before the fill is final">
+        Pending
+      </Badge>
+    );
+  }
+  if (before.kind === "unpriced") {
+    return (
+      <Badge tone="warn" title={unpricedTitle(before.reason)}>
+        {unpricedLabel(before.reason)}
+      </Badge>
+    );
+  }
+  return null;
+}
+
+/** Why vs market is missing: pending, the row's reason, or no reference. */
+function vsMarketWhy(before: BeforeFill): string {
+  if (before.kind === "pending") return "Pending";
+  if (before.kind === "unpriced") return unpricedTitle(before.reason);
+  return "No reference";
+}
+
 /** The receipt: the gross ladder, fees apart, net, and the two market rows. */
 export function Receipt({ row, bookMarketOut = null }: ReceiptProps) {
   const unit = { decimals: row.buy.decimals, symbol: row.buy.symbol };
   const before = marketBeforeFill(row);
   const reference = row.reference;
   return (
-    <Card
-      title="Receipt"
-      aside={
-        before.kind === "pending" ? (
-          <Badge tone="warn" title="Waits until the candle before the fill is final">
-            Pending
-          </Badge>
-        ) : undefined
-      }
-    >
+    <Card title="Receipt" aside={before.kind === "priced" ? undefined : <Status before={before} />}>
       <table className={styles["ladder"]} aria-label="Receipt">
         <tbody>
           {receiptLadder(row, bookMarketOut).map((step) => (
@@ -106,14 +123,12 @@ export function Receipt({ row, bookMarketOut = null }: ReceiptProps) {
             <td className={styles["value"]}>
               {before.kind === "pending" ? (
                 <span className={styles["pending"]}>pending</span>
-              ) : before.kind === "unpriced" ? (
-                <Amount raw={null} decimals={null} why={unpricedTitle(before.reason)} />
               ) : (
                 <Amount
                   raw={before.raw}
                   decimals={unit.decimals}
                   symbol={unit.symbol}
-                  why="No reference"
+                  why={vsMarketWhy(before)}
                   exact
                 />
               )}
@@ -124,10 +139,7 @@ export function Receipt({ row, bookMarketOut = null }: ReceiptProps) {
               Landed vs market
             </th>
             <td className={styles["value"]}>
-              <Bps
-                value={row.cost.vsMarketCentiBps}
-                why={before.kind === "pending" ? "Pending" : "No reference"}
-              />
+              <Bps value={row.cost.vsMarketCentiBps} why={vsMarketWhy(before)} />
               {reference !== null && reference.bandCentiBps !== null ? (
                 <span className={styles["source"]}>
                   <Bps value={reference.bandCentiBps} band why="" />
