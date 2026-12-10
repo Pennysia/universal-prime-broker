@@ -1,0 +1,17 @@
+{
+  "data": {
+    "id": "x",
+    "type": "ohlcv_request_response",
+    "attributes": {
+      "ohlcv_list": [
+        [1796903940, 250.5, 251.25, 249.75, 250.875, 1200.5],
+        [1796903880, 250.0, 250.75, 249.5, 250.5, 900.25],
+        [1796903820, 249.5, 250.25, 249.25, 250.0, 1000]
+      ]
+    }
+  },
+  "meta": {
+    "base": { "address": "So11111111111111111111111111111111111111112", "name": "Wrapped SOL", "symbol": "SOL", "coingecko_coin_id": "wrapped-solana" },
+    "quote": { "address": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "name": "Jupiter", "symbol": "JUP", "coingecko_coin_id": "jupiter-exchange-solana" }
+  }
+}
