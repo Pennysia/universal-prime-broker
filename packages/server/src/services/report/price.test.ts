@@ -63,6 +63,15 @@ describe("createLegPricer", () => {
     expect(await pricer.price(fill(1), [])).toEqual({ kind: "plan_error" });
   });
 
+  it("a minute-candle plan error never downgrades the job", async () => {
+    const minutes: Fail = (q) =>
+      q.timeframe === "minute" ? { reason: "plan_error", retryAt: null } : null;
+    const { pricer } = setup("keyless", minutes);
+    expect(await pricer.price(fill(1), [])).toEqual({ kind: "plan_error" });
+    expect(pricer.downgraded()).toBe(false);
+    expect(pricer.profile()).toBe(PLAN_PROFILES.keyless);
+  });
+
   it("a plan error on the pools call stops the job too", async () => {
     const clock = fixedClock(NOON + 60 * 60_000);
     const cg = fakeCoinGecko({ clock, pools: {}, mids: {} });
