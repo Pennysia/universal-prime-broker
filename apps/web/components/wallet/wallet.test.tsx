@@ -1,0 +1,90 @@
+import { wallet } from "@upb/core/model/amount";
+import { describe, expect, it } from "vitest";
+import { structure } from "../../lib/ui/testing";
+import type { WalletState } from "../../lib/wallet/store";
+import { WalletButtonView } from "./WalletButton";
+import { WalletPicker } from "./WalletPicker";
+
+const noop = () => {};
+const DISCONNECTED: WalletState = {
+  status: "disconnected",
+  name: null,
+  address: null,
+  error: null,
+};
+const WALLETS = [
+  { name: "Phantom", icon: "data:image/png;base64,AAAA" },
+  { name: "Backpack", icon: null },
+];
+
+describe("WalletPicker", () => {
+  it("lists every usable wallet with its icon or initial", () => {
+    expect(structure(<WalletPicker wallets={WALLETS} connecting={null} onPick={noop} />)).toBe(
+      '<ul aria-label="Wallets">' +
+        '<li><button type="button"><img src="data:image/png;base64,AAAA" alt="" width="24" height="24"/><span>Phantom</span></button></li>' +
+        '<li><button type="button"><span aria-hidden="true">B</span><span>Backpack</span></button></li>' +
+        "</ul>",
+    );
+  });
+
+  it("disables every option while one connects", () => {
+    const html = structure(<WalletPicker wallets={WALLETS} connecting="Phantom" onPick={noop} />);
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html).toContain("Phantom…");
+  });
+
+  it("says so when there is no wallet", () => {
+    expect(structure(<WalletPicker wallets={[]} connecting={null} onPick={noop} />)).toBe(
+      "<p>No Solana wallet found</p>",
+    );
+  });
+});
+
+describe("WalletButtonView", () => {
+  const view = (state: WalletState, open: boolean) =>
+    structure(
+      <WalletButtonView
+        state={state}
+        wallets={WALLETS}
+        open={open}
+        onToggle={noop}
+        onPick={noop}
+        onDisconnect={noop}
+      />,
+    );
+
+  it.each<[string, WalletState, boolean, string[], string[]]>([
+    ["closed", DISCONNECTED, false, [">Connect<"], ["Phantom"]],
+    ["picker", DISCONNECTED, true, [">Connect<", "Phantom", "Backpack"], ["Disconnect"]],
+    [
+      "declined",
+      { ...DISCONNECTED, error: "rejected" },
+      true,
+      ["Declined in the wallet."],
+      ["Disconnect"],
+    ],
+    [
+      "connecting",
+      { status: "connecting", name: "Phantom", address: null, error: null },
+      false,
+      ["Connecting…"],
+      [],
+    ],
+    [
+      "connected",
+      {
+        status: "connected",
+        name: "Phantom",
+        address: wallet("11111111111111111111111111111111"),
+        error: null,
+      },
+      true,
+      ["1111…1111", 'title="Phantom"', "Disconnect", 'href="/report?wallet=111111'],
+      ["Backpack", ">Connect<"],
+    ],
+  ])("%s", (_, state, open, has, hasNot) => {
+    const html = view(state, open);
+    for (const text of has) expect(html).toContain(text);
+    for (const text of hasNot) expect(html).not.toContain(text);
+  });
+});
