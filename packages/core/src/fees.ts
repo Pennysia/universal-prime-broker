@@ -14,7 +14,7 @@ import {
   U64_MAX,
   type UnixMs,
 } from "./model/amount";
-import type { FeeLine, NetOut, PriceLookup } from "./model/fees";
+import type { FeeLine, NetOut, NetOutFn, PriceLookup } from "./model/fees";
 import { MAX_AGE_MS, type Observed } from "./model/observed";
 import { usable } from "./observed";
 
@@ -212,4 +212,13 @@ export function netOut(
   if (total > U64_MAX) return { gross: out.raw, fees: null, net: null, conversion: [] };
   const net = total >= out.raw ? 0n : out.raw - total;
   return { gross: out.raw, fees: total as Raw, net: net as Raw, conversion: [...new Set(used)] };
+}
+
+/**
+ * netOut bound to one decimals lookup, as the model's four-argument NetOutFn. A price is per
+ * whole token, so converting a fee needs both mints' decimals; code typed against NetOutFn
+ * takes this rather than netOut itself.
+ */
+export function netOutFor(decimals: DecimalsLookup): NetOutFn {
+  return (out, fees, prices, now) => netOut(out, fees, prices, now, decimals);
 }

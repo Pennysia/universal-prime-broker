@@ -7,6 +7,7 @@ import {
   countsAgainstUser,
   type DecimalsLookup,
   netOut,
+  netOutFor,
   priorityFee,
   priorityLamports,
   SOL_MINT,
@@ -28,7 +29,7 @@ import {
   type UnixMs,
   unixMs,
 } from "./model/amount";
-import type { FeeLine, PriceLookup } from "./model/fees";
+import type { FeeLine, NetOutFn, PriceLookup } from "./model/fees";
 import { MAX_AGE_MS, type Observed } from "./model/observed";
 
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -215,6 +216,15 @@ describe("netOut", () => {
     const result = netOut(usdcOut(500n), [baseFee(1)], lookup(solUsdc), NOW, decimals);
     expect(result.fees).toBe(750n);
     expect(result.net).toBe(0n);
+  });
+
+  it("binds the decimals into the model's four-argument NetOutFn", () => {
+    const bound: NetOutFn = netOutFor(decimals);
+    const fees = [baseFee(1), priorityFee(lamports(601n), "exact")];
+    expect(bound(usdcOut(1_000_000n), fees, lookup(solUsdc), NOW)).toEqual(
+      netOut(usdcOut(1_000_000n), fees, lookup(solUsdc), NOW, decimals),
+    );
+    expect(bound.length).toBe(4);
   });
 
   it("net = gross − Σ counted fees, exactly, for fees in the output mint", () => {
