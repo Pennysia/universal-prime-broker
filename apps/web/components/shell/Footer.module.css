@@ -1,0 +1,17 @@
+.footer {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-7);
+}
+
+.inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+}
+
+.link {
+  color: var(--text-muted);
+}
