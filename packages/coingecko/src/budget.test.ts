@@ -1,0 +1,120 @@
+import { fixedClock } from "@upb/testkit/clock";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { createBudget, DAY_MS, MINUTE_MS, PAUSE_MS } from "./budget";
+
+const B = "https://api.coingecko.com";
+
+function setup(perMinute: number, perDay: number | null = null) {
+  const clock = fixedClock(Date.UTC(2026, 11, 10, 12, 0, 0));
+  const timers = fakeTimers(clock);
+  const budget = createBudget({ perMinute, perDay }, { clock, timers });
+  return { clock, timers, budget };
+}
+
+describe("minute bucket and priority classes", () => {
+  it("caps the report class at 75 % and leaves the rest to interactive calls", async () => {
+    const { budget } = setup(80);
+    for (let i = 0; i < 60; i += 1) expect(await budget.acquire(B, "report")).toEqual({ ok: true });
+    const refused = await budget.acquire(B, "report");
+    expect(refused).toMatchObject({ ok: false, reason: "budget" });
+    for (let i = 0; i < 20; i += 1) {
+      expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    }
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+    expect(budget.remaining(B).minute).toBe(0);
+  });
+
+  it("refuses with retryAt when the wait is over 2 s", async () => {
+    const { budget, clock } = setup(4);
+    const start = clock.now();
+    for (let i = 0; i < 3; i += 1) await budget.acquire(B, "report");
+    expect(await budget.acquire(B, "report")).toEqual({
+      ok: false,
+      reason: "budget",
+      retryAt: start + MINUTE_MS,
+    });
+  });
+
+  it("waits up to 2 s on injected timers, then runs", async () => {
+    const { budget, clock, timers } = setup(4);
+    for (let i = 0; i < 3; i += 1) await budget.acquire(B, "report");
+    clock.advance(MINUTE_MS - 1_500);
+    const pending = budget.acquire(B, "report");
+    let result: unknown = null;
+    void pending.then((r) => {
+      result = r;
+    });
+    await Promise.resolve();
+    expect(result).toBeNull();
+    timers.tick(1_500);
+    expect(await pending).toEqual({ ok: true });
+  });
+
+  it("keeps buckets apart", async () => {
+    const { budget } = setup(1);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire("https://api.geckoterminal.com", "interactive")).toEqual({
+      ok: true,
+    });
+  });
+});
+
+describe("day counter", () => {
+  it("stops at the day cap until the next UTC day", async () => {
+    const { budget, clock } = setup(100, 2);
+    await budget.acquire(B, "interactive");
+    await budget.acquire(B, "interactive");
+    const nextDay = (Math.floor(clock.now() / DAY_MS) + 1) * DAY_MS;
+    expect(await budget.acquire(B, "interactive")).toEqual({
+      ok: false,
+      reason: "budget",
+      retryAt: nextDay,
+    });
+    expect(budget.remaining(B).day).toBe(0);
+    clock.set(nextDay);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(budget.remaining(B).day).toBe(1);
+  });
+});
+
+describe("pause and resume", () => {
+  it("pauses the bucket 60 s after three failures in a row, then resumes", async () => {
+    const { budget, clock } = setup(100);
+    for (let i = 0; i < 3; i += 1) {
+      await budget.acquire(B, "interactive");
+      budget.record(B, { kind: "failed" });
+    }
+    const pausedAt = clock.now();
+    expect(budget.remaining(B).pausedUntil).toBe(pausedAt + PAUSE_MS);
+    expect(await budget.acquire(B, "interactive")).toEqual({
+      ok: false,
+      reason: "budget",
+      retryAt: pausedAt + PAUSE_MS,
+    });
+    clock.advance(PAUSE_MS);
+    expect(budget.remaining(B).pausedUntil).toBeNull();
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+  });
+
+  it("a success or an answered error resets the streak", async () => {
+    const { budget } = setup(100);
+    budget.record(B, { kind: "failed" });
+    budget.record(B, { kind: "failed" });
+    budget.record(B, { kind: "answered" });
+    budget.record(B, { kind: "failed" });
+    budget.record(B, { kind: "failed" });
+    budget.record(B, { kind: "ok" });
+    budget.record(B, { kind: "failed" });
+    expect(budget.remaining(B).pausedUntil).toBeNull();
+  });
+
+  it("honours Retry-After, and pauses a full minute when it is absent or 0", async () => {
+    const { budget, clock } = setup(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
+    expect(budget.remaining(B).pausedUntil).toBe(clock.now() + 5_000);
+    clock.advance(5_000);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: null });
+    expect(budget.remaining(B).pausedUntil).toBe(clock.now() + PAUSE_MS);
+  });
+});

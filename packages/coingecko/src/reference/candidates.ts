@@ -1,0 +1,89 @@
+/**
+ * Candidate pools for one leg of a fill (design 4.4 step 2, H1): first the mint's pools whose
+ * address appears in the swap's account keys (the pool the swap actually touched), then the
+ * reviewed pinned pool, then the mint's top 3 by GeckoTerminal's ranking. A pool that holds
+ * both mints of the fill enables the pair method (H2): one pool, one age, one band.
+ */
+import type { Mint } from "@upb/core/model/amount";
+import type { PoolInfo } from "../types";
+
+export const TOP_POOLS = 3;
+
+export type CandidateOrigin = "in_tx" | "pinned" | "top";
+
+export interface Candidate {
+  address: string;
+  origin: CandidateOrigin;
+  /** Null for a pinned pool that is not among the mint's listed pools. */
+  pool: PoolInfo | null;
+}
+
+export function holds(pool: PoolInfo, mint: Mint): boolean {
+  return pool.base === mint || pool.quote === mint;
+}
+
+export function holdsBoth(pool: PoolInfo, a: Mint, b: Mint): boolean {
+  return a !== b && holds(pool, a) && holds(pool, b);
+}
+
+function ordered(
+  pools: readonly PoolInfo[],
+  accountKeys: readonly string[],
+  pinned: readonly string[],
+  admitPinned: (address: string) => PoolInfo | null | undefined,
+): Candidate[] {
+  const keys = new Set(accountKeys);
+  const out: Candidate[] = [];
+  const seen = new Set<string>();
+  const add = (address: string, origin: CandidateOrigin, pool: PoolInfo | null) => {
+    if (seen.has(address)) return;
+    seen.add(address);
+    out.push({ address, origin, pool });
+  };
+  for (const pool of pools) if (keys.has(pool.address)) add(pool.address, "in_tx", pool);
+  for (const address of pinned) {
+    const pool = admitPinned(address);
+    if (pool !== undefined) add(address, "pinned", pool);
+  }
+  for (const pool of pools.slice(0, TOP_POOLS)) add(pool.address, "top", pool);
+  return out;
+}
+
+/** Candidates for pricing `mint` in USD (usd_* methods). */
+export function candidatePools(
+  mint: Mint,
+  pools: readonly PoolInfo[],
+  accountKeys: readonly string[],
+  pinned: string | null,
+): Candidate[] {
+  const own = pools.filter((p) => holds(p, mint));
+  return ordered(own, accountKeys, pinned === null ? [] : [pinned], (address) => {
+    return own.find((p) => p.address === address) ?? null;
+  });
+}
+
+/**
+ * Pools holding both mints (pair_* methods), from either mint's list, in the same order. A
+ * pinned pool counts only when a list shows it holds both mints.
+ */
+export function pairPools(
+  sell: Mint,
+  buy: Mint,
+  sellPools: readonly PoolInfo[],
+  buyPools: readonly PoolInfo[],
+  accountKeys: readonly string[],
+  pinned: readonly (string | null)[],
+): Candidate[] {
+  const both: PoolInfo[] = [];
+  const seen = new Set<string>();
+  for (const pool of [...sellPools, ...buyPools]) {
+    if (seen.has(pool.address) || !holdsBoth(pool, sell, buy)) continue;
+    seen.add(pool.address);
+    both.push(pool);
+  }
+  const pins = pinned.filter((p): p is string => p !== null);
+  return ordered(both, accountKeys, pins, (address) => {
+    // undefined = not admitted: a pinned pool not shown to hold both mints is not a pair pool.
+    return both.find((p) => p.address === address);
+  });
+}
