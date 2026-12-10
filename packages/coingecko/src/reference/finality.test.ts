@@ -2,8 +2,8 @@ import { mint, priceE18, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import { describe, expect, it, vi } from "vitest";
 import { createTtlCache } from "../cache";
-import { harness, routeOf } from "../call.test";
 import { ohlcvRequest } from "../endpoints/ohlcv";
+import { harness, routeOf } from "../harness.test";
 import type { Candle, CandleQuery, CandleSeries } from "../types";
 import {
   candleEnd,

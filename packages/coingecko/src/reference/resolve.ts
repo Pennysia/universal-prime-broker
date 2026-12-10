@@ -54,7 +54,7 @@ function addBands(a: CentiBps | null, b: CentiBps | null): CentiBps | null {
   return a === null || b === null ? null : centiBps(a + b);
 }
 
-type Outcome =
+export type Outcome =
   | { done: Unpriced }
   | { reference: FillReference; own: boolean }
   | { reason: UnpricedReason };
@@ -90,25 +90,44 @@ async function firstLeg(
   return { leg: thin, reason, stop: null };
 }
 
-async function tryMethod(
+/** The pools a method may try, in order: pair pools, or one list per USD leg. */
+export interface MethodCandidates {
+  pair: readonly Candidate[];
+  sell: readonly Candidate[];
+  buy: readonly Candidate[];
+}
+
+export function candidatesFor(
+  input: PriceFillInput,
+  pools: { sell: PoolInfo[]; buy: PoolInfo[] },
+): MethodCandidates {
+  const { fill, pinnedPools } = input;
+  const sell = fill.sell.mint;
+  const buy = fill.buy.mint;
+  const pinSell = pinnedPools.get(sell) ?? null;
+  const pinBuy = pinnedPools.get(buy) ?? null;
+  const keys = fill.accountKeys;
+  return {
+    pair: pairPools(sell, buy, pools.sell, pools.buy, keys, [pinSell, pinBuy]),
+    sell: candidatePools(sell, pools.sell, keys, pinSell),
+    buy: candidatePools(buy, pools.buy, keys, pinBuy),
+  };
+}
+
+/** One method over the given candidates (the resolver's lists, or a stored evidence's pools). */
+export async function priceByMethod(
   ctx: LegContext,
   method: ReferenceMethod,
-  pools: { sell: PoolInfo[]; buy: PoolInfo[] },
+  candidates: MethodCandidates,
 ): Promise<Outcome> {
-  const { fill, pinnedPools } = ctx.input;
+  const { fill } = ctx.input;
   const sell = fill.sell.mint;
   const buy = fill.buy.mint;
   const timeframe = timeframeOf(method) as Timeframe;
-  const pinSell = pinnedPools.get(sell) ?? null;
-  const pinBuy = pinnedPools.get(buy) ?? null;
-  const evidenceBase = { timeframe, distinctPrices: 0, steppedBackFrom: null as string | null };
+  const evidenceBase = { timeframe };
 
   if (method.startsWith("pair")) {
-    const candidates = pairPools(sell, buy, pools.sell, pools.buy, fill.accountKeys, [
-      pinSell,
-      pinBuy,
-    ]);
-    const found = await firstLeg(ctx, candidates, timeframe, "token", sell, buy);
+    const found = await firstLeg(ctx, candidates.pair, timeframe, "token", sell, buy);
     if (found.stop !== null) return { done: found.stop };
     const leg = found.leg;
     if (leg === null) return { reason: found.reason ?? "no_pool" };
@@ -142,25 +161,10 @@ async function tryMethod(
     };
   }
 
-  const keys = fill.accountKeys;
-  const sellLeg = await firstLeg(
-    ctx,
-    candidatePools(sell, pools.sell, keys, pinSell),
-    timeframe,
-    "usd",
-    sell,
-    "usd",
-  );
+  const sellLeg = await firstLeg(ctx, candidates.sell, timeframe, "usd", sell, "usd");
   if (sellLeg.stop !== null) return { done: sellLeg.stop };
   if (sellLeg.leg === null) return { reason: sellLeg.reason ?? "no_pool" };
-  const buyLeg = await firstLeg(
-    ctx,
-    candidatePools(buy, pools.buy, keys, pinBuy),
-    timeframe,
-    "usd",
-    buy,
-    "usd",
-  );
+  const buyLeg = await firstLeg(ctx, candidates.buy, timeframe, "usd", buy, "usd");
   if (buyLeg.stop !== null) return { done: buyLeg.stop };
   if (buyLeg.leg === null) return { reason: buyLeg.reason ?? "no_pool" };
   const a = sellLeg.leg;
@@ -216,10 +220,11 @@ export async function resolveReference(
   let thin: { reference: FillReference; own: boolean } | null = null;
   let reason: UnpricedReason | null = null;
   let secondBlocked = false;
+  const candidates = candidatesFor(input, pools);
   for (const method of deps.profile.reportMethods) {
     const timeframe = timeframeOf(method);
     if (timeframe === "trade" || (timeframe === "second" && secondBlocked)) continue;
-    const outcome = await tryMethod(ctx, method, pools);
+    const outcome = await priceByMethod(ctx, method, candidates);
     if ("done" in outcome) {
       // A plan error on second candles downgrades the fill to minute candles (design 4.2).
       if (timeframe === "second" && outcome.done.unpricedReason === "plan_error") {

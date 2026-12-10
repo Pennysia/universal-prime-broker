@@ -1,9 +1,9 @@
 import { type Mint, mint, raw, unixMs, wallet } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import { describe, expect, it } from "vitest";
-import { harness, routeOf } from "../call.test";
 import { ohlcvRequest } from "../endpoints/ohlcv";
 import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
+import { harness, routeOf } from "../harness.test";
 import type { FillToPrice, PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
 import { legQuery } from "./legs";

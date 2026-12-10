@@ -1,7 +1,7 @@
 import { mint, unixMs } from "@upb/core/model/amount";
 import { loadFixture } from "@upb/testkit/fixtures";
 import { describe, expect, it } from "vitest";
-import { harness, routeOf } from "../call.test";
+import { harness, routeOf } from "../harness.test";
 import type { CandleQuery } from "../types";
 import { fetchCandles, ohlcvRequest, parseOhlcv } from "./ohlcv";
 

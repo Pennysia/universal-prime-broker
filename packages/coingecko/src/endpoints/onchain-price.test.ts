@@ -1,7 +1,7 @@
 import { type Mint, mint } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
 import { describe, expect, it } from "vitest";
-import { harness, routeOf } from "../call.test";
+import { harness, routeOf } from "../harness.test";
 import { fetchOnchainPrices, onchainPriceRequest, parseOnchainPrice } from "./onchain-price";
 
 /** A distinct, valid address per index. */
