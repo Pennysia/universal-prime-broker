@@ -42,15 +42,20 @@ async function setup(count = 1, options: { submitted?: boolean } = {}) {
     height: lvbh - 10n,
     statuses: new Map<string, Status>(),
     failHeight: false,
+    /** Runs while the status read is out (another path changing an order meanwhile). */
+    duringRead: () => {},
   };
   const node = fakeRpc({
-    getSignatureStatuses: ([signatures]) => ({
-      context: { slot: 1 },
-      value: (signatures as string[]).map((s) => {
-        const status = chain.statuses.get(s) ?? null;
-        return status === null ? null : { slot: 99, confirmations: null, ...status };
-      }),
-    }),
+    getSignatureStatuses: ([signatures]) => {
+      chain.duringRead();
+      return {
+        context: { slot: 1 },
+        value: (signatures as string[]).map((s) => {
+          const status = chain.statuses.get(s) ?? null;
+          return status === null ? null : { slot: 99, confirmations: null, ...status };
+        }),
+      };
+    },
     getBlockHeight: () => {
       if (chain.failHeight) throw { code: -32005, message: "node is behind" };
       return Number(chain.height);
@@ -188,6 +193,24 @@ describe("settler", () => {
     expect(s.settler.running()).toBe(true);
     await s.settler.stop();
     expect(s.timers.pending()).toBe(0);
+  });
+
+  it("leaves an order that settled elsewhere during the read, and settles the rest", async () => {
+    const s = await setup(2, { submitted: false });
+    const [first, second] = s.orders;
+    if (first?.signature == null || second?.signature == null) throw new Error("no orders");
+    for (const o of [first, second]) {
+      s.chain.statuses.set(o.signature ?? "", { confirmationStatus: "confirmed", err: null });
+    }
+    // While the read is out, the first order's own submit request finishes it.
+    s.chain.duringRead = () => {
+      s.store.update(first.id, (o) => applyEvent(o, { kind: "send_refused" }, s.clock.now()));
+    };
+    s.settler.wake();
+    await s.step();
+    expect(s.store.get(first.id)).toMatchObject({ state: "failed", failure: "send_refused" });
+    expect(s.store.get(second.id)?.state).toBe("landed");
+    expect(s.landed.map((o) => o.id)).toEqual([second.id]);
   });
 
   it("stays idle with nothing in flight and wakes again on demand", async () => {

@@ -16,6 +16,7 @@ import { submitRoute } from "../routes";
 import { FLOOR } from "../testing";
 import { builtOrder, signWire } from "../testing-order";
 import { simResultOf } from "../testing-world";
+import { applyEvent } from "../transition";
 import { viewOf } from "../view";
 import { submitOrder } from "./submit";
 
@@ -107,6 +108,20 @@ describe("POST /api/v1/orders/:id/submit", () => {
     expect(chain.count("simulateTransaction")).toBe(1);
     expect(sender.sent).toHaveLength(1);
     expect(woken()).toBe(1);
+  });
+
+  it("keeps an order the settler landed while our send was still in flight", async () => {
+    const { submit, sender, store, order, clock } = await setup();
+    const send = sender.send;
+    // Sender hangs; meanwhile the RPC copy confirms and the settler's tick lands the order.
+    sender.send = async (wire) => {
+      store.update(order.id, (o) => applyEvent(o, { kind: "confirmed" }, clock.now()));
+      return send(wire);
+    };
+    const response = await submit();
+    expect(response.status).toBe(200);
+    expect(await view(response)).toMatchObject({ state: "landed", failure: null });
+    expect(store.get(order.id)?.state).toBe("landed");
   });
 
   it("declares 10 per client per minute, concurrency 4 and an 8 s deadline", async () => {
