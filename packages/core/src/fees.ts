@@ -2,15 +2,21 @@
  * Fee math and the one netOut. Every fee is a FeeLine in the mint it is paid in; only lines the
  * wallet pays and cannot get back count against what the user receives.
  */
-import { ceilDiv } from "./bps";
+import { ceilDiv, convert, crossPrice } from "./bps";
 import {
   type Lamports,
   type MicroLamportsPerCu,
   type Mint,
+  type Price,
+  type Raw,
   raw,
   type TokenAmount,
+  U64_MAX,
+  type UnixMs,
 } from "./model/amount";
-import type { FeeLine } from "./model/fees";
+import type { FeeLine, NetOut, PriceLookup } from "./model/fees";
+import { MAX_AGE_MS, type Observed } from "./model/observed";
+import { usable } from "./observed";
 
 /** Native SOL fees are lines in the wrapped-SOL mint. */
 export const SOL_MINT = "So11111111111111111111111111111111111111112" as Mint;
@@ -111,4 +117,75 @@ export function priorityLamports(limit: number, price: MicroLamportsPerCu): Lamp
 /** True when a priority fee is within MAX_PRIORITY_LAMPORTS. */
 export function withinPriorityCap(fee: Lamports): boolean {
   return fee >= 0n && fee <= MAX_PRIORITY_LAMPORTS;
+}
+
+/** Decimals of a mint (0..18); null when unknown, which makes a conversion impossible. */
+export type DecimalsLookup = (mint: Mint) => number | null;
+
+/** A price for exactly (base, quote) that is fresh enough to convert a fee; else null. */
+function feePrice(
+  prices: PriceLookup,
+  base: Mint,
+  quote: Mint | "usd",
+  now: UnixMs,
+): Observed<Price> | null {
+  const found = prices(base, quote);
+  if (!usable(found, now, MAX_AGE_MS.feeConversion)) return null;
+  return found.value.base === base && found.value.quote === quote ? found : null;
+}
+
+/**
+ * One fee in raw units of `outMint`, rounded up (against the user): directly when a fee-mint
+ * price in the output mint is known, else through two USD prices. Null when neither is.
+ */
+function feeInOutput(
+  fee: TokenAmount,
+  outMint: Mint,
+  prices: PriceLookup,
+  now: UnixMs,
+  decimals: DecimalsLookup,
+  used: Observed<Price>[],
+): bigint | null {
+  if (fee.mint === outMint || fee.raw === 0n) return fee.raw;
+  const from = decimals(fee.mint);
+  const to = decimals(outMint);
+  if (from === null || to === null) return null;
+  const direct = feePrice(prices, fee.mint, outMint, now);
+  if (direct !== null) {
+    used.push(direct);
+    return convert(fee, from, direct.value, to, "ceil")?.raw ?? null;
+  }
+  const feeUsd = feePrice(prices, fee.mint, "usd", now);
+  const outUsd = feePrice(prices, outMint, "usd", now);
+  if (feeUsd === null || outUsd === null) return null;
+  const cross = crossPrice(feeUsd.value, outUsd.value, "ceil");
+  if (cross === null) return null;
+  used.push(feeUsd, outUsd);
+  return convert(fee, from, cross, to, "ceil")?.raw ?? null;
+}
+
+/**
+ * The one netOut behind ranking, offer rows, "vs best", the receipt and the report: the gross
+ * output minus every wallet-paid, non-recoverable fee, converted into the output mint with
+ * prices no older than MAX_AGE_MS.feeConversion and rounded against the user. `fees` and `net`
+ * are null when any counted fee cannot be converted; never a guess. A net below zero is 0.
+ */
+export function netOut(
+  out: TokenAmount,
+  fees: readonly FeeLine[],
+  prices: PriceLookup,
+  now: UnixMs,
+  decimals: DecimalsLookup,
+): NetOut {
+  const used: Observed<Price>[] = [];
+  let total = 0n;
+  for (const line of fees) {
+    if (!countsAgainstUser(line)) continue;
+    const inOut = feeInOutput(line.amount, out.mint, prices, now, decimals, used);
+    if (inOut === null) return { gross: out.raw, fees: null, net: null, conversion: [] };
+    total += inOut;
+  }
+  if (total > U64_MAX) return { gross: out.raw, fees: null, net: null, conversion: [] };
+  const net = total >= out.raw ? 0n : out.raw - total;
+  return { gross: out.raw, fees: total as Raw, net: net as Raw, conversion: [...new Set(used)] };
 }

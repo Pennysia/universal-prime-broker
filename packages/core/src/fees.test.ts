@@ -1,8 +1,11 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   accountRent,
   baseFee,
   countsAgainstUser,
+  type DecimalsLookup,
+  netOut,
   priorityFee,
   priorityLamports,
   SOL_MINT,
@@ -10,7 +13,22 @@ import {
   tipFee,
   withinPriorityCap,
 } from "./fees";
-import { type Lamports, lamports, microLamportsPerCu, mint, raw } from "./model/amount";
+import {
+  type Lamports,
+  lamports,
+  type Mint,
+  microLamportsPerCu,
+  mint,
+  type Price,
+  type PriceE18,
+  type Raw,
+  raw,
+  U64_MAX,
+  type UnixMs,
+  unixMs,
+} from "./model/amount";
+import type { FeeLine, PriceLookup } from "./model/fees";
+import { MAX_AGE_MS, type Observed } from "./model/observed";
 
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 const TIP_ACCOUNT = "4ACfpUFoaSD9bfPdeu6DBt89gB6ENTeHBXCAi87NhDEE";
@@ -108,5 +126,119 @@ describe("withinPriorityCap", () => {
     expect(withinPriorityCap(priorityLamports(1_400_000, price(714_286n)))).toBe(false);
     expect(withinPriorityCap(priorityLamports(1_000_000, price(1_000_001n)))).toBe(false);
     expect(withinPriorityCap(-1n as Lamports)).toBe(false);
+  });
+});
+
+describe("netOut", () => {
+  const NOW = unixMs(Date.UTC(2026, 11, 10, 12, 0, 0));
+  const BONK = mint("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+  const E18 = 10n ** 18n;
+  const DECIMALS: Record<string, number> = { [SOL_MINT]: 9, [USDC]: 6, [BONK]: 5 };
+  const decimals: DecimalsLookup = (m) => DECIMALS[m] ?? null;
+
+  function observed(base: Mint, quote: Price["quote"], value: bigint, age = 1_000) {
+    const price: Price = { value: value as PriceE18, base, quote };
+    const o: Observed<Price> = {
+      value: price,
+      source: { id: "coingecko", endpoint: "simple token price" },
+      observedAt: (NOW - age) as UnixMs,
+      fetchedAt: NOW,
+    };
+    return o;
+  }
+
+  function lookup(...known: Observed<Price>[]): PriceLookup {
+    return (base, quote) =>
+      known.find((o) => o.value.base === base && o.value.quote === quote) ?? null;
+  }
+
+  const solUsdc = observed(SOL_MINT, USDC, 150n * E18);
+  const usdcOut = (n: bigint) => ({ mint: USDC, raw: raw(n) });
+
+  it("converts SOL fees into the output mint, rounded against the user", () => {
+    const fees = [baseFee(1), priorityFee(lamports(601n), "exact")];
+    const result = netOut(usdcOut(1_000_000n), fees, lookup(solUsdc), NOW, decimals);
+    // 5,601 lamports × 150 USDC/SOL = 840.15 raw USDC → 841
+    expect(result).toEqual({ gross: 1_000_000n, fees: 841n, net: 999_159n, conversion: [solUsdc] });
+  });
+
+  it("goes through two USD prices when no direct price is known", () => {
+    const solUsd = observed(SOL_MINT, "usd", 150n * E18);
+    const bonkUsd = observed(BONK, "usd", 20n * 10n ** 12n); // $0.00002
+    const result = netOut(
+      { mint: BONK, raw: raw(10n ** 12n) },
+      [tipFee(lamports(5_000n), "tip")],
+      lookup(solUsd, bonkUsd),
+      NOW,
+      decimals,
+    );
+    // 5,000 lamports = $0.00075 = 37.5 BONK = 3,750,000 raw at 5 decimals
+    expect(result.fees).toBe(3_750_000n);
+    expect(result.conversion).toEqual([solUsd, bonkUsd]);
+  });
+
+  it("needs no price when the output mint is SOL or the fee is in the output mint", () => {
+    const fees = [baseFee(1), thirdPartyFee({ mint: SOL_MINT, raw: raw(10_000n) }, "x")];
+    const result = netOut({ mint: SOL_MINT, raw: raw(1_000_000n) }, fees, lookup(), NOW, decimals);
+    expect(result).toEqual({ gross: 1_000_000n, fees: 15_000n, net: 985_000n, conversion: [] });
+  });
+
+  it("is null, never 0, when a counted fee cannot be priced", () => {
+    const unpriced = { gross: 1_000_000n, fees: null, net: null, conversion: [] };
+    const fees = [baseFee(1)];
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(), NOW, decimals)).toEqual(unpriced);
+    const stale = observed(SOL_MINT, USDC, 150n * E18, MAX_AGE_MS.feeConversion + 1);
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(stale), NOW, decimals)).toEqual(unpriced);
+    const ageUnknown: Observed<Price> = { ...solUsdc, observedAt: null };
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(ageUnknown), NOW, decimals)).toEqual(unpriced);
+    const noDecimals: DecimalsLookup = () => null;
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(solUsdc), NOW, noDecimals)).toEqual(unpriced);
+    // a lookup that answers with the wrong unit is not used
+    const wrong = lookup(observed(SOL_MINT, BONK, 150n * E18));
+    expect(netOut(usdcOut(1_000_000n), fees, (b) => wrong(b, BONK), NOW, decimals)).toEqual(
+      unpriced,
+    );
+  });
+
+  it("excludes recoverable rent and lines someone else pays, even when unpriced", () => {
+    const fees = [accountRent(lamports(2_039_280n), true), baseFee(1, "other")];
+    expect(netOut(usdcOut(500n), fees, lookup(), NOW, decimals)).toEqual({
+      gross: 500n,
+      fees: 0n,
+      net: 500n,
+      conversion: [],
+    });
+  });
+
+  it("floors the net at zero when fees exceed the output", () => {
+    const result = netOut(usdcOut(500n), [baseFee(1)], lookup(solUsdc), NOW, decimals);
+    expect(result.fees).toBe(750n);
+    expect(result.net).toBe(0n);
+  });
+
+  it("net = gross − Σ counted fees, exactly, for fees in the output mint", () => {
+    const line = fc.record({
+      raw: fc.bigInt({ min: 0n, max: 10n ** 15n }),
+      payer: fc.constantFrom("wallet" as const, "other" as const),
+      recoverable: fc.boolean(),
+    });
+    fc.assert(
+      fc.property(fc.bigInt({ min: 0n, max: U64_MAX }), fc.array(line), (gross, lines) => {
+        const fees: FeeLine[] = lines.map((l) => ({
+          kind: "third_party",
+          amount: { mint: USDC, raw: l.raw as Raw },
+          basis: "exact",
+          payer: l.payer,
+          recoverable: l.recoverable,
+          to: "x",
+        }));
+        const counted = lines
+          .filter((l) => l.payer === "wallet" && !l.recoverable)
+          .reduce((sum, l) => sum + l.raw, 0n);
+        const result = netOut(usdcOut(gross), fees, lookup(), NOW, decimals);
+        expect(result.fees).toBe(counted);
+        expect(result.net).toBe(counted >= gross ? 0n : gross - counted);
+      }),
+    );
   });
 });
