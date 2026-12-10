@@ -7,7 +7,16 @@ import type { SimResult } from "../types";
 import { checkEffects, type EffectsContext } from "./effects";
 import { reasonOf } from "./refuse";
 import { normaliseSim } from "./sim";
-import { AMOUNT, ATTACKER, type Case, FLOOR, TIP_LAMPORTS, VAULT_B, WALLET } from "./testing";
+import {
+  AMOUNT,
+  ATTACKER,
+  type Case,
+  FLOOR,
+  systemAccount,
+  TIP_LAMPORTS,
+  VAULT_B,
+  WALLET,
+} from "./testing";
 import {
   addLamports,
   DELIVERED,
@@ -78,6 +87,40 @@ describe("effects: honest swaps", () => {
     const s = await simulated("token_token");
     editToken(s.post, s.c.accounts.output, (t) => ({ ...t, amount: FLOOR }));
     expect(effects(s).delivered).toBe(FLOOR);
+  });
+});
+
+describe("effects: a pre-funded output address", () => {
+  // Anyone can send lamports to a wallet's ATA address before it exists; CreateIdempotent
+  // then tops it up to rent, allocates it and assigns it to the token program.
+  const PREFUND = 890_880n;
+
+  it("a token output opened over a System account passes, with the top-up as rent", async () => {
+    const s = await simulated("token_token");
+    const { output } = s.c.accounts;
+    s.pre.set(output, systemAccount(output, PREFUND));
+    addLamports(s.post, WALLET, PREFUND);
+    const e = effects(s);
+    expect(e.delivered).toBe(DELIVERED);
+    expect(e.solSpent).toBe(s.fee + TIP_LAMPORTS + T22_RENT - PREFUND);
+    expect(e.solBound).toBe(s.fee + TIP_LAMPORTS + T22_RENT - PREFUND);
+  });
+
+  it("the wSOL account opened over a System account passes when buying SOL", async () => {
+    const s = await simulated("token_sol");
+    const wsol = s.c.accounts.wsol;
+    if (wsol === null) throw new Error("wsol");
+    s.pre.set(wsol, systemAccount(wsol, PREFUND));
+    addLamports(s.post, WALLET, PREFUND);
+    expect(effects(s).delivered).toBe(DELIVERED);
+  });
+
+  it("a System account with data at the output is still an owner change", async () => {
+    const s = await simulated("token_token");
+    const { output } = s.c.accounts;
+    s.pre.set(output, systemAccount(output, PREFUND, new Uint8Array(8)));
+    addLamports(s.post, WALLET, PREFUND);
+    expect(reason(s)).toBe("owner_changed");
   });
 });
 

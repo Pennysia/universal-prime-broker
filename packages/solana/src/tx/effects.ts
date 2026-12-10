@@ -12,6 +12,8 @@
  * - the wallet stopped being a plain System account (Allocate, Assign);
  * - the wallet's SOL (lamports plus wSOL) fell by more than the amount (when selling SOL) +
  *   the fee + the tip + the rent of the output account we open.
+ * Lamports sent to the address of an account we create before it exists (a System account
+ * with no data) count as absent; the rent we allow is then only the wallet's top-up.
  *
  * Limitation: when buying SOL the guarded wSOL account is closed by our own tidy, so its
  * post-swap amount is not in the final state; delivery is then the wallet's SOL change with
@@ -73,6 +75,18 @@ const COMPOSED_PROGRAMS = new Set<Address>([
 
 const failed = (reason: string, detail: Record<string, string> = {}) =>
   refuse("simulation_failed", reason, detail);
+
+/**
+ * Lamports someone sent to the address of an account we create (System-owned, no data) are
+ * not an account: our CreateIdempotent tops them up to rent and assigns the address to the
+ * token program. That is an opening, not an owner change.
+ */
+function unopened(ch: AccountChange, created: ReadonlySet<Address>): AccountChange {
+  const { pre } = ch;
+  if (!created.has(ch.address) || pre === null) return ch;
+  if (pre.owner !== SYSTEM_PROGRAM || pre.data.length > 0) return ch;
+  return { ...ch, pre: null, preToken: null };
+}
 
 function amountOf(token: AccountChange["preToken"]): bigint {
   return token?.amount ?? 0n;
@@ -138,14 +152,16 @@ function checkWalletAccounts(changes: readonly AccountChange[], ctx: EffectsCont
 export function checkEffects(n: NormalisedSim, ctx: EffectsContext): Effects {
   const { wallet, output, wsol, sell, buy } = ctx.accounts;
   const { balances, inner } = n.sim;
-  checkAuthorities(n.changes, wallet);
-  const walletChange = n.changes.find((ch) => ch.address === wallet);
+  const created = new Set<Address>(wsol === null ? [output] : [output, wsol]);
+  const changes = n.changes.map((ch) => unopened(ch, created));
+  checkAuthorities(changes, wallet);
+  const walletChange = changes.find((ch) => ch.address === wallet);
   const walletPost = walletChange?.post ?? null;
   if (walletPost === null) throw refuse("simulation_unavailable", "accounts_missing");
   if (walletPost.owner !== SYSTEM_PROGRAM || walletPost.data.length > 0) {
     throw failed("wallet_allocated");
   }
-  checkWalletAccounts(n.changes, ctx);
+  checkWalletAccounts(changes, ctx);
 
   // Evidence of SOL outside the swap: our instructions and their own inner ones, never the
   // swap's inner instructions (a tip or an account opened there is the swap's cost).
@@ -168,21 +184,25 @@ export function checkEffects(n: NormalisedSim, ctx: EffectsContext): Effects {
 
   let outputDelta: bigint | null = null;
   if (buy.mint !== WSOL_MINT) {
-    const out = n.changes.find((ch) => ch.address === output);
+    const out = changes.find((ch) => ch.address === output);
     if (out === undefined || out.postToken?.owner !== wallet) {
       throw failed("delivery_outside_guard");
     }
     outputDelta = amountOf(out.postToken) - amountOf(out.preToken);
     if (outputDelta !== delivered) throw failed("delivery_outside_guard");
   }
-  if (wsol !== null && n.changes.find((ch) => ch.address === wsol)?.post != null) {
+  if (wsol !== null && changes.find((ch) => ch.address === wsol)?.post != null) {
     throw failed("wsol_left_open");
   }
 
   const fee = walletFee(balances, wallet);
   if (fee === null) throw refuse("simulation_unavailable", "fee_missing");
-  const outputOpened = n.changes.find((ch) => ch.address === output)?.pre == null;
-  const opened = buy.mint !== WSOL_MINT && outputOpened ? ctx.outputRent : 0n;
+  // The rent the wallet pays to open the output: the rent minus what the address already held.
+  const out = n.changes.find((ch) => ch.address === output);
+  const outputOpened = changes.find((ch) => ch.address === output)?.pre == null;
+  const held = out?.pre?.lamports ?? 0n;
+  const topUp = ctx.outputRent > held ? ctx.outputRent - held : 0n;
+  const opened = buy.mint !== WSOL_MINT && outputOpened ? topUp : 0n;
   const solBound = (sell.mint === WSOL_MINT ? ctx.amount : 0n) + fee + ctx.tip + opened;
   const solSpent = -(ownerDeltas(balances, wallet).get(WSOL_MINT) ?? 0n);
   if (solSpent > solBound) throw failed("sol_spend");
