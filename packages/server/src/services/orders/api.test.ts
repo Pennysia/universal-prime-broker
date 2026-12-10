@@ -15,7 +15,7 @@ async function setup() {
   const coingecko = {
     priceFill: async () => ({ reference: null, unpricedReason: "no_pool" as const, retryAt: null }),
   };
-  const outcome = await readReceipt({ rpc: landed.chain, coingecko }, landed.order);
+  const outcome = await readReceipt({ rpc: landed.chain, coingecko, clock }, landed.order);
   if (outcome.kind !== "done") throw new Error("no receipt");
   landed.store.update(landed.order.id, (o) => ({ ...o, receipt: outcome.receipt }));
   clock.advance(1); // a new order id (the test random follows the clock)

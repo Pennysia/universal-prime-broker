@@ -5,7 +5,7 @@ import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createReceiptQueue, MAX_READS } from "./receipts";
+import { createReceiptQueue, MAX_READS, MAX_REPRICES } from "./receipts";
 import { createSettler, SETTLE_INTERVAL_MS } from "./settler";
 import { landedOrder } from "./testing-order";
 
@@ -54,6 +54,19 @@ describe("receipt queue", () => {
     await s.queue.run();
     expect(s.priced()).toBe(2);
     expect(s.store.get(s.order.id)?.receipt?.row.unpricedReason).toBe("no_pool");
+    expect(s.queue.pending()).toBe(false);
+  });
+
+  it("prices a budget-refused reference again, at most MAX_REPRICES times", async () => {
+    const retryAt = unixMs(fixedClock().now() + 30_000);
+    const s = await setup([{ reference: null, unpricedReason: "budget", retryAt }]);
+    s.queue.landed(s.order);
+    for (let i = 0; i < MAX_REPRICES + 3; i += 1) {
+      await s.queue.run();
+      s.clock.advance(60_000);
+    }
+    expect(s.priced()).toBe(MAX_REPRICES + 1);
+    expect(s.store.get(s.order.id)?.receipt?.row.unpricedReason).toBe("budget");
     expect(s.queue.pending()).toBe(false);
   });
 

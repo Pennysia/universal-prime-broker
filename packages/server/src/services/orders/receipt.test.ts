@@ -11,7 +11,7 @@ import { editToken } from "@upb/solana/tx/testing-sim";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
-import { readReceipt } from "./receipt";
+import { BUDGET_RETRY_MS, readReceipt } from "./receipt";
 import { FLOOR, SOL, USDC } from "./testing";
 import { landedOrder } from "./testing-order";
 import { DELIVERED } from "./testing-world";
@@ -96,7 +96,7 @@ describe("readReceipt", () => {
       unpricedReason: null,
       ownTradeInWindow: false,
     }));
-    const outcome = await readReceipt({ rpc: chain, coingecko: cg }, order);
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
     expect(outcome.kind).toBe("done");
     if (outcome.kind !== "done" || order.signature === null) return;
     const tx = chain.landed.get(order.signature);
@@ -118,7 +118,7 @@ describe("readReceipt", () => {
     const clock = fixedClock();
     const { order, chain } = await landedOrder(KEYS, clock);
     const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
-    await readReceipt({ rpc: chain, coingecko: cg }, order);
+    await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
     const [input] = cg.asked;
     expect(input?.fill).toMatchObject({
       signature: order.signature,
@@ -135,12 +135,38 @@ describe("readReceipt", () => {
     const { order, chain } = await landedOrder(KEYS, clock);
     const retryAt = unixMs(clock.now() + 120_000);
     const cg = pricer(() => ({ reference: null, unpricedReason: "pending", retryAt }));
-    const outcome = await readReceipt({ rpc: chain, coingecko: cg }, order);
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
     expect(outcome).toMatchObject({ kind: "done", repriceAt: retryAt });
     if (outcome.kind === "done") {
       expect(outcome.receipt.row).toMatchObject({ unpricedReason: "pending", reference: null });
       expect(outcome.receipt.row.stages.landed).toBe(DELIVERED);
     }
+  });
+
+  it("prices again when the budget refused, at the time priceFill gave", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const retryAt = unixMs(clock.now() + 30_000);
+    const cg = pricer(() => ({ reference: null, unpricedReason: "budget", retryAt }));
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(outcome).toMatchObject({ kind: "done", repriceAt: retryAt });
+    if (outcome.kind === "done") expect(outcome.receipt.row.unpricedReason).toBe("budget");
+  });
+
+  it("prices again a budget minute later when the budget refusal was thrown", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const cg = {
+      priceFill: async (): Promise<PriceFillResult> => {
+        throw new ApiError("budget_exhausted", "budget");
+      },
+    };
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(outcome).toMatchObject({
+      kind: "done",
+      repriceAt: clock.now() + BUDGET_RETRY_MS,
+    });
+    if (outcome.kind === "done") expect(outcome.receipt.row.unpricedReason).toBe("budget");
   });
 
   it("keeps the landed amount when pricing throws, with a reason", async () => {
@@ -151,7 +177,7 @@ describe("readReceipt", () => {
         throw new ApiError("plan_error", "plan");
       },
     };
-    const outcome = await readReceipt({ rpc: chain, coingecko: cg }, order);
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
     expect(outcome).toMatchObject({ kind: "done", repriceAt: null });
     if (outcome.kind === "done") expect(outcome.receipt.row.unpricedReason).toBe("plan_error");
   });
@@ -161,7 +187,9 @@ describe("readReceipt", () => {
     const { order, chain } = await landedOrder(KEYS, clock);
     chain.landed.clear();
     const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
-    expect(await readReceipt({ rpc: chain, coingecko: cg }, order)).toEqual({ kind: "retry" });
+    expect(await readReceipt({ rpc: chain, coingecko: cg, clock }, order)).toEqual({
+      kind: "retry",
+    });
     expect(cg.asked).toEqual([]);
   });
 
@@ -172,7 +200,7 @@ describe("readReceipt", () => {
       if (output !== undefined) editToken(post, output, (s) => ({ ...s, amount: FLOOR - 1n }));
     });
     const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
-    expect(await readReceipt({ rpc: chain, coingecko: cg }, order)).toEqual({
+    expect(await readReceipt({ rpc: chain, coingecko: cg, clock }, order)).toEqual({
       kind: "unreadable",
       reason: "below_signed_minimum",
     });

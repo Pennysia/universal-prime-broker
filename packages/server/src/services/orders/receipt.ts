@@ -3,7 +3,9 @@
  * delivered with the one delivery function, price the fill with the one priceFill, and build
  * the row with the one buildFillRow and the order's stages, so the receipt and the order's
  * report row are the same function on the same inputs. A reference whose candles are not
- * final yet (index lag) leaves the row `pending`, with the time to price it again.
+ * final yet (index lag) leaves the row `pending`, and one the CoinGecko budget refused leaves
+ * it `budget`; both come with the time to price it again (the time priceFill gave, or one
+ * budget minute after a refusal that gave none).
  *
  * Nothing is guessed: a transaction the node does not return yet is read again later; one
  * that does not read as this order's swap (other legs, a delivery the parser and the delivery
@@ -11,10 +13,11 @@
  */
 import type { CoinGecko, PriceFillResult } from "@upb/coingecko/types";
 import { buildFillRow, type ParsedSwap, type PricedFill } from "@upb/core/fill-row";
-import type { Mint, Raw, UnixMs } from "@upb/core/model/amount";
+import { type Mint, type Raw, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Receipt } from "@upb/core/model/order";
 import type { TokenLeg, UnpricedReason } from "@upb/core/model/report";
+import type { Clock } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS, reviewedToken } from "@upb/core/tokens/reviewed";
 import { deliveredBySwap } from "@upb/solana/balance/delivered";
 import { venueOf } from "@upb/solana/read/labels";
@@ -25,12 +28,16 @@ import type { StoredOrder } from "../../apis";
 export interface ReceiptDeps {
   rpc: Pick<Rpc, "getTransactions">;
   coingecko: Pick<CoinGecko, "priceFill">;
+  clock: Pick<Clock, "now">;
 }
+
+/** When the budget refused without a time: one budget minute later. */
+export const BUDGET_RETRY_MS = 60_000;
 
 export type ReceiptOutcome =
   /** The node has no readable transaction yet: read again later. */
   | { kind: "retry" }
-  /** `repriceAt`: when a pending reference can be priced again; else null. */
+  /** `repriceAt`: when a `pending` or `budget` row can be priced again; else null. */
   | { kind: "done"; receipt: Receipt; repriceAt: UnixMs | null }
   /** Never a receipt for this order. */
   | { kind: "unreadable"; reason: string };
@@ -107,6 +114,14 @@ async function price(deps: ReceiptDeps, swap: ParsedSwap, tx: ParsedTx): Promise
   }
 }
 
+/** Index lag and a refused budget pass; every other reason is final. */
+function repriceAt(result: PriceFillResult, now: number): UnixMs | null {
+  if (result.reference !== null) return null;
+  if (result.unpricedReason === "pending") return result.retryAt;
+  if (result.unpricedReason === "budget") return result.retryAt ?? unixMs(now + BUDGET_RETRY_MS);
+  return null;
+}
+
 export async function readReceipt(deps: ReceiptDeps, order: StoredOrder): Promise<ReceiptOutcome> {
   if (order.state !== "landed" || order.signature === null) {
     return { kind: "unreadable", reason: "not_landed" };
@@ -134,7 +149,9 @@ export async function readReceipt(deps: ReceiptDeps, order: StoredOrder): Promis
     // Landed below the signed minimum: the guard failed, so this is no fill to show.
     return { kind: "unreadable", reason: "below_signed_minimum" };
   }
-  const repriceAt =
-    result.reference === null && result.unpricedReason === "pending" ? result.retryAt : null;
-  return { kind: "done", receipt: { orderId: order.id, row }, repriceAt };
+  return {
+    kind: "done",
+    receipt: { orderId: order.id, row },
+    repriceAt: repriceAt(result, deps.clock.now()),
+  };
 }
