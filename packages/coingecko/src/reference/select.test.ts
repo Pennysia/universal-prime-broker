@@ -79,6 +79,12 @@ describe("selectReference", () => {
     expect(bandFromCandles(tight, BigInt(1_000_000) * E18, CANDLE_BAND_FLOOR).band).toBe(1_000n);
   });
 
+  it("band rounds up when the division is not exact (wider is the safe side)", () => {
+    // (3 − 2) / 3 / 2 = 1/6 = 166,666.67 centi-bps → 166,667.
+    const odd = [c(NOON - MIN, 2, 3, 3)];
+    expect(bandFromCandles(odd, 3n * E18, CANDLE_BAND_FLOOR).band).toBe(166_667n);
+  });
+
   it("a thin window is widened once, then has no band", () => {
     // One flat candle in the 3-minute window, a different price 5 minutes back.
     const widened = series([c(NOON - 6 * MIN, 90, 110, 100), c(NOON - MIN, 100, 100, 100)]);
