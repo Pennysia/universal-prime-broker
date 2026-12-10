@@ -1,0 +1,7 @@
+.left {
+  font-variant-numeric: tabular-nums;
+}
+
+.expired {
+  color: var(--text-muted);
+}
