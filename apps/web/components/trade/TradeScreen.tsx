@@ -1,6 +1,7 @@
 "use client";
 
 import type { Raw } from "@upb/core/model/amount";
+import type { Offer } from "@upb/core/model/offer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import {
@@ -12,6 +13,7 @@ import {
   type RiskTick as Tick,
 } from "../../lib/trade/cta";
 import { rankedOffers, tokenLookup } from "../../lib/trade/offers";
+import { type ResumeFrom, resumeFrom, resumeOn } from "../../lib/trade/resume";
 import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store";
 import { useOrder } from "../../lib/trade/useOrder";
 import { useRenderAt, useTrade } from "../../lib/trade/useTrade";
@@ -31,9 +33,6 @@ import { SwapButton } from "./SwapButton";
 import { TradeForm } from "./TradeForm";
 import styles from "./TradeScreen.module.css";
 
-/** How long after a re-quote a new book may still start the order the click asked for. */
-const RESUME_MS = 8_000;
-
 /** The trade screen: inputs, live offers against the market, and the one trade button. */
 export function TradeScreen() {
   const tokensResource = useResource("tokens", (api, signal) => api.tokens({ signal }));
@@ -51,12 +50,12 @@ export function TradeScreen() {
   /** The book's market out when the order started: the receipt's market at quote. */
   const startedMarketOut = useRef<Raw | null>(null);
   /**
-   * Set by Rebuild or a Swap on an expiring offer: the quote it came from and when. The next new
-   * book within RESUME_MS starts the order.
+   * Set by Rebuild or a Swap on an expiring offer: the book, inputs and offer on screen. The next
+   * new book starts the order only on those terms (resumeOn); otherwise it waits for a click.
    */
-  const rebuildFrom = useRef<{ quoteId: string; at: number } | null>(null);
+  const rebuildFrom = useRef<ResumeFrom | null>(null);
   const rebuild = () => {
-    rebuildFrom.current = { quoteId: book?.quoteId ?? "", at: Date.now() };
+    rebuildFrom.current = resumeFrom(state.key, book, offer, Date.now());
     fetcher.fetch();
   };
 
@@ -69,7 +68,7 @@ export function TradeScreen() {
   const { sell, buy } = state.inputs;
   const locked = state.phase === "order";
 
-  const ctaInput = (at: number): CtaInput => {
+  const ctaInput = (at: number, forOffer: Offer | null = offer): CtaInput => {
     const problem = amountProblem(state.inputs.amount, sell?.decimals ?? null);
     return {
       ordersAvailable: meta === null ? null : meta.capabilities.orders,
@@ -84,7 +83,7 @@ export function TradeScreen() {
             : { kind: "ok" },
       loading: state.loading,
       error,
-      offer,
+      offer: forOffer,
       quoteKey: state.key,
       funds: null,
       tick,
@@ -94,12 +93,12 @@ export function TradeScreen() {
   };
   const cta = ctaState(ctaInput(now));
 
-  const startSwap = () => {
+  const startSwap = (chosen: Offer | null) => {
     const signer = walletStore.signer();
-    if (signer === null || book === null || offer === null) return;
+    if (signer === null || book === null || chosen === null) return;
     startedMarketOut.current = book.reference.marketOut;
     store.setPhase("order");
-    const intent = { quoteId: book.quoteId, offerId: offer.id, taker: signer.address };
+    const intent = { quoteId: book.quoteId, offerId: chosen.id, taker: signer.address };
     void runner.start(intent, signer).finally(() => store.setPhase("edit"));
   };
 
@@ -110,7 +109,7 @@ export function TradeScreen() {
     if (action === "connect") setPicking(true);
     if (action === "requote") fetcher.fetch();
     if (action === "requote_swap") rebuild();
-    if (action === "swap") startSwap();
+    if (action === "swap") startSwap(offer);
   };
 
   const onRebuild = () => {
@@ -118,15 +117,21 @@ export function TradeScreen() {
     rebuild();
   };
 
-  // After Rebuild or a Swap on an expiring offer, the first new book starts the order, if the
-  // button would allow it then.
+  // After Rebuild or a Swap on an expiring offer, the first new book starts the order only for
+  // the same inputs and offer, at a floor no lower, and if the button would allow it then.
   const resume = useRef(() => {});
   resume.current = () => {
     const from = rebuildFrom.current;
-    if (from === null || book === null || book.quoteId === from.quoteId) return;
+    if (from === null) return;
+    const next = resumeOn(from, state.key, book, Date.now());
+    if (next.kind === "wait") return;
     rebuildFrom.current = null;
-    if (Date.now() - from.at > RESUME_MS) return;
-    if (ctaState(ctaInput(Date.now())).action === "swap") onAction("swap");
+    if (next.kind === "stop") return;
+    store.select(next.offer.id);
+    const fresh = ctaState(ctaInput(Date.now(), next.offer));
+    if (!fresh.enabled || fresh.action !== "swap") return;
+    assertCta(fresh, "swap");
+    startSwap(next.offer);
   };
   const quoteId = book?.quoteId ?? null;
   useEffect(() => {
