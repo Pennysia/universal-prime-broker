@@ -14,7 +14,7 @@
     "dev:web": "pnpm --filter @upb/web dev",
     "build": "pnpm typecheck && pnpm --filter @upb/web build",
     "smoke": "pnpm --filter @upb/server-app exec tsx ../../scripts/smoke.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run --project unit",
