@@ -4,7 +4,8 @@
  * leg is never the reference), never one of the wallet's own (sent by it, or a swap discovery
  * found), never one GeckoTerminal flags anomalous. If the wallet's own swap on one of the
  * fill's mints lies in the window, the reference steps back to a trade before it (within the
- * 10-minute maximum age), else the row is flagged. The answer is `pending` until the trades
+ * 10-minute maximum age), else the row is flagged and the band window reaches back past the
+ * own swap so it includes that swap's move. The answer is `pending` until the trades
  * are final (INDEX_LAG_MS after the fill), and `no_candle` when the series does not reach back
  * past the fill (keyless and Demo see only the last 300 trades). The band is half the range of
  * the eligible trade prices in the window, floored at 50 bps; fewer than 2 distinct prices
@@ -106,9 +107,14 @@ export function selectPriorTrade(series: TradeSeries, input: PriceFillInput): Tr
     }
     return null;
   };
-  const pick = (cutoff: number, chosen: { trade: PoolTrade; price: bigint }) => {
+  /** `ownAt`: a flagged own swap; the window then reaches back past it to include its move. */
+  const pick = (
+    cutoff: number,
+    chosen: { trade: PoolTrade; price: bigint },
+    ownAt: number | null,
+  ) => {
     const bandFor = (width: number) => {
-      const from = cutoff - width;
+      const from = Math.min(cutoff - width, ownAt === null ? cutoff : ownAt - TRADE_BAND_WINDOW_MS);
       const prices = eligible
         .filter((e) => e.trade.at >= from && e.trade.at <= chosen.trade.at)
         .map((e) => e.price);
@@ -135,7 +141,7 @@ export function selectPriorTrade(series: TradeSeries, input: PriceFillInput): Tr
   let chosen = last;
   let cutoff: number = fill.blockTime;
   let steppedBackFrom: string | null = null;
-  let flagged = false;
+  let flaggedAt: number | null = null;
   if (ownInWindow !== undefined && ownInWindow.blockTime <= last.trade.at) {
     const earlier = lastBefore(ownInWindow.blockTime);
     if (earlier !== null && fill.blockTime - earlier.trade.at <= maxAge) {
@@ -143,10 +149,12 @@ export function selectPriorTrade(series: TradeSeries, input: PriceFillInput): Tr
       cutoff = ownInWindow.blockTime;
       steppedBackFrom = ownInWindow.signature;
     } else {
-      flagged = true;
+      // Step 5: no reference before the own swap → flag the row, and widen the band window
+      // back past the swap so the band includes its move.
+      flaggedAt = ownInWindow.blockTime;
     }
   }
-  const { band, distinct, window } = pick(cutoff, chosen);
+  const { band, distinct, window } = pick(cutoff, chosen, flaggedAt);
   return {
     ok: true,
     trade: chosen.trade,
@@ -156,6 +164,6 @@ export function selectPriorTrade(series: TradeSeries, input: PriceFillInput): Tr
     distinctPrices: distinct,
     window,
     steppedBackFrom,
-    ownTradeInWindow: flagged,
+    ownTradeInWindow: flaggedAt !== null,
   };
 }

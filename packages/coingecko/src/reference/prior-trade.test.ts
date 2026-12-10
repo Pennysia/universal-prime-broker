@@ -157,4 +157,19 @@ describe("selectPriorTrade", () => {
       ownTradeInWindow: true,
     });
   });
+
+  it("widens a flagged row's band window back past the own swap, to include its move", () => {
+    // The only trade before the own swap is past the 10-minute age: no step-back, flagged.
+    const trades = series([
+      trade("pre", 610, 2000n),
+      trade("x", 580, 2100n),
+      trade("y", 100, 2100n),
+      trade("z", 10, 2100n),
+    ]);
+    const got = selectPriorTrade(trades, input([ownSwap("own", 590)]));
+    expect(got).toMatchObject({ ok: true, trade: { txHash: "z" }, ownTradeInWindow: true });
+    // 2000 → 2100 around 2100: half of 100/2100 = 238.1 bps, not the 50 bps floor.
+    expect(got.ok && got.bandCentiBps).toBe(23_810n);
+    expect(got.ok && got.window).toEqual({ from: AT - 790_000, to: AT });
+  });
 });
