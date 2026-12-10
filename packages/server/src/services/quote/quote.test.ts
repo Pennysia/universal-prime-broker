@@ -280,3 +280,29 @@ describe("GET /api/v1/quote", () => {
     expect(book.offers[0]?.vsMarket.reason).toBe("no_reference");
   });
 });
+
+describe("QuoteApi.loadQuotedOffer", () => {
+  it("loads the offer as quoted, server-side, until it expires (then null → quote_expired)", async () => {
+    const { app, instance, clock } = setup((now) => [
+      fixtureProvider("jupiter", ok("jupiter", 149_000_000n, now)),
+    ]);
+    const { book } = await bookOf(await app.fetch(QUERY));
+    const offer = book.offers[0];
+    if (offer === undefined) throw new Error("expected an offer");
+    const quoted = instance.api.loadQuotedOffer(book.quoteId, offer.id, clock.now());
+    expect(quoted?.offer).toEqual(offer);
+    expect(quoted?.request).toEqual(book.request);
+    expect(quoted?.book).toEqual({
+      quoteId: book.quoteId,
+      reference: book.reference,
+      createdAt: book.createdAt,
+    });
+    expect(JSON.stringify(quoted?.providerQuote.payload)).toContain(PAYLOAD);
+
+    const justBefore = unixMs(offer.expiresAt - 1);
+    expect(instance.api.loadQuotedOffer(book.quoteId, offer.id, justBefore)).not.toBeNull();
+    expect(instance.api.loadQuotedOffer(book.quoteId, offer.id, offer.expiresAt)).toBeNull();
+    expect(instance.api.loadQuotedOffer(book.quoteId, "raptor:x", clock.now())).toBeNull();
+    expect(instance.api.loadQuotedOffer("q_unknown000000000000", offer.id, clock.now())).toBeNull();
+  });
+});

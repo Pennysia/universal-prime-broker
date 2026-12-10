@@ -95,7 +95,12 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
       const entry = await cache.get(quoteKey(request), () => load(request, pair));
       return entry.book;
     },
-    loadQuotedOffer: () => notImplemented("quote.loadQuotedOffer"),
+    /**
+     * The offer exactly as quoted, with the provider quote build re-quotes from; null when the
+     * quote id or offer id is unknown, or the offer or its book has expired. Orders answers a
+     * null with 409 quote_expired and the web re-quotes.
+     */
+    loadQuotedOffer: (quoteId, offerId, now) => cache.loadQuotedOffer(quoteId, offerId, now),
     recordPrioritySample: () => notImplemented("quote.recordPrioritySample"),
     providerStatus: (id) => lastStatus.get(id) ?? null,
     clear: () => cache.clear(),
