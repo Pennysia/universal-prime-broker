@@ -12,7 +12,7 @@ page changes, and update this file in the same commit.
   `feeBps`); we send none and refuse any non-zero `platformFee` or a fee wallet in the swap.
   Same source (2026-12-11).
 - We pace calls 500 ms apart (2 req/s, our own ceiling, `../pace.ts`) and back off 10 s after a
-  429 (or `Retry-After`).
+  429 (or `Retry-After`, capped at 60 s so one answer cannot take Raptor out for days).
 
 ## GET /quote
 

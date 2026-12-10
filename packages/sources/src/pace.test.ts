@@ -1,7 +1,7 @@
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createPaceGate, JUPITER_KEYLESS_PACE, type PaceOutcome } from "./pace";
+import { createPaceGate, JUPITER_KEYLESS_PACE, MAX_BACKOFF_MS, type PaceOutcome } from "./pace";
 
 const limits = { intervalMs: 2_000, backOffMs: 10_000 };
 
@@ -70,6 +70,15 @@ describe("createPaceGate", () => {
     gate.rateLimited(null);
     clock.advance(9_999);
     expect(await gate.acquire(live(), 10_000)).toBe("rate_limited");
+  });
+
+  it("caps a Retry-After of days or decades at MAX_BACKOFF_MS", async () => {
+    const { gate, clock } = setup();
+    gate.rateLimited(999_999_000);
+    clock.advance(MAX_BACKOFF_MS - 1);
+    expect(await gate.acquire(live(), 0)).toBe("rate_limited");
+    clock.advance(1);
+    expect(await gate.acquire(live(), 0)).toBe("go");
   });
 
   it("turns a queued call into rate_limited when a 429 lands while it waits", async () => {

@@ -9,7 +9,8 @@ changes, and update this file in the same commit.
   per IP, build endpoints 60/min, 429 with `Retry-After` beyond that.
   Source: https://docs.raydium.io/sdk-api/trade-api.md (2026-12-11). No rate-limit headers
   were seen on a 200 (capture 2026-12-11).
-- We pace both endpoints through one gate, 1,000 ms apart (`../pace.ts`).
+- We pace both endpoints through one gate, 1,000 ms apart (`../pace.ts`). After a 429 we back
+  off 10 s, or to `Retry-After` capped at 60 s.
 - Pool fees are inside the quote (`routePlan[].feeAmount`, `feeRate`). A referrer takes 1 %
   and adds a token transfer (same source); we send none and refuse a non-zero
   `referrerAmount`.

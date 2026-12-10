@@ -22,6 +22,12 @@ export const RAPTOR_PACE: Readonly<PaceLimits> = { intervalMs: 500, backOffMs: 1
 /** Raydium Trade API: 120 quotes/min and 60 builds/min per IP (docs.raydium.io trade-api). */
 export const RAYDIUM_PACE: Readonly<PaceLimits> = { intervalMs: 1_000, backOffMs: 10_000 };
 
+/**
+ * The longest back-off one 429 can impose. Retry-After may name up to 999,999 s or any future
+ * date; without a cap a single answer could take a provider out of the book until a restart.
+ */
+export const MAX_BACKOFF_MS = 60_000;
+
 /** How long a quote may wait for its slot (the fan-out deadline is 3 s) and a build. */
 export const QUOTE_MAX_WAIT_MS = 1_000;
 export const BUILD_MAX_WAIT_MS = 4_000;
@@ -31,7 +37,8 @@ export type PaceOutcome = "go" | "paced" | "rate_limited" | "aborted";
 export interface PaceGate {
   /** Waits for a slot; never throws. */
   acquire(signal: AbortSignal, maxWaitMs: number): Promise<PaceOutcome>;
-  /** Records a 429: no call goes out for `retryAfterMs` (or the default back-off). */
+  /** Records a 429: no call goes out for `retryAfterMs` (or the default back-off), at most
+   * MAX_BACKOFF_MS. */
   rateLimited(retryAfterMs: number | null): void;
 }
 
@@ -97,7 +104,8 @@ export function createPaceGate(limits: PaceLimits, deps: PaceDeps): PaceGate {
       });
     },
     rateLimited(retryAfterMs) {
-      const pause = retryAfterMs !== null && retryAfterMs > 0 ? retryAfterMs : limits.backOffMs;
+      const asked = retryAfterMs !== null && retryAfterMs > 0 ? retryAfterMs : limits.backOffMs;
+      const pause = Math.min(asked, MAX_BACKOFF_MS);
       blockedUntil = Math.max(blockedUntil, deps.clock.now() + pause);
     },
   };

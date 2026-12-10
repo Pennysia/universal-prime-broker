@@ -152,6 +152,16 @@ describe("createRaptorProvider", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("backs off at most a minute however far Retry-After points", async () => {
+    const { provider, ctx, calls, clock } = setup({
+      [QUOTE]: { status: 429, body: "slow", headers: { "retry-after": "999999" } },
+    });
+    expect(await provider.quote(request, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    clock.advance(60_000);
+    expect(await provider.quote(request, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toHaveLength(2);
+  });
+
   it("refuses a payload it did not make and an unreviewed mint", async () => {
     const { provider, ctx } = setup({ [QUOTE]: { json: quoteJson() } });
     const quoted = await provider.quote(request, ctx);
