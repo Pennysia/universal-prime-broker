@@ -1,0 +1,152 @@
+/**
+ * The API process: parse the config once, build the app, serve it with @hono/node-server on
+ * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT stops the app, closes the server
+ * and exits (exit 1 if that does not finish within the grace period). A boot that fails at
+ * create, listen or start logs boot.failed with that stage and exits 1. The only file allowed
+ * to call serve() and process.on().
+ */
+import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { pathToFileURL } from "node:url";
+import { serve } from "@hono/node-server";
+import { loadConfig } from "@upb/config/load";
+import { ConfigError } from "@upb/config/parse";
+import type { Config } from "@upb/config/schema";
+import { type App, type AppDeps, type AppOverrides, createApp } from "@upb/server/app";
+import { crashFields, createLogger } from "@upb/server/infra/log";
+import { createShutdown, SHUTDOWN_GRACE_MS } from "./shutdown";
+
+/**
+ * Node HTTP timeouts. keepAliveTimeout 65 s: Next's rewrite proxy keeps idle sockets with no
+ * timeout of its own, so a short server timeout races it into "failed to proxy" errors.
+ * headersTimeout and requestTimeout bound how long a client may take to send its request;
+ * Node refuses headersTimeout > requestTimeout, so the two are equal.
+ */
+export const SERVER_OPTIONS = {
+  keepAliveTimeout: 65_000,
+  headersTimeout: 60_000,
+  requestTimeout: 60_000,
+} as const;
+
+type Clock = AppDeps["clock"];
+
+export interface StartOptions {
+  config: Config;
+  /** Overrides the configured port (tests pass 0 for a free one). */
+  port?: number;
+  fetch?: AppDeps["fetch"];
+  overrides?: AppOverrides;
+  /** Signal registration; tests pass a recorder instead of the process. */
+  onSignal?: (signal: "SIGTERM" | "SIGINT", handler: () => void) => void;
+  exit?: (code: number) => void;
+  write?: (line: string) => void;
+}
+
+export interface Running {
+  app: App;
+  port: number;
+  shutdown(signal: string): Promise<void>;
+}
+
+function processDeps(options: StartOptions): AppDeps {
+  const clock: Clock = { now: () => Date.now() as ReturnType<Clock["now"]> };
+  const write = options.write ?? ((line: string) => process.stdout.write(`${line}\n`));
+  return {
+    clock,
+    fetch: options.fetch ?? globalThis.fetch,
+    log: createLogger({ level: options.config.logLevel, write, now: () => clock.now() }),
+    random: (n) => new Uint8Array(randomBytes(n)),
+    timers: {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+      setInterval: (fn, ms) => setInterval(fn, ms).unref(),
+      clearInterval: (handle) => clearInterval(handle as NodeJS.Timeout),
+    },
+  };
+}
+
+function listen(app: App, host: string, port: number): Promise<ReturnType<typeof serve>> {
+  return new Promise((resolve, reject) => {
+    const listening = serve(
+      {
+        fetch: (request, env) =>
+          app.fetch(request, { peer: env.incoming.socket.remoteAddress ?? "" }),
+        hostname: host,
+        port,
+        serverOptions: SERVER_OPTIONS,
+        overrideGlobalObjects: false,
+      },
+      () => resolve(listening),
+    );
+    listening.once("error", reject);
+  });
+}
+
+export async function startServer(options: StartOptions): Promise<Running> {
+  const deps = processDeps(options);
+  const { config } = options;
+  const failed = (stage: string, thrown: unknown): unknown => {
+    deps.log.error("boot.failed", { stage, ...crashFields(thrown) });
+    return thrown;
+  };
+  let app: App;
+  try {
+    app = await createApp(config, deps, options.overrides);
+  } catch (thrown) {
+    throw failed("create", thrown);
+  }
+  const host = config.server.host;
+  let server: ReturnType<typeof serve>;
+  try {
+    server = await listen(app, host, options.port ?? config.server.port);
+  } catch (thrown) {
+    throw failed("listen", thrown);
+  }
+  const port = (server.address() as AddressInfo).port;
+  deps.log.info("boot.listening", { host, port });
+
+  const shutdown = createShutdown({
+    app,
+    server,
+    log: deps.log,
+    timers: deps.timers,
+    now: () => deps.clock.now(),
+    exit: options.exit ?? ((code) => process.exit(code)),
+    graceMs: SHUTDOWN_GRACE_MS,
+  });
+  const onSignal = options.onSignal ?? ((signal, handler) => process.on(signal, handler));
+  onSignal("SIGTERM", () => void shutdown("SIGTERM"));
+  onSignal("SIGINT", () => void shutdown("SIGINT"));
+
+  try {
+    await app.start();
+  } catch (thrown) {
+    failed("start", thrown);
+    await shutdown("start_failed", true);
+    throw thrown;
+  }
+  return { app, port, shutdown };
+}
+
+function isEntry(): boolean {
+  const script = process.argv[1];
+  if (script === undefined) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(script)).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isEntry()) {
+  let config: Config;
+  try {
+    config = loadConfig();
+  } catch (error) {
+    // ConfigError names the variable and the reason, never the value.
+    console.error(error instanceof ConfigError ? error.message : "configuration could not be read");
+    process.exit(1);
+  }
+  startServer({ config }).catch(() => process.exit(1));
+}

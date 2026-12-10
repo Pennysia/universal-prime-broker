@@ -1,0 +1,216 @@
+/**
+ * The composition root (design 2.4). Everything with a side effect comes in through `deps`;
+ * nothing lives at module level. createApp builds, in order: RPC → CoinGecko → providers →
+ * stores → caches → MODULES → health routes and the router. start() runs CoinGecko (plan
+ * resolution), the cache sweep and each module in order; stop() runs them in reverse, and
+ * keeps going past a part that fails to stop.
+ */
+import { createCoinGecko } from "@upb/coingecko/client";
+import type { CoinGecko } from "@upb/coingecko/types";
+import { printConfig } from "@upb/config/parse";
+import type { Config } from "@upb/config/schema";
+import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
+import { createRpc } from "@upb/solana/rpc/client";
+import type { Rpc } from "@upb/solana/types";
+import { createProviderRegistry } from "@upb/sources/registry";
+import type { ProviderRegistry } from "@upb/sources/types";
+import type { OrderStore, ReportStore, ServiceApis } from "./apis";
+import { type Conn, createRouter } from "./http/router";
+import type { AnyRoute } from "./http/types";
+import { createCacheFactory } from "./infra/cache";
+import { healthRoutes } from "./infra/health";
+import { crashFields } from "./infra/log";
+import {
+  isNotImplemented,
+  unwiredCoinGecko,
+  unwiredOrderStore,
+  unwiredProviders,
+  unwiredReportStore,
+  unwiredRpc,
+} from "./infra/unwired";
+import type {
+  AppModule,
+  ModuleContext,
+  ModuleId,
+  ModuleInstance,
+  RandomFn,
+  ServiceLookup,
+} from "./module";
+import { MODULES } from "./modules";
+
+export interface AppDeps {
+  clock: Clock;
+  fetch: FetchFn;
+  log: Logger;
+  /** Order ids, request ids, tip-account choice. */
+  random: RandomFn;
+  timers: Timers;
+}
+
+/** Tests replace whole collaborators here, never with vi.mock. */
+export interface AppOverrides {
+  rpc?: Rpc;
+  coingecko?: CoinGecko;
+  providers?: ProviderRegistry;
+  orderStore?: OrderStore;
+  reportStore?: ReportStore;
+  modules?: readonly AppModule<ModuleId>[];
+}
+
+export interface App {
+  fetch(request: Request, conn: Conn): Promise<Response>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  readonly routes: readonly AnyRoute[];
+}
+
+interface Part {
+  name: string;
+  start?: () => Promise<void> | void;
+  stop?: () => Promise<void> | void;
+}
+
+function standIn<T>(log: Logger, part: string, make: () => T): T {
+  log.warn("boot.unwired", { part });
+  return make();
+}
+
+/** Calls a factory; a scaffold stub that still throws `not_implemented:` gets the stand-in. */
+function wire<T>(log: Logger, part: string, factory: () => T, fallback: () => T): T {
+  try {
+    return factory();
+  } catch (thrown) {
+    if (!isNotImplemented(thrown)) throw thrown;
+    return standIn(log, part, fallback);
+  }
+}
+
+function lookup(instances: ReadonlyMap<ModuleId, ModuleInstance<ModuleId>>): {
+  services: ServiceLookup;
+  seal(): void;
+} {
+  let sealed = false;
+  return {
+    seal: () => {
+      sealed = true;
+    },
+    services: {
+      get<Id extends ModuleId>(id: Id): ServiceApis[Id] {
+        if (!sealed) throw new Error(`services.get(${id}) during create(): use it lazily`);
+        const instance = instances.get(id);
+        if (instance === undefined) throw new Error(`service ${id} is not registered`);
+        return instance.api as ServiceApis[Id];
+      },
+    },
+  };
+}
+
+export async function createApp(
+  config: Config,
+  deps: AppDeps,
+  overrides: AppOverrides = {},
+): Promise<App> {
+  const { clock, log, random, timers } = deps;
+  log.info("boot.config", printConfig(config));
+  const base = { fetch: deps.fetch, clock, log, timers };
+
+  const rpc =
+    overrides.rpc ??
+    wire(log, "rpc", () => createRpc({ ...base, url: config.solana.rpcUrl }), unwiredRpc);
+  const coingecko =
+    overrides.coingecko ??
+    wire(
+      log,
+      "coingecko",
+      () => createCoinGecko({ ...base, key: config.coingecko.key, plan: config.coingecko.plan }),
+      () => unwiredCoinGecko(clock),
+    );
+  const providers =
+    overrides.providers ??
+    wire(
+      log,
+      "providers",
+      () => createProviderRegistry({ jupiter: config.providers.jupiterKey }),
+      unwiredProviders,
+    );
+  // The memory stores land with the orders and report lanes; until then, fail closed.
+  const stores = {
+    orders: overrides.orderStore ?? standIn(log, "order store", unwiredOrderStore),
+    reports: overrides.reportStore ?? standIn(log, "report store", unwiredReportStore),
+  };
+  const caches = createCacheFactory({ clock, log, timers });
+
+  const instances = new Map<ModuleId, ModuleInstance<ModuleId>>();
+  const { services, seal } = lookup(instances);
+  const ctx: ModuleContext = {
+    config,
+    clock,
+    log,
+    random,
+    timers,
+    rpc,
+    coingecko,
+    providers,
+    cache: caches,
+    stores,
+    services,
+  };
+  for (const module of overrides.modules ?? MODULES) {
+    if (instances.has(module.id)) throw new Error(`module ${module.id} is listed twice`);
+    instances.set(module.id, module.create(ctx));
+  }
+  seal();
+
+  const routes: AnyRoute[] = [
+    ...healthRoutes({
+      startedAt: clock.now(),
+      coingecko,
+      rpc,
+      caches: () => caches.stats(),
+    }),
+    ...[...instances.values()].flatMap((instance) => instance.routes),
+  ];
+  const router = createRouter({
+    routes,
+    clock,
+    log,
+    timers,
+    random,
+    internalToken: config.server.internalToken,
+    trustedProxyHops: config.server.trustedProxyHops,
+  });
+
+  const parts: Part[] = [
+    { name: "coingecko", start: () => coingecko.start(), stop: () => coingecko.stop() },
+    { name: "caches", start: () => caches.start(), stop: () => caches.stop() },
+    ...[...instances].map(([id, instance]): Part => {
+      const part: Part = { name: `module.${id}` };
+      if (instance.start !== undefined) part.start = () => instance.start?.();
+      if (instance.stop !== undefined) part.stop = () => instance.stop?.();
+      return part;
+    }),
+  ];
+  const started: Part[] = [];
+
+  return {
+    routes: router.routes,
+    fetch: (request, conn) => router.fetch(request, conn),
+    async start() {
+      for (const part of parts) {
+        if (started.includes(part)) continue;
+        await part.start?.();
+        started.push(part);
+      }
+    },
+    async stop() {
+      for (const part of [...started].reverse()) {
+        try {
+          await part.stop?.();
+        } catch (thrown) {
+          log.error("boot.failed", { stage: `stop ${part.name}`, ...crashFields(thrown) });
+        }
+        started.splice(started.indexOf(part), 1);
+      }
+    },
+  };
+}

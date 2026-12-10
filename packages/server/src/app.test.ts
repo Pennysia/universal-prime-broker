@@ -1,0 +1,200 @@
+import { parseConfig } from "@upb/config/parse";
+import { fixedClock } from "@upb/testkit/clock";
+import { fixtureFetch } from "@upb/testkit/fetch";
+import { captureLog } from "@upb/testkit/log";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { type AppDeps, createApp } from "./app";
+import { errorCode } from "./http/testing";
+import {
+  unwiredCoinGecko,
+  unwiredOrderStore,
+  unwiredProviders,
+  unwiredReportStore,
+  unwiredRpc,
+} from "./infra/unwired";
+import type { AppModule } from "./module";
+
+const PEER = { peer: "198.51.100.20" };
+
+function deps(): AppDeps & { log: ReturnType<typeof captureLog> } {
+  const clock = fixedClock();
+  return {
+    clock,
+    // Any upstream call in these tests is a bug: the fixture fetch rejects everything.
+    fetch: fixtureFetch({}).fetch,
+    log: captureLog(),
+    random: (n) => new Uint8Array(n).fill(9),
+    timers: fakeTimers(clock),
+  };
+}
+
+const config = parseConfig({ NODE_ENV: "test" });
+
+function recorder() {
+  const events: string[] = [];
+  const clock = fixedClock();
+  const coingecko = {
+    ...unwiredCoinGecko(clock),
+    start: async () => {
+      events.push("start coingecko");
+    },
+    stop: async () => {
+      events.push("stop coingecko");
+    },
+  };
+  const rpc = { ...unwiredRpc(), getBlockHeight: async () => 123n };
+  const quote: AppModule<"quote"> = {
+    id: "quote",
+    create: (ctx) => ({
+      routes: [
+        {
+          method: "GET",
+          path: "/api/v1/height",
+          access: "public",
+          limit: { perClient: { perMinute: 60, burst: 5 } },
+          cache: "no-store",
+          deadlineMs: 1000,
+          handler: async () => ({
+            height: await ctx.rpc.getBlockHeight(),
+            plan: ctx.services.get("meta").meta().plan.state,
+          }),
+        },
+      ],
+      api: {
+        quote: async () => {
+          throw new Error("unused");
+        },
+        loadQuotedOffer: () => null,
+        recordPrioritySample: () => undefined,
+        providerStatus: () => null,
+      },
+      start: async () => {
+        events.push("start quote");
+      },
+      stop: async () => {
+        events.push("stop quote");
+      },
+    }),
+  };
+  const meta: AppModule<"meta"> = {
+    id: "meta",
+    create: (ctx) => ({
+      routes: [],
+      api: {
+        meta: () => ({
+          plan: ctx.coingecko.plan(),
+          providers: [],
+          capabilities: { sender: false, secondCandles: false },
+          attribution: [],
+        }),
+      },
+      start: async () => {
+        events.push("start meta");
+      },
+      stop: async () => {
+        events.push("stop meta");
+        throw new Error("meta failed to stop");
+      },
+    }),
+  };
+  return {
+    events,
+    overrides: {
+      rpc,
+      coingecko,
+      providers: unwiredProviders(),
+      orderStore: unwiredOrderStore(),
+      reportStore: unwiredReportStore(),
+      modules: [meta, quote],
+    },
+  };
+}
+
+describe("createApp", () => {
+  it("serves the modules' routes with the overridden collaborators", async () => {
+    const { overrides } = recorder();
+    const app = await createApp(config, deps(), overrides);
+    expect(app.routes.map((route) => `${route.method} ${route.path}`)).toEqual([
+      "GET /healthz",
+      "GET /readyz",
+      "GET /internal/status",
+      "GET /api/v1/height",
+    ]);
+    const response = await app.fetch(new Request("http://api.test/api/v1/height"), PEER);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ height: "123", plan: "unresolved" });
+  });
+
+  it("starts in order and stops in reverse, past a part that fails to stop", async () => {
+    const { overrides, events } = recorder();
+    const d = deps();
+    const app = await createApp(config, d, overrides);
+    await app.start();
+    await app.stop();
+    expect(events).toEqual([
+      "start coingecko",
+      "start meta",
+      "start quote",
+      "stop quote",
+      "stop meta",
+      "stop coingecko",
+    ]);
+    const failed = d.log.entries.find((entry) => entry.event === "boot.failed");
+    expect(failed?.fields).toEqual({
+      stage: "stop module.meta",
+      errorClass: "Error",
+      errorCode: null,
+    });
+    await app.stop();
+    expect(events).toHaveLength(6);
+  });
+
+  it("refuses services.get during create and a module listed twice", async () => {
+    const { overrides } = recorder();
+    const eager: AppModule<"report"> = {
+      id: "report",
+      create: (ctx) => {
+        ctx.services.get("quote");
+        throw new Error("unreachable");
+      },
+    };
+    await expect(createApp(config, deps(), { ...overrides, modules: [eager] })).rejects.toThrow(
+      /during create/,
+    );
+    const twice = [...overrides.modules, ...overrides.modules];
+    await expect(createApp(config, deps(), { ...overrides, modules: twice })).rejects.toThrow(
+      /twice/,
+    );
+  });
+
+  it("boots on the defaults with the real module list and serves health", async () => {
+    const d = deps();
+    const app = await createApp(config, d);
+    expect((await app.fetch(new Request("http://api.test/healthz"), PEER)).status).toBe(200);
+    expect(d.log.events()[0]).toBe("boot.config");
+    expect(JSON.stringify(d.log.entries)).not.toContain("api-key");
+  });
+});
+
+describe("unwired stand-ins", () => {
+  it("fail closed: errors, empty lists and an unresolved plan, never data", async () => {
+    const rpc = unwiredRpc();
+    await expect(rpc.getBlockHeight()).rejects.toMatchObject({ code: "unavailable" });
+    expect(rpc.counters()).toEqual({ calls: 0, rateLimited: 0, errors: 0 });
+    const coingecko = unwiredCoinGecko(fixedClock(5));
+    expect(coingecko.plan()).toEqual({ state: "unresolved", since: 5 });
+    await expect(coingecko.shopPrices([])).rejects.toMatchObject({ code: "unavailable" });
+    expect(unwiredProviders().list()).toEqual([]);
+    expect(() => unwiredOrderStore().get("o")).toThrow(/not wired/);
+    expect(() => unwiredReportStore().get("r")).toThrow(/not wired/);
+  });
+
+  it("make /readyz answer 503 until the real client resolves the plan", async () => {
+    const { overrides } = recorder();
+    const app = await createApp(config, deps(), overrides);
+    const response = await app.fetch(new Request("http://api.test/readyz"), PEER);
+    expect(response.status).toBe(503);
+    expect(await errorCode(response)).toBe("unavailable");
+  });
+});
