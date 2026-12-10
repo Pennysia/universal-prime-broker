@@ -60,9 +60,9 @@ export function minuteOnly(profile: PlanProfile): PlanProfile {
   return withoutSecondCandles(profile);
 }
 
-/** What the job reads from CoinGecko; pool trades (prior_trade) only when the client has them. */
+/** What the job reads from CoinGecko; pool and wallet trades only when the client has them. */
 export type ReportCoinGecko = Pick<CoinGecko, "tokenPools" | "candles"> &
-  Partial<Pick<CoinGeckoExtras, "poolTrades">>;
+  Partial<Pick<CoinGeckoExtras, "poolTrades" | "walletTrades">>;
 
 export interface LegPricerOptions {
   coingecko: ReportCoinGecko;

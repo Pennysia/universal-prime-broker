@@ -166,4 +166,21 @@ describe("createCoinGecko", () => {
     expect(profileOf()?.secondCandles).toBe(true);
     await cg.stop();
   });
+
+  it("reads wallet trades only on Analyst: other plans get plan_error without a call", async () => {
+    const { cg, calls } = setup(false, "auto", {});
+    await cg.start();
+    const query = {
+      wallet: wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"),
+      from: unixMs(1_796_000_000_000),
+      to: unixMs(1_796_900_000_000),
+    };
+    expect(await cg.walletTrades(query, "report")).toEqual({
+      ok: false,
+      reason: "plan_error",
+      retryAt: null,
+    });
+    expect(calls).toHaveLength(0);
+    await cg.stop();
+  });
 });

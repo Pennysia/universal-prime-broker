@@ -6,14 +6,23 @@
  * transaction (history pruned, or no block time to price at) or a swap over the limit.
  * Every dated swap, kept or not, is also listed as one of the wallet's own trades, so the
  * own-trade step-back sees a swap the report found but does not price.
+ *
+ * On Analyst the wallet's indexed trades (GeckoTerminal) are an optional second listing: when
+ * the signature scan stopped at its cap before the window's start, the newest listed swaps
+ * the scan did not return are read from RPC too (up to the swap limit), and parsed by the same
+ * reader. Only a transaction that reads as a swap of this wallet inside the window is added;
+ * the listing itself never supplies an amount.
  */
+
+import type { WalletTradeHint } from "@upb/coingecko/endpoints/wallet-trades";
 import type { PriceFillInput } from "@upb/coingecko/types";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { SkipReason } from "@upb/core/model/report";
-import { type DiscoverEvent, discoverSwaps } from "@upb/solana/read/discover";
-import type { Venue } from "@upb/solana/read/labels";
-import type { WalletSwap } from "@upb/solana/read/wallet-swap";
+import { type DiscoverEvent, discoverSwaps, type FoundSwap } from "@upb/solana/read/discover";
+import { candidateAccounts, type Venue, venueOf } from "@upb/solana/read/labels";
+import { parseWalletSwap, type WalletSwap } from "@upb/solana/read/wallet-swap";
+import { MAX_BATCH } from "@upb/solana/rpc/batch";
 import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
 
 /** A swap the report will price: a block time is known. */
@@ -94,10 +103,56 @@ function compareDesc(a: bigint, b: bigint): number {
   return a === b ? 0 : a > b ? -1 : 1;
 }
 
+/**
+ * Swaps the wallet-trade listing names that the capped scan did not return: the newest first,
+ * at most `room`, read and parsed like the scan's. Returns the swaps and how many were read.
+ */
+export async function listedSwaps(
+  rpc: ReadRpc,
+  options: DiscoverReportOptions,
+  hints: readonly WalletTradeHint[],
+  known: ReadonlySet<string>,
+  room: number,
+): Promise<{ swaps: FoundSwap[]; read: number }> {
+  const { from, to } = options.window;
+  const wanted = hints
+    .filter((h) => !known.has(h.txHash) && h.blockTime >= from && h.blockTime <= to)
+    .sort((a, b) => b.blockTime - a.blockTime)
+    .slice(0, Math.max(0, room))
+    .map((h) => h.txHash);
+  const wallet = options.wallet as string as Address;
+  const reads = tolerantReads(rpc);
+  const swaps: FoundSwap[] = [];
+  for (let i = 0; i < wanted.length; i += MAX_BATCH) {
+    const chunk = wanted.slice(i, i + MAX_BATCH);
+    let txs: (ParsedTx | null)[];
+    try {
+      txs = await reads.getTransactions(chunk);
+    } catch (thrown) {
+      // The listing is optional: an RPC refusal here costs those swaps, not the report.
+      if (!(thrown instanceof ApiError)) throw thrown;
+      continue;
+    }
+    for (const tx of txs) {
+      if (tx === null) continue;
+      const parsed = parseWalletSwap(tx, wallet);
+      const at = parsed.ok ? parsed.swap.blockTime : null;
+      if (!parsed.ok || at === null || at < from || at > to) continue;
+      swaps.push({
+        swap: parsed.swap,
+        venue: venueOf(tx),
+        candidates: candidateAccounts(tx, wallet),
+      });
+    }
+  }
+  return { swaps, read: wanted.length };
+}
+
 export async function discoverReport(
   rpc: ReadRpc,
   options: DiscoverReportOptions,
   onProgress: (progress: DiscoverProgress) => void = () => {},
+  hints: readonly WalletTradeHint[] = [],
 ): Promise<ReportDiscovery> {
   const found = await discoverSwaps(
     tolerantReads(rpc),
@@ -114,9 +169,17 @@ export async function discoverReport(
       }
     },
   );
+  let scanned = found.scanned;
+  const all = [...found.swaps];
+  if (!found.complete && hints.length > 0) {
+    const known = new Set(all.map((f) => f.swap.signature));
+    const extra = await listedSwaps(rpc, options, hints, known, options.maxSwaps - all.length);
+    all.push(...extra.swaps);
+    scanned += extra.read;
+  }
   let missing = found.missing;
   const dated: ReportSwap[] = [];
-  for (const { swap, venue, candidates } of found.swaps) {
+  for (const { swap, venue, candidates } of all) {
     if (swap.blockTime === null) {
       missing += 1;
       continue;
@@ -127,7 +190,7 @@ export async function discoverReport(
   const kept = dated.slice(0, Math.max(0, options.maxSwaps));
   return {
     swaps: kept,
-    scanned: found.scanned,
+    scanned,
     skipped: { ...found.skipped },
     missing,
     overLimit: dated.length - kept.length,
