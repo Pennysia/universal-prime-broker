@@ -75,3 +75,46 @@ export function priceE18FromDecimal(text: string): DecimalResult<PriceE18> {
   }
   return { ok: true, value: parsed.value as PriceE18 };
 }
+
+const SHORTEST = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/;
+
+/**
+ * Plain decimal text for a finite, non-negative float, from its shortest round-trip form
+ * (`String(n)`): "1.2e-7" → "0.00000012", "1e+21" → "1000000000000000000000". Null when the
+ * float is not finite or negative.
+ */
+export function plainDecimalFromNumber(n: number): string | null {
+  if (!Number.isFinite(n) || n < 0) return null;
+  const match = SHORTEST.exec(String(n));
+  if (match === null) return null;
+  const digits = (match[1] ?? "") + (match[2] ?? "");
+  const point = (match[1] ?? "").length + Number.parseInt(match[3] ?? "0", 10);
+  let whole: string;
+  let fraction: string;
+  if (point <= 0) {
+    whole = "0";
+    fraction = "0".repeat(-point) + digits;
+  } else if (point >= digits.length) {
+    whole = digits + "0".repeat(point - digits.length);
+    fraction = "";
+  } else {
+    whole = digits.slice(0, point);
+    fraction = digits.slice(point);
+  }
+  whole = whole.replace(/^0+(?=\d)/, "");
+  fraction = fraction.replace(/0+$/, "");
+  return fraction === "" ? whole : `${whole}.${fraction}`;
+}
+
+/**
+ * A price from a JSON float: the float's shortest round-trip text, made exact. This is the
+ * decimal the source wrote, not the binary float's expansion. NaN, ±Infinity, negatives and
+ * zero are `invalid`; anything below 1e-12 is `precision`.
+ */
+export function priceE18FromNumber(n: number): DecimalResult<PriceE18> {
+  // Shortest round-trip text preserves order, so this float comparison is exact at the edge.
+  if (n > 0 && n < 1e-12) return { ok: false, reason: "precision" };
+  const text = plainDecimalFromNumber(n);
+  if (text === null) return { ok: false, reason: "invalid" };
+  return priceE18FromDecimal(text);
+}

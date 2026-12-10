@@ -1,6 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { MIN_PRICE_E18, parseDecimal, priceE18FromDecimal, toDecimalString } from "./decimal";
+import {
+  MIN_PRICE_E18,
+  parseDecimal,
+  plainDecimalFromNumber,
+  priceE18FromDecimal,
+  priceE18FromNumber,
+  toDecimalString,
+} from "./decimal";
 
 describe("parseDecimal", () => {
   it("scales exact decimal text", () => {
@@ -105,5 +112,62 @@ describe("priceE18FromDecimal", () => {
     for (const text of ["0", "0.000", "", "-1", "1e-3", "NaN"]) {
       expect(priceE18FromDecimal(text)).toEqual({ ok: false, reason: "invalid" });
     }
+  });
+});
+
+describe("priceE18FromNumber", () => {
+  it("converts JSON floats through their shortest round-trip text", () => {
+    expect(priceE18FromNumber(1.2e-7)).toEqual({ ok: true, value: 120_000_000_000n });
+    expect(priceE18FromNumber(0.1)).toEqual({ ok: true, value: 100_000_000_000_000_000n });
+    expect(priceE18FromNumber(123456.789)).toEqual({
+      ok: true,
+      value: 123_456_789_000_000_000_000_000n,
+    });
+    expect(priceE18FromNumber(1e-12)).toEqual({ ok: true, value: MIN_PRICE_E18 });
+    expect(priceE18FromNumber(1e21)).toEqual({ ok: true, value: 10n ** 39n });
+  });
+
+  it("refuses prices below 1e-12 with precision", () => {
+    expect(priceE18FromNumber(1e-13)).toEqual({ ok: false, reason: "precision" });
+    expect(priceE18FromNumber(9.99e-13)).toEqual({ ok: false, reason: "precision" });
+    expect(priceE18FromNumber(5e-324)).toEqual({ ok: false, reason: "precision" });
+  });
+
+  it.each([
+    [Number.NaN],
+    [Number.POSITIVE_INFINITY],
+    [Number.NEGATIVE_INFINITY],
+    [-1],
+    [-1e-7],
+    [0],
+    [-0],
+  ])("refuses %s as invalid", (n) => {
+    expect(priceE18FromNumber(n)).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("writes plain decimals for exponent forms", () => {
+    expect(plainDecimalFromNumber(1.5e-10)).toBe("0.00000000015");
+    expect(plainDecimalFromNumber(2.5e22)).toBe("25000000000000000000000");
+    expect(plainDecimalFromNumber(1.25)).toBe("1.25");
+    expect(plainDecimalFromNumber(0)).toBe("0");
+  });
+
+  it("keeps the float's own decimal for every price from 1e-12 to 1e12", () => {
+    const price = fc.double({ min: 1e-12, max: 1e12, noNaN: true, noDefaultInfinity: true });
+    fc.assert(
+      fc.property(price, (n) => {
+        const text = plainDecimalFromNumber(n);
+        expect(text).not.toBeNull();
+        expect(text).not.toMatch(/e/i);
+        expect(Number.parseFloat(text ?? "")).toBe(n);
+        const result = priceE18FromNumber(n);
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+          // Exact up to 18 decimals: the only loss is digits beyond 1e-18 (< 1 ppm here).
+          const back = Number.parseFloat(toDecimalString(result.value, 18));
+          expect(Math.abs(back - n) / n).toBeLessThan(1e-6);
+        }
+      }),
+    );
   });
 });
