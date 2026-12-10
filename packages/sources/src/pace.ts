@@ -40,6 +40,8 @@ export interface PaceGate {
   /** Records a 429: no call goes out for `retryAfterMs` (or the default back-off), at most
    * MAX_BACKOFF_MS. */
   rateLimited(retryAfterMs: number | null): void;
+  /** Slots still reserved; slots an interval old are dropped, so this stays bounded. */
+  held(): number;
 }
 
 export interface PaceDeps {
@@ -108,5 +110,6 @@ export function createPaceGate(limits: PaceLimits, deps: PaceDeps): PaceGate {
       const pause = Math.min(asked, MAX_BACKOFF_MS);
       blockedUntil = Math.max(blockedUntil, deps.clock.now() + pause);
     },
+    held: () => slots.length,
   };
 }

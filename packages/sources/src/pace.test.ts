@@ -53,6 +53,31 @@ describe("createPaceGate", () => {
     expect(await next).toBe("go");
   });
 
+  it("gives a slot freed between two reserved slots to the next caller", async () => {
+    const { gate, timers } = setup();
+    await gate.acquire(live(), 0); // t = 0
+    const controller = new AbortController();
+    const second = gate.acquire(controller.signal, 5_000); // t = 2 s
+    const third = gate.acquire(live(), 5_000); // t = 4 s
+    controller.abort();
+    expect(await second).toBe("aborted");
+    // The gap at t = 2 s fits before the slot at 4 s, so this call does not wait until 6 s.
+    const next = gate.acquire(live(), 2_000);
+    timers.tick(2_000);
+    expect(await next).toBe("go");
+    timers.tick(2_000);
+    expect(await third).toBe("go");
+  });
+
+  it("drops slots once they are an interval old", async () => {
+    const { gate, clock } = setup();
+    for (let i = 0; i < 5; i++) {
+      expect(await gate.acquire(live(), 0)).toBe("go");
+      clock.advance(2_000);
+    }
+    expect(gate.held()).toBe(1);
+  });
+
   it("refuses an already aborted signal without taking a slot", async () => {
     const { gate } = setup();
     const controller = new AbortController();
@@ -70,6 +95,16 @@ describe("createPaceGate", () => {
     gate.rateLimited(null);
     clock.advance(9_999);
     expect(await gate.acquire(live(), 10_000)).toBe("rate_limited");
+  });
+
+  it("keeps the longer back-off when a shorter Retry-After follows", async () => {
+    const { gate, clock } = setup();
+    gate.rateLimited(10_000);
+    gate.rateLimited(1_000);
+    clock.advance(5_000);
+    expect(await gate.acquire(live(), 0)).toBe("rate_limited");
+    clock.advance(5_000);
+    expect(await gate.acquire(live(), 0)).toBe("go");
   });
 
   it("caps a Retry-After of days or decades at MAX_BACKOFF_MS", async () => {
