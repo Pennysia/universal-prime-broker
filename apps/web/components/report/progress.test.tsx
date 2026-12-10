@@ -51,6 +51,21 @@ describe("PlanBadge", () => {
     expect(reportPrecision(none, meta().plan)).toBe("minute");
     expect(reportPrecision({ ...none, plan: "analyst" }, meta().plan)).toBeNull();
   });
+
+  it("does not call prior_trade rows minute candles on an Analyst report", () => {
+    const view = constructed();
+    const summary = view.summary;
+    if (summary === null) throw new Error("the example has a summary");
+    const priorOnly: ReportView = {
+      ...view,
+      plan: "analyst",
+      summary: { ...summary, methods: { prior_trade: 4 } },
+    };
+    expect(reportPrecision(priorOnly, null)).toBeNull();
+    const analystMeta = { ...meta().plan, plan: "analyst" as const, precision: "second" as const };
+    expect(reportPrecision(priorOnly, analystMeta)).toBe("second");
+    expect(planBadgeText("analyst", reportPrecision(priorOnly, null)).downgraded).toBe(false);
+  });
 });
 
 describe("ReportProgress", () => {

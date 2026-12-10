@@ -20,8 +20,9 @@ export function precisionLabel(precision: Precision): string {
 }
 
 /**
- * The precision the report actually used: from the methods of its priced rows when there are
- * any, else what meta says the same plan uses, else unknown (null).
+ * The precision the report actually used: from the candle methods of its priced rows when there
+ * are any (`prior_trade` uses no candle, so it says nothing about precision), else what meta
+ * says the same plan uses, else unknown (null).
  */
 export function reportPrecision(view: ReportView, meta: PlanView | null): Precision | null {
   const methods = view.summary?.methods ?? {};
@@ -29,7 +30,7 @@ export function reportPrecision(view: ReportView, meta: PlanView | null): Precis
     (m) => (methods[m] ?? 0) > 0,
   );
   if (used.some((m) => m.endsWith("_1s"))) return "second";
-  if (used.length > 0) return "minute";
+  if (used.some((m) => m.endsWith("_1m"))) return "minute";
   if (meta !== null && meta.plan === view.plan) return meta.precision;
   return null;
 }
