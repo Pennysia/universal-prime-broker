@@ -24,6 +24,11 @@ export const MIN_REFERENCE_RESERVE_USD = (10_000n * USD) as UsdE18;
  * around the fill than any cost we could measure; the row is `volatile`, with no cost.
  */
 export const MAX_BAND_CENTI_BPS = 100_000n as CentiBps;
+/**
+ * Decision 0006, guard 3: a swap whose sell side is worth less than $1 at the reference (an
+ * arbitrage scrap, a test swap) is not scored: `dust`.
+ */
+export const DUST_USD = (1n * USD) as UsdE18;
 
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
@@ -160,16 +165,34 @@ export function isGuardReason(reason: UnpricedReason | null): reason is GuardRea
 }
 
 /**
- * The first guard of decision 0006 a priced fill fails, or null. Only a reference with a band
+ * The sell side's value in USD: the market output at the reference (buy units) at the bought
+ * token's USD price, rounded down. Null without either.
+ */
+export function sellUsdAtReference(
+  reference: Pick<FillReference, "buyUsd">,
+  cost: Pick<FillCostMath, "marketOut">,
+  buy: { mint: Mint; decimals: number },
+): UsdE18 | null {
+  const buyUsd = reference.buyUsd;
+  if (cost.marketOut === null || buyUsd === null) return null;
+  return rawToUsd({ mint: buy.mint, raw: cost.marketOut }, buy.decimals, buyUsd.value, "floor");
+}
+
+/**
+ * The first guard of decision 0006 a priced fill fails, or null, in order: volatile (band over
+ * the cap), dust (sell side under DUST_USD; needs a USD price). Only a reference with a band
  * is judged: a null band is already `thin_pool`.
  */
 export function guardReason(
-  reference: Pick<FillReference, "bandCentiBps"> | null,
-  _cost: FillCostMath,
+  reference: Pick<FillReference, "bandCentiBps" | "buyUsd"> | null,
+  cost: FillCostMath,
+  buy: { mint: Mint; decimals: number },
 ): GuardReason | null {
   const band = reference?.bandCentiBps ?? null;
-  if (band === null) return null;
+  if (reference === null || band === null) return null;
   if (band > MAX_BAND_CENTI_BPS) return "volatile";
+  const sellUsd = sellUsdAtReference(reference, cost, buy);
+  if (sellUsd !== null && sellUsd < DUST_USD) return "dust";
   return null;
 }
 

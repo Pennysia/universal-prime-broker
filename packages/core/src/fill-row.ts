@@ -94,7 +94,8 @@ export function buildFillRow(
   const thin = reference !== null && reference.bandCentiBps === null;
   const math = fillCost(swap.sell, swap.buy, reference);
   // Decision 0006: a reference that cannot support a number keeps the row, not its cost.
-  const reason = priced.unpricedReason ?? (thin ? "thin_pool" : guardReason(reference, math));
+  const reason =
+    priced.unpricedReason ?? (thin ? "thin_pool" : guardReason(reference, math, swap.buy));
   const flags: FillRow["flags"] = [];
   if (swap.anomalous) flags.push("anomalous");
   if (priced.ownTradeInWindow === true) flags.push("own_trade_in_window");

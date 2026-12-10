@@ -216,6 +216,28 @@ describe("buildFillRow", () => {
     expect(wide.landedNet).toBe(148_499_250n);
   });
 
+  it("does not score a swap worth under $1 at the reference: 0.000754 SOL at $58.81 is dust", () => {
+    // SOL→USDC at 58.81 USDC per SOL, USDC at $1 (the arbitrage wallet of decision 0006).
+    const at5881: FillReference = {
+      ...reference(1_000n),
+      price: observed(5_881n * 10n ** 16n, SOL_MINT, USDC),
+    };
+    const sell = (lamports: bigint, landed: bigint): ParsedSwap => {
+      const base = swap(landed);
+      return { ...base, sell: { ...base.sell, raw: raw(lamports) } };
+    };
+    const pricedAt = { reference: at5881, unpricedReason: null } as const;
+    const scrap = buildFillRow(sell(754_000n, 130_000n), pricedAt, null);
+    expect(scrap.unpricedReason).toBe("dust");
+    expect(scrap.cost.vsMarketCentiBps).toBeNull();
+    expect(scrap.cost.class).toBeNull();
+    expect(scrap.reference).toBe(at5881);
+    // 0.02 SOL = $1.1762: scored.
+    const small = buildFillRow(sell(20_000_000n, 1_176_000n), pricedAt, null);
+    expect(small.unpricedReason).toBeNull();
+    expect(small.cost.class).toBe("noise");
+  });
+
   it("passes an unpriced reason through with no cost", () => {
     const row = buildFillRow(
       swap(148_500_000n),

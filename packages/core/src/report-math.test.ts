@@ -19,6 +19,7 @@ import {
   bandFromWindow,
   bandUsd,
   costClass,
+  DUST_USD,
   fillCost,
   guardReason,
   MAX_BAND_CENTI_BPS,
@@ -234,6 +235,8 @@ describe("bandUsd", () => {
   });
 });
 
+const BUY = { mint: mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), decimals: 6 };
+
 describe("guardReason (decision 0006)", () => {
   const cost = {
     marketOut: null,
@@ -244,9 +247,29 @@ describe("guardReason (decision 0006)", () => {
   };
   it("is volatile only above a 10% band; a null band is left to thin_pool", () => {
     expect(MAX_BAND_CENTI_BPS).toBe(100_000n);
-    expect(guardReason({ bandCentiBps: centi(100_000n) }, cost)).toBeNull();
-    expect(guardReason({ bandCentiBps: centi(100_001n) }, cost)).toBe("volatile");
-    expect(guardReason({ bandCentiBps: null }, cost)).toBeNull();
-    expect(guardReason(null, cost)).toBeNull();
+    const ref = (band: bigint | null) => ({
+      bandCentiBps: band === null ? null : centi(band),
+      buyUsd: null,
+    });
+    expect(guardReason(ref(100_000n), cost, BUY)).toBeNull();
+    expect(guardReason(ref(100_001n), cost, BUY)).toBe("volatile");
+    expect(guardReason(ref(null), cost, BUY)).toBeNull();
+    expect(guardReason(null, cost, BUY)).toBeNull();
+  });
+
+  it("is dust when the sell side is worth under $1 at the reference, never without a price", () => {
+    expect(DUST_USD).toBe(E18);
+    const usd: Observed<Price> = {
+      value: { value: p(E18), base: BUY.mint, quote: "usd" },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: unixMs(0),
+      fetchedAt: unixMs(0),
+    };
+    const ref = { bandCentiBps: centi(1_000n), buyUsd: usd };
+    const out = (n: bigint) => ({ ...cost, marketOut: raw(n) });
+    expect(guardReason(ref, out(999_999n), BUY)).toBe("dust"); // $0.999999
+    expect(guardReason(ref, out(1_000_000n), BUY)).toBeNull(); // $1.00
+    expect(guardReason({ ...ref, buyUsd: null }, out(1n), BUY)).toBeNull();
+    expect(guardReason(ref, cost, BUY)).toBeNull();
   });
 });
