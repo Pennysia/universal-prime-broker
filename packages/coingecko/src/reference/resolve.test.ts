@@ -142,6 +142,37 @@ describe("resolveReference end to end (demo, fixtureFetch)", () => {
     expect(near(got.reference?.price.value.value ?? 0n, 0.004004, 1e-9)).toBe(true);
   });
 
+  it("3b. JUP→SOL with no SOL USD candle in the pool: dollars derived from JUP's", async () => {
+    const now = NOON + 60 * MIN;
+    const key = (currency: "usd" | "token", token: Mint) =>
+      routeOf(
+        "demo",
+        ohlcvRequest(
+          fillQuery({ pool: JUP_SOL, timeframe: "minute", currency, token }, FILL_AT, now),
+        ),
+      );
+    const answers = routes(now);
+    delete answers[key("usd", SOL)];
+    const h = harness("demo", { ...answers, [key("usd", JUP)]: { json: candles(JUP, SOL, 0.6) } });
+    h.clock.set(now);
+    const got = await resolveReference(
+      { fill: fill(JUP, SOL), ownSwaps: [], pinnedPools: new Map() },
+      {
+        profile: h.profile,
+        clock: h.clock,
+        pools: createPoolsLoader(h.call, h.clock),
+        candles: createCandleLoader(h.call, h.clock),
+      },
+    );
+    expect(got.reference?.evidence.method).toBe("pair_1m");
+    const usd = got.reference?.buyUsd;
+    expect(usd?.value.base).toBe(SOL);
+    expect(usd?.source.endpoint).toBe("GT pool OHLCV minute, derived from the sold token");
+    // $0.6006 per JUP ÷ 0.004004 SOL per JUP = $150 per SOL.
+    expect(near(usd?.value.value ?? 0n, 150, 1e-9)).toBe(true);
+    expect(usd?.observedAt).toBe(NOON - MIN);
+  });
+
   it("4. WIF→SOL: no pools for WIF → no_pool", async () => {
     const { price } = setup();
     expect(await price(fill(WIF, SOL))).toEqual({

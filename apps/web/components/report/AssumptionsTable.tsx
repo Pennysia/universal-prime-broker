@@ -55,7 +55,11 @@ export function assumptionRows(assumptions: Assumptions | null): Row[] {
         </>
       ),
     },
-    { id: "usd", what: "Dollar value", how: "The bought token's USD candle, same pool" },
+    {
+      id: "usd",
+      what: "Dollar value",
+      how: "The bought token's USD candle; else the sold token's, divided by the reference",
+    },
     {
       id: "guards",
       what: "Not scored",

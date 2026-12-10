@@ -5,7 +5,8 @@
  * ages max'd and bands added). A reference with a band wins at once; a thin one (no band) is
  * kept as the fallback. Budget and plan errors stop at once with their reason (a plan error
  * on second candles falls back to minute candles); anything else moves to the next pool or
- * method, and the most telling reason is reported. Then prior_trade, the long-tail fallback
+ * method, and the most telling reason is reported. The bought token's dollar value comes from
+ * usd-value.ts. Then prior_trade, the long-tail fallback
  * (prior-reference.ts), when the plan lists it and pool trades can be read. Every number
  * carries its source note.
  */
@@ -37,6 +38,7 @@ import {
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
+import { buyUsdFor } from "./usd-value";
 
 export interface ReferenceDeps {
   profile: PlanProfile;
@@ -127,17 +129,24 @@ export async function priceByMethod(
     const leg = found.leg;
     if (leg === null) return { reason: found.reason ?? emptyReason(refused) };
     const pool = leg.series.query.pool;
-    // The buy token's USD candle from the same pool values the cost in dollars (best effort).
-    const usdQuery = legQuery(ctx, { pool, timeframe, currency: "usd", token: buy });
-    const usd = await tryPool(ctx, usdQuery, "usd");
-    if (!usd.ok && usd.fatal && usd.reason !== "pending") {
-      return { done: { reference: null, unpricedReason: usd.reason, retryAt: usd.retryAt } };
-    }
-    const price: Price = { value: leg.selection.candle.close, base: sell, quote: buy };
+    const price = observed(
+      { value: leg.selection.candle.close, base: sell, quote: buy },
+      leg,
+      timeframe,
+    );
+    // The buy token's USD candle from the same pool values the cost in dollars, else the sold
+    // token's divided by this price (usd-value.ts).
+    const usd = await buyUsdFor(ctx, {
+      timeframe,
+      reference: price,
+      buyPool: pool,
+      sellPools: candidates.sell,
+    });
+    if ("done" in usd) return usd;
     return {
       own: leg.step.ownTradeInWindow,
       reference: {
-        price: observed(price, leg, timeframe),
+        price,
         ageUpperS: leg.selection.ageUpperS,
         bandCentiBps: leg.selection.bandCentiBps,
         evidence: {
@@ -150,9 +159,7 @@ export async function priceByMethod(
           distinctPrices: leg.selection.distinctPrices,
           steppedBackFrom: leg.step.steppedBackFrom,
         },
-        buyUsd: usd.ok
-          ? observed({ value: usd.selection.candle.close, base: buy, quote: "usd" }, usd, timeframe)
-          : null,
+        buyUsd: usd.usd,
       },
     };
   }
