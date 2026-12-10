@@ -8,6 +8,7 @@
 import { rawToUsd } from "./bps";
 import type { CentiBps, UnixMs, UsdE18 } from "./model/amount";
 import type {
+  CostClass,
   FillRow,
   PlanId,
   ReferenceMethod,
@@ -107,5 +108,44 @@ export function summarize(rows: readonly FillRow[], meta: SummaryMeta): ReportSu
     plan: meta.plan,
     window: meta.window,
     limits: meta.limits,
+  };
+}
+
+/** How many of a set of counted rows have a dollar value, and their median vs market. */
+export interface Coverage {
+  /** Rows that count toward the summary (priced, banded, classed). */
+  rows: number;
+  /** Of those, rows with a dollar cost (their buy token has a USD price). */
+  valued: number;
+  /** Median vs market over all `rows`, dollars or not; null over none. */
+  medianCentiBps: CentiBps | null;
+}
+
+export type SummaryCoverage = Record<CostClass | "all", Coverage>;
+
+function coverageOf(rows: readonly FillRow[]): Coverage {
+  const vs = rows.flatMap((r) =>
+    r.cost.vsMarketCentiBps === null ? [] : [r.cost.vsMarketCentiBps],
+  );
+  return {
+    rows: rows.length,
+    valued: rows.filter((r) => r.cost.costUsd !== null).length,
+    medianCentiBps: median(vs),
+  };
+}
+
+/**
+ * Per class, how much of the summary's dollar totals is covered: a total sums only the rows with
+ * a dollar cost, so a card must say when some or all of its rows have none rather than show an
+ * empty or partial figure as if it were the whole.
+ */
+export function coverage(rows: readonly FillRow[]): SummaryCoverage {
+  const counted = rows.filter(contributes);
+  const of = (c: CostClass) => coverageOf(counted.filter((r) => r.cost.class === c));
+  return {
+    cost: of("cost"),
+    improvement: of("improvement"),
+    noise: of("noise"),
+    all: coverageOf(counted),
   };
 }
