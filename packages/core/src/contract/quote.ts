@@ -80,6 +80,11 @@ export function quoteQuery(request: QuoteRequest): URLSearchParams {
   return params;
 }
 
+/**
+ * netOut's three outcomes: fees unknown (fees and net null); fees above the gross (fees known,
+ * net null, since a Raw cannot be negative and 0 would hide the loss); otherwise net is
+ * exactly gross − fees.
+ */
 const NetOutSchema: WireSchema<NetOut> = v.pipe(
   v.object({
     gross: RawSchema,
@@ -88,8 +93,13 @@ const NetOutSchema: WireSchema<NetOut> = v.pipe(
     conversion: v.array(ObservedPriceSchema),
   }),
   v.check(
-    (n) => (n.fees === null ? n.net === null : n.net !== null && n.gross - n.fees === n.net),
-    "net must be gross − fees, or null with them",
+    (n) =>
+      n.fees === null
+        ? n.net === null
+        : n.fees > n.gross
+          ? n.net === null
+          : n.net !== null && n.gross - n.fees === n.net,
+    "net must be gross − fees; null when fees are unknown or exceed the gross",
   ),
 );
 

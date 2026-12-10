@@ -136,6 +136,23 @@ describe("quote book", () => {
     expect(parsed.ok && parsed.value.offers[0]?.net.net).toBeNull();
   });
 
+  it("keeps net null when the fees exceed the gross (a dust quote)", () => {
+    const dust = offer({
+      out: { mint: USDC, raw: "1000" },
+      floor: { raw: "995", enforcedBy: "lighthouse" },
+      net: { gross: "1000", fees: "1500", net: null, conversion: [] },
+    });
+    const parsed = parseWire(OfferSchema, dust);
+    if (!parsed.ok) throw new Error(parsed.issues.join());
+    expect(parsed.value.net).toMatchObject({ fees: 1500n, net: null });
+    expect(decode(OfferSchema, encode(OfferSchema, parsed.value))).toEqual(parsed);
+  });
+
+  it("accepts fees equal to the gross with a net of 0", () => {
+    const all = { net: { gross: "150000000", fees: "150000000", net: "0", conversion: [] } };
+    expect(parseWire(OfferSchema, offer(all)).ok).toBe(true);
+  });
+
   it.each<[string, Record<string, unknown>]>([
     ["floor above out", { floor: { raw: "150000001", enforcedBy: "lighthouse" } }],
     [
@@ -143,6 +160,11 @@ describe("quote book", () => {
       { net: { gross: "150000000", fees: "750", net: "150000000", conversion: [] } },
     ],
     ["net without fees", { net: { gross: "150000000", fees: null, net: "1", conversion: [] } }],
+    ["fees without net", { net: { gross: "150000000", fees: "750", net: null, conversion: [] } }],
+    [
+      "net clamped to 0 under fees above the gross",
+      { net: { gross: "150000000", fees: "150000001", net: "0", conversion: [] } },
+    ],
     ["gross ≠ out", { net: { gross: "1", fees: null, net: null, conversion: [] } }],
     ["id of another provider", { id: "raptor:x" }],
     [
