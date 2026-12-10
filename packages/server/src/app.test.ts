@@ -175,6 +175,15 @@ describe("createApp", () => {
     expect(d.log.events()[0]).toBe("boot.config");
     expect(JSON.stringify(d.log.entries)).not.toContain("api-key");
   });
+
+  it("wires the real provider registry on the defaults", async () => {
+    const d = deps();
+    await createApp(config, d);
+    const unwired = d.log.entries
+      .filter((e) => e.event === "boot.unwired")
+      .map((e) => (e.fields as { part?: string } | undefined)?.part);
+    expect(unwired).not.toContain("providers");
+  });
 });
 
 describe("unwired stand-ins", () => {

@@ -130,7 +130,8 @@ export async function createApp(
     wire(
       log,
       "providers",
-      () => createProviderRegistry({ jupiter: config.providers.jupiterKey }),
+      () =>
+        createProviderRegistry({ jupiter: config.providers.jupiterKey }, { clock, timers, rpc }),
       unwiredProviders,
     );
   // The memory stores land with the orders and report lanes; until then, fail closed.
