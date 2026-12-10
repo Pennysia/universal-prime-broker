@@ -116,6 +116,24 @@ describe("selectReference", () => {
     expect(v.ok && v.bandCentiBps).toBe(100_000n);
   });
 
+  it("a deep pool's flat window is widened once before it may take the floor", () => {
+    // Block time on a minute boundary: three flat closed candles in the 3-minute window alone,
+    // a different price in the widened one. The floor needs a window still flat after widening.
+    const at = unixMs(NOON + MIN);
+    const flat = [c(NOON - 2 * MIN, 100, 100), c(NOON - MIN, 100, 100), c(NOON, 100, 100)];
+    const m = series([c(NOON - 6 * MIN, 90, 110, 100), ...flat]);
+    const got = selectReference(m, { blockTime: at, deepPool: true });
+    expect(got).toMatchObject({ ok: true, bandCentiBps: 100_000n, distinctPrices: 3 });
+    expect(got.ok && got.window.from).toBe(at - 540_000);
+    // Second candles: flat for the last 10 s, a wide candle 20 s earlier.
+    const S = 1_000;
+    const ten = Array.from({ length: 10 }, (_, i) => c(FILL - (10 - i) * S, 100, 100));
+    const s = series([c(FILL - 20 * S, 95, 105, 100), ...ten], LATE, "second");
+    const sec = selectReference(s, { blockTime: FILL, deepPool: true });
+    expect(sec).toMatchObject({ ok: true, bandCentiBps: 50_000n, distinctPrices: 3 });
+    expect(sec.ok && sec.window.from).toBe(FILL - 30 * S);
+  });
+
   it("names the candle method a series serves", () => {
     const q = series([]).query;
     expect(candleMethod(q)).toBe("usd_1m");
