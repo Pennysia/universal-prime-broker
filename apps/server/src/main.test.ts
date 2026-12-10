@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parseConfig } from "@upb/config/parse";
+import type { AppModule } from "@upb/server/module";
 import { describe, expect, it } from "vitest";
 import { startServer } from "./main";
 
@@ -45,5 +46,42 @@ describe("startServer", () => {
     expect(events).toContain("boot.listening");
     expect(events).toContain("http.request");
     expect(events.slice(-2)).toEqual(["boot.stopping", "boot.stopped"]);
+  });
+
+  it("exits 1 and logs the stage when a module fails to start", async () => {
+    const lines: string[] = [];
+    const exits: number[] = [];
+    const failing: AppModule<"meta"> = {
+      id: "meta",
+      create: () => ({
+        routes: [],
+        api: {
+          meta: () => {
+            throw new Error("unused");
+          },
+        },
+        start: async () => {
+          throw new Error("plan probe failed");
+        },
+      }),
+    };
+    await expect(
+      startServer({
+        config: parseConfig({ NODE_ENV: "test" }),
+        port: 0,
+        fetch: async () => {
+          throw new Error("no network in tests");
+        },
+        overrides: { modules: [failing] },
+        onSignal: () => undefined,
+        exit: (code) => exits.push(code),
+        write: (line) => lines.push(line),
+      }),
+    ).rejects.toThrow("plan probe failed");
+    expect(exits).toEqual([1]);
+    const failed = lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line["event"] === "boot.failed");
+    expect(failed).toEqual([expect.objectContaining({ stage: "start", errorClass: "Error" })]);
   });
 });

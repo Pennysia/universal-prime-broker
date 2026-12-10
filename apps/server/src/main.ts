@@ -104,7 +104,7 @@ export async function startServer(options: StartOptions): Promise<Running> {
     await app.start();
   } catch (thrown) {
     deps.log.error("boot.failed", { stage: "start", ...crashFields(thrown) });
-    await shutdown("start_failed");
+    await shutdown("start_failed", true);
     throw thrown;
   }
   return { app, port, shutdown };

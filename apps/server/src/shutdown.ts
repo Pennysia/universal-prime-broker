@@ -30,8 +30,14 @@ function closeServer(server: ClosableServer): Promise<void> {
   });
 }
 
-/** Returns the signal handler. Its promise settles when the process has been told to exit. */
-export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<void> {
+/**
+ * Returns the signal handler. Its promise settles when the process has been told to exit. A
+ * shutdown that follows a failure (a boot that did not start) passes `failed`, so the process
+ * exits 1 even when stopping itself goes well.
+ */
+export function createShutdown(
+  deps: ShutdownDeps,
+): (signal: string, failed?: boolean) => Promise<void> {
   let stopping = false;
   let exited = false;
   const exit = (code: number) => {
@@ -40,7 +46,7 @@ export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<
     deps.exit(code);
   };
 
-  return async (signal) => {
+  return async (signal, failed = false) => {
     if (stopping) return;
     stopping = true;
     const started = deps.now();
@@ -55,7 +61,7 @@ export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<
       exit(1);
     }, deps.graceMs);
 
-    let code = 0;
+    let code = failed ? 1 : 0;
     try {
       await deps.app.stop();
     } catch (thrown) {

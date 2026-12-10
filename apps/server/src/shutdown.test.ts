@@ -49,6 +49,15 @@ const settle = async () => {
 };
 
 describe("createShutdown", () => {
+  it("exits 1 after a failure even when stopping succeeds", async () => {
+    const { steps, shutdown, finishClose } = setup();
+    const done = shutdown("start_failed", true);
+    await settle();
+    finishClose();
+    await done;
+    expect(steps).toEqual(["app.stop", "server.close", "exit 1"]);
+  });
+
   it("stops the app, then closes the server, then exits 0", async () => {
     const { steps, shutdown, finishClose, clock, log, timers } = setup();
     const done = shutdown("SIGTERM");
