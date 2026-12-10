@@ -105,6 +105,18 @@ describe("createTradeStore", () => {
     expect(selectedOffer(store.get())?.provider).toBe("jupiter");
   });
 
+  it("clears the selection with a new key", () => {
+    const { store } = setup();
+    const key = store.get().key as string;
+    store.receiveBook(key, BOOK);
+    store.select("raptor:CONSTRUCTED-EXAMPLE-route");
+    store.setInputs({ amount: "2" });
+    expect(store.get().selectedOfferId).toBeNull();
+    store.setInputs({ amount: "1" });
+    store.receiveBook(key, BOOK);
+    expect(selectedOffer(store.get())?.provider).toBe("jupiter");
+  });
+
   it("keeps errors per key and clears them with a new key", () => {
     const { store } = setup();
     store.receiveError(store.get().key as string, "no_offers");

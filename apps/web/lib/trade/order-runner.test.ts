@@ -108,6 +108,19 @@ describe("createOrderRunner", () => {
     expect(timers.pending()).toBe(0);
   });
 
+  it("never replaces the landed order with a read in another state", async () => {
+    const { runner, signer, intent, advance } = setup([landed(null), SUBMITTED, landed(ROW)]);
+    const run = runner.start(intent, signer);
+    await flush();
+    await advance(2_000);
+    await run;
+    expect(runner.get()).toMatchObject({ phase: "done", order: { state: "landed" } });
+    await advance(RECEIPT_POLL.missingMs);
+    expect(runner.get()).toMatchObject({ order: { state: "landed", receipt: null } });
+    await advance(RECEIPT_POLL.missingMs);
+    expect(runner.get()).toMatchObject({ order: { state: "landed", receipt: { row: ROW } } });
+  });
+
   it("knows when a receipt is outstanding", () => {
     expect(receiptOutstanding(landed(null))).toBe(true);
     expect(receiptOutstanding(landed(PENDING_ROW))).toBe(true);
