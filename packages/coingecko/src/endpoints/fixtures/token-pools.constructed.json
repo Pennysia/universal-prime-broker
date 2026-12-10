@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "id": "solana_58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+      "type": "pool",
+      "attributes": { "address": "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2", "name": "SOL / USDC", "reserve_in_usd": "1000000.5" },
+      "relationships": {
+        "base_token": { "data": { "id": "solana_So11111111111111111111111111111111111111112", "type": "token" } },
+        "quote_token": { "data": { "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "type": "token" } },
+        "dex": { "data": { "id": "raydium", "type": "dex" } }
+      }
+    },
+    {
+      "id": "solana_Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+      "type": "pool",
+      "attributes": { "address": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE", "name": "JUP / SOL", "reserve_in_usd": null },
+      "relationships": {
+        "base_token": { "data": { "id": "solana_JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "type": "token" } },
+        "quote_token": { "data": { "id": "solana_So11111111111111111111111111111111111111112", "type": "token" } },
+        "dex": { "data": { "id": "orca", "type": "dex" } }
+      }
+    },
+    {
+      "id": "solana_broken",
+      "type": "pool",
+      "attributes": { "address": "not-an-address" },
+      "relationships": {}
+    }
+  ]
+}
