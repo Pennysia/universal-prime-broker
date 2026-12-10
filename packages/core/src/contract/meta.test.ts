@@ -26,7 +26,7 @@ const unresolved = {
 function meta(overrides: Record<string, unknown> = {}) {
   return {
     plan: resolved,
-    capabilities: { sender: true, secondCandles: false },
+    capabilities: { orders: true, sender: true, secondCandles: false },
     providers: [
       { id: "jupiter", enabled: true, needsKey: false },
       { id: "zerox", enabled: false, needsKey: true },
@@ -35,6 +35,7 @@ function meta(overrides: Record<string, unknown> = {}) {
       { text: "Price data by CoinGecko", href: "https://www.coingecko.com", where: "trade" },
     ],
     rent: { "spl-token": "2039280", "token-2022": null },
+    assumptions: { bandFloorCentiBps: { candles: "1000", priorTrade: "5000" }, indexLagMs: 120000 },
     ...overrides,
   };
 }
@@ -74,6 +75,23 @@ describe("MetaViewSchema", () => {
     ],
     ["rent as a number", { rent: { "spl-token": 2039280, "token-2022": null } }, false],
     ["missing rent program", { rent: { "spl-token": null } }, false],
+    ["no orders capability", { capabilities: { sender: true, secondCandles: false } }, false],
+    ["no assumptions", { assumptions: undefined }, false],
+    [
+      "a zero band floor",
+      { assumptions: { bandFloorCentiBps: { candles: "0", priorTrade: "5000" }, indexLagMs: 1 } },
+      false,
+    ],
+    [
+      "a band floor as a number",
+      { assumptions: { bandFloorCentiBps: { candles: 1000, priorTrade: "5000" }, indexLagMs: 1 } },
+      false,
+    ],
+    [
+      "a zero index lag",
+      { assumptions: { bandFloorCentiBps: { candles: "1", priorTrade: "1" }, indexLagMs: 0 } },
+      false,
+    ],
   ])("%s", (_name, overrides, valid) => {
     expect(parseWire(MetaViewSchema, meta(overrides)).ok).toBe(valid);
   });
@@ -82,6 +100,16 @@ describe("MetaViewSchema", () => {
     const parsed = parseWire(MetaViewSchema, meta());
     if (!parsed.ok) throw new Error(parsed.issues.join());
     expect(parsed.value.rent).toEqual({ "spl-token": 2_039_280n, "token-2022": null });
+  });
+
+  it("reads the orders capability and the assumptions", () => {
+    const parsed = parseWire(MetaViewSchema, meta());
+    if (!parsed.ok) throw new Error(parsed.issues.join());
+    expect(parsed.value.capabilities.orders).toBe(true);
+    expect(parsed.value.assumptions).toEqual({
+      bandFloorCentiBps: { candles: 1000n, priorTrade: 5000n },
+      indexLagMs: 120_000,
+    });
   });
 });
 

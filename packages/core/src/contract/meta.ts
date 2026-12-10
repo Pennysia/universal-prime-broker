@@ -1,13 +1,21 @@
 /**
  * GET /api/v1/meta: the CoinGecko plan as the web shows it, capabilities, providers, the
- * attribution lines for the data on screen, and the actual rent of a new token account per
- * token program (null until read from chain: never a constant).
+ * attribution lines for the data on screen, the actual rent of a new token account per token
+ * program (null until read from chain: never a constant), and the report's modelling
+ * assumptions (band floors, index lag) the web lists beside it.
  */
 import * as v from "valibot";
-import type { Lamports, UnixMs } from "../model/amount";
+import type { CentiBps, Lamports, UnixMs } from "../model/amount";
 import type { ProviderId } from "../model/offer";
 import type { PlanId } from "../model/report";
-import { HttpsUrlSchema, LamportsSchema, text, UnixMsSchema, type WireSchema } from "./primitives";
+import {
+  CentiBpsSchema,
+  HttpsUrlSchema,
+  LamportsSchema,
+  text,
+  UnixMsSchema,
+  type WireSchema,
+} from "./primitives";
 import { PlanIdSchema, ProviderIdSchema } from "./values";
 
 export interface PlanView {
@@ -22,9 +30,19 @@ export interface PlanView {
 }
 
 export interface Capabilities {
+  /** The orders API is wired: the web enables Swap only when this is true. */
+  orders: boolean;
   /** Orders are also sent through Helius Sender (with a tip). */
   sender: boolean;
   secondCandles: boolean;
+}
+
+/** The report's modelling choices, as the assumptions table shows them. */
+export interface Assumptions {
+  /** The band's floor per reference method; always > 0. */
+  bandFloorCentiBps: { candles: CentiBps; priorTrade: CentiBps };
+  /** A candle counts as final only this long after it ended; > 0. */
+  indexLagMs: number;
 }
 
 export interface ProviderView {
@@ -46,6 +64,7 @@ export interface MetaView {
   attribution: AttributionLine[];
   /** Lamports to open one token account, per token program; null until read. */
   rent: { "spl-token": Lamports | null; "token-2022": Lamports | null };
+  assumptions: Assumptions;
 }
 
 export const PlanViewSchema: WireSchema<PlanView> = v.pipe(
@@ -70,9 +89,23 @@ export const AttributionLineSchema: WireSchema<AttributionLine> = v.object({
   where: v.picklist(["trade", "report", "drawer", "footer"]),
 });
 
+const BandFloorSchema: WireSchema<CentiBps> = v.pipe(
+  CentiBpsSchema,
+  v.check((floor) => floor > 0n, "band floor must be > 0"),
+);
+
+export const AssumptionsSchema: WireSchema<Assumptions> = v.object({
+  bandFloorCentiBps: v.object({ candles: BandFloorSchema, priorTrade: BandFloorSchema }),
+  indexLagMs: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+});
+
 export const MetaViewSchema: WireSchema<MetaView> = v.object({
   plan: PlanViewSchema,
-  capabilities: v.object({ sender: v.boolean(), secondCandles: v.boolean() }),
+  capabilities: v.object({
+    orders: v.boolean(),
+    sender: v.boolean(),
+    secondCandles: v.boolean(),
+  }),
   providers: v.array(
     v.object({ id: ProviderIdSchema, enabled: v.boolean(), needsKey: v.boolean() }),
   ),
@@ -81,4 +114,5 @@ export const MetaViewSchema: WireSchema<MetaView> = v.object({
     "spl-token": v.nullable(LamportsSchema),
     "token-2022": v.nullable(LamportsSchema),
   }),
+  assumptions: AssumptionsSchema,
 });

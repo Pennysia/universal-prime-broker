@@ -15,7 +15,7 @@ export const META_EXAMPLE = {
     label: `Keyless · minute candles (${SENTINEL})`,
     resolvedAt: T0,
   },
-  capabilities: { sender: true, secondCandles: false },
+  capabilities: { orders: false, sender: true, secondCandles: false },
   providers: [
     { id: "jupiter", enabled: true, needsKey: false },
     { id: "raptor", enabled: true, needsKey: false },
@@ -36,6 +36,7 @@ export const META_EXAMPLE = {
     },
   ],
   rent: { "spl-token": "2039280", "token-2022": "2074080" },
+  assumptions: { bandFloorCentiBps: { candles: "1000", priorTrade: "5000" }, indexLagMs: 120_000 },
 };
 
 export const META_UNRESOLVED_EXAMPLE = {
