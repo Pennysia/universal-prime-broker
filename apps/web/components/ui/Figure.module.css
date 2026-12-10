@@ -1,0 +1,28 @@
+.figure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.unknown {
+  color: var(--text-faint);
+  cursor: help;
+}
+
+.unit {
+  color: var(--text-muted);
+  margin-left: 0.25em;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
