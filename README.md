@@ -343,7 +343,9 @@ pnpm smoke                                 # the README path end to end (below)
   production web pointed at it, then requests meta, tokens and one keyless SOL → USDC quote
   through the web, checks the CSP and its nonce on every script of the Trade and Report pages,
   and checks that no example payload reached the build. CI runs it on a clean runner with the
-  commands from [Run it](#run-it) (`.github/workflows/smoke.yml`).
+  commands from [Run it](#run-it) (`.github/workflows/smoke.yml`). Its build replaces
+  `apps/web/.next` and forwards `/api/*` to that run's port, so run `pnpm build` again before
+  starting the web yourself; `pnpm smoke --skip-build` reuses it with the API on the same port.
 - **Rules** (`scripts/check-rules.test.ts`) turn the hard rules into checks: `process.env` only
   in config, no inline styles, exact versions, no real sleeps in tests, layering, no secrets in
   the tree, file length.

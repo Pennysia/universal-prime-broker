@@ -239,6 +239,7 @@ async function main(): Promise<number> {
       out(`.... next build (API_ORIGIN=${apiOrigin})`);
       await runNext(["build"], apiOrigin, BUILD_TIMEOUT_MS);
       check(true, "next build");
+      out(`     apps/web/.next now forwards /api/* to ${apiOrigin}; run pnpm build before a start`);
     }
     const webPort = await freePort();
     const webOrigin = `http://127.0.0.1:${webPort}`;
