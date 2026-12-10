@@ -4,7 +4,13 @@
  */
 import { CENTI_BPS_ONE, ceilDiv, convert, diffCentiBps, mulDiv, rawToUsd } from "./bps";
 import type { CentiBps, Mint, Price, PriceE18, Raw, UsdE18 } from "./model/amount";
-import type { CostClass, FillCost, FillReference, ReferenceMethod } from "./model/report";
+import type {
+  CostClass,
+  FillCost,
+  FillReference,
+  ReferenceMethod,
+  UnpricedReason,
+} from "./model/report";
 
 const USD = 10n ** 18n;
 
@@ -13,6 +19,11 @@ const USD = 10n ** 18n;
  * $10,000 (USD × 1e18). A fresh launch's $81 pool is not a market price.
  */
 export const MIN_REFERENCE_RESERVE_USD = (10_000n * USD) as UsdE18;
+/**
+ * Decision 0006, guard 2: a band above 10% (100,000 centi-bps) means the market moved more
+ * around the fill than any cost we could measure; the row is `volatile`, with no cost.
+ */
+export const MAX_BAND_CENTI_BPS = 100_000n as CentiBps;
 
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
@@ -85,7 +96,7 @@ export interface FillLeg {
 /** The execution cost of a fill against its reference, GROSS; fees are reported apart. */
 export type FillCostMath = Omit<FillCost, "feesUsd">;
 
-const NO_COST: FillCostMath = {
+export const NO_COST: FillCostMath = {
   marketOut: null,
   vsMarketCentiBps: null,
   costUsd: null,
@@ -138,6 +149,28 @@ export function fillCost(
     lowerBoundCentiBps: vsMarket === null || band === null ? null : ((vsMarket - band) as CentiBps),
     class: costClass(vsMarket, band),
   };
+}
+
+/** The reasons decision 0006 gives a priced fill whose reference cannot support a number. */
+export type GuardReason = Extract<UnpricedReason, "volatile" | "dust" | "not_comparable">;
+
+/** True for a reason that a guard gave (the row keeps its reference but has no cost). */
+export function isGuardReason(reason: UnpricedReason | null): reason is GuardReason {
+  return reason === "volatile" || reason === "dust" || reason === "not_comparable";
+}
+
+/**
+ * The first guard of decision 0006 a priced fill fails, or null. Only a reference with a band
+ * is judged: a null band is already `thin_pool`.
+ */
+export function guardReason(
+  reference: Pick<FillReference, "bandCentiBps"> | null,
+  _cost: FillCostMath,
+): GuardReason | null {
+  const band = reference?.bandCentiBps ?? null;
+  if (band === null) return null;
+  if (band > MAX_BAND_CENTI_BPS) return "volatile";
+  return null;
 }
 
 /** The band of one fill in USD (its worst case): marketOut × band at the buy USD price. */

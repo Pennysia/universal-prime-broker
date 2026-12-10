@@ -162,6 +162,19 @@ describe("summarize", () => {
     expect(s2.worst).toEqual(s.worst);
   });
 
+  it("leaves a fill whose band is over 10% out of every total, as volatile", () => {
+    const wide = row({ sig: "w", landed: 120_000_000n, band: 100_100n });
+    expect(wide.unpricedReason).toBe("volatile");
+    const s2 = summarize([...rows, wide], META);
+    expect(s2.unpriced["volatile"]).toBe(1);
+    expect(s2.priced).toBe(s.priced);
+    for (const key of ["cost", "improvement", "net", "noise", "bandWorstCase"] as const) {
+      expect(s2[key]).toEqual(s[key]);
+    }
+    expect(s2.medianCentiBps).toBe(s.medianCentiBps);
+    expect(s2.worst).toEqual(s.worst);
+  });
+
   it("breaks a tie for worst by signature", () => {
     const tie = [
       row({ sig: "z", landed: 148_500_000n, band: 1_000n }),

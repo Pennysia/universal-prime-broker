@@ -197,6 +197,25 @@ describe("buildFillRow", () => {
     expect(row.flags).toEqual(["anomalous", "own_trade_in_window"]);
   });
 
+  it("prices a band of exactly 10%, and leaves a wider one volatile with its band kept", () => {
+    const capped = buildFillRow(swap(148_500_000n), priced(100_000n), null);
+    expect(capped.unpricedReason).toBeNull();
+    expect(capped.cost.class).toBe("noise");
+    const wide = buildFillRow(swap(148_500_000n), priced(100_100n), null);
+    expect(wide.unpricedReason).toBe("volatile");
+    // The reference and its band stay for the drawer; no number is printed from them.
+    expect(wide.reference?.bandCentiBps).toBe(100_100n);
+    expect(wide.cost).toEqual({
+      marketOut: null,
+      vsMarketCentiBps: null,
+      costUsd: null,
+      feesUsd: 750_000_000_000_000n,
+      lowerBoundCentiBps: null,
+      class: null,
+    });
+    expect(wide.landedNet).toBe(148_499_250n);
+  });
+
   it("passes an unpriced reason through with no cost", () => {
     const row = buildFillRow(
       swap(148_500_000n),

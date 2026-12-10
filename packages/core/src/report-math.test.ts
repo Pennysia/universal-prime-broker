@@ -20,10 +20,13 @@ import {
   bandUsd,
   costClass,
   fillCost,
+  guardReason,
+  MAX_BAND_CENTI_BPS,
 } from "./report-math";
 
 const E18 = 10n ** 18n;
 const p = (n: bigint) => n as PriceE18;
+const centi = (n: bigint) => n as CentiBps;
 const candle = (high: bigint, low: bigint): BandPoint => ({ high: p(high), low: p(low) });
 const METHODS: ReferenceMethod[] = ["pair_1s", "pair_1m", "usd_1s", "usd_1m", "prior_trade"];
 
@@ -228,5 +231,22 @@ describe("bandUsd", () => {
     expect(bandUsd(raw(150_000_001n), 5_000n as CentiBps, { mint: USDC, decimals: 6 }, usd)).toBe(
       750_001_000_000_000_000n,
     );
+  });
+});
+
+describe("guardReason (decision 0006)", () => {
+  const cost = {
+    marketOut: null,
+    vsMarketCentiBps: null,
+    costUsd: null,
+    lowerBoundCentiBps: null,
+    class: null,
+  };
+  it("is volatile only above a 10% band; a null band is left to thin_pool", () => {
+    expect(MAX_BAND_CENTI_BPS).toBe(100_000n);
+    expect(guardReason({ bandCentiBps: centi(100_000n) }, cost)).toBeNull();
+    expect(guardReason({ bandCentiBps: centi(100_001n) }, cost)).toBe("volatile");
+    expect(guardReason({ bandCentiBps: null }, cost)).toBeNull();
+    expect(guardReason(null, cost)).toBeNull();
   });
 });
