@@ -175,3 +175,64 @@ confidential transfer fee, or any extension not reviewed) are shown as unsupport
 
 The RPC client paces itself under the public endpoint's limits (8 requests per second
 overall, 3 per method) and never retries into a 429.
+
+## How the numbers are computed
+
+Every token amount is an exact integer (`bigint`) in the token's smallest unit, from the
+provider's answer to the screen; `number` appears only when a value is formatted for display.
+Every observed value carries its source and its age, and a value that is missing or too old is
+shown as "—" with the reason on hover, never as 0. The math lives in `packages/core/src/`.
+
+**You get (net)** (`fees.ts`, `netOut`). Gross output minus every fee the wallet pays and cannot
+get back (base fee, priority fee, landing tip, third-party fees), each converted into the
+output token at CoinGecko prices no older than 10 minutes and rounded against the user. Rent
+for an account the wallet can close again is shown but not subtracted. If any counted fee
+cannot be converted, net is unknown and the offers are ranked by gross output instead; the table
+says which (`rank.ts`). One `netOut` feeds the ranking, the offer rows, the receipt and the
+report.
+
+**vs market** (`market.ts`). What the sell amount is worth in the buy token at CoinGecko's USD
+prices for the two mints (one division, rounded down), compared with each offer's **gross**
+output, so fees are not counted twice. Positive means worse for the user; differences are
+computed in hundredths of a basis point and rounded toward worse, so a cost is never understated.
+The prices' ages are shown beside it. A difference of 5 % or more, or one that is unknown or
+rests on a price older than 60 s or of unknown age, needs an explicit tick before **Swap**.
+
+**Each fill's reference: method, age, band** (`report-math.ts`, `packages/coingecko/src/reference/`,
+[decision 0003](docs/decisions/0003-reference-method.md)).
+
+- *Method*, in order: `pair` (one pool holding both tokens gives buy per sell directly: one
+  age, one band), then `usd` (one pool per token, priced in USD; the two bands add). Minute
+  candles keyless and on Demo; 1-second candles with an Analyst key.
+- *Age*: only candles that **closed before the fill** count, so the fill's own trade is never
+  part of its reference, and only once they are final (2 minutes after they end). The reference
+  is the close of the last one; its age is at most `blockTime − candle start`, shown as
+  "≤ N s". Over 180 s (minute) or 30 s (1-second) the next pool or method is tried, then the
+  row is `stale`.
+- *Band*: half the price range (highest high to lowest low) of the closed candles in the
+  window before the fill (180 s for minute candles, 10 s for 1-second), relative to the close,
+  and never below 10 bps. Fewer than two distinct prices widens the window once (×3); still
+  too few and the row is `thin_pool`: shown, but kept out of every total.
+- If the wallet's own earlier swap on the same token falls in the window, the reference steps
+  back to before it; when it cannot, the row is flagged and the window widened to include it.
+
+**Cost, improvement, noise** (`report-math.ts`, `summary.ts`). For each fill,
+`marketOut = sell amount × reference price` and `vs market = (marketOut − landed) / marketOut`,
+gross. Above the band it is a **cost**, below minus the band an **improvement**, within it
+**noise**. The dollar figure is `marketOut − landed` at the buy token's USD price from the reference's
+own candles. The summary cards add up the rows that are priced and have a band: execution
+cost, improvement, net (their sum, noise included), within noise, and the band's worst case;
+fees are a separate total, never mixed into execution cost. An empty set is "—", not $0.00.
+The worst fill is chosen by its lower bound (`vs market − band`), so a wide band cannot make a
+fill look worse than it provably is.
+
+**What is not claimed.**
+
+- The reference is a pool's recent price, not the price at the exact moment of the fill;
+  the age and the band say how far that can be off.
+- A cost within the band is reported as noise, not as a cost or a saving.
+- A fill that cannot be priced (for example no pool, no candle, stale, thin pool, budget,
+  unsupported token, pending) is counted and shown with its reason, and left out of the totals.
+- Fees are what the transaction shows; route and LP fees inside the swap are part of
+  execution cost, because the chain does not separate them.
+- No figure is a forecast: the report describes swaps that already landed.
