@@ -15,6 +15,7 @@ import {
   unixMs,
   wallet,
 } from "./model/amount";
+import type { PriceLookup } from "./model/fees";
 import type { Observed } from "./model/observed";
 import type { FillReference } from "./model/report";
 
@@ -141,6 +142,47 @@ describe("buildFillRow", () => {
     expect(row.landedNet).toBeNull();
     expect(row.cost.feesUsd).toBeNull();
     expect(row.cost.costUsd).toBe(1_500_000_000_000_000_000n); // execution cost unaffected
+  });
+
+  it("converts SOL fees through buyUsd and extra SOL/USD when neither leg is SOL", () => {
+    // 100 USDC → 5,000,000 BONK at 50,000 BONK per USDC, BONK at $0.00002
+    const usdcToBonk: ParsedSwap = {
+      ...swap(0n),
+      sell: {
+        mint: USDC,
+        raw: raw(100_000_000n),
+        decimals: 6,
+        program: "spl-token",
+        symbol: "USDC",
+      },
+      buy: {
+        mint: BONK,
+        raw: raw(500_000_000_000n),
+        decimals: 5,
+        program: "spl-token",
+        symbol: "BONK",
+      },
+    };
+    const bonkRef: FillReference = {
+      ...reference(1_000n),
+      price: observed(50_000n * E18, USDC, BONK),
+      buyUsd: observed(20n * 10n ** 12n, BONK, "usd"),
+    };
+    const solUsd = observed(150n * E18, SOL_MINT, "usd", BLOCK);
+    const extra: PriceLookup = (base, quote) =>
+      base === SOL_MINT && quote === "usd" ? solUsd : null;
+    const row = buildFillRow(usdcToBonk, { ...priced(), reference: bonkRef }, null, extra);
+    // 5,000 lamports = $0.00075 = 37.5 BONK = 3,750,000 raw
+    expect(row.landedNet).toBe(500_000_000_000n - 3_750_000n);
+    expect(row.cost.feesUsd).toBe(750_000_000_000_000n);
+    // SOL/USD alone cannot price the fee without the reference's buyUsd
+    const noBuyUsd = buildFillRow(
+      usdcToBonk,
+      { ...priced(), reference: { ...bonkRef, buyUsd: null } },
+      null,
+      extra,
+    );
+    expect(noBuyUsd.landedNet).toBeNull();
   });
 
   it("marks a thin pool, keeps its cost, and carries flags", () => {
