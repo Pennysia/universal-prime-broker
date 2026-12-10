@@ -9,6 +9,7 @@ import { addr, mintOf } from "../balance/test-helpers";
 import { SENDER_TIP_ACCOUNTS, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, WSOL_MINT } from "../constants";
 import type { Ix, SwapParts, SwapProgramRule } from "../types";
 import { deriveAta } from "./ata";
+import { compileV0, type ResolvedTable, staticPolicyKeys } from "./compile";
 import { type Composed, type ComposeInput, compose, type Leg } from "./compose";
 import { computeBudget } from "./compute";
 
@@ -91,4 +92,27 @@ export async function composeInput(kind: Case): Promise<ComposeInput> {
 export async function composed(kind: Case): Promise<Composed & { input: ComposeInput }> {
   const input = await composeInput(kind);
   return { ...(await compose(input)), input };
+}
+
+export const BLOCKHASH = addr(77);
+
+/** Compile instructions as the build would: our wallet as payer, policy keys kept static. */
+export function compileFor(
+  instructions: readonly Ix[],
+  swap: Ix,
+  tables: readonly ResolvedTable[] = [],
+): Uint8Array {
+  return compileV0({
+    payer: WALLET,
+    instructions,
+    blockhash: BLOCKHASH,
+    tables,
+    keepStatic: staticPolicyKeys(instructions, swap),
+  }).message;
+}
+
+/** A composed case and its message bytes. */
+export async function built(kind: Case, tables: readonly ResolvedTable[] = []) {
+  const c = await composed(kind);
+  return { ...c, message: compileFor(c.instructions, c.input.parts.swap, tables) };
 }
