@@ -7,7 +7,7 @@ export interface CardProps {
   title?: ReactNode;
   /** Right-aligned content in the header: a badge, a link. */
   aside?: ReactNode;
-  className?: string;
+  className?: string | undefined;
   children?: ReactNode;
 }
 
