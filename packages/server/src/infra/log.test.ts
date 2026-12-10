@@ -35,6 +35,12 @@ describe("redact", () => {
     [`https://mainnet.helius-rpc.com/?api-key=${KEY}`, "https://mainnet.helius-rpc.com"],
     [`fetch https://rpc.example.com/v2/${KEY} failed`, "fetch https://rpc.example.com failed"],
     ["https://api.jup.ag/swap/v2/build?inputMint=So11&amount=1", "https://api.jup.ag"],
+    [`fetch https://user:${KEY}@rpc.example.com/v1 failed`, "fetch https://rpc.example.com failed"],
+    [`https://${KEY}@rpc.example.com`, "https://rpc.example.com"],
+    [`wss://mainnet.helius-rpc.com/?api-key=${KEY}`, "wss://mainnet.helius-rpc.com"],
+    [`wss://user:${KEY}@rpc.example.com/ws`, "wss://rpc.example.com"],
+    [`Authorization: Basic ${btoa(`user:${KEY}`)}`, "Authorization: Basic ***"],
+    ["Basic plan resolved", "Basic plan resolved"],
     ["plain text stays", "plain text stays"],
   ])("%s", (input, expected) => {
     expect(redact(input)).toBe(expected);

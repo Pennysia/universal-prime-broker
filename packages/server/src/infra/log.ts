@@ -3,7 +3,7 @@
  * not in DECLARED_EVENTS keeps no fields at all (its line says how many were dropped), so a new
  * event logs nothing but its name until its fields are declared here. Field names that can only
  * carry identities or credentials are never declared, and every string is redacted by shape:
- * bearer tokens, `api-key=`, CoinGecko key parameters and headers, `CG-` keys, and every URL is
+ * bearer and basic credentials, `api-key=`, CoinGecko key parameters and headers, `CG-` keys, and every URL is
  * cut to its origin (a key in a path or a query string never reaches a log). Writes never throw.
  */
 import type { EventName, LogFields, Logger, LogLevel } from "@upb/core/model/runtime";
@@ -84,9 +84,11 @@ const SHAPES: readonly [RegExp, string][] = [
   [/\bBearer\s+[^\s"',;]+/gi, `Bearer ${MASK}`],
   [/\b(x[-_]cg[-_](?:pro|demo)[-_]api[-_]key)(\s*[=:]\s*)[^\s&"',;]+/gi, `$1$2${MASK}`],
   [/\b(api[-_]?key)(\s*[=:]\s*)[^\s&"',;]+/gi, `$1$2${MASK}`],
+  [/\bBasic\s+[A-Za-z0-9+/=._~-]{8,}/gi, `Basic ${MASK}`],
   [/\bCG-[A-Za-z0-9]{6,}/g, `CG-${MASK}`],
-  // Any URL keeps only its origin: keys hide in paths (…/v2/<key>) as well as queries.
-  [/\b(https?:\/\/[^\s/?#"'@]+)[^\s"']*/gi, "$1"],
+  // Any URL, whatever its scheme, keeps only its origin: keys hide in user info
+  // (user:key@host) and in paths (…/v2/<key>) as well as in queries.
+  [/\b([a-z][a-z0-9+.-]*:\/\/)(?:[^\s/?#"'@]*@)?([^\s/?#"'@]*)[^\s"']*/gi, "$1$2"],
 ];
 
 /** Redacts secret-shaped substrings and cuts URLs to their origin. */
