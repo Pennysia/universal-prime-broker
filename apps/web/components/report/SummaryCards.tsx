@@ -33,13 +33,20 @@ function TotalCard({
   );
 }
 
+/** Rows in the report: priced plus every unpriced reason. Swaps over the plan's limit are not rows. */
+export function reportedRows(summary: ReportSummary): number {
+  let rows = summary.priced;
+  for (const n of Object.values(summary.unpriced)) rows += n ?? 0;
+  return rows;
+}
+
 /**
  * The report's totals in US dollars. Each is the sum of its rows and null (shown "—" with the
  * reason) when no row contributes, never $0.00. Improvement is negative on the wire; its card
  * shows the magnitude because the label gives the direction.
  */
 export function SummaryCards({ summary }: { summary: ReportSummary }) {
-  const found = summary.scanned.swaps;
+  const rows = reportedRows(summary);
   return (
     <div className={styles["grid"]}>
       <TotalCard
@@ -73,7 +80,7 @@ export function SummaryCards({ summary }: { summary: ReportSummary }) {
         title="Fees"
         total={summary.fees}
         why="No fee could be valued"
-        note={summary.fees === null ? null : `for ${summary.fees.rows} of ${found}`}
+        note={summary.fees === null ? null : `for ${summary.fees.rows} of ${rows}`}
       />
       <TotalCard
         title="Band"

@@ -5,7 +5,7 @@ import type { UsdE18 } from "@upb/core/model/amount";
 import type { ReportSummary } from "@upb/core/model/report";
 import { describe, expect, it } from "vitest";
 import { structure } from "../../lib/ui/testing";
-import { SummaryCards } from "./SummaryCards";
+import { reportedRows, SummaryCards } from "./SummaryCards";
 
 function constructed(): ReportSummary {
   const decoded = decode(ReportSummarySchema, JSON.stringify(REPORT_SUMMARY_EXAMPLE));
@@ -42,6 +42,8 @@ describe("SummaryCards", () => {
     const summary: ReportSummary = {
       ...constructed(),
       scanned: { signatures: 60, swaps: 41, skipped: {} },
+      priced: 36,
+      unpriced: { no_candle: 2, pending: 2 },
       cost: { value: usd(12n, 34n), rows: 20 },
       improvement: { value: usd(-3n, -10n), rows: 5 },
       net: { value: usd(9n, 24n), rows: 38 },
@@ -54,9 +56,22 @@ describe("SummaryCards", () => {
     expect(card(html, "Improvement")).toContain(">$3.10</data></div><div>5 swaps</div>");
     expect(card(html, "Net cost")).toContain(">$9.24</data>");
     expect(card(html, "Within noise")).toContain(">$0.00</data></div><div>13 swaps</div>");
-    expect(card(html, "Fees")).toContain(">$1.02</data></div><div>for 38 of 41</div>");
+    expect(card(html, "Fees")).toContain(">$1.02</data></div><div>for 38 of 40</div>");
     expect(card(html, "Band")).toContain("± <data");
     expect(card(html, "Band")).toContain(">$4.50</data></div><div>worst case</div>");
+  });
+
+  it("counts fees against the report's rows, not swaps over the plan's limit", () => {
+    const summary: ReportSummary = {
+      ...constructed(),
+      scanned: { signatures: 40, swaps: 25, skipped: {} },
+      priced: 10,
+      unpriced: {},
+      fees: { value: usd(1n, 2n), rows: 10 },
+    };
+    expect(reportedRows(summary)).toBe(10);
+    const html = structure(<SummaryCards summary={summary} />);
+    expect(card(html, "Fees")).toContain("<div>for 10 of 10</div>");
   });
 
   it("shows a net improvement with its sign", () => {
