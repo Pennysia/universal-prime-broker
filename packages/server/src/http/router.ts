@@ -1,7 +1,7 @@
 /**
  * The request pipeline (design 2.6), in this order and nowhere else: path cap and slash strip →
  * match (404 / 405 + Allow) → CSRF → access → parse (400) → rate limit per client, then global
- * (429) → handler → JSON with security headers → access log. A crash is a 500 `internal`
+ * (429) → deadline (504) → handler → JSON with security headers → access log. A crash is a 500 `internal`
  * whose log line names only the error's class and code, never its message.
  */
 import { ApiError } from "@upb/core/model/errors";
@@ -11,6 +11,7 @@ import { createGlobalLimiter, type GlobalLimiter, withAdmission } from "../infra
 import { createRateLimiter, type RateLimiter, rateLimitHeaders } from "../infra/rate-limit";
 import { internalAuth } from "./auth";
 import { isJsonContentType } from "./body";
+import { runWithDeadline } from "./deadline";
 import { routeTable } from "./match";
 import { parseRequest } from "./parse";
 import { error, errorOf, json, withSecurityHeaders } from "./respond";
@@ -84,7 +85,7 @@ function finish(response: Response): Response {
 }
 
 export function createRouter(options: RouterOptions): Router {
-  const { clock, log, random, trustedProxyHops } = options;
+  const { clock, log, random, timers, trustedProxyHops } = options;
   const table = routeTable(options.routes);
   const checkInternal = internalAuth(options.internalToken);
   const limiter = options.limiter ?? createRateLimiter({ clock });
@@ -131,17 +132,21 @@ export function createRouter(options: RouterOptions): Router {
       }
     }
 
-    const ctx: Ctx = {
-      req: request,
-      params,
-      query: parsed.query,
-      body: parsed.body,
-      client,
-      signal: request.signal,
-      log: withFields(log, { requestId: meta.requestId }),
-      now: clock.now(),
-    };
-    const result = await withAdmission(admission, () => route.handler(ctx));
+    const result = await withAdmission(admission, () =>
+      runWithDeadline(request.signal, route.deadlineMs, timers, (signal) => {
+        const ctx: Ctx = {
+          req: request,
+          params,
+          query: parsed.query,
+          body: parsed.body,
+          client,
+          signal,
+          log: withFields(log, { requestId: meta.requestId }),
+          now: clock.now(),
+        };
+        return route.handler(ctx);
+      }),
+    );
     return result instanceof Response ? finish(result) : json(result, 200, route.cache);
   }
 
