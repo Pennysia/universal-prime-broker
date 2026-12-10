@@ -31,6 +31,13 @@ page changes, and update this file in the same commit.
 - `/build` returned `route_v2` = `sha256("global:route_v2")[0..8]` = `bb64facc31c4af14`
   (spike 2026-12-10; log name `RouteV2`). That is the only discriminator in `rules.ts`.
   Shared-accounts, exact-out, token-ledger and attestation routes are absent on purpose.
+- `/build` sometimes returns `shared_accounts_route_v2` =
+  `sha256("global:shared_accounts_route_v2")[0..8]` = `d19853937cfed8e9` instead (2026-12-11,
+  review of the keyless live test: 1 of 16 direct SOL → USDC builds, on a Raydium CLMM +
+  Deriverse route; no `/build` parameter turns shared accounts off, per the build page above).
+  Its data has another layout (a leading route id). The parser answers it `no_route` with the
+  reason `shared_accounts_route`, before the echo reads route_v2's fee fields, so a route we
+  do not take is not reported as a malformed answer. The live test asks again once on it.
 - `route_v2` accounts used by the parser: 0 user transfer authority (the taker, the only
   signer), 1 user source token account (our input ATA), 2 user destination token account,
   3 source mint, 4 destination mint, 7 destination token account (ours). Data after the
@@ -60,6 +67,7 @@ page changes, and update this file in the same commit.
 | 401, 403, 5xx | `unavailable` |
 | 408, 504, our 2.5 s timeout | `timeout` |
 | 200 that fails the parser or the echo check | `invalid_response` (`zero_out` is `no_route`) |
+| 200 whose swap is `shared_accounts_route_v2` | `no_route` (reason `shared_accounts_route`) |
 
 ## Pitfalls
 

@@ -150,6 +150,17 @@ describe("parseJupiterBuild", () => {
     });
   });
 
+  it("answers a shared-accounts route as no route, before reading route_v2's fields", async () => {
+    const shared = [0xd1, 0x98, 0x53, 0x93, 0x7c, 0xfe, 0xd8, 0xe9];
+    // Its data has another layout, so route_v2's fee offsets hold unrelated bytes.
+    const json = patchData(patchData(capture(), 0, shared), 26, [7, 1]);
+    expect(parseJupiterBuild(json, request, await accounts())).toEqual({
+      ok: false,
+      status: "no_route",
+      reason: "shared_accounts_route",
+    });
+  });
+
   it("refuses a body that is not an object", async () => {
     expect(parseJupiterBuild([], request, await accounts())).toMatchObject({ ok: false });
   });

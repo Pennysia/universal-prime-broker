@@ -2,9 +2,10 @@
  * Jupiter `GET /swap/v2/build` → a route and one swap instruction (design 3.4, 3.5). We quote
  * from the endpoint we execute, so the same parser serves the quote and the build. Setup,
  * cleanup, compute-budget and other instructions are discarded: the composer writes its own.
- * The swap must be route_v2 on Jupiter's program, signed by the taker alone, spending from the
- * taker's input account and delivering to the output account we passed as
- * `destinationTokenAccount`; its data must carry our amount, our slippage and no platform fee.
+ * The swap must be route_v2 on Jupiter's program (a shared-accounts route is `no_route`), signed
+ * by the taker alone, spending from the taker's input account and delivering to the output
+ * account we passed as `destinationTokenAccount`; its data must carry our amount, our slippage
+ * and no platform fee.
  */
 import type { Address } from "@solana/kit";
 import type { Raw } from "@upb/core/model/amount";
@@ -33,7 +34,13 @@ import {
   routeHash,
   shareBps,
 } from "../route";
-import { JUPITER_PROGRAM, ROUTE_V2, ROUTE_V2_ACCOUNTS, ROUTE_V2_DATA } from "./program";
+import {
+  JUPITER_PROGRAM,
+  ROUTE_V2,
+  ROUTE_V2_ACCOUNTS,
+  ROUTE_V2_DATA,
+  SHARED_ACCOUNTS_ROUTE_V2,
+} from "./program";
 
 export interface JupiterBuild {
   out: Raw;
@@ -135,6 +142,11 @@ export function parseJupiterBuild(
   if (body["swapMode"] !== "ExactIn") return bad("swap_mode");
   const swap = parseIx(body["swapInstruction"]);
   if (swap === null) return bad("swap_instruction");
+  // A well-formed route we do not take (its data has another layout, so it is refused before
+  // the echo reads route_v2's fee fields): no route, not a malformed answer.
+  if (swap.programAddress === JUPITER_PROGRAM && startsWith(swap.data, SHARED_ACCOUNTS_ROUTE_V2)) {
+    return { ok: false, status: "no_route", reason: "shared_accounts_route" };
+  }
   const echo = checkEcho(request, {
     inMint: body["inputMint"],
     outMint: body["outputMint"],

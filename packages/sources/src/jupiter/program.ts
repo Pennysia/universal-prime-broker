@@ -11,6 +11,14 @@ export const JUPITER_PROGRAM: Address = address("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLU
 /** sha256("global:route_v2")[0..8]; matches the IDL and the 2026-12-10 spike. */
 export const ROUTE_V2 = hexBytes("bb64facc31c4af14");
 
+/**
+ * sha256("global:shared_accounts_route_v2")[0..8]. `/build` returns it for some routes (seen
+ * 2026-12-11 on a Raydium CLMM + Deriverse route, about 1 in 16 SOL → USDC builds). It is not
+ * on our rules: the parser answers such a build `no_route` (a route we do not take), never
+ * `invalid_response`.
+ */
+export const SHARED_ACCOUNTS_ROUTE_V2 = hexBytes("d19853937cfed8e9");
+
 /** route_v2 accounts by index (IDL order). */
 export const ROUTE_V2_ACCOUNTS = {
   userTransferAuthority: 0,

@@ -63,8 +63,23 @@ const request: QuoteRequest = {
   taker: null,
 };
 
-function ctx(): ProviderContext {
-  return { fetch, clock, log: captureLog(), signal: AbortSignal.timeout(15_000) };
+function ctx(log = captureLog()): ProviderContext {
+  return { fetch, clock, log, signal: AbortSignal.timeout(15_000) };
+}
+
+/**
+ * Jupiter's /build sometimes answers a shared-accounts route, which we refuse as `no_route`
+ * (jupiter/NOTES.md). Ask again once, after the keyless pace interval, so the smoke checks
+ * the route we take instead of failing on a route we refuse.
+ */
+async function once<T extends { ok: boolean }>(call: (c: ProviderContext) => Promise<T>) {
+  const log = captureLog();
+  const first = await call(ctx(log));
+  const shared = log.entries.some((e) => e.fields["reason"] === "shared_accounts_route");
+  if (first.ok || !shared) return first;
+  // Live only: the provider's own gate would answer an immediate second quote `paced`.
+  await new Promise<void>((resolve) => realTimers.setTimeout(resolve, 2_100));
+  return call(ctx());
 }
 
 const registry = live()
@@ -82,9 +97,9 @@ describe.skipIf(!live())("keyless providers (live)", () => {
 
   it.each(providers.map((p) => [p.id, p] as const))(
     "%s quotes SOL → USDC and builds one allowed swap for a stand-in",
-    { timeout: 30_000 },
+    { timeout: 45_000 },
     async (_id, provider) => {
-      const quoted = await provider.quote(request, ctx());
+      const quoted = await once((c) => provider.quote(request, c));
       if (!quoted.ok) throw new Error(`quote: ${quoted.status}`);
       const { quote } = quoted;
       expect(quote.out).toBeGreaterThan(0n);
@@ -93,7 +108,7 @@ describe.skipIf(!live())("keyless providers (live)", () => {
       expect(quote.route.length).toBeGreaterThan(0);
 
       const taker = standIn as Wallet;
-      const built = await provider.build(quote, taker, ctx());
+      const built = await once((c) => provider.build(quote, taker, c));
       if (!built.ok) throw new Error(`build: ${built.status}`);
       const { parts } = built;
       const accounts = await takerAccounts(taker, SOL, USDC);
