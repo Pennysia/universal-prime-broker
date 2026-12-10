@@ -7,11 +7,13 @@
  * - A plan error (401/403, CoinGecko plan codes) stops the job: it is never a row's no_candle.
  * - A plan error on a second-candle call downgrades the whole job to minute candles (the
  *   resolver already retries that fill on minutes; later fills never ask for seconds again).
+ * - Pool trades, when the client can read them, give long-tail rows the prior_trade method.
  * - A budget refusal with a near retry time is a wait ("next price in N s"), then the same fill
  *   again; a refusal further out (the day is spent) is the row's `budget` reason.
  */
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import { timeframeOf } from "@upb/coingecko/plan";
-import { priceFill } from "@upb/coingecko/reference/price-fill";
+import { type PriceFillDeps, priceFill } from "@upb/coingecko/reference/price-fill";
 import type {
   CoinGecko,
   FillToPrice,
@@ -62,8 +64,12 @@ export function minuteOnly(profile: PlanProfile): PlanProfile {
   });
 }
 
+/** What the job reads from CoinGecko; pool trades (prior_trade) only when the client has them. */
+export type ReportCoinGecko = Pick<CoinGecko, "tokenPools" | "candles"> &
+  Partial<Pick<CoinGeckoExtras, "poolTrades">>;
+
 export interface LegPricerOptions {
-  coingecko: Pick<CoinGecko, "tokenPools" | "candles">;
+  coingecko: ReportCoinGecko;
   profile: PlanProfile;
   clock: Clock;
   pinnedPools?: ReadonlyMap<Mint, string>;
@@ -89,13 +95,16 @@ export function createLegPricer(options: LegPricerOptions): LegPricer {
   };
   const pools: typeof coingecko.tokenPools = (mint, priority) =>
     coingecko.tokenPools(mint, priority);
+  const poolTrades = coingecko.poolTrades;
+  const trades: Pick<PriceFillDeps, "trades"> =
+    poolTrades === undefined ? {} : { trades: (query, priority) => poolTrades(query, priority) };
 
   return {
     downgraded: () => downgraded,
     profile: () => profile,
     async price(fill, ownSwaps) {
       const input: PriceFillInput = { fill, ownSwaps, pinnedPools };
-      const result = await priceFill(input, { profile, clock, pools, candles });
+      const result = await priceFill(input, { profile, clock, pools, candles, ...trades });
       if (result.reference !== null) return { kind: "priced", result };
       if (result.unpricedReason === "plan_error") return { kind: "plan_error" };
       if (result.unpricedReason === "budget" && result.retryAt !== null) {

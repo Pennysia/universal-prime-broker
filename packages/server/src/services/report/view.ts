@@ -4,7 +4,8 @@
  * and the progress line. Kept in memory by the job (never in the store: it holds the parsed
  * swaps needed to re-price pending rows).
  */
-import type { FillToPrice, PlanProfile, PriceFillInput } from "@upb/coingecko/types";
+import type { FillWithSlot } from "@upb/coingecko/reference/prior-trade";
+import type { PlanProfile, PriceFillInput } from "@upb/coingecko/types";
 import type { PricedFill } from "@upb/core/fill-row";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import type { ReportView } from "@upb/core/model/report";
@@ -37,10 +38,12 @@ export interface PricingState {
   nextPriceAt: UnixMs | null;
 }
 
-export function fillOf(s: ScreenedSwap): FillToPrice {
+/** The fill to price, with its slot (the prior-trade method only uses earlier slots). */
+export function fillOf(s: ScreenedSwap): FillWithSlot {
   const { swap, blockTime, candidates } = s.found;
   return {
     signature: swap.signature,
+    slot: swap.slot,
     wallet: swap.wallet as string as Wallet,
     blockTime,
     sell: { mint: s.sell.mint, raw: s.sell.raw, decimals: s.sell.decimals },

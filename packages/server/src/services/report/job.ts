@@ -7,7 +7,6 @@
  * the job never starts another call after it.
  * An RPC failure fails the job with its catalogue code; rows already priced stay.
  */
-import type { CoinGecko } from "@upb/coingecko/types";
 import type { PricedFill } from "@upb/core/fill-row";
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError, type ErrorCode } from "@upb/core/model/errors";
@@ -17,7 +16,7 @@ import type { Rpc } from "@upb/solana/types";
 import type { ReportStore } from "../../apis";
 import { discoverReport } from "./discover";
 import { refinedCalls } from "./estimate";
-import { createLegPricer, type LegPricer } from "./price";
+import { createLegPricer, type LegPricer, type ReportCoinGecko } from "./price";
 import { UNSUPPORTED } from "./rows";
 import { screenSwaps } from "./screen";
 import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
@@ -42,7 +41,7 @@ export function transientRpc(thrown: unknown): boolean {
 
 export interface JobDeps {
   rpc: Pick<Rpc, "getSignaturesForAddress" | "getTransactions" | "getMultipleAccounts">;
-  coingecko: Pick<CoinGecko, "tokenPools" | "candles">;
+  coingecko: ReportCoinGecko;
   store: ReportStore;
   clock: Clock;
   timers: Timers;

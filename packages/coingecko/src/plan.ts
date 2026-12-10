@@ -46,7 +46,7 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     budget: { perMinute: 4, perDay: null },
     // docs/spikes F1: two addresses answer 400 with error_code 10012.
     maxAddressesPerPriceCall: 1,
-    reportMethods: ["pair_1m", "usd_1m"],
+    reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
     secondCandles: false,
     report: { maxSwaps: 10, days: 2 },
     badge: "Keyless · minute candles",
@@ -61,7 +61,7 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     // Docs (2026-12-11) state 515 per request without a per-plan note; VERIFY with a Demo key.
     // A plan_error on a multi-address call falls back to one address per call.
     maxAddressesPerPriceCall: 30,
-    reportMethods: ["pair_1m", "usd_1m"],
+    reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
     secondCandles: false,
     report: { maxSwaps: 50, days: 7 },
     badge: "Demo · minute candles",
@@ -74,7 +74,7 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     // Analyst: 500/min and 500,000/month from CoinGecko; we keep headroom.
     budget: { perMinute: 400, perDay: 15_000 },
     maxAddressesPerPriceCall: 30,
-    reportMethods: ["pair_1s", "usd_1s", "pair_1m", "usd_1m"],
+    reportMethods: ["pair_1s", "usd_1s", "pair_1m", "usd_1m", "prior_trade"],
     secondCandles: true,
     report: { maxSwaps: 200, days: 30 },
     badge: "Analyst · 1-second candles",

@@ -5,7 +5,9 @@
  * ages max'd and bands added). A reference with a band wins at once; a thin one (no band) is
  * kept as the fallback. Budget and plan errors stop at once with their reason (a plan error
  * on second candles falls back to minute candles); anything else moves to the next pool or
- * method, and the most telling reason is reported. Every number carries its source note.
+ * method, and the most telling reason is reported. Then prior_trade, the long-tail fallback
+ * (prior-reference.ts), when the plan lists it and pool trades can be read. Every number
+ * carries its source note.
  */
 
 import type { Price } from "@upb/core/model/amount";
@@ -15,6 +17,7 @@ import type { FillReference, ReferenceMethod, UnpricedReason } from "@upb/core/m
 import type { Clock } from "@upb/core/model/runtime";
 import { ratioE18 } from "../decimal";
 import type { PoolsLoader } from "../endpoints/pools";
+import type { TradesLoader } from "../endpoints/trades";
 import { timeframeOf } from "../plan";
 import type {
   CgPriority,
@@ -27,6 +30,7 @@ import type {
 import { type Candidate, candidatePools, pairPools } from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
+import { priceByPriorTrade } from "./prior-reference";
 
 export interface ReferenceDeps {
   profile: PlanProfile;
@@ -34,6 +38,8 @@ export interface ReferenceDeps {
   clock: Clock;
   pools: PoolsLoader;
   candles: CandleLoader;
+  /** Pool trades for the prior_trade method; without it that method is skipped. */
+  trades?: TradesLoader;
   priority?: CgPriority;
 }
 
@@ -230,8 +236,15 @@ export async function resolveReference(
   const candidates = candidatesFor(input, pools);
   for (const method of deps.profile.reportMethods) {
     const timeframe = timeframeOf(method);
-    if (timeframe === "trade" || (timeframe === "second" && secondBlocked)) continue;
-    const outcome = await priceByMethod(ctx, method, candidates);
+    if (timeframe === "second" && secondBlocked) continue;
+    let outcome: Outcome;
+    if (timeframe === "trade") {
+      // The long-tail fallback, when the caller can read pool trades.
+      if (deps.trades === undefined) continue;
+      outcome = await priceByPriorTrade(ctx, deps.trades, candidates.pair, candidates.buy);
+    } else {
+      outcome = await priceByMethod(ctx, method, candidates);
+    }
     if ("done" in outcome) {
       // A plan error on second candles downgrades the fill to minute candles (design 4.2).
       if (timeframe === "second" && outcome.done.unpricedReason === "plan_error") {
