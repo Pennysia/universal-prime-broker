@@ -1,0 +1,21 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.card {
+  gap: var(--space-1);
+}
+
+.value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  min-height: 1.5em;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

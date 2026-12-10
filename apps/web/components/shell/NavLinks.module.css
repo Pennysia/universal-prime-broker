@@ -1,0 +1,22 @@
+.nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.link,
+.current {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.link:hover,
+.current:hover {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.current {
+  color: var(--text);
+  background: var(--surface-raised);
+}

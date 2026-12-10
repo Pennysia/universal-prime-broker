@@ -1,0 +1,131 @@
+import { FILL_ROW_EXAMPLE } from "@upb/core/contract/examples/report";
+import type { Mint, Raw } from "@upb/core/model/amount";
+import { base58Encode } from "@upb/core/model/base58";
+import type { FillRow } from "@upb/core/model/report";
+import { describe, expect, it } from "vitest";
+import { keyedFees, ladder } from "../../lib/report/ladder";
+import { decodeRow, unpricedRow } from "../../lib/report/testing";
+import { structure } from "../../lib/ui/testing";
+import { FillDrawer } from "./FillDrawer";
+
+const upb = decodeRow(FILL_ROW_EXAMPLE);
+const external = unpricedRow(upb, base58Encode(new Uint8Array(64).fill(2)), "no_pool");
+const POOL = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
+
+const item = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+
+describe("ladder", () => {
+  it("is the full gross ladder for a upb row and market → landed for an external row", () => {
+    expect(ladder(upb).map((s) => [s.label, s.raw])).toEqual([
+      ["Quoted", 149_880_000n],
+      ["Minimum", 149_130_600n],
+      ["Simulated", 149_875_000n],
+      ["Market before fill", 150_000_000n],
+      ["Landed", 149_870_000n],
+    ]);
+    expect(ladder(external).map((s) => [s.label, s.raw])).toEqual([
+      ["Market before fill", null],
+      ["Landed", 149_870_000n],
+    ]);
+  });
+
+  it("keys repeated fee lines apart", () => {
+    const fee = upb.fees[0];
+    if (fee === undefined) throw new Error("the example has a fee");
+    const keys = keyedFees([fee, fee]).map((k) => k.key);
+    expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe("FillDrawer, a fill made through us", () => {
+  const html = structure(<FillDrawer row={upb} onClose={() => {}} />);
+
+  it("shows the pair, the via badge, the time, the venue and the transaction link", () => {
+    expect(html).toContain("<h2>SOL → USDC</h2><span>UPB</span>");
+    expect(html).toContain(`href="https://solscan.io/tx/${upb.signature}"`);
+    expect(html).toContain(">Transaction</a>");
+  });
+
+  it("shows the gross ladder in buy-token units", () => {
+    expect(html).toContain(
+      item("Quoted", '<data value="149880000">149.88<span>USDC</span></data>'),
+    );
+    expect(html).toContain(
+      item("Minimum", '<data value="149130600">149.1306<span>USDC</span></data>'),
+    );
+    expect(html).toContain(
+      item("Market before fill", '<data value="150000000">150<span>USDC</span></data>'),
+    );
+    expect(html).toContain(
+      item("Landed", '<data value="149870000">149.87<span>USDC</span></data>'),
+    );
+  });
+
+  it("shows fees apart, then the net", () => {
+    expect(html).toContain(item("Network fee", '<data value="5000">0.0₅5<span>SOL</span></data>'));
+    expect(html).toContain(
+      item("Fees in USD", '<span title="A fee could not be valued in dollars">—</span>'),
+    );
+    expect(html).toContain(
+      item("Net", '<data value="149869250">149.86925<span>USDC</span></data>'),
+    );
+  });
+
+  it("shows the reference: method, pool link, age bound, band, source note, attribution", () => {
+    expect(html).toContain(item("Method", "Pair candle, 1 m"));
+    expect(html).toContain(`href="https://www.geckoterminal.com/solana/pools/${POOL}"`);
+    expect(html).toContain(">8sLb…Lwxj</a>");
+    expect(html).toContain(">≤ 64 s</span>");
+    expect(html).toContain(">± 15.0 bps</data>");
+    expect(html).toContain("<li>GeckoTerminal · GT pool OHLCV minute</li>");
+    expect(html).toContain(">Source: GeckoTerminal</a>");
+  });
+});
+
+describe("FillDrawer, a fill found on chain", () => {
+  const html = structure(<FillDrawer row={external} onClose={() => {}} />);
+
+  it("has no quote stages, and an unknown market with its reason", () => {
+    expect(html).toContain("<span>External</span>");
+    expect(html).not.toContain("Quoted");
+    expect(html).not.toContain("Minimum");
+    expect(html).toContain(
+      item("Market before fill", '<span title="No reference for this fill">—</span>'),
+    );
+    expect(html).toContain('<p title="No GeckoTerminal pool for this pair">No pool</p>');
+    expect(html).not.toContain("Source: GeckoTerminal");
+  });
+
+  it("marks recoverable and other-paid fees, and an unknown mint's decimals", () => {
+    const other = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const odd = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" as Mint;
+    const row: FillRow = {
+      ...external,
+      fees: [
+        {
+          kind: "account_rent",
+          amount: {
+            mint: "So11111111111111111111111111111111111111112" as Mint,
+            raw: 2_039_280n as Raw,
+          },
+          basis: "exact",
+          payer: "wallet",
+          recoverable: true,
+          to: null,
+        },
+        {
+          kind: "third_party",
+          amount: { mint: odd, raw: 7n as Raw },
+          basis: "exact",
+          payer: "other",
+          recoverable: false,
+          to: other,
+        },
+      ],
+    };
+    const h = structure(<FillDrawer row={row} onClose={() => {}} />);
+    expect(h).toContain("<dt>Account rent<span> recoverable</span></dt>");
+    expect(h).toContain("<dt>Third-party fee<span> paid by another account</span></dt>");
+    expect(h).toContain('<span title="Unknown decimals for this mint">—</span>');
+  });
+});

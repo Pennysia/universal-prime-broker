@@ -1,0 +1,18 @@
+.neutral,
+.warn,
+.negative {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.neutral {
+  color: var(--text-muted);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.negative {
+  color: var(--negative);
+}

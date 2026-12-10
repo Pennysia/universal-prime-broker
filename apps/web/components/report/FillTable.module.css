@@ -1,0 +1,13 @@
+.open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.open:hover {
+  color: var(--accent);
+}

@@ -1,0 +1,76 @@
+import { FILL_ROW_EXAMPLE } from "@upb/core/contract/examples/report";
+import { base58Encode } from "@upb/core/model/base58";
+import type { FillRow } from "@upb/core/model/report";
+import { describe, expect, it } from "vitest";
+import { decodeRow, unpricedRow } from "../../lib/report/testing";
+import { markup, structure } from "../../lib/ui/testing";
+import { FillTable } from "./FillTable";
+
+const priced = decodeRow(FILL_ROW_EXAMPLE);
+const sig = (n: number) => base58Encode(new Uint8Array(64).fill(n));
+const noPool = unpricedRow(priced, sig(2), "no_pool");
+const budget = unpricedRow(priced, sig(3), "budget");
+const thin: FillRow = {
+  ...priced,
+  signature: sig(4),
+  via: "external",
+  reference: priced.reference === null ? null : { ...priced.reference, bandCentiBps: null },
+  unpricedReason: "thin_pool",
+  cost: { ...priced.cost, class: null, lowerBoundCentiBps: null },
+};
+
+/** Each body row as markup without classes. */
+const bodyRows = (html: string) => html.split("<tbody>")[1]?.split("</tr>").slice(0, -1) ?? [];
+
+describe("FillTable", () => {
+  const html = structure(
+    <FillTable rows={[priced, noPool, budget, thin]} selected={null} onOpen={() => {}} />,
+  );
+  const rows = bodyRows(html);
+
+  it("has the columns in order", () => {
+    expect(html).toContain(
+      '<th scope="col">Via</th><th scope="col">Pair</th><th scope="col">Time</th><th scope="col">Landed</th><th scope="col">vs market</th><th scope="col">Band</th><th scope="col">Class</th>',
+    );
+  });
+
+  it("renders a priced upb row with its figures and class", () => {
+    expect(rows).toHaveLength(4);
+    const row = rows[0] ?? "";
+    expect(row).toContain("<span>UPB</span>");
+    expect(row).toContain('<button type="button">SOL → USDC</button>');
+    expect(row).toContain('<data value="149870000">149.87<span>USDC</span></data>');
+    expect(row).toContain('<data value="867">8.7 bps</data>');
+    expect(row).toContain('<data value="1500">± 15.0 bps</data>');
+    expect(row).toContain("<span>Noise</span>");
+  });
+
+  it("keeps unpriced rows visible, with the reason as the class and on the dashes", () => {
+    const row = rows[1] ?? "";
+    expect(row).toContain("<span>External</span>");
+    expect(row).toContain('<data value="149870000">149.87');
+    expect(row).toContain('<span title="No GeckoTerminal pool for this pair">—</span>');
+    expect(row).toContain('<span title="No GeckoTerminal pool for this pair">No pool</span>');
+    expect(rows[2]).toContain(
+      '<span title="CoinGecko budget reached before this swap">Budget reached</span>',
+    );
+  });
+
+  it("shows a thin-pool row's cost with an unknown band", () => {
+    const row = rows[3] ?? "";
+    expect(row).toContain('<data value="867">8.7 bps</data>');
+    expect(row).toContain('<span title="Too few distinct prices for a band">—</span>');
+    expect(row).toContain(">Thin pool</span>");
+  });
+
+  it("marks the open row and mutes unpriced ones", () => {
+    const classes = (h: string) =>
+      Array.from(h.matchAll(/<tr( class="[^"]*")?>/g), (m) => m[1] ?? "");
+    const tones = classes(
+      markup(<FillTable rows={[priced, noPool]} selected={priced.signature} onOpen={() => {}} />),
+    );
+    expect(tones[1]).not.toBe("");
+    expect(tones[2]).not.toBe("");
+    expect(tones[1]).not.toBe(tones[2]);
+  });
+});
