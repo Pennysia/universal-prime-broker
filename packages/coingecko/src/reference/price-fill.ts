@@ -4,12 +4,14 @@
  * result exists only to value the cost in dollars. Reports store only ReferenceEvidence
  * identifiers (ADR 0004); `repriceFromEvidence` refetches exactly those pools with the same
  * `token=` and timeframe, so the same evidence gives the same result, and a budget refusal
- * stays a budget refusal instead of drifting to a different pool.
+ * stays a budget refusal instead of drifting to a different pool. The reserve guard of
+ * decision 0006 still applies: a stored pool that is no longer deep enough is `thin_pool`.
  */
+import type { Mint } from "@upb/core/model/amount";
 import type { ReferenceEvidence } from "@upb/core/model/report";
-import type { PriceFillInput, PriceFillResult } from "../types";
-import type { Candidate } from "./candidates";
-import type { LegContext } from "./legs";
+import type { CgPriority, PoolInfo, PriceFillInput, PriceFillResult } from "../types";
+import { type Candidate, deepEnough } from "./candidates";
+import { type LegContext, reasonOf } from "./legs";
 import { priceByMethod, type ReferenceDeps, resolveReference } from "./resolve";
 
 export type PriceFillDeps = ReferenceDeps;
@@ -26,8 +28,27 @@ export async function priceFill(
   return resolveReference(input, deps);
 }
 
-const only = (address: string | undefined): Candidate[] =>
-  address === undefined ? [] : [{ address, origin: "pinned", pool: null }];
+type Unpriced = Extract<PriceFillResult, { reference: null }>;
+
+/** The stored pool as the mints' listings show it now, if deep enough; else why not. */
+async function deepPool(
+  address: string,
+  mints: readonly Mint[],
+  deps: PriceFillDeps,
+  priority: CgPriority,
+): Promise<{ pool: PoolInfo } | { done: Unpriced }> {
+  for (const mint of mints) {
+    const loaded = await deps.pools(mint, priority);
+    if (!loaded.ok && loaded.reason !== "not_found") {
+      const reason = reasonOf(loaded.reason);
+      return { done: { reference: null, unpricedReason: reason, retryAt: loaded.retryAt } };
+    }
+    const pool = loaded.ok ? loaded.value.find((p) => p.address === address) : undefined;
+    if (pool !== undefined) return deepEnough(pool) ? { pool } : { done: unpriced("thin_pool") };
+  }
+  // Unlisted means an unknown reserve, which fails like a thin one.
+  return { done: unpriced("thin_pool") };
+}
 
 /** Re-prices a fill from stored evidence: the same pools, token= and timeframe, nothing else. */
 export async function repriceFromEvidence(
@@ -47,16 +68,20 @@ export async function repriceFromEvidence(
       evidence.tokenParam[1] === buy.mint;
   // Evidence that does not describe this fill (or a method we cannot refetch) is refused.
   if (!sound) return unpriced("bad_response");
-  const ctx: LegContext = {
-    input,
-    candles: deps.candles,
-    priority: deps.priority ?? "report",
-    now: deps.clock.now(),
-  };
+  const priority = deps.priority ?? "report";
+  const stored: Candidate[] = [];
+  for (const [i, address] of evidence.pools.entries()) {
+    // A pair pool may be listed under either mint; a USD leg's pool under its own.
+    const mints = pair ? [sell.mint, buy.mint] : [i === 0 ? sell.mint : buy.mint];
+    const checked = await deepPool(address, mints, deps, priority);
+    if ("done" in checked) return checked.done;
+    stored.push({ address, origin: "pinned", pool: checked.pool });
+  }
+  const ctx: LegContext = { input, candles: deps.candles, priority, now: deps.clock.now() };
   const outcome = await priceByMethod(ctx, evidence.method, {
-    pair: pair ? only(evidence.pools[0]) : [],
-    sell: usd ? only(evidence.pools[0]) : [],
-    buy: usd ? only(evidence.pools[1]) : [],
+    pair: pair ? stored.slice(0, 1) : [],
+    sell: usd ? stored.slice(0, 1) : [],
+    buy: usd ? stored.slice(1, 2) : [],
   });
   if ("done" in outcome) return outcome.done;
   if ("reason" in outcome) return unpriced(outcome.reason);

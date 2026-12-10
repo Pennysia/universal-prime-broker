@@ -17,8 +17,8 @@ const MIN = 60_000;
 const FILL_AT = unixMs(NOON + 20_000);
 const NOW = NOON + 60 * MIN;
 
-const entry = (address: string) => ({
-  attributes: { address, reserve_in_usd: "1000000" },
+const entry = (address: string, reserve = "1000000") => ({
+  attributes: { address, reserve_in_usd: reserve },
   relationships: {
     base_token: { data: { id: `solana_${SOL}` } },
     quote_token: { data: { id: `solana_${USDC}` } },
@@ -52,10 +52,11 @@ const fill: FillToPrice = {
 };
 const input: PriceFillInput = { fill, ownSwaps: [], pinnedPools: new Map() };
 
-function setup(poolBDown = false) {
+function setup(poolBDown = false, poolBReserve = "1000000") {
+  const pools = { json: { data: [entry(POOL_A), entry(POOL_B, poolBReserve)] } };
   const h = harness("demo", {
-    [routeOf("demo", poolsRequest(SOL))]: { json: { data: [entry(POOL_A), entry(POOL_B)] } },
-    [routeOf("demo", poolsRequest(USDC))]: { json: { data: [entry(POOL_A), entry(POOL_B)] } },
+    [routeOf("demo", poolsRequest(SOL))]: pools,
+    [routeOf("demo", poolsRequest(USDC))]: pools,
     [ohlcv(POOL_A, "token", SOL)]: { json: body(SOL, USDC, 150) },
     [ohlcv(POOL_A, "usd", USDC)]: { json: body(USDC, SOL, 1) },
     [ohlcv(POOL_B, "token", SOL)]: poolBDown ? { status: 503 } : { json: body(SOL, USDC, 151) },
@@ -115,6 +116,20 @@ describe("priceFill", () => {
     const evidence = { ...(got.reference?.evidence ?? never()), pools: [POOL_B] };
     const re = await repriceFromEvidence(input, evidence, setup(true).deps);
     expect(re).toEqual({ reference: null, unpricedReason: "bad_response", retryAt: null });
+  });
+
+  it("refuses stored evidence whose pool is no longer deep enough (decision 0006)", async () => {
+    const { deps } = setup();
+    const evidence = (await priceFill(input, deps)).reference?.evidence ?? never();
+    expect(evidence.pools).toEqual([POOL_B]);
+    const drained = setup(false, "9999");
+    const re = await repriceFromEvidence(input, evidence, drained.deps);
+    expect(re).toEqual({ reference: null, unpricedReason: "thin_pool", retryAt: null });
+    expect(drained.h.calls.some((c) => c.key.includes("/ohlcv/"))).toBe(false);
+    const unlisted = { ...evidence, pools: ["11111111111111111111111111111111"] };
+    expect(await repriceFromEvidence(input, unlisted, setup().deps)).toMatchObject({
+      unpricedReason: "thin_pool",
+    });
   });
 
   it("refuses evidence that does not describe the fill, and zero amounts", async () => {
