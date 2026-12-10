@@ -1,0 +1,98 @@
+/**
+ * The pricing state of one report job and the view it publishes: rows in swap order (newest
+ * first) for every swap priced or given a reason so far, the summary once discovery is done,
+ * and the progress line. Kept in memory by the job (never in the store: it holds the parsed
+ * swaps needed to re-price pending rows).
+ */
+import type { FillToPrice, PlanProfile, PriceFillInput } from "@upb/coingecko/types";
+import type { PricedFill } from "@upb/core/fill-row";
+import type { UnixMs, Wallet } from "@upb/core/model/amount";
+import type { ReportView } from "@upb/core/model/report";
+import type { ReportDiscovery } from "./discover";
+import type { ReportLimits } from "./request";
+import { rowFor, solUsdObservations } from "./rows";
+import type { ScreenedSwap } from "./screen";
+import { reportSummary } from "./summary";
+
+export interface JobSpec {
+  reportId: string;
+  wallet: Wallet;
+  profile: PlanProfile;
+  /** The plan's limits with the swap limit already shrunk to the day budget. */
+  limits: ReportLimits;
+  window: { from: UnixMs; to: UnixMs };
+  /** The up-front estimate returned with the report id. */
+  estimateCalls: number;
+}
+
+export interface PricingState {
+  spec: JobSpec;
+  discovery: ReportDiscovery;
+  swaps: ScreenedSwap[];
+  /** Per swap: its pricing, or null while it waits for its turn. */
+  priced: (PricedFill | null)[];
+  /** Per swap: when a pending reference should be final (from priceFill), else null. */
+  retryAt: (UnixMs | null)[];
+  estimateCalls: number;
+  nextPriceAt: UnixMs | null;
+}
+
+export function fillOf(s: ScreenedSwap): FillToPrice {
+  const { swap, blockTime, candidates } = s.found;
+  return {
+    signature: swap.signature,
+    wallet: swap.wallet as string as Wallet,
+    blockTime,
+    sell: { mint: s.sell.mint, raw: s.sell.raw, decimals: s.sell.decimals },
+    buy: { mint: s.buy.mint, raw: s.buy.raw, decimals: s.buy.decimals },
+    accountKeys: [...candidates],
+  };
+}
+
+/**
+ * The wallet's own swaps for the step-back: every dated swap discovery found, including those
+ * over the swap limit and those whose mints could not be read (not only the rows priced).
+ */
+export function ownSwapsOf(state: Pick<PricingState, "discovery">): PriceFillInput["ownSwaps"] {
+  return state.discovery.own;
+}
+
+/** Rows, summary and progress for the current state. */
+export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summary" | "progress"> {
+  const solUsd = solUsdObservations(state.priced);
+  const rows = state.swaps.flatMap((s, i) => {
+    const priced = state.priced[i] ?? null;
+    return priced === null ? [] : [rowFor(s, priced, solUsd)];
+  });
+  return {
+    rows,
+    summary: reportSummary({
+      rows,
+      discovery: state.discovery,
+      plan: state.spec.profile.id,
+      window: state.spec.window,
+      limits: { maxSwaps: state.spec.limits.maxSwaps, days: state.spec.limits.days },
+    }),
+    progress: {
+      done: rows.length,
+      total: state.swaps.length,
+      estimateCalls: state.estimateCalls,
+      nextPriceAt: state.nextPriceAt,
+    },
+  };
+}
+
+/** The view a report starts with, before its job runs. */
+export function queuedView(spec: JobSpec, createdAt: UnixMs): ReportView {
+  return {
+    reportId: spec.reportId,
+    wallet: spec.wallet,
+    plan: spec.profile.id,
+    state: "queued",
+    progress: { done: 0, total: null, estimateCalls: spec.estimateCalls, nextPriceAt: null },
+    rows: [],
+    summary: null,
+    error: null,
+    createdAt,
+  };
+}
