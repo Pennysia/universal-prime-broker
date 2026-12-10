@@ -1,7 +1,10 @@
+import { ApiError } from "@upb/core/model/errors";
+import { addr } from "@upb/solana/balance/test-helpers";
 import { LIGHTHOUSE_PROGRAM } from "@upb/solana/constants";
 import { createRpc } from "@upb/solana/rpc/client";
 import { firstSignature } from "@upb/solana/rpc/send";
 import { testUrl } from "@upb/solana/rpc/test-helpers";
+import type { ParsedTx } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
@@ -16,6 +19,30 @@ import { builtOrder } from "./testing-order";
 import { applyEvent } from "./transition";
 
 type Status = { confirmationStatus: string; err: unknown } | null;
+
+/** A landed transaction as the ledger returns it; the settler reads `failed`. */
+function ledgerTx(signature: string, failed: boolean): ParsedTx {
+  return {
+    signature,
+    slot: 360_000_000n,
+    blockTime: null,
+    version: 0,
+    failed,
+    feePayer: addr(1),
+    signers: [addr(1)],
+    balances: {
+      accountKeys: [],
+      preLamports: [],
+      postLamports: [],
+      preTokens: [],
+      postTokens: [],
+      fee: null,
+    },
+    instructions: [],
+    inner: [],
+    logs: [],
+  };
+}
 
 async function setup(count = 1, options: { submitted?: boolean } = {}) {
   const clock = fixedClock();
@@ -44,6 +71,9 @@ async function setup(count = 1, options: { submitted?: boolean } = {}) {
     failHeight: false,
     /** Runs while the status read is out (another path changing an order meanwhile). */
     duringRead: () => {},
+    /** What the ledger (getTransactions) holds, by signature; null means unreadable. */
+    ledger: new Map<string, ParsedTx>() as Map<string, ParsedTx> | null,
+    ledgerReads: [] as string[][],
   };
   const node = fakeRpc({
     getSignatureStatuses: ([signatures]) => {
@@ -70,9 +100,17 @@ async function setup(count = 1, options: { submitted?: boolean } = {}) {
     timers,
   });
   const landed: StoredOrder[] = [];
+  // The ledger lookup answers from `chain.ledger` (a landed transaction's fields are tested in
+  // the RPC client; the settler reads only whether it was found and whether it failed).
+  const getTransactions = async (signatures: readonly string[]) => {
+    chain.ledgerReads.push([...signatures]);
+    const { ledger } = chain;
+    if (ledger === null) throw new ApiError("upstream_unavailable", "down");
+    return signatures.map((sig) => ledger.get(sig) ?? null);
+  };
   const settler = createSettler({
     store,
-    rpc,
+    rpc: { ...rpc, getTransactions },
     sender: null,
     programAt: (id) => contexts?.programAt(id) ?? (() => null),
     clock,
@@ -150,6 +188,63 @@ describe("settler", () => {
     s.chain.statuses.set(order.signature, { confirmationStatus: "confirmed", err: null });
     await s.step();
     expect(s.store.get(order.id)?.state).toBe("landed");
+  });
+
+  it("expires only after the ledger has no transaction either", async () => {
+    const s = await setup();
+    const [order] = s.orders;
+    if (order?.signature == null) throw new Error("no order");
+    s.chain.height = order.lastValidBlockHeight + 1n;
+    s.settler.wake();
+    await s.step();
+    expect(s.chain.ledgerReads).toEqual([]);
+    await s.step();
+    expect(s.chain.ledgerReads).toEqual([[order.signature]]);
+    expect(s.store.get(order.id)?.state).toBe("expired");
+  });
+
+  it("lands an order whose status left the node's cache while every read failed", async () => {
+    const s = await setup();
+    const [order] = s.orders;
+    if (order?.signature == null) throw new Error("no order");
+    // Reads come back long past the height; the status cache no longer has the signature.
+    s.chain.height = order.lastValidBlockHeight + 300n;
+    s.chain.ledger?.set(order.signature, ledgerTx(order.signature, false));
+    s.settler.wake();
+    await s.step();
+    await s.step();
+    expect(s.store.get(order.id)?.state).toBe("landed");
+    expect(s.landed.map((o) => o.id)).toEqual([order.id]);
+  });
+
+  it("fails an order the ledger shows failed, as chain_error", async () => {
+    const s = await setup();
+    const [order] = s.orders;
+    if (order?.signature == null) throw new Error("no order");
+    s.chain.height = order.lastValidBlockHeight + 300n;
+    s.chain.ledger?.set(order.signature, ledgerTx(order.signature, true));
+    s.settler.wake();
+    await s.step();
+    await s.step();
+    expect(s.store.get(order.id)).toMatchObject({ state: "failed", failure: "chain_error" });
+  });
+
+  it("never expires an order while the ledger cannot be read, and settles the rest", async () => {
+    const s = await setup(2);
+    const [order, other] = s.orders;
+    if (order?.signature == null || other?.signature == null) throw new Error("no orders");
+    s.chain.height = order.lastValidBlockHeight + 300n;
+    s.chain.ledger = null;
+    s.settler.wake();
+    await s.step();
+    s.chain.statuses.set(other.signature, { confirmationStatus: "confirmed", err: null });
+    await s.step();
+    await s.step();
+    expect(s.store.get(order.id)?.state).toBe("submitted");
+    expect(s.store.get(other.id)?.state).toBe("landed");
+    s.chain.ledger = new Map();
+    await s.step();
+    expect(s.store.get(order.id)?.state).toBe("expired");
   });
 
   it("waits on a processed status without resending or failing", async () => {
