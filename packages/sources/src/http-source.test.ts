@@ -8,6 +8,7 @@ import {
   MAX_PROVIDER_BODY_BYTES,
   parseRetryAfter,
   providerCall,
+  readCapped,
   statusFor,
 } from "./http-source";
 
@@ -65,8 +66,8 @@ describe("providerCall", () => {
     expect(parseRetryAfter(null, 0)).toBeNull();
   });
 
-  it("refuses a body that is not JSON, empty or over the cap", async () => {
-    for (const body of ["<html>", "", "x".repeat(MAX_PROVIDER_BODY_BYTES + 1)]) {
+  it("refuses a body that is not JSON or is empty", async () => {
+    for (const body of ["<html>", ""]) {
       const { deps } = setup({ [`GET ${URL_A}`]: { body } });
       expect(await providerCall({ ...call, method: "GET" }, deps)).toMatchObject({
         ok: false,
@@ -84,6 +85,41 @@ describe("providerCall", () => {
     expect(await providerCall({ ...call, method: "GET" }, deps)).toMatchObject({
       status: "invalid_response",
     });
+  });
+
+  it("stops reading a valid JSON body streamed past the cap with no declared length", async () => {
+    // A valid JSON string four times the cap, sent in 64 KiB chunks without content-length.
+    const text = JSON.stringify("x".repeat(4 * MAX_PROVIDER_BODY_BYTES));
+    const bytes = new TextEncoder().encode(text);
+    const chunk = 64 * 1024;
+    let sent = 0;
+    let cancelled = false;
+    const stream = () =>
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent >= bytes.length) return controller.close();
+          controller.enqueue(bytes.subarray(sent, sent + chunk));
+          sent += chunk;
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+    const response = new Response(stream());
+    expect(response.headers.get("content-length")).toBeNull();
+    expect(await readCapped(response, MAX_PROVIDER_BODY_BYTES)).toBeNull();
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThanOrEqual(MAX_PROVIDER_BODY_BYTES + 2 * chunk);
+
+    sent = 0;
+    const { deps } = setup({ [`GET ${URL_A}`]: () => new Response(stream()) });
+    expect(await providerCall({ ...call, method: "GET" }, deps)).toMatchObject({
+      ok: false,
+      status: "invalid_response",
+      httpStatus: 200,
+    });
+    // Under the cap the same stream is read whole.
+    expect(await readCapped(new Response(text), bytes.length)).toBe(text);
   });
 
   it("maps a network error to unavailable", async () => {
