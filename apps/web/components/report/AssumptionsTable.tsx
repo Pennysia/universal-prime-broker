@@ -1,8 +1,16 @@
 import type { Assumptions } from "@upb/core/contract/meta";
+import {
+  DUST_USD,
+  IMPLAUSIBLE_BAND_FACTOR,
+  IMPLAUSIBLE_FLOOR_CENTI_BPS,
+  MAX_BAND_CENTI_BPS,
+  MIN_REFERENCE_RESERVE_USD,
+} from "@upb/core/report-math";
 import type { ReactNode } from "react";
 import { Age } from "../ui/Age";
 import { Bps } from "../ui/Bps";
 import { type Column, Table } from "../ui/Table";
+import { Usd } from "../ui/Usd";
 
 interface Row {
   id: string;
@@ -17,7 +25,10 @@ const columns: Column<Row>[] = [
 
 const UNKNOWN = "Not loaded from the API";
 
-/** The six modelling choices behind every number (design 3.6); floors and lag from meta. */
+/**
+ * The modelling choices behind every number (design 3.6); floors and lag from meta, the
+ * reference guards (decision 0006) from core's constants.
+ */
 export function assumptionRows(assumptions: Assumptions | null): Row[] {
   const floors = assumptions?.bandFloorCentiBps ?? null;
   return [
@@ -45,6 +56,18 @@ export function assumptionRows(assumptions: Assumptions | null): Row[] {
       ),
     },
     { id: "usd", what: "Dollar value", how: "The bought token's USD candle, same pool" },
+    {
+      id: "guards",
+      what: "Not scored",
+      how: (
+        <>
+          Pool under <Usd value={MIN_REFERENCE_RESERVE_USD} why="" />, band over{" "}
+          <Bps value={MAX_BAND_CENTI_BPS} why="" />, sale under <Usd value={DUST_USD} why="" />, or
+          a gap over {IMPLAUSIBLE_BAND_FACTOR.toString()} × band (at least{" "}
+          <Bps value={IMPLAUSIBLE_FLOOR_CENTI_BPS} why="" />)
+        </>
+      ),
+    },
   ];
 }
 

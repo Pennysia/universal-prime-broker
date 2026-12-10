@@ -12,7 +12,7 @@ function assumptions() {
 }
 
 describe("AssumptionsTable", () => {
-  it("has the six rows of the design", () => {
+  it("has the six rows of the design and the reference guards", () => {
     expect(assumptionRows(null).map((r) => r.what)).toEqual([
       "Per-hop impact",
       "MEV",
@@ -20,7 +20,18 @@ describe("AssumptionsTable", () => {
       "Route and referral fees",
       "Band floor",
       "Dollar value",
+      "Not scored",
     ]);
+  });
+
+  it("lists the reference guards from core's constants (decision 0006)", () => {
+    const html = structure(<AssumptionsTable assumptions={null} />);
+    expect(html).toContain("<td>Not scored</td>");
+    expect(html).toContain("$10,000.00");
+    expect(html).toContain("$1.00");
+    expect(html).toContain('<data value="100000">');
+    expect(html).toContain('<data value="250000">');
+    expect(html).toContain("10 × band");
   });
 
   it("takes the band floors and the index lag from meta", () => {

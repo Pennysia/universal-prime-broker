@@ -14,7 +14,7 @@ export function unpricedLabel(reason: UnpricedReason): string {
     case "stale":
       return "Stale";
     case "thin_pool":
-      return "Thin pool";
+      return "Pool too thin";
     case "budget":
       return "Budget reached";
     case "plan_error":
@@ -48,7 +48,7 @@ export function unpricedTitle(reason: UnpricedReason): string {
     case "stale":
       return "The last candle is older than the maximum age";
     case "thin_pool":
-      return "Too few distinct prices for a band";
+      return "Pool reserve under $10,000, or too few prices for a band";
     case "budget":
       return "CoinGecko budget reached before this swap";
     case "plan_error":
