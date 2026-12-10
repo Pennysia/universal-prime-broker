@@ -173,8 +173,12 @@ describe("createAdmission", () => {
       scope: "hourly",
       retryAfterS: 3_600 - 600,
     });
-    clock.advance(3_600_000 - 600_000);
+    // The oldest report leaves the hour exactly an hour after it started, not a millisecond sooner.
+    clock.advance(3_600_000 - 600_000 - 1);
+    expect(admission.admit("demo", 0)).toEqual({ ok: false, scope: "hourly", retryAfterS: 1 });
+    clock.advance(1);
     expect(admission.admit("demo", 0)).toEqual({ ok: true });
+    expect(admission.admit("demo", 0)).toMatchObject({ ok: false, scope: "hourly" });
     const analyst = createAdmission(clock);
     for (let i = 0; i < 20; i += 1) expect(analyst.admit("analyst", 0)).toEqual({ ok: true });
   });
