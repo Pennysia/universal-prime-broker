@@ -60,18 +60,18 @@ describe("FillTable", () => {
     const row = rows[3] ?? "";
     expect(row).toContain('<data value="867">8.7 bps</data>');
     expect(row).toContain(
-      '<span title="Pool reserve under $10,000, or too few prices for a band">—</span>',
+      '<span title="Pool reserve under $10,000.00, or too few prices for a band">—</span>',
     );
     expect(row).toContain(">Pool too thin</span>");
   });
 
   it.each([
-    ["volatile", "Market moved too much", "The market moved more than 10% around this fill"],
-    ["dust", "Too small to score", "Worth under $1 at the market price"],
+    ["volatile", "Market moved too much", "The market moved more than 10.00 % around this fill"],
+    ["dust", "Too small to score", "Worth under $1.00 at the market price"],
     [
       "not_comparable",
       "Not a plain swap",
-      "Too far from the market for a plain swap at that price",
+      "More than 10 × band and 25.00 % from the market: not a plain swap",
     ],
   ] as const)("shows a %s row's reason, its band, and no vs market", (reason, label, title) => {
     const row = guardedRow(priced, sig(6), reason);

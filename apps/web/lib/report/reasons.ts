@@ -1,5 +1,16 @@
-/** Labels and hover text for the reasons a swap was not priced or not counted. */
+/**
+ * Labels and hover text for the reasons a swap was not priced or not counted. The guard
+ * thresholds (decision 0006) are formatted from core's constants, as on the Assumptions card.
+ */
+import { formatBps, formatUsd } from "@upb/core/format";
 import type { CostClass, FillRow, SkipReason, UnpricedReason } from "@upb/core/model/report";
+import {
+  DUST_USD,
+  IMPLAUSIBLE_BAND_FACTOR,
+  IMPLAUSIBLE_FLOOR_CENTI_BPS,
+  MAX_BAND_CENTI_BPS,
+  MIN_REFERENCE_RESERVE_USD,
+} from "@upb/core/report-math";
 import { shortAddress } from "../ui/links";
 
 /** A short label for a table cell. */
@@ -48,7 +59,7 @@ export function unpricedTitle(reason: UnpricedReason): string {
     case "stale":
       return "The last candle is older than the maximum age";
     case "thin_pool":
-      return "Pool reserve under $10,000, or too few prices for a band";
+      return `Pool reserve under ${formatUsd(MIN_REFERENCE_RESERVE_USD)}, or too few prices for a band`;
     case "budget":
       return "CoinGecko budget reached before this swap";
     case "plan_error":
@@ -62,11 +73,11 @@ export function unpricedTitle(reason: UnpricedReason): string {
     case "amount_unsafe":
       return "An amount could not be read exactly";
     case "volatile":
-      return "The market moved more than 10% around this fill";
+      return `The market moved more than ${formatBps(MAX_BAND_CENTI_BPS)} around this fill`;
     case "dust":
-      return "Worth under $1 at the market price";
+      return `Worth under ${formatUsd(DUST_USD)} at the market price`;
     case "not_comparable":
-      return "Too far from the market for a plain swap at that price";
+      return `More than ${IMPLAUSIBLE_BAND_FACTOR} × band and ${formatBps(IMPLAUSIBLE_FLOOR_CENTI_BPS)} from the market: not a plain swap`;
   }
 }
 

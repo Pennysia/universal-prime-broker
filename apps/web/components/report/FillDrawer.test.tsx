@@ -132,12 +132,12 @@ describe("FillDrawer, a fill found on chain", () => {
 
 describe("FillDrawer, a fill a reference guard left unpriced (decision 0006)", () => {
   it.each([
-    ["volatile", "Market moved too much", "The market moved more than 10% around this fill"],
-    ["dust", "Too small to score", "Worth under $1 at the market price"],
+    ["volatile", "Market moved too much", "The market moved more than 10.00 % around this fill"],
+    ["dust", "Too small to score", "Worth under $1.00 at the market price"],
     [
       "not_comparable",
       "Not a plain swap",
-      "Too far from the market for a plain swap at that price",
+      "More than 10 × band and 25.00 % from the market: not a plain swap",
     ],
   ] as const)("%s: the status, the reference and its band, no figure", (reason, label, title) => {
     const row = guardedRow(upb, base58Encode(new Uint8Array(64).fill(5)), reason);
