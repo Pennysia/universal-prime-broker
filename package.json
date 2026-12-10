@@ -18,7 +18,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run --project unit",
-    "test:live": "UPB_LIVE=1 vitest run --project live"
+    "test:live": "UPB_LIVE=1 vitest run --project live",
+    "tokens:generate": "pnpm --filter @upb/server-app exec tsx ../../scripts/tokens/generate.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
