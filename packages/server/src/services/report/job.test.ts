@@ -1,0 +1,143 @@
+import { encode } from "@upb/core/contract/codec";
+import { ReportViewSchema } from "@upb/core/contract/report";
+import { unixMs } from "@upb/core/model/amount";
+import { fixedClock } from "@upb/testkit/clock";
+import { captureLog } from "@upb/testkit/log";
+import { fakeRpc } from "@upb/testkit/rpc";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { type JobEvent, startJob } from "./job";
+import { createMemoryReportStore } from "./store";
+import { signatureOf, testRpc, USDC } from "./testing";
+import {
+  type CandleFailure,
+  NOON,
+  scenarioCoinGecko,
+  scenarioRpc,
+  scenarioSpec,
+} from "./testing-job";
+import { queuedView } from "./view";
+
+function setup(failCandles?: CandleFailure, rpcHandlers = scenarioRpc()) {
+  const clock = fixedClock(NOON + 60 * 60_000);
+  const timers = fakeTimers(clock);
+  const log = captureLog();
+  const rpc = fakeRpc(rpcHandlers);
+  const coingecko = scenarioCoinGecko(clock, failCandles);
+  const store = createMemoryReportStore({ clock });
+  const spec = scenarioSpec(clock.now());
+  store.put({ view: queuedView(spec, clock.now()), plan: "keyless", finishedAt: null });
+  const events: JobEvent[] = [];
+  let onWaiting: (e: JobEvent) => void = () => {};
+  const waiting = new Promise<JobEvent>((resolve) => {
+    onWaiting = resolve;
+  });
+  const job = startJob(
+    { rpc: testRpc(rpc.fetch, { clock, log, timers }), coingecko, store, clock, timers, log },
+    spec,
+    (e) => {
+      events.push(e);
+      if (e.kind === "waiting") onWaiting(e);
+    },
+  );
+  const view = () => store.get(spec.reportId)?.view;
+  return { clock, timers, log, coingecko, store, job, events, waiting, view };
+}
+
+describe("startJob", () => {
+  it("discovers, screens and prices every swap, newest first, in order", async () => {
+    const { job, events, view, log } = setup();
+    await job.done;
+    expect(events.map((e) => e.kind)).toEqual([
+      "running",
+      "discovered",
+      "priced",
+      "priced",
+      "priced",
+      "finished",
+    ]);
+    expect(events.at(-1)).toEqual({ kind: "finished", state: "done", error: null });
+    const v = view();
+    expect(v).toMatchObject({ state: "done", error: null, progress: { done: 3, total: 3 } });
+    expect(v?.rows.map((r) => [r.signature, r.unpricedReason, r.cost.class])).toEqual([
+      [signatureOf(1), null, "cost"],
+      [signatureOf(2), null, "improvement"],
+      [signatureOf(3), "unsupported_token", null],
+    ]);
+    expect(v?.rows[0]?.reference?.evidence.method).toBe("pair_1m");
+    expect(v?.summary).toMatchObject({ priced: 2, unpriced: { unsupported_token: 1 } });
+    expect(v?.progress.estimateCalls).toBeGreaterThan(0);
+    expect(() => encode(ReportViewSchema, v as NonNullable<typeof v>)).not.toThrow();
+    expect(log.events()).toContain("report.finished");
+  });
+
+  it("waits for the budget and shows when the next price comes", async () => {
+    let first = true;
+    const fail: CandleFailure = () => {
+      if (!first) return null;
+      first = false;
+      return { reason: "budget", retryAt: unixMs(NOON + 60 * 60_000 + 14_000) };
+    };
+    const { job, events, waiting, view, timers } = setup(fail);
+    const event = await waiting;
+    expect(event).toEqual({ kind: "waiting", nextPriceAt: NOON + 60 * 60_000 + 14_000 });
+    expect(view()?.progress).toMatchObject({ done: 0, nextPriceAt: NOON + 60 * 60_000 + 14_000 });
+    timers.tick(14_000);
+    await job.done;
+    expect(events.map((e) => e.kind)).toEqual([
+      "running",
+      "discovered",
+      "waiting",
+      "priced",
+      "priced",
+      "priced",
+      "finished",
+    ]);
+    expect(view()).toMatchObject({ state: "done", progress: { done: 3, nextPriceAt: null } });
+  });
+
+  it("stops mid-run: no call after stop, priced rows kept", async () => {
+    // The second swap's pair leg (USDC in SOL) is refused by the budget for a minute.
+    const fail: CandleFailure = (q) =>
+      q.currency === "token" && q.token === USDC
+        ? { reason: "budget", retryAt: unixMs(NOON + 61 * 60_000) }
+        : null;
+    const { job, waiting, view, coingecko } = setup(fail);
+    await waiting;
+    const calls = coingecko.candleCalls.length;
+    job.stop();
+    await job.done;
+    expect(coingecko.candleCalls).toHaveLength(calls);
+    expect(view()).toMatchObject({
+      state: "failed",
+      error: "unavailable",
+      progress: { done: 1, total: 3, nextPriceAt: null },
+    });
+    expect(view()?.rows.map((r) => r.signature)).toEqual([signatureOf(1)]);
+  });
+
+  it("a plan error stops the job; rows not yet priced say plan_error, never no_candle", async () => {
+    const { job, view, coingecko } = setup(() => ({ reason: "plan_error", retryAt: null }));
+    await job.done;
+    expect(view()).toMatchObject({ state: "failed", error: "plan_error" });
+    expect(view()?.rows.map((r) => r.unpricedReason)).toEqual([
+      "plan_error",
+      "plan_error",
+      "unsupported_token",
+    ]);
+    // Only the first fill's first leg was asked for.
+    expect(coingecko.candleCalls).toHaveLength(1);
+  });
+
+  it("fails with the RPC's catalogue code when discovery cannot read the chain", async () => {
+    const handlers = {
+      ...scenarioRpc(),
+      getSignaturesForAddress: () => {
+        throw { code: -32_000, message: "node is behind" };
+      },
+    };
+    const { job, view } = setup(undefined, handlers);
+    await job.done;
+    expect(view()).toMatchObject({ state: "failed", error: "upstream_unavailable", rows: [] });
+  });
+});

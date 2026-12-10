@@ -1,0 +1,204 @@
+/**
+ * The report job runner (design 4.3, 3.6): discovery → mint screen → the refined estimate →
+ * priceFill per swap, newest first, under the plan's budget. Rows are published as they are
+ * priced. A budget refusal waits for its retry time ("next price in N s") on the injected
+ * timers; a plan error stops the job and gives every swap not yet priced the reason
+ * `plan_error`; stop() cancels at the next step (the job never starts another call after it).
+ * An RPC failure fails the job with its catalogue code; rows already priced stay.
+ */
+import type { CoinGecko } from "@upb/coingecko/types";
+import type { PricedFill } from "@upb/core/fill-row";
+import { type UnixMs, unixMs } from "@upb/core/model/amount";
+import { ApiError, type ErrorCode } from "@upb/core/model/errors";
+import type { ReportState, ReportView } from "@upb/core/model/report";
+import type { Clock, Logger, Timers } from "@upb/core/model/runtime";
+import type { Rpc } from "@upb/solana/types";
+import type { ReportStore } from "../../apis";
+import { discoverReport } from "./discover";
+import { refinedCalls } from "./estimate";
+import { createLegPricer, type LegPricer } from "./price";
+import { UNSUPPORTED } from "./rows";
+import { screenSwaps } from "./screen";
+import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
+
+/** Budget waits one fill may sit through before its row gets `budget`. */
+export const MAX_WAITS_PER_FILL = 30;
+
+export interface JobDeps {
+  rpc: Pick<Rpc, "getSignaturesForAddress" | "getTransactions" | "getMultipleAccounts">;
+  coingecko: Pick<CoinGecko, "tokenPools" | "candles">;
+  store: ReportStore;
+  clock: Clock;
+  timers: Timers;
+  log: Logger;
+}
+
+export type JobEvent =
+  | { kind: "running" }
+  | { kind: "discovered"; swaps: number; estimateCalls: number }
+  | { kind: "waiting"; nextPriceAt: UnixMs }
+  | { kind: "priced"; done: number; total: number }
+  | { kind: "finished"; state: ReportState; error: ErrorCode | null };
+
+export interface RunningJob {
+  readonly reportId: string;
+  /** Settles when the job has stopped (it never rejects). */
+  readonly done: Promise<void>;
+  stop(): void;
+  /** The pricing state once discovery is done (for re-pricing pending rows). */
+  state(): PricingState | null;
+  pricer(): LegPricer;
+}
+
+/** Resolves after `ms`, or at once when the signal aborts. */
+export function pause(timers: Timers, ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const onAbort = () => {
+      timers.clearTimeout(handle);
+      resolve();
+    };
+    const handle = timers.setTimeout(
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      },
+      Math.max(0, ms),
+    );
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export function startJob(
+  deps: JobDeps,
+  spec: JobSpec,
+  onEvent: (event: JobEvent) => void = () => {},
+): RunningJob {
+  const { clock, store, log } = deps;
+  const control = new AbortController();
+  const { signal } = control;
+  const pricer = createLegPricer({ coingecko: deps.coingecko, profile: spec.profile, clock });
+  let state: PricingState | null = null;
+
+  const write = (change: (view: ReportView) => ReportView, finishedAt: UnixMs | null = null) => {
+    const next = store.update(spec.reportId, (r) => ({
+      ...r,
+      view: change(r.view),
+      finishedAt: finishedAt ?? r.finishedAt,
+    }));
+    // The report is gone (evicted): nothing left to work for.
+    if (next === null) control.abort();
+  };
+  const publish = () => {
+    if (state !== null) write((view) => ({ ...view, ...viewPatch(state as PricingState) }));
+  };
+
+  async function priceOne(s: PricingState, i: number): Promise<"ok" | "plan_error"> {
+    const swap = s.swaps[i];
+    if (swap === undefined) return "ok";
+    if (swap.refused !== null) {
+      s.priced[i] = UNSUPPORTED;
+      return "ok";
+    }
+    for (let waits = 0; ; waits += 1) {
+      if (signal.aborted) return "ok";
+      const outcome = await pricer.price(fillOf(swap), ownSwapsOf(s.swaps));
+      if (outcome.kind === "plan_error") return "plan_error";
+      if (outcome.kind === "priced") {
+        const r = outcome.result;
+        s.priced[i] =
+          r.reference === null
+            ? { reference: null, unpricedReason: r.unpricedReason }
+            : {
+                reference: r.reference,
+                unpricedReason: null,
+                ownTradeInWindow: r.ownTradeInWindow,
+              };
+        s.retryAt[i] = r.reference === null ? r.retryAt : null;
+        return "ok";
+      }
+      if (waits >= MAX_WAITS_PER_FILL) {
+        s.priced[i] = { reference: null, unpricedReason: "budget" };
+        return "ok";
+      }
+      s.nextPriceAt = outcome.retryAt;
+      publish();
+      onEvent({ kind: "waiting", nextPriceAt: outcome.retryAt });
+      await pause(deps.timers, outcome.retryAt - clock.now(), signal);
+      s.nextPriceAt = null;
+    }
+  }
+
+  async function run(): Promise<{ state: ReportState; error: ErrorCode | null }> {
+    write((view) => ({ ...view, state: "running" }));
+    onEvent({ kind: "running" });
+    const discovery = await discoverReport(deps.rpc, {
+      wallet: spec.wallet,
+      window: spec.window,
+      scanCap: spec.limits.scanCap,
+      maxSwaps: spec.limits.maxSwaps,
+    });
+    if (signal.aborted) return { state: "failed", error: "unavailable" };
+    const screening = await screenSwaps(deps.rpc, discovery.swaps);
+    const swaps = screening.swaps;
+    const estimateCalls = refinedCalls(
+      swaps.map((s) => ({ sell: s.sell.mint, buy: s.buy.mint, blockTime: s.found.blockTime })),
+      pricer.profile(),
+      clock.now(),
+    );
+    state = {
+      spec,
+      discovery: { ...discovery, missing: discovery.missing + screening.unreadable },
+      swaps,
+      priced: swaps.map(() => null),
+      retryAt: swaps.map(() => null),
+      estimateCalls,
+      nextPriceAt: null,
+    };
+    publish();
+    onEvent({ kind: "discovered", swaps: swaps.length, estimateCalls });
+    for (let i = 0; i < swaps.length; i += 1) {
+      if (signal.aborted) return { state: "failed", error: "unavailable" };
+      if ((await priceOne(state, i)) === "plan_error") {
+        const stopped: PricedFill = { reference: null, unpricedReason: "plan_error" };
+        state.priced = state.priced.map((p, j) => p ?? (swaps[j]?.refused ? UNSUPPORTED : stopped));
+        publish();
+        return { state: "failed", error: "plan_error" };
+      }
+      if (signal.aborted) return { state: "failed", error: "unavailable" };
+      publish();
+      onEvent({ kind: "priced", done: i + 1, total: swaps.length });
+    }
+    return { state: "done", error: null };
+  }
+
+  const started = clock.now();
+  const done = run()
+    .catch((thrown: unknown) => {
+      if (thrown instanceof ApiError) return { state: "failed" as const, error: thrown.code };
+      log.error("report.crash", { errorClass: thrown instanceof Error ? thrown.name : "unknown" });
+      return { state: "failed" as const, error: "internal" as const };
+    })
+    .then((end) => {
+      if (state !== null) state.nextPriceAt = null;
+      publish();
+      write((view) => ({ ...view, state: end.state, error: end.error }), unixMs(clock.now()));
+      if (pricer.downgraded()) log.warn("report.downgraded", { plan: spec.profile.id });
+      log.info("report.finished", {
+        plan: spec.profile.id,
+        state: end.state,
+        error: end.error,
+        swaps: state?.swaps.length ?? 0,
+        ms: Math.max(0, clock.now() - started),
+      });
+      onEvent({ kind: "finished", state: end.state, error: end.error });
+    });
+
+  return {
+    reportId: spec.reportId,
+    done,
+    stop: () => control.abort(),
+    state: () => state,
+    pricer: () => pricer,
+  };
+}

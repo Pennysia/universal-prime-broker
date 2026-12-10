@@ -88,6 +88,9 @@ export function rawSwapTx(spec: TxSpec): unknown {
   const post = keys.map(() => RENT);
   pre[0] = START;
   post[0] = START - fee;
+  // The pool holds SOL for the SOL side of a swap.
+  pre[3] = START;
+  post[3] = START;
   if (walletIndex !== 0) {
     pre[walletIndex] = START;
     post[walletIndex] = START;
