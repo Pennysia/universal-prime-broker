@@ -1,9 +1,11 @@
 /**
  * The report screen's store (framework-free, for useSyncExternalStore): polls GET
  * /reports/:id while the job is queued or running, waits for the budget when the job says when
- * its next price may run, backs off on retryable errors, and stops for good when the job is
- * done or failed, on an error that retrying cannot fix, or after too many failures in a row.
- * Rows already shown stay on screen through errors.
+ * its next price may run, and backs off on retryable errors. A finished report with `pending`
+ * rows is polled slowly (each GET lets the server re-price them, design 4.4 step 4) until none
+ * is pending. Polling stops for good once the report is finished with no pending row, on an
+ * error that retrying cannot fix, or after too many failures in a row. Rows already shown stay
+ * on screen through errors.
  */
 import { type AnyErrorCode, errorCodeOf } from "@upb/core/contract/errors";
 import type { UnixMs } from "@upb/core/model/amount";
@@ -18,6 +20,8 @@ export const POLL = {
   backoffMs: [2_000, 4_000, 8_000, 16_000, 30_000],
   /** The longest single wait, budget waits included. */
   maxWaitMs: 30_000,
+  /** Between polls of a finished report while a row is still `pending`. */
+  pendingMs: 15_000,
   /** Consecutive failures before polling stops. */
   maxFailures: 8,
 } as const;
@@ -48,6 +52,13 @@ export interface ReportStore {
 }
 
 export const finished = (view: ReportView) => view.state === "done" || view.state === "failed";
+
+/** A row whose market reference is not final yet; the server re-prices it on a later poll. */
+export const hasPending = (view: ReportView) =>
+  view.rows.some((row) => row.unpricedReason === "pending");
+
+/** Nothing left to poll for: the job is finished and no row is pending. */
+export const settled = (view: ReportView) => finished(view) && !hasPending(view);
 
 /** The wait before the next poll of a running job: the interval, or until the budget frees. */
 export function nextDelay(view: ReportView, now: UnixMs): number {
@@ -94,9 +105,14 @@ export function createReportStore(reportId: string, deps: ReportStoreDeps): Repo
       (view) => {
         if (!running || controller !== current) return;
         controller = null;
-        if (finished(view)) {
+        if (settled(view)) {
           running = false;
           set({ view, error: null, failures: 0, phase: "done", nextPollAt: null });
+          return;
+        }
+        if (finished(view)) {
+          set({ view, error: null, failures: 0, phase: "done" });
+          schedule(POLL.pendingMs);
           return;
         }
         set({ view, error: null, failures: 0, phase: "polling" });
@@ -112,7 +128,8 @@ export function createReportStore(reportId: string, deps: ReportStoreDeps): Repo
           set({ error: code, failures, phase: "stopped", nextPollAt: null });
           return;
         }
-        set({ error: code, failures, phase: state.view === null ? "loading" : "polling" });
+        const phase = state.view === null ? "loading" : finished(state.view) ? "done" : "polling";
+        set({ error: code, failures, phase });
         schedule(backoff(failures));
       },
     );
@@ -125,7 +142,7 @@ export function createReportStore(reportId: string, deps: ReportStoreDeps): Repo
       return () => listeners.delete(listener);
     },
     start() {
-      if (running || state.phase === "done") return;
+      if (running || (state.view !== null && settled(state.view))) return;
       running = true;
       poll();
     },

@@ -9,6 +9,7 @@ import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { backoff, createReportStore, nextDelay, POLL } from "./store";
+import { unpricedRow } from "./testing";
 
 function view(state: ReportState, nextPriceAt: number | null = null): ReportView {
   const decoded = decode(ReportViewSchema, JSON.stringify(REPORT_VIEW_EXAMPLE));
@@ -76,6 +77,47 @@ describe("createReportStore", () => {
     await settle();
     expect(store.get()).toMatchObject({ phase: "done", nextPollAt: null });
     expect(timers.pending()).toBe(0);
+  });
+
+  it("keeps polling a finished report slowly while a row is pending, then stops", async () => {
+    const done = view("done");
+    const base = done.rows[0];
+    if (base === undefined) throw new Error("example has no rows");
+    const pending: ReportView = { ...done, rows: [unpricedRow(base, "sig-pending", "pending")] };
+    const { store, timers, signals } = setup([pending, pending, done]);
+    store.start();
+    await settle();
+    expect(store.get()).toMatchObject({ phase: "done", error: null });
+    expect(store.get().nextPollAt).not.toBeNull();
+    expect(timers.pending()).toBe(1);
+
+    timers.tick(POLL.pendingMs - 1);
+    await settle();
+    expect(signals).toHaveLength(1);
+    timers.tick(1);
+    await settle();
+    expect(signals).toHaveLength(2);
+
+    timers.tick(POLL.pendingMs);
+    await settle();
+    expect(store.get()).toMatchObject({ phase: "done", nextPollAt: null });
+    expect(store.get().view?.rows[0]?.unpricedReason).toBeNull();
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("keeps a finished report done through errors while a row is pending", async () => {
+    const done = view("done");
+    const base = done.rows[0];
+    if (base === undefined) throw new Error("example has no rows");
+    const pending: ReportView = { ...done, rows: [unpricedRow(base, "sig-pending", "pending")] };
+    const { store, timers } = setup([pending, new ClientError("unreachable", null)]);
+    store.start();
+    await settle();
+    timers.tick(POLL.pendingMs);
+    await settle();
+    expect(store.get()).toMatchObject({ phase: "done", error: "unreachable", failures: 1 });
+    expect(timers.pending()).toBe(1);
+    store.stop();
   });
 
   it("waits until the budget frees before the next poll", async () => {
