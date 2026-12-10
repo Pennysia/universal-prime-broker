@@ -57,11 +57,11 @@ describe("deepEnough", () => {
   });
 });
 
-const entry = (address: string, reserve: string | null) => ({
+const entry = (address: string, reserve: string | null, base: Mint = TOKEN, quote: Mint = SOL) => ({
   attributes: { address, reserve_in_usd: reserve },
   relationships: {
-    base_token: { data: { id: `solana_${TOKEN}` } },
-    quote_token: { data: { id: `solana_${SOL}` } },
+    base_token: { data: { id: `solana_${base}` } },
+    quote_token: { data: { id: `solana_${quote}` } },
     dex: { data: { id: "pumpswap" } },
   },
 });
@@ -84,10 +84,10 @@ const ohlcv = (pool: string, currency: "usd" | "token", token: Mint) =>
     ohlcvRequest(fillQuery({ pool, timeframe: "minute", currency, token }, FILL_AT, NOW)),
   );
 
-function setup(tokenPools: unknown[]) {
+function setup(tokenPools: unknown[], solPools: unknown[] = []) {
   const h = harness("demo", {
     [routeOf("demo", poolsRequest(TOKEN))]: { json: { data: tokenPools } },
-    [routeOf("demo", poolsRequest(SOL))]: { json: { data: [] } },
+    [routeOf("demo", poolsRequest(SOL))]: { json: { data: solPools } },
     // Every pool has candles: only the reserve decides which one is used.
     [ohlcv(THIN, "token", TOKEN)]: { json: candles(TOKEN, SOL, 0.00000001) },
     [ohlcv(THIN, "usd", SOL)]: { json: candles(SOL, TOKEN, 58.81) },
@@ -171,6 +171,12 @@ describe("reference selection with the reserve guard", () => {
 
   it("an empty pool list is still no_pool", async () => {
     const { price } = setup([]);
+    expect((await price()).unpricedReason).toBe("no_pool");
+  });
+
+  it("is no_pool when the sold token has none, even if the bought token's pool is thin", async () => {
+    const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    const { price } = setup([], [entry(THIN, "500", SOL, USDC)]);
     expect((await price()).unpricedReason).toBe("no_pool");
   });
 });

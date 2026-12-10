@@ -27,7 +27,15 @@ import type {
   PriceFillResult,
   Timeframe,
 } from "../types";
-import { type Candidate, candidatePools, deepEnough, deepOnly, pairPools } from "./candidates";
+import {
+  type Candidate,
+  candidatePools,
+  deepEnough,
+  deepOnly,
+  holds,
+  holdsBoth,
+  pairPools,
+} from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
@@ -68,17 +76,23 @@ export type Outcome =
   | { reference: FillReference; own: boolean }
   | { reason: UnpricedReason };
 
+/** Why a candidate list is empty: every pool was refused for its reserve, or there is none. */
+export function emptyReason(refused: boolean | undefined): "thin_pool" | "no_pool" {
+  return refused === true ? "thin_pool" : "no_pool";
+}
+
 /** Tries candidates in order; returns the first with a band, else the first thin one. */
 async function firstLeg(
   ctx: LegContext,
   candidates: readonly Candidate[],
+  refused: boolean | undefined,
   timeframe: Timeframe,
   currency: "usd" | "token",
   token: Mint,
   quote: Mint | "usd",
 ): Promise<{ leg: Ok | null; reason: UnpricedReason | null; stop: Unpriced | null }> {
   let thin: Ok | null = null;
-  let reason: UnpricedReason | null = candidates.length === 0 ? "no_pool" : null;
+  let reason: UnpricedReason | null = candidates.length === 0 ? emptyReason(refused) : null;
   for (const candidate of candidates) {
     const query = legQuery(ctx, { pool: candidate.address, timeframe, currency, token });
     const attempt = await tryPool(ctx, query, quote);
@@ -104,8 +118,11 @@ export interface MethodCandidates {
   pair: readonly Candidate[];
   sell: readonly Candidate[];
   buy: readonly Candidate[];
-  /** True when a pool was left out for a reserve under the minimum or unknown (0006). */
-  refusedThin?: boolean;
+  /**
+   * Per list: true when a pool was left out for a reserve under the minimum or unknown (0006),
+   * so an empty list reads thin_pool rather than no_pool for that list alone.
+   */
+  refused?: { pair: boolean; sell: boolean; buy: boolean };
 }
 
 /**
@@ -124,7 +141,8 @@ export function candidatesFor(
   const pinBuy = pinnedPools.get(buy) ?? null;
   const keys = fill.accountKeys;
   const deep = { sell: pools.sell.filter(deepEnough), buy: pools.buy.filter(deepEnough) };
-  const listedThin = pools.sell.length > deep.sell.length || pools.buy.length > deep.buy.length;
+  const thinListed = (holding: (p: PoolInfo) => boolean) =>
+    [...pools.sell, ...pools.buy].some((p) => holding(p) && !deepEnough(p));
   const pair = deepOnly(pairPools(sell, buy, deep.sell, deep.buy, keys, [pinSell, pinBuy]));
   const sellLeg = deepOnly(candidatePools(sell, deep.sell, keys, pinSell));
   const buyLeg = deepOnly(candidatePools(buy, deep.buy, keys, pinBuy));
@@ -132,7 +150,11 @@ export function candidatesFor(
     pair: pair.kept,
     sell: sellLeg.kept,
     buy: buyLeg.kept,
-    refusedThin: listedThin || pair.refused || sellLeg.refused || buyLeg.refused,
+    refused: {
+      pair: pair.refused || thinListed((p) => holdsBoth(p, sell, buy)),
+      sell: sellLeg.refused || thinListed((p) => holds(p, sell)),
+      buy: buyLeg.refused || thinListed((p) => holds(p, buy)),
+    },
   };
 }
 
@@ -149,10 +171,11 @@ export async function priceByMethod(
   const evidenceBase = { timeframe };
 
   if (method.startsWith("pair")) {
-    const found = await firstLeg(ctx, candidates.pair, timeframe, "token", sell, buy);
+    const refused = candidates.refused?.pair;
+    const found = await firstLeg(ctx, candidates.pair, refused, timeframe, "token", sell, buy);
     if (found.stop !== null) return { done: found.stop };
     const leg = found.leg;
-    if (leg === null) return { reason: found.reason ?? "no_pool" };
+    if (leg === null) return { reason: found.reason ?? emptyReason(refused) };
     const pool = leg.series.query.pool;
     // The buy token's USD candle from the same pool values the cost in dollars (best effort).
     const usdQuery = legQuery(ctx, { pool, timeframe, currency: "usd", token: buy });
@@ -184,12 +207,21 @@ export async function priceByMethod(
     };
   }
 
-  const sellLeg = await firstLeg(ctx, candidates.sell, timeframe, "usd", sell, "usd");
+  const refused = candidates.refused;
+  const sellLeg = await firstLeg(
+    ctx,
+    candidates.sell,
+    refused?.sell,
+    timeframe,
+    "usd",
+    sell,
+    "usd",
+  );
   if (sellLeg.stop !== null) return { done: sellLeg.stop };
-  if (sellLeg.leg === null) return { reason: sellLeg.reason ?? "no_pool" };
-  const buyLeg = await firstLeg(ctx, candidates.buy, timeframe, "usd", buy, "usd");
+  if (sellLeg.leg === null) return { reason: sellLeg.reason ?? emptyReason(refused?.sell) };
+  const buyLeg = await firstLeg(ctx, candidates.buy, refused?.buy, timeframe, "usd", buy, "usd");
   if (buyLeg.stop !== null) return { done: buyLeg.stop };
-  if (buyLeg.leg === null) return { reason: buyLeg.reason ?? "no_pool" };
+  if (buyLeg.leg === null) return { reason: buyLeg.reason ?? emptyReason(refused?.buy) };
   const a = sellLeg.leg;
   const b = buyLeg.leg;
   const ratio = ratioE18(a.selection.candle.close, b.selection.candle.close);
@@ -277,17 +309,13 @@ export async function resolveReference(
     thin ??= outcome;
   }
   if (thin !== null) {
-    // Band null: the row is shown with its cost and counted as thin_pool, outside totals.
+    // Band null: the row is thin_pool, outside totals; it shows its cost only when the guards
+    // of decision 0006 pass (core's row builder).
     return { reference: thin.reference, unpricedReason: null, ownTradeInWindow: thin.own };
   }
   if (secondBlocked && reason === null) {
     return { reference: null, unpricedReason: "plan_error", retryAt: null };
   }
-  // Pools exist but none is deep enough (decision 0006): the pool is too thin, not missing.
-  const final = reason ?? "no_pool";
-  return {
-    reference: null,
-    unpricedReason: final === "no_pool" && candidates.refusedThin === true ? "thin_pool" : final,
-    retryAt: null,
-  };
+  // thin_pool (decision 0006) comes from the list that was empty only for want of reserve.
+  return { reference: null, unpricedReason: reason ?? "no_pool", retryAt: null };
 }
