@@ -1,9 +1,12 @@
 /**
  * Candle finality (design 4.3-4.4, C2). A candle is final once INDEX_LAG_MS has passed since
- * it ended: before that GeckoTerminal may still add trades to it. Non-final candles are never
- * cached. A response is cached only when every candle its range can hold is final (the range
- * ends with the candle containing before_timestamp), so a cache hit can never hide a candle
- * that was still filling when we fetched it.
+ * it ended: before that GeckoTerminal may still add trades to it. A response whose every
+ * candle is final (the range ends with the candle containing before_timestamp) is cached for
+ * up to a day. A response that may still hold a filling candle is cached for RECENT_TTL_MS
+ * only, so a fill's retry after a budget wait reuses it instead of fetching it again (on the
+ * keyless plan a fill needs more calls than one minute's budget, and without this it never
+ * finished). That is safe: selection judges each candle against the series' own fetchedAt, so
+ * a candle that was still filling when we fetched it can only make the answer `pending`.
  */
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import type { Clock } from "@upb/core/model/runtime";
@@ -44,6 +47,9 @@ export function candleKey(query: CandleQuery): string {
   ].join("|");
 }
 
+/** How long a series that may hold a filling candle is reused. */
+export const RECENT_TTL_MS = 120_000;
+
 /** Stores the series only when its whole range is final; returns whether it stored. */
 export function storeIfFinal(
   cache: Pick<TtlCache<CandleSeries>, "set">,
@@ -59,7 +65,7 @@ export type CandleLoader = (
   priority: CgPriority,
 ) => Promise<CgResult<CandleSeries>>;
 
-/** Cached (final ranges only, ≤ 24 h, memory), single-flight per query. */
+/** Cached in memory (final ranges ≤ 24 h, recent ranges RECENT_TTL_MS), single-flight. */
 export function createCandleLoader(
   call: CgCall,
   clock: Clock,
@@ -72,7 +78,9 @@ export function createCandleLoader(
     if (hit !== undefined) return Promise.resolve({ ok: true, value: hit });
     return flight(key, async () => {
       const result = await fetchCandles(call, query, priority);
-      if (result.ok) storeIfFinal(cache, result.value);
+      if (result.ok && !storeIfFinal(cache, result.value)) {
+        cache.set(key, result.value, RECENT_TTL_MS);
+      }
       return result;
     });
   };

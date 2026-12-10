@@ -1,7 +1,7 @@
 import { mint, priceE18, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import { describe, expect, it, vi } from "vitest";
-import { createTtlCache } from "../cache";
+import { CG_MAX_TTL_MS, createTtlCache } from "../cache";
 import { ohlcvRequest } from "../endpoints/ohlcv";
 import { harness, routeOf } from "../harness.test";
 import type { Candle, CandleQuery, CandleSeries } from "../types";
@@ -10,6 +10,7 @@ import {
   createCandleLoader,
   finalCandles,
   isFinal,
+  RECENT_TTL_MS,
   rangeFinal,
   storeIfFinal,
 } from "./finality";
@@ -71,7 +72,7 @@ describe("caching", () => {
     expect(cache.set).toHaveBeenCalledTimes(1);
   });
 
-  it("the loader refetches a recent range and serves a final one from memory", async () => {
+  it("the loader reuses a recent range briefly and serves a final one from memory", async () => {
     const body = {
       data: { attributes: { ohlcv_list: [[NOON / 1000, 150, 150, 150, 150, 1]] } },
       meta: { base: { address: SOL }, quote: { address: USDC } },
@@ -93,11 +94,14 @@ describe("caching", () => {
     const load = createCandleLoader(h.call, h.clock, cache);
     await load(recent, "report");
     await load(recent, "report");
+    expect(h.calls).toHaveLength(1);
+    expect(set).toHaveBeenLastCalledWith(expect.any(String), expect.anything(), RECENT_TTL_MS);
+    h.clock.set(NOON + 60_000 + RECENT_TTL_MS + 1);
+    await load(recent, "report");
     expect(h.calls).toHaveLength(2);
-    expect(set).not.toHaveBeenCalled();
     await load(old, "report");
     await load(old, "report");
     expect(h.calls).toHaveLength(3);
-    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenLastCalledWith(expect.any(String), expect.anything(), CG_MAX_TTL_MS);
   });
 });
