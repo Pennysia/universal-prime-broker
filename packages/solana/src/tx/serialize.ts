@@ -5,14 +5,13 @@
  *
  *   wire = shortvec(1) = 0x01 · signature (64 bytes) · message
  */
+import { MAX_TRANSACTION_BYTES } from "@upb/core/contract/transaction";
 import { refuse } from "./refuse";
 import { SIGNATURE_BYTES } from "./verify-signed";
 
-export const MAX_WIRE_BYTES = 1232;
-
 function wire(signature: Uint8Array, message: Uint8Array): Uint8Array {
   if (signature.length !== SIGNATURE_BYTES) throw refuse("signature_invalid", "signature_length");
-  if (message.length === 0 || 1 + SIGNATURE_BYTES + message.length > MAX_WIRE_BYTES) {
+  if (message.length === 0 || 1 + SIGNATURE_BYTES + message.length > MAX_TRANSACTION_BYTES) {
     throw refuse("message_mismatch", "message_length");
   }
   const out = new Uint8Array(1 + SIGNATURE_BYTES + message.length);

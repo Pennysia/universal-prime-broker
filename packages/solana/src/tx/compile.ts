@@ -14,11 +14,10 @@ import {
   getCompiledTransactionMessageEncoder,
   type V0CompiledTransactionMessage,
 } from "@solana/kit";
+import { MAX_TRANSACTION_BYTES } from "@upb/core/contract/transaction";
 import type { Ix } from "../types";
 import { refuse } from "./refuse";
 
-/** The packet limit: 1 + 64 + message bytes must fit. */
-export const MAX_TRANSACTION_BYTES = 1232;
 const MAX_ACCOUNTS = 256;
 
 /** A lookup table's contents as read from the chain (never as a provider sent them). */
@@ -146,6 +145,7 @@ export function compileV0(input: CompileInput): Compiled {
     }),
   };
   const message = Uint8Array.from(getCompiledTransactionMessageEncoder().encode(compiled));
+  // The packet limit: 1 + 64 + message bytes must fit.
   if (1 + 64 + message.length > MAX_TRANSACTION_BYTES) {
     throw refuse("offer_unavailable", "transaction_too_large", { bytes: 65 + message.length });
   }

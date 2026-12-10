@@ -1,4 +1,5 @@
 import { address, getTransactionDecoder } from "@solana/kit";
+import { MAX_TRANSACTION_BYTES } from "@upb/core/contract/transaction";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
 import { addr } from "../balance/test-helpers";
@@ -19,6 +20,16 @@ const MESSAGE = compileV0({
 }).message;
 
 describe("serialize", () => {
+  it("fits the same one-packet limit as the wire contract and the compiler", () => {
+    const largest = MAX_TRANSACTION_BYTES - 1 - 64;
+    expect(unsignedTransaction(new Uint8Array(largest).fill(1))).toHaveLength(
+      MAX_TRANSACTION_BYTES,
+    );
+    expect(() => unsignedTransaction(new Uint8Array(largest + 1).fill(1))).toThrow(
+      expect.objectContaining({ detail: expect.objectContaining({ reason: "message_length" }) }),
+    );
+  });
+
   it("signed: bytes equal 0x01 || signature || message", () => {
     const signature = KEY.sign(MESSAGE);
     expect(Array.from(signedTransaction(signature, MESSAGE))).toEqual([
