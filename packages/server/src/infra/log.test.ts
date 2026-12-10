@@ -99,22 +99,22 @@ describe("createLogger", () => {
 
   it("keeps no field of an undeclared event, only how many were dropped", () => {
     const { log, lines, parsed } = sink();
-    log.info("order.built", {
+    log.info("order.never_declared", {
       wallet: "W4LL3T",
       signedTx: "AAAASIGNED",
       body: "secretbody",
       url: "https://a.example/c?k=1",
       skipped: undefined,
     });
-    log.info("report.started");
+    log.info("report.never_declared");
     expect(parsed()).toEqual([
       {
         time: "1970-01-01T00:00:00.000Z",
         level: "info",
-        event: "order.built",
+        event: "order.never_declared",
         undeclaredFields: 4,
       },
-      { time: "1970-01-01T00:00:00.000Z", level: "info", event: "report.started" },
+      { time: "1970-01-01T00:00:00.000Z", level: "info", event: "report.never_declared" },
     ]);
     for (const leak of ["W4LL3T", "AAAASIGNED", "secretbody", "a.example"])
       expect(lines.join("\n")).not.toContain(leak);

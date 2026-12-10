@@ -61,6 +61,17 @@ export const DECLARED_EVENTS = {
   "report.downgraded": ["plan"],
   "report.repriced": ["tried", "priced"],
   "report.reprice_failed": ["errorClass"],
+  "report.listing_failed": ["reason"],
+  "coingecko.second_candles_refused": [],
+  "order.built": ["provider", "checks"],
+  "order.sent": ["outcome", "rpc", "sender"],
+  "order.on_chain": ["state"],
+  "order.receipt_unread": ["reads"],
+  "order.receipt_refused": ["reason"],
+  "order.receipt_failed": ["errorClass", "errorCode"],
+  "settler.settled": ["event", "state"],
+  "settler.tick_failed": ["errorClass", "errorCode"],
+  "settler.ledger_failed": ["errorClass", "errorCode"],
 } as const satisfies Record<EventName, readonly string[]>;
 
 export type DeclaredEvent = keyof typeof DECLARED_EVENTS;
