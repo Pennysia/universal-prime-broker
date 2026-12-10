@@ -1,7 +1,8 @@
 /**
  * The API process: parse the config once, build the app, serve it with @hono/node-server on
  * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT stops the app, closes the server
- * and exits (exit 1 if that does not finish within the grace period). The only file allowed
+ * and exits (exit 1 if that does not finish within the grace period). A boot that fails at
+ * create, listen or start logs boot.failed with that stage and exits 1. The only file allowed
  * to call serve() and process.on().
  */
 import { randomBytes } from "node:crypto";
@@ -65,18 +66,14 @@ function processDeps(options: StartOptions): AppDeps {
   };
 }
 
-export async function startServer(options: StartOptions): Promise<Running> {
-  const deps = processDeps(options);
-  const { config } = options;
-  const app = await createApp(config, deps, options.overrides);
-  const host = config.server.host;
-  const server = await new Promise<ReturnType<typeof serve>>((resolve, reject) => {
+function listen(app: App, host: string, port: number): Promise<ReturnType<typeof serve>> {
+  return new Promise((resolve, reject) => {
     const listening = serve(
       {
         fetch: (request, env) =>
           app.fetch(request, { peer: env.incoming.socket.remoteAddress ?? "" }),
         hostname: host,
-        port: options.port ?? config.server.port,
+        port,
         serverOptions: SERVER_OPTIONS,
         overrideGlobalObjects: false,
       },
@@ -84,6 +81,28 @@ export async function startServer(options: StartOptions): Promise<Running> {
     );
     listening.once("error", reject);
   });
+}
+
+export async function startServer(options: StartOptions): Promise<Running> {
+  const deps = processDeps(options);
+  const { config } = options;
+  const failed = (stage: string, thrown: unknown): unknown => {
+    deps.log.error("boot.failed", { stage, ...crashFields(thrown) });
+    return thrown;
+  };
+  let app: App;
+  try {
+    app = await createApp(config, deps, options.overrides);
+  } catch (thrown) {
+    throw failed("create", thrown);
+  }
+  const host = config.server.host;
+  let server: ReturnType<typeof serve>;
+  try {
+    server = await listen(app, host, options.port ?? config.server.port);
+  } catch (thrown) {
+    throw failed("listen", thrown);
+  }
   const port = (server.address() as AddressInfo).port;
   deps.log.info("boot.listening", { host, port });
 
@@ -103,7 +122,7 @@ export async function startServer(options: StartOptions): Promise<Running> {
   try {
     await app.start();
   } catch (thrown) {
-    deps.log.error("boot.failed", { stage: "start", ...crashFields(thrown) });
+    failed("start", thrown);
     await shutdown("start_failed", true);
     throw thrown;
   }

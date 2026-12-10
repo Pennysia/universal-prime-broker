@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { parseConfig } from "@upb/config/parse";
 import type { AppModule } from "@upb/server/module";
 import { describe, expect, it } from "vitest";
@@ -83,5 +84,32 @@ describe("startServer", () => {
       .map((line) => JSON.parse(line) as Record<string, unknown>)
       .filter((line) => line["event"] === "boot.failed");
     expect(failed).toEqual([expect.objectContaining({ stage: "start", errorClass: "Error" })]);
+  });
+
+  it("logs boot.failed at the listen stage when the port is taken", async () => {
+    const taken = createServer();
+    await new Promise<void>((resolve) => taken.listen(0, "127.0.0.1", resolve));
+    const port = (taken.address() as { port: number }).port;
+    const lines: string[] = [];
+    try {
+      await expect(
+        startServer({
+          config: parseConfig({ NODE_ENV: "test" }),
+          port,
+          fetch: async () => {
+            throw new Error("no network in tests");
+          },
+          onSignal: () => undefined,
+          exit: () => undefined,
+          write: (line) => lines.push(line),
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await new Promise((resolve) => taken.close(resolve));
+    }
+    const failed = lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line["event"] === "boot.failed");
+    expect(failed).toEqual([expect.objectContaining({ stage: "listen", errorCode: "EADDRINUSE" })]);
   });
 });
