@@ -12,10 +12,11 @@ December 2026).
 
 ## Where this comes from
 
-This repository is a clean rebuild, started on 10 December 2026. It is informed by Pennysia, a
-private Solana trading store started in October 2026, whose code is not copied here: we studied
-what worked and what didn't, and rewrote the core from scratch with a sturdier architecture.
-Everything in this repository was written from 10 December 2026; the commit history is the record.
+Pennysia started in October 2026 as a Solana trading store. For this hackathon we rebuilt its data
+and price tracking, its trade analytics and its execution path from scratch, starting on
+10 December 2026, with a new architecture designed from what we learned. All code in this
+repository was written from that date; nothing was copied from the earlier codebase, and the
+commit history is the record.
 
 ## Status
 
