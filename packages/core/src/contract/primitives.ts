@@ -163,6 +163,8 @@ export const HttpsUrlSchema: WireSchema<string> = v.pipe(
  * A picklist from a table that names every member of a union exactly once, so a member added
  * to the model's union fails to compile here until the wire accepts it too.
  */
-export function picklistOf<U extends string>(table: Record<U, true>): WireSchema<U> {
+export function picklistOf<U extends string>(
+  table: Record<U, true>,
+): v.PicklistSchema<U[], undefined> {
   return v.picklist(Object.keys(table) as U[]);
 }
