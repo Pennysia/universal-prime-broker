@@ -26,8 +26,8 @@ commit history is the record.
 
 ## Run it
 
-Prerequisites: Node.js 22.12 or later (CI runs 22 and 24) and Corepack, which ships with Node
-and installs the pinned pnpm.
+Prerequisites: Node.js 22.14 or later (checked on 22.14, 22.22 and 24.14; CI runs the latest 22
+and 24) and Corepack, which ships with Node and installs the pinned pnpm.
 
 ```bash
 corepack enable
@@ -56,7 +56,8 @@ report. The plan is resolved once at start and shown as a badge on the report.
 wrong host, or a rejected key, stops the start with a message naming the fix.
 
 Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` type-checks and
-builds the web for production.
+builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
+in `.env` (for example `4021` and `http://127.0.0.1:4021`).
 
 ## How CoinGecko API is used
 
