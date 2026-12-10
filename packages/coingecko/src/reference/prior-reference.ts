@@ -35,6 +35,7 @@ export async function priceByPriorTrade(
     pair: readonly Candidate[];
     buy: readonly Candidate[];
     sell: readonly Candidate[];
+    sellUsd?: readonly Candidate[];
     refused?: { pair: boolean };
   },
   ranged: boolean,
@@ -85,7 +86,7 @@ export async function priceByPriorTrade(
     timeframe: "minute",
     reference: price,
     buyPool: pools.buy[0]?.address ?? null,
-    sellPools: pools.sell,
+    sellPools: pools.sellUsd ?? pools.sell,
   });
   if ("done" in usd) return usd;
   return {

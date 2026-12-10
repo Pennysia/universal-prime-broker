@@ -140,7 +140,7 @@ export async function priceByMethod(
       timeframe,
       reference: price,
       buyPool: pool,
-      sellPools: candidates.sell,
+      sellPools: candidates.sellUsd ?? candidates.sell,
     });
     if ("done" in usd) return usd;
     return {

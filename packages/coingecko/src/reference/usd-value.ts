@@ -2,9 +2,9 @@
  * The bought token's USD price, used only to value a row's cost and fees in dollars (decision
  * 0003, rule 8). First the buy mint's own USD candle (the method's pool for pair_*, the buy
  * mint's first pool for prior_trade). When that pool has no usable candle, the price is
- * derived from the sold token's: its USD candle from the first of its deep pools that has one
- * (`currency=usd`, closed before the fill, final), divided by the fill's reference price (buy
- * per sell). The derived value is as old as the older of its two parts and says so in its
+ * derived from the sold token's: its USD candle (`currency=usd`, closed before the fill, final)
+ * from the first of its deep pools that has one, pools pairing it with a reviewed token first
+ * (usdValuePools in candidates.ts), divided by the fill's reference price (buy per sell). The derived value is as old as the older of its two parts and says so in its
  * source. Neither side known: null, never a guess. GeckoTerminal trade USD fields are never
  * used (H4). Budget and plan errors stop the fill as for any leg; `pending` leaves it null.
  */

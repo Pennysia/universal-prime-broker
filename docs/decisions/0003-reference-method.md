@@ -39,16 +39,20 @@ candles, and every modelling choice behind it must be visible and fixed in one p
    reference back to before it (within the maximum age); otherwise flag `own_trade_in_window`
    and widen the window to include its move.
 8. **Dollar value.** Used only for a row's dollar figures (cost, band, fees) and the dust guard
-   of decision 0006, never in the reference or the class. For every method, the bought token's own USD candle comes first:
-   the pair pool for `pair_*`, the buy leg for `usd_*`, the buy mint's first pool for
-   `prior_trade`. When it has no usable candle, the value is derived from the sold token's:
-   its USD candle from the first of its deep pools (decision 0006) that has one, with
-   `currency=usd`, closed before the fill, final and within the maximum age, divided by the fill's reference price
-   (buy per sell). The derived value's source says so ("derived from the sold token") and its
-   `observedAt` is the older of the two parts. Neither side known: `null`, and the row has no
-   dollar cost. GeckoTerminal's trade USD fields are never used (H4). Added 2026-12-11: long-tail
-   buys priced by prior trade had a percentage but no dollar figure, so the summary's
-   execution cost was empty while the rows said "cost".
+   of decision 0006, never in the reference or the class. For every method, the bought token's
+   own USD candle comes first: the pair pool for `pair_*`, the buy leg for `usd_*`, the buy
+   mint's first pool for `prior_trade`. When it has no usable candle, the value is derived
+   from the sold token's: its USD candle (`currency=usd`, closed before the fill, final, within
+   the maximum age) from the first of its deep pools (decision 0006) that has one, trying at
+   most three: first the pools that pair it with another reviewed token, then the sell leg's
+   usual candidates. GeckoTerminal's listing can lead with pools whose reported reserve is
+   inflated and that rarely trade (2026-12-11: the first ten listed for USDC, billions in
+   reported reserve, no trades in 5 minutes; SOL/USDC was eleventh). The candle is divided by
+   the fill's reference price (buy per sell). The derived value's source says so ("derived
+   from the sold token") and its `observedAt` is the older of the two parts. Neither side
+   known: `null`, and the row has no dollar cost. GeckoTerminal's trade USD fields are never
+   used (H4). Added 2026-12-11: long-tail buys priced by prior trade had a percentage but no
+   dollar figure, so the summary's execution cost was empty while the rows said "cost".
 
 ## Consequences
 
