@@ -1,7 +1,7 @@
 /**
  * The one JSON codec for the wire. `encode` turns every bigint into its decimal string before
- * JSON.stringify sees the value, then checks the result against the schema, so the server
- * never sends what the client could not read. `decode` parses JSON text into branded types.
+ * JSON.stringify sees the value, checks the result against the schema and sends only what the
+ * schema read, so the server never sends what the client could not read. `decode` parses JSON text into branded types.
  */
 import * as v from "valibot";
 import type { WireSchema } from "./primitives";
@@ -76,12 +76,15 @@ export function parseWire<T>(schema: WireSchema<T>, input: unknown): Decoded<T> 
     : { ok: false, issues: issuesOf(result.issues) };
 }
 
-/** JSON text for `value`; throws EncodeError when the value does not match `schema`. */
+/**
+ * JSON text for `value`; throws EncodeError when the value does not match `schema`. What is
+ * sent is the schema's output, not the input: a property the schema does not name (a provider
+ * payload on a cached offer, a server-only field) is dropped, never sent unchecked.
+ */
 export function encode<T>(schema: WireSchema<T>, value: T): string {
-  const wire = toWire(value);
-  const checked = parseWire(schema, wire);
+  const checked = parseWire(schema, toWire(value));
   if (!checked.ok) throw new EncodeError(checked.issues);
-  return JSON.stringify(wire);
+  return JSON.stringify(toWire(checked.value));
 }
 
 /** Parses JSON text into the model type; bad JSON and schema mismatches are issues. */

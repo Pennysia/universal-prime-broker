@@ -97,6 +97,14 @@ describe("encode / decode", () => {
     expect(() => encode(LegSchema, bad)).toThrow(EncodeError);
   });
 
+  it("sends only the fields the schema names", () => {
+    const leg = { mint: mint("1".repeat(32)), raw: raw(5n) };
+    const extra = { ...leg, providerPayload: "SERVER-ONLY", nested: { raw: 1n } } as Leg;
+    const text = encode(LegSchema, extra);
+    expect(text).toBe(`{"mint":"${"1".repeat(32)}","raw":"5"}`);
+    expect(text).not.toContain("SERVER-ONLY");
+  });
+
   it("refuses values JSON would mangle", () => {
     expect(() => toWire({ n: Number.POSITIVE_INFINITY })).toThrow(EncodeError);
     expect(() => toWire({ d: new Date(0) })).toThrow(EncodeError);
