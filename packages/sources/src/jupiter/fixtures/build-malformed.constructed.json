@@ -1,0 +1,5 @@
+{
+  "_provenance": "Constructed: a 200 whose amounts are numbers and whose swap instruction is missing.",
+  "status": 200,
+  "json": { "inputMint": "So11111111111111111111111111111111111111112", "outAmount": 5913257, "swapInstruction": null }
+}

@@ -1,0 +1,6 @@
+{
+  "_provenance": "Constructed from developers.jup.ag/docs/portal/rate-limits.md (2026-12-11): 429 with x-ratelimit-reset in unix seconds; the body is plain text.",
+  "status": 429,
+  "body": "[API Gateway] Too many requests",
+  "headers": { "x-ratelimit-remaining": "-1", "x-ratelimit-current": "6", "x-ratelimit-reset": "1796928353" }
+}

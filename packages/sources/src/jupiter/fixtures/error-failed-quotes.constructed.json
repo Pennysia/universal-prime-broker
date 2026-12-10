@@ -1,0 +1,5 @@
+{
+  "_provenance": "Shape seen in the 2026-12-10 spike (docs/spikes/2026-12-10.md, Jupiter): 400 with this body when no quote could be found.",
+  "status": 400,
+  "json": { "error": "Failed to get quotes" }
+}
