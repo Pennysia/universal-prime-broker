@@ -1,0 +1,57 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.leg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.legLabel {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.legRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.out {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-medium);
+}
+
+.flip {
+  align-self: center;
+  margin: calc(-1 * var(--space-3)) 0;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.flip:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.flip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

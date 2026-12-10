@@ -107,7 +107,7 @@ describe("createQuoteFetcher", () => {
     expect(fetcher.attempts()).toMatchObject({ lastAttemptAt: null, failures: 0 });
   });
 
-  it("does nothing without a request, and nothing after stop", async () => {
+  it("does nothing without a request; stop drops the request in flight and stays usable", async () => {
     const { store, calls, fetcher } = setup();
     store.setInputs({ amount: "" });
     fetcher.fetch();
@@ -117,7 +117,11 @@ describe("createQuoteFetcher", () => {
     fetcher.stop();
     await settle();
     expect(calls[0]?.signal?.aborted).toBe(true);
+    expect(store.get().loading).toBe(false);
+    calls[0]?.resolve(BOOK);
+    await settle();
+    expect(visibleBook(store.get())).toBeNull();
     fetcher.fetch();
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
   });
 });

@@ -26,7 +26,10 @@ export interface QuoteFetcher {
   sync(): void;
   /** Attempts for the store's current key. */
   attempts(): QuoteAttempts;
-  /** Lets go of everything (unmount). */
+  /**
+   * Lets go of the request in flight (unmount); its answer is dropped. The fetcher stays usable,
+   * so a remount (React's strict mode runs effects twice) quotes again.
+   */
   stop(): void;
 }
 
@@ -44,7 +47,6 @@ export function createQuoteFetcher(deps: QuoteFetcherDeps): QuoteFetcher {
   const { api, requests, store, clock } = deps;
   let flight: { key: string; promise: Promise<QuoteBook> } | null = null;
   let attempts: QuoteAttempts = NONE;
-  let stopped = false;
 
   const letGo = () => {
     if (flight === null) return;
@@ -60,7 +62,6 @@ export function createQuoteFetcher(deps: QuoteFetcherDeps): QuoteFetcher {
 
   return {
     fetch() {
-      if (stopped) return;
       sync();
       const { key, request } = store.get();
       if (key === null || request === null || flight !== null) return;
@@ -89,7 +90,7 @@ export function createQuoteFetcher(deps: QuoteFetcherDeps): QuoteFetcher {
       return attempts.key === store.get().key ? attempts : { ...NONE, key: store.get().key };
     },
     stop() {
-      stopped = true;
+      if (flight !== null) store.setLoading(flight.key, false);
       letGo();
     },
   };
