@@ -1,14 +1,71 @@
-import type { AppModule } from "../../module";
+/**
+ * The orders module: build, submit, settle and receipts. create() is pure wiring with no I/O;
+ * the rent of token accounts is read from the chain on first use and cached.
+ */
+import type { Lamports } from "@upb/core/model/amount";
+import type { FetchFn } from "@upb/core/model/runtime";
+import type { AppModule, ModuleContext } from "../../module";
 import { notImplemented } from "../../module";
+import { buildOrder } from "./build/order";
+import { createContextBook } from "./context";
+import { buildRoute } from "./routes";
 
-/** Build, submit, settle and receipts (orders lane). Scaffold stub. */
-export const ordersModule: AppModule<"orders"> = {
-  id: "orders",
-  create: () => ({
-    routes: [],
-    api: {
-      get: () => notImplemented("orders.get"),
-      findBySignature: () => notImplemented("orders.findBySignature"),
+export interface OrdersModuleOptions {
+  /** The fetch provider builds (and Sender) call through. */
+  fetch: FetchFn;
+}
+
+/** Rent never changes in practice: read once per size, kept 6 h, served stale up to 18 h. */
+function rentReader(ctx: ModuleContext): (size: number) => Promise<Lamports> {
+  const cache = ctx.cache.create<Lamports>("orders.rent", {
+    freshMs: 6 * 60 * 60 * 1000,
+    staleMs: 18 * 60 * 60 * 1000,
+    maxEntries: 4,
+  });
+  return (size) => cache.get(String(size), () => ctx.rpc.getMinimumBalanceForRentExemption(size));
+}
+
+export function createOrdersModule(options: OrdersModuleOptions): AppModule<"orders"> {
+  return {
+    id: "orders",
+    create(ctx) {
+      const contexts = createContextBook({ clock: ctx.clock });
+      const rent = rentReader(ctx);
+      const build = buildRoute((body, signal, now) =>
+        buildOrder(
+          {
+            quote: () => ctx.services.get("quote"),
+            providers: ctx.providers,
+            rpc: ctx.rpc,
+            fetch: options.fetch,
+            clock: ctx.clock,
+            log: ctx.log,
+            random: ctx.random,
+            senderOn: ctx.config.solana.senderUrl !== null,
+            rent,
+            store: ctx.stores.orders,
+            contexts,
+          },
+          body,
+          { signal, now },
+        ),
+      );
+      return {
+        routes: [build],
+        api: {
+          get: () => notImplemented("orders.get"),
+          findBySignature: () => notImplemented("orders.findBySignature"),
+        },
+      };
     },
-  }),
-};
+  };
+}
+
+/**
+ * The module as MODULES lists it. ModuleContext carries no fetch yet (asked of the lead), so
+ * provider builds and Sender call the runtime's fetch, looked up per call; tests use
+ * createOrdersModule with a fake fetch.
+ */
+export const ordersModule: AppModule<"orders"> = createOrdersModule({
+  fetch: (input, init) => globalThis.fetch(input, init),
+});

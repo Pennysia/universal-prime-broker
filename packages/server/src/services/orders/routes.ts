@@ -1,0 +1,47 @@
+/**
+ * The order routes (design 2.6). Every answer goes through the contract encoder, so only what
+ * the schema reads is sent (no message internals, no provider payloads). Build and submit share
+ * a global concurrency of 4 each: they hold an RPC simulation and a provider call.
+ */
+import { encode } from "@upb/core/contract/codec";
+import { type BuildRequest, BuildTicketSchema } from "@upb/core/contract/order";
+import type { WireSchema } from "@upb/core/contract/primitives";
+import type { UnixMs } from "@upb/core/model/amount";
+import type { BuildTicket } from "@upb/core/model/order";
+import type { Route } from "../../http/types";
+import { BUILD_BODY, BUILD_MAX_BYTES } from "./request";
+
+export const BUILD_PATH = "/api/v1/orders";
+
+/** Build and submit: 10 per client per minute, at most 4 at once overall, 8 s each. */
+export const ORDER_WRITE_LIMIT = {
+  perClient: { perMinute: 10, burst: 5 },
+  global: { concurrency: 4 },
+} as const;
+export const ORDER_WRITE_DEADLINE_MS = 8_000;
+
+export function encoded<T>(schema: WireSchema<T>, value: T): Response {
+  return new Response(encode(schema, value), {
+    status: 200,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+export type BuildFn = (
+  body: BuildRequest,
+  signal: AbortSignal,
+  now: UnixMs,
+) => Promise<BuildTicket>;
+
+export function buildRoute(build: BuildFn): Route<unknown, BuildRequest, Response> {
+  return {
+    method: "POST",
+    path: BUILD_PATH,
+    access: "public",
+    limit: ORDER_WRITE_LIMIT,
+    body: { schema: BUILD_BODY, maxBytes: BUILD_MAX_BYTES },
+    cache: "no-store",
+    deadlineMs: ORDER_WRITE_DEADLINE_MS,
+    handler: async (ctx) => encoded(BuildTicketSchema, await build(ctx.body, ctx.signal, ctx.now)),
+  };
+}
