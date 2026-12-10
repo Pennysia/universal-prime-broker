@@ -1,0 +1,43 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const WEB = join(import.meta.dirname, "..");
+const SKIP = new Set(["node_modules", ".next"]);
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (SKIP.has(name)) return [];
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return cssFiles(path);
+    return name.endsWith(".css") ? [path] : [];
+  });
+}
+
+const tokens = readFileSync(join(WEB, "styles/tokens.css"), "utf8");
+const defined = new Set(Array.from(tokens.matchAll(/^\s*(--[\w-]+)\s*:/gm), (m) => m[1]));
+
+describe("design tokens", () => {
+  it("define one accent and the dark neutrals", () => {
+    for (const name of ["--bg", "--surface", "--border", "--text", "--text-muted", "--accent"]) {
+      expect(defined.has(name), name).toBe(true);
+    }
+    expect(tokens).toContain("color-scheme: dark");
+  });
+
+  it("every var() in the web's CSS is a defined token", () => {
+    const missing: string[] = [];
+    for (const file of cssFiles(WEB)) {
+      const text = readFileSync(file, "utf8");
+      for (const m of text.matchAll(/var\((--[\w-]+)/g)) {
+        if (!defined.has(m[1])) missing.push(`${relative(WEB, file)}: ${m[1]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("tabular numerals apply to tables and figures", () => {
+    const globals = readFileSync(join(WEB, "app/globals.css"), "utf8");
+    expect(globals).toMatch(/table,[\s\S]*font-variant-numeric: tabular-nums/);
+  });
+});

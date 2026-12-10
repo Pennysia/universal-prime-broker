@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import "../styles/tokens.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Universal Prime Broker",
