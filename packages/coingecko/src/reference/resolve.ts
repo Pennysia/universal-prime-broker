@@ -27,7 +27,13 @@ import type {
   PriceFillResult,
   Timeframe,
 } from "../types";
-import { type Candidate, candidatesFor, emptyReason, type MethodCandidates } from "./candidates";
+import {
+  type Candidate,
+  candidatesFor,
+  deepEnough,
+  emptyReason,
+  type MethodCandidates,
+} from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
@@ -82,7 +88,9 @@ async function firstLeg(
   let reason: UnpricedReason | null = candidates.length === 0 ? emptyReason(refused) : null;
   for (const candidate of candidates) {
     const query = legQuery(ctx, { pool: candidate.address, timeframe, currency, token });
-    const attempt = await tryPool(ctx, query, quote);
+    // Candidates are already cut to deep pools; checked again here so the flat-window floor
+    // (decision 0006, rule 5) can never reach a pool that did not pass the reserve guard.
+    const attempt = await tryPool(ctx, query, quote, deepEnough(candidate.pool));
     if (!attempt.ok) {
       if (attempt.fatal) {
         return {

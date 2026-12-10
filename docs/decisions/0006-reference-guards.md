@@ -19,7 +19,8 @@ support a number. Two keyless reports on 2026-12-11 printed numbers no reader sh
 
 ## Decision
 
-Four guards, each shown to the user as a reason instead of a number. The constants live in
+Four guards, each shown to the user as a reason instead of a number, and one rule (5) that
+keeps a stable pair from reading as a thin pool. The constants live in
 `packages/core/src/report-math.ts`, next to the other modelling constants.
 
 1. **Minimum pool reserve.** A pool may be a reference only when GeckoTerminal reports its
@@ -35,6 +36,18 @@ Four guards, each shown to the user as a reason instead of a number. The constan
 4. **Implausible gap.** When `|vsMarket|` is above `max(10 × band, 25%)` the transaction is not
    a plain swap at that price (arbitrage, a bundled transfer): `not_comparable` ("Not a plain
    swap"), never a cost or an improvement.
+5. **Flat window in a deep pool.** Decision 0003 needs 2 distinct prices for a band, but a
+   stable pair's candles are flat: one price. When the pool passed guard 1 and the candle
+   window, already widened once, still holds a single price (the reference close) over at least
+   `MIN_FLAT_POINTS` = **3** candles, the band is the method's floor (10 bps per candle leg),
+   not null; the row is priced by the usual rules. Fewer candles, a pool not known to be deep, or
+   a single price other than the close stay `thin_pool`. The prior-trade method keeps the
+   2-price rule: it serves pools too quiet for candles, where a flat run is not evidence of a
+   stable price. This rule acts where the band is computed (reference selection), not in the
+   row builder. Why: a keyless report on 2026-12-11 (wallet
+   `F1ZRd2UrzzNLuQYpCQFHg2aPFQUqJ9yXQznnHafEey7g`, ten USDC → FCNY swaps through Jupiter and
+   Titan) printed every row as `thin_pool`, band null, with vsMarket between −0.001% and
+   −0.041%: flat candles in a deep pool are evidence of a stable price, not of a thin pool.
 
 The guards run in that order on every row, in core's one row builder, so a receipt and its
 report row still agree. A thin reference (no band, design C3) cannot be volatile, but dust and

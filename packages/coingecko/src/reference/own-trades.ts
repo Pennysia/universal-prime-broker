@@ -48,12 +48,14 @@ function ownInWindow(
   return earliest;
 }
 
+/** `deepPool`: the series' pool passed the reserve guard (decision 0006); passed to every pick. */
 export function selectAvoidingOwnTrades(
   series: CandleSeries,
   fill: FillForStepBack,
   ownSwaps: readonly OwnSwap[],
+  deepPool = false,
 ): StepBack {
-  const first = selectReference(series, { blockTime: fill.blockTime });
+  const first = selectReference(series, { blockTime: fill.blockTime, deepPool });
   if (!first.ok) return { selection: first, steppedBackFrom: null, ownTradeInWindow: false };
 
   let selection: Selection = first;
@@ -67,13 +69,13 @@ export function selectAvoidingOwnTrades(
     earliestOwn = own;
     cutoff = own.blockTime;
     steppedBackFrom = own.signature;
-    selection = selectReference(series, { blockTime: fill.blockTime, cutoff });
+    selection = selectReference(series, { blockTime: fill.blockTime, cutoff, deepPool });
   }
 
   // Could not step back within the maximum age: keep the reference before the fill, flag the
   // row and widen the band window so it includes the own swap's move.
   const interval = INTERVAL_MS[series.query.timeframe];
   const windowFrom = unixMs(Math.max(0, (earliestOwn?.blockTime ?? fill.blockTime) - interval));
-  const widened = selectReference(series, { blockTime: fill.blockTime, windowFrom });
+  const widened = selectReference(series, { blockTime: fill.blockTime, windowFrom, deepPool });
   return { selection: widened, steppedBackFrom: null, ownTradeInWindow: true };
 }

@@ -48,10 +48,15 @@ export function legQuery(ctx: LegContext, leg: LegKey): CandleQuery {
   return fillQuery(leg, ctx.input.fill.blockTime, ctx.now);
 }
 
+/**
+ * `deepPool`: the pool passed the reserve guard (decision 0006), so a flat window may get the
+ * floor band. Default false (fail closed): only a band-bearing leg's caller sets it.
+ */
 export async function tryPool(
   ctx: LegContext,
   query: CandleQuery,
   expectQuote: Mint | "usd",
+  deepPool = false,
 ): Promise<Attempt> {
   const { fill, ownSwaps } = ctx.input;
   const loaded = await ctx.candles(query, ctx.priority);
@@ -72,6 +77,7 @@ export async function tryPool(
       mints: [fill.sell.mint, fill.buy.mint],
     },
     ownSwaps,
+    deepPool,
   );
   const selection = step.selection;
   if (!selection.ok) {

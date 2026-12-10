@@ -59,6 +59,12 @@ export const BAND_WINDOW_MS = { second: 10_000, minute: 180_000 } as const;
 export const BAND_WIDEN_FACTOR = 3;
 /** A band needs at least this many distinct prices in its window. */
 export const MIN_DISTINCT_PRICES = 2;
+/**
+ * Decision 0006, rule 5: a window with a single distinct price is a stable price, not a thin
+ * pool, when the pool passed the reserve guard and the window holds at least this many points.
+ * Its band is the method's floor.
+ */
+export const MIN_FLAT_POINTS = 3;
 
 /** A candle's range, or a trade (high = low = its price). Opens are never used (spike F4). */
 export interface BandPoint {
@@ -67,9 +73,20 @@ export interface BandPoint {
 }
 
 export interface Band {
-  /** Null when the window has fewer than MIN_DISTINCT_PRICES prices (thin_pool). Never 0. */
+  /**
+   * Null when the window has fewer than MIN_DISTINCT_PRICES prices (thin_pool), unless it is a
+   * deep pool's flat window (the floor). Never 0.
+   */
   bandCentiBps: CentiBps | null;
   distinctPrices: number;
+}
+
+export interface BandOptions {
+  /**
+   * The pool passed the reserve guard (decision 0006, guard 1), so a flat window of at least
+   * MIN_FLAT_POINTS points gets the floor band. Default false: a flat window stays thin.
+   */
+  deepPool?: boolean;
 }
 
 export function bandFloor(method: ReferenceMethod): CentiBps {
@@ -78,12 +95,15 @@ export function bandFloor(method: ReferenceMethod): CentiBps {
 
 /**
  * Half of (max high − min low) / close over the window's closed, final candles, in centi-bps,
- * rounded up and never below the method's floor. Null with fewer than 2 distinct prices.
+ * rounded up and never below the method's floor. Null with fewer than 2 distinct prices, except
+ * a deep pool's flat window (one price, the close, over at least MIN_FLAT_POINTS points), whose
+ * band is the floor: decision 0006, rule 5.
  */
 export function bandFromWindow(
   points: readonly BandPoint[],
   close: PriceE18,
   method: ReferenceMethod,
+  options: BandOptions = {},
 ): Band {
   if (close <= 0n) throw new RangeError("band: close must be > 0");
   const distinct = new Set<bigint>();
@@ -96,7 +116,13 @@ export function bandFromWindow(
     if (minLow === null || low < minLow) minLow = low;
   }
   if (distinct.size < MIN_DISTINCT_PRICES || minLow === null) {
-    return { bandCentiBps: null, distinctPrices: distinct.size };
+    // The one price must be the reference itself, or the window does not describe it.
+    const flat =
+      options.deepPool === true &&
+      distinct.size === 1 &&
+      distinct.has(close) &&
+      points.length >= MIN_FLAT_POINTS;
+    return { bandCentiBps: flat ? bandFloor(method) : null, distinctPrices: distinct.size };
   }
   const half = ceilDiv((maxHigh - minLow) * 1_000_000n, 2n * close);
   let band = bandFloor(method) as bigint;
