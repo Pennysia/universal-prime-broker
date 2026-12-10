@@ -1,6 +1,7 @@
 /**
  * The one ranking of offers. The column the user reads is the column we sort by: net when every
- * offer's fees could be priced, otherwise gross, and the book says which.
+ * offer's net is known (its fees priced and not above its gross), otherwise gross, and the book
+ * says which.
  */
 import { diffCentiBps } from "./bps";
 import type { CentiBps } from "./model/amount";

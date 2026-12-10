@@ -192,7 +192,9 @@ function feeInOutput(
  * The one netOut behind ranking, offer rows, "vs best", the receipt and the report: the gross
  * output minus every wallet-paid, non-recoverable fee, converted into the output mint with
  * prices no older than MAX_AGE_MS.feeConversion and rounded against the user. `fees` and `net`
- * are null when any counted fee cannot be converted; never a guess. A net below zero is 0.
+ * are null when any counted fee cannot be converted; never a guess. When the counted fees exceed
+ * the gross, `fees` is known but `net` is null: gross − fees is negative, which a Raw cannot
+ * hold, and 0 would hide what the user lost. So a non-null net is always gross − fees exactly.
  */
 export function netOut(
   out: TokenAmount,
@@ -210,8 +212,8 @@ export function netOut(
     total += inOut;
   }
   if (total > U64_MAX) return { gross: out.raw, fees: null, net: null, conversion: [] };
-  const net = total >= out.raw ? 0n : out.raw - total;
-  return { gross: out.raw, fees: total as Raw, net: net as Raw, conversion: [...new Set(used)] };
+  const net = total > out.raw ? null : ((out.raw - total) as Raw);
+  return { gross: out.raw, fees: total as Raw, net, conversion: [...new Set(used)] };
 }
 
 /**

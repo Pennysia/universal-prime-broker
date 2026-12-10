@@ -174,7 +174,7 @@ describe("buildFillRow", () => {
           tipFee(lamports(tip), "tip", "exact", "other"),
         ];
         const row = buildFillRow(swap(landed, fees), priced(), null);
-        expect(row.landedNet).toBe(fee >= landed ? 0n : landed - fee);
+        expect(row.landedNet).toBe(fee > landed ? null : landed - fee);
       }),
     );
   });

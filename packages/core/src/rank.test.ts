@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { mint, type Raw, type UnixMs } from "./model/amount";
+import { netOut, thirdPartyFee } from "./fees";
+import { mint, type Raw, raw, type UnixMs } from "./model/amount";
 import { type Offer, PROVIDER_ORDER, type ProviderId } from "./model/offer";
 import { compareOffers, rank, rankMetric, vsBestCentiBps } from "./rank";
 
@@ -54,6 +55,29 @@ describe("rank", () => {
     const result = rank([a, b]);
     expect(result.rankedBy).toBe("gross");
     expect(ids(result.offers)).toEqual(["b", "a"]);
+  });
+
+  it("ranks dust offers whose fees exceed the output by gross, not as a tie at 0", () => {
+    const fee = [thirdPartyFee({ mint: USDC, raw: raw(1_000n) }, "taker")];
+    const dust = (id: string, gross: bigint, floor: bigint): Offer => {
+      const o = offer({ id, gross, net: null, floor });
+      return {
+        ...o,
+        net: netOut(
+          o.out,
+          fee,
+          () => null,
+          0 as UnixMs,
+          () => 6,
+        ),
+      };
+    };
+    // the worse offer has the higher floor: a tie at net 0 would put it first
+    const worse = dust("worse", 400n, 390n);
+    const better = dust("better", 900n, 300n);
+    const result = rank([worse, better]);
+    expect(result.rankedBy).toBe("gross");
+    expect(ids(result.offers)).toEqual(["better", "worse"]);
   });
 
   it("breaks ties by floor, then provider order, then id", () => {

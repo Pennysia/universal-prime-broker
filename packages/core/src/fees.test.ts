@@ -212,10 +212,11 @@ describe("netOut", () => {
     });
   });
 
-  it("floors the net at zero when fees exceed the output", () => {
+  it("keeps the fees but leaves net null when they exceed the output, never 0", () => {
     const result = netOut(usdcOut(500n), [baseFee(1)], lookup(solUsdc), NOW, decimals);
-    expect(result.fees).toBe(750n);
-    expect(result.net).toBe(0n);
+    expect(result).toEqual({ gross: 500n, fees: 750n, net: null, conversion: [solUsdc] });
+    // fees exactly equal to the output leave a net of exactly 0
+    expect(netOut(usdcOut(750n), [baseFee(1)], lookup(solUsdc), NOW, decimals).net).toBe(0n);
   });
 
   it("binds the decimals into the model's four-argument NetOutFn", () => {
@@ -248,7 +249,7 @@ describe("netOut", () => {
           .reduce((sum, l) => sum + l.raw, 0n);
         const result = netOut(usdcOut(gross), fees, lookup(), NOW, decimals);
         expect(result.fees).toBe(counted);
-        expect(result.net).toBe(counted >= gross ? 0n : gross - counted);
+        expect(result.net).toBe(counted > gross ? null : gross - counted);
       }),
     );
   });
