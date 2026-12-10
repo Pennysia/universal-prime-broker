@@ -12,6 +12,7 @@ import type { Price } from "@upb/core/model/amount";
 import { type CentiBps, centiBps, type Mint, type UnixMs } from "@upb/core/model/amount";
 import type { Observed, SourceRef } from "@upb/core/model/observed";
 import type { FillReference, ReferenceMethod, UnpricedReason } from "@upb/core/model/report";
+import type { Clock } from "@upb/core/model/runtime";
 import { ratioE18 } from "../decimal";
 import type { PoolsLoader } from "../endpoints/pools";
 import { timeframeOf } from "../plan";
@@ -29,6 +30,8 @@ import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool
 
 export interface ReferenceDeps {
   profile: PlanProfile;
+  /** Picks each leg's query; the planner's estimate uses the same clock reading. */
+  clock: Clock;
   pools: PoolsLoader;
   candles: CandleLoader;
   priority?: CgPriority;
@@ -71,7 +74,7 @@ async function firstLeg(
   let thin: Ok | null = null;
   let reason: UnpricedReason | null = candidates.length === 0 ? "no_pool" : null;
   for (const candidate of candidates) {
-    const query = legQuery(candidate.address, timeframe, currency, token, ctx.input.fill.blockTime);
+    const query = legQuery(ctx, { pool: candidate.address, timeframe, currency, token });
     const attempt = await tryPool(ctx, query, quote);
     if (!attempt.ok) {
       if (attempt.fatal) {
@@ -133,7 +136,8 @@ export async function priceByMethod(
     if (leg === null) return { reason: found.reason ?? "no_pool" };
     const pool = leg.series.query.pool;
     // The buy token's USD candle from the same pool values the cost in dollars (best effort).
-    const usd = await tryPool(ctx, legQuery(pool, timeframe, "usd", buy, fill.blockTime), "usd");
+    const usdQuery = legQuery(ctx, { pool, timeframe, currency: "usd", token: buy });
+    const usd = await tryPool(ctx, usdQuery, "usd");
     if (!usd.ok && usd.fatal && usd.reason !== "pending") {
       return { done: { reference: null, unpricedReason: usd.reason, retryAt: usd.retryAt } };
     }
@@ -216,7 +220,7 @@ export async function resolveReference(
     }
   }
 
-  const ctx: LegContext = { input, candles: deps.candles, priority };
+  const ctx: LegContext = { input, candles: deps.candles, priority, now: deps.clock.now() };
   let thin: { reference: FillReference; own: boolean } | null = null;
   let reason: UnpricedReason | null = null;
   let secondBlocked = false;

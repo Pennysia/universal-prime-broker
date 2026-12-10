@@ -47,7 +47,12 @@ export async function repriceFromEvidence(
       evidence.tokenParam[1] === buy.mint;
   // Evidence that does not describe this fill (or a method we cannot refetch) is refused.
   if (!sound) return unpriced("bad_response");
-  const ctx: LegContext = { input, candles: deps.candles, priority: deps.priority ?? "report" };
+  const ctx: LegContext = {
+    input,
+    candles: deps.candles,
+    priority: deps.priority ?? "report",
+    now: deps.clock.now(),
+  };
   const outcome = await priceByMethod(ctx, evidence.method, {
     pair: pair ? only(evidence.pools[0]) : [],
     sell: usd ? only(evidence.pools[0]) : [],

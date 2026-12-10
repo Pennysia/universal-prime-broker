@@ -6,7 +6,7 @@ import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
 import { harness, routeOf } from "../harness.test";
 import type { FillToPrice, PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
-import { legQuery } from "./legs";
+import { fillQuery } from "./plan-windows";
 import { resolveReference } from "./resolve";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
@@ -46,9 +46,12 @@ const candles = (token: Mint, other: Mint, mid: number) => ({
   meta: { base: { address: token }, quote: { address: other } },
 });
 
-function routes(blockTime = FILL_AT) {
+function routes(now: number, blockTime = FILL_AT) {
   const ohlcv = (pool: string, currency: "usd" | "token", token: Mint) =>
-    routeOf("demo", ohlcvRequest(legQuery(pool, "minute", currency, token, blockTime)));
+    routeOf(
+      "demo",
+      ohlcvRequest(fillQuery({ pool, timeframe: "minute", currency, token }, blockTime, now)),
+    );
   const pools = (m: Mint) => routeOf("demo", poolsRequest(m));
   return {
     [pools(SOL)]: {
@@ -76,10 +79,11 @@ const fill = (sell: Mint, buy: Mint, keys: string[] = [], blockTime = FILL_AT): 
 });
 
 function setup(now = NOON + 60 * MIN, blockTime = FILL_AT) {
-  const h = harness("demo", routes(blockTime));
+  const h = harness("demo", routes(now, blockTime));
   h.clock.set(now);
   const deps = {
     profile: h.profile,
+    clock: h.clock,
     pools: createPoolsLoader(h.call, h.clock),
     candles: createCandleLoader(h.call, h.clock),
   };

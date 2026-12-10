@@ -115,7 +115,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko {
       const p = profile();
       // Report routes answer 503 until the plan resolves; this guards a race only.
       if (p === null) return { reference: null, unpricedReason: "plan_error", retryAt: null };
-      return priceFill(input, { profile: p, pools, candles });
+      return priceFill(input, { profile: p, clock, pools, candles });
     },
     attribution: (sources) => attributionFor(profile()?.id ?? "keyless", sources),
     counters,

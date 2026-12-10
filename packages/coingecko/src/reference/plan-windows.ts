@@ -1,12 +1,18 @@
 /**
- * The candle window planner (design 4.3): group fills by pool, timeframe, currency and token,
- * then cover each group with the fewest OHLCV calls (limit ≤ 1000). Pure. The call count is
- * the estimate a report returns before it starts.
+ * The candle window planner (design 4.3). One function, `fillQuery`, decides the OHLCV call a
+ * fill makes on a pool; the resolver fetches exactly that query and the planner counts it, so
+ * the estimate and the cache keys always match what a report really does. A query covers a
+ * fixed cell of time (12 h of minute candles, 15 min of second candles) once the whole cell is
+ * final, so every fill in a cell shares one cached call (C2: only final ranges are cached);
+ * while its cell is still filling, a fill uses a short bucket that becomes final soon.
+ * Pure: `now` is passed in.
  */
-import { type UnixMs, unixMs } from "@upb/core/model/amount";
+import { type Mint, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { MAX_AGE_MS } from "@upb/core/model/observed";
-import { INTERVAL_MS, MAX_CANDLES_PER_CALL } from "../endpoints/ohlcv";
-import type { CandleQuery, Timeframe } from "../types";
+import { INTERVAL_MS } from "../endpoints/ohlcv";
+import { timeframeOf } from "../plan";
+import type { CandleQuery, PlanProfile, Timeframe } from "../types";
+import { candleKey, rangeFinal } from "./finality";
 
 /** The band looks at closed candles this far before the fill (design 4.4 step 6). */
 export const BAND_WINDOW_MS: Readonly<Record<Timeframe, number>> = {
@@ -19,6 +25,16 @@ export const WIDEN_FACTOR = 3;
 export const MAX_REFERENCE_AGE_MS: Readonly<Record<Timeframe, number>> = {
   second: MAX_AGE_MS.report1s,
   minute: MAX_AGE_MS.report1m,
+};
+/** Fills in one final cell share one call (limit = cell + lookback + 1 ≤ 1000 candles). */
+export const CELL_MS: Readonly<Record<Timeframe, number>> = {
+  second: 900_000,
+  minute: 43_200_000,
+};
+/** While its cell is not final, a fill's call ends on this shorter bucket instead. */
+export const RECENT_BUCKET_MS: Readonly<Record<Timeframe, number>> = {
+  second: 60_000,
+  minute: 600_000,
 };
 
 /**
@@ -33,12 +49,31 @@ export function lookbackMs(timeframe: Timeframe): number {
   );
 }
 
-export interface WindowFill {
+/** What a call is about, without its time range. */
+export type LegKey = Pick<CandleQuery, "pool" | "timeframe" | "currency" | "token">;
+
+function alignedQuery(leg: LegKey, blockTime: number, bucket: number): CandleQuery {
+  const interval = INTERVAL_MS[leg.timeframe];
+  const end = Math.ceil(blockTime / bucket) * bucket;
+  return {
+    pool: leg.pool,
+    timeframe: leg.timeframe,
+    currency: leg.currency,
+    token: leg.token,
+    beforeMs: unixMs(end),
+    limit: (bucket + lookbackMs(leg.timeframe)) / interval + 1,
+  };
+}
+
+/** The one OHLCV query a fill at `blockTime` makes for `leg`, as of `now`. */
+export function fillQuery(leg: LegKey, blockTime: UnixMs, now: number): CandleQuery {
+  const cell = alignedQuery(leg, blockTime, CELL_MS[leg.timeframe]);
+  if (rangeFinal(cell, now)) return cell;
+  return alignedQuery(leg, blockTime, RECENT_BUCKET_MS[leg.timeframe]);
+}
+
+export interface WindowFill extends LegKey {
   id: string;
-  pool: string;
-  timeframe: Timeframe;
-  currency: CandleQuery["currency"];
-  token: CandleQuery["token"];
   blockTime: UnixMs;
 }
 
@@ -65,45 +100,70 @@ export function coveredRange(query: CandleQuery): { from: number; to: number } {
   return { from: to - (query.limit - 1) * interval, to };
 }
 
-const groupKey = (f: WindowFill) => [f.pool, f.timeframe, f.currency, f.token].join("|");
-
-export function planWindows(fills: readonly WindowFill[]): WindowPlan {
-  const groups = new Map<string, WindowFill[]>();
-  for (const fill of fills) {
-    const key = groupKey(fill);
-    groups.set(key, [...(groups.get(key) ?? []), fill]);
-  }
+/** The distinct calls a set of fill legs makes: the same queries, and cache keys, as pricing. */
+export function planWindows(fills: readonly WindowFill[], now: number): WindowPlan {
   const queries: CandleQuery[] = [];
   const assignment = new Map<string, number>();
-  for (const group of groups.values()) {
-    // Greedy from the newest fill: each call ends at the newest uncovered fill and reaches
-    // back as far as one call can. Every fill needs the same span, so this is minimal.
-    const byTime = [...group].sort((a, b) => b.blockTime - a.blockTime);
-    let i = 0;
-    while (i < byTime.length) {
-      const top = byTime[i] as WindowFill;
-      const interval = INTERVAL_MS[top.timeframe];
-      const end = neededRange(top).to;
-      const floorLimit = end - (MAX_CANDLES_PER_CALL - 1) * interval;
-      let lowest = neededRange(top).from;
-      const index = queries.length;
-      while (i < byTime.length) {
-        const fill = byTime[i] as WindowFill;
-        const need = neededRange(fill);
-        if (need.from < floorLimit) break;
-        lowest = Math.min(lowest, need.from);
-        assignment.set(fill.id, index);
-        i += 1;
-      }
-      queries.push({
-        pool: top.pool,
-        timeframe: top.timeframe,
-        currency: top.currency,
-        token: top.token,
-        beforeMs: unixMs(end),
-        limit: (end - lowest) / interval + 1,
-      });
+  const byKey = new Map<string, number>();
+  for (const fill of fills) {
+    const query = fillQuery(fill, fill.blockTime, now);
+    const key = candleKey(query);
+    let index = byKey.get(key);
+    if (index === undefined) {
+      index = queries.length;
+      byKey.set(key, index);
+      queries.push(query);
     }
+    assignment.set(fill.id, index);
   }
   return { queries, assignment };
+}
+
+export interface EstimateFill {
+  sell: Mint;
+  buy: Mint;
+  blockTime: UnixMs;
+}
+
+export interface CallEstimate {
+  /** One pools call per distinct mint (cached 1 h). */
+  pools: number;
+  /** OHLCV calls: the pair leg and the buy token's USD leg, per fill, deduplicated. */
+  candles: number;
+  total: number;
+}
+
+/**
+ * The calls a report will make before it starts (design 4.3, M15), assuming the first pool
+ * tried answers. Both candle methods make two OHLCV calls per fill (pair + buyUsd, or two USD
+ * legs), so the count does not depend on which one wins; extra pools tried only add calls.
+ */
+export function estimateReportCalls(
+  fills: readonly EstimateFill[],
+  profile: Pick<PlanProfile, "reportMethods">,
+  now: number,
+): CallEstimate {
+  let timeframe: Timeframe | null = null;
+  for (const method of profile.reportMethods) {
+    const tf = timeframeOf(method);
+    if (tf !== "trade") {
+      timeframe = tf;
+      break;
+    }
+  }
+  const mints = new Set<Mint>();
+  const legs: WindowFill[] = [];
+  for (const [i, fill] of fills.entries()) {
+    if (fill.sell === fill.buy) continue;
+    mints.add(fill.sell);
+    mints.add(fill.buy);
+    if (timeframe === null) continue;
+    // The pool is not known before the pools call; the pair stands in for it.
+    const pool = [fill.sell, fill.buy].sort().join("/");
+    const at = { pool, timeframe, blockTime: fill.blockTime };
+    legs.push({ ...at, id: `${i}:pair`, currency: "token", token: fill.sell });
+    legs.push({ ...at, id: `${i}:usd`, currency: "usd", token: fill.buy });
+  }
+  const candles = planWindows(legs, now).queries.length;
+  return { pools: mints.size, candles, total: mints.size + candles };
 }

@@ -8,24 +8,11 @@ import { type Mint, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import type { UnpricedReason } from "@upb/core/model/report";
 import { INTERVAL_MS } from "../endpoints/ohlcv";
-import type {
-  CandleQuery,
-  CandleSeries,
-  CgFailure,
-  CgPriority,
-  PriceFillInput,
-  Timeframe,
-} from "../types";
+import type { CandleQuery, CandleSeries, CgFailure, CgPriority, PriceFillInput } from "../types";
 import type { CandleLoader } from "./finality";
 import { type StepBack, selectAvoidingOwnTrades } from "./own-trades";
-import { lookbackMs } from "./plan-windows";
+import { fillQuery, type LegKey } from "./plan-windows";
 import type { Selection } from "./select";
-
-/** Per-fill queries end on a bucket boundary, so fills close in time share one cached call. */
-export const QUERY_BUCKET_MS: Readonly<Record<Timeframe, number>> = {
-  second: 60_000,
-  minute: 600_000,
-};
 
 export type Picked = Extract<Selection, { ok: true }>;
 
@@ -48,31 +35,17 @@ export function reasonOf(failure: CgFailure): UnpricedReason {
   }
 }
 
-/** The candle query for one fill on one pool: bucket-aligned, covering the lookback. */
-export function legQuery(
-  pool: string,
-  timeframe: Timeframe,
-  currency: CandleQuery["currency"],
-  token: Mint,
-  blockTime: UnixMs,
-): CandleQuery {
-  const interval = INTERVAL_MS[timeframe];
-  const bucket = QUERY_BUCKET_MS[timeframe];
-  const end = Math.ceil(blockTime / bucket) * bucket;
-  return {
-    pool,
-    timeframe,
-    currency,
-    token,
-    beforeMs: unixMs(end),
-    limit: (bucket + lookbackMs(timeframe)) / interval + 1,
-  };
-}
-
 export interface LegContext {
   input: PriceFillInput;
   candles: CandleLoader;
   priority: CgPriority;
+  /** When pricing started: picks each leg's query (`fillQuery`), the same as the planner. */
+  now: number;
+}
+
+/** The query this fill makes on one pool (the planner's `fillQuery`). */
+export function legQuery(ctx: LegContext, leg: LegKey): CandleQuery {
+  return fillQuery(leg, ctx.input.fill.blockTime, ctx.now);
 }
 
 export async function tryPool(

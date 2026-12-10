@@ -5,7 +5,7 @@ import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
 import { harness, routeOf } from "../harness.test";
 import type { FillToPrice, PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
-import { legQuery } from "./legs";
+import { fillQuery } from "./plan-windows";
 import { priceFill, repriceFromEvidence } from "./price-fill";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
@@ -15,6 +15,7 @@ const POOL_B = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
 const NOON = 1_796_904_000_000;
 const MIN = 60_000;
 const FILL_AT = unixMs(NOON + 20_000);
+const NOW = NOON + 60 * MIN;
 
 const entry = (address: string) => ({
   attributes: { address },
@@ -36,7 +37,10 @@ const body = (token: Mint, other: Mint, mid: number) => ({
   meta: { base: { address: token }, quote: { address: other } },
 });
 const ohlcv = (pool: string, currency: "usd" | "token", token: Mint) =>
-  routeOf("demo", ohlcvRequest(legQuery(pool, "minute", currency, token, FILL_AT)));
+  routeOf(
+    "demo",
+    ohlcvRequest(fillQuery({ pool, timeframe: "minute", currency, token }, FILL_AT, NOW)),
+  );
 
 const fill: FillToPrice = {
   signature: "sig",
@@ -60,6 +64,7 @@ function setup(poolBDown = false) {
   h.clock.set(NOON + 60 * MIN);
   const deps = {
     profile: h.profile,
+    clock: h.clock,
     pools: createPoolsLoader(h.call, h.clock),
     candles: createCandleLoader(h.call, h.clock),
   };
