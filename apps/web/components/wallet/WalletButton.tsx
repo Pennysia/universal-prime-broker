@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { usePopover } from "../../lib/trade/use-popover";
 import { shortAddress } from "../../lib/ui/links";
 import { walletErrorLine } from "../../lib/wallet/copy";
 import type { WalletState } from "../../lib/wallet/store";
@@ -77,43 +77,27 @@ export function WalletButton() {
   const store = useWalletStore();
   const state = useWallet();
   const wallets = useWallets();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event instanceof MouseEvent && ref.current?.contains(event.target as Node)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
+  const popover = usePopover();
 
   const onPick = (name: string) => {
     const target = wallets.find((wallet) => wallet.name === name);
     if (target === undefined) return;
     void store.connect(target).then(() => {
-      if (store.get().status === "connected") setOpen(false);
+      if (store.get().status === "connected") popover.setOpen(false);
     });
   };
 
   return (
-    <div ref={ref}>
+    <div ref={popover.ref}>
       <WalletButtonView
         state={state}
         wallets={wallets}
-        open={open}
-        onToggle={() => setOpen((value) => !value)}
+        open={popover.open}
+        onToggle={popover.toggle}
         onPick={onPick}
         onDisconnect={() => {
           store.disconnect();
-          setOpen(false);
+          popover.setOpen(false);
         }}
       />
     </div>
