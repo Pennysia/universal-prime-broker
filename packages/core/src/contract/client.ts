@@ -1,0 +1,126 @@
+/**
+ * The typed API client the web uses (and tests use against the server). Every response is
+ * parsed by its schema into model types; an error envelope becomes an ApiError, a response
+ * that does not parse becomes ClientError("invalid_response"), and a request that never got
+ * an answer becomes ClientError("unreachable"). An abort by the caller is rethrown as is.
+ */
+
+import { ApiError } from "../model/errors";
+import type { QuoteBook, QuoteRequest } from "../model/offer";
+import type { BuildTicket, OrderView } from "../model/order";
+import type { ReportView } from "../model/report";
+import type { FetchFn } from "../model/runtime";
+import { decode, encode } from "./codec";
+import { ClientError, ErrorBodySchema, publicMessage } from "./errors";
+import { type MetaView, MetaViewSchema } from "./meta";
+import {
+  type BuildRequest,
+  BuildRequestSchema,
+  BuildTicketSchema,
+  OrderViewSchema,
+  type SubmitRequest,
+  SubmitRequestSchema,
+} from "./order";
+import type { WireSchema } from "./primitives";
+import { QuoteBookSchema, quoteQuery } from "./quote";
+import {
+  type CreateReportRequest,
+  CreateReportRequestSchema,
+  type CreateReportResponse,
+  CreateReportResponseSchema,
+  ReportViewSchema,
+} from "./report";
+import { type TokenList, TokenListSchema } from "./tokens";
+
+export interface CallOptions {
+  signal?: AbortSignal;
+}
+
+export interface ApiClient {
+  meta(options?: CallOptions): Promise<MetaView>;
+  tokens(options?: CallOptions): Promise<TokenList>;
+  quote(request: QuoteRequest, options?: CallOptions): Promise<QuoteBook>;
+  build(request: BuildRequest, options?: CallOptions): Promise<BuildTicket>;
+  submit(orderId: string, request: SubmitRequest, options?: CallOptions): Promise<OrderView>;
+  order(orderId: string, options?: CallOptions): Promise<OrderView>;
+  createReport(request: CreateReportRequest, options?: CallOptions): Promise<CreateReportResponse>;
+  report(reportId: string, options?: CallOptions): Promise<ReportView>;
+}
+
+const PREFIX = "/api/v1";
+
+function aborted(error: unknown, signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
+}
+
+/**
+ * `base` is the API origin ("" in the browser, where /api/* is same-origin; an absolute
+ * origin on the server and in tests).
+ */
+export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
+  const origin = base.replace(/\/+$/, "");
+
+  async function call<T>(
+    schema: WireSchema<T>,
+    path: string,
+    options: CallOptions | undefined,
+    body?: string,
+  ): Promise<T> {
+    const init: RequestInit = {
+      method: body === undefined ? "GET" : "POST",
+      headers:
+        body === undefined
+          ? { accept: "application/json" }
+          : { accept: "application/json", "content-type": "application/json" },
+    };
+    if (body !== undefined) init.body = body;
+    if (options?.signal !== undefined) init.signal = options.signal;
+
+    let response: Response;
+    let text: string;
+    try {
+      response = await fetchFn(`${origin}${PREFIX}${path}`, init);
+      text = await response.text();
+    } catch (error) {
+      if (aborted(error, options?.signal)) throw error;
+      throw new ClientError("unreachable", null);
+    }
+
+    if (!response.ok) {
+      const envelope = decode(ErrorBodySchema, text);
+      if (!envelope.ok) throw new ClientError("invalid_response", response.status);
+      const { code, detail } = envelope.value.error;
+      throw new ApiError(code, publicMessage(code), detail);
+    }
+    const decoded = decode(schema, text);
+    if (!decoded.ok) throw new ClientError("invalid_response", response.status);
+    return decoded.value;
+  }
+
+  const id = (value: string) => encodeURIComponent(value);
+
+  return {
+    meta: (options) => call(MetaViewSchema, "/meta", options),
+    tokens: (options) => call(TokenListSchema, "/tokens", options),
+    quote: (request, options) =>
+      call(QuoteBookSchema, `/quote?${quoteQuery(request).toString()}`, options),
+    build: (request, options) =>
+      call(BuildTicketSchema, "/orders", options, encode(BuildRequestSchema, request)),
+    submit: (orderId, request, options) =>
+      call(
+        OrderViewSchema,
+        `/orders/${id(orderId)}/submit`,
+        options,
+        encode(SubmitRequestSchema, request),
+      ),
+    order: (orderId, options) => call(OrderViewSchema, `/orders/${id(orderId)}`, options),
+    createReport: (request, options) =>
+      call(
+        CreateReportResponseSchema,
+        "/reports",
+        options,
+        encode(CreateReportRequestSchema, request),
+      ),
+    report: (reportId, options) => call(ReportViewSchema, `/reports/${id(reportId)}`, options),
+  };
+}
