@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { ceilDiv, divide, floorDiv, mulDiv } from "./bps";
+import { ceilDiv, diffCentiBps, divide, floorAfterSlippage, floorDiv, mulDiv } from "./bps";
+import { MAX_SLIPPAGE_BPS, type Raw, raw, U64_MAX } from "./model/amount";
 
 const big = fc.bigInt({ min: -(10n ** 40n), max: 10n ** 40n });
 const nonZero = big.filter((d) => d !== 0n);
@@ -64,6 +65,74 @@ describe("mulDiv", () => {
         const [num, den] = c < 0n ? [-(a * b), -c] : [a * b, c];
         expect(floor * den <= num && num < (floor + 1n) * den).toBe(true);
         expect(ceil * den >= num && num > (ceil - 1n) * den).toBe(true);
+      }),
+    );
+  });
+});
+
+const rawAmount = fc.bigInt({ min: 0n, max: U64_MAX }).map((n) => n as Raw);
+
+describe("floorAfterSlippage", () => {
+  it("rounds the floor down", () => {
+    expect(floorAfterSlippage(raw("1000000"), 50)).toBe(995_000n);
+    expect(floorAfterSlippage(raw("999"), 1)).toBe(998n);
+    expect(floorAfterSlippage(raw("1"), 1)).toBe(0n);
+    expect(floorAfterSlippage(raw("12345"), 0)).toBe(12_345n);
+    expect(floorAfterSlippage(raw(U64_MAX), 1000)).toBe((U64_MAX * 9n) / 10n);
+  });
+
+  it("refuses slippage outside 0..MAX_SLIPPAGE_BPS or not whole", () => {
+    for (const bps of [-1, MAX_SLIPPAGE_BPS + 1, 0.5, Number.NaN]) {
+      expect(() => floorAfterSlippage(raw("100"), bps)).toThrow(RangeError);
+    }
+  });
+
+  it("never exceeds out and never undercuts the slippage", () => {
+    const bps = fc.integer({ min: 0, max: MAX_SLIPPAGE_BPS });
+    fc.assert(
+      fc.property(rawAmount, bps, (out, b) => {
+        const floor = floorAfterSlippage(out, b);
+        expect(floor <= out).toBe(true);
+        expect(floor >= 0n).toBe(true);
+        // floor is the largest integer with floor × 10,000 ≤ out × (10,000 − bps)
+        const allowed = out * (10_000n - BigInt(b));
+        expect(floor * 10_000n <= allowed && (floor + 1n) * 10_000n > allowed).toBe(true);
+      }),
+    );
+  });
+});
+
+describe("diffCentiBps", () => {
+  it.each([
+    // [actual, reference, centi-bps]: positive = worse for the user
+    [990n, 1000n, 10_000n],
+    [1010n, 1000n, -10_000n],
+    [1000n, 1000n, 0n],
+    [0n, 1000n, 1_000_000n],
+    [2000n, 1000n, -1_000_000n],
+    // a loss of a third of a centi-bp rounds up to a whole one
+    [2_999_999n, 3_000_000n, 1n],
+    // a gain of a third of a centi-bp rounds toward zero: never overstated
+    [3_000_001n, 3_000_000n, 0n],
+    [3_000_004n, 3_000_000n, -1n],
+  ])("actual %s vs reference %s → %s", (actual, reference, expected) => {
+    expect(diffCentiBps(actual, reference)).toBe(expected);
+  });
+
+  it("is null without a positive reference", () => {
+    expect(diffCentiBps(5n, 0n)).toBeNull();
+    expect(diffCentiBps(5n, -1n)).toBeNull();
+  });
+
+  it("rounds toward worse: never below the exact difference, within one centi-bp", () => {
+    const positive = fc.bigInt({ min: 1n, max: U64_MAX });
+    fc.assert(
+      fc.property(rawAmount, positive, (actual, reference) => {
+        const d = diffCentiBps(actual, reference) ?? 0n;
+        const exact = (reference - actual) * 1_000_000n; // = d_exact × reference
+        expect(d * reference >= exact).toBe(true);
+        expect((d - 1n) * reference < exact).toBe(true);
+        expect(d > 0n).toBe(actual < reference);
       }),
     );
   });
