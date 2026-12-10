@@ -4,7 +4,16 @@ import { ApiError } from "../model/errors";
 import type { FetchFn } from "../model/runtime";
 import { type ApiClient, createApiClient } from "./client";
 import { ClientError } from "./errors";
-import { encodeBase64 } from "./transaction";
+import { META_EXAMPLE } from "./examples/meta";
+import {
+  BUILD_REQUEST_EXAMPLE,
+  BUILD_TICKET_EXAMPLE,
+  ORDER_VIEW_EXAMPLE,
+  SUBMIT_REQUEST_EXAMPLE,
+} from "./examples/order";
+import { QUOTE_BOOK_EXAMPLE, QUOTE_REQUEST_EXAMPLE } from "./examples/quote";
+import { CREATE_REPORT_RESPONSE_EXAMPLE, REPORT_VIEW_EXAMPLE } from "./examples/report";
+import { TOKENS_EXAMPLE } from "./examples/tokens";
 
 // Core may not import @upb/testkit (it depends on core), so this is a minimal fixtureFetch:
 // it answers only the exact "METHOD url" keys it was given and records each request.
@@ -22,115 +31,43 @@ function fixtureFetch(routes: Record<string, Answer>) {
   return { fetch, calls };
 }
 
-// Constructed payloads (hand-made, not captured).
 const BASE = "http://api.test";
-const SOL = "So11111111111111111111111111111111111111112";
-const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const TAKER = "11111111111111111111111111111111";
-const ORDER = "o_CONSTRUCTED_0000001";
-const REPORT = "r_CONSTRUCTED_0000001";
-const T = 1_765_400_000_000;
-
-function tx(slot: number): string {
-  const bytes = new Uint8Array(200).fill(5);
-  bytes[0] = 1;
-  bytes.fill(slot, 1, 65);
-  bytes[65] = 0x80;
-  bytes[66] = 1;
-  return encodeBase64(bytes);
-}
-
-const terms = {
-  sell: { mint: SOL, raw: "1000" },
-  minOut: { mint: USDC, raw: "90" },
-  expectedOut: { mint: USDC, raw: "100" },
-  fees: [],
-};
-const orderView = {
-  orderId: ORDER,
-  state: "submitted",
-  taker: TAKER,
-  provider: "jupiter",
-  offerId: "jupiter:r1",
-  terms,
-  checks: [],
-  signature: null,
-  failure: null,
-  createdAt: T,
-  submittedAt: T,
-  settledAt: null,
-  expiresAt: T + 45_000,
-  receipt: null,
-};
+const ORDER = ORDER_VIEW_EXAMPLE.orderId;
+const REPORT = REPORT_VIEW_EXAMPLE.reportId;
 const PAYLOADS = {
-  meta: {
-    plan: { plan: null, state: "unresolved", precision: null, label: null, resolvedAt: null },
-    capabilities: { sender: false, secondCandles: false },
-    providers: [],
-    attribution: [],
-    rent: { "spl-token": null, "token-2022": null },
-  },
-  tokens: { tokens: [] },
-  book: {
-    quoteId: "q_CONSTRUCTED_000001",
-    request: { sell: SOL, buy: USDC, amount: "1000", slippageBps: 50, taker: null },
-    createdAt: T,
-    expiresAt: T + 10_000,
-    rankedBy: "net",
-    offers: [],
-    outcomes: [{ provider: "jupiter", status: "no_route", ms: 120 }],
-    reference: { sell: null, buy: null, marketOut: null },
-  },
-  ticket: {
-    orderId: ORDER,
-    transaction: tx(0),
-    offerId: "jupiter:r1",
-    provider: "jupiter",
-    terms,
-    checks: [],
-    expiresAt: T + 45_000,
-    lastValidBlockHeight: "360000150",
-  },
-  created: { reportId: REPORT, estimate: { calls: 4 } },
-  report: {
-    reportId: REPORT,
-    wallet: TAKER,
-    plan: "keyless",
-    state: "queued",
-    progress: { done: 0, total: null, estimateCalls: 4, nextPriceAt: null },
-    rows: [],
-    summary: null,
-    error: null,
-    createdAt: T,
-  },
+  meta: META_EXAMPLE,
+  tokens: TOKENS_EXAMPLE,
+  book: QUOTE_BOOK_EXAMPLE,
+  ticket: BUILD_TICKET_EXAMPLE,
+  created: CREATE_REPORT_RESPONSE_EXAMPLE,
+  report: REPORT_VIEW_EXAMPLE,
 };
+const orderView = ORDER_VIEW_EXAMPLE;
+const TAKER = BUILD_REQUEST_EXAMPLE.taker;
+const SOL = QUOTE_REQUEST_EXAMPLE.sell;
+const USDC = QUOTE_REQUEST_EXAMPLE.buy;
+const build = () => ({ ...BUILD_REQUEST_EXAMPLE, taker: wallet(TAKER) });
 
 const json = (value: unknown) => ({ body: JSON.stringify(value) });
 const request = {
   sell: mint(SOL),
   buy: mint(USDC),
-  amount: raw(1000n),
+  amount: raw(QUOTE_REQUEST_EXAMPLE.amount),
   slippageBps: 50,
   taker: null,
 };
-const QUOTE_URL = `${BASE}/api/v1/quote?sell=${SOL}&buy=${USDC}&amount=1000&slippageBps=50`;
+const QUOTE_URL = `${BASE}/api/v1/quote?sell=${SOL}&buy=${USDC}&amount=${QUOTE_REQUEST_EXAMPLE.amount}&slippageBps=50`;
 
 type Call = [string, string, (api: ApiClient) => Promise<unknown>, unknown];
 const CALLS: Call[] = [
   ["meta", `GET ${BASE}/api/v1/meta`, (api) => api.meta(), PAYLOADS.meta],
   ["tokens", `GET ${BASE}/api/v1/tokens`, (api) => api.tokens(), PAYLOADS.tokens],
   ["quote", `GET ${QUOTE_URL}`, (api) => api.quote(request), PAYLOADS.book],
-  [
-    "build",
-    `POST ${BASE}/api/v1/orders`,
-    (api) =>
-      api.build({ quoteId: "q_CONSTRUCTED_000001", offerId: "jupiter:r1", taker: wallet(TAKER) }),
-    PAYLOADS.ticket,
-  ],
+  ["build", `POST ${BASE}/api/v1/orders`, (api) => api.build(build()), PAYLOADS.ticket],
   [
     "submit",
     `POST ${BASE}/api/v1/orders/${ORDER}/submit`,
-    (api) => api.submit(ORDER, { signedTransaction: tx(9) }),
+    (api) => api.submit(ORDER, SUBMIT_REQUEST_EXAMPLE),
     orderView,
   ],
   ["order", `GET ${BASE}/api/v1/orders/${ORDER}`, (api) => api.order(ORDER), orderView],
@@ -176,13 +113,9 @@ describe("createApiClient", () => {
   it("parses amounts into bigints", async () => {
     const fake = fixtureFetch({ [`POST ${BASE}/api/v1/orders`]: json(PAYLOADS.ticket) });
     const api = createApiClient(fake.fetch, BASE);
-    const ticket = await api.build({
-      quoteId: "q_CONSTRUCTED_000001",
-      offerId: "jupiter:r1",
-      taker: wallet(TAKER),
-    });
+    const ticket = await api.build(build());
     expect(ticket.lastValidBlockHeight).toBe(360_000_150n);
-    expect(ticket.terms.minOut.raw).toBe(90n);
+    expect(ticket.terms.minOut.raw).toBe(149_130_600n);
   });
 
   it("turns an error envelope into ApiError with the public line", async () => {
