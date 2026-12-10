@@ -29,6 +29,21 @@ export const MAX_BAND_CENTI_BPS = 100_000n as CentiBps;
  * arbitrage scrap, a test swap) is not scored: `dust`.
  */
 export const DUST_USD = (1n * USD) as UsdE18;
+/**
+ * Decision 0006, guard 4: a gap to the market beyond max(10 × band, 25%) is not a plain swap at
+ * that price (arbitrage, a bundled transfer): `not_comparable`, never a cost or improvement.
+ */
+export const IMPLAUSIBLE_BAND_FACTOR = 10n;
+export const IMPLAUSIBLE_FLOOR_CENTI_BPS = 250_000n as CentiBps;
+
+/** The largest |vsMarket| a plain swap may show against a reference with this band. */
+export function plausibleLimit(band: CentiBps): CentiBps {
+  // Bigint: Math.max does not apply.
+  let limit: bigint = IMPLAUSIBLE_FLOOR_CENTI_BPS;
+  const scaled = band * IMPLAUSIBLE_BAND_FACTOR;
+  if (scaled > limit) limit = scaled;
+  return limit as CentiBps;
+}
 
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
@@ -180,8 +195,9 @@ export function sellUsdAtReference(
 
 /**
  * The first guard of decision 0006 a priced fill fails, or null, in order: volatile (band over
- * the cap), dust (sell side under DUST_USD; needs a USD price). Only a reference with a band
- * is judged: a null band is already `thin_pool`.
+ * the cap), dust (sell side under DUST_USD; needs a USD price), not_comparable (|vsMarket|
+ * beyond plausibleLimit). Only a reference with a band is judged: a null band is already
+ * `thin_pool`.
  */
 export function guardReason(
   reference: Pick<FillReference, "bandCentiBps" | "buyUsd"> | null,
@@ -193,6 +209,8 @@ export function guardReason(
   if (band > MAX_BAND_CENTI_BPS) return "volatile";
   const sellUsd = sellUsdAtReference(reference, cost, buy);
   if (sellUsd !== null && sellUsd < DUST_USD) return "dust";
+  const vs = cost.vsMarketCentiBps;
+  if (vs !== null && (vs < 0n ? -vs : vs) > plausibleLimit(band)) return "not_comparable";
   return null;
 }
 

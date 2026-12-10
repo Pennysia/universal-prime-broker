@@ -238,6 +238,20 @@ describe("buildFillRow", () => {
     expect(small.cost.class).toBe("noise");
   });
 
+  it("never shows an implausible gap as a cost or improvement", () => {
+    // 1 SOL at 150 USDC: 437.99 USDC landed is −192% at a 0.1% band.
+    const arb = buildFillRow(swap(438_000_000n), priced(1_000n), null);
+    expect(arb.unpricedReason).toBe("not_comparable");
+    expect(arb.cost.vsMarketCentiBps).toBeNull();
+    expect(arb.cost.costUsd).toBeNull();
+    expect(arb.cost.class).toBeNull();
+    // −3% at a 3.1% band is a plain fill: priced (noise).
+    const plain = buildFillRow(swap(154_500_000n), priced(31_000n), null);
+    expect(plain.unpricedReason).toBeNull();
+    expect(plain.cost.vsMarketCentiBps).toBe(-30_000n);
+    expect(plain.cost.class).toBe("noise");
+  });
+
   it("passes an unpriced reason through with no cost", () => {
     const row = buildFillRow(
       swap(148_500_000n),

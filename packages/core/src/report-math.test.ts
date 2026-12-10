@@ -23,6 +23,7 @@ import {
   fillCost,
   guardReason,
   MAX_BAND_CENTI_BPS,
+  plausibleLimit,
 } from "./report-math";
 
 const E18 = 10n ** 18n;
@@ -271,5 +272,19 @@ describe("guardReason (decision 0006)", () => {
     expect(guardReason(ref, out(1_000_000n), BUY)).toBeNull(); // $1.00
     expect(guardReason({ ...ref, buyUsd: null }, out(1n), BUY)).toBeNull();
     expect(guardReason(ref, cost, BUY)).toBeNull();
+  });
+
+  it("is not_comparable beyond max(10 × band, 25%), in either direction", () => {
+    expect(plausibleLimit(centi(1_000n))).toBe(250_000n); // 0.1% band: 25%
+    expect(plausibleLimit(centi(31_000n))).toBe(310_000n); // 3.1% band: 31%
+    const ref = (band: bigint) => ({ bandCentiBps: centi(band), buyUsd: null });
+    const vs = (n: bigint) => ({ ...cost, vsMarketCentiBps: centi(n) });
+    expect(guardReason(ref(1_000n), vs(-1_920_000n), BUY)).toBe("not_comparable"); // −192%
+    expect(guardReason(ref(1_000n), vs(250_000n), BUY)).toBeNull(); // exactly 25%
+    expect(guardReason(ref(1_000n), vs(250_001n), BUY)).toBe("not_comparable");
+    expect(guardReason(ref(31_000n), vs(-30_000n), BUY)).toBeNull(); // −3% at 3.1%
+    expect(guardReason(ref(31_000n), vs(-310_001n), BUY)).toBe("not_comparable");
+    // The band cap comes first: a 15% band is volatile whatever the gap.
+    expect(guardReason(ref(150_000n), vs(-1_920_000n), BUY)).toBe("volatile");
   });
 });
