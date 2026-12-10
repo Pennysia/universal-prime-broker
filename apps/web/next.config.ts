@@ -1,4 +1,12 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
+
+// The repository's one .env (the README's "cp .env.example .env") also serves the web app. It is
+// loaded here rather than with node --env-file-if-exists, which Next copies into its workers'
+// NODE_OPTIONS, where Node refuses it.
+const rootEnv = resolve(process.cwd(), "../../.env");
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 // The one environment read in the web app (design 2.3): where /api/* goes. Empty = default.
 const DEFAULT_API_ORIGIN = "http://127.0.0.1:4020";
