@@ -236,3 +236,62 @@ fill look worse than it provably is.
 - Fees are what the transaction shows; route and LP fees inside the swap are part of
   execution cost, because the chain does not separate them.
 - No figure is a forecast: the report describes swaps that already landed.
+
+## Security model
+
+There is no external audit, so the rules are enforced by code and tests
+(`scripts/check-rules.test.ts`, the attack tests in `packages/solana/src/tx/attacks.test.ts`):
+
+- **Non-custodial.** The server never holds a key or user funds. Wallets sign; the server
+  sends only the bytes it built and checked.
+- **Exact bytes.** A signed transaction is accepted only as one signature over the exact
+  message the server stored; one changed byte, a second signature or trailing bytes is refused.
+- **Instruction grammar, not just a program allowlist.** One swap instruction from an
+  allowlisted program and discriminator, bracketed by two Lighthouse guards, checked by one
+  simulation.
+- **No token approvals, ever.** A transaction that adds a delegate, raises a delegated amount,
+  changes an owner or sets a close authority to anyone but the wallet is refused.
+- **Never synthesize.** A failing provider or price source is an error result; missing is
+  `null` with a reason, never 0. Example payloads live only in tests, and the smoke test checks
+  that none reaches the production build.
+- **No secrets in git.** Every variable is in `.env.example` with an empty value; `.env` is
+  ignored; CI scans every commit with gitleaks. The API holds every key; the web holds none.
+- **Strict CSP.** Every page gets a fresh nonce; scripts are nonce-only
+  (`'nonce-…' 'strict-dynamic'`), with no `'unsafe-inline'` and, in production, no exception at
+  all (`apps/web/lib/csp.ts`, [decision 0002](docs/decisions/0002-dev-csp-exceptions.md) for
+  development). No inline styles.
+- **Fail closed.** Internal routes need a bearer token (SHA-256, timing-safe compare) and answer
+  503 when none is configured; a bad config value stops the start; cross-site requests are
+  refused; every `/api` route has a rate limit, and every route a deadline.
+- **Pinned supply chain.** Exact dependency versions, a committed lockfile, CI actions pinned by
+  commit SHA.
+
+## Architecture
+
+Two processes, one repository: the API (`apps/server`, `@upb/server`) holds every key and
+talks to Solana, the quote providers and CoinGecko; the web (`apps/web`, Next.js) holds no
+secrets and reaches the API through same-origin `/api/*`. Details, layering rules and the
+request, order and report paths: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+  W[Wallet<br/>Wallet Standard] -- signs only --> B[Browser]
+  B -- "/api/*" --> N[Next.js web<br/>nonce CSP, no secrets]
+  N -- rewrite --> A[API server<br/>router, rate limits]
+  A --> Q[Quote providers<br/>Jupiter, Raptor, Raydium]
+  A --> C[CoinGecko API<br/>and GeckoTerminal]
+  A --> T[Transaction checks<br/>grammar, guards, simulation]
+  T --> R[Solana RPC]
+  A --> S[Helius Sender<br/>and RPC]
+  A --> R
+```
+
+| Package | Role |
+|---|---|
+| `packages/core` | Pure model, exact bigint math, formatting, the wire contract |
+| `packages/config` | Environment → one frozen, typed config (the only reader of `process.env`) |
+| `packages/coingecko` | Plan, budgets, endpoints, fill references, attribution |
+| `packages/solana` | RPC, reading swaps, composing and checking transactions, sending |
+| `packages/sources` | One folder per quote provider, plus the registry |
+| `packages/server` | Router, infrastructure, and the meta, quote, orders and report services |
+| `apps/server`, `apps/web` | The API process and the Next.js front end |
