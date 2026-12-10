@@ -3,7 +3,7 @@ import { loadFixture } from "@upb/testkit/fixtures";
 import { describe, expect, it } from "vitest";
 import { createTtlCache, singleFlight } from "../cache";
 import { harness, routeOf } from "../harness.test";
-import { createPoolsLoader, POOLS_TTL_MS, parsePools, poolsRequest } from "./pools";
+import { createPoolsLoader, POOLS_TTL_MS, parsePools, poolReserveUsd, poolsRequest } from "./pools";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -31,6 +31,37 @@ describe("parsePools", () => {
         reserveUsd: null,
       },
     ]);
+  });
+
+  it("keeps the reserve exactly, and null (never 0) when absent or malformed", () => {
+    const POOL = "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2";
+    const body = (reserve: unknown) => ({
+      data: [
+        {
+          attributes: {
+            address: POOL,
+            ...(reserve === undefined ? {} : { reserve_in_usd: reserve }),
+          },
+          relationships: {
+            base_token: { data: { id: `solana_${SOL}` } },
+            quote_token: { data: { id: `solana_${USDC}` } },
+            dex: { data: { id: "raydium" } },
+          },
+        },
+      ],
+    });
+    const reserveOf = (reserve: unknown) => parsePools(body(reserve))?.[0]?.reserveUsd;
+    expect(reserveOf("81.2345")).toBe("81.2345");
+    expect(reserveOf("10000.000")).toBe("10000");
+    expect(reserveOf("0")).toBe("0");
+    // 42 digits after the point: kept to 18, never rounded up.
+    expect(reserveOf("0.123456789012345678999999999999999999999999")).toBe("0.123456789012345678");
+    for (const bad of [undefined, null, "", "abc", "-5", "1e6", "1,000", " 81", 81.5, {}]) {
+      expect(reserveOf(bad)).toBeNull();
+    }
+    expect(poolReserveUsd({ reserveUsd: "81.2345" })).toBe(81_234_500_000_000_000_000n);
+    expect(poolReserveUsd({ reserveUsd: null })).toBeNull();
+    expect(poolReserveUsd({ reserveUsd: "garbage" })).toBeNull();
   });
 
   it("refuses a body without a data array", () => {

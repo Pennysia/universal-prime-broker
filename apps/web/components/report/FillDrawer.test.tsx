@@ -4,7 +4,7 @@ import { base58Encode } from "@upb/core/model/base58";
 import type { FillRow } from "@upb/core/model/report";
 import { describe, expect, it } from "vitest";
 import { keyedFees, ladder } from "../../lib/report/ladder";
-import { decodeRow, unpricedRow } from "../../lib/report/testing";
+import { decodeRow, guardedRow, unpricedRow } from "../../lib/report/testing";
 import { structure } from "../../lib/ui/testing";
 import { FillDrawer } from "./FillDrawer";
 
@@ -90,7 +90,7 @@ describe("FillDrawer, a fill found on chain", () => {
     expect(html).not.toContain("Quoted");
     expect(html).not.toContain("Minimum");
     expect(html).toContain(
-      item("Market before fill", '<span title="No reference for this fill">—</span>'),
+      item("Market before fill", '<span title="No GeckoTerminal pool for this pair">—</span>'),
     );
     expect(html).toContain('<p title="No GeckoTerminal pool for this pair">No pool</p>');
     expect(html).not.toContain("Source: GeckoTerminal");
@@ -127,5 +127,30 @@ describe("FillDrawer, a fill found on chain", () => {
     expect(h).toContain("<dt>Account rent<span> recoverable</span></dt>");
     expect(h).toContain("<dt>Third-party fee<span> paid by another account</span></dt>");
     expect(h).toContain('<span title="Unknown decimals for this mint">—</span>');
+  });
+});
+
+describe("FillDrawer, a fill a reference guard left unpriced (decision 0006)", () => {
+  it.each([
+    ["volatile", "Market moved too much", "The market moved more than 10.00 % around this fill"],
+    ["dust", "Too small to score", "Worth under $1.00 at the market price"],
+    [
+      "not_comparable",
+      "Not a plain swap",
+      "More than 10 × band and 25.00 % from the market: not a plain swap",
+    ],
+  ] as const)("%s: the status, the reference and its band, no figure", (reason, label, title) => {
+    const row = guardedRow(upb, base58Encode(new Uint8Array(64).fill(5)), reason);
+    const h = structure(<FillDrawer row={row} onClose={() => {}} />);
+    expect(h).toContain(item("Status", `<span title="${title}">${label}</span>`));
+    expect(h).toContain(item("Method", "Pair candle, 1 m"));
+    expect(h).toContain(">± 15.0 bps</data>");
+    expect(h).toContain(item("Market before fill", `<span title="${title}">—</span>`));
+    expect(h).toContain(item("vs market", `<span title="${title}">—</span>`));
+    expect(h).toContain(item("Cost", `<span title="${title}">—</span>`));
+  });
+
+  it("a priced row has no status line", () => {
+    expect(structure(<FillDrawer row={upb} onClose={() => {}} />)).not.toContain("<dt>Status</dt>");
   });
 });

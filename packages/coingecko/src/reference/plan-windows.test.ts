@@ -149,7 +149,7 @@ describe("estimateReportCalls", () => {
         json: {
           data: [
             {
-              attributes: { address: SOL_USDC },
+              attributes: { address: SOL_USDC, reserve_in_usd: "1000000" },
               relationships: {
                 base_token: { data: { id: `solana_${SOL}` } },
                 quote_token: { data: { id: `solana_${USDC}` } },

@@ -4,7 +4,49 @@
  */
 import { CENTI_BPS_ONE, ceilDiv, convert, diffCentiBps, mulDiv, rawToUsd } from "./bps";
 import type { CentiBps, Mint, Price, PriceE18, Raw, UsdE18 } from "./model/amount";
-import type { CostClass, FillCost, FillReference, ReferenceMethod } from "./model/report";
+import type {
+  CostClass,
+  FillCost,
+  FillReference,
+  ReferenceMethod,
+  UnpricedReason,
+} from "./model/report";
+
+const USD = 10n ** 18n;
+
+/**
+ * Decision 0006, guard 1: a pool is a reference only when its reserve is known and at least
+ * $10,000 (USD × 1e18). A fresh launch's $81 pool is not a market price.
+ */
+export const MIN_REFERENCE_RESERVE_USD = (10_000n * USD) as UsdE18;
+/**
+ * Decision 0006, guard 2: a band above 10% (100,000 centi-bps) means the market moved more
+ * around the fill than any cost we could measure; the row is `volatile`, with no cost.
+ */
+export const MAX_BAND_CENTI_BPS = 100_000n as CentiBps;
+/**
+ * Decision 0006, guard 3: a swap whose sell side is worth less than $1 at the reference (an
+ * arbitrage scrap, a test swap) is not scored: `dust`.
+ */
+export const DUST_USD = (1n * USD) as UsdE18;
+/**
+ * Decision 0006, guard 4: a gap to the market beyond max(10 × band, 25%) is not a plain swap at
+ * that price (arbitrage, a bundled transfer): `not_comparable`, never a cost or improvement.
+ */
+export const IMPLAUSIBLE_BAND_FACTOR = 10n;
+export const IMPLAUSIBLE_FLOOR_CENTI_BPS = 250_000n as CentiBps;
+
+/**
+ * The largest |vsMarket| a plain swap may show against a reference with this band. A thin
+ * reference (null band) has only the floor.
+ */
+export function plausibleLimit(band: CentiBps | null): CentiBps {
+  // Bigint: Math.max does not apply.
+  let limit: bigint = IMPLAUSIBLE_FLOOR_CENTI_BPS;
+  const scaled = band === null ? 0n : band * IMPLAUSIBLE_BAND_FACTOR;
+  if (scaled > limit) limit = scaled;
+  return limit as CentiBps;
+}
 
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
@@ -77,7 +119,7 @@ export interface FillLeg {
 /** The execution cost of a fill against its reference, GROSS; fees are reported apart. */
 export type FillCostMath = Omit<FillCost, "feesUsd">;
 
-const NO_COST: FillCostMath = {
+export const NO_COST: FillCostMath = {
   marketOut: null,
   vsMarketCentiBps: null,
   costUsd: null,
@@ -130,6 +172,49 @@ export function fillCost(
     lowerBoundCentiBps: vsMarket === null || band === null ? null : ((vsMarket - band) as CentiBps),
     class: costClass(vsMarket, band),
   };
+}
+
+/** The reasons decision 0006 gives a priced fill whose reference cannot support a number. */
+export type GuardReason = Extract<UnpricedReason, "volatile" | "dust" | "not_comparable">;
+
+/** True for a reason that a guard gave (the row keeps its reference but has no cost). */
+export function isGuardReason(reason: UnpricedReason | null): reason is GuardReason {
+  return reason === "volatile" || reason === "dust" || reason === "not_comparable";
+}
+
+/**
+ * The sell side's value in USD: the market output at the reference (buy units) at the bought
+ * token's USD price, rounded down. Null without either.
+ */
+export function sellUsdAtReference(
+  reference: Pick<FillReference, "buyUsd">,
+  cost: Pick<FillCostMath, "marketOut">,
+  buy: { mint: Mint; decimals: number },
+): UsdE18 | null {
+  const buyUsd = reference.buyUsd;
+  if (cost.marketOut === null || buyUsd === null) return null;
+  return rawToUsd({ mint: buy.mint, raw: cost.marketOut }, buy.decimals, buyUsd.value, "floor");
+}
+
+/**
+ * The first guard of decision 0006 a priced fill fails, or null, in order: volatile (band over
+ * the cap), dust (sell side under DUST_USD; needs a USD price), not_comparable (|vsMarket|
+ * beyond plausibleLimit). A thin reference (null band) cannot be volatile but is still judged
+ * for dust and against the 25% floor, so a thin row never prints a gap the guards refuse.
+ */
+export function guardReason(
+  reference: Pick<FillReference, "bandCentiBps" | "buyUsd"> | null,
+  cost: FillCostMath,
+  buy: { mint: Mint; decimals: number },
+): GuardReason | null {
+  if (reference === null) return null;
+  const band = reference.bandCentiBps;
+  if (band !== null && band > MAX_BAND_CENTI_BPS) return "volatile";
+  const sellUsd = sellUsdAtReference(reference, cost, buy);
+  if (sellUsd !== null && sellUsd < DUST_USD) return "dust";
+  const vs = cost.vsMarketCentiBps;
+  if (vs !== null && (vs < 0n ? -vs : vs) > plausibleLimit(band)) return "not_comparable";
+  return null;
 }
 
 /** The band of one fill in USD (its worst case): marketOut × band at the buy USD price. */

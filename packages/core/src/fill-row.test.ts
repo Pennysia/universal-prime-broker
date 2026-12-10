@@ -197,6 +197,83 @@ describe("buildFillRow", () => {
     expect(row.flags).toEqual(["anomalous", "own_trade_in_window"]);
   });
 
+  it("judges a thin reference for dust and against the 25% floor before thin_pool", () => {
+    // 1 SOL at 150 USDC, no band: 438 USDC landed is −192%, beyond the floor.
+    const arb = buildFillRow(swap(438_000_000n), priced(null), null);
+    expect(arb.unpricedReason).toBe("not_comparable");
+    expect(arb.cost.vsMarketCentiBps).toBeNull();
+    expect(arb.cost.costUsd).toBeNull();
+    expect(arb.reference?.bandCentiBps).toBeNull();
+    // 0.000754 SOL is $0.1131 at the reference: dust, however close to the market.
+    const base = swap(113_000n);
+    const scrap = buildFillRow(
+      { ...base, sell: { ...base.sell, raw: raw(754_000n) } },
+      priced(null),
+      null,
+    );
+    expect(scrap.unpricedReason).toBe("dust");
+    expect(scrap.cost.vsMarketCentiBps).toBeNull();
+    // −25% exactly is within the floor: still thin_pool, cost shown.
+    const edge = buildFillRow(swap(187_500_000n), priced(null), null);
+    expect(edge.unpricedReason).toBe("thin_pool");
+    expect(edge.cost.vsMarketCentiBps).toBe(-250_000n);
+  });
+
+  it("prices a band of exactly 10%, and leaves a wider one volatile with its band kept", () => {
+    const capped = buildFillRow(swap(148_500_000n), priced(100_000n), null);
+    expect(capped.unpricedReason).toBeNull();
+    expect(capped.cost.class).toBe("noise");
+    const wide = buildFillRow(swap(148_500_000n), priced(100_100n), null);
+    expect(wide.unpricedReason).toBe("volatile");
+    // The reference and its band stay for the drawer; no number is printed from them.
+    expect(wide.reference?.bandCentiBps).toBe(100_100n);
+    expect(wide.cost).toEqual({
+      marketOut: null,
+      vsMarketCentiBps: null,
+      costUsd: null,
+      feesUsd: 750_000_000_000_000n,
+      lowerBoundCentiBps: null,
+      class: null,
+    });
+    expect(wide.landedNet).toBe(148_499_250n);
+  });
+
+  it("does not score a swap worth under $1 at the reference: 0.000754 SOL at $58.81 is dust", () => {
+    // SOL→USDC at 58.81 USDC per SOL, USDC at $1 (the arbitrage wallet of decision 0006).
+    const at5881: FillReference = {
+      ...reference(1_000n),
+      price: observed(5_881n * 10n ** 16n, SOL_MINT, USDC),
+    };
+    const sell = (lamports: bigint, landed: bigint): ParsedSwap => {
+      const base = swap(landed);
+      return { ...base, sell: { ...base.sell, raw: raw(lamports) } };
+    };
+    const pricedAt = { reference: at5881, unpricedReason: null } as const;
+    const scrap = buildFillRow(sell(754_000n, 130_000n), pricedAt, null);
+    expect(scrap.unpricedReason).toBe("dust");
+    expect(scrap.cost.vsMarketCentiBps).toBeNull();
+    expect(scrap.cost.class).toBeNull();
+    expect(scrap.reference).toBe(at5881);
+    // 0.02 SOL = $1.1762: scored.
+    const small = buildFillRow(sell(20_000_000n, 1_176_000n), pricedAt, null);
+    expect(small.unpricedReason).toBeNull();
+    expect(small.cost.class).toBe("noise");
+  });
+
+  it("never shows an implausible gap as a cost or improvement", () => {
+    // 1 SOL at 150 USDC: 437.99 USDC landed is −192% at a 0.1% band.
+    const arb = buildFillRow(swap(438_000_000n), priced(1_000n), null);
+    expect(arb.unpricedReason).toBe("not_comparable");
+    expect(arb.cost.vsMarketCentiBps).toBeNull();
+    expect(arb.cost.costUsd).toBeNull();
+    expect(arb.cost.class).toBeNull();
+    // −3% at a 3.1% band is a plain fill: priced (noise).
+    const plain = buildFillRow(swap(154_500_000n), priced(31_000n), null);
+    expect(plain.unpricedReason).toBeNull();
+    expect(plain.cost.vsMarketCentiBps).toBe(-30_000n);
+    expect(plain.cost.class).toBe("noise");
+  });
+
   it("passes an unpriced reason through with no cost", () => {
     const row = buildFillRow(
       swap(148_500_000n),

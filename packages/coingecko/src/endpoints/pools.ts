@@ -1,9 +1,12 @@
 /**
  * A mint's top pools (design 4.1): GeckoTerminal's /tokens/{mint}/pools, page 1 (up to 20,
- * ranked by liquidity and volume). Each pool keeps its address, dex and base/quote mints
- * (ids arrive as "solana_<mint>"). Answers are cached for an hour, failures never.
+ * ranked by liquidity and volume). Each pool keeps its address, dex, base/quote mints (ids
+ * arrive as "solana_<mint>") and its reserve in USD as exact decimal text, null when absent or
+ * malformed (never 0: decision 0006 refuses a pool whose reserve is unknown). Answers are
+ * cached for an hour, failures never.
  */
-import { isAddress, type Mint, mint as toMint } from "@upb/core/model/amount";
+import { parseDecimal, toDecimalString } from "@upb/core/decimal";
+import { isAddress, type Mint, mint as toMint, type UsdE18 } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import { createTtlCache, singleFlight } from "../cache";
 import type { CgCall, CgCallRequest } from "../call";
@@ -39,6 +42,20 @@ function mintOf(id: string | null): Mint | null {
   return isAddress(address) ? toMint(address) : null;
 }
 
+const USD_SCALE = 18;
+
+/** `reserve_in_usd` in USD × 1e18, exact (digits past 18 decimals dropped); null if unreadable. */
+function reserveE18(value: unknown): bigint | null {
+  if (typeof value !== "string") return null;
+  const parsed = parseDecimal(value, USD_SCALE, "truncate");
+  return parsed.ok ? parsed.value : null;
+}
+
+/** A pool's reserve in USD × 1e18, or null when GeckoTerminal did not give a readable one. */
+export function poolReserveUsd(pool: Pick<PoolInfo, "reserveUsd">): UsdE18 | null {
+  return pool.reserveUsd === null ? null : (reserveE18(pool.reserveUsd) as UsdE18 | null);
+}
+
 /** Null when the body is not `{data: [...]}`; pools with unreadable fields are skipped. */
 export function parsePools(json: unknown): PoolInfo[] | null {
   const data = record(json)?.["data"];
@@ -53,13 +70,13 @@ export function parsePools(json: unknown): PoolInfo[] | null {
     const dex = relationId(relationships, "dex");
     if (typeof address !== "string" || !isAddress(address)) continue;
     if (base === null || quote === null || dex === null) continue;
-    const reserve = attributes?.["reserve_in_usd"];
+    const reserve = reserveE18(attributes?.["reserve_in_usd"]);
     out.push({
       address,
       dex,
       base,
       quote,
-      reserveUsd: typeof reserve === "string" && reserve !== "" ? reserve : null,
+      reserveUsd: reserve === null ? null : toDecimalString(reserve, USD_SCALE),
     });
   }
   return out;

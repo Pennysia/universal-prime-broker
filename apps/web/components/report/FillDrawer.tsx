@@ -41,9 +41,18 @@ function Reference({ row }: { row: FillRow }) {
   }
   const pools = ref.evidence.pools;
   const first = pools[0] ?? null;
+  const reason = row.unpricedReason;
+  const why = reason === null ? "No reference" : unpricedTitle(reason);
   return (
     <>
       <dl className={styles["list"]}>
+        {reason === null ? null : (
+          <Item label="Status">
+            <Badge tone="warn" title={unpricedTitle(reason)}>
+              {unpricedLabel(reason)}
+            </Badge>
+          </Item>
+        )}
         <Item label="Method">{methodLabel(ref.evidence.method)}</Item>
         <Item label={pools.length > 1 ? "Pools" : "Pool"}>
           <span className={styles["pools"]}>
@@ -68,12 +77,15 @@ function Reference({ row }: { row: FillRow }) {
         <Item label="vs market">
           <Bps
             value={row.cost.vsMarketCentiBps}
-            why="No reference"
+            why={why}
             title={sourceNoteText(ref.price.source, ref.evidence)}
           />
         </Item>
         <Item label="Cost">
-          <Usd value={row.cost.costUsd} why="No dollar price for the bought token" />
+          <Usd
+            value={row.cost.costUsd}
+            why={reason === null ? "No dollar price for the bought token" : why}
+          />
         </Item>
       </dl>
       <SourceNote source={ref.price.source} evidence={ref.evidence} />

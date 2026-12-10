@@ -47,3 +47,19 @@ export function unpricedRow(
     },
   };
 }
+
+/**
+ * A row a reference guard left unpriced (decision 0006): the reference and its band stay, the
+ * cost is blank.
+ */
+export function guardedRow(
+  base: FillRow,
+  signature: string,
+  reason: "volatile" | "dust" | "not_comparable",
+): FillRow {
+  return {
+    ...unpricedRow(base, signature, reason),
+    reference: base.reference,
+    cost: { ...unpricedRow(base, signature, reason).cost, feesUsd: base.cost.feesUsd },
+  };
+}

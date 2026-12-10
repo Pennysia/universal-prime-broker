@@ -1,6 +1,7 @@
 /**
  * The one builder of a fill row. A receipt for an order and that order's report row are the
- * same function on the same inputs, so they cannot disagree.
+ * same function on the same inputs, so they cannot disagree. The reference guards of decision
+ * 0006 run here for the same reason: a guarded row keeps its reference but has no cost.
  */
 import { rawToUsd } from "./bps";
 import { type DecimalsLookup, netOut, SOL_DECIMALS, SOL_MINT } from "./fees";
@@ -8,7 +9,7 @@ import type { Price, UnixMs, Wallet } from "./model/amount";
 import type { FeeLine, PriceLookup } from "./model/fees";
 import type { Observed } from "./model/observed";
 import type { FillReference, FillRow, FillStages, TokenLeg, UnpricedReason } from "./model/report";
-import { fillCost } from "./report-math";
+import { fillCost, guardReason, isGuardReason, NO_COST } from "./report-math";
 
 /** A swap read from a landed transaction (signer only, deltas by account). */
 export interface ParsedSwap {
@@ -91,6 +92,13 @@ export function buildFillRow(
       ? null
       : rawToUsd({ mint: swap.buy.mint, raw: net.fees }, swap.buy.decimals, buyUsd.value, "ceil");
   const thin = reference !== null && reference.bandCentiBps === null;
+  const math = fillCost(swap.sell, swap.buy, reference);
+  // Decision 0006: a reference that cannot support a number keeps the row, not its cost. The
+  // guards run before thin_pool, so a thin row shows its cost only when they all pass.
+  const reason =
+    priced.unpricedReason ??
+    guardReason(reference, math, swap.buy) ??
+    (thin ? ("thin_pool" as const) : null);
   const flags: FillRow["flags"] = [];
   if (swap.anomalous) flags.push("anomalous");
   if (priced.ownTradeInWindow === true) flags.push("own_trade_in_window");
@@ -113,8 +121,8 @@ export function buildFillRow(
     fees: swap.fees,
     landedNet: net.net,
     reference,
-    unpricedReason: priced.unpricedReason ?? (thin ? "thin_pool" : null),
-    cost: { ...fillCost(swap.sell, swap.buy, reference), feesUsd },
+    unpricedReason: reason,
+    cost: { ...(isGuardReason(reason) ? NO_COST : math), feesUsd },
     flags,
   };
 }

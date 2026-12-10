@@ -30,7 +30,11 @@ const stop = (reason: UnpricedReason, retryAt: UnixMs | null): PriorOutcome => (
 export async function priceByPriorTrade(
   ctx: LegContext,
   trades: TradesLoader,
-  pools: { pair: readonly Candidate[]; buy: readonly Candidate[] },
+  pools: {
+    pair: readonly Candidate[];
+    buy: readonly Candidate[];
+    refused?: { pair: boolean };
+  },
   ranged: boolean,
 ): Promise<PriorOutcome> {
   const { fill } = ctx.input;
@@ -38,7 +42,8 @@ export async function priceByPriorTrade(
   const finalAt = unixMs(fill.blockTime + INDEX_LAG_MS);
   if (pairPools.length > 0 && ctx.now < finalAt) return stop("pending", finalAt);
   const range = ranged ? { range: rangeFor(fill.blockTime, MAX_AGE_MS.reportTrade) } : {};
-  let reason: UnpricedReason | null = pairPools.length === 0 ? "no_pool" : null;
+  const empty = pools.refused?.pair === true ? "thin_pool" : "no_pool";
+  let reason: UnpricedReason | null = pairPools.length === 0 ? empty : null;
   let thin: { pool: string; pick: Picked; fetchedAt: UnixMs } | null = null;
   let found: { pool: string; pick: Picked; fetchedAt: UnixMs } | null = null;
   for (const candidate of pairPools) {
@@ -63,7 +68,7 @@ export async function priceByPriorTrade(
     thin ??= hit;
   }
   const chosen = found ?? thin;
-  if (chosen === null) return { reason: reason ?? "no_pool" };
+  if (chosen === null) return { reason: reason ?? empty };
 
   const buy: Mint = fill.buy.mint;
   let buyUsd: FillReference["buyUsd"] = null;

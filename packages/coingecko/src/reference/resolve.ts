@@ -27,7 +27,7 @@ import type {
   PriceFillResult,
   Timeframe,
 } from "../types";
-import { type Candidate, candidatePools, pairPools } from "./candidates";
+import { type Candidate, candidatesFor, emptyReason, type MethodCandidates } from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
@@ -72,13 +72,14 @@ export type Outcome =
 async function firstLeg(
   ctx: LegContext,
   candidates: readonly Candidate[],
+  refused: boolean | undefined,
   timeframe: Timeframe,
   currency: "usd" | "token",
   token: Mint,
   quote: Mint | "usd",
 ): Promise<{ leg: Ok | null; reason: UnpricedReason | null; stop: Unpriced | null }> {
   let thin: Ok | null = null;
-  let reason: UnpricedReason | null = candidates.length === 0 ? "no_pool" : null;
+  let reason: UnpricedReason | null = candidates.length === 0 ? emptyReason(refused) : null;
   for (const candidate of candidates) {
     const query = legQuery(ctx, { pool: candidate.address, timeframe, currency, token });
     const attempt = await tryPool(ctx, query, quote);
@@ -99,30 +100,6 @@ async function firstLeg(
   return { leg: thin, reason, stop: null };
 }
 
-/** The pools a method may try, in order: pair pools, or one list per USD leg. */
-export interface MethodCandidates {
-  pair: readonly Candidate[];
-  sell: readonly Candidate[];
-  buy: readonly Candidate[];
-}
-
-export function candidatesFor(
-  input: PriceFillInput,
-  pools: { sell: PoolInfo[]; buy: PoolInfo[] },
-): MethodCandidates {
-  const { fill, pinnedPools } = input;
-  const sell = fill.sell.mint;
-  const buy = fill.buy.mint;
-  const pinSell = pinnedPools.get(sell) ?? null;
-  const pinBuy = pinnedPools.get(buy) ?? null;
-  const keys = fill.accountKeys;
-  return {
-    pair: pairPools(sell, buy, pools.sell, pools.buy, keys, [pinSell, pinBuy]),
-    sell: candidatePools(sell, pools.sell, keys, pinSell),
-    buy: candidatePools(buy, pools.buy, keys, pinBuy),
-  };
-}
-
 /** One method over the given candidates (the resolver's lists, or a stored evidence's pools). */
 export async function priceByMethod(
   ctx: LegContext,
@@ -136,10 +113,11 @@ export async function priceByMethod(
   const evidenceBase = { timeframe };
 
   if (method.startsWith("pair")) {
-    const found = await firstLeg(ctx, candidates.pair, timeframe, "token", sell, buy);
+    const refused = candidates.refused?.pair;
+    const found = await firstLeg(ctx, candidates.pair, refused, timeframe, "token", sell, buy);
     if (found.stop !== null) return { done: found.stop };
     const leg = found.leg;
-    if (leg === null) return { reason: found.reason ?? "no_pool" };
+    if (leg === null) return { reason: found.reason ?? emptyReason(refused) };
     const pool = leg.series.query.pool;
     // The buy token's USD candle from the same pool values the cost in dollars (best effort).
     const usdQuery = legQuery(ctx, { pool, timeframe, currency: "usd", token: buy });
@@ -171,12 +149,21 @@ export async function priceByMethod(
     };
   }
 
-  const sellLeg = await firstLeg(ctx, candidates.sell, timeframe, "usd", sell, "usd");
+  const refused = candidates.refused;
+  const sellLeg = await firstLeg(
+    ctx,
+    candidates.sell,
+    refused?.sell,
+    timeframe,
+    "usd",
+    sell,
+    "usd",
+  );
   if (sellLeg.stop !== null) return { done: sellLeg.stop };
-  if (sellLeg.leg === null) return { reason: sellLeg.reason ?? "no_pool" };
-  const buyLeg = await firstLeg(ctx, candidates.buy, timeframe, "usd", buy, "usd");
+  if (sellLeg.leg === null) return { reason: sellLeg.reason ?? emptyReason(refused?.sell) };
+  const buyLeg = await firstLeg(ctx, candidates.buy, refused?.buy, timeframe, "usd", buy, "usd");
   if (buyLeg.stop !== null) return { done: buyLeg.stop };
-  if (buyLeg.leg === null) return { reason: buyLeg.reason ?? "no_pool" };
+  if (buyLeg.leg === null) return { reason: buyLeg.reason ?? emptyReason(refused?.buy) };
   const a = sellLeg.leg;
   const b = buyLeg.leg;
   const ratio = ratioE18(a.selection.candle.close, b.selection.candle.close);
@@ -264,12 +251,13 @@ export async function resolveReference(
     thin ??= outcome;
   }
   if (thin !== null) {
-    // Band null: the row is shown with its cost and counted as thin_pool, outside totals.
+    // Band null: the row is thin_pool, outside totals; it shows its cost only when the guards
+    // of decision 0006 pass (core's row builder).
     return { reference: thin.reference, unpricedReason: null, ownTradeInWindow: thin.own };
   }
-  return {
-    reference: null,
-    unpricedReason: secondBlocked && reason === null ? "plan_error" : (reason ?? "no_pool"),
-    retryAt: null,
-  };
+  if (secondBlocked && reason === null) {
+    return { reference: null, unpricedReason: "plan_error", retryAt: null };
+  }
+  // thin_pool (decision 0006) comes from the list that was empty only for want of reserve.
+  return { reference: null, unpricedReason: reason ?? "no_pool", retryAt: null };
 }

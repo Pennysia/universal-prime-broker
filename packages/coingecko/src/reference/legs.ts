@@ -87,7 +87,8 @@ export async function tryPool(
 
 /** Of two non-fatal reasons, the one that says more about the fill. */
 export function moreTelling(a: UnpricedReason | null, b: UnpricedReason): UnpricedReason {
-  const rank: UnpricedReason[] = ["stale", "no_candle", "bad_response", "no_pool"];
+  // A pool too thin to use says more than no pool at all.
+  const rank: UnpricedReason[] = ["stale", "no_candle", "bad_response", "thin_pool", "no_pool"];
   if (a === null) return b;
   const ra = rank.indexOf(a);
   const rb = rank.indexOf(b);

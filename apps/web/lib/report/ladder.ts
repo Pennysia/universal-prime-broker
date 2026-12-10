@@ -6,6 +6,7 @@
 import { SOL_DECIMALS, SOL_MINT } from "@upb/core/fees";
 import type { FeeKind, FeeLine } from "@upb/core/model/fees";
 import type { FillRow } from "@upb/core/model/report";
+import { unpricedTitle } from "./reasons";
 
 export interface LadderStep {
   id: "quoted" | "builtMin" | "simulated" | "market" | "landed";
@@ -19,7 +20,7 @@ export function ladder(row: FillRow): LadderStep[] {
     id: "market",
     label: "Market before fill",
     raw: row.cost.marketOut,
-    why: row.unpricedReason === null ? "No reference" : "No reference for this fill",
+    why: row.unpricedReason === null ? "No reference" : unpricedTitle(row.unpricedReason),
   };
   const landed: LadderStep = {
     id: "landed",

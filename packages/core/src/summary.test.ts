@@ -142,6 +142,39 @@ describe("summarize", () => {
     }
   });
 
+  it("counts the guard reasons (decision 0006) as unpriced, outside every total", () => {
+    const guarded = (["volatile", "dust", "not_comparable"] as const).map((reason, i) =>
+      row({ sig: `g${i}`, landed: 100_000_000n, band: 1_000n, unpriced: reason }),
+    );
+    const s2 = summarize([...rows, ...guarded], META);
+    expect(s2.priced).toBe(3);
+    expect(s2.unpriced).toEqual({
+      thin_pool: 1,
+      pending: 1,
+      no_pool: 1,
+      volatile: 1,
+      dust: 1,
+      not_comparable: 1,
+    });
+    for (const key of ["cost", "improvement", "net", "noise", "bandWorstCase"] as const) {
+      expect(s2[key]).toEqual(s[key]);
+    }
+    expect(s2.worst).toEqual(s.worst);
+  });
+
+  it("leaves a fill whose band is over 10% out of every total, as volatile", () => {
+    const wide = row({ sig: "w", landed: 120_000_000n, band: 100_100n });
+    expect(wide.unpricedReason).toBe("volatile");
+    const s2 = summarize([...rows, wide], META);
+    expect(s2.unpriced["volatile"]).toBe(1);
+    expect(s2.priced).toBe(s.priced);
+    for (const key of ["cost", "improvement", "net", "noise", "bandWorstCase"] as const) {
+      expect(s2[key]).toEqual(s[key]);
+    }
+    expect(s2.medianCentiBps).toBe(s.medianCentiBps);
+    expect(s2.worst).toEqual(s.worst);
+  });
+
   it("breaks a tie for worst by signature", () => {
     const tie = [
       row({ sig: "z", landed: 148_500_000n, band: 1_000n }),

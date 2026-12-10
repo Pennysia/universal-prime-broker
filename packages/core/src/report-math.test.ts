@@ -19,11 +19,17 @@ import {
   bandFromWindow,
   bandUsd,
   costClass,
+  DUST_USD,
   fillCost,
+  guardReason,
+  IMPLAUSIBLE_FLOOR_CENTI_BPS,
+  MAX_BAND_CENTI_BPS,
+  plausibleLimit,
 } from "./report-math";
 
 const E18 = 10n ** 18n;
 const p = (n: bigint) => n as PriceE18;
+const centi = (n: bigint) => n as CentiBps;
 const candle = (high: bigint, low: bigint): BandPoint => ({ high: p(high), low: p(low) });
 const METHODS: ReferenceMethod[] = ["pair_1s", "pair_1m", "usd_1s", "usd_1m", "prior_trade"];
 
@@ -228,5 +234,78 @@ describe("bandUsd", () => {
     expect(bandUsd(raw(150_000_001n), 5_000n as CentiBps, { mint: USDC, decimals: 6 }, usd)).toBe(
       750_001_000_000_000_000n,
     );
+  });
+});
+
+const BUY = { mint: mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), decimals: 6 };
+
+describe("guardReason (decision 0006)", () => {
+  const cost = {
+    marketOut: null,
+    vsMarketCentiBps: null,
+    costUsd: null,
+    lowerBoundCentiBps: null,
+    class: null,
+  };
+  it("is volatile only above a 10% band; a null band is never volatile", () => {
+    expect(MAX_BAND_CENTI_BPS).toBe(100_000n);
+    const ref = (band: bigint | null) => ({
+      bandCentiBps: band === null ? null : centi(band),
+      buyUsd: null,
+    });
+    expect(guardReason(ref(100_000n), cost, BUY)).toBeNull();
+    expect(guardReason(ref(100_001n), cost, BUY)).toBe("volatile");
+    expect(guardReason(ref(null), cost, BUY)).toBeNull();
+    expect(guardReason(null, cost, BUY)).toBeNull();
+  });
+
+  it("is dust when the sell side is worth under $1 at the reference, never without a price", () => {
+    expect(DUST_USD).toBe(E18);
+    const usd: Observed<Price> = {
+      value: { value: p(E18), base: BUY.mint, quote: "usd" },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: unixMs(0),
+      fetchedAt: unixMs(0),
+    };
+    const ref = { bandCentiBps: centi(1_000n), buyUsd: usd };
+    const out = (n: bigint) => ({ ...cost, marketOut: raw(n) });
+    expect(guardReason(ref, out(999_999n), BUY)).toBe("dust"); // $0.999999
+    expect(guardReason(ref, out(1_000_000n), BUY)).toBeNull(); // $1.00
+    expect(guardReason({ ...ref, buyUsd: null }, out(1n), BUY)).toBeNull();
+    expect(guardReason(ref, cost, BUY)).toBeNull();
+  });
+
+  it("is not_comparable beyond max(10 × band, 25%), in either direction", () => {
+    expect(plausibleLimit(centi(1_000n))).toBe(250_000n); // 0.1% band: 25%
+    expect(plausibleLimit(centi(31_000n))).toBe(310_000n); // 3.1% band: 31%
+    const ref = (band: bigint) => ({ bandCentiBps: centi(band), buyUsd: null });
+    const vs = (n: bigint) => ({ ...cost, vsMarketCentiBps: centi(n) });
+    expect(guardReason(ref(1_000n), vs(-1_920_000n), BUY)).toBe("not_comparable"); // −192%
+    expect(guardReason(ref(1_000n), vs(250_000n), BUY)).toBeNull(); // exactly 25%
+    expect(guardReason(ref(1_000n), vs(250_001n), BUY)).toBe("not_comparable");
+    expect(guardReason(ref(31_000n), vs(-30_000n), BUY)).toBeNull(); // −3% at 3.1%
+    expect(guardReason(ref(31_000n), vs(-310_001n), BUY)).toBe("not_comparable");
+    // The band cap comes first: a 15% band is volatile whatever the gap.
+    expect(guardReason(ref(150_000n), vs(-1_920_000n), BUY)).toBe("volatile");
+  });
+
+  it("judges a thin reference (null band) for dust and against the 25% floor", () => {
+    expect(plausibleLimit(null)).toBe(IMPLAUSIBLE_FLOOR_CENTI_BPS);
+    const usd: Observed<Price> = {
+      value: { value: p(E18), base: BUY.mint, quote: "usd" },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: unixMs(0),
+      fetchedAt: unixMs(0),
+    };
+    const thin = { bandCentiBps: null, buyUsd: usd };
+    const at = (out: bigint, gap: bigint) => ({
+      ...cost,
+      marketOut: raw(out),
+      vsMarketCentiBps: centi(gap),
+    });
+    expect(guardReason(thin, at(10_000_000n, -6_370_000n), BUY)).toBe("not_comparable"); // −637%
+    expect(guardReason(thin, at(10_000_000n, 250_000n), BUY)).toBeNull(); // exactly 25%
+    expect(guardReason(thin, at(10_000_000n, -250_001n), BUY)).toBe("not_comparable");
+    expect(guardReason(thin, at(999_999n, 0n), BUY)).toBe("dust");
   });
 });
