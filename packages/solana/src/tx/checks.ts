@@ -38,6 +38,11 @@ export function buildChecks(input: ChecksInput): Check[] {
     ),
     line("no_approvals", "No delegate, owner or close-authority change"),
     line("other_accounts_unchanged", "No other wallet token account decreased"),
-    line("sol_spend", `SOL spent ${effects.solSpent} of at most ${effects.solBound} lamports`),
+    line(
+      "sol_spend",
+      effects.solSpent < 0n
+        ? `Net SOL received ${-effects.solSpent} lamports, after fee and tip of at most ${effects.solBound}`
+        : `SOL spent ${effects.solSpent} of at most ${effects.solBound} lamports`,
+    ),
   ];
 }

@@ -66,4 +66,12 @@ describe("buildChecks", () => {
     const checks = await happy("token_sol");
     expect(checks.find((c) => c.id === "delivery_in_guard")?.detail).toContain("wSOL");
   });
+
+  it("states SOL received, never a negative spend, when buying SOL", async () => {
+    const sol = (await happy("token_sol")).find((c) => c.id === "sol_spend")?.detail ?? "";
+    expect(sol).not.toMatch(/-\d/);
+    expect(sol).toMatch(/^Net SOL received \d+ lamports, after fee and tip of at most \d+$/);
+    const token = (await happy("sol_token")).find((c) => c.id === "sol_spend")?.detail ?? "";
+    expect(token).toMatch(/^SOL spent \d+ of at most \d+ lamports$/);
+  });
 });
