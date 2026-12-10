@@ -127,7 +127,14 @@ export const RULES: readonly Rule[] = [
     check: (f) =>
       !isCode(f) || ENV_ALLOWED.some((p) => p.test(f.path))
         ? []
-        : matching(f, /\bprocess\.env\b/, "process.env is read only in packages/config"),
+        : matching(
+            // proxy.ts may branch on NODE_ENV, a build-time constant (ADR 0002).
+            f.path === "apps/web/proxy.ts"
+              ? { ...f, text: f.text.replaceAll("process.env.NODE_ENV", "NODE_ENV") }
+              : f,
+            /\bprocess\.env\b/,
+            "process.env is read only in packages/config",
+          ),
   },
   {
     id: "server-entry",

@@ -44,6 +44,11 @@ const SEEDS: [string, SourceFile, SourceFile][] = [
     f("packages/config/src/load.ts", `const a = ${ENV}.X;`),
   ],
   [
+    "process-env",
+    f("apps/web/proxy.ts", `const a = ${ENV}.API_ORIGIN;`),
+    f("apps/web/proxy.ts", `const dev = ${ENV}.NODE_ENV === "development";`),
+  ],
+  [
     "server-entry",
     f("packages/server/src/app.ts", "serve({ fetch });"),
     f("apps/server/src/main.ts", "serve({ fetch });"),
