@@ -1,0 +1,249 @@
+/**
+ * The reference resolver (design 4.4): for one fill, try the plan's methods in order: pair_*
+ * (one pool holding both mints, `currency=token`, `token=sell`: buy per sell, one age, one
+ * band), then usd_* (two pools, `currency=usd`, `token=` each mint: the ratio of two USD legs,
+ * ages max'd and bands added). A reference with a band wins at once; a thin one (no band) is
+ * kept as the fallback. Budget and plan errors stop at once with their reason (a plan error
+ * on second candles falls back to minute candles); anything else moves to the next pool or
+ * method, and the most telling reason is reported. Every number carries its source note.
+ */
+
+import type { Price } from "@upb/core/model/amount";
+import { type CentiBps, centiBps, type Mint, type UnixMs } from "@upb/core/model/amount";
+import type { Observed, SourceRef } from "@upb/core/model/observed";
+import type { FillReference, ReferenceMethod, UnpricedReason } from "@upb/core/model/report";
+import { ratioE18 } from "../decimal";
+import type { PoolsLoader } from "../endpoints/pools";
+import { timeframeOf } from "../plan";
+import type {
+  CgPriority,
+  PlanProfile,
+  PoolInfo,
+  PriceFillInput,
+  PriceFillResult,
+  Timeframe,
+} from "../types";
+import { type Candidate, candidatePools, pairPools } from "./candidates";
+import type { CandleLoader } from "./finality";
+import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
+
+export interface ReferenceDeps {
+  profile: PlanProfile;
+  pools: PoolsLoader;
+  candles: CandleLoader;
+  priority?: CgPriority;
+}
+
+type Ok = Extract<Attempt, { ok: true }>;
+type Unpriced = Extract<PriceFillResult, { reference: null }>;
+
+export function sourceOf(timeframe: Timeframe): SourceRef {
+  return { id: "geckoterminal", endpoint: `GT pool OHLCV ${timeframe}` };
+}
+
+function observed(price: Price, leg: Ok, timeframe: Timeframe): Observed<Price> {
+  return {
+    value: price,
+    source: sourceOf(timeframe),
+    observedAt: leg.selection.candle.start,
+    fetchedAt: leg.series.fetchedAt,
+  };
+}
+
+function addBands(a: CentiBps | null, b: CentiBps | null): CentiBps | null {
+  return a === null || b === null ? null : centiBps(a + b);
+}
+
+type Outcome =
+  | { done: Unpriced }
+  | { reference: FillReference; own: boolean }
+  | { reason: UnpricedReason };
+
+/** Tries candidates in order; returns the first with a band, else the first thin one. */
+async function firstLeg(
+  ctx: LegContext,
+  candidates: readonly Candidate[],
+  timeframe: Timeframe,
+  currency: "usd" | "token",
+  token: Mint,
+  quote: Mint | "usd",
+): Promise<{ leg: Ok | null; reason: UnpricedReason | null; stop: Unpriced | null }> {
+  let thin: Ok | null = null;
+  let reason: UnpricedReason | null = candidates.length === 0 ? "no_pool" : null;
+  for (const candidate of candidates) {
+    const query = legQuery(candidate.address, timeframe, currency, token, ctx.input.fill.blockTime);
+    const attempt = await tryPool(ctx, query, quote);
+    if (!attempt.ok) {
+      if (attempt.fatal) {
+        return {
+          leg: null,
+          reason: null,
+          stop: { reference: null, unpricedReason: attempt.reason, retryAt: attempt.retryAt },
+        };
+      }
+      reason = moreTelling(reason, attempt.reason);
+      continue;
+    }
+    if (attempt.selection.bandCentiBps !== null) return { leg: attempt, reason: null, stop: null };
+    thin ??= attempt;
+  }
+  return { leg: thin, reason, stop: null };
+}
+
+async function tryMethod(
+  ctx: LegContext,
+  method: ReferenceMethod,
+  pools: { sell: PoolInfo[]; buy: PoolInfo[] },
+): Promise<Outcome> {
+  const { fill, pinnedPools } = ctx.input;
+  const sell = fill.sell.mint;
+  const buy = fill.buy.mint;
+  const timeframe = timeframeOf(method) as Timeframe;
+  const pinSell = pinnedPools.get(sell) ?? null;
+  const pinBuy = pinnedPools.get(buy) ?? null;
+  const evidenceBase = { timeframe, distinctPrices: 0, steppedBackFrom: null as string | null };
+
+  if (method.startsWith("pair")) {
+    const candidates = pairPools(sell, buy, pools.sell, pools.buy, fill.accountKeys, [
+      pinSell,
+      pinBuy,
+    ]);
+    const found = await firstLeg(ctx, candidates, timeframe, "token", sell, buy);
+    if (found.stop !== null) return { done: found.stop };
+    const leg = found.leg;
+    if (leg === null) return { reason: found.reason ?? "no_pool" };
+    const pool = leg.series.query.pool;
+    // The buy token's USD candle from the same pool values the cost in dollars (best effort).
+    const usd = await tryPool(ctx, legQuery(pool, timeframe, "usd", buy, fill.blockTime), "usd");
+    if (!usd.ok && usd.fatal && usd.reason !== "pending") {
+      return { done: { reference: null, unpricedReason: usd.reason, retryAt: usd.retryAt } };
+    }
+    const price: Price = { value: leg.selection.candle.close, base: sell, quote: buy };
+    return {
+      own: leg.step.ownTradeInWindow,
+      reference: {
+        price: observed(price, leg, timeframe),
+        ageUpperS: leg.selection.ageUpperS,
+        bandCentiBps: leg.selection.bandCentiBps,
+        evidence: {
+          ...evidenceBase,
+          method,
+          pools: [pool],
+          tokenParam: [sell],
+          lastCandleStart: leg.selection.candle.start,
+          window: leg.selection.window,
+          distinctPrices: leg.selection.distinctPrices,
+          steppedBackFrom: leg.step.steppedBackFrom,
+        },
+        buyUsd: usd.ok
+          ? observed({ value: usd.selection.candle.close, base: buy, quote: "usd" }, usd, timeframe)
+          : null,
+      },
+    };
+  }
+
+  const keys = fill.accountKeys;
+  const sellLeg = await firstLeg(
+    ctx,
+    candidatePools(sell, pools.sell, keys, pinSell),
+    timeframe,
+    "usd",
+    sell,
+    "usd",
+  );
+  if (sellLeg.stop !== null) return { done: sellLeg.stop };
+  if (sellLeg.leg === null) return { reason: sellLeg.reason ?? "no_pool" };
+  const buyLeg = await firstLeg(
+    ctx,
+    candidatePools(buy, pools.buy, keys, pinBuy),
+    timeframe,
+    "usd",
+    buy,
+    "usd",
+  );
+  if (buyLeg.stop !== null) return { done: buyLeg.stop };
+  if (buyLeg.leg === null) return { reason: buyLeg.reason ?? "no_pool" };
+  const a = sellLeg.leg;
+  const b = buyLeg.leg;
+  const ratio = ratioE18(a.selection.candle.close, b.selection.candle.close);
+  if (ratio === null) return { reason: "precision" };
+  const older = a.selection.candle.start <= b.selection.candle.start ? a : b;
+  return {
+    own: a.step.ownTradeInWindow || b.step.ownTradeInWindow,
+    reference: {
+      price: observed({ value: ratio, base: sell, quote: buy }, older, timeframe),
+      ageUpperS: Math.max(a.selection.ageUpperS, b.selection.ageUpperS),
+      bandCentiBps: addBands(a.selection.bandCentiBps, b.selection.bandCentiBps),
+      evidence: {
+        ...evidenceBase,
+        method,
+        pools: [a.series.query.pool, b.series.query.pool],
+        tokenParam: [sell, buy],
+        lastCandleStart: older.selection.candle.start,
+        window: {
+          from: Math.min(a.selection.window.from, b.selection.window.from) as UnixMs,
+          to: Math.max(a.selection.window.to, b.selection.window.to) as UnixMs,
+        },
+        distinctPrices: Math.min(a.selection.distinctPrices, b.selection.distinctPrices),
+        steppedBackFrom: a.step.steppedBackFrom ?? b.step.steppedBackFrom,
+      },
+      buyUsd: observed({ value: b.selection.candle.close, base: buy, quote: "usd" }, b, timeframe),
+    },
+  };
+}
+
+export async function resolveReference(
+  input: PriceFillInput,
+  deps: ReferenceDeps,
+): Promise<PriceFillResult> {
+  const priority = deps.priority ?? "report";
+  const { sell, buy } = input.fill;
+  if (sell.mint === buy.mint) return { reference: null, unpricedReason: "no_pool", retryAt: null };
+  const pools: { sell: PoolInfo[]; buy: PoolInfo[] } = { sell: [], buy: [] };
+  for (const side of ["sell", "buy"] as const) {
+    const loaded = await deps.pools(input.fill[side].mint, priority);
+    if (loaded.ok) {
+      pools[side] = loaded.value;
+      continue;
+    }
+    const reason = reasonOf(loaded.reason);
+    if (reason === "budget" || reason === "plan_error") {
+      return { reference: null, unpricedReason: reason, retryAt: loaded.retryAt };
+    }
+  }
+
+  const ctx: LegContext = { input, candles: deps.candles, priority };
+  let thin: { reference: FillReference; own: boolean } | null = null;
+  let reason: UnpricedReason | null = null;
+  let secondBlocked = false;
+  for (const method of deps.profile.reportMethods) {
+    const timeframe = timeframeOf(method);
+    if (timeframe === "trade" || (timeframe === "second" && secondBlocked)) continue;
+    const outcome = await tryMethod(ctx, method, pools);
+    if ("done" in outcome) {
+      // A plan error on second candles downgrades the fill to minute candles (design 4.2).
+      if (timeframe === "second" && outcome.done.unpricedReason === "plan_error") {
+        secondBlocked = true;
+        continue;
+      }
+      return outcome.done;
+    }
+    if ("reason" in outcome) {
+      reason = moreTelling(reason, outcome.reason);
+      continue;
+    }
+    if (outcome.reference.bandCentiBps !== null) {
+      return { reference: outcome.reference, unpricedReason: null, ownTradeInWindow: outcome.own };
+    }
+    thin ??= outcome;
+  }
+  if (thin !== null) {
+    // Band null: the row is shown with its cost and counted as thin_pool, outside totals.
+    return { reference: thin.reference, unpricedReason: null, ownTradeInWindow: thin.own };
+  }
+  return {
+    reference: null,
+    unpricedReason: secondBlocked && reason === null ? "plan_error" : (reason ?? "no_pool"),
+    retryAt: null,
+  };
+}
