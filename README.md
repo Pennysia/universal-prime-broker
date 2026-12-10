@@ -52,8 +52,9 @@ report. The plan is resolved once at start and shown as a badge on the report.
 | Signatures scanned | 200 | 200 | 1,000 |
 | Badge | Keyless · minute candles | Demo · minute candles | Analyst · 1-second candles |
 
-`COINGECKO_PLAN=auto` (the default) finds the key's host with one probe at start. A key on the
-wrong host, or a rejected key, stops the start with a message naming the fix.
+`COINGECKO_PLAN=auto` (the default) finds the key's host at start: the pro host's `/key` first,
+then the demo host's `/ping`, so at most two calls. A key on the wrong host, or a rejected key,
+stops the start with a message naming the fix.
 
 Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` type-checks and
 builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
@@ -72,7 +73,7 @@ CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls g
 | `/onchain/simple/networks/solana/token_price/{mints}` | Trade: the same, for a token the aggregate does not price. The response carries no time, so the value shows "age unknown" and never counts as known for the risk check. | `endpoints/onchain-price.ts` |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Report: the candidate pools for a fill: pools the swap touched first, then the token's pinned pool, then its top 3. A pool holding both tokens enables the pair method. | `endpoints/pools.ts`, `reference/candidates.ts` |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` and `/ohlcv/second` | Report and receipt: the market price just before each fill, its age and its band (method, age and band in each row and in the fill drawer). `token={mint}` is sent on every call, and a response whose base token is not that mint is refused, so a price is never read upside down. | `endpoints/ohlcv.ts`, `reference/` |
-| `/key` (pro host), `/ping` (demo host) | The plan badge. One probe at start when a key is set; none keyless. | `packages/coingecko/src/resolve.ts` |
+| `/key` (pro host), `/ping` (demo host) | The plan badge. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
 | `/coins/{id}` | Nothing at run time: the offline token-list script reads each token's Solana address and logo, cross-checked against the chain, and the result is committed. | `scripts/tokens/generate.ts` |
 
 **Plan behaviour.** The plan is resolved once at start and frozen (table in [Run it](#run-it)).
