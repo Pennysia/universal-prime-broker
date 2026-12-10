@@ -1,6 +1,7 @@
 import { encode } from "@upb/core/contract/codec";
 import { ReportViewSchema } from "@upb/core/contract/report";
 import { unixMs } from "@upb/core/model/amount";
+import type { FetchFn } from "@upb/core/model/runtime";
 import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeRpc } from "@upb/testkit/rpc";
@@ -23,7 +24,7 @@ function setup(
   failCandles?: CandleFailure,
   rpcHandlers = scenarioRpc(),
   change: (spec: JobSpec) => JobSpec = (spec) => spec,
-  wrap: { store?: (store: ReportStore) => ReportStore } = {},
+  wrap: { store?: (store: ReportStore) => ReportStore; fetch?: (fetch: FetchFn) => FetchFn } = {},
 ) {
   const clock = fixedClock(NOON + 60 * 60_000);
   const timers = fakeTimers(clock);
@@ -40,7 +41,14 @@ function setup(
     onWaiting = resolve;
   });
   const job = startJob(
-    { rpc: testRpc(rpc.fetch, { clock, log, timers }), coingecko, store, clock, timers, log },
+    {
+      rpc: testRpc(wrap.fetch?.(rpc.fetch) ?? rpc.fetch, { clock, log, timers }),
+      coingecko,
+      store,
+      clock,
+      timers,
+      log,
+    },
     spec,
     (e) => {
       events.push(e);
@@ -136,6 +144,33 @@ describe("startJob", () => {
       progress: { done: 1, total: 3, nextPriceAt: null },
     });
     expect(view()?.rows.map((r) => r.signature)).toEqual([signatureOf(1)]);
+  });
+
+  it("stops during discovery: a read in flight is not awaited, no read starts after", async () => {
+    // Every transaction read hangs (a paced or slow node).
+    let reads = 0;
+    const hangOnReads =
+      (fetch: FetchFn): FetchFn =>
+      async (input, init) => {
+        const body = await new Request(input, init).text();
+        if (!body.includes('"getTransaction"')) return fetch(input, init);
+        reads += 1;
+        return new Promise<Response>(() => {});
+      };
+    const { job, view, log, events } = setup(undefined, scenarioRpc(), undefined, {
+      fetch: hangOnReads,
+    });
+    for (let i = 0; i < 50 && reads === 0; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(reads).toBeGreaterThan(0);
+    const started = reads;
+    job.stop();
+    await job.done;
+    expect(reads).toBe(started);
+    expect(view()).toMatchObject({ state: "failed", error: "unavailable", rows: [] });
+    expect(events.map((e) => e.kind)).toEqual(["running", "finished"]);
+    expect(log.events()).not.toContain("report.crash");
   });
 
   it("a plan error stops the job; rows not yet priced say plan_error, never no_candle", async () => {

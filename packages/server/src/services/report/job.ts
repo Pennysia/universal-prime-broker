@@ -3,7 +3,8 @@
  * priceFill per swap, newest first, under the plan's budget. Rows are published as they are
  * priced. A budget refusal waits for its retry time ("next price in N s") on the injected
  * timers; a plan error stops the job and gives every swap not yet priced the reason
- * `plan_error`; stop() cancels at the next step (the job never starts another call after it).
+ * `plan_error`; stop() ends the job at once: a chain read in flight is no longer awaited, and
+ * the job never starts another call after it.
  * An RPC failure fails the job with its catalogue code; rows already priced stay.
  */
 import type { CoinGecko } from "@upb/coingecko/types";
@@ -84,6 +85,45 @@ export function pause(timers: Timers, ms: number, signal: AbortSignal): Promise<
   });
 }
 
+/** Thrown into a chain read the job no longer waits for (stop() or eviction). */
+export class JobStopped extends Error {
+  override name = "JobStopped";
+}
+
+/** Runs `call` unless the signal has aborted, and stops waiting for it when it aborts. */
+export function untilAborted<T>(signal: AbortSignal, call: () => Promise<T>): Promise<T> {
+  if (signal.aborted) return Promise.reject(new JobStopped());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new JobStopped());
+    signal.addEventListener("abort", onAbort, { once: true });
+    const settle = () => signal.removeEventListener("abort", onAbort);
+    // The abandoned call still settles here, so its failure is never unhandled.
+    Promise.resolve()
+      .then(call)
+      .then(
+        (value) => {
+          settle();
+          resolve(value);
+        },
+        (thrown: unknown) => {
+          settle();
+          reject(thrown);
+        },
+      );
+  });
+}
+
+/** The job's chain reads, each cut short by the signal. */
+function stoppable(rpc: JobDeps["rpc"], signal: AbortSignal): JobDeps["rpc"] {
+  return {
+    getSignaturesForAddress: (address, page) =>
+      untilAborted(signal, () => rpc.getSignaturesForAddress(address, page)),
+    getTransactions: (signatures) => untilAborted(signal, () => rpc.getTransactions(signatures)),
+    getMultipleAccounts: (addresses) =>
+      untilAborted(signal, () => rpc.getMultipleAccounts(addresses)),
+  };
+}
+
 export function startJob(
   deps: JobDeps,
   spec: JobSpec,
@@ -92,6 +132,7 @@ export function startJob(
   const { clock, store, log } = deps;
   const control = new AbortController();
   const { signal } = control;
+  const rpc = stoppable(deps.rpc, signal);
   const pricer = createLegPricer({ coingecko: deps.coingecko, profile: spec.profile, clock });
   let state: PricingState | null = null;
 
@@ -153,14 +194,14 @@ export function startJob(
       scanCap: spec.limits.scanCap,
       maxSwaps: spec.limits.maxSwaps,
     };
-    const discovery = await discoverReport(deps.rpc, options).catch(async (thrown: unknown) => {
+    const discovery = await discoverReport(rpc, options).catch(async (thrown: unknown) => {
       if (!transientRpc(thrown)) throw thrown;
       await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
-      if (signal.aborted) throw thrown;
-      return discoverReport(deps.rpc, options);
+      if (signal.aborted) throw new JobStopped();
+      return discoverReport(rpc, options);
     });
     if (signal.aborted) return { state: "failed", error: "unavailable" };
-    const screening = await screenSwaps(deps.rpc, discovery.swaps);
+    const screening = await screenSwaps(rpc, discovery.swaps);
     const swaps = screening.swaps;
     const estimateCalls = refinedCalls(
       swaps
@@ -200,6 +241,8 @@ export function startJob(
   const started = clock.now();
   const done = run()
     .catch((thrown: unknown) => {
+      if (thrown instanceof JobStopped)
+        return { state: "failed" as const, error: "unavailable" as const };
       if (thrown instanceof ApiError) {
         const reason = thrown.detail?.["reason"];
         const code = thrown.detail?.["code"];
