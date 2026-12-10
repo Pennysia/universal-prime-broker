@@ -8,13 +8,13 @@ import { secretUrl } from "@upb/config/secret";
 import { type Mint, mint } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
+import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "@upb/solana/constants";
 import { createRpc } from "@upb/solana/rpc/client";
 import type { Rpc } from "@upb/solana/types";
 
 export const SOL = mint("So11111111111111111111111111111111111111112");
 export const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
-export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PQnspnHbGhpHEhLe";
+export { TOKEN_2022_PROGRAM, TOKEN_PROGRAM };
 /** Raydium CPMM: a labelled venue. */
 export const VENUE = "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C";
 
@@ -173,7 +173,11 @@ export function mintData(decimals: number, extensions: readonly number[] = []): 
 }
 
 /** A getMultipleAccounts entry for a mint (base64). */
-export function mintAccount(decimals: number, program = TOKEN_PROGRAM, extensions: number[] = []) {
+export function mintAccount(
+  decimals: number,
+  program: string = TOKEN_PROGRAM,
+  extensions: number[] = [],
+) {
   const data = mintData(decimals, extensions);
   return {
     lamports: 1_461_600,
