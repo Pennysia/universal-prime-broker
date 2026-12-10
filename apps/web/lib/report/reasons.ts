@@ -27,6 +27,12 @@ export function unpricedLabel(reason: UnpricedReason): string {
       return "Bad response";
     case "amount_unsafe":
       return "Amount unsafe";
+    case "volatile":
+      return "Market moved too much";
+    case "dust":
+      return "Too small to score";
+    case "not_comparable":
+      return "Not a plain swap";
   }
 }
 
@@ -55,6 +61,12 @@ export function unpricedTitle(reason: UnpricedReason): string {
       return "GeckoTerminal answered with data we could not use";
     case "amount_unsafe":
       return "An amount could not be read exactly";
+    case "volatile":
+      return "The market moved more than 10% around this fill";
+    case "dust":
+      return "Worth under $1 at the market price";
+    case "not_comparable":
+      return "Too far from the market for a plain swap at that price";
   }
 }
 

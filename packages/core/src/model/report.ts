@@ -23,7 +23,13 @@ export type UnpricedReason =
   | "unsupported_token"
   | "precision"
   | "bad_response"
-  | "amount_unsafe";
+  | "amount_unsafe"
+  /** The reference band is wider than MAX_BAND_CENTI_BPS (decision 0006). */
+  | "volatile"
+  /** The sell side is worth less than DUST_USD at the reference (decision 0006). */
+  | "dust"
+  /** |vsMarket| is beyond what a plain swap at that price can show (decision 0006). */
+  | "not_comparable";
 
 export type SkipReason =
   | "failed_tx"

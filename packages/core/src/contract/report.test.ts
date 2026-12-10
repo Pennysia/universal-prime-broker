@@ -145,6 +145,30 @@ describe("report schemas", () => {
     expect(parseWire(ReportViewSchema, queued).ok).toBe(true);
   });
 
+  it("round-trips the guard reasons (decision 0006) on rows and in the summary", () => {
+    const blank = {
+      marketOut: null,
+      vsMarketCentiBps: null,
+      costUsd: null,
+      feesUsd: null,
+      lowerBoundCentiBps: null,
+      class: null,
+    };
+    for (const reason of ["volatile", "dust", "not_comparable"]) {
+      // A guarded row keeps its reference (and band) for the drawer, but no cost.
+      const parsed = parseWire(FillRowSchema, row({ unpricedReason: reason, cost: blank }));
+      if (!parsed.ok) throw new Error(parsed.issues.join());
+      expect(parsed.value.unpricedReason).toBe(reason);
+      expect(parsed.value.reference?.bandCentiBps).toBe(1200n);
+      expect(decode(FillRowSchema, encode(FillRowSchema, parsed.value))).toEqual(parsed);
+    }
+    const counted = summary({ priced: 0, unpriced: { volatile: 2, dust: 1, not_comparable: 3 } });
+    const parsed = parseWire(ReportSummarySchema, counted);
+    if (!parsed.ok) throw new Error(parsed.issues.join());
+    expect(parsed.value.unpriced).toEqual({ volatile: 2, dust: 1, not_comparable: 3 });
+    expect(decode(ReportSummarySchema, encode(ReportSummarySchema, parsed.value))).toEqual(parsed);
+  });
+
   it("refuses unknown reasons, states and codes", () => {
     expect(parseWire(FillRowSchema, row({ unpricedReason: "guessed" })).ok).toBe(false);
     expect(parseWire(ReportSummarySchema, summary({ unpriced: { guessed: 1 } })).ok).toBe(false);

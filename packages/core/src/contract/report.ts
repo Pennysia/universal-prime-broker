@@ -86,6 +86,9 @@ export const UnpricedReasonSchema = picklistOf<UnpricedReason>({
   precision: true,
   bad_response: true,
   amount_unsafe: true,
+  volatile: true,
+  dust: true,
+  not_comparable: true,
 });
 
 export const SkipReasonSchema = picklistOf<SkipReason>({
