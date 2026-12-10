@@ -3,9 +3,15 @@
  * close token accounts, from either the RPC's jsonParsed form or raw base58 data, so landed
  * transactions and simulations read the same way. Anything else is `other`.
  */
-import { type Address, getAddressDecoder, getBase58Encoder, isAddress } from "@solana/kit";
+import {
+  type Address,
+  getAddressDecoder,
+  getBase58Decoder,
+  getBase58Encoder,
+  isAddress,
+} from "@solana/kit";
 import { ATA_PROGRAM, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../constants";
-import type { ParsedIx } from "../types";
+import type { Ix, ParsedIx } from "../types";
 
 export type KnownIx =
   | { kind: "transfer"; from: Address; to: Address; lamports: bigint }
@@ -70,6 +76,7 @@ function fromParsed(ix: ParsedIx, type: string, info: Readonly<Record<string, un
 
 const base58 = getBase58Encoder();
 const addressDecoder = getAddressDecoder();
+const base58Decoder = getBase58Decoder();
 
 function u64At(data: Uint8Array, offset: number): bigint | null {
   if (data.length < offset + 8) return null;
@@ -141,4 +148,15 @@ export function flatten(
     { ix, top, depth: "top" as const },
     ...(byIndex.get(top) ?? []).map((child) => ({ ix: child, top, depth: "inner" as const })),
   ]);
+}
+
+/** One of our own composed instructions in the RPC's raw form, so it decodes like a landed one. */
+export function ixToParsed(ix: Ix, stackHeight: number | null = 1): ParsedIx {
+  return {
+    programId: ix.programAddress,
+    accounts: ix.accounts.map((a) => a.address),
+    parsed: null,
+    data: base58Decoder.decode(ix.data),
+    stackHeight,
+  };
 }
