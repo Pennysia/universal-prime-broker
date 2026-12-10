@@ -27,7 +27,7 @@ import type {
   PriceFillResult,
   Timeframe,
 } from "../types";
-import { type Candidate, candidatePools, deepOnly, pairPools } from "./candidates";
+import { type Candidate, candidatePools, deepEnough, deepOnly, pairPools } from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
@@ -108,7 +108,11 @@ export interface MethodCandidates {
   refusedThin?: boolean;
 }
 
-/** The candidate lists, keeping only pools deep enough to be a reference (decision 0006). */
+/**
+ * The candidate lists, keeping only pools deep enough to be a reference (decision 0006). The
+ * listings are filtered before the top-3 cut, so a deep pool ranked below three thin ones is
+ * still tried; a pinned pool that is not deep enough is refused.
+ */
 export function candidatesFor(
   input: PriceFillInput,
   pools: { sell: PoolInfo[]; buy: PoolInfo[] },
@@ -119,14 +123,16 @@ export function candidatesFor(
   const pinSell = pinnedPools.get(sell) ?? null;
   const pinBuy = pinnedPools.get(buy) ?? null;
   const keys = fill.accountKeys;
-  const pair = deepOnly(pairPools(sell, buy, pools.sell, pools.buy, keys, [pinSell, pinBuy]));
-  const sellLeg = deepOnly(candidatePools(sell, pools.sell, keys, pinSell));
-  const buyLeg = deepOnly(candidatePools(buy, pools.buy, keys, pinBuy));
+  const deep = { sell: pools.sell.filter(deepEnough), buy: pools.buy.filter(deepEnough) };
+  const listedThin = pools.sell.length > deep.sell.length || pools.buy.length > deep.buy.length;
+  const pair = deepOnly(pairPools(sell, buy, deep.sell, deep.buy, keys, [pinSell, pinBuy]));
+  const sellLeg = deepOnly(candidatePools(sell, deep.sell, keys, pinSell));
+  const buyLeg = deepOnly(candidatePools(buy, deep.buy, keys, pinBuy));
   return {
     pair: pair.kept,
     sell: sellLeg.kept,
     buy: buyLeg.kept,
-    refusedThin: pair.refused || sellLeg.refused || buyLeg.refused,
+    refusedThin: listedThin || pair.refused || sellLeg.refused || buyLeg.refused,
   };
 }
 

@@ -2,7 +2,9 @@
  * Candidate pools for one leg of a fill (design 4.4 step 2, H1): first the mint's pools whose
  * address appears in the swap's account keys (the pool the swap actually touched), then the
  * reviewed pinned pool, then the mint's top 3 by GeckoTerminal's ranking. A pool that holds
- * both mints of the fill enables the pair method (H2): one pool, one age, one band.
+ * both mints of the fill enables the pair method (H2): one pool, one age, one band. The
+ * resolver passes listings already cut to pools deep enough (decision 0006), so the top 3 are
+ * the top 3 that qualify.
  */
 import type { Mint } from "@upb/core/model/amount";
 import { MIN_REFERENCE_RESERVE_USD } from "@upb/core/report-math";

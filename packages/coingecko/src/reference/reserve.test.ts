@@ -20,6 +20,7 @@ const TOKEN = mint(base58Encode(new Uint8Array(32).fill(41)));
 const THIN = base58Encode(new Uint8Array(32).fill(42));
 const DEEP = base58Encode(new Uint8Array(32).fill(43));
 const UNKNOWN = base58Encode(new Uint8Array(32).fill(44));
+const SHALLOW = base58Encode(new Uint8Array(32).fill(45));
 const NOON = 1_796_904_000_000;
 const MIN = 60_000;
 const FILL_AT = unixMs(NOON + 20_000);
@@ -131,6 +132,21 @@ describe("reference selection with the reserve guard", () => {
     expect(got.reference?.evidence.pools).toEqual([DEEP]);
     // The thin pool's candles are never fetched.
     expect(h.calls.some((c) => c.key.includes(THIN))).toBe(false);
+  });
+
+  it("reaches a deep pool ranked below three thin ones", async () => {
+    const { h, price } = setup([
+      entry(THIN, "3000"),
+      entry(UNKNOWN, "6000"),
+      entry(SHALLOW, "9000"),
+      entry(DEEP, "40000"),
+    ]);
+    const got = await price();
+    expect(got.unpricedReason).toBeNull();
+    expect(got.reference?.evidence.pools).toEqual([DEEP]);
+    for (const thin of [THIN, UNKNOWN, SHALLOW]) {
+      expect(h.calls.some((c) => c.key.includes(thin))).toBe(false);
+    }
   });
 
   it("refuses a pool with an unknown reserve", async () => {
