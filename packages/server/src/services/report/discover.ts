@@ -103,9 +103,21 @@ function compareDesc(a: bigint, b: bigint): number {
   return a === b ? 0 : a > b ? -1 : 1;
 }
 
+/** What the listing added: swaps, and every other transaction it read, counted. */
+export interface ListedSwaps {
+  swaps: FoundSwap[];
+  /** Listed signatures read that lie in the window (each is a swap, a skip or missing). */
+  read: number;
+  skipped: Partial<Record<SkipReason, number>>;
+  /** Not served by the node, refused by it, or with no block time. */
+  missing: number;
+}
+
 /**
  * Swaps the wallet-trade listing names that the capped scan did not return: the newest first,
- * at most `room`, read and parsed like the scan's. Returns the swaps and how many were read.
+ * at most `room`, read and parsed like the scan's. A listed transaction that is not a swap of
+ * this wallet is counted as a skip or missing, never dropped silently; one whose block time
+ * on chain is outside the window is not counted at all (the listing's time was wrong).
  */
 export async function listedSwaps(
   rpc: ReadRpc,
@@ -113,7 +125,7 @@ export async function listedSwaps(
   hints: readonly WalletTradeHint[],
   known: ReadonlySet<string>,
   room: number,
-): Promise<{ swaps: FoundSwap[]; read: number }> {
+): Promise<ListedSwaps> {
   const { from, to } = options.window;
   const wanted = hints
     .filter((h) => !known.has(h.txHash) && h.blockTime >= from && h.blockTime <= to)
@@ -122,7 +134,7 @@ export async function listedSwaps(
     .map((h) => h.txHash);
   const wallet = options.wallet as string as Address;
   const reads = tolerantReads(rpc);
-  const swaps: FoundSwap[] = [];
+  const out: ListedSwaps = { swaps: [], read: wanted.length, skipped: {}, missing: 0 };
   for (let i = 0; i < wanted.length; i += MAX_BATCH) {
     const chunk = wanted.slice(i, i + MAX_BATCH);
     let txs: (ParsedTx | null)[];
@@ -131,21 +143,33 @@ export async function listedSwaps(
     } catch (thrown) {
       // The listing is optional: an RPC refusal here costs those swaps, not the report.
       if (!(thrown instanceof ApiError)) throw thrown;
+      out.missing += chunk.length;
       continue;
     }
     for (const tx of txs) {
-      if (tx === null) continue;
+      if (tx === null) {
+        out.missing += 1;
+        continue;
+      }
+      const at = tx.blockTime;
+      if (at !== null && (at < from || at > to)) {
+        out.read -= 1;
+        continue;
+      }
       const parsed = parseWalletSwap(tx, wallet);
-      const at = parsed.ok ? parsed.swap.blockTime : null;
-      if (!parsed.ok || at === null || at < from || at > to) continue;
-      swaps.push({
+      if (!parsed.ok) {
+        out.skipped[parsed.skip] = (out.skipped[parsed.skip] ?? 0) + 1;
+        continue;
+      }
+      // A swap with no block time is counted missing where every swap is dated.
+      out.swaps.push({
         swap: parsed.swap,
         venue: venueOf(tx),
         candidates: candidateAccounts(tx, wallet),
       });
     }
   }
-  return { swaps, read: wanted.length };
+  return out;
 }
 
 export async function discoverReport(
@@ -170,14 +194,19 @@ export async function discoverReport(
     },
   );
   let scanned = found.scanned;
+  let missing = found.missing;
+  const skipped: Partial<Record<SkipReason, number>> = { ...found.skipped };
   const all = [...found.swaps];
   if (!found.complete && hints.length > 0) {
     const known = new Set(all.map((f) => f.swap.signature));
     const extra = await listedSwaps(rpc, options, hints, known, options.maxSwaps - all.length);
     all.push(...extra.swaps);
     scanned += extra.read;
+    missing += extra.missing;
+    for (const [reason, n] of Object.entries(extra.skipped) as [SkipReason, number][]) {
+      skipped[reason] = (skipped[reason] ?? 0) + n;
+    }
   }
-  let missing = found.missing;
   const dated: ReportSwap[] = [];
   for (const { swap, venue, candidates } of all) {
     if (swap.blockTime === null) {
@@ -191,7 +220,7 @@ export async function discoverReport(
   return {
     swaps: kept,
     scanned,
-    skipped: { ...found.skipped },
+    skipped,
     missing,
     overLimit: dated.length - kept.length,
     own: dated.map(({ swap, blockTime }) => ({

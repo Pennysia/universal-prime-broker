@@ -23,6 +23,11 @@ const TXS = [
   { n: 4, at: T + 20, sell: { mint: SOL, raw: 5n }, buy: { mint: USDC, raw: 5n } },
 ];
 
+/** Listed but never in the scan: 5 is dated outside the window on chain, 6 is not served. */
+const UNSCANNED = [
+  { n: 5, at: T - 3_600, sell: { mint: SOL, raw: 3n }, buy: { mint: USDC, raw: 3n } },
+];
+
 function setup() {
   const rows = TXS.map((t) => signatureRow(sig(t.n), t.at));
   const reads: string[] = [];
@@ -34,7 +39,7 @@ function setup() {
     },
     getTransaction: ([s]) => {
       reads.push(s as string);
-      const t = TXS.find((x) => sig(x.n) === s);
+      const t = [...TXS, ...UNSCANNED].find((x) => sig(x.n) === s);
       if (t === undefined) return null;
       return rawSwapTx({ signature: sig(t.n), blockTimeS: t.at, sell: t.sell, buy: t.buy });
     },
@@ -67,7 +72,21 @@ describe("discovery with the wallet-trade listing", () => {
     // The scan read sig 1; the listing added 2, 3 (a transfer, dropped) and 4.
     expect(reads).toEqual([sig(1), sig(2), sig(3), sig(4)]);
     expect(found.scanned).toBe(4);
+    expect(found.skipped).toEqual({ transfer: 1 });
     expect(found.swaps[1]?.swap.sell).toEqual({ mint: USDC, raw: 2_000n, decimals: 6 });
+  });
+
+  it("counts every listed signature it reads: a swap, a skip or missing", async () => {
+    const { client, reads } = setup();
+    const listed = [...listing, hint(5, T + 10), hint(6, T + 5)];
+    const found = await discoverReport(client, options(1), undefined, listed);
+    expect(reads).toEqual([sig(1), sig(2), sig(3), sig(4), sig(5), sig(6)]);
+    expect(found.swaps.map((s) => s.swap.signature)).toEqual([sig(1), sig(2), sig(4)]);
+    // 5's listed time was wrong (on chain it is outside the window): not counted.
+    expect(found.scanned).toBe(5);
+    expect(found.skipped).toEqual({ transfer: 1 });
+    expect(found.missing).toBe(1);
+    expect(found.own.map((o) => o.signature)).not.toContain(sig(5));
   });
 
   it("reads no more than the swap limit leaves room for, newest first", async () => {
