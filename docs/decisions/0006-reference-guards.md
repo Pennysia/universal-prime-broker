@@ -49,5 +49,6 @@ bound or class; it is counted under `unpriced.<reason>` and never in a total.
 - A genuine 30% loss on a pool with a 2% band exceeds `max(20%, 25%)` and reads "Not a plain
   swap" rather than a cost. Fills that bad on a pool deep enough to pass guard 1 are rare and
   usually are not plain swaps; the founder may raise the 25% floor if real users hit it.
-- Changing a constant is a change to this decision. The README's Assumptions table and the
-  report's Assumptions card list them.
+- Changing a constant is a change to this decision. The report's Assumptions card and the
+  row tooltips format them from core's constants, so the screen follows a change; the README
+  does not list them.
