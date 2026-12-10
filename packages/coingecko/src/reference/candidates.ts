@@ -9,7 +9,7 @@
 import type { Mint } from "@upb/core/model/amount";
 import { MIN_REFERENCE_RESERVE_USD } from "@upb/core/report-math";
 import { poolReserveUsd } from "../endpoints/pools";
-import type { PoolInfo } from "../types";
+import type { PoolInfo, PriceFillInput } from "../types";
 
 export const TOP_POOLS = 3;
 
@@ -108,4 +108,54 @@ export function pairPools(
     // undefined = not admitted: a pinned pool not shown to hold both mints is not a pair pool.
     return both.find((p) => p.address === address);
   });
+}
+
+/** Why a candidate list is empty: every pool was refused for its reserve, or there is none. */
+export function emptyReason(refused: boolean | undefined): "thin_pool" | "no_pool" {
+  return refused === true ? "thin_pool" : "no_pool";
+}
+
+/** The pools a method may try, in order: pair pools, or one list per USD leg. */
+export interface MethodCandidates {
+  pair: readonly Candidate[];
+  sell: readonly Candidate[];
+  buy: readonly Candidate[];
+  /**
+   * Per list: true when a pool was left out for a reserve under the minimum or unknown (0006),
+   * so an empty list reads thin_pool rather than no_pool for that list alone.
+   */
+  refused?: { pair: boolean; sell: boolean; buy: boolean };
+}
+
+/**
+ * The candidate lists, keeping only pools deep enough to be a reference (decision 0006). The
+ * listings are filtered before the top-3 cut, so a deep pool ranked below three thin ones is
+ * still tried; a pinned pool that is not deep enough is refused.
+ */
+export function candidatesFor(
+  input: PriceFillInput,
+  pools: { sell: PoolInfo[]; buy: PoolInfo[] },
+): MethodCandidates {
+  const { fill, pinnedPools } = input;
+  const sell = fill.sell.mint;
+  const buy = fill.buy.mint;
+  const pinSell = pinnedPools.get(sell) ?? null;
+  const pinBuy = pinnedPools.get(buy) ?? null;
+  const keys = fill.accountKeys;
+  const deep = { sell: pools.sell.filter(deepEnough), buy: pools.buy.filter(deepEnough) };
+  const thinListed = (holding: (p: PoolInfo) => boolean) =>
+    [...pools.sell, ...pools.buy].some((p) => holding(p) && !deepEnough(p));
+  const pair = deepOnly(pairPools(sell, buy, deep.sell, deep.buy, keys, [pinSell, pinBuy]));
+  const sellLeg = deepOnly(candidatePools(sell, deep.sell, keys, pinSell));
+  const buyLeg = deepOnly(candidatePools(buy, deep.buy, keys, pinBuy));
+  return {
+    pair: pair.kept,
+    sell: sellLeg.kept,
+    buy: buyLeg.kept,
+    refused: {
+      pair: pair.refused || thinListed((p) => holdsBoth(p, sell, buy)),
+      sell: sellLeg.refused || thinListed((p) => holds(p, sell)),
+      buy: buyLeg.refused || thinListed((p) => holds(p, buy)),
+    },
+  };
 }
