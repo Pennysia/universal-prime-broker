@@ -1,0 +1,5 @@
+{
+  "_provenance": "developers.jup.ag/docs/api-reference/swap/build.md (2026-12-11): an unrecognised dexes label or a pair with no liquidity returns 400 with this body.",
+  "status": 400,
+  "json": { "error": "No routes found" }
+}

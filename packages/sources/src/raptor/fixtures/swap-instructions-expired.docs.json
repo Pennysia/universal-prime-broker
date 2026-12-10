@@ -1,0 +1,6 @@
+{
+  "_provenance": "docs.solanatracker.io/raptor/http/openapi.json InvalidBody staleQuote example (2026-12-11); plain text.",
+  "status": 422,
+  "body": "Failed to deserialize the JSON body into the target type: quoteResponse: Quote expired, modified or unavailable on this API instance; request a fresh quote",
+  "headers": { "content-type": "text/plain" }
+}

@@ -1,0 +1,5 @@
+{
+  "_provenance": "docs.solanatracker.io/raptor/http/openapi.json InvalidBody example (2026-12-11).",
+  "status": 422,
+  "json": { "error": "Failed to get quote: No multi-hop route found", "code": 422 }
+}
