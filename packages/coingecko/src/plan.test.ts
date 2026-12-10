@@ -70,9 +70,15 @@ describe("plan profiles", () => {
   );
 
   it("orders report methods pair before usd, second before minute, and only where allowed", () => {
-    expect(PLAN_PROFILES.keyless.reportMethods).toEqual(["pair_1m", "usd_1m"]);
-    expect(PLAN_PROFILES.demo.reportMethods).toEqual(["pair_1m", "usd_1m"]);
-    expect(PLAN_PROFILES.analyst.reportMethods).toEqual(["pair_1s", "usd_1s", "pair_1m", "usd_1m"]);
+    expect(PLAN_PROFILES.keyless.reportMethods).toEqual(["pair_1m", "usd_1m", "prior_trade"]);
+    expect(PLAN_PROFILES.demo.reportMethods).toEqual(["pair_1m", "usd_1m", "prior_trade"]);
+    expect(PLAN_PROFILES.analyst.reportMethods).toEqual([
+      "pair_1s",
+      "usd_1s",
+      "pair_1m",
+      "usd_1m",
+      "prior_trade",
+    ]);
     for (const p of Object.values(PLAN_PROFILES)) {
       const usesSecond = p.reportMethods.some((m) => timeframeOf(m) === "second");
       expect(usesSecond).toBe(p.secondCandles);

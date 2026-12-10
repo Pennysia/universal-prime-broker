@@ -5,9 +5,10 @@
  * timers; a plan error stops the job and gives every swap not yet priced the reason
  * `plan_error`; stop() ends the job at once: a chain read in flight is no longer awaited, and
  * the job never starts another call after it.
- * An RPC failure fails the job with its catalogue code; rows already priced stay.
+ * An RPC failure fails the job with its catalogue code; rows already priced stay. On Analyst
+ * the wallet's indexed trades are read first, as an optional second listing for discovery.
  */
-import type { CoinGecko } from "@upb/coingecko/types";
+import type { WalletTradeHint } from "@upb/coingecko/endpoints/wallet-trades";
 import type { PricedFill } from "@upb/core/fill-row";
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError, type ErrorCode } from "@upb/core/model/errors";
@@ -15,10 +16,11 @@ import type { ReportState, ReportView } from "@upb/core/model/report";
 import type { Clock, Logger, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { ReportStore } from "../../apis";
+import { JobStopped, pause, untilAborted } from "./abort";
 import { discoverReport } from "./discover";
 import { refinedCalls } from "./estimate";
-import { createLegPricer, type LegPricer } from "./price";
-import { UNSUPPORTED } from "./rows";
+import { createLegPricer, type LegPricer, type ReportCoinGecko } from "./price";
+import { type OrdersLookup, orderStagesOf, UNSUPPORTED } from "./rows";
 import { screenSwaps } from "./screen";
 import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
 
@@ -42,11 +44,13 @@ export function transientRpc(thrown: unknown): boolean {
 
 export interface JobDeps {
   rpc: Pick<Rpc, "getSignaturesForAddress" | "getTransactions" | "getMultipleAccounts">;
-  coingecko: Pick<CoinGecko, "tokenPools" | "candles">;
+  coingecko: ReportCoinGecko;
   store: ReportStore;
   clock: Clock;
   timers: Timers;
   log: Logger;
+  /** The orders service, for via-UPB rows; null (or absent) while it is not available. */
+  orders?: () => OrdersLookup | null;
 }
 
 export type JobEvent =
@@ -64,53 +68,6 @@ export interface RunningJob {
   /** The pricing state once discovery is done (for re-pricing pending rows). */
   state(): PricingState | null;
   pricer(): LegPricer;
-}
-
-/** Resolves after `ms`, or at once when the signal aborts. */
-export function pause(timers: Timers, ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    const onAbort = () => {
-      timers.clearTimeout(handle);
-      resolve();
-    };
-    const handle = timers.setTimeout(
-      () => {
-        signal.removeEventListener("abort", onAbort);
-        resolve();
-      },
-      Math.max(0, ms),
-    );
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-/** Thrown into a chain read the job no longer waits for (stop() or eviction). */
-export class JobStopped extends Error {
-  override name = "JobStopped";
-}
-
-/** Runs `call` unless the signal has aborted, and stops waiting for it when it aborts. */
-export function untilAborted<T>(signal: AbortSignal, call: () => Promise<T>): Promise<T> {
-  if (signal.aborted) return Promise.reject(new JobStopped());
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new JobStopped());
-    signal.addEventListener("abort", onAbort, { once: true });
-    const settle = () => signal.removeEventListener("abort", onAbort);
-    // The abandoned call still settles here, so its failure is never unhandled.
-    Promise.resolve()
-      .then(call)
-      .then(
-        (value) => {
-          settle();
-          resolve(value);
-        },
-        (thrown: unknown) => {
-          settle();
-          reject(thrown);
-        },
-      );
-  });
 }
 
 /** The job's chain reads, each cut short by the signal. */
@@ -185,6 +142,17 @@ export function startJob(
     }
   }
 
+  /** Analyst: the wallet's indexed trades, an optional second listing (never required). */
+  async function listing(): Promise<WalletTradeHint[]> {
+    const load = deps.coingecko.walletTrades;
+    if (load === undefined || spec.profile.id !== "analyst") return [];
+    const query = { wallet: spec.wallet, from: spec.window.from, to: spec.window.to };
+    const result = await load(query, "report");
+    if (result.ok) return result.value.hints;
+    log.warn("report.listing_failed", { reason: result.reason });
+    return [];
+  }
+
   async function run(): Promise<{ state: ReportState; error: ErrorCode | null }> {
     write((view) => ({ ...view, state: "running" }));
     onEvent({ kind: "running" });
@@ -194,12 +162,16 @@ export function startJob(
       scanCap: spec.limits.scanCap,
       maxSwaps: spec.limits.maxSwaps,
     };
-    const discovery = await discoverReport(rpc, options).catch(async (thrown: unknown) => {
-      if (!transientRpc(thrown)) throw thrown;
-      await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
-      if (signal.aborted) throw new JobStopped();
-      return discoverReport(rpc, options);
-    });
+    const hints = await listing();
+    if (signal.aborted) return { state: "failed", error: "unavailable" };
+    const discovery = await discoverReport(rpc, options, undefined, hints).catch(
+      async (thrown: unknown) => {
+        if (!transientRpc(thrown)) throw thrown;
+        await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
+        if (signal.aborted) throw new JobStopped();
+        return discoverReport(rpc, options, undefined, hints);
+      },
+    );
     if (signal.aborted) return { state: "failed", error: "unavailable" };
     const screening = await screenSwaps(rpc, discovery.swaps);
     const swaps = screening.swaps;
@@ -223,6 +195,8 @@ export function startJob(
       retryAt: swaps.map(() => null),
       estimateCalls,
       nextPriceAt: null,
+      orderStages: (s) => orderStagesOf(deps.orders?.() ?? null, s),
+      anomalous: new Set(hints.filter((h) => h.anomalous).map((h) => h.txHash)),
     };
     publish();
     onEvent({ kind: "discovered", swaps: swaps.length, estimateCalls });

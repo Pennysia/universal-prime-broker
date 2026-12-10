@@ -4,8 +4,9 @@
  * and the progress line. Kept in memory by the job (never in the store: it holds the parsed
  * swaps needed to re-price pending rows).
  */
-import type { FillToPrice, PlanProfile, PriceFillInput } from "@upb/coingecko/types";
-import type { PricedFill } from "@upb/core/fill-row";
+import type { FillWithSlot } from "@upb/coingecko/reference/prior-trade";
+import type { PlanProfile, PriceFillInput } from "@upb/coingecko/types";
+import type { OrderStages, PricedFill } from "@upb/core/fill-row";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import type { ReportView } from "@upb/core/model/report";
 import type { ReportDiscovery } from "./discover";
@@ -35,12 +36,18 @@ export interface PricingState {
   retryAt: (UnixMs | null)[];
   estimateCalls: number;
   nextPriceAt: UnixMs | null;
+  /** The stages of the order a swap was made through (via-UPB rows), looked up per view. */
+  orderStages?: (swap: ScreenedSwap) => OrderStages | null;
+  /** Signatures the wallet-trade listing marks anomalous (Analyst), shown as a row flag. */
+  anomalous?: ReadonlySet<string>;
 }
 
-export function fillOf(s: ScreenedSwap): FillToPrice {
+/** The fill to price, with its slot (the prior-trade method only uses earlier slots). */
+export function fillOf(s: ScreenedSwap): FillWithSlot {
   const { swap, blockTime, candidates } = s.found;
   return {
     signature: swap.signature,
+    slot: swap.slot,
     wallet: swap.wallet as string as Wallet,
     blockTime,
     sell: { mint: s.sell.mint, raw: s.sell.raw, decimals: s.sell.decimals },
@@ -62,7 +69,10 @@ export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summa
   const solUsd = solUsdObservations(state.priced);
   const rows = state.swaps.flatMap((s, i) => {
     const priced = state.priced[i] ?? null;
-    return priced === null ? [] : [rowFor(s, priced, solUsd)];
+    if (priced === null) return [];
+    const stages = state.orderStages?.(s) ?? null;
+    const anomalous = state.anomalous?.has(s.found.swap.signature) ?? false;
+    return [rowFor(s, priced, solUsd, stages, anomalous)];
   });
   return {
     rows,

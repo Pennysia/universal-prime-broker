@@ -100,7 +100,7 @@ describe("createLegPricer", () => {
     expect(first).toMatchObject({ kind: "priced" });
     if (first.kind === "priced") expect(first.result.reference?.evidence.method).toBe("pair_1m");
     expect(pricer.downgraded()).toBe(true);
-    expect(pricer.profile().reportMethods).toEqual(["pair_1m", "usd_1m"]);
+    expect(pricer.profile().reportMethods).toEqual(["pair_1m", "usd_1m", "prior_trade"]);
     const before = cg.candleCalls.length;
     await pricer.price(fill(2), []);
     expect(cg.candleCalls.slice(before).every((q) => q.timeframe === "minute")).toBe(true);
@@ -127,11 +127,52 @@ describe("createLegPricer", () => {
   });
 });
 
+describe("prior_trade through the pricer", () => {
+  const trade = (hash: string, ago: number, usdc: bigint) => ({
+    txHash: hash,
+    sender: addressOf(77),
+    slot: 299_999_000n - BigInt(ago),
+    at: unixMs(FILL_AT - ago * 1000),
+    fromMint: SOL,
+    toMint: USDC,
+    fromAmount: 10n ** 18n,
+    toAmount: usdc * 10n ** 18n,
+    anomalous: false,
+  });
+
+  it("uses the client's pool trades when it has them, and skips the method when not", async () => {
+    const { clock, cg } = setup("keyless", () => ({ reason: "not_found", retryAt: null }));
+    const queries: string[] = [];
+    const withTrades = {
+      ...cg,
+      poolTrades: async (query: { pool: string }) => {
+        queries.push(query.pool);
+        const trades = [trade("a", 90, 149n), trade("b", 30, 150n)];
+        return {
+          ok: true as const,
+          value: { query, trades, truncated: false, fetchedAt: clock.now() },
+        };
+      },
+    };
+    const options = { profile: PLAN_PROFILES.keyless, clock, pinnedPools: new Map() };
+    const priced = await createLegPricer({ ...options, coingecko: withTrades }).price(
+      { ...fill(1), slot: 300_000_000n } as FillToPrice,
+      [],
+    );
+    expect(priced.kind === "priced" && priced.result.reference?.evidence.method).toBe(
+      "prior_trade",
+    );
+    expect(queries).toEqual([POOL_A]);
+    const without = await createLegPricer({ ...options, coingecko: cg }).price(fill(1), []);
+    expect(without.kind === "priced" && without.result.unpricedReason).toBe("no_candle");
+  });
+});
+
 describe("plan helpers", () => {
   it("minuteOnly keeps the minute methods in order", () => {
     expect(minuteOnly(PLAN_PROFILES.analyst)).toMatchObject({
       secondCandles: false,
-      reportMethods: ["pair_1m", "usd_1m"],
+      reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
     });
   });
 

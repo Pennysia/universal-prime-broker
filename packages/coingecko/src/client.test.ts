@@ -4,7 +4,8 @@ import { type FixtureResponse, fixtureFetch } from "@upb/testkit/fetch";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { COUNTERS_LOG_MS, createCoinGecko } from "./client";
+import { COUNTERS_LOG_MS, createCoinGecko, SECOND_CANDLES_RETRY_MS } from "./client";
+import { ohlcvRequest } from "./endpoints/ohlcv";
 import { poolsRequest } from "./endpoints/pools";
 import { simplePriceRequest } from "./endpoints/simple-price";
 import { routeOf, testSecret } from "./harness.test";
@@ -129,5 +130,84 @@ describe("createCoinGecko", () => {
       retryAt: null,
     });
     expect(calls).toHaveLength(0);
+  });
+
+  it("a 401 on second candles serves the plan as minute-only for an hour, then tries again", async () => {
+    const second = {
+      pool: "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+      timeframe: "second",
+      currency: "usd",
+      token: SOL,
+      beforeMs: unixMs(1_796_904_000_000),
+      limit: 10,
+    } as const;
+    const { cg, clock, log } = setup(true, "pro", {
+      [PRO_KEY]: { json: {} },
+      [routeOf("analyst", ohlcvRequest(second))]: {
+        status: 401,
+        json: { status: { error_code: 401 } },
+      },
+    });
+    await cg.start();
+    const profileOf = () => {
+      const state = cg.plan();
+      return state.state === "resolved" ? state.profile : null;
+    };
+    expect(profileOf()).toMatchObject({ secondCandles: true, badge: "Analyst · 1-second candles" });
+    expect(await cg.candles(second, "report")).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(profileOf()).toMatchObject({
+      id: "analyst",
+      secondCandles: false,
+      reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
+      badge: "Analyst · minute candles",
+    });
+    expect(log.events()).toContain("coingecko.second_candles_refused");
+    clock.set(unixMs(clock.now() + SECOND_CANDLES_RETRY_MS));
+    expect(profileOf()?.secondCandles).toBe(true);
+    await cg.stop();
+  });
+
+  it("a 401 on minute candles is a plan_error for that call only, never a downgrade", async () => {
+    const minute = {
+      pool: "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+      timeframe: "minute",
+      currency: "usd",
+      token: SOL,
+      beforeMs: unixMs(1_796_904_000_000),
+      limit: 10,
+    } as const;
+    const { cg, log } = setup(true, "pro", {
+      [PRO_KEY]: { json: {} },
+      [routeOf("analyst", ohlcvRequest(minute))]: {
+        status: 401,
+        json: { status: { error_code: 401 } },
+      },
+    });
+    await cg.start();
+    expect(await cg.candles(minute, "report")).toMatchObject({ ok: false, reason: "plan_error" });
+    const state = cg.plan();
+    expect(state.state === "resolved" && state.profile).toMatchObject({
+      secondCandles: true,
+      badge: "Analyst · 1-second candles",
+    });
+    expect(log.events()).not.toContain("coingecko.second_candles_refused");
+    await cg.stop();
+  });
+
+  it("reads wallet trades only on Analyst: other plans get plan_error without a call", async () => {
+    const { cg, calls } = setup(false, "auto", {});
+    await cg.start();
+    const query = {
+      wallet: wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"),
+      from: unixMs(1_796_000_000_000),
+      to: unixMs(1_796_900_000_000),
+    };
+    expect(await cg.walletTrades(query, "report")).toEqual({
+      ok: false,
+      reason: "plan_error",
+      retryAt: null,
+    });
+    expect(calls).toHaveLength(0);
+    await cg.stop();
   });
 });

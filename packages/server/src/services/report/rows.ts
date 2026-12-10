@@ -5,19 +5,32 @@
  * netOut. When neither leg is SOL, SOL fees need SOL in USD at the fill's time: the job passes
  * the SOL/USD observations its own references carry, and the nearest that netOut would accept
  * is used. None usable: landedNet stays null (never a guess).
+ *
+ * A swap made through us (`via: "upb"`) also carries its order's stages: the market at quote
+ * time, the quoted output, the signed minimum and the simulated delivery, read from that
+ * order's receipt, so the report row and the receipt show the same ladder.
  */
 
-import { buildFillRow, type ParsedSwap, type PricedFill } from "@upb/core/fill-row";
+import {
+  buildFillRow,
+  type OrderStages,
+  type ParsedSwap,
+  type PricedFill,
+} from "@upb/core/fill-row";
 import type { Price, UnixMs } from "@upb/core/model/amount";
 import type { PriceLookup } from "@upb/core/model/fees";
 import { MAX_AGE_MS, type Observed } from "@upb/core/model/observed";
 import type { FillRow } from "@upb/core/model/report";
 import { usable } from "@upb/core/observed";
 import { WSOL_MINT } from "@upb/solana/constants";
+import type { OrdersApi } from "../../apis";
 import type { ScreenedSwap } from "./screen";
 
-/** The swap as core's row builder takes it. Discovery from the chain is never anomalous. */
-export function parsedSwapOf(s: ScreenedSwap): ParsedSwap {
+/**
+ * The swap as core's row builder takes it. The chain says nothing about anomalies: the flag
+ * comes from the wallet-trade listing (Analyst) when it marks the transaction anomalous.
+ */
+export function parsedSwapOf(s: ScreenedSwap, anomalous = false): ParsedSwap {
   const { swap, venue, blockTime } = s.found;
   return {
     signature: swap.signature,
@@ -28,7 +41,7 @@ export function parsedSwapOf(s: ScreenedSwap): ParsedSwap {
     buy: s.buy,
     venue: { programs: [...venue.programs], label: venue.label },
     fees: swap.fees,
-    anomalous: false,
+    anomalous,
   };
 }
 
@@ -67,16 +80,47 @@ export function solUsdNear(observations: readonly Observed<Price>[], at: UnixMs)
   return (base, quote) => (base === WSOL_MINT && quote === "usd" ? best : null);
 }
 
+export type OrdersLookup = Pick<OrdersApi, "findBySignature">;
+
+/**
+ * The stages of the order this swap came from, or null (an external swap). Only an order whose
+ * receipt is in and names the same signature, wallet and mints counts; a stage ladder the row
+ * builder would refuse (a minimum above the landed or simulated amount) is not used. A lookup
+ * that throws (the orders service is not wired yet) means no order.
+ */
+export function orderStagesOf(orders: OrdersLookup | null, s: ScreenedSwap): OrderStages | null {
+  if (orders === null) return null;
+  const { signature, wallet } = s.found.swap;
+  let row: FillRow | undefined;
+  try {
+    const view = orders.findBySignature(signature);
+    if (view === null || view.signature !== signature || (view.taker as string) !== wallet)
+      return null;
+    row = view.receipt?.row;
+  } catch {
+    return null;
+  }
+  if (row === undefined || row.signature !== signature) return null;
+  if (row.sell.mint !== s.sell.mint || row.buy.mint !== s.buy.mint) return null;
+  const { quoteMarket, quoted, builtMin, simulated } = row.stages;
+  if (builtMin !== null && (builtMin > s.buy.raw || (simulated !== null && builtMin > simulated))) {
+    return null;
+  }
+  return { quoteMarket, quoted, builtMin, simulated };
+}
+
 /** One row: a priced or unpriced swap, with fees and landedNet from the landed transaction. */
 export function rowFor(
   s: ScreenedSwap,
   priced: PricedFill,
   solUsd: readonly Observed<Price>[],
+  stages: OrderStages | null = null,
+  anomalous = false,
 ): FillRow {
-  const swap = parsedSwapOf(s);
+  const swap = parsedSwapOf(s, anomalous);
   const extra =
     swap.sell.mint === WSOL_MINT || swap.buy.mint === WSOL_MINT
       ? undefined
       : solUsdNear(solUsd, swap.blockTime);
-  return buildFillRow(swap, priced, null, extra);
+  return buildFillRow(swap, priced, stages, extra);
 }

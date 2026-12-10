@@ -46,7 +46,7 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     budget: { perMinute: 4, perDay: null },
     // docs/spikes F1: two addresses answer 400 with error_code 10012.
     maxAddressesPerPriceCall: 1,
-    reportMethods: ["pair_1m", "usd_1m"],
+    reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
     secondCandles: false,
     report: { maxSwaps: 10, days: 2 },
     badge: "Keyless · minute candles",
@@ -61,7 +61,7 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     // Docs (2026-12-11) state 515 per request without a per-plan note; VERIFY with a Demo key.
     // A plan_error on a multi-address call falls back to one address per call.
     maxAddressesPerPriceCall: 30,
-    reportMethods: ["pair_1m", "usd_1m"],
+    reportMethods: ["pair_1m", "usd_1m", "prior_trade"],
     secondCandles: false,
     report: { maxSwaps: 50, days: 7 },
     badge: "Demo · minute candles",
@@ -74,12 +74,27 @@ export const PLAN_PROFILES: Readonly<Record<PlanId, PlanProfile>> = Object.freez
     // Analyst: 500/min and 500,000/month from CoinGecko; we keep headroom.
     budget: { perMinute: 400, perDay: 15_000 },
     maxAddressesPerPriceCall: 30,
-    reportMethods: ["pair_1s", "usd_1s", "pair_1m", "usd_1m"],
+    reportMethods: ["pair_1s", "usd_1s", "pair_1m", "usd_1m", "prior_trade"],
     secondCandles: true,
     report: { maxSwaps: 200, days: 30 },
     badge: "Analyst · 1-second candles",
   }),
 });
+
+/**
+ * The same plan without second candles (a 401 on `ohlcv/second`, design 4.2): minute methods
+ * only, and a badge that says so.
+ */
+export function withoutSecondCandles(profile: PlanProfile): PlanProfile {
+  if (!profile.secondCandles) return profile;
+  const name = profile.badge.split(" · ")[0] ?? profile.id;
+  return freeze({
+    ...profile,
+    secondCandles: false,
+    reportMethods: profile.reportMethods.filter((m) => timeframeOf(m) !== "second"),
+    badge: `${name} · minute candles`,
+  });
+}
 
 export function planProfile(id: PlanId): PlanProfile {
   return PLAN_PROFILES[id];
@@ -113,6 +128,11 @@ export function bucketOf(profile: PlanProfile, host: CgHost): string {
 export function timeframeOf(method: PlanProfile["reportMethods"][number]): Timeframe | "trade" {
   if (method === "prior_trade") return "trade";
   return method.endsWith("_1s") ? "second" : "minute";
+}
+
+/** Analyst reads pool trades by time range around a fill; other plans read the latest 300. */
+export function tradesInRange(profile: Pick<PlanProfile, "id">): boolean {
+  return profile.id === "analyst";
 }
 
 /** Call limit for the report class in one minute (75 %, at least one call). */
