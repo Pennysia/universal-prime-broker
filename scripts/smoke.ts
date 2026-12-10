@@ -15,13 +15,13 @@
  *
  * Read-only: it quotes, it never builds an order or signs. The quote may hold no offer when the
  * public providers rate-limit the runner; the book must still parse, with a typed outcome per
- * provider. Exit 0 when every check passes, 1 otherwise. `--skip-build` reuses an existing
- * build (it must have been built for the same API origin).
+ * provider. Exit 0 when every check passes, 1 otherwise. `--skip-build` reuses the existing
+ * build: it reads the API origin that build forwards /api/* to and starts the API on that port.
  */
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../apps/server/src/main";
 import { parseConfig } from "../packages/config/src/parse";
@@ -37,6 +37,9 @@ const SENTINEL = "CONSTRUCTED-EXAMPLE";
 const PAGES = ["/", "/report"] as const;
 const READY_TIMEOUT_MS = 30_000;
 const BUILD_TIMEOUT_MS = 300_000;
+const ROUTES_MANIFEST = join(WEB, ".next/routes-manifest.json");
+const API_REWRITE_SOURCE = "/api/:path*";
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 const out = (line: string) => process.stdout.write(`${line}\n`);
 const failures: string[] = [];
@@ -184,12 +187,44 @@ async function smoke(apiOrigin: string, webOrigin: string): Promise<void> {
   );
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/**
+ * The local API port a production build forwards /api/* to. Next fixes the rewrite target in
+ * `.next/routes-manifest.json` at build time, so a reused build only works with an API on that
+ * port. Null when the manifest has no such rewrite, or it points anywhere but a local http port.
+ */
+export function bakedApiPort(manifest: unknown): number | null {
+  if (!isRecord(manifest) || !isRecord(manifest["rewrites"])) return null;
+  const groups = Object.values(manifest["rewrites"]).filter(Array.isArray).flat();
+  const rewrite = groups.find((route) => isRecord(route) && route["source"] === API_REWRITE_SOURCE);
+  const destination = isRecord(rewrite) ? rewrite["destination"] : undefined;
+  if (typeof destination !== "string" || !URL.canParse(destination)) return null;
+  const url = new URL(destination);
+  if (url.protocol !== "http:" || !LOCAL_HOSTS.has(url.hostname) || url.port === "") return null;
+  return Number.parseInt(url.port, 10);
+}
+
+/** The port the API must listen on: a free one for a fresh build, the baked one for a reuse. */
+async function apiPort(skipBuild: boolean): Promise<number> {
+  if (!skipBuild) return freePort();
+  if (!existsSync(ROUTES_MANIFEST)) {
+    throw new Error("--skip-build: no production build in apps/web/.next; run pnpm smoke");
+  }
+  const port = bakedApiPort(JSON.parse(readFileSync(ROUTES_MANIFEST, "utf8")));
+  if (port === null) {
+    throw new Error("--skip-build: the build does not forward /api/* to a local port; rebuild");
+  }
+  return port;
+}
+
 async function main(): Promise<number> {
   const skipBuild = process.argv.includes("--skip-build");
   const serverLog: string[] = [];
   const running = await startServer({
     config: parseConfig({}),
-    port: await freePort(),
+    port: await apiPort(skipBuild),
     onSignal: () => {},
     exit: () => {},
     write: (line) => serverLog.push(line),
@@ -224,10 +259,13 @@ async function main(): Promise<number> {
   return failures.length === 0 ? 0 : 1;
 }
 
-main().then(
-  (code) => process.exit(code),
-  (error: unknown) => {
-    out(`smoke FAILED: ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(1);
-  },
-);
+const invoked = process.argv[1];
+if (invoked !== undefined && resolve(invoked) === fileURLToPath(import.meta.url)) {
+  main().then(
+    (code) => process.exit(code),
+    (error: unknown) => {
+      out(`smoke FAILED: ${error instanceof Error ? error.message : String(error)}`);
+      process.exit(1);
+    },
+  );
+}
