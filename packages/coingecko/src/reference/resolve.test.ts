@@ -6,7 +6,7 @@ import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
 import { harness, routeOf } from "../harness.test";
 import type { FillToPrice, PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
-import { fillQuery } from "./plan-windows";
+import { fillQuery, type LegKey } from "./plan-windows";
 import { resolveReference } from "./resolve";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
@@ -171,5 +171,147 @@ describe("resolveReference end to end (demo, fixtureFetch)", () => {
       retryAt: h.clock.now() + 30_000,
     });
     expect(h.calls).toHaveLength(0);
+  });
+});
+
+type Row = [number, number, number, number, number, number];
+/** A candle row: start, open, high, low, close, volume. */
+const row = (start: number, low: number, high: number, close: number): Row => [
+  start / 1000,
+  close,
+  high,
+  low,
+  close,
+  1,
+];
+const series = (token: Mint, other: Mint, rows: Row[]) => ({
+  data: { attributes: { ohlcv_list: rows } },
+  meta: { base: { address: token }, quote: { address: other } },
+});
+const POOLS = {
+  [SOL]: [poolEntry(SOL_USDC, SOL, USDC)],
+  [USDC]: [poolEntry(SOL_USDC, SOL, USDC)],
+  [BONK]: [poolEntry(BONK_SOL, BONK, SOL)],
+} as Record<Mint, unknown[]>;
+
+/** A harness with only the given OHLCV answers (keyed by pool, timeframe, currency, token). */
+function custom(
+  plan: "demo" | "analyst",
+  ohlcv: { leg: LegKey; answer: { status?: number; json?: unknown } }[],
+) {
+  const now = NOON + 60 * MIN;
+  const table: Record<string, { status?: number; json?: unknown }> = {};
+  for (const [m, data] of Object.entries(POOLS)) {
+    table[routeOf(plan, poolsRequest(m as Mint))] = { json: { data } };
+  }
+  for (const { leg, answer } of ohlcv) {
+    table[routeOf(plan, ohlcvRequest(fillQuery(leg, FILL_AT, now)))] = answer;
+  }
+  const h = harness(plan, table);
+  h.clock.set(now);
+  const deps = {
+    profile: h.profile,
+    clock: h.clock,
+    pools: createPoolsLoader(h.call, h.clock),
+    candles: createCandleLoader(h.call, h.clock),
+  };
+  const price = (f: FillToPrice) =>
+    resolveReference({ fill: f, ownSwaps: [], pinnedPools: new Map() }, deps);
+  return { h, price };
+}
+
+const usdLeg = (pool: string, token: Mint): LegKey => ({
+  pool,
+  timeframe: "minute",
+  currency: "usd",
+  token,
+});
+
+describe("usd_* combines its two legs", () => {
+  // BONK leg: close 2, range 1.98-2.02 → band 10,000 centi-bps. USDC leg: close 1, range
+  // 0.98-1.02 → band 20,000. One leg's last closed candle starts at NOON − 2 min (age 140 s),
+  // the other's at NOON − 1 min (age 80 s).
+  const legs = (bonkLast: number, usdcLast: number) => [
+    {
+      leg: usdLeg(BONK_SOL, BONK),
+      answer: {
+        json: series(BONK, SOL, [
+          row(bonkLast, 1.98, 2.02, 2),
+          row(bonkLast - MIN, 2, 2, 2),
+          row(bonkLast - 2 * MIN, 2, 2, 2),
+        ]),
+      },
+    },
+    {
+      leg: usdLeg(SOL_USDC, USDC),
+      answer: {
+        json: series(USDC, SOL, [
+          row(usdcLast, 0.98, 1.02, 1),
+          row(usdcLast - MIN, 1, 1, 1),
+          row(usdcLast - 2 * MIN, 1, 1, 1),
+        ]),
+      },
+    },
+  ];
+
+  it("adds the bands, takes the older age and dates the price by the older candle", async () => {
+    for (const [bonkLast, usdcLast] of [
+      [NOON - 2 * MIN, NOON - MIN],
+      [NOON - MIN, NOON - 2 * MIN],
+    ] as const) {
+      const { price } = custom("demo", legs(bonkLast, usdcLast));
+      const ref = (await price(fill(BONK, USDC))).reference;
+      expect(ref?.evidence.method).toBe("usd_1m");
+      expect(ref?.bandCentiBps).toBe(30_000n);
+      expect(ref?.ageUpperS).toBe(140);
+      expect(ref?.evidence.lastCandleStart).toBe(NOON - 2 * MIN);
+      expect(ref?.price.observedAt).toBe(NOON - 2 * MIN);
+      expect(near(ref?.price.value.value ?? 0n, 2, 1e-12)).toBe(true);
+    }
+  });
+});
+
+describe("resolver fallbacks", () => {
+  const minuteCandles = (token: Mint, other: Mint, mid: number) =>
+    series(token, other, [
+      row(NOON - MIN, mid * 0.999, mid * 1.001, mid),
+      row(NOON - 2 * MIN, mid, mid, mid),
+    ]);
+
+  it("Analyst: a 401 on second candles downgrades to minute candles without retrying seconds", async () => {
+    const second = (currency: "usd" | "token", token: Mint): LegKey => ({
+      pool: SOL_USDC,
+      timeframe: "second",
+      currency,
+      token,
+    });
+    const denied = { status: 401, json: { status: { error_code: 401 } } };
+    const { h, price } = custom("analyst", [
+      { leg: second("token", SOL), answer: denied },
+      { leg: second("usd", SOL), answer: denied },
+      { leg: second("usd", USDC), answer: denied },
+      {
+        leg: { ...usdLeg(SOL_USDC, SOL), currency: "token" },
+        answer: { json: minuteCandles(SOL, USDC, 150) },
+      },
+      { leg: usdLeg(SOL_USDC, USDC), answer: { json: minuteCandles(USDC, SOL, 1) } },
+    ]);
+    const got = await price(fill(SOL, USDC, [SOL_USDC]));
+    expect(got.reference?.evidence).toMatchObject({ method: "pair_1m", timeframe: "minute" });
+    expect(h.calls.filter((c) => c.key.includes("/ohlcv/second"))).toHaveLength(1);
+  });
+
+  it("refuses a pair series that names a different quote and falls back to usd_*", async () => {
+    const { price } = custom("demo", [
+      {
+        leg: { ...usdLeg(SOL_USDC, SOL), currency: "token" },
+        answer: { json: minuteCandles(SOL, JUP, 150) },
+      },
+      { leg: usdLeg(SOL_USDC, SOL), answer: { json: minuteCandles(SOL, USDC, 150) } },
+      { leg: usdLeg(SOL_USDC, USDC), answer: { json: minuteCandles(USDC, SOL, 1) } },
+    ]);
+    const got = await price(fill(SOL, USDC, [SOL_USDC]));
+    expect(got.reference?.evidence.method).toBe("usd_1m");
+    expect(got.reference?.price.value.quote).toBe(USDC);
   });
 });
