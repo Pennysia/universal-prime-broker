@@ -35,7 +35,7 @@ function reference(at: number): FillReference {
     bandCentiBps: centiBps(1_000n),
     evidence: {
       method: "pair_1m",
-      pools: ["Pool1111111111111111111111111111111111111111"],
+      pools: ["11111111111111111111111111111112"],
       tokenParam: [SOL],
       timeframe: "minute",
       lastCandleStart: unixMs(at - 80_000),

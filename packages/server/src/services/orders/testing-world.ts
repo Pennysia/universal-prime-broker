@@ -210,3 +210,46 @@ export function landedTxOf(input: {
     logs: [],
   };
 }
+
+function shortvec(bytes: Uint8Array, at: number): [number, number] {
+  let value = 0;
+  for (let shift = 0, i = at; ; shift += 7, i += 1) {
+    const byte = bytes[i] ?? 0;
+    value |= (byte & 0x7f) << shift;
+    if ((byte & 0x80) === 0) return [value, i + 1];
+  }
+}
+
+/** The top-level instructions of a wire v0 transaction (accounts by address, roles as read). */
+export function instructionsOfWire(wire: Uint8Array): Ix[] {
+  const message = wire.subarray(65);
+  const decoded = decodeWire(wire);
+  const keys = decoded.keys.map((k) => k.address);
+  // 0x80, header (3), static keys, blockhash (32), then the instructions.
+  let [count, at] = shortvec(message, 4);
+  at += count * 32 + 32;
+  [count, at] = shortvec(message, at);
+  const out: Ix[] = [];
+  for (let n = 0; n < count; n += 1) {
+    const program = keys[message[at] ?? 0];
+    let size: number;
+    [size, at] = shortvec(message, at + 1);
+    const indices = [...message.subarray(at, at + size)];
+    [size, at] = shortvec(message, at + size);
+    const data = message.slice(at, at + size);
+    at += size;
+    if (program === undefined) throw new Error("instructionsOfWire: bad program index");
+    out.push({
+      programAddress: program,
+      accounts: indices.map((i) => {
+        const key = decoded.keys[i];
+        if (key === undefined) throw new Error("instructionsOfWire: bad account index");
+        const role =
+          `${key.writable ? "w" : "r"}${key.signer ? "s" : ""}` as Ix["accounts"][0]["role"];
+        return { address: key.address, role };
+      }),
+      data,
+    });
+  }
+  return out;
+}

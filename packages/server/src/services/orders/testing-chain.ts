@@ -4,7 +4,7 @@
  * transactions honestly unless the test replaces `simulate`. Sends are recorded byte for byte;
  * statuses come from what the test sets. Nothing here touches a network.
  */
-import { type Lamports, lamports, type Raw } from "@upb/core/model/amount";
+import { type Lamports, lamports, type Raw, type UnixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import { firstSignature } from "@upb/solana/rpc/send";
 import type { Leg } from "@upb/solana/tx/compose";
@@ -23,6 +23,8 @@ import {
   DELIVERED,
   decodeWire,
   honestPost,
+  instructionsOfWire,
+  landedTxOf,
   preWorld,
   simResultOf,
   type World,
@@ -59,6 +61,8 @@ export interface FakeChain extends Rpc {
   /** Landed transactions getTransactions answers, by signature. */
   landed: Map<string, ParsedTx>;
   count(method: string): number;
+  /** Confirms a sent wire: its status and the landed transaction from the honest post world. */
+  land(wire: Uint8Array, blockTime: UnixMs): string;
 }
 
 const RENT: Record<number, Lamports> = { 165: lamports(2_039_280n), 170: lamports(2_074_080n) };
@@ -90,6 +94,23 @@ export async function fakeChain(order: ChainOrder): Promise<FakeChain> {
     feeSamples: [10_000n, 20_000n, 30_000n],
     landed: new Map(),
     count: (method) => calls.filter((c) => c.method === method).length,
+    land(wire, blockTime) {
+      const signature = firstSignature(wire);
+      chain.statuses.set(signature, {
+        slot: 360_000_000n,
+        confirmations: null,
+        failed: false,
+        err: null,
+        confirmationStatus: "confirmed",
+      });
+      const instructions = instructionsOfWire(wire);
+      const post = postFor(wire);
+      chain.landed.set(
+        signature,
+        landedTxOf({ pre, post, wire, instructions, signature, blockTime }),
+      );
+      return signature;
+    },
 
     async getLatestBlockhash(): Promise<Blockhash> {
       record("getLatestBlockhash");
