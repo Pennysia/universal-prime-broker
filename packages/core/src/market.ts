@@ -2,8 +2,16 @@
  * The Shop's independent market reference: CoinGecko USD prices by mint, turned into what the
  * sell amount is worth in the buy token, and each offer's GROSS out compared with it.
  */
-import { convert, crossPrice, diffCentiBps } from "./bps";
-import type { CentiBps, Price, Raw, TokenAmount, UnixMs } from "./model/amount";
+import { crossPrice, diffCentiBps, mulDiv } from "./bps";
+import {
+  type CentiBps,
+  decimals as checkDecimals,
+  type Price,
+  type Raw,
+  type TokenAmount,
+  U64_MAX,
+  type UnixMs,
+} from "./model/amount";
 import { MAX_AGE_MS, type Observed } from "./model/observed";
 import type { Offer, ShopReference } from "./model/offer";
 import { ageMs, usable } from "./observed";
@@ -16,8 +24,10 @@ function checkUsd(o: Observed<Price>, what: string): void {
 }
 
 /**
- * What `sell` is worth in the buy token at the two USD prices, rounded down. Null when either
- * price is missing or the cross price is below 1e-12. Ages are judged by the caller.
+ * What `sell` is worth in the buy token at the two USD prices, rounded down once (sell ×
+ * sellUsd / buyUsd in one division; a rounded cross price would floor twice). Null when either
+ * price is missing, the cross price is below 1e-12, or the result does not fit in u64. Ages are
+ * judged by the caller.
  */
 export function marketOut(
   sell: TokenAmount,
@@ -29,9 +39,17 @@ export function marketOut(
   if (sellUsd === null || buyUsd === null) return null;
   checkUsd(sellUsd, "sell");
   checkUsd(buyUsd, "buy");
-  const cross = crossPrice(sellUsd.value, buyUsd.value, "floor");
-  if (cross === null) return null;
-  return convert(sell, sellDecimals, cross, buyDecimals, "floor")?.raw ?? null;
+  if (sellUsd.value.base !== sell.mint) {
+    throw new RangeError(`unit mismatch: price of ${sellUsd.value.base} for ${sell.mint}`);
+  }
+  if (crossPrice(sellUsd.value, buyUsd.value, "floor") === null) return null;
+  const out = mulDiv(
+    sell.raw * 10n ** BigInt(checkDecimals(buyDecimals)),
+    sellUsd.value.value,
+    10n ** BigInt(checkDecimals(sellDecimals)) * buyUsd.value.value,
+    "floor",
+  );
+  return out > U64_MAX ? null : (out as Raw);
 }
 
 /** The ShopReference for a request: both USD prices as observed, and the market out. */

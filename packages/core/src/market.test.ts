@@ -37,6 +37,18 @@ describe("marketOut", () => {
     expect(marketOut(oneSol, 9, 6, usd(SOL, 150n * E18), usdc)).toBe(150_030_006n);
   });
 
+  it("rounds once, not through a rounded cross price", () => {
+    // 3,000,000 USDC at $1 for SOL at $3 is exactly 1,000,000 SOL; a floored cross price
+    // (0.333333333333333333) would give one raw unit less
+    const sell = { mint: USDC, raw: raw(3_000_000_000_000n) };
+    expect(marketOut(sell, 6, 9, usd(USDC, E18), usd(SOL, 3n * E18))).toBe(10n ** 15n);
+  });
+
+  it("is null when the result does not fit in u64", () => {
+    const sell = { mint: USDC, raw: raw(10n ** 18n) };
+    expect(marketOut(sell, 0, 9, usd(USDC, E18), usd(SOL, E18))).toBeNull();
+  });
+
   it("is null without both prices and refuses non-USD or wrong-mint prices", () => {
     expect(marketOut(oneSol, 9, 6, null, usd(USDC, E18))).toBeNull();
     expect(marketOut(oneSol, 9, 6, usd(SOL, 150n * E18), null)).toBeNull();
