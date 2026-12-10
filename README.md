@@ -10,6 +10,12 @@ Best-price spot trading on Solana, and an honest receipt for every fill.
 Built for the CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn,
 December 2026).
 
+| Trade | Receipt |
+|---|---|
+| ![Trade: offers ranked by net output, each against the CoinGecko market price](docs/screenshots/trade-offers.placeholder.svg) | ![Receipt: market, quoted, minimum, simulated and landed output](docs/screenshots/receipt-ladder.placeholder.svg) |
+| **Report** | **Fill drawer** |
+| ![Report: execution cost, improvement and noise for a wallet's swaps](docs/screenshots/report-summary.placeholder.svg) | ![Fill drawer: reference method, pool, age and band](docs/screenshots/fill-drawer.placeholder.svg) |
+
 ## Where this comes from
 
 Pennysia started in October 2026 as a Solana trading store. For this hackathon we rebuilt its data
@@ -18,7 +24,346 @@ and price tracking, its trade analytics and its execution path from scratch, sta
 repository was written from that date; nothing was copied from the earlier codebase, and the
 commit history is the record.
 
-## Status
+## Run it
 
-Work in progress. Setup steps, the CoinGecko and Solana sections, and screenshots follow as the
-build lands.
+Prerequisites: Node.js 22.14 or later (checked on 22.14, 22.22 and 24.14; CI runs the latest 22
+and 24) and Corepack, which ships with Node and installs the pinned pnpm.
+
+```bash
+corepack enable
+pnpm install && cp .env.example .env && pnpm dev
+```
+
+Open http://localhost:3000. The API listens on http://127.0.0.1:4020; the web forwards
+`/api/*` to it. Every value in `.env.example` is empty, which means "use the default", so the
+copy is optional and everything runs keyless: CoinGecko and GeckoTerminal without a key, the
+public Solana RPC, and the keyless quote providers.
+
+One optional key changes the most: `COINGECKO_API_KEY`. Keyless works; a free
+[Demo key](https://www.coingecko.com/en/api/pricing) raises the call budget and the size of a
+report. The plan is resolved once at start and shown as a badge on the report.
+
+| | Keyless | Demo (free key) | Analyst (paid key) |
+|---|---|---|---|
+| CoinGecko hosts | `api.coingecko.com`, `api.geckoterminal.com` | `api.coingecko.com` + `x-cg-demo-api-key` | `pro-api.coingecko.com` + `x-cg-pro-api-key` |
+| Our call budget | 4 per minute per host | 80 per minute, 300 per day | 400 per minute, 15,000 per day |
+| Report reference | minute candles | minute candles | 1-second candles, minute fallback |
+| Report size | 10 swaps, last 2 days | 50 swaps, last 7 days | 200 swaps, last 30 days |
+| Signatures scanned | 200 | 200 | 1,000 |
+| Badge | Keyless · minute candles | Demo · minute candles | Analyst · 1-second candles |
+
+`COINGECKO_PLAN=auto` (the default) finds the key's host at start: the pro host's `/key` first,
+then the demo host's `/ping`, so at most two calls. A key on the wrong host, or a rejected key,
+stops the start with a message naming the fix.
+
+Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` type-checks and
+builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
+in `.env` (for example `4021` and `http://127.0.0.1:4021`).
+
+## How CoinGecko API is used
+
+CoinGecko is the independent market reference behind every number the product shows. Prices
+from the quote providers are never mixed into it. With a key, every call goes to the key's
+CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls go to
+`api.coingecko.com/api/v3` and the on-chain calls to `api.geckoterminal.com/api/v2`.
+
+| Endpoint | What it feeds on screen | Code |
+|---|---|---|
+| `/simple/token_price/solana?contract_addresses=…&vs_currencies=usd&include_last_updated_at=true` | Trade: **vs market** for each offer, and the price conversion of SOL fees into the output token for **You get (net)**. Priced by mint, so a bridged token is never priced as its underlying; the age is CoinGecko's `last_updated_at`. | `packages/coingecko/src/endpoints/simple-price.ts` |
+| `/onchain/simple/networks/solana/token_price/{mints}` | Trade: the same, for a token the aggregate does not price. The response carries no time, so the value shows "age unknown" and never counts as known for the risk check. | `endpoints/onchain-price.ts` |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Report: the candidate pools for a fill: pools the swap touched first, then the token's pinned pool, then its top 3. A pool holding both tokens enables the pair method. | `endpoints/pools.ts`, `reference/candidates.ts` |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/minute` and `/ohlcv/second` | Report and receipt: the market price just before each fill, its age and its band (method, age and band in each row and in the fill drawer). `token={mint}` is sent on every call, and a response whose base token is not that mint is refused, so a price is never read upside down. | `endpoints/ohlcv.ts`, `reference/` |
+| `/key` (pro host), `/ping` (demo host) | The plan badge. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
+| `/coins/{id}` | Nothing at run time: the offline token-list script reads each token's Solana address and logo, cross-checked against the chain, and the result is committed. | `scripts/tokens/generate.ts` |
+
+**Plan behaviour.** The plan is resolved once at start and frozen (table in [Run it](#run-it)).
+Keyless and Demo price fills with minute candles; an Analyst key uses 1-second candles and falls
+back to minutes per fill when the second history is short. A key the API refuses at run time is
+a report-level plan error, never a per-row "no price". A network failure at start leaves the
+plan unresolved: report routes answer 503 and the probe retries in the background.
+
+**Caching and budget.** One client owns the plan, one HTTP helper (6 s timeout, no redirects, 2
+MiB cap) and one budget per host: a sliding minute window and a UTC-day counter. Trade requests
+may use the whole minute; reports at most 75 % of it, so a running report never starves the
+trade screen. A call that cannot run within 2 s is refused with a retry time (the report waits
+for it) instead of queueing; a 429 pauses the host for its `Retry-After` (60 s without one);
+three failures in a row pause it for 60 s. Trade prices are fresh for 30 s (60 s keyless) and
+served stale for up to 5 minutes while one refresh runs; pool lists are kept for 1 hour; candles
+are cached only once they are final (2 minutes after the candle ends, to cover the indexing
+lag). Every entry lives in memory and expires within 24 hours; nothing from CoinGecko is written
+to disk, and a report keeps only the identifiers needed to fetch its reference again (pool,
+mint, timeframe, candle start).
+
+**Attribution.** The lines are worded as CoinGecko's
+[attribution guide](https://brand.coingecko.com/resources/attribution-guide) asks, linked, and
+placed next to the data they credit (`packages/coingecko/src/attribution.ts`):
+
+| Where | Keyless or Demo | Analyst |
+|---|---|---|
+| Trade, under the offers | "Price data by CoinGecko" (or "Source: GeckoTerminal" for an on-chain price) | "Data provided by CoinGecko" |
+| Report, under the cards and the fills | "On-chain data provided by GeckoTerminal" | "Data provided by CoinGecko" |
+| Fill drawer | "Source: GeckoTerminal", linked to the pool's page | same |
+| Every page footer | "Powered by CoinGecko API" | same |
+
+## How Solana is used
+
+**Wallets sign, they never send.** The web finds wallets through the
+[Wallet Standard](https://github.com/wallet-standard/wallet-standard) (`@wallet-standard/app`)
+and lists every one that supports `solana:mainnet`, `standard:connect` and
+`solana:signTransaction` for version 0 transactions. The web asks the wallet only to sign;
+there is no send path in the web at all.
+
+**Quotes cost no RPC call.** One order is quoted by the keyless providers at once (Jupiter
+`/swap/v2/build`, Raptor `/quote`, Raydium Trade API `/compute/swap-base-in`), each from the
+endpoint we later build from, so the price shown is the price built. A provider that fails
+returns a typed error, never a made-up offer.
+
+**The server builds every transaction.** For the chosen offer it asks the provider again for
+the real wallet, keeps only the provider's one swap instruction (its setup, cleanup and compute
+budget are discarded) and composes a v0 message in this order and no other
+(`packages/solana/src/tx/compose.ts`):
+
+```
+compute budget   limit and price, set by us (priority fee capped at 0.001 SOL)
+setup            create the output token account; when selling SOL, wrap exactly the amount
+guard write      Lighthouse snapshots the input and the output token accounts
+swap             the provider's one swap instruction
+guard assert     output rose by at least the reviewed minimum; input fell by at most the amount
+guard close      the two Lighthouse memories, rent back to the wallet
+tidy             close the wSOL account back to the wallet when SOL is on either side
+tip              5,000 to 10,000 lamports to a published Helius Sender tip account (if on)
+```
+
+Lookup tables are read from the chain by us, and every account of every instruction except the
+swap stays static, so nothing the checks compare can hide in a table.
+
+**Then it checks what it built** (`packages/solana/src/tx/policy/`), and any failure is a
+refusal, never a warning:
+
+1. **Decode:** every instruction is one of the exact shapes the composer writes, or an
+   instruction of a swap program an enabled provider declared; the message must re-encode to
+   the same bytes.
+2. **Grammar:** the sequence above, with exactly one swap and nothing between the swap and its
+   guards.
+3. **Value rules:** one signer (the wallet, as fee payer); the guards name the accounts we
+   derived, with the reviewed minimum and the exact amount; the tip is within bounds and goes to
+   a published tip account.
+4. **Swap rules:** the swap's program and its first data bytes (the instruction discriminator)
+   are on a per-provider allowlist read from the programs' on-chain IDLs; the only wallet-owned
+   writable accounts it may touch are the input, the output and the wSOL account.
+5. **One simulation** of the exact bytes, then the effects: delivery at or above the minimum
+   into the guarded account; no other wallet token account decreased or closed; no delegate,
+   delegated amount, owner or close authority changed on any writable account (so no token
+   approval can ever be granted); the wallet still a plain System account; its SOL spend
+   within amount, fee, tip and the rent we expect.
+
+The two Lighthouse guards make the minimum and the maximum hold on chain as well: if the swap
+delivers less than the minimum or takes more than the amount, the whole transaction fails.
+
+**Exact bytes.** The server stores the message bytes it checked. On submit it accepts only a
+transaction that is exactly one 64-byte signature followed by those bytes, verifies the
+signature against the wallet's ed25519 key, simulates the signed bytes again, and sends its own
+serialization (`packages/solana/src/tx/verify-signed.ts`).
+
+**Sending.** The same bytes go to Helius Sender (keyless, `swqos_only=true`) and to the
+configured RPC at once, with `skipPreflight: true, maxRetries: 0`; the server confirms and
+resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=off` sends through the RPC alone
+and drops the tip from both the composer and the checks.
+
+**Reading swaps for the report.** `getSignaturesForAddress` for the window, then
+`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) in batches of 10. Amounts
+are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
+wallet signed it and it succeeded; balances are summed per account the wallet owns, with wSOL
+merged into SOL; the network fee counts only when the wallet paid it; rent comes from the
+accounts actually opened and closed; tips and other SOL sent outside the swap path are listed
+as fees, not as execution cost. A swap must end with exactly one token out and one token in.
+Token-2022 mints with an extension that changes amounts, their meaning or who controls them
+(transfer fee, interest-bearing, transfer hook, permanent delegate, scaled amount, pausable,
+confidential transfer fee, or any extension not reviewed) are shown as unsupported (`packages/solana/src/read/`).
+
+The RPC client paces itself under the public endpoint's limits (8 requests per second
+overall, 3 per method) and never retries into a 429.
+
+## How the numbers are computed
+
+Every token amount is an exact integer (`bigint`) in the token's smallest unit, from the
+provider's answer to the screen; `number` appears only when a value is formatted for display.
+Every observed value carries its source and its age, and a value that is missing or too old is
+shown as "—" with the reason on hover, never as 0. The math lives in `packages/core/src/`.
+
+**You get (net)** (`fees.ts`, `netOut`). Gross output minus every fee the wallet pays and cannot
+get back (base fee, priority fee, landing tip, third-party fees), each converted into the
+output token at CoinGecko prices no older than 10 minutes and rounded against the user. Rent
+for an account the wallet can close again is shown but not subtracted. If any counted fee
+cannot be converted, net is unknown and the offers are ranked by gross output instead; the table
+says which (`rank.ts`). One `netOut` feeds the ranking, the offer rows, the receipt and the
+report.
+
+**vs market** (`market.ts`). What the sell amount is worth in the buy token at CoinGecko's USD
+prices for the two mints (one division, rounded down), compared with each offer's **gross**
+output, so fees are not counted twice. Positive means worse for the user; differences are
+computed in hundredths of a basis point and rounded toward worse, so a cost is never understated.
+The prices' ages are shown beside it. A difference of 5 % or more, or one that is unknown or
+rests on a price older than 60 s or of unknown age, needs an explicit tick before **Swap**.
+
+**Each fill's reference: method, age, band** (`report-math.ts`, `packages/coingecko/src/reference/`,
+[decision 0003](docs/decisions/0003-reference-method.md)).
+
+- *Method*, in order: `pair` (one pool holding both tokens gives buy per sell directly: one
+  age, one band), then `usd` (one pool per token, priced in USD; the two bands add). Minute
+  candles keyless and on Demo; 1-second candles with an Analyst key.
+- *Age*: only candles that **closed before the fill** count, so the fill's own trade is never
+  part of its reference, and only once they are final (2 minutes after they end). The reference
+  is the close of the last one; its age is at most `blockTime − candle start`, shown as
+  "≤ N s". Over 180 s (minute) or 30 s (1-second) the next pool or method is tried, then the
+  row is `stale`.
+- *Band*: half the price range (highest high to lowest low) of the closed candles in the
+  window before the fill (180 s for minute candles, 10 s for 1-second), relative to the close,
+  and never below 10 bps. Fewer than two distinct prices widens the window once (×3); still
+  too few and the row is `thin_pool`: shown, but kept out of every total.
+- If the wallet's own earlier swap on the same token falls in the window, the reference steps
+  back to before it; when it cannot, the row is flagged and the window widened to include it.
+
+**Cost, improvement, noise** (`report-math.ts`, `summary.ts`). For each fill,
+`marketOut = sell amount × reference price` and `vs market = (marketOut − landed) / marketOut`,
+gross. Above the band it is a **cost**, below minus the band an **improvement**, within it
+**noise**. The dollar figure is `marketOut − landed` at the buy token's USD price from the reference's
+own candles. The summary cards add up the rows that are priced and have a band: execution
+cost, improvement, net (their sum, noise included), within noise, and the band's worst case;
+fees are a separate total, never mixed into execution cost. An empty set is "—", not $0.00.
+The worst fill is chosen by its lower bound (`vs market − band`), so a wide band cannot make a
+fill look worse than it provably is.
+
+**What is not claimed.**
+
+- The reference is a pool's recent price, not the price at the exact moment of the fill;
+  the age and the band say how far that can be off.
+- A cost within the band is reported as noise, not as a cost or a saving.
+- A fill that cannot be priced (for example no pool, no candle, stale, thin pool, budget,
+  unsupported token, pending) is counted and shown with its reason, and left out of the totals.
+- Fees are what the transaction shows; route and LP fees inside the swap are part of
+  execution cost, because the chain does not separate them.
+- No figure is a forecast: the report describes swaps that already landed.
+
+## Security model
+
+There is no external audit, so the rules are enforced by code and tests
+(`scripts/check-rules.test.ts`, the attack tests in `packages/solana/src/tx/attacks.test.ts`):
+
+- **Non-custodial.** The server never holds a key or user funds. Wallets sign; the server
+  sends only the bytes it built and checked.
+- **Exact bytes.** A signed transaction is accepted only as one signature over the exact
+  message the server stored; one changed byte, a second signature or trailing bytes is refused.
+- **Instruction grammar, not just a program allowlist.** One swap instruction from an
+  allowlisted program and discriminator, bracketed by two Lighthouse guards, checked by one
+  simulation.
+- **No token approvals, ever.** A transaction that adds a delegate, raises a delegated amount,
+  changes an owner or sets a close authority to anyone but the wallet is refused.
+- **Never synthesize.** A failing provider or price source is an error result; missing is
+  `null` with a reason, never 0. Example payloads live only in tests, and the smoke test checks
+  that none reaches the production build.
+- **No secrets in git.** Every variable is in `.env.example` with an empty value; `.env` is
+  ignored; CI scans every commit with gitleaks. The API holds every key; the web holds none.
+- **Strict CSP.** Every page gets a fresh nonce; scripts are nonce-only
+  (`'nonce-…' 'strict-dynamic'`), with no `'unsafe-inline'` and, in production, no exception at
+  all (`apps/web/lib/csp.ts`, [decision 0002](docs/decisions/0002-dev-csp-exceptions.md) for
+  development). No inline styles.
+- **Fail closed.** Internal routes need a bearer token (SHA-256, timing-safe compare) and answer
+  503 when none is configured; a bad config value stops the start; cross-site requests are
+  refused; every `/api` route has a rate limit, and every route a deadline.
+- **Pinned supply chain.** Exact dependency versions, a committed lockfile, CI actions pinned by
+  commit SHA.
+
+## Architecture
+
+Two processes, one repository: the API (`apps/server`, `@upb/server`) holds every key and
+talks to Solana, the quote providers and CoinGecko; the web (`apps/web`, Next.js) holds no
+secrets and reaches the API through same-origin `/api/*`. Details, layering rules and the
+request, order and report paths: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+  W[Wallet<br/>Wallet Standard] -- signs only --> B[Browser]
+  B -- "/api/*" --> N[Next.js web<br/>nonce CSP, no secrets]
+  N -- rewrite --> A[API server<br/>router, rate limits]
+  A --> Q[Quote providers<br/>Jupiter, Raptor, Raydium]
+  A --> C[CoinGecko API<br/>and GeckoTerminal]
+  A --> T[Transaction checks<br/>grammar, guards, simulation]
+  T --> R[Solana RPC]
+  A --> S[Helius Sender<br/>and RPC]
+  A --> R
+```
+
+| Package | Role |
+|---|---|
+| `packages/core` | Pure model, exact bigint math, formatting, the wire contract |
+| `packages/config` | Environment → one frozen, typed config (the only reader of `process.env`) |
+| `packages/coingecko` | Plan, budgets, endpoints, fill references, attribution |
+| `packages/solana` | RPC, reading swaps, composing and checking transactions, sending |
+| `packages/sources` | One folder per quote provider, plus the registry |
+| `packages/server` | Router, infrastructure, and the meta, quote, orders and report services |
+| `apps/server`, `apps/web` | The API process and the Next.js front end |
+
+## Configuration
+
+Everything is optional. [`.env.example`](.env.example) lists every variable with its default;
+an empty value means the default. Both dev processes read the one root `.env`. A bad value
+stops the start with a message naming the variable, never its value.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `COINGECKO_API_KEY` | unset (keyless) | A Demo or paid CoinGecko key |
+| `COINGECKO_PLAN` | `auto` | Which host the key belongs to: `auto`, `demo` or `pro` (`demo` and `pro` need a key) |
+| `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC (https, or http on localhost); may carry a key, never logged |
+| `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
+| `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |
+| `API_HOST` | `127.0.0.1` | Address the API binds to |
+| `API_PORT` | `4020` | Port the API listens on |
+| `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (0-5) |
+| `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
+| `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
+
+`.env.example` is checked against the config schema by a test, so the two cannot drift.
+
+## Tests
+
+```bash
+pnpm lint && pnpm typecheck && pnpm test   # Biome, TypeScript, unit tests (no network)
+pnpm test:live                             # keyless, read-only calls to the real services
+pnpm smoke                                 # the README path end to end (below)
+```
+
+- **Unit tests** (Vitest) run with injected clocks and fake fetch and RPC, never the network:
+  exact-math invariants with fast-check, number-correctness fixtures, the security attack
+  tests (each refused), the router's steps in order, and every provider parser.
+- **Live tests** (`*.live.test.ts`) call the real keyless services one file at a time and never
+  sign; each skips itself unless `UPB_LIVE=1`.
+- **`pnpm smoke`** starts the API on a free port with every default, builds and starts the
+  production web pointed at it, then requests meta, tokens and one keyless SOL → USDC quote
+  through the web, checks the CSP and its nonce on every script of the Trade and Report pages,
+  and checks that no example payload reached the build. CI runs it on a clean runner with the
+  commands from [Run it](#run-it) (`.github/workflows/smoke.yml`). Its build replaces
+  `apps/web/.next` and forwards `/api/*` to that run's port, so run `pnpm build` again before
+  starting the web yourself; `pnpm smoke --skip-build` reuses it with the API on the same port.
+- **Rules** (`scripts/check-rules.test.ts`) turn the hard rules into checks: `process.env` only
+  in config, no inline styles, exact versions, no real sleeps in tests, layering, no secrets in
+  the tree, file length.
+
+## Attribution
+
+Market data comes from the [CoinGecko API](https://www.coingecko.com/en/api/). In the app,
+each line sits next to the data it credits, worded per CoinGecko's
+[attribution guide](https://brand.coingecko.com/resources/attribution-guide) and linked:
+"[Price data by CoinGecko](https://www.coingecko.com)" on the trade screen,
+"[On-chain data provided by GeckoTerminal](https://www.geckoterminal.com)" on the report,
+"Source: GeckoTerminal" with a link to the pool in the fill drawer, and
+"[Powered by CoinGecko API](https://www.coingecko.com/en/api/)" in the footer; with a paid key
+the first two read "[Data provided by CoinGecko](https://www.coingecko.com/en/api)". Token
+logos are loaded from CoinGecko's image host. This project is not affiliated with or endorsed
+by CoinGecko.
+
+Quotes come from the public APIs of Jupiter, Raptor (Solana Tracker) and Raydium; on-chain
+guards use the Lighthouse program; transactions land through Helius Sender and Solana RPC.
+Names and marks belong to their owners.

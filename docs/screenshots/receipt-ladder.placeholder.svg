@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <title>Receipt ladder (placeholder)</title>
+  <rect width="1280" height="720" fill="#111316"/>
+  <rect x="24" y="24" width="1232" height="672" fill="none" stroke="#2a2f36" stroke-width="2" stroke-dasharray="12 8"/>
+  <text x="640" y="340" fill="#e6e9ec" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="44" text-anchor="middle">Receipt ladder</text>
+  <text x="640" y="400" fill="#9aa3ad" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="26" text-anchor="middle">Placeholder: the screenshot from a real run replaces this file</text>
+</svg>
