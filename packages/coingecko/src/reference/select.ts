@@ -6,17 +6,19 @@
  * candle that could end by the cutoff is final (index lag) the answer is `pending`. The band is
  * half the high-low range of the closed candles in the window, over the reference close,
  * floored at the modelling constant; with fewer than 2 distinct prices the window is widened
- * once, and still thin means no band (`thin_pool`).
+ * once, and still thin means no band (`thin_pool`), unless the pool passed the reserve guard
+ * and the widened window is flat over enough candles: then the band is the floor (0006, rule 5).
  */
-import { type CentiBps, centiBps, type UnixMs, unixMs } from "@upb/core/model/amount";
+import { type CentiBps, type PriceE18, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
+import type { ReferenceMethod } from "@upb/core/model/report";
+import { BAND_FLOOR_CENTI_BPS, type BandOptions, bandFromWindow } from "@upb/core/report-math";
 import { INTERVAL_MS } from "../endpoints/ohlcv";
 import type { Candle, CandleSeries } from "../types";
 import { BAND_WINDOW_MS, MAX_REFERENCE_AGE_MS, WIDEN_FACTOR } from "./plan-windows";
 
-/** 10 bps: the band's floor for candle methods (listed in the README's Assumptions). */
-export const CANDLE_BAND_FLOOR = centiBps(1_000n);
-const FULL = 1_000_000n;
+/** 10 bps: the band's floor for candle methods (core, decision 0003). */
+export const CANDLE_BAND_FLOOR = BAND_FLOOR_CENTI_BPS.candles;
 
 export type Selection =
   | {
@@ -31,33 +33,26 @@ export type Selection =
     }
   | { ok: false; reason: "pending" | "no_candle" | "stale" };
 
+/** The candle method a series serves: `currency=token` is a pair leg, `usd` a USD leg. */
+export function candleMethod(query: CandleSeries["query"]): ReferenceMethod {
+  const pair = query.currency === "token";
+  if (query.timeframe === "second") return pair ? "pair_1s" : "usd_1s";
+  return pair ? "pair_1m" : "usd_1m";
+}
+
 /**
- * Half of (max high − min low) / close in centi-bps, rounded up (wider is the safe side),
- * floored at `floor`. Null with fewer than 2 distinct prices. Stands in for core's
- * bandFromWindow until it lands.
+ * Core's one band formula over candles: half of (max high − min low) / close in centi-bps,
+ * rounded up, floored at 10 bps; null with fewer than 2 distinct prices unless the pool is
+ * deep and the window flat (decision 0006, rule 5).
  */
 export function bandFromCandles(
   candles: readonly Candle[],
-  close: bigint,
-  floor: CentiBps,
+  close: PriceE18,
+  method: ReferenceMethod,
+  options: BandOptions = {},
 ): { band: CentiBps | null; distinct: number } {
-  const prices = new Set<bigint>();
-  for (const c of candles) {
-    prices.add(c.high);
-    prices.add(c.low);
-    prices.add(c.close);
-  }
-  if (prices.size < 2 || close <= 0n) return { band: null, distinct: prices.size };
-  let high = 0n;
-  let low = -1n;
-  for (const c of candles) {
-    if (c.high > high) high = c.high;
-    if (low < 0n || c.low < low) low = c.low;
-  }
-  const numerator = (high - low) * FULL;
-  const denominator = 2n * close;
-  const raw = (numerator + denominator - 1n) / denominator;
-  return { band: centiBps(raw > floor ? raw : floor), distinct: prices.size };
+  const { bandCentiBps, distinctPrices } = bandFromWindow(candles, close, method, options);
+  return { band: bandCentiBps, distinct: distinctPrices };
 }
 
 export interface SelectOptions {
@@ -67,6 +62,11 @@ export interface SelectOptions {
   cutoff?: UnixMs;
   /** Extra history the band window must include (own trade in window, C4). */
   windowFrom?: UnixMs;
+  /**
+   * The pool passed the reserve guard (decision 0006). Only then may a flat window that is
+   * still flat after widening get the floor band. Default false: it stays thin.
+   */
+  deepPool?: boolean;
 }
 
 export function selectReference(series: CandleSeries, options: SelectOptions): Selection {
@@ -84,13 +84,17 @@ export function selectReference(series: CandleSeries, options: SelectOptions): S
   const age = options.blockTime - last.start;
   if (age > MAX_REFERENCE_AGE_MS[timeframe]) return { ok: false, reason: "stale" };
 
-  const bandFor = (widthMs: number) => {
+  const method = candleMethod(series.query);
+  const bandFor = (widthMs: number, deepPool: boolean) => {
     const from = Math.min(cutoff - widthMs, options.windowFrom ?? Number.POSITIVE_INFINITY);
     const inWindow = closed.filter((c) => c.start >= from);
-    return { from, ...bandFromCandles(inWindow, last.close, CANDLE_BAND_FLOOR) };
+    return { from, ...bandFromCandles(inWindow, last.close, method, { deepPool }) };
   };
-  let band = bandFor(BAND_WINDOW_MS[timeframe]);
-  if (band.band === null) band = bandFor(BAND_WINDOW_MS[timeframe] * WIDEN_FACTOR);
+  let band = bandFor(BAND_WINDOW_MS[timeframe], false);
+  // Still one price after widening: the floor in a deep pool (0006, rule 5), else thin_pool.
+  if (band.band === null) {
+    band = bandFor(BAND_WINDOW_MS[timeframe] * WIDEN_FACTOR, options.deepPool === true);
+  }
 
   return {
     ok: true,

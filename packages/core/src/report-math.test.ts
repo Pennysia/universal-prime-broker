@@ -24,6 +24,7 @@ import {
   guardReason,
   IMPLAUSIBLE_FLOOR_CENTI_BPS,
   MAX_BAND_CENTI_BPS,
+  MIN_FLAT_POINTS,
   plausibleLimit,
 } from "./report-math";
 
@@ -65,6 +66,32 @@ describe("bandFromWindow", () => {
     });
   });
 
+  it("a deep pool's flat window of enough points gets the floor (decision 0006, rule 5)", () => {
+    const flat = (n: number) => Array.from({ length: n }, () => candle(5n * E18, 5n * E18));
+    const deep = { deepPool: true };
+    expect(MIN_FLAT_POINTS).toBe(3);
+    expect(bandFromWindow(flat(3), p(5n * E18), "pair_1m", deep)).toEqual({
+      bandCentiBps: BAND_FLOOR_CENTI_BPS.candles,
+      distinctPrices: 1,
+    });
+    expect(bandFromWindow(flat(3), p(5n * E18), "prior_trade", deep).bandCentiBps).toBe(
+      BAND_FLOOR_CENTI_BPS.prior_trade,
+    );
+    // Too few points, a pool not known to be deep, or a flat price that is not the reference.
+    expect(bandFromWindow(flat(2), p(5n * E18), "pair_1m", deep).bandCentiBps).toBeNull();
+    expect(bandFromWindow(flat(3), p(5n * E18), "pair_1m").bandCentiBps).toBeNull();
+    expect(bandFromWindow(flat(3), p(5n * E18), "pair_1m", { deepPool: false }).bandCentiBps).toBe(
+      null,
+    );
+    expect(bandFromWindow(flat(3), p(6n * E18), "pair_1m", deep).bandCentiBps).toBeNull();
+    expect(bandFromWindow([], p(5n * E18), "pair_1m", deep).bandCentiBps).toBeNull();
+    // A varied window is unchanged by the option.
+    const varied = [candle(101n * E18, 100n * E18), candle(103n * E18, 101n * E18)];
+    expect(bandFromWindow(varied, p(100n * E18), "usd_1m", deep)).toEqual(
+      bandFromWindow(varied, p(100n * E18), "usd_1m"),
+    );
+  });
+
   it("refuses malformed candles and a non-positive close", () => {
     expect(() => bandFromWindow([candle(1n, 2n)], p(1n), "pair_1m")).toThrow(RangeError);
     expect(() => bandFromWindow([candle(1n, 0n)], p(1n), "pair_1m")).toThrow(RangeError);
@@ -88,6 +115,10 @@ describe("bandFromWindow", () => {
           expect(bandCentiBps > 0n).toBe(true);
           expect(bandCentiBps >= bandFloor(method)).toBe(true);
         }
+        // In a deep pool the band is null only for a window too thin to show a stable price.
+        const deep = bandFromWindow(points, p(close), method, { deepPool: true }).bandCentiBps;
+        if (distinctPrices >= 2) expect(deep).toBe(bandCentiBps);
+        if (deep !== null) expect(deep >= bandFloor(method)).toBe(true);
       }),
     );
   });

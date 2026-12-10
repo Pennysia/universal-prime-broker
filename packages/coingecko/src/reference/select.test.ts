@@ -2,7 +2,7 @@ import { mint, priceE18, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import { describe, expect, it } from "vitest";
 import type { Candle, CandleSeries, Timeframe } from "../types";
-import { bandFromCandles, CANDLE_BAND_FLOOR, selectReference } from "./select";
+import { bandFromCandles, CANDLE_BAND_FLOOR, candleMethod, selectReference } from "./select";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
 const NOON = 1_796_904_000_000;
@@ -76,13 +76,14 @@ describe("selectReference", () => {
     // (101 − 99) / 100 / 2 = 1 % = 10,000 centi-bps.
     expect(selectReference(s, { blockTime: FILL })).toMatchObject({ bandCentiBps: 10_000n });
     const tight = [c(NOON - MIN, 1_000_000, 1_000_001, 1_000_000)];
-    expect(bandFromCandles(tight, BigInt(1_000_000) * E18, CANDLE_BAND_FLOOR).band).toBe(1_000n);
+    const close = priceE18(BigInt(1_000_000) * E18);
+    expect(bandFromCandles(tight, close, "usd_1m").band).toBe(CANDLE_BAND_FLOOR);
   });
 
   it("band rounds up when the division is not exact (wider is the safe side)", () => {
     // (3 − 2) / 3 / 2 = 1/6 = 166,666.67 centi-bps → 166,667.
     const odd = [c(NOON - MIN, 2, 3, 3)];
-    expect(bandFromCandles(odd, 3n * E18, CANDLE_BAND_FLOOR).band).toBe(166_667n);
+    expect(bandFromCandles(odd, priceE18(3n * E18), "pair_1m").band).toBe(166_667n);
   });
 
   it("a thin window is widened once, then has no band", () => {
@@ -94,6 +95,33 @@ describe("selectReference", () => {
     const thin = series([c(NOON - MIN, 100, 100, 100)]);
     const t = selectReference(thin, { blockTime: FILL });
     expect(t).toMatchObject({ ok: true, bandCentiBps: null, distinctPrices: 1 });
+  });
+
+  it("a deep pool's window still flat after widening gets the floor (0006, rule 5)", () => {
+    const flat = (n: number) =>
+      Array.from({ length: n }, (_, i) => c(NOON - (n - i) * MIN, 100, 100, 100));
+    // Three flat minutes in the 3-minute window: widened to 9 minutes, still one price.
+    const deep = selectReference(series(flat(3)), { blockTime: FILL, deepPool: true });
+    expect(deep).toMatchObject({ ok: true, bandCentiBps: CANDLE_BAND_FLOOR, distinctPrices: 1 });
+    expect(deep.ok && deep.window.from).toBe(FILL - 540_000);
+    // The same window without the reserve guard's word stays thin.
+    const unknown = selectReference(series(flat(3)), { blockTime: FILL });
+    expect(unknown).toMatchObject({ ok: true, bandCentiBps: null, distinctPrices: 1 });
+    // Too few candles, even widened: thin.
+    const few = selectReference(series(flat(2)), { blockTime: FILL, deepPool: true });
+    expect(few).toMatchObject({ ok: true, bandCentiBps: null, distinctPrices: 1 });
+    // A different price in the widened window gives the measured band, not the floor.
+    const varied = series([c(NOON - 6 * MIN, 90, 110, 100), ...flat(3)]);
+    const v = selectReference(varied, { blockTime: FILL, deepPool: true });
+    expect(v.ok && v.bandCentiBps).toBe(100_000n);
+  });
+
+  it("names the candle method a series serves", () => {
+    const q = series([]).query;
+    expect(candleMethod(q)).toBe("usd_1m");
+    expect(candleMethod({ ...q, currency: "token" })).toBe("pair_1m");
+    expect(candleMethod({ ...q, timeframe: "second" })).toBe("usd_1s");
+    expect(candleMethod({ ...q, currency: "token", timeframe: "second" })).toBe("pair_1s");
   });
 
   it("second candles use a 10 s window and a 30 s maximum age", () => {
