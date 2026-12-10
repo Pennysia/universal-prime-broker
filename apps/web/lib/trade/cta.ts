@@ -125,6 +125,14 @@ export function ctaState(input: CtaInput): CtaState {
   return { label: "Swap", enabled: true, reason: null, action };
 }
 
+/**
+ * Whether the inline wallet picker the Connect click opened stays open: it closes for good once
+ * a wallet connects, so a later disconnect does not bring it back unasked.
+ */
+export function pickerOpen(opened: boolean, connected: boolean): boolean {
+  return opened && !connected;
+}
+
 /** The click's check: the button must still say what the click does. */
 export function assertCta(state: CtaState, action: CtaAction): void {
   if (!state.enabled || state.action !== action) {

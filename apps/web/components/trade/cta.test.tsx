@@ -2,7 +2,14 @@ import { QUOTE_BOOK_EXAMPLE } from "@upb/core/contract/examples/quote";
 import type { CentiBps } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import { describe, expect, it } from "vitest";
-import { assertCta, type CtaInput, ctaState, riskAccepted, tickFor } from "../../lib/trade/cta";
+import {
+  assertCta,
+  type CtaInput,
+  ctaState,
+  pickerOpen,
+  riskAccepted,
+  tickFor,
+} from "../../lib/trade/cta";
 import { decodeBook } from "../../lib/trade/testing";
 import { markup } from "../../lib/ui/testing";
 import { RiskTick } from "./RiskTick";
@@ -123,6 +130,16 @@ describe("riskAccepted", () => {
     expect(riskAccepted(tick(RISKY), RISKY, "CONSTRUCTED-EXAMPLE-other-key")).toBe(false);
     expect(riskAccepted(tick(UNKNOWN), UNKNOWN, "CONSTRUCTED-EXAMPLE-other-key")).toBe(false);
     expect(riskAccepted(tick(RISKY), RISKY, null)).toBe(false);
+  });
+});
+
+describe("pickerOpen", () => {
+  it("closes for good once a wallet connects", () => {
+    expect(pickerOpen(true, false)).toBe(true);
+    expect(pickerOpen(true, true)).toBe(false);
+    // After that connect, the screen keeps false: a later disconnect does not reopen it.
+    expect(pickerOpen(pickerOpen(true, true), false)).toBe(false);
+    expect(pickerOpen(false, false)).toBe(false);
   });
 });
 

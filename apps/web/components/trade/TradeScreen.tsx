@@ -10,6 +10,7 @@ import {
   type CtaInput,
   ctaState,
   MIN_OFFER_LEFT_MS,
+  pickerOpen,
   type RiskTick as Tick,
 } from "../../lib/trade/cta";
 import { rankedOffers, tokenLookup } from "../../lib/trade/offers";
@@ -46,6 +47,9 @@ export function TradeScreen() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [tick, setTick] = useState<Tick | null>(null);
   const [picking, setPicking] = useState(false);
+  // Close the picker once a wallet connects (state adjusted during render, React's pattern).
+  const picker = pickerOpen(picking, wallet.status === "connected");
+  if (picker !== picking) setPicking(picker);
   const { runner, event } = useOrder();
   /** The book's market out when the order started: the receipt's market at quote. */
   const startedMarketOut = useRef<Raw | null>(null);
@@ -165,7 +169,7 @@ export function TradeScreen() {
           />
         ) : null}
         <SwapButton state={cta} onAction={onAction} />
-        {picking && wallet.status !== "connected" ? (
+        {picker ? (
           <WalletPicker
             wallets={wallets}
             connecting={wallet.status === "connecting" ? wallet.name : null}
