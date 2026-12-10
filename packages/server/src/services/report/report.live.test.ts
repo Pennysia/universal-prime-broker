@@ -117,9 +117,10 @@ describe.skipIf(!live())("keyless report (live)", () => {
       const reasons = view.rows.map((r) => r.unpricedReason ?? "priced").join(", ");
       expect(priced.length, `priced ${priced.length}: ${reasons}`).toBeGreaterThanOrEqual(3);
       for (const row of priced) {
-        expect(["pair_1m", "usd_1m"]).toContain(row.reference?.evidence.method);
+        const method = row.reference?.evidence.method;
+        expect(["pair_1m", "usd_1m", "prior_trade"]).toContain(method);
         expect(row.reference?.ageUpperS).toBeGreaterThan(0);
-        expect(row.reference?.ageUpperS).toBeLessThanOrEqual(180);
+        expect(row.reference?.ageUpperS).toBeLessThanOrEqual(method === "prior_trade" ? 601 : 180);
         expect(row.reference?.bandCentiBps ?? 0n).toBeGreaterThan(0n);
         expect(row.cost.vsMarketCentiBps).not.toBeNull();
       }
