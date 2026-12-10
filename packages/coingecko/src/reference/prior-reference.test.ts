@@ -4,7 +4,7 @@
  * trade time in the evidence; without a trades loader the method is skipped. Constructed
  * answers only (ADR 0004).
  */
-import { type Mint, mint, raw, unixMs, wallet } from "@upb/core/model/amount";
+import { type Mint, mint, priceE18, raw, unixMs, wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { ohlcvRequest } from "../endpoints/ohlcv";
 import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
@@ -17,7 +17,7 @@ import {
 } from "../endpoints/trades";
 import { tradeRow } from "../endpoints/trades.test";
 import { harness, routeOf } from "../harness.test";
-import type { PriceFillInput } from "../types";
+import type { CandleQuery, PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
 import { fillQuery } from "./plan-windows";
 import { priceByPriorTrade } from "./prior-reference";
@@ -34,6 +34,7 @@ const NOON = 1_796_904_000_000;
 const MIN = 60_000;
 const FILL_AT = unixMs(NOON + 20_000);
 const NOW = NOON + 60 * MIN;
+const E15 = 10n ** 15n;
 const iso = (ms: number) => new Date(ms).toISOString().replace(".000", "");
 
 const entry = (address: string, base: Mint, quote: Mint) => ({
@@ -196,6 +197,70 @@ describe("prior_trade on Analyst: trades in a range around the fill", () => {
     const got = await outcome;
     expect(asked).toEqual([{ pool: LONG_SOL, range: rangeFor(FILL_AT, 600_000) }]);
     expect("reference" in got && got.reference.evidence.method).toBe("prior_trade");
+  });
+
+  it("values the buy token in dollars from the buy mint's first pool", async () => {
+    const USD_POOL = "9wFFyRfZBsuAha4YcuxcXLKwMxJR43S7fPfQLusDBzvT";
+    const asked: string[] = [];
+    const usd = (start: number, close: bigint) => {
+      const p = priceE18(close);
+      return { start: unixMs(start), open: p, high: p, low: p, close: p };
+    };
+    const trades: TradesLoader = async (query) => ({
+      ok: true,
+      value: {
+        query,
+        trades: [trade("a", 90, 2000n), trade("b", 30, 2010n)],
+        truncated: false,
+        fetchedAt: unixMs(NOW),
+      },
+    });
+    const ctx = {
+      input: { fill, ownSwaps: [], pinnedPools: new Map() },
+      candles: async (query: CandleQuery) => {
+        asked.push(`${query.pool} ${query.currency} ${query.token}`);
+        const candles = [usd(NOON - 2 * MIN, 74n * E15), usd(NOON - MIN, 75n * E15)];
+        const value = { query, base: LONG, quote: "usd" as const, candles, fetchedAt: unixMs(NOW) };
+        return { ok: true as const, value };
+      },
+      priority: "report" as const,
+      now: NOW,
+    };
+    const buy = [{ address: USD_POOL, origin: "top" as const, pool: null }];
+    const got = await priceByPriorTrade(ctx, trades, { pair, buy }, true);
+    expect(asked).toEqual([`${USD_POOL} usd ${LONG}`]);
+    expect("reference" in got && got.reference.buyUsd).toEqual({
+      value: { value: 75n * E15, base: LONG, quote: "usd" },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: NOON - MIN,
+      fetchedAt: NOW,
+    });
+  });
+
+  it("prefers a later pair pool with a band over a thin first one", async () => {
+    const THIN = "HWHvQhFmJB3NUcu1aihKmrKegfVxBEHzwVX6yZCKEsi1";
+    const trades: TradesLoader = async (query) => {
+      const list =
+        query.pool === THIN
+          ? [trade("only", 30, 2000n)]
+          : [trade("a", 90, 2000n), trade("b", 30, 2010n)];
+      return { ok: true, value: { query, trades: list, truncated: false, fetchedAt: unixMs(NOW) } };
+    };
+    const ctx = {
+      input: { fill, ownSwaps: [], pinnedPools: new Map() },
+      candles: async () => ({ ok: false as const, reason: "not_found" as const, retryAt: null }),
+      priority: "report" as const,
+      now: NOW,
+    };
+    const thinPool = { address: THIN, origin: "in_tx" as const, pool: null };
+    const both = [thinPool, ...pair];
+    const got = await priceByPriorTrade(ctx, trades, { pair: both, buy: [] }, true);
+    expect("reference" in got && got.reference.evidence.pools).toEqual([LONG_SOL]);
+    expect("reference" in got && got.reference.bandCentiBps).toBe(5_000n);
+    // With only the thin pool, it is the fallback: shown, with no band.
+    const alone = await priceByPriorTrade(ctx, trades, { pair: [thinPool], buy: [] }, true);
+    expect("reference" in alone && alone.reference.evidence.pools).toEqual([THIN]);
+    expect("reference" in alone && alone.reference.bandCentiBps).toBeNull();
   });
 
   it("uses nothing from a truncated range", async () => {
