@@ -1,0 +1,18 @@
+{
+  "name": "@upb/sources",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Quote providers (one folder each) with their swap program rules and the registry.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "@upb/core": "workspace:*",
+    "@upb/solana": "workspace:*"
+  },
+  "devDependencies": {
+    "@upb/testkit": "workspace:*"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@upb/solana",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Solana RPC client, balance deltas, swap reading, sending and the transaction security core.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "@upb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@upb/testkit": "workspace:*"
+  }
+}

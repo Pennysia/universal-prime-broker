@@ -1,0 +1,16 @@
+{
+  "name": "@upb/coingecko",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plan-aware CoinGecko and GeckoTerminal client, budgets, references and fill pricing.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@upb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@upb/testkit": "workspace:*"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@upb/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The API: router, infrastructure, service modules and the composition root.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@upb/coingecko": "workspace:*",
+    "@upb/config": "workspace:*",
+    "@upb/core": "workspace:*",
+    "@upb/solana": "workspace:*",
+    "@upb/sources": "workspace:*"
+  },
+  "devDependencies": {
+    "@upb/testkit": "workspace:*"
+  }
+}

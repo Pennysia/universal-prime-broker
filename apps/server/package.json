@@ -1,0 +1,18 @@
+{
+  "name": "@upb/server-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs the API with @hono/node-server (tsx, no bundle).",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.5",
+    "@upb/config": "workspace:*",
+    "@upb/server": "workspace:*",
+    "hono": "4.13.16",
+    "tsx": "4.23.15"
+  }
+}

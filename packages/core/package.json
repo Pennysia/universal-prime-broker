@@ -1,0 +1,13 @@
+{
+  "name": "@upb/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure, isomorphic domain model, exact number math, formatting and the wire contract.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "valibot": "1.6.0"
+  }
+}

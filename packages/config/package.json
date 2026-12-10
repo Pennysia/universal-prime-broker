@@ -1,0 +1,16 @@
+{
+  "name": "@upb/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The environment schema, parsed once into a frozen, typed Config.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@upb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@upb/testkit": "workspace:*"
+  }
+}
