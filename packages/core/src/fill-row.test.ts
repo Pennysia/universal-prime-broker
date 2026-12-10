@@ -106,6 +106,13 @@ describe("buildFillRow", () => {
     expect(row.flags).toEqual([]);
   });
 
+  it("rounds feesUsd up", () => {
+    const ref = { ...reference(1_000n), buyUsd: observed(E18 - 1n, USDC, "usd") };
+    const row = buildFillRow(swap(148_500_000n), { ...priced(), reference: ref }, null);
+    // 750 raw USDC × $0.999999999999999999 = $0.00074999999999999925 → up
+    expect(row.cost.feesUsd).toBe(750_000_000_000_000n);
+  });
+
   it("builds a upb row with every ladder stage", () => {
     const row = buildFillRow(swap(148_600_000n), priced(), stages(148_000_000n, 148_700_000n));
     expect(row.via).toBe("upb");

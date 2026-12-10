@@ -18,6 +18,7 @@ import {
   bandFloor,
   bandFromWindow,
   bandUsd,
+  costClass,
   fillCost,
 } from "./report-math";
 
@@ -134,6 +135,34 @@ describe("fillCost", () => {
     expect(fillCost(sell, landed(149_250_000n), reference(5_000n)).class).toBe("noise"); // = band
   });
 
+  it("classes vsMarket exactly at −band as noise, and one past it as improvement", () => {
+    // 150,750,000 against a market of 150,000,000 is exactly 50 bps better
+    const atEdge = fillCost(sell, landed(150_750_000n), reference(5_000n));
+    expect(atEdge.vsMarketCentiBps).toBe(-5_000n);
+    expect(atEdge.class).toBe("noise");
+    const band = 5_000n as CentiBps;
+    expect(costClass(-5_000n as CentiBps, band)).toBe("noise");
+    expect(costClass(5_000n as CentiBps, band)).toBe("noise");
+    expect(costClass(-5_001n as CentiBps, band)).toBe("improvement");
+    expect(costClass(5_001n as CentiBps, band)).toBe("cost");
+  });
+
+  it("rounds toward worse: marketOut down, costUsd up", () => {
+    // 150.0000005 USDC per SOL: 1 SOL is worth 150,000,000.5 raw USDC → 150,000,000
+    const ref = {
+      ...reference(5_000n),
+      price: observed(150_000_000_500_000_000_000n, SOL, USDC),
+      buyUsd: observed(E18 - 1n, USDC, "usd"), // $0.999999999999999999
+    };
+    const cost = fillCost(sell, landed(148_500_000n), ref);
+    expect(cost.marketOut).toBe(150_000_000n);
+    // 1,500,000 raw × $0.999999999999999999 = $1.4999999999999999985 → up
+    expect(cost.costUsd).toBe(1_499_999_999_999_999_999n);
+    // an improvement is rounded up too, toward a smaller gain
+    const gain = fillCost(sell, landed(151_500_000n), ref);
+    expect(gain.costUsd).toBe(-1_499_999_999_999_999_998n);
+  });
+
   it("keeps the cost but no class for a thin pool, and no dollars without a USD price", () => {
     const thin = fillCost(sell, landed(148_500_000n), reference(null));
     expect(thin.vsMarketCentiBps).toBe(10_000n);
@@ -189,6 +218,15 @@ describe("bandUsd", () => {
     // 150 USDC × 50 bps = 0.75 USDC
     expect(bandUsd(raw(150_000_000n), 5_000n as CentiBps, { mint: USDC, decimals: 6 }, usd)).toBe(
       750_000_000_000_000_000n,
+    );
+  });
+
+  it("rounds both steps up (the worst case is never understated)", () => {
+    const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    const usd: Price = { value: (E18 - 1n) as PriceE18, base: USDC, quote: "usd" };
+    // 150,000,001 × 50 bps = 750,000.005 raw → 750,001; × $0.999999999999999999 → up
+    expect(bandUsd(raw(150_000_001n), 5_000n as CentiBps, { mint: USDC, decimals: 6 }, usd)).toBe(
+      750_001_000_000_000_000n,
     );
   });
 });
