@@ -38,7 +38,7 @@ const E15 = 10n ** 15n;
 const iso = (ms: number) => new Date(ms).toISOString().replace(".000", "");
 
 const entry = (address: string, base: Mint, quote: Mint) => ({
-  attributes: { address },
+  attributes: { address, reserve_in_usd: "1000000" },
   relationships: {
     base_token: { data: { id: `solana_${base}` } },
     quote_token: { data: { id: `solana_${quote}` } },

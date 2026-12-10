@@ -18,7 +18,7 @@ const FILL_AT = unixMs(NOON + 20_000);
 const NOW = NOON + 60 * MIN;
 
 const entry = (address: string) => ({
-  attributes: { address },
+  attributes: { address, reserve_in_usd: "1000000" },
   relationships: {
     base_token: { data: { id: `solana_${SOL}` } },
     quote_token: { data: { id: `solana_${USDC}` } },

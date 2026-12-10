@@ -50,7 +50,7 @@ const closedBefore = (at: number, interval: number, mid: number): Row[] => {
 const pools = {
   data: [
     {
-      attributes: { address: POOL },
+      attributes: { address: POOL, reserve_in_usd: "1000000" },
       relationships: {
         base_token: { data: { id: `solana_${SOL}` } },
         quote_token: { data: { id: `solana_${USDC}` } },

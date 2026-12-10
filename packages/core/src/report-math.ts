@@ -6,6 +6,14 @@ import { CENTI_BPS_ONE, ceilDiv, convert, diffCentiBps, mulDiv, rawToUsd } from 
 import type { CentiBps, Mint, Price, PriceE18, Raw, UsdE18 } from "./model/amount";
 import type { CostClass, FillCost, FillReference, ReferenceMethod } from "./model/report";
 
+const USD = 10n ** 18n;
+
+/**
+ * Decision 0006, guard 1: a pool is a reference only when its reserve is known and at least
+ * $10,000 (USD × 1e18). A fresh launch's $81 pool is not a market price.
+ */
+export const MIN_REFERENCE_RESERVE_USD = (10_000n * USD) as UsdE18;
+
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
   candles: 1_000n as CentiBps,

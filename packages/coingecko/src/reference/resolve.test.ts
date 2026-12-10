@@ -23,7 +23,7 @@ const MIN = 60_000;
 const FILL_AT = unixMs(NOON + 20_000);
 
 const poolEntry = (address: string, base: Mint, quote: Mint) => ({
-  attributes: { address, reserve_in_usd: "1000" },
+  attributes: { address, reserve_in_usd: "1000000" },
   relationships: {
     base_token: { data: { id: `solana_${base}` } },
     quote_token: { data: { id: `solana_${quote}` } },

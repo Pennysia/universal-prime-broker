@@ -27,7 +27,7 @@ import type {
   PriceFillResult,
   Timeframe,
 } from "../types";
-import { type Candidate, candidatePools, pairPools } from "./candidates";
+import { type Candidate, candidatePools, deepOnly, pairPools } from "./candidates";
 import type { CandleLoader } from "./finality";
 import { type Attempt, type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
 import { priceByPriorTrade } from "./prior-reference";
@@ -104,8 +104,11 @@ export interface MethodCandidates {
   pair: readonly Candidate[];
   sell: readonly Candidate[];
   buy: readonly Candidate[];
+  /** True when a pool was left out for a reserve under the minimum or unknown (0006). */
+  refusedThin?: boolean;
 }
 
+/** The candidate lists, keeping only pools deep enough to be a reference (decision 0006). */
 export function candidatesFor(
   input: PriceFillInput,
   pools: { sell: PoolInfo[]; buy: PoolInfo[] },
@@ -116,10 +119,14 @@ export function candidatesFor(
   const pinSell = pinnedPools.get(sell) ?? null;
   const pinBuy = pinnedPools.get(buy) ?? null;
   const keys = fill.accountKeys;
+  const pair = deepOnly(pairPools(sell, buy, pools.sell, pools.buy, keys, [pinSell, pinBuy]));
+  const sellLeg = deepOnly(candidatePools(sell, pools.sell, keys, pinSell));
+  const buyLeg = deepOnly(candidatePools(buy, pools.buy, keys, pinBuy));
   return {
-    pair: pairPools(sell, buy, pools.sell, pools.buy, keys, [pinSell, pinBuy]),
-    sell: candidatePools(sell, pools.sell, keys, pinSell),
-    buy: candidatePools(buy, pools.buy, keys, pinBuy),
+    pair: pair.kept,
+    sell: sellLeg.kept,
+    buy: buyLeg.kept,
+    refusedThin: pair.refused || sellLeg.refused || buyLeg.refused,
   };
 }
 
@@ -267,9 +274,14 @@ export async function resolveReference(
     // Band null: the row is shown with its cost and counted as thin_pool, outside totals.
     return { reference: thin.reference, unpricedReason: null, ownTradeInWindow: thin.own };
   }
+  if (secondBlocked && reason === null) {
+    return { reference: null, unpricedReason: "plan_error", retryAt: null };
+  }
+  // Pools exist but none is deep enough (decision 0006): the pool is too thin, not missing.
+  const final = reason ?? "no_pool";
   return {
     reference: null,
-    unpricedReason: secondBlocked && reason === null ? "plan_error" : (reason ?? "no_pool"),
+    unpricedReason: final === "no_pool" && candidates.refusedThin === true ? "thin_pool" : final,
     retryAt: null,
   };
 }

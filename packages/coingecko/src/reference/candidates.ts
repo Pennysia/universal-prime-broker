@@ -5,6 +5,8 @@
  * both mints of the fill enables the pair method (H2): one pool, one age, one band.
  */
 import type { Mint } from "@upb/core/model/amount";
+import { MIN_REFERENCE_RESERVE_USD } from "@upb/core/report-math";
+import { poolReserveUsd } from "../endpoints/pools";
 import type { PoolInfo } from "../types";
 
 export const TOP_POOLS = 3;
@@ -16,6 +18,24 @@ export interface Candidate {
   origin: CandidateOrigin;
   /** Null for a pinned pool that is not among the mint's listed pools. */
   pool: PoolInfo | null;
+}
+
+/**
+ * Decision 0006: a pool may be a reference only when GeckoTerminal reports its reserve and it is
+ * at least MIN_REFERENCE_RESERVE_USD. Unknown fails, a pinned pool not in the listing included.
+ */
+export function deepEnough(pool: PoolInfo | null): boolean {
+  const reserve = pool === null ? null : poolReserveUsd(pool);
+  return reserve !== null && reserve >= MIN_REFERENCE_RESERVE_USD;
+}
+
+/** The candidates deep enough to be a reference, and whether any was refused. */
+export function deepOnly(candidates: readonly Candidate[]): {
+  kept: Candidate[];
+  refused: boolean;
+} {
+  const kept = candidates.filter((c) => deepEnough(c.pool));
+  return { kept, refused: kept.length < candidates.length };
 }
 
 export function holds(pool: PoolInfo, mint: Mint): boolean {
