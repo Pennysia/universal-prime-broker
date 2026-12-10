@@ -164,6 +164,21 @@ describe("netOut", () => {
     expect(result).toEqual({ gross: 1_000_000n, fees: 841n, net: 999_159n, conversion: [solUsdc] });
   });
 
+  it("accepts a fee price exactly MAX_AGE_MS.feeConversion old, and refuses one 1 ms older", () => {
+    const fees = [baseFee(1)];
+    const edge = observed(SOL_MINT, USDC, 150n * E18, MAX_AGE_MS.feeConversion);
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(edge), NOW, decimals)).toEqual({
+      gross: 1_000_000n,
+      fees: 750n,
+      net: 999_250n,
+      conversion: [edge],
+    });
+    const over = observed(SOL_MINT, USDC, 150n * E18, MAX_AGE_MS.feeConversion + 1);
+    expect(netOut(usdcOut(1_000_000n), fees, lookup(over), NOW, decimals).net).toBeNull();
+    // older than the shop's display window, still fresh enough to convert a fee
+    expect(MAX_AGE_MS.feeConversion).toBeGreaterThan(MAX_AGE_MS.shopDisplay);
+  });
+
   it("goes through two USD prices when no direct price is known", () => {
     const solUsd = observed(SOL_MINT, "usd", 150n * E18);
     const bonkUsd = observed(BONK, "usd", 20n * 10n ** 12n); // $0.00002
