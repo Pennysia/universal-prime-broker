@@ -1,8 +1,8 @@
 /**
  * One simulation, normalised for the effects check (design 3.5, spikes F7-F9). A failed
  * simulation is `simulation_failed` (its accounts are all null, so it shows no effects); a
- * missing fee or missing post-state is `simulation_unavailable` (never assumed); units above
- * our limit are `simulation_failed`. Each requested writable account is paired with the
+ * missing fee, units consumed or post-state is `simulation_unavailable` (never assumed); units
+ * above our limit are `simulation_failed`. Each requested writable account is paired with the
  * pre-state we fetched before building and decoded as a token account on both sides. An
  * account closed in the transaction comes back System-owned with 0 lamports and no data: it
  * counts as absent, like one that never existed.
@@ -24,7 +24,7 @@ export interface AccountChange {
 
 export interface NormalisedSim {
   fee: Lamports;
-  unitsConsumed: bigint | null;
+  unitsConsumed: bigint;
   /** One per requested account, in the order requested. */
   changes: AccountChange[];
   sim: SimResult;
@@ -53,7 +53,8 @@ export function normaliseSim(
   }
   const fee = sim.balances.fee;
   if (fee === null) throw refuse("simulation_unavailable", "fee_missing");
-  if (sim.unitsConsumed !== null && sim.unitsConsumed > BigInt(computeUnitLimit)) {
+  if (sim.unitsConsumed === null) throw refuse("simulation_unavailable", "units_missing");
+  if (sim.unitsConsumed > BigInt(computeUnitLimit)) {
     throw refuse("simulation_failed", "compute_exceeded");
   }
   if (sim.accounts.length !== requested.length) {

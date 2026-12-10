@@ -95,6 +95,15 @@ describe("normaliseSim: refusals", () => {
     expect(r).toBe("fee_missing");
   });
 
+  it("missing units consumed is simulation_unavailable", async () => {
+    const s = await simulated("token_token");
+    const sim = simResult(s, { unitsConsumed: null });
+    expect(() => normalise(s, sim)).toThrow(
+      expect.objectContaining({ code: "simulation_unavailable" }),
+    );
+    expect(reason(() => normalise(s, sim))).toBe("units_missing");
+  });
+
   it("units above our limit", async () => {
     const s = await simulated("token_token");
     const sim = simResult(s, { unitsConsumed: BigInt(s.info.values.limit) + 1n });
