@@ -124,6 +124,19 @@ describe("POST /api/v1/orders/:id/submit", () => {
     expect(store.get(order.id)?.state).toBe("landed");
   });
 
+  it("sends nothing for bytes the chain already has, and wakes the settler", async () => {
+    const { submit, chain, sender, store, order, woken } = await setup();
+    const honest = chain.simulate;
+    chain.simulate = (w, r) => ({ ...honest(w, r), err: { raw: '"AlreadyProcessed"' } });
+    const response = await submit();
+    expect(response.status).toBe(200);
+    expect(await view(response)).toMatchObject({ state: "submitting", failure: null });
+    expect(store.get(order.id)?.failure).toBeNull();
+    expect(chain.count("sendTransaction")).toBe(0);
+    expect(sender.sent).toEqual([]);
+    expect(woken()).toBe(1);
+  });
+
   it("declares 10 per client per minute, concurrency 4 and an 8 s deadline", async () => {
     const { route } = await setup();
     expect(route.limit?.perClient.perMinute).toBe(10);

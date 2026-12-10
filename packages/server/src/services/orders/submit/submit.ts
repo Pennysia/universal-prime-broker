@@ -3,6 +3,7 @@
  *
  *   verifyAndClaim   exact bytes + ed25519 → claimSubmit (signature written before any send)
  *   recheckSigned    simulate the signed bytes, same effects check; refusal → failed, not sent
+ *                    (bytes already on chain → nothing sent; the settler reads the chain)
  *   sendOwn          our own serialization to Sender and the RPC
  *   → submitted (or failed{send_refused} when every node refused), and the settler is woken
  *
@@ -36,7 +37,13 @@ export async function submitOrder(
   const verified = await verifyAndClaim(deps, orderId, signed);
   if (verified.kind === "repeat") return verified.order;
   const claimed = verified.order;
-  await recheckSigned(deps, claimed, verified.wire);
+  const checked = await recheckSigned(deps, claimed, verified.wire);
+  if (checked.kind === "on_chain") {
+    const current = deps.store.get(orderId) ?? claimed;
+    deps.log.info("order.on_chain", { state: current.state });
+    deps.onSent();
+    return current;
+  }
   const { outcome, broadcast } = await sendOwn(deps, claimed);
   const event =
     outcome === "sent" ? ({ kind: "sent" } as const) : ({ kind: "send_refused" } as const);

@@ -9,6 +9,7 @@ import { createContextBook } from "../context";
 import { FLOOR } from "../testing";
 import { builtOrder } from "../testing-order";
 import { DELIVERED, simResultOf } from "../testing-world";
+import { applyEvent } from "../transition";
 import { recheckSigned } from "./simulate";
 import { verifyAndClaim } from "./verify";
 
@@ -38,8 +39,8 @@ async function refusal(promise: Promise<unknown>) {
 describe("recheckSigned", () => {
   it("simulates the signed bytes once and passes the same effects check", async () => {
     const { deps, order, wire, chain, context } = await claimed();
-    const effects = await recheckSigned(deps, order, wire);
-    expect(effects.delivered).toBe(DELIVERED);
+    const outcome = await recheckSigned(deps, order, wire);
+    expect(outcome).toMatchObject({ kind: "checked", effects: { delivered: DELIVERED } });
     const sims = chain.calls.filter((c) => c.method === "simulateTransaction");
     expect(sims).toHaveLength(1);
     expect(sims[0]?.args).toEqual([wire, context.writable]);
@@ -64,9 +65,11 @@ describe("recheckSigned", () => {
       output,
       tokenAccount(output, { mint: buy.mint, owner: wallet, amount: 5_000_000n }),
     );
-    const effects = await recheckSigned(deps, order, wire);
-    expect(effects.delivered).toBe(DELIVERED);
-    expect(effects.outputDelta).toBe(DELIVERED);
+    const outcome = await recheckSigned(deps, order, wire);
+    expect(outcome).toMatchObject({
+      kind: "checked",
+      effects: { delivered: DELIVERED, outputDelta: DELIVERED },
+    });
     expect(store.get(order.id)?.state).toBe("submitting");
   });
 
@@ -137,6 +140,24 @@ describe("recheckSigned", () => {
     expect(error.detail).toMatchObject({ reason: "timeout", sent: false });
     expect(store.get(order.id)?.state).toBe("failed");
     expect(chain.count("sendTransaction")).toBe(0);
+  });
+
+  it("leaves bytes the chain already processed to the settler, never failed", async () => {
+    const { deps, order, wire, chain, store } = await claimed();
+    const honest = chain.simulate;
+    chain.simulate = (w, r) => ({ ...honest(w, r), err: { raw: '"AlreadyProcessed"' } });
+    expect(await recheckSigned(deps, order, wire)).toEqual({ kind: "on_chain" });
+    expect(store.get(order.id)).toMatchObject({ state: "submitting", failure: null });
+  });
+
+  it("keeps an order the settler settled from the chain while it simulated", async () => {
+    const { deps, order, wire, chain, store, clock } = await claimed();
+    chain.simulate = () => {
+      store.update(order.id, (o) => applyEvent(o, { kind: "confirmed" }, clock.now()));
+      throw new ApiError("simulation_unavailable", "down", { reason: "timeout" });
+    };
+    expect(await recheckSigned(deps, order, wire)).toEqual({ kind: "on_chain" });
+    expect(store.get(order.id)).toMatchObject({ state: "landed", failure: null });
   });
 
   it("fails closed without the build context", async () => {
