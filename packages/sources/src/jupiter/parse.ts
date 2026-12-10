@@ -24,6 +24,7 @@ import {
   sameKey,
   startsWith,
 } from "../instruction";
+import { venueLabel } from "../labels";
 import {
   finiteOrNull,
   MAX_LOOKUP_TABLES,
@@ -65,21 +66,11 @@ function parseHops(value: unknown): { hops: RouteHop[]; keys: string[] } | null 
     const bps = shareBps(step?.["bps"]) ?? shareBps(Number(step?.["percent"]) * 100);
     if (ammKey === null || inMint === null || outMint === null || bps === null) return null;
     if (typeof label !== "string") return null;
-    hops.push({
-      venue: venueText(label, ammKey),
-      inMint,
-      outMint,
-      shareBps: bps,
-    });
+    const venue = venueLabel({ program: null, label, pool: ammKey });
+    hops.push({ venue, inMint, outMint, shareBps: bps });
     keys.push(`${ammKey}:${inMint}:${outMint}:${bps}`);
   }
   return { hops, keys };
-}
-
-/** The provider's label when it is short plain text; else the shortened pool key. */
-function venueText(label: string, key: string): string {
-  const text = label.trim();
-  return /^[\w .:/()+-]{1,40}$/.test(text) ? text : `${key.slice(0, 4)}…${key.slice(-4)}`;
 }
 
 function parseTables(value: unknown): Address[] | null {

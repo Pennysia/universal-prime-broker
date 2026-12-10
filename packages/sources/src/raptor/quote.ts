@@ -10,6 +10,7 @@ import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
 import { asAddress, asMint, asRecord } from "../instruction";
+import { venueLabel } from "../labels";
 import { finiteOrNull, MAX_ROUTE_HOPS, rawOf, routeHash } from "../route";
 
 export interface RaptorQuote {
@@ -64,10 +65,7 @@ function parseHops(value: unknown): { hops: RouteHop[]; keys: string[] } | null 
       return null;
     }
     if (percent < 1 || percent > 100) return null;
-    const text = dex.trim();
-    const venue = /^[\w .:/()+-]{1,40}$/.test(text)
-      ? text
-      : `${pool.slice(0, 4)}…${pool.slice(-4)}`;
+    const venue = venueLabel({ program, label: dex, pool });
     hops.push({ venue, inMint, outMint, shareBps: percent * 100 });
     keys.push(`${pool}:${inMint}:${outMint}:${percent}`);
   }
