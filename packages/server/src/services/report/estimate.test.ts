@@ -4,7 +4,6 @@ import { mint, unixMs } from "@upb/core/model/amount";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
 import {
-  minutesFor,
   plannedCalls,
   refinedCalls,
   remainingDayBudget,
@@ -58,21 +57,15 @@ describe("remainingDayBudget", () => {
 
 describe("upfrontEstimate", () => {
   it.each([
-    ["keyless", null, 10, 40, 14],
-    ["demo", 300, 50, 200, 4],
-    ["demo", 40, 10, 40, 1],
-    ["demo", 2, 0, 0, 0],
-    ["analyst", 15_000, 200, 800, 3],
-  ] as const)("%s with %s left: %i swaps, %i calls, ~%i min", (plan, left, swaps, calls, min) => {
+    ["keyless", null, 10, 40],
+    ["demo", 300, 50, 200],
+    ["demo", 40, 10, 40],
+    ["demo", 2, 0, 0],
+    ["analyst", 15_000, 200, 800],
+  ] as const)("%s with %s left: %i swaps, %i calls", (plan, left, swaps, calls) => {
     const profile = PLAN_PROFILES[plan];
     const got = upfrontEstimate(profile, REPORT_LIMITS[plan], counters(left));
-    expect(got).toEqual({ swaps, calls, minutes: min });
-  });
-
-  it("counts minutes at the report's 75 % share", () => {
-    // Keyless: 4/min per host, the report may use 3 of them.
-    expect(minutesFor(3, PLAN_PROFILES.keyless)).toBe(1);
-    expect(minutesFor(4, PLAN_PROFILES.keyless)).toBe(2);
+    expect(got).toEqual({ swaps, calls });
   });
 });
 

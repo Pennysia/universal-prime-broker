@@ -7,7 +7,6 @@
  * gives the refined count (deduplicated pools and shared candle cells) with the same clock
  * reading that pricing uses.
  */
-import { reportShare } from "@upb/coingecko/plan";
 import { type EstimateFill, estimateReportCalls } from "@upb/coingecko/reference/plan-windows";
 import type { CgCounters, PlanProfile } from "@upb/coingecko/types";
 import type { ReportLimits } from "./request";
@@ -38,16 +37,10 @@ export function shrinkToBudget(maxSwaps: number, dayRemaining: number | null): n
   return Math.max(0, Math.min(maxSwaps, Math.floor(dayRemaining / PLANNED_CALLS_PER_SWAP)));
 }
 
-/** Minutes the calls take at the report's share (75 %) of the plan's per-minute budget. */
-export function minutesFor(calls: number, profile: Pick<PlanProfile, "budget">): number {
-  return Math.ceil(calls / reportShare(profile.budget.perMinute));
-}
-
 export interface UpfrontEstimate {
   /** Swaps the report will price: the plan's limit, shrunk to the day budget. */
   swaps: number;
   calls: number;
-  minutes: number;
 }
 
 export function upfrontEstimate(
@@ -56,8 +49,7 @@ export function upfrontEstimate(
   counters: readonly CgCounters[],
 ): UpfrontEstimate {
   const swaps = shrinkToBudget(limits.maxSwaps, remainingDayBudget(profile, counters));
-  const calls = plannedCalls(swaps);
-  return { swaps, calls, minutes: minutesFor(calls, profile) };
+  return { swaps, calls: plannedCalls(swaps) };
 }
 
 /** The window planner's count for the swaps actually found, as of `now`. */
