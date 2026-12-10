@@ -114,6 +114,21 @@ describe("createRaptorProvider", () => {
     },
   );
 
+  it("answers a 422 JSON no-route at build as no_route without re-quoting", async () => {
+    const { provider, ctx, calls, clock, timers } = setup({
+      [QUOTE]: { json: quoteJson() },
+      [BUILD]: fixture("quote-no-route.docs.json"),
+    });
+    const quoted = await provider.quote(request, ctx);
+    if (!quoted.ok) throw new Error(quoted.status);
+    clock.advance(1_000);
+    expect(await drive(provider.build(quoted.quote, TAKER, ctx), timers)).toEqual({
+      ok: false,
+      status: "no_route",
+    });
+    expect(calls.map((c) => c.key)).toEqual([QUOTE, BUILD]);
+  });
+
   it("gives up after one re-quote", async () => {
     const { provider, ctx, clock, timers } = setup({
       [QUOTE]: { json: quoteJson() },
