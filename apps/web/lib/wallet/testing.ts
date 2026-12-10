@@ -6,7 +6,7 @@
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import type { StandardEventsChangeProperties } from "@wallet-standard/features";
 
-export type SignBehaviour = "sign" | "reject" | "hang" | "tamper";
+export type SignBehaviour = "sign" | "reject" | "hang" | "tamper" | "manual";
 
 export interface FakeWalletOptions {
   name?: string;
@@ -27,6 +27,8 @@ export interface FakeWallet {
   connects: { silent: boolean }[];
   signed: Uint8Array[];
   emit(change: StandardEventsChangeProperties): void;
+  /** Answers the signature requests held by the "manual" behaviour. */
+  release(): void;
   listeners(): number;
 }
 
@@ -46,6 +48,7 @@ export function fakeWallet(options: FakeWalletOptions = {}): FakeWallet {
   const account = fakeAccount(options.address);
   const listeners = new Set<(change: StandardEventsChangeProperties) => void>();
   const features: Record<string, unknown> = {};
+  const held: (() => void)[] = [];
   const fake: FakeWallet = {
     wallet: undefined as unknown as Wallet,
     account,
@@ -57,6 +60,9 @@ export function fakeWallet(options: FakeWalletOptions = {}): FakeWallet {
       for (const listener of listeners) listener(change);
     },
     listeners: () => listeners.size,
+    release: () => {
+      for (const answer of held.splice(0)) answer();
+    },
   };
   if (options.connect !== false) {
     features["standard:connect"] = {
@@ -83,6 +89,9 @@ export function fakeWallet(options: FakeWalletOptions = {}): FakeWallet {
         if (fake.behaviour === "hang") return new Promise(() => {});
         const out = input.transaction.slice();
         out.fill(9, 1, 65);
+        if (fake.behaviour === "manual") {
+          return new Promise((resolve) => held.push(() => resolve([{ signedTransaction: out }])));
+        }
         if (fake.behaviour === "tamper") out[out.length - 1] = (out.at(-1) ?? 0) ^ 1;
         return Promise.resolve([{ signedTransaction: out }]);
       },

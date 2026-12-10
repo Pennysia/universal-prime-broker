@@ -1,12 +1,12 @@
 import { isOnCurve } from "@upb/core/contract/on-curve";
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
-import { base58Encode } from "@upb/core/model/base58";
+import { base58Decode, base58Encode } from "@upb/core/model/base58";
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { type UsableWallet, usable } from "./discover";
 import { createWalletStore, isUserRejection, sameMessage, WalletError } from "./store";
-import { FAKE_ADDRESS, fakeWallet } from "./testing";
+import { FAKE_ADDRESS, fakeAccount, fakeWallet } from "./testing";
 
 const flush = async () => {
   for (let i = 0; i < 10; i += 1) await new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -163,6 +163,95 @@ describe("helpers", () => {
 it("the store has no way to send", () => {
   const { store } = setup();
   expect(Object.keys(store).sort()).toEqual(
-    ["connect", "disconnect", "get", "signer", "subscribe"].sort(),
+    ["connect", "disconnect", "get", "reconnect", "signer", "subscribe"].sort(),
   );
+});
+
+/** A second on-curve address (the Token program id). */
+const OTHER = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+
+function memory(initial: string | null = null) {
+  let name = initial;
+  return { load: () => name, save: (next: string | null) => (name = next), now: () => name };
+}
+
+describe("account events", () => {
+  it("follows an account change: the new address is the taker", async () => {
+    const s = await connected();
+    expect(isOnCurve(base58Decode(OTHER) as Uint8Array)).toBe(true);
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    expect(s.store.get()).toMatchObject({ status: "connected", address: OTHER });
+    expect(s.store.signer()?.address).toBe(OTHER);
+    s.fake.emit({ accounts: [fakeAccount("not an address")] });
+    expect(s.store.get().status).toBe("disconnected");
+  });
+
+  it("drops a signature the old account gives after an account change", async () => {
+    const s = await connected();
+    s.fake.behaviour = "manual";
+    const pending = codeOf(s.signer.signTransaction(unsigned(), s.at(30_000)));
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    s.fake.release();
+    expect(await pending).toBe("not_connected");
+  });
+
+  it("no signing account left means disconnected; a change without accounts is ignored", async () => {
+    const s = await connected();
+    s.fake.emit({ chains: ["solana:mainnet"] });
+    expect(s.store.get().status).toBe("connected");
+    s.fake.emit({ accounts: [] });
+    expect(s.store.get()).toMatchObject({ status: "disconnected", error: null });
+    expect(s.fake.listeners()).toBe(0);
+  });
+
+  it("stops listening on disconnect and on a new connect", async () => {
+    const s = await connected();
+    expect(s.fake.listeners()).toBe(1);
+    await s.store.connect(s.target);
+    expect(s.fake.listeners()).toBe(1);
+    s.store.disconnect();
+    expect(s.fake.listeners()).toBe(0);
+  });
+});
+
+describe("silent reconnect", () => {
+  function withMemory(name: string | null) {
+    const clock = fixedClock();
+    const remembered = memory(name);
+    const store = createWalletStore({ clock, timers: fakeTimers(clock), memory: remembered });
+    const fake = fakeWallet({ name: "Phantom" });
+    return { store, fake, target: usable(fake.wallet) as UsableWallet, remembered };
+  }
+
+  it("reconnects silently to the remembered wallet once it has authorized this site", async () => {
+    const { store, fake, target } = withMemory("Phantom");
+    fake.authorized = true;
+    await store.reconnect([target]);
+    expect(fake.connects).toEqual([{ silent: true }]);
+    expect(store.get().status).toBe("connected");
+  });
+
+  it("stays disconnected, without an error, when the wallet has not authorized it", async () => {
+    const { store, fake, target } = withMemory("Phantom");
+    await store.reconnect([target]);
+    expect(store.get()).toMatchObject({ status: "disconnected", error: null });
+    await store.reconnect([target]);
+    expect(fake.connects).toHaveLength(1);
+  });
+
+  it("does nothing without a remembered wallet, or when it is not installed", async () => {
+    const none = withMemory(null);
+    await none.store.reconnect([none.target]);
+    const other = withMemory("Backpack");
+    await other.store.reconnect([other.target]);
+    expect([none.fake.connects, other.fake.connects]).toEqual([[], []]);
+  });
+
+  it("remembers a connect and forgets on disconnect", async () => {
+    const { store, target, remembered } = withMemory(null);
+    await store.connect(target);
+    expect(remembered.now()).toBe("Phantom");
+    store.disconnect();
+    expect(remembered.now()).toBeNull();
+  });
 });

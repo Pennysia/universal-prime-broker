@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type Discovery, discover, type UsableWallet } from "./discover";
-import { createWalletStore, type WalletState, type WalletStore } from "./store";
+import { createWalletStore, type WalletMemory, type WalletState, type WalletStore } from "./store";
 
 interface WalletContextValue {
   store: WalletStore;
@@ -21,12 +21,34 @@ interface WalletContextValue {
 
 const WalletContext = createContext<WalletContextValue | null>(null);
 
+/** Only the wallet's name is kept, so a reload can reconnect silently; never an address. */
+const MEMORY_KEY = "upb.wallet";
+
+const browserMemory: WalletMemory = {
+  load() {
+    try {
+      return window.localStorage.getItem(MEMORY_KEY);
+    } catch {
+      return null;
+    }
+  },
+  save(name) {
+    try {
+      if (name === null) window.localStorage.removeItem(MEMORY_KEY);
+      else window.localStorage.setItem(MEMORY_KEY, name.slice(0, 64));
+    } catch {
+      // Storage refused (private mode): reconnect just will not happen.
+    }
+  },
+};
+
 const browserDeps = {
   clock: { now: () => unixMs(Date.now()) },
   timers: {
     setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms),
     clearTimeout: (handle: object | number) => window.clearTimeout(handle as number),
   },
+  memory: browserMemory,
 };
 
 /** One wallet store and one Wallet Standard discovery for the page. */
@@ -36,8 +58,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const found = discover(getWallets());
     setDiscovery(found);
-    return () => found.stop();
-  }, []);
+    // Wallets register when they load, so try the remembered one now and as each one arrives.
+    const reconnect = () => void store.reconnect(found.get());
+    reconnect();
+    const off = found.subscribe(reconnect);
+    return () => {
+      off();
+      found.stop();
+    };
+  }, [store]);
   return <WalletContext.Provider value={{ store, discovery }}>{children}</WalletContext.Provider>;
 }
 

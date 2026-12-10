@@ -53,9 +53,16 @@ export interface Signer {
   signTransaction(transaction: Uint8Array, expiresAt: UnixMs): Promise<Uint8Array>;
 }
 
+/** Where the last connected wallet's name is kept (the browser's localStorage), for reconnect. */
+export interface WalletMemory {
+  load(): string | null;
+  save(name: string | null): void;
+}
+
 export interface WalletStoreDeps {
   clock: Clock;
   timers: Pick<Timers, "setTimeout" | "clearTimeout">;
+  memory?: WalletMemory;
 }
 
 export interface WalletStore {
@@ -63,6 +70,11 @@ export interface WalletStore {
   subscribe(listener: () => void): () => void;
   connect(target: UsableWallet, options?: { silent?: boolean }): Promise<void>;
   disconnect(): void;
+  /**
+   * Reconnects silently to the wallet last connected, once per page, when it is among `wallets`
+   * and nothing is connected: a wallet that has not authorized this site stays disconnected.
+   */
+  reconnect(wallets: readonly UsableWallet[]): Promise<void>;
   /** The connected signer, or null. */
   signer(): Signer | null;
 }
@@ -119,8 +131,10 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
   let state: WalletState = DISCONNECTED;
   let target: UsableWallet | null = null;
   let account: WalletAccount | null = null;
-  /** Bumped by every connect and disconnect, so a late answer never wins. */
+  /** Bumped by every connect, disconnect and account change, so a late answer never wins. */
   let generation = 0;
+  let unfollow: (() => void) | null = null;
+  const tried = new Set<string>();
   const listeners = new Set<() => void>();
   const set = (next: WalletState) => {
     state = next;
@@ -157,48 +171,91 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     }
   }
 
+  const stopFollowing = () => {
+    unfollow?.();
+    unfollow = null;
+  };
+
+  const drop = () => {
+    generation += 1;
+    stopFollowing();
+    target = null;
+    account = null;
+    set(DISCONNECTED);
+  };
+
+  /** standard:events: follow the wallet's account; no signing account left means disconnected. */
+  const follow = (next: UsableWallet) => {
+    stopFollowing();
+    unfollow =
+      next.events?.on("change", (change) => {
+        if (target !== next || change.accounts === undefined) return;
+        const chosen = signingAccount(change.accounts);
+        if (chosen === null) {
+          drop();
+          return;
+        }
+        if (chosen.address === account?.address) return;
+        generation += 1;
+        account = chosen;
+        set({ ...state, address: walletAddress(chosen.address) });
+      }) ?? null;
+  };
+
+  const connect = async (next: UsableWallet, options: { silent?: boolean } = {}) => {
+    generation += 1;
+    const at = generation;
+    const silent = options.silent === true;
+    stopFollowing();
+    target = null;
+    account = null;
+    set({ status: "connecting", name: next.name, address: null, error: null });
+    let accounts: readonly WalletAccount[];
+    try {
+      ({ accounts } = await next.connect.connect(silent ? { silent: true } : undefined));
+    } catch (error) {
+      if (generation !== at) return;
+      const code = silent ? null : isUserRejection(error) ? "rejected" : "failed";
+      set({ ...DISCONNECTED, error: code });
+      return;
+    }
+    if (generation !== at) return;
+    const chosen = signingAccount(accounts);
+    if (chosen === null) {
+      set({ ...DISCONNECTED, error: silent ? null : "no_account" });
+      return;
+    }
+    target = next;
+    account = chosen;
+    follow(next);
+    deps.memory?.save(next.name);
+    set({
+      status: "connected",
+      name: next.name,
+      address: walletAddress(chosen.address),
+      error: null,
+    });
+  };
+
   return {
     get: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async connect(next, options = {}) {
-      generation += 1;
-      const at = generation;
-      const silent = options.silent === true;
-      target = null;
-      account = null;
-      set({ status: "connecting", name: next.name, address: null, error: null });
-      let accounts: readonly WalletAccount[];
-      try {
-        ({ accounts } = await next.connect.connect(silent ? { silent: true } : undefined));
-      } catch (error) {
-        if (generation !== at) return;
-        const code = silent ? null : isUserRejection(error) ? "rejected" : "failed";
-        set({ ...DISCONNECTED, error: code });
-        return;
-      }
-      if (generation !== at) return;
-      const chosen = signingAccount(accounts);
-      if (chosen === null) {
-        set({ ...DISCONNECTED, error: silent ? null : "no_account" });
-        return;
-      }
-      target = next;
-      account = chosen;
-      set({
-        status: "connected",
-        name: next.name,
-        address: walletAddress(chosen.address),
-        error: null,
-      });
-    },
+    connect,
     disconnect() {
-      generation += 1;
-      target = null;
-      account = null;
-      set(DISCONNECTED);
+      deps.memory?.save(null);
+      drop();
+    },
+    async reconnect(wallets) {
+      if (state.status !== "disconnected") return;
+      const name = deps.memory?.load() ?? null;
+      if (name === null || tried.has(name)) return;
+      const remembered = wallets.find((wallet) => wallet.name === name);
+      if (remembered === undefined) return;
+      tried.add(name);
+      await connect(remembered, { silent: true });
     },
     signer() {
       const address = state.address;
