@@ -38,6 +38,25 @@ export function receiptOutstanding(order: OrderView): boolean {
   return order.receipt === null || order.receipt.row.unpricedReason === "pending";
 }
 
+/**
+ * A sleep that rejects when `signal` aborts. Its abort listener is removed when the timer fires,
+ * so polling for a whole confirmation leaves none behind on the order's signal.
+ */
+export function abortableSleep(timers: Pick<Timers, "setTimeout" | "clearTimeout">) {
+  return (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        timers.clearTimeout(handle);
+        reject(new DOMException("aborted", "AbortError"));
+      };
+      const handle = timers.setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+}
+
 export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
   let event: OrderEvent | null = null;
   let controller: AbortController | null = null;
@@ -47,19 +66,6 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
     event = next;
     for (const listener of listeners) listener();
   };
-
-  const sleep = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve, reject) => {
-      const handle = deps.timers.setTimeout(resolve, ms);
-      signal.addEventListener(
-        "abort",
-        () => {
-          deps.timers.clearTimeout(handle);
-          reject(new DOMException("aborted", "AbortError"));
-        },
-        { once: true },
-      );
-    });
 
   const followReceipt = (signal: AbortSignal, reads: number) => {
     const current = event;
@@ -99,7 +105,7 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
       const own = new AbortController();
       controller = own;
       const flow = runOrder(
-        { api: deps.api, signer, clock: deps.clock, sleep },
+        { api: deps.api, signer, clock: deps.clock, sleep: abortableSleep(deps.timers) },
         intent,
         own.signal,
       );

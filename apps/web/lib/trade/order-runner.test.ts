@@ -5,10 +5,15 @@ import type { OrderView } from "@upb/core/model/order";
 import type { FillRow } from "@upb/core/model/report";
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decodeRow } from "../report/testing";
 import type { Signer } from "../wallet/store";
-import { createOrderRunner, RECEIPT_POLL, receiptOutstanding } from "./order-runner";
+import {
+  abortableSleep,
+  createOrderRunner,
+  RECEIPT_POLL,
+  receiptOutstanding,
+} from "./order-runner";
 import { decodeOrder, decodeTicket } from "./testing";
 
 const TAKER = wallet("11111111111111111111111111111111");
@@ -107,5 +112,30 @@ describe("createOrderRunner", () => {
     expect(receiptOutstanding(landed(null))).toBe(true);
     expect(receiptOutstanding(landed(PENDING_ROW))).toBe(true);
     expect(receiptOutstanding(landed(ROW))).toBe(false);
+  });
+});
+
+describe("abortableSleep", () => {
+  it("removes its abort listener when the timer fires, and rejects on abort", async () => {
+    const timers = fakeTimers();
+    const sleep = abortableSleep(timers);
+    const controller = new AbortController();
+    const added = vi.spyOn(controller.signal, "addEventListener");
+    const removed = vi.spyOn(controller.signal, "removeEventListener");
+    for (let i = 0; i < 3; i += 1) {
+      const done = sleep(2_000, controller.signal);
+      timers.tick(2_000);
+      await done;
+    }
+    expect(added).toHaveBeenCalledTimes(3);
+    expect(removed).toHaveBeenCalledTimes(3);
+    expect(removed.mock.calls.map((call) => call[1])).toEqual(
+      added.mock.calls.map((call) => call[1]),
+    );
+
+    const pending = sleep(2_000, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(timers.pending()).toBe(0);
   });
 });
