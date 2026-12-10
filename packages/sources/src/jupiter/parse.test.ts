@@ -62,6 +62,13 @@ describe("parseJupiterBuild", () => {
     expect(build.swap.accounts[7]?.address).toBe(mine.destination);
   });
 
+  it("turns Jupiter's impact fraction into a percent", async () => {
+    const json = { ...capture(), priceImpactPct: "0.0123" };
+    const parsed = parseJupiterBuild(json, request, await accounts());
+    if (!parsed.ok) throw new Error(parsed.reason);
+    expect(parsed.build.providerImpactPct).toBeCloseTo(1.23, 10);
+  });
+
   it("gives the same route the same hash and another route another", async () => {
     const mine = await accounts();
     const a = parseJupiterBuild(capture(), request, mine);
