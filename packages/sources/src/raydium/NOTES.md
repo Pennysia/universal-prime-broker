@@ -65,9 +65,15 @@ changes, and update this file in the same commit.
 - Raydium's compute-unit limit is its own estimate; `cuHint` stays null and the composer sets
   the limit.
 
+## Live check
+
+- 2026-12-11: the keyless live test (`../providers.live.test.ts`) quoted 0.1 SOL → USDC and
+  built the swap parts for a stand-in, resolving the transaction's lookup table from the
+  public RPC (`getMultipleAccounts`, the one chain read that test allows). Before that the
+  test's RPC refused every call, so Raydium's build always ended `unavailable`
+  (`lookup_table_read`) and was never checked live.
+
 ## Not verified
 
-- The keyless live test (`../providers.live.test.ts`) covers Raydium but has not been run with
-  it; only the two captures above were taken.
 - Token-2022 output, SOL output (`unwrapSol: false` with our wSOL ATA) and a pool whose
   router data carries the u128 price limit were not captured.

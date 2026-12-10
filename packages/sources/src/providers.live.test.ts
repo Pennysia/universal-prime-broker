@@ -1,14 +1,17 @@
 /**
  * Keyless live smoke for every registry provider (UPB_LIVE=1): quote 0.1 SOL → USDC without a
  * wallet, then build the swap parts for a committed stand-in that holds SOL. Read-only: nothing
- * is signed or sent, and no chain read is made (the RPC below refuses every call). The parts
- * must pass the same checks the policy makes on the swap slot.
+ * is signed or sent. The only chain read allowed is `getMultipleAccounts` on the public RPC,
+ * which Raydium's build needs to resolve its transaction's lookup tables; every other RPC
+ * method throws. The parts must pass the same checks the policy makes on the swap slot.
  */
 
 import { floorAfterSlippage } from "@upb/core/bps";
 import { type Mint, mint, raw, unixMs, type Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Timers } from "@upb/core/model/runtime";
+import { createRpc } from "@upb/solana/rpc/client";
+import { testUrl } from "@upb/solana/rpc/test-helpers";
 import type { Rpc } from "@upb/solana/types";
 import { live } from "@upb/testkit/live";
 import { captureLog } from "@upb/testkit/log";
@@ -30,11 +33,27 @@ const realTimers: Timers = {
   clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
 };
 const clock = { now: () => unixMs(Date.now()) };
-const noRpc = new Proxy({} as Rpc, {
-  get: (_target, method) => () => {
-    throw new Error(`live smoke made no chain reads, but rpc.${String(method)} was called`);
-  },
-});
+const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
+
+/** Reads accounts from the public RPC; any other method throws (nothing is simulated or sent). */
+function readOnlyRpc(): Rpc {
+  const client = createRpc({
+    url: testUrl(PUBLIC_RPC),
+    fetch: globalThis.fetch,
+    clock,
+    timers: realTimers,
+    log: captureLog(),
+    timeoutMs: 15_000,
+  });
+  return new Proxy({} as Rpc, {
+    get: (_target, method) => {
+      if (method === "getMultipleAccounts") return client.getMultipleAccounts;
+      return () => {
+        throw new Error(`live smoke reads accounts only, but rpc.${String(method)} was called`);
+      };
+    },
+  });
+}
 
 const request: QuoteRequest = {
   sell: SOL,
@@ -49,7 +68,7 @@ function ctx(): ProviderContext {
 }
 
 const registry = live()
-  ? createProviderRegistry({ jupiter: null }, { clock, timers: realTimers, rpc: noRpc })
+  ? createProviderRegistry({ jupiter: null }, { clock, timers: realTimers, rpc: readOnlyRpc() })
   : null;
 
 describe.skipIf(!live())("keyless providers (live)", () => {
