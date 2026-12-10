@@ -8,6 +8,8 @@ import type { ProviderId } from "@upb/core/model/offer";
 
 /** The most hops a route may have; longer routes cannot fit our guards in one transaction. */
 export const MAX_ROUTE_HOPS = 8;
+/** The most lookup tables we accept from one route. */
+export const MAX_LOOKUP_TABLES = 16;
 
 /** A canonical raw amount from a provider string; null when it is not one. */
 export function rawOf(value: unknown): Raw | null {

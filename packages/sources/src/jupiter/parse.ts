@@ -24,11 +24,15 @@ import {
   sameKey,
   startsWith,
 } from "../instruction";
-import { finiteOrNull, MAX_ROUTE_HOPS, rawOf, routeHash, shareBps } from "../route";
+import {
+  finiteOrNull,
+  MAX_LOOKUP_TABLES,
+  MAX_ROUTE_HOPS,
+  rawOf,
+  routeHash,
+  shareBps,
+} from "../route";
 import { JUPITER_PROGRAM, ROUTE_V2, ROUTE_V2_ACCOUNTS, ROUTE_V2_DATA } from "./program";
-
-/** The most lookup tables we accept from one route. */
-export const MAX_LOOKUP_TABLES = 16;
 
 export interface JupiterBuild {
   out: Raw;
