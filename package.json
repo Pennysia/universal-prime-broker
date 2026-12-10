@@ -13,6 +13,11 @@
     "dev:server": "pnpm --filter @upb/server-app dev",
     "dev:web": "pnpm --filter @upb/web dev",
     "build": "pnpm typecheck && pnpm --filter @upb/web build",
-    "smoke": "pnpm --filter @upb/server-app exec tsx ../../scripts/smoke.ts"
+    "smoke": "pnpm --filter @upb/server-app exec tsx ../../scripts/smoke.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "6.0.3"
   }
 }
