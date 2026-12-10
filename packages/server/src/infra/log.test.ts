@@ -3,7 +3,14 @@ import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { routeHarness } from "../http/testing";
-import { createLogger, DECLARED_EVENTS, originOf, redact } from "./log";
+import {
+  createLogger,
+  DECLARED_EVENTS,
+  FORBIDDEN_FIELDS,
+  normalise,
+  originOf,
+  redact,
+} from "./log";
 
 // Secret-shaped values are assembled at runtime, so the tree never holds one (rules test).
 const KEY = ["k9", "Zq", "x".repeat(22)].join("");
@@ -76,38 +83,66 @@ describe("createLogger", () => {
     expect(Object.keys(parsed()[0] ?? {}).sort()).toEqual(
       ["event", "level", "ms", "requestId", "route", "status", "time"].sort(),
     );
+  });
+
+  it("declares no identity or credential field for any event", () => {
     for (const fields of Object.values(DECLARED_EVENTS)) {
-      for (const name of fields) expect(name).not.toMatch(/^(ip|peer|query|token)$/i);
+      for (const name of fields) expect(FORBIDDEN_FIELDS.has(normalise(name))).toBe(false);
     }
   });
 
-  it("drops identity and credential fields on any event, and redacts the rest", () => {
+  it("keeps no field of an undeclared event, only how many were dropped", () => {
+    const { log, lines, parsed } = sink();
+    log.info("order.built", {
+      wallet: "W4LL3T",
+      signedTx: "AAAASIGNED",
+      body: "secretbody",
+      url: "https://a.example/c?k=1",
+      skipped: undefined,
+    });
+    log.info("report.started");
+    expect(parsed()).toEqual([
+      {
+        time: "1970-01-01T00:00:00.000Z",
+        level: "info",
+        event: "order.built",
+        undeclaredFields: 4,
+      },
+      { time: "1970-01-01T00:00:00.000Z", level: "info", event: "report.started" },
+    ]);
+    for (const leak of ["W4LL3T", "AAAASIGNED", "secretbody", "a.example"])
+      expect(lines.join("\n")).not.toContain(leak);
+  });
+
+  it("is not fooled by Object prototype names", () => {
+    const { log, parsed } = sink();
+    log.info("http.constructor" as "http.request", { wallet: "W" });
+    expect(parsed()[0]).toEqual(expect.objectContaining({ undeclaredFields: 1 }));
+  });
+
+  it("redacts the string fields of a declared event", () => {
     const { log, lines } = sink();
-    log.warn("upstream.failed_call", {
-      ip: "203.0.113.5",
-      peer: "203.0.113.5",
-      x_forwarded_for: "203.0.113.5",
-      query: "wallet=abc",
-      authorization: `Bearer ${KEY}`,
-      apiKey: KEY,
-      detail: `GET https://pro-api.coingecko.com/api/v3/simple?x_cg_pro_api_key=${KEY} 401`,
-      n: Number.NaN,
+    log.warn("upstream.call", {
+      host: "pro-api.coingecko.com",
+      endpoint: "/simple/price",
+      status: 401,
+      ms: Number.NaN,
+      outcome: `GET https://pro-api.coingecko.com/api/v3/simple?x_cg_pro_api_key=${KEY} 401`,
     });
     const text = lines.join("\n");
-    for (const leak of [KEY, "203.0.113.5", "wallet=abc", "/simple"])
-      expect(text).not.toContain(leak);
+    for (const leak of [KEY, "/api/v3/simple?"]) expect(text).not.toContain(leak);
     expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
-      detail: "GET https://pro-api.coingecko.com 401",
-      n: null,
+      outcome: "GET https://pro-api.coingecko.com 401",
+      ms: null,
     });
   });
 
   it("logs a SecretUrl as its origin only", () => {
     const rpc = secretUrl(`https://rpc.example.com/v1/${KEY}?api-key=${KEY}`);
     const { log, lines } = sink();
-    log.info("rpc.configured", { rpc: String(rpc), origin: originOf(rpc) });
+    log.info("boot.config", { solanaRpc: String(rpc), sender: originOf(rpc) });
     expect(lines.join("")).not.toContain(KEY);
-    expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({ origin: "https://rpc.example.com" });
+    expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({ sender: "https://rpc.example.com" });
   });
 
   it("never throws when the sink does", () => {

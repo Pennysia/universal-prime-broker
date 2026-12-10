@@ -1,13 +1,18 @@
 /**
- * The process logger: one JSON line per event. Fields are an allow-list for declared events
- * (anything else is dropped), field names that can only carry identities or credentials are
- * dropped everywhere, and every string is redacted by shape: bearer tokens, `api-key=`,
- * CoinGecko key parameters and headers, `CG-` keys, and every URL is cut to its origin (a key
- * in a path or a query string never reaches a log). Writes never throw.
+ * The process logger: one JSON line per event. Fields are an allow-list per event: an event
+ * not in DECLARED_EVENTS keeps no fields at all (its line says how many were dropped), so a new
+ * event logs nothing but its name until its fields are declared here. Field names that can only
+ * carry identities or credentials are never declared, and every string is redacted by shape:
+ * bearer tokens, `api-key=`, CoinGecko key parameters and headers, `CG-` keys, and every URL is
+ * cut to its origin (a key in a path or a query string never reaches a log). Writes never throw.
  */
 import type { EventName, LogFields, Logger, LogLevel } from "@upb/core/model/runtime";
 
-/** Events with a fixed field list (design 2.8). Fields not listed are dropped. */
+/**
+ * Every event's fields (design 2.8). Fields not listed are dropped; an event not listed keeps
+ * none. A lane that adds an event adds its row here (no identities, bodies, transactions or
+ * upstream messages: class and code only, as crashFields gives them).
+ */
 export const DECLARED_EVENTS = {
   "http.request": ["route", "method", "status", "ms", "requestId"],
   "http.crash": ["route", "errorClass", "errorCode"],
@@ -30,13 +35,26 @@ export const DECLARED_EVENTS = {
   "boot.stopped": ["ms"],
   "boot.failed": ["stage", "errorClass", "errorCode"],
   "upstream.call": ["host", "endpoint", "status", "ms", "outcome"],
+  "upstream.cache_refresh_failed": ["cache", "errorClass", "errorCode"],
+  "plan.resolved": ["plan"],
+  "plan.unresolved": ["retryInMs"],
+  "plan.error": ["reason"],
+  "coingecko.counters": [
+    "host",
+    "calls",
+    "rateLimited",
+    "errors",
+    "minuteRemaining",
+    "dayRemaining",
+  ],
+  "coingecko.price_failed": ["mints"],
 } as const satisfies Record<EventName, readonly string[]>;
 
 export type DeclaredEvent = keyof typeof DECLARED_EVENTS;
 export type DeclaredFields<E extends DeclaredEvent> = (typeof DECLARED_EVENTS)[E][number];
 
-/** Never logged under any event: identities and credentials. */
-const FORBIDDEN_FIELDS = new Set([
+/** Never declared for any event (log.test.ts checks), and dropped if one ever is. */
+export const FORBIDDEN_FIELDS = new Set([
   "ip",
   "peer",
   "client",
@@ -54,6 +72,9 @@ const FORBIDDEN_FIELDS = new Set([
   "password",
   "signedtransaction",
 ]);
+
+/** A field name as FORBIDDEN_FIELDS spells it: lower case, no dashes or underscores. */
+export const normalise = (name: string): string => name.toLowerCase().replace(/[-_]/g, "");
 
 const LEVELS: Readonly<Record<LogLevel, number>> = { debug: 10, info: 20, warn: 30, error: 40 };
 const MAX_STRING = 500;
@@ -96,13 +117,17 @@ type Primitive = string | number | boolean | null;
 function clean(event: EventName, fields: LogFields | undefined): Record<string, Primitive> {
   const out: Record<string, Primitive> = {};
   if (fields === undefined) return out;
-  const declared: readonly string[] | undefined = (
-    DECLARED_EVENTS as Record<string, readonly string[]>
-  )[event];
+  const declared: readonly string[] | undefined = Object.hasOwn(DECLARED_EVENTS, event)
+    ? (DECLARED_EVENTS as Record<string, readonly string[]>)[event]
+    : undefined;
+  if (declared === undefined) {
+    const dropped = Object.values(fields).filter((value) => value !== undefined).length;
+    return dropped > 0 ? { undeclaredFields: dropped } : out;
+  }
   for (const [name, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    if (declared !== undefined && !declared.includes(name)) continue;
-    if (FORBIDDEN_FIELDS.has(name.toLowerCase().replace(/[-_]/g, ""))) continue;
+    if (!declared.includes(name)) continue;
+    if (FORBIDDEN_FIELDS.has(normalise(name))) continue;
     if (typeof value === "string") out[name] = redact(value);
     else if (typeof value === "number") out[name] = Number.isFinite(value) ? value : null;
     else out[name] = value;
