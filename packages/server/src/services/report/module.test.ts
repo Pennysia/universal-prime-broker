@@ -18,14 +18,27 @@ import { type CandleFailure, NOON, scenarioCoinGecko, scenarioRpc } from "./test
 
 const PEER = { peer: "198.51.100.30" };
 
-async function setup(options: { fail?: CandleFailure; unresolved?: boolean } = {}) {
+async function setup(
+  options: {
+    fail?: CandleFailure;
+    unresolved?: boolean;
+    plan?: "keyless" | "demo";
+    dayRemaining?: number;
+  } = {},
+) {
   const clock = fixedClock(NOON + 60 * 60_000);
   const timers = fakeTimers(clock);
   const log = captureLog();
-  const coingecko = scenarioCoinGecko(clock, options.fail);
+  const coingecko = scenarioCoinGecko(clock, options.fail, options.plan);
   if (options.unresolved === true) {
     coingecko.plan = () => ({ state: "unresolved", since: clock.now() });
   }
+  const { dayRemaining } = options;
+  if (dayRemaining !== undefined) {
+    const counters = coingecko.counters;
+    coingecko.counters = () => counters().map((c) => ({ ...c, dayRemaining }));
+  }
+  const chain = fakeRpc(scenarioRpc());
   const app = await createApp(
     parseConfig({ NODE_ENV: "test" }),
     {
@@ -36,7 +49,7 @@ async function setup(options: { fail?: CandleFailure; unresolved?: boolean } = {
       timers,
     },
     {
-      rpc: testRpc(fakeRpc(scenarioRpc()).fetch, { clock, log, timers }),
+      rpc: testRpc(chain.fetch, { clock, log, timers }),
       coingecko,
       reportStore: createMemoryReportStore({ clock }),
       modules: [reportModule],
@@ -56,7 +69,7 @@ async function setup(options: { fail?: CandleFailure; unresolved?: boolean } = {
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
-  return { app, clock, timers, coingecko, create, view, settle };
+  return { app, clock, timers, coingecko, chain, create, view, settle };
 }
 
 describe("reportModule", () => {
@@ -93,6 +106,24 @@ describe("reportModule", () => {
     const response = await create();
     expect(response.status).toBe(503);
     expect(await errorCode(response)).toBe("unavailable");
+    await app.stop();
+  });
+
+  it("refuses a report the day budget cannot pay one swap for, before any chain read", async () => {
+    // Demo is day-capped; 3 calls left is less than one swap's planned 4.
+    const { create, app, chain } = await setup({ plan: "demo", dayRemaining: 3 });
+    const response = await create();
+    expect(response.status).toBe(503);
+    expect(await errorCode(response)).toBe("budget_exhausted");
+    expect(chain.calls).toEqual([]);
+    await app.stop();
+  });
+
+  it("shrinks the swap limit to what the day budget pays for", async () => {
+    const { create, view, settle, app } = await setup({ plan: "demo", dayRemaining: 8 });
+    const { reportId } = (await (await create()).json()) as { reportId: string };
+    await settle(async () => (await view(reportId)).state === "done");
+    expect((await view(reportId)).rows).toHaveLength(2);
     await app.stop();
   });
 
