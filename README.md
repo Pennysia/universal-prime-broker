@@ -210,8 +210,9 @@ rests on a price older than 60 s or of unknown age, needs an explicit tick befor
 [decision 0003](docs/decisions/0003-reference-method.md)).
 
 - *Method*, in order: `pair` (one pool holding both tokens gives buy per sell directly: one
-  age, one band), then `usd` (one pool per token, priced in USD; the two bands add). Minute
-  candles keyless and on Demo; 1-second candles with an Analyst key.
+  age, one band), then `usd` (one pool per token, priced in USD; the two bands add), then
+  `prior_trade` (the last earlier trade in a pool holding both tokens, for pools too quiet for
+  candles). Minute candles keyless and on Demo; 1-second candles with an Analyst key.
 - *Age*: only candles that **closed before the fill** count, so the fill's own trade is never
   part of its reference, and only once they are final (2 minutes after they end). The reference
   is the close of the last one; its age is at most `blockTime − candle start`, shown as
@@ -240,10 +241,36 @@ fill look worse than it provably is.
   the age and the band say how far that can be off.
 - A cost within the band is reported as noise, not as a cost or a saving.
 - A fill that cannot be priced (for example no pool, no candle, stale, thin pool, budget,
-  unsupported token, pending) is counted and shown with its reason, and left out of the totals.
+  unsupported token, pending) or that a guard sets aside ([Assumptions](#assumptions)) is
+  counted and shown with its reason, and left out of the totals.
 - Fees are what the transaction shows; route and LP fees inside the swap are part of
   execution cost, because the chain does not separate them.
 - No figure is a forecast: the report describes swaps that already landed.
+
+## Assumptions
+
+The modelling constants behind every report row, as the code defines them. Changing one is a
+change to its decision. A guarded row keeps its reference but shows its reason instead of a
+cost, on the report and on the receipt.
+
+| Assumption | Value | Row shows | Code | Decision |
+|---|---|---|---|---|
+| Reference method order, Keyless and Demo | `pair_1m` → `usd_1m` → `prior_trade` | | `packages/coingecko/src/plan.ts` | [0003](docs/decisions/0003-reference-method.md) |
+| Reference method order, Analyst | `pair_1s` → `usd_1s` → `pair_1m` → `usd_1m` → `prior_trade` | | `packages/coingecko/src/plan.ts` | [0003](docs/decisions/0003-reference-method.md) |
+| Band floor, candles | 10 bps | | `BAND_FLOOR_CENTI_BPS` | [0003](docs/decisions/0003-reference-method.md) |
+| Band floor, prior trade | 50 bps | | `BAND_FLOOR_CENTI_BPS` | [0003](docs/decisions/0003-reference-method.md) |
+| Index lag (a candle counts once final) | 120 s | Pending | `INDEX_LAG_MS` | [0003](docs/decisions/0003-reference-method.md) |
+| Maximum reference age, 1-second candles | 30 s | Stale | `MAX_AGE_MS.report1s` | [0003](docs/decisions/0003-reference-method.md) |
+| Maximum reference age, minute candles | 180 s | Stale | `MAX_AGE_MS.report1m` | [0003](docs/decisions/0003-reference-method.md) |
+| Maximum reference age, prior trade | 600 s | Stale | `MAX_AGE_MS.reportTrade` | [0003](docs/decisions/0003-reference-method.md) |
+| Guard 1: minimum pool reserve (unknown fails) | $10,000 | Pool too thin | `MIN_REFERENCE_RESERVE_USD` | [0006](docs/decisions/0006-reference-guards.md) |
+| Guard 2: band cap | 10% | Market moved too much | `MAX_BAND_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
+| Guard 3: dust (sell side at the reference) | $1 | Too small to score | `DUST_USD` | [0006](docs/decisions/0006-reference-guards.md) |
+| Guard 4: implausible gap to the market | max(10 × band, 25%) | Not a plain swap | `IMPLAUSIBLE_BAND_FACTOR`, `IMPLAUSIBLE_FLOOR_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
+
+Constants without a path are in `packages/core/src/report-math.ts` (guards and band floors) and
+`packages/core/src/model/observed.ts` (lag and ages); `scripts/readme.test.ts` checks every
+value above against them.
 
 ## Security model
 
