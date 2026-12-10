@@ -26,8 +26,11 @@ import { WSOL_MINT } from "@upb/solana/constants";
 import type { OrdersApi } from "../../apis";
 import type { ScreenedSwap } from "./screen";
 
-/** The swap as core's row builder takes it. Discovery from the chain is never anomalous. */
-export function parsedSwapOf(s: ScreenedSwap): ParsedSwap {
+/**
+ * The swap as core's row builder takes it. The chain says nothing about anomalies: the flag
+ * comes from the wallet-trade listing (Analyst) when it marks the transaction anomalous.
+ */
+export function parsedSwapOf(s: ScreenedSwap, anomalous = false): ParsedSwap {
   const { swap, venue, blockTime } = s.found;
   return {
     signature: swap.signature,
@@ -38,7 +41,7 @@ export function parsedSwapOf(s: ScreenedSwap): ParsedSwap {
     buy: s.buy,
     venue: { programs: [...venue.programs], label: venue.label },
     fees: swap.fees,
-    anomalous: false,
+    anomalous,
   };
 }
 
@@ -112,8 +115,9 @@ export function rowFor(
   priced: PricedFill,
   solUsd: readonly Observed<Price>[],
   stages: OrderStages | null = null,
+  anomalous = false,
 ): FillRow {
-  const swap = parsedSwapOf(s);
+  const swap = parsedSwapOf(s, anomalous);
   const extra =
     swap.sell.mint === WSOL_MINT || swap.buy.mint === WSOL_MINT
       ? undefined

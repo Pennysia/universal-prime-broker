@@ -38,6 +38,8 @@ export interface PricingState {
   nextPriceAt: UnixMs | null;
   /** The stages of the order a swap was made through (via-UPB rows), looked up per view. */
   orderStages?: (swap: ScreenedSwap) => OrderStages | null;
+  /** Signatures the wallet-trade listing marks anomalous (Analyst), shown as a row flag. */
+  anomalous?: ReadonlySet<string>;
 }
 
 /** The fill to price, with its slot (the prior-trade method only uses earlier slots). */
@@ -68,7 +70,9 @@ export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summa
   const rows = state.swaps.flatMap((s, i) => {
     const priced = state.priced[i] ?? null;
     if (priced === null) return [];
-    return [rowFor(s, priced, solUsd, state.orderStages?.(s) ?? null)];
+    const stages = state.orderStages?.(s) ?? null;
+    const anomalous = state.anomalous?.has(s.found.swap.signature) ?? false;
+    return [rowFor(s, priced, solUsd, stages, anomalous)];
   });
   return {
     rows,

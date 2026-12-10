@@ -196,6 +196,7 @@ export function startJob(
       estimateCalls,
       nextPriceAt: null,
       orderStages: (s) => orderStagesOf(deps.orders?.() ?? null, s),
+      anomalous: new Set(hints.filter((h) => h.anomalous).map((h) => h.txHash)),
     };
     publish();
     onEvent({ kind: "discovered", swaps: swaps.length, estimateCalls });
