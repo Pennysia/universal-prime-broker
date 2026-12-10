@@ -40,7 +40,15 @@ export function createReportService(ctx: ModuleContext): {
   const store = ctx.stores.reports;
   const admission = createAdmission(clock);
   const entries = new Map<string, Entry>();
-  const deps = { rpc, coingecko, store, clock, timers: ctx.timers, log };
+  // Resolved lazily (never during create): the orders service may not be wired yet.
+  const orders = () => {
+    try {
+      return ctx.services.get("orders");
+    } catch {
+      return null;
+    }
+  };
+  const deps = { rpc, coingecko, store, clock, timers: ctx.timers, log, orders };
 
   const prune = () => {
     for (const [id, entry] of entries) {

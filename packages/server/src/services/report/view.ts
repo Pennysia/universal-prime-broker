@@ -6,7 +6,7 @@
  */
 import type { FillWithSlot } from "@upb/coingecko/reference/prior-trade";
 import type { PlanProfile, PriceFillInput } from "@upb/coingecko/types";
-import type { PricedFill } from "@upb/core/fill-row";
+import type { OrderStages, PricedFill } from "@upb/core/fill-row";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import type { ReportView } from "@upb/core/model/report";
 import type { ReportDiscovery } from "./discover";
@@ -36,6 +36,8 @@ export interface PricingState {
   retryAt: (UnixMs | null)[];
   estimateCalls: number;
   nextPriceAt: UnixMs | null;
+  /** The stages of the order a swap was made through (via-UPB rows), looked up per view. */
+  orderStages?: (swap: ScreenedSwap) => OrderStages | null;
 }
 
 /** The fill to price, with its slot (the prior-trade method only uses earlier slots). */
@@ -65,7 +67,8 @@ export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summa
   const solUsd = solUsdObservations(state.priced);
   const rows = state.swaps.flatMap((s, i) => {
     const priced = state.priced[i] ?? null;
-    return priced === null ? [] : [rowFor(s, priced, solUsd)];
+    if (priced === null) return [];
+    return [rowFor(s, priced, solUsd, state.orderStages?.(s) ?? null)];
   });
   return {
     rows,

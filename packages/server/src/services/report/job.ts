@@ -17,7 +17,7 @@ import type { ReportStore } from "../../apis";
 import { discoverReport } from "./discover";
 import { refinedCalls } from "./estimate";
 import { createLegPricer, type LegPricer, type ReportCoinGecko } from "./price";
-import { UNSUPPORTED } from "./rows";
+import { type OrdersLookup, orderStagesOf, UNSUPPORTED } from "./rows";
 import { screenSwaps } from "./screen";
 import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
 
@@ -46,6 +46,8 @@ export interface JobDeps {
   clock: Clock;
   timers: Timers;
   log: Logger;
+  /** The orders service, for via-UPB rows; null (or absent) while it is not available. */
+  orders?: () => OrdersLookup | null;
 }
 
 export type JobEvent =
@@ -222,6 +224,7 @@ export function startJob(
       retryAt: swaps.map(() => null),
       estimateCalls,
       nextPriceAt: null,
+      orderStages: (s) => orderStagesOf(deps.orders?.() ?? null, s),
     };
     publish();
     onEvent({ kind: "discovered", swaps: swaps.length, estimateCalls });
