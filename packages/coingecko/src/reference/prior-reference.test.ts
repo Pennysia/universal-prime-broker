@@ -8,12 +8,19 @@ import { type Mint, mint, raw, unixMs, wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { ohlcvRequest } from "../endpoints/ohlcv";
 import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
-import { createTradesLoader, tradesRequest } from "../endpoints/trades";
+import {
+  createTradesLoader,
+  rangeFor,
+  type TradesLoader,
+  type TradesQuery,
+  tradesRequest,
+} from "../endpoints/trades";
 import { tradeRow } from "../endpoints/trades.test";
 import { harness, routeOf } from "../harness.test";
 import type { PriceFillInput } from "../types";
 import { createCandleLoader } from "./finality";
 import { fillQuery } from "./plan-windows";
+import { priceByPriorTrade } from "./prior-reference";
 import type { FillWithSlot } from "./prior-trade";
 import { resolveReference } from "./resolve";
 
@@ -142,5 +149,64 @@ describe("prior_trade in the resolver", () => {
     const { h, price } = setup(false);
     expect(await price()).toEqual({ reference: null, unpricedReason: "stale", retryAt: null });
     expect(h.calls.some((c) => c.key.includes("/trades"))).toBe(false);
+  });
+});
+
+describe("prior_trade on Analyst: trades in a range around the fill", () => {
+  const fill: FillWithSlot = {
+    signature: "fill",
+    slot: 300_000_000n,
+    wallet: wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"),
+    blockTime: FILL_AT,
+    sell: { mint: SOL, raw: raw(10n ** 9n), decimals: 9 },
+    buy: { mint: LONG, raw: raw(2_000_000_000n), decimals: 6 },
+    accountKeys: [LONG_SOL],
+  };
+  const pair = [{ address: LONG_SOL, origin: "in_tx" as const, pool: null }];
+  const trade = (hash: string, ago: number, long: bigint) => ({
+    txHash: hash,
+    sender: OTHER,
+    slot: 300_000_000n - BigInt(ago * 3),
+    at: unixMs(FILL_AT - ago * 1000),
+    fromMint: SOL,
+    toMint: LONG,
+    fromAmount: 10n ** 18n,
+    toAmount: long * 10n ** 18n,
+    anomalous: false,
+  });
+
+  function run(truncated: boolean, now = NOW) {
+    const asked: TradesQuery[] = [];
+    const trades: TradesLoader = async (query) => {
+      asked.push(query);
+      const list = [trade("a", 90, 2000n), trade("b", 30, 2010n)];
+      return { ok: true, value: { query, trades: list, truncated, fetchedAt: unixMs(NOW) } };
+    };
+    const ctx = {
+      input: { fill, ownSwaps: [], pinnedPools: new Map() },
+      candles: async () => ({ ok: false as const, reason: "not_found" as const, retryAt: null }),
+      priority: "report" as const,
+      now,
+    };
+    return { asked, outcome: priceByPriorTrade(ctx, trades, { pair, buy: [] }, true) };
+  }
+
+  it("asks /trades/range for the window around the fill and prices from it", async () => {
+    const { asked, outcome } = run(false);
+    const got = await outcome;
+    expect(asked).toEqual([{ pool: LONG_SOL, range: rangeFor(FILL_AT, 600_000) }]);
+    expect("reference" in got && got.reference.evidence.method).toBe("prior_trade");
+  });
+
+  it("uses nothing from a truncated range", async () => {
+    expect(await run(true).outcome).toEqual({ reason: "no_candle" });
+  });
+
+  it("is pending before any call while the fill is inside the index lag", async () => {
+    const { asked, outcome } = run(false, FILL_AT + 1_000);
+    expect(await outcome).toEqual({
+      done: { reference: null, unpricedReason: "pending", retryAt: FILL_AT + 120_000 },
+    });
+    expect(asked).toEqual([]);
   });
 });

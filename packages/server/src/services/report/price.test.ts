@@ -148,7 +148,10 @@ describe("prior_trade through the pricer", () => {
       poolTrades: async (query: { pool: string }) => {
         queries.push(query.pool);
         const trades = [trade("a", 90, 149n), trade("b", 30, 150n)];
-        return { ok: true as const, value: { query, trades, fetchedAt: clock.now() } };
+        return {
+          ok: true as const,
+          value: { query, trades, truncated: false, fetchedAt: clock.now() },
+        };
       },
     };
     const options = { profile: PLAN_PROFILES.keyless, clock, pinnedPools: new Map() };

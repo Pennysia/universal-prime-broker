@@ -7,6 +7,11 @@
  * with any unreadable trade is refused (bad_response): skipping one could hide the very trade
  * a fill would be priced from. Answers are kept 60 s in memory (single flight per query); the
  * pricer decides whether a series is final for a fill (fetchedAt − fill ≥ INDEX_LAG_MS).
+ *
+ * On Analyst, `/trades/range?from&to` asks for every trade in a window around the fill instead
+ * (both ends inclusive, ISO minutes, UTC; at most 300 per page). A range answer that names a
+ * next page is marked truncated: it may be missing the very trade a fill needs, so the pricer
+ * uses no trade from it.
  */
 import { isAddress, type Mint, mint as toMint, type UnixMs, unixMs } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
@@ -36,13 +41,38 @@ export interface PoolTrade {
 
 export interface TradesQuery {
   pool: string;
+  /** Analyst: every trade between these minutes (inclusive); else the pool's latest trades. */
+  range?: { from: UnixMs; to: UnixMs };
 }
 
 export interface TradeSeries {
   query: TradesQuery;
   /** Oldest first (slot, then time). */
   trades: PoolTrade[];
+  /** A range answer with more pages: not every trade in the window is here. */
+  truncated: boolean;
   fetchedAt: UnixMs;
+}
+
+const MIN = 60_000;
+/** Trades per range page (the documented maximum). */
+export const RANGE_PAGE = 300;
+
+/** `YYYY-MM-DDTHH:MM` in UTC, the documented ISO form. */
+export function isoMinute(ms: number): string {
+  return new Date(Math.floor(ms / MIN) * MIN).toISOString().slice(0, 16);
+}
+
+/**
+ * The range a fill at `blockTime` asks for: from a minute before the longest step-back the
+ * reference may take, to the minute after the fill. Minute-aligned, so fills close in time
+ * share one cached answer.
+ */
+export function rangeFor(blockTime: number, maxAgeMs: number): { from: UnixMs; to: UnixMs } {
+  return {
+    from: unixMs(Math.floor((blockTime - maxAgeMs) / MIN) * MIN - MIN),
+    to: unixMs(Math.ceil(blockTime / MIN) * MIN + MIN),
+  };
 }
 
 export type TradesLoader = (
@@ -51,12 +81,27 @@ export type TradesLoader = (
 ) => Promise<CgResult<TradeSeries>>;
 
 export function tradesRequest(query: TradesQuery): CgCallRequest {
+  const { range } = query;
+  if (range === undefined) {
+    return {
+      host: "onchain",
+      path: `/networks/solana/pools/${query.pool}/trades`,
+      query: {},
+      endpoint: "GT pool trades",
+    };
+  }
   return {
     host: "onchain",
-    path: `/networks/solana/pools/${query.pool}/trades`,
-    query: {},
-    endpoint: "GT pool trades",
+    path: `/networks/solana/pools/${query.pool}/trades/range`,
+    query: { from: isoMinute(range.from), to: isoMinute(range.to), per_page: String(RANGE_PAGE) },
+    endpoint: "GT pool trades range",
   };
+}
+
+/** True when a range answer names a next page. */
+export function hasNextPage(json: unknown): boolean {
+  const cursor = record(record(json)?.["meta"])?.["next_cursor"];
+  return typeof cursor === "string" && cursor !== "";
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -128,7 +173,8 @@ export function parseTrades(json: unknown): PoolTrade[] | null {
 }
 
 export function tradesKey(query: TradesQuery): string {
-  return query.pool;
+  const { range } = query;
+  return range === undefined ? query.pool : `${query.pool}|${range.from}|${range.to}`;
 }
 
 /** Kept 60 s, single-flight per query; failures are never kept. */
@@ -144,7 +190,8 @@ export function createTradesLoader(call: CgCall, clock: Clock): TradesLoader {
       if (!result.ok) return { ok: false, reason: result.reason, retryAt: result.retryAt };
       const trades = parseTrades(result.json);
       if (trades === null) return { ok: false, reason: "bad_response", retryAt: null };
-      const series = { query, trades, fetchedAt: result.fetchedAt };
+      const truncated = query.range !== undefined && hasNextPage(result.json);
+      const series = { query, trades, truncated, fetchedAt: result.fetchedAt };
       cache.set(key, series, TRADES_TTL_MS);
       return { ok: true, value: series };
     });

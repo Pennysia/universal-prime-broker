@@ -7,9 +7,9 @@
  * pool has no usable candle).
  */
 import { type Mint, type Price, priceE18, type UnixMs, unixMs } from "@upb/core/model/amount";
-import { INDEX_LAG_MS } from "@upb/core/model/observed";
+import { INDEX_LAG_MS, MAX_AGE_MS } from "@upb/core/model/observed";
 import type { FillReference, UnpricedReason } from "@upb/core/model/report";
-import type { TradesLoader } from "../endpoints/trades";
+import { rangeFor, type TradesLoader } from "../endpoints/trades";
 import type { PriceFillResult } from "../types";
 import type { Candidate } from "./candidates";
 import { type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
@@ -30,15 +30,19 @@ const stop = (reason: UnpricedReason, retryAt: UnixMs | null): PriorOutcome => (
 export async function priceByPriorTrade(
   ctx: LegContext,
   trades: TradesLoader,
-  pairPools: readonly Candidate[],
-  buyPools: readonly Candidate[],
+  pools: { pair: readonly Candidate[]; buy: readonly Candidate[] },
+  ranged: boolean,
 ): Promise<PriorOutcome> {
   const { fill } = ctx.input;
+  const pairPools = pools.pair;
+  const finalAt = unixMs(fill.blockTime + INDEX_LAG_MS);
+  if (pairPools.length > 0 && ctx.now < finalAt) return stop("pending", finalAt);
+  const range = ranged ? { range: rangeFor(fill.blockTime, MAX_AGE_MS.reportTrade) } : {};
   let reason: UnpricedReason | null = pairPools.length === 0 ? "no_pool" : null;
   let thin: { pool: string; pick: Picked; fetchedAt: UnixMs } | null = null;
   let found: { pool: string; pick: Picked; fetchedAt: UnixMs } | null = null;
   for (const candidate of pairPools) {
-    const loaded = await trades({ pool: candidate.address }, ctx.priority);
+    const loaded = await trades({ pool: candidate.address, ...range }, ctx.priority);
     if (!loaded.ok) {
       const why = reasonOf(loaded.reason);
       if (why === "budget" || why === "plan_error") return stop(why, loaded.retryAt);
@@ -47,9 +51,7 @@ export async function priceByPriorTrade(
     }
     const pick = selectPriorTrade(loaded.value, ctx.input);
     if (!pick.ok) {
-      if (pick.reason === "pending") {
-        return stop("pending", unixMs(fill.blockTime + INDEX_LAG_MS));
-      }
+      if (pick.reason === "pending") return stop("pending", finalAt);
       reason = moreTelling(reason, pick.reason);
       continue;
     }
@@ -65,7 +67,7 @@ export async function priceByPriorTrade(
 
   const buy: Mint = fill.buy.mint;
   let buyUsd: FillReference["buyUsd"] = null;
-  const usdPool = buyPools[0];
+  const usdPool = pools.buy[0];
   if (usdPool !== undefined) {
     const query = legQuery(ctx, {
       pool: usdPool.address,

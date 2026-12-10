@@ -18,7 +18,7 @@ import type { Clock } from "@upb/core/model/runtime";
 import { ratioE18 } from "../decimal";
 import type { PoolsLoader } from "../endpoints/pools";
 import type { TradesLoader } from "../endpoints/trades";
-import { timeframeOf } from "../plan";
+import { timeframeOf, tradesInRange } from "../plan";
 import type {
   CgPriority,
   PlanProfile,
@@ -241,7 +241,8 @@ export async function resolveReference(
     if (timeframe === "trade") {
       // The long-tail fallback, when the caller can read pool trades.
       if (deps.trades === undefined) continue;
-      outcome = await priceByPriorTrade(ctx, deps.trades, candidates.pair, candidates.buy);
+      const ranged = tradesInRange(deps.profile);
+      outcome = await priceByPriorTrade(ctx, deps.trades, candidates, ranged);
     } else {
       outcome = await priceByMethod(ctx, method, candidates);
     }

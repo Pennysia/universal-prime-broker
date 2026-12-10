@@ -115,6 +115,11 @@ export function timeframeOf(method: PlanProfile["reportMethods"][number]): Timef
   return method.endsWith("_1s") ? "second" : "minute";
 }
 
+/** Analyst reads pool trades by time range around a fill; other plans read the latest 300. */
+export function tradesInRange(profile: Pick<PlanProfile, "id">): boolean {
+  return profile.id === "analyst";
+}
+
 /** Call limit for the report class in one minute (75 %, at least one call). */
 export function reportShare(perMinute: number): number {
   return Math.max(1, Math.floor((perMinute * REPORT_SHARE_PERCENT) / 100));

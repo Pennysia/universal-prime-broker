@@ -1,7 +1,15 @@
 import { mint, unixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { harness, routeOf } from "../harness.test";
-import { createTradesLoader, parseTrades, tradeOf, tradesRequest } from "./trades";
+import {
+  createTradesLoader,
+  isoMinute,
+  parseTrades,
+  rangeFor,
+  tradeOf,
+  tradesKey,
+  tradesRequest,
+} from "./trades";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
 const LONG = mint("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
@@ -97,5 +105,40 @@ describe("pool trades", () => {
     h.clock.set(unixMs(h.clock.now() + 60_000));
     await load({ pool: POOL }, "report");
     expect(h.calls).toHaveLength(3);
+  });
+});
+
+describe("pool trades by range (Analyst)", () => {
+  const AT = Date.parse("2026-12-11T10:00:20Z");
+  const range = rangeFor(AT, 600_000);
+
+  it("covers the longest step-back and the fill's minute, aligned to minutes", () => {
+    expect(isoMinute(range.from)).toBe("2026-12-11T09:49");
+    expect(isoMinute(range.to)).toBe("2026-12-11T10:02");
+    expect(rangeFor(AT + 30_000, 600_000)).toEqual(range);
+  });
+
+  it("asks /trades/range with ISO minutes and a full page", () => {
+    expect(routeOf("analyst", tradesRequest({ pool: POOL, range }))).toBe(
+      `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/${POOL}` +
+        "/trades/range?from=2026-12-11T09%3A49&to=2026-12-11T10%3A02&per_page=300",
+    );
+    expect(tradesKey({ pool: POOL, range })).not.toBe(tradesKey({ pool: POOL }));
+  });
+
+  it("marks a range answer with a next page as truncated", async () => {
+    const answer = (cursor: string | null) => ({
+      json: { data: [tradeRow()], meta: { next_cursor: cursor } },
+    });
+    const later = { pool: POOL, range: rangeFor(AT + 3_600_000, 600_000) };
+    const h = harness("analyst", {
+      [routeOf("analyst", tradesRequest({ pool: POOL, range }))]: answer("abc"),
+      [routeOf("analyst", tradesRequest(later))]: answer(null),
+    });
+    const load = createTradesLoader(h.call, h.clock);
+    const cut = await load({ pool: POOL, range }, "report");
+    expect(cut.ok && cut.value.truncated).toBe(true);
+    const whole = await load(later, "report");
+    expect(whole.ok && whole.value.truncated).toBe(false);
   });
 });

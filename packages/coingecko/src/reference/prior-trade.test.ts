@@ -42,7 +42,12 @@ function trade(
 
 function series(trades: PoolTrade[], fetchedAt: number = AT + INDEX_LAG_MS): TradeSeries {
   const sorted = [...trades].sort((a, b) => (a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0));
-  return { query: { pool: "pool" }, trades: sorted, fetchedAt: unixMs(fetchedAt) };
+  return {
+    query: { pool: "pool" },
+    trades: sorted,
+    truncated: false,
+    fetchedAt: unixMs(fetchedAt),
+  };
 }
 
 function input(own: PriceFillInput["ownSwaps"] = [], slot: bigint | null = SLOT): PriceFillInput {

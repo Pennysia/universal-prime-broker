@@ -74,6 +74,8 @@ export function tradeBand(prices: readonly bigint[], reference: bigint): CentiBp
 export function selectPriorTrade(series: TradeSeries, input: PriceFillInput): TradePick {
   const { fill, ownSwaps } = input;
   if (series.fetchedAt - fill.blockTime < INDEX_LAG_MS) return { ok: false, reason: "pending" };
+  // A range with more pages may be missing the trade we need: use none of it.
+  if (series.truncated) return { ok: false, reason: "no_candle" };
   const slot = slotOf(fill);
   // Earlier slot when the fill's slot is known; in any case not after the fill's second.
   const before = (t: PoolTrade) =>
