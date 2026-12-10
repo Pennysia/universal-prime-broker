@@ -1,0 +1,53 @@
+/**
+ * POST /api/v1/orders/:id/submit, end to end (design 3.5):
+ *
+ *   verifyAndClaim   exact bytes + ed25519 → claimSubmit (signature written before any send)
+ *   recheckSigned    simulate the signed bytes, same effects check; refusal → failed, not sent
+ *   sendOwn          our own serialization to Sender and the RPC
+ *   → submitted (or failed{send_refused} when every node refused), and the settler is woken
+ *
+ * A repeat of the same signed bytes answers the order as it is now and sends nothing. The
+ * settler may already have settled a `submitting` order from the chain by the time the send
+ * returns; that state is kept.
+ */
+import type { Logger } from "@upb/core/model/runtime";
+import type { StoredOrder } from "../../../apis";
+import { applyEvent } from "../transition";
+import { type SendDeps, sendOwn } from "./send";
+import { type RecheckDeps, recheckSigned } from "./simulate";
+import { type VerifyDeps, verifyAndClaim } from "./verify";
+
+export interface SubmitDeps {
+  store: VerifyDeps["store"] & RecheckDeps["store"];
+  rpc: RecheckDeps["rpc"] & SendDeps["rpc"];
+  sender: SendDeps["sender"];
+  contexts: RecheckDeps["contexts"];
+  clock: VerifyDeps["clock"];
+  log: Logger;
+  /** Called once an order may be on its way to the chain (wakes the settler). */
+  onSent(): void;
+}
+
+export async function submitOrder(
+  deps: SubmitDeps,
+  orderId: string,
+  signed: Uint8Array,
+): Promise<StoredOrder> {
+  const verified = await verifyAndClaim(deps, orderId, signed);
+  if (verified.kind === "repeat") return verified.order;
+  const claimed = verified.order;
+  await recheckSigned(deps, claimed, verified.wire);
+  const { outcome, broadcast } = await sendOwn(deps, claimed);
+  const event =
+    outcome === "sent" ? ({ kind: "sent" } as const) : ({ kind: "send_refused" } as const);
+  const next = deps.store.update(orderId, (current) =>
+    current.state === "submitting" ? applyEvent(current, event, deps.clock.now()) : current,
+  );
+  deps.log.info("order.sent", {
+    outcome,
+    rpc: broadcast.rpc.ok,
+    sender: broadcast.sender === null ? null : broadcast.sender.ok,
+  });
+  if (outcome === "sent") deps.onSent();
+  return next ?? claimed;
+}

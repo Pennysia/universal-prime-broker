@@ -4,14 +4,28 @@
  * a global concurrency of 4 each: they hold an RPC simulation and a provider call.
  */
 import { encode } from "@upb/core/contract/codec";
-import { type BuildRequest, BuildTicketSchema } from "@upb/core/contract/order";
+import {
+  type BuildRequest,
+  BuildTicketSchema,
+  OrderViewSchema,
+  type SubmitRequest,
+} from "@upb/core/contract/order";
 import type { WireSchema } from "@upb/core/contract/primitives";
 import type { UnixMs } from "@upb/core/model/amount";
-import type { BuildTicket } from "@upb/core/model/order";
+import type { BuildTicket, OrderView } from "@upb/core/model/order";
+import { errorOf } from "../../http/respond";
 import type { Route } from "../../http/types";
-import { BUILD_BODY, BUILD_MAX_BYTES } from "./request";
+import {
+  BUILD_BODY,
+  BUILD_MAX_BYTES,
+  orderIdOf,
+  SUBMIT_BODY,
+  SUBMIT_MAX_BYTES,
+  signedBytesOf,
+} from "./request";
 
 export const BUILD_PATH = "/api/v1/orders";
+export const SUBMIT_PATH = "/api/v1/orders/:id/submit";
 
 /** Build and submit: 10 per client per minute, at most 4 at once overall, 8 s each. */
 export const ORDER_WRITE_LIMIT = {
@@ -43,5 +57,26 @@ export function buildRoute(build: BuildFn): Route<unknown, BuildRequest, Respons
     cache: "no-store",
     deadlineMs: ORDER_WRITE_DEADLINE_MS,
     handler: async (ctx) => encoded(BuildTicketSchema, await build(ctx.body, ctx.signal, ctx.now)),
+  };
+}
+
+export type SubmitFn = (orderId: string, signed: Uint8Array, now: UnixMs) => Promise<OrderView>;
+
+/** An unknown or malformed id is 404, like a missing order. */
+export function submitRoute(submit: SubmitFn): Route<unknown, SubmitRequest, Response> {
+  return {
+    method: "POST",
+    path: SUBMIT_PATH,
+    access: "public",
+    limit: ORDER_WRITE_LIMIT,
+    body: { schema: SUBMIT_BODY, maxBytes: SUBMIT_MAX_BYTES },
+    cache: "no-store",
+    deadlineMs: ORDER_WRITE_DEADLINE_MS,
+    async handler(ctx) {
+      const id = orderIdOf(ctx.params["id"]);
+      if (id === null) return errorOf("not_found");
+      const view = await submit(id, signedBytesOf(ctx.body), ctx.now);
+      return encoded(OrderViewSchema, view);
+    },
   };
 }

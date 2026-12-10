@@ -4,11 +4,14 @@
  */
 import type { Lamports } from "@upb/core/model/amount";
 import type { FetchFn } from "@upb/core/model/runtime";
+import { createSender } from "@upb/solana/send/sender";
 import type { AppModule, ModuleContext } from "../../module";
 import { notImplemented } from "../../module";
 import { buildOrder } from "./build/order";
 import { createContextBook } from "./context";
-import { buildRoute } from "./routes";
+import { buildRoute, submitRoute } from "./routes";
+import { submitOrder } from "./submit/submit";
+import { viewOf } from "./view";
 
 export interface OrdersModuleOptions {
   /** The fetch provider builds (and Sender) call through. */
@@ -31,6 +34,17 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
     create(ctx) {
       const contexts = createContextBook({ clock: ctx.clock });
       const rent = rentReader(ctx);
+      const senderUrl = ctx.config.solana.senderUrl;
+      const sender =
+        senderUrl === null
+          ? null
+          : createSender({
+              url: senderUrl,
+              fetch: options.fetch,
+              clock: ctx.clock,
+              timers: ctx.timers,
+              log: ctx.log,
+            });
       const build = buildRoute((body, signal, now) =>
         buildOrder(
           {
@@ -41,7 +55,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
             clock: ctx.clock,
             log: ctx.log,
             random: ctx.random,
-            senderOn: ctx.config.solana.senderUrl !== null,
+            senderOn: sender !== null,
             rent,
             store: ctx.stores.orders,
             contexts,
@@ -50,8 +64,24 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
           { signal, now },
         ),
       );
+      const submit = submitRoute(async (id, signed, now) => {
+        const order = await submitOrder(
+          {
+            store: ctx.stores.orders,
+            contexts,
+            rpc: ctx.rpc,
+            sender,
+            clock: ctx.clock,
+            log: ctx.log,
+            onSent: () => undefined,
+          },
+          id,
+          signed,
+        );
+        return viewOf(order, now);
+      });
       return {
-        routes: [build],
+        routes: [build, submit],
         api: {
           get: () => notImplemented("orders.get"),
           findBySignature: () => notImplemented("orders.findBySignature"),
