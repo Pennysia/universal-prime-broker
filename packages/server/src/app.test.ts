@@ -184,6 +184,7 @@ describe("createApp", () => {
       .map((e) => (e.fields as { part?: string } | undefined)?.part);
     expect(unwired).not.toContain("providers");
     expect(unwired).not.toContain("report store");
+    expect(unwired).not.toContain("order store");
   });
 });
 
