@@ -14,6 +14,8 @@ export type RpcFailure =
   | "rate_limited"
   /** We hold back before calling: the per-URL budget would be exceeded. */
   | "paced"
+  /** We hold back before calling: a recent 429 started a back-off. */
+  | "backing_off"
   | "unreachable"
   | "timeout"
   | "bad_response";

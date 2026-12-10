@@ -79,7 +79,7 @@ describe("createPacer", () => {
     await go("getSlot");
     clock.advance(1);
     await go("getSlot");
-    expect(granted).toEqual(["getSlot!rate_limited", "getSlot!rate_limited", "getSlot@5000"]);
+    expect(granted).toEqual(["getSlot!backing_off", "getSlot!backing_off", "getSlot@5000"]);
   });
 
   it("refuses a cost the window can never hold", async () => {

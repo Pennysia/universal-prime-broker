@@ -61,7 +61,7 @@ export function createPacer(deps: { clock: Clock; timers: Timers; limits?: PaceL
 
   const checkBackOff = (method: string) => {
     if (clock.now() < blockedUntil) {
-      throw new RpcError("rate_limited", `${method}: backing off after a 429`, null, 429);
+      throw new RpcError("backing_off", `${method}: backing off after a 429`);
     }
   };
 
