@@ -10,6 +10,12 @@ Best-price spot trading on Solana, and an honest receipt for every fill.
 Built for the CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn,
 December 2026).
 
+| Trade | Receipt |
+|---|---|
+| ![Trade: offers ranked by net output, each against the CoinGecko market price](docs/screenshots/trade-offers.placeholder.svg) | ![Receipt: market, quoted, minimum, simulated and landed output](docs/screenshots/receipt-ladder.placeholder.svg) |
+| **Report** | **Fill drawer** |
+| ![Report: execution cost, improvement and noise for a wallet's swaps](docs/screenshots/report-summary.placeholder.svg) | ![Fill drawer: reference method, pool, age and band](docs/screenshots/fill-drawer.placeholder.svg) |
+
 ## Where this comes from
 
 Pennysia started in October 2026 as a Solana trading store. For this hackathon we rebuilt its data
