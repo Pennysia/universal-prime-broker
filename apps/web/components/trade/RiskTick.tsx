@@ -14,15 +14,17 @@ export function riskLabel(offer: Offer): string {
 
 export interface RiskTickProps {
   offer: Offer;
+  /** The quote key the offer answers: a tick holds for this key only. */
+  quoteKey: string;
   tick: Tick | null;
   disabled?: boolean;
   onChange: (tick: Tick | null) => void;
 }
 
 /** Shown when the offer is 5 % or more below the market, or the market price is unknown. */
-export function RiskTick({ offer, tick, disabled = false, onChange }: RiskTickProps) {
+export function RiskTick({ offer, quoteKey, tick, disabled = false, onChange }: RiskTickProps) {
   if (!needsRiskTick(offer.vsMarket)) return null;
-  const checked = riskAccepted(tick, offer);
+  const checked = riskAccepted(tick, offer, quoteKey);
   return (
     <label className={styles["tick"]}>
       <input
@@ -30,7 +32,7 @@ export function RiskTick({ offer, tick, disabled = false, onChange }: RiskTickPr
         type="checkbox"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked ? tickFor(offer) : null)}
+        onChange={(event) => onChange(event.target.checked ? tickFor(offer, quoteKey) : null)}
       />
       {riskLabel(offer)}
     </label>

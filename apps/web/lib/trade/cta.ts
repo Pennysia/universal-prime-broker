@@ -27,9 +27,13 @@ export interface CtaState {
   action: CtaAction;
 }
 
-/** The risk the person accepted for one offer: up to `cost`, or any (null) when it was unknown. */
+/**
+ * The risk the person accepted for one offer of one quote key: up to `cost`, or, when the market
+ * price was unknown (null), only while it stays unknown. New inputs (a new key) need a new tick.
+ */
 export interface RiskTick {
   offerId: string;
+  quoteKey: string;
   costCentiBps: CentiBps | null;
 }
 
@@ -45,6 +49,8 @@ export interface CtaInput {
   /** The current key's last error, when there is no book for it. */
   error: AnyErrorCode | null;
   offer: Offer | null;
+  /** The quote key the offer answers. */
+  quoteKey: string | null;
   /** Funds needed vs held; null when the balances are not known (the server still checks). */
   funds: FundsCheck | null;
   tick: RiskTick | null;
@@ -53,18 +59,27 @@ export interface CtaInput {
   now: number;
 }
 
-/** True when the tick covers this offer at its current cost. */
-export function riskAccepted(tick: RiskTick | null, offer: Offer): boolean {
-  if (tick === null || tick.offerId !== offer.id) return false;
-  if (tick.costCentiBps === null) return true;
+/**
+ * True when the tick covers this offer, for this key, at its current cost. A tick given for an
+ * unknown price never covers a price that has since become known: that needs a new tick.
+ */
+export function riskAccepted(
+  tick: RiskTick | null,
+  offer: Offer,
+  quoteKey: string | null,
+): boolean {
+  if (tick === null || tick.offerId !== offer.id || tick.quoteKey !== quoteKey) return false;
   const cost = offer.vsMarket.costCentiBps;
-  return offer.vsMarket.gateKnown && cost !== null && cost <= tick.costCentiBps;
+  const known = offer.vsMarket.gateKnown && cost !== null;
+  if (tick.costCentiBps === null) return !known;
+  return known && cost <= tick.costCentiBps;
 }
 
-/** The tick a person gives for an offer: its cost when known and usable, else "any". */
-export function tickFor(offer: Offer): RiskTick {
+/** The tick a person gives for an offer of a key: its cost when known and usable, else unknown. */
+export function tickFor(offer: Offer, quoteKey: string): RiskTick {
   return {
     offerId: offer.id,
+    quoteKey,
     costCentiBps: offer.vsMarket.gateKnown ? offer.vsMarket.costCentiBps : null,
   };
 }
@@ -102,7 +117,7 @@ export function ctaState(input: CtaInput): CtaState {
   if (input.funds !== null && !input.funds.ok) {
     return off(input.funds.reason === "insufficient_sol" ? "Not enough SOL" : "Not enough funds");
   }
-  if (needsRiskTick(offer.vsMarket) && !riskAccepted(input.tick, offer)) {
+  if (needsRiskTick(offer.vsMarket) && !riskAccepted(input.tick, offer, input.quoteKey)) {
     return off("Swap", "Accept the price risk first");
   }
   // Never build from an offer about to expire: re-quote first, then build from the new one.

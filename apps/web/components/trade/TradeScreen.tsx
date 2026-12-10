@@ -85,6 +85,7 @@ export function TradeScreen() {
       loading: state.loading,
       error,
       offer,
+      quoteKey: state.key,
       funds: null,
       tick,
       ordering: locked,
@@ -149,8 +150,14 @@ export function TradeScreen() {
         {offer !== null && sell !== null && buy !== null ? (
           <FundsLine offer={offer} sell={sell} buy={buy} meta={meta} />
         ) : null}
-        {offer !== null ? (
-          <RiskTick offer={offer} tick={tick} disabled={locked} onChange={setTick} />
+        {offer !== null && state.key !== null ? (
+          <RiskTick
+            offer={offer}
+            quoteKey={state.key}
+            tick={tick}
+            disabled={locked}
+            onChange={setTick}
+          />
         ) : null}
         <SwapButton state={cta} onAction={onAction} />
         {picking && wallet.status !== "connected" ? (

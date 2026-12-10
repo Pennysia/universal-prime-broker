@@ -11,6 +11,8 @@ import { SwapButton } from "./SwapButton";
 const BOOK = decodeBook(QUOTE_BOOK_EXAMPLE);
 const OFFER = BOOK.offers[0] as Offer;
 const NOW = BOOK.createdAt;
+const KEY = "CONSTRUCTED-EXAMPLE-key";
+const tick = (offer: Offer) => tickFor(offer, KEY);
 
 function vs(
   cost: bigint | null,
@@ -32,6 +34,7 @@ const READY: CtaInput = {
   loading: false,
   error: null,
   offer: OFFER,
+  quoteKey: KEY,
   funds: null,
   tick: null,
   ordering: false,
@@ -75,9 +78,9 @@ describe("ctaState", () => {
       "none",
     ],
     ["≥ 5 % unticked", { offer: RISKY }, "Swap", false, "none"],
-    ["≥ 5 % ticked", { offer: RISKY, tick: tickFor(RISKY) }, "Swap", true, "swap"],
+    ["≥ 5 % ticked", { offer: RISKY, tick: tick(RISKY) }, "Swap", true, "swap"],
     ["unknown reference unticked", { offer: UNKNOWN }, "Swap", false, "none"],
-    ["unknown reference ticked", { offer: UNKNOWN, tick: tickFor(UNKNOWN) }, "Swap", true, "swap"],
+    ["unknown reference ticked", { offer: UNKNOWN, tick: tick(UNKNOWN) }, "Swap", true, "swap"],
     ["unknown age unticked", { offer: AGE_UNKNOWN }, "Swap", false, "none"],
     ["4.99 %", { offer: vs(49_999n, true) }, "Swap", true, "swap"],
   ])("%s", (_, patch, label, enabled, action) => {
@@ -100,16 +103,26 @@ describe("ctaState", () => {
 
 describe("riskAccepted", () => {
   it("holds for the same offer while its cost does not get worse", () => {
-    const tick = tickFor(RISKY);
-    expect(riskAccepted(tick, RISKY)).toBe(true);
-    expect(riskAccepted(tick, vs(59_000n, true))).toBe(true);
-    expect(riskAccepted(tick, vs(61_000n, true))).toBe(false);
-    expect(riskAccepted(tick, vs(null, false, "no_reference"))).toBe(false);
-    expect(riskAccepted(tick, { ...RISKY, id: "raptor:other" })).toBe(false);
+    const given = tick(RISKY);
+    expect(riskAccepted(given, RISKY, KEY)).toBe(true);
+    expect(riskAccepted(given, vs(59_000n, true), KEY)).toBe(true);
+    expect(riskAccepted(given, vs(61_000n, true), KEY)).toBe(false);
+    expect(riskAccepted(given, vs(null, false, "no_reference"), KEY)).toBe(false);
+    expect(riskAccepted(given, { ...RISKY, id: "raptor:other" }, KEY)).toBe(false);
   });
 
-  it("a tick given for an unknown price covers any price for that offer", () => {
-    expect(riskAccepted(tickFor(UNKNOWN), RISKY)).toBe(true);
+  it("a tick given for an unknown price holds only while the price stays unknown", () => {
+    const given = tick(UNKNOWN);
+    expect(riskAccepted(given, UNKNOWN, KEY)).toBe(true);
+    expect(riskAccepted(given, AGE_UNKNOWN, KEY)).toBe(true);
+    expect(riskAccepted(given, RISKY, KEY)).toBe(false);
+    expect(ctaState({ ...READY, offer: RISKY, tick: given })).toMatchObject({ enabled: false });
+  });
+
+  it("new inputs need a new tick", () => {
+    expect(riskAccepted(tick(RISKY), RISKY, "CONSTRUCTED-EXAMPLE-other-key")).toBe(false);
+    expect(riskAccepted(tick(UNKNOWN), UNKNOWN, "CONSTRUCTED-EXAMPLE-other-key")).toBe(false);
+    expect(riskAccepted(tick(RISKY), RISKY, null)).toBe(false);
   });
 });
 
@@ -124,19 +137,29 @@ describe("components", () => {
 
   it("RiskTick appears only when needed, with what it accepts", () => {
     const onChange = () => {};
-    expect(markup(<RiskTick offer={OFFER} tick={null} onChange={onChange} />)).toBe("");
-    expect(markup(<RiskTick offer={RISKY} tick={null} onChange={onChange} />)).toContain(
-      "Accept 6.00 % below market",
+    expect(markup(<RiskTick offer={OFFER} quoteKey={KEY} tick={null} onChange={onChange} />)).toBe(
+      "",
     );
-    expect(markup(<RiskTick offer={UNKNOWN} tick={null} onChange={onChange} />)).toContain(
-      "Accept unknown market price",
-    );
-    expect(markup(<RiskTick offer={RISKY} tick={tickFor(RISKY)} onChange={onChange} />)).toContain(
-      'checked=""',
-    );
+    expect(
+      markup(<RiskTick offer={RISKY} quoteKey={KEY} tick={null} onChange={onChange} />),
+    ).toContain("Accept 6.00 % below market");
+    expect(
+      markup(<RiskTick offer={UNKNOWN} quoteKey={KEY} tick={null} onChange={onChange} />),
+    ).toContain("Accept unknown market price");
+    expect(
+      markup(<RiskTick offer={RISKY} quoteKey={KEY} tick={tick(RISKY)} onChange={onChange} />),
+    ).toContain('checked=""');
+  });
+
+  it("shows a tick given for an unknown price unchecked once the price is known", () => {
+    expect(
+      markup(<RiskTick offer={RISKY} quoteKey={KEY} tick={tick(UNKNOWN)} onChange={() => {}} />),
+    ).not.toContain('checked=""');
   });
 
   it("never offers a tick below 5 % with a usable price", () => {
-    expect(markup(<RiskTick offer={vs(49_999n, true)} tick={null} onChange={() => {}} />)).toBe("");
+    expect(
+      markup(<RiskTick offer={vs(49_999n, true)} quoteKey={KEY} tick={null} onChange={() => {}} />),
+    ).toBe("");
   });
 });
