@@ -208,21 +208,24 @@ export async function resolveReference(
   const { sell, buy } = input.fill;
   if (sell.mint === buy.mint) return { reference: null, unpricedReason: "no_pool", retryAt: null };
   const pools: { sell: PoolInfo[]; buy: PoolInfo[] } = { sell: [], buy: [] };
+  // A pools call that failed (not "unknown mint") explains an empty candidate list better
+  // than no_pool, which reads as permanent.
+  let reason: UnpricedReason | null = null;
   for (const side of ["sell", "buy"] as const) {
     const loaded = await deps.pools(input.fill[side].mint, priority);
     if (loaded.ok) {
       pools[side] = loaded.value;
       continue;
     }
-    const reason = reasonOf(loaded.reason);
-    if (reason === "budget" || reason === "plan_error") {
-      return { reference: null, unpricedReason: reason, retryAt: loaded.retryAt };
+    const failed = reasonOf(loaded.reason);
+    if (failed === "budget" || failed === "plan_error") {
+      return { reference: null, unpricedReason: failed, retryAt: loaded.retryAt };
     }
+    if (loaded.reason !== "not_found") reason = moreTelling(reason, failed);
   }
 
   const ctx: LegContext = { input, candles: deps.candles, priority, now: deps.clock.now() };
   let thin: { reference: FillReference; own: boolean } | null = null;
-  let reason: UnpricedReason | null = null;
   let secondBlocked = false;
   const candidates = candidatesFor(input, pools);
   for (const method of deps.profile.reportMethods) {

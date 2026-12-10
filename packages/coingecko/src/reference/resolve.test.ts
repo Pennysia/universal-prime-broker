@@ -198,11 +198,15 @@ const POOLS = {
 function custom(
   plan: "demo" | "analyst",
   ohlcv: { leg: LegKey; answer: { status?: number; json?: unknown } }[],
+  poolAnswers: Record<string, { status?: number; json?: unknown }> = {},
 ) {
   const now = NOON + 60 * MIN;
   const table: Record<string, { status?: number; json?: unknown }> = {};
   for (const [m, data] of Object.entries(POOLS)) {
     table[routeOf(plan, poolsRequest(m as Mint))] = { json: { data } };
+  }
+  for (const [m, answer] of Object.entries(poolAnswers)) {
+    table[routeOf(plan, poolsRequest(m as Mint))] = answer;
   }
   for (const { leg, answer } of ohlcv) {
     table[routeOf(plan, ohlcvRequest(fillQuery(leg, FILL_AT, now)))] = answer;
@@ -313,5 +317,21 @@ describe("resolver fallbacks", () => {
     const got = await price(fill(SOL, USDC, [SOL_USDC]));
     expect(got.reference?.evidence.method).toBe("usd_1m");
     expect(got.reference?.price.value.quote).toBe(USDC);
+  });
+});
+
+describe("pools failures", () => {
+  it("a failed pools call with no other candidate is bad_response, not no_pool", async () => {
+    const { price } = custom("demo", [], { [JUP]: { status: 503 } });
+    expect(await price(fill(JUP, SOL))).toEqual({
+      reference: null,
+      unpricedReason: "bad_response",
+      retryAt: null,
+    });
+  });
+
+  it("an unknown mint (404) is still no_pool", async () => {
+    const { price } = custom("demo", [], { [JUP]: { status: 404, json: { errors: [] } } });
+    expect((await price(fill(JUP, SOL))).unpricedReason).toBe("no_pool");
   });
 });
