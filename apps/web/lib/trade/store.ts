@@ -3,7 +3,8 @@
  * quote request and its key (`quoteKey`, shared with the server). A book is stored WITH the key
  * it answers, and the screen only ever sees it through `visibleBook`, so a book for older inputs
  * is never shown next to new ones. The offer is selected by id and defaults to the top-ranked
- * one. While an order runs the inputs are locked: what the wallet signs is what is on screen.
+ * one. While an order runs the inputs are locked: what the wallet signs is what is on screen. A
+ * wallet account change during an order is applied when the order ends.
  */
 import { parseAmountInput } from "@upb/core/amount-input";
 import type { AnyErrorCode } from "@upb/core/contract/errors";
@@ -118,6 +119,8 @@ export function createTradeStore(
     phase: "edit",
     lastInputAt: deps.clock.now(),
   };
+  /** The wallet's latest account, kept while an order locks the taker and applied after it. */
+  let latestTaker: Wallet | null = null;
   const listeners = new Set<() => void>();
   const set = (patch: Partial<TradeState>) => {
     state = { ...state, ...patch };
@@ -158,6 +161,7 @@ export function createTradeStore(
       rekey({ ...state.inputs, sell: buy, buy: sell, amount: "" }, state.taker);
     },
     setTaker(taker) {
+      latestTaker = taker;
       if (state.phase === "order" || taker === state.taker) return;
       rekey(state.inputs, taker);
     },
@@ -185,6 +189,8 @@ export function createTradeStore(
     },
     setPhase(phase) {
       if (phase !== state.phase) set({ phase });
+      // An account change during the order: quote for the account that will sign next.
+      if (phase === "edit" && latestTaker !== state.taker) rekey(state.inputs, latestTaker);
     },
   };
 }

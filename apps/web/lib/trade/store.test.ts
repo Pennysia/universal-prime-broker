@@ -140,6 +140,19 @@ describe("createTradeStore", () => {
     expect(store.get().inputs).toMatchObject({ sell: USDC, buy: SOL, amount: "" });
   });
 
+  it("applies an account change made during an order once the order ends", () => {
+    const { store } = setup();
+    store.setTaker(TAKER);
+    store.setPhase("order");
+    const other = wallet("So11111111111111111111111111111111111111112");
+    store.setTaker(other);
+    expect(store.get().taker).toBe(TAKER);
+    store.setPhase("edit");
+    expect(store.get().taker).toBe(other);
+    expect(store.get().key).toContain(other);
+    expect(visibleBook(store.get())).toBeNull();
+  });
+
   it("stamps the last input time", () => {
     const { store, clock } = setup();
     clock.advance(5_000);
