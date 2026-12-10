@@ -195,6 +195,8 @@ export function startJob(
     return { state: "done", error: null };
   }
 
+  const crashed = (thrown: unknown) =>
+    log.error("report.crash", { errorClass: thrown instanceof Error ? thrown.name : "unknown" });
   const started = clock.now();
   const done = run()
     .catch((thrown: unknown) => {
@@ -208,12 +210,19 @@ export function startJob(
         });
         return { state: "failed" as const, error: thrown.code };
       }
-      log.error("report.crash", { errorClass: thrown instanceof Error ? thrown.name : "unknown" });
+      crashed(thrown);
       return { state: "failed" as const, error: "internal" as const };
     })
-    .then((end) => {
+    .then((ended) => {
+      let end = ended;
       if (state !== null) state.nextPriceAt = null;
-      publish();
+      try {
+        publish();
+      } catch (thrown) {
+        // A row that cannot be built (a unit mismatch): the rows already published stay.
+        crashed(thrown);
+        end = { state: "failed", error: "internal" };
+      }
       write((view) => ({ ...view, state: end.state, error: end.error }), unixMs(clock.now()));
       if (pricer.downgraded()) log.warn("report.downgraded", { plan: spec.profile.id });
       log.info("report.finished", {
@@ -224,7 +233,9 @@ export function startJob(
         ms: Math.max(0, clock.now() - started),
       });
       onEvent({ kind: "finished", state: end.state, error: end.error });
-    });
+    })
+    // `done` never rejects: a store that cannot be written is logged, not thrown at the caller.
+    .catch(crashed);
 
   return {
     reportId: spec.reportId,

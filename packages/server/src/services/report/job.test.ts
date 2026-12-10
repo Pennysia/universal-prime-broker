@@ -6,6 +6,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeRpc } from "@upb/testkit/rpc";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
+import type { ReportStore } from "../../apis";
 import { type JobEvent, startJob } from "./job";
 import { createMemoryReportStore } from "./store";
 import { signatureOf, testRpc, USDC } from "./testing";
@@ -22,13 +23,15 @@ function setup(
   failCandles?: CandleFailure,
   rpcHandlers = scenarioRpc(),
   change: (spec: JobSpec) => JobSpec = (spec) => spec,
+  wrap: { store?: (store: ReportStore) => ReportStore } = {},
 ) {
   const clock = fixedClock(NOON + 60 * 60_000);
   const timers = fakeTimers(clock);
   const log = captureLog();
   const rpc = fakeRpc(rpcHandlers);
   const coingecko = scenarioCoinGecko(clock, failCandles);
-  const store = createMemoryReportStore({ clock });
+  const memory = createMemoryReportStore({ clock });
+  const store = wrap.store?.(memory) ?? memory;
   const spec = change(scenarioSpec(clock.now()));
   store.put({ view: queuedView(spec, clock.now()), plan: "keyless", finishedAt: null });
   const events: JobEvent[] = [];
@@ -146,6 +149,24 @@ describe("startJob", () => {
     ]);
     // Only the first fill's first leg was asked for.
     expect(coingecko.candleCalls).toHaveLength(1);
+  });
+
+  it("never rejects done when a row cannot be built; the report fails as internal", async () => {
+    // A row that throws while the view is built (say a unit mismatch in its reference).
+    const throwingRows = (store: ReportStore): ReportStore => ({
+      ...store,
+      update: (id, change) =>
+        store.update(id, (r) => {
+          const next = change(r);
+          if (next.view.rows.length > 0) throw new RangeError("unit mismatch");
+          return next;
+        }),
+    });
+    const { job, view, log } = setup(undefined, scenarioRpc(), undefined, { store: throwingRows });
+    await expect(job.done).resolves.toBeUndefined();
+    expect(view()).toMatchObject({ state: "failed", error: "internal", rows: [] });
+    expect(log.events()).toContain("report.crash");
+    expect(log.events()).toContain("report.finished");
   });
 
   it("fails with the RPC's catalogue code when discovery cannot read the chain", async () => {
