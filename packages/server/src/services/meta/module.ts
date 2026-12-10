@@ -1,11 +1,12 @@
-import { encode } from "@upb/core/contract/codec";
 import { type MetaView, MetaViewSchema } from "@upb/core/contract/meta";
-import type { WireSchema } from "@upb/core/contract/primitives";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { MetaInfo } from "../../apis";
 import type { Route } from "../../http/types";
 import type { AppModule, ModuleContext } from "../../module";
 import { createRentBook } from "./rent";
+import { tokensRoute } from "./tokens";
 import { ASSUMPTIONS, capabilities, planView, providerViews } from "./view";
+import { wire } from "./wire";
 
 /** Every source whose attribution line the web may need for the values it shows. */
 const ATTRIBUTED_SOURCES = ["coingecko", "geckoterminal"] as const;
@@ -22,11 +23,6 @@ function ordersWired(ctx: ModuleContext): boolean {
   } catch {
     return false;
   }
-}
-
-/** A value checked against its wire schema (an encode failure is a 500, never sent). */
-export function wire<T>(schema: WireSchema<T>, value: T): unknown {
-  return JSON.parse(encode(schema, value));
 }
 
 /** GET /api/v1/meta and /api/v1/tokens. */
@@ -76,7 +72,7 @@ export const metaModule: AppModule<"meta"> = {
     };
 
     return {
-      routes: [metaRoute],
+      routes: [metaRoute, tokensRoute(REVIEWED_TOKENS)],
       api: { meta: info },
       // Not awaited: boot never waits on the RPC; meta shows null rent until the read lands.
       start: async () => {
