@@ -1,6 +1,16 @@
 import { fixedClock } from "@upb/testkit/clock";
+import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { type Admission, createGlobalLimiter, withAdmission } from "./global-limit";
+
+function hold(onOverrun: () => void = () => undefined) {
+  const timers = fakeTimers(fixedClock(0));
+  return { timers, options: { timers, maxOverrunMs: 30_000, onOverrun } };
+}
+
+const settle = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
 
 function admitted(admission: Admission): { release(): void } {
   if (!admission.ok) throw new Error(`refused: ${admission.reason}`);
@@ -26,28 +36,78 @@ describe("concurrency", () => {
     const limiter = createGlobalLimiter({ clock: fixedClock(0) });
     const slot = admitted(limiter.admit("r", { concurrency: 1 }));
     await expect(
-      withAdmission(slot, async () => {
-        throw new Error("boom");
-      }),
+      withAdmission(
+        slot,
+        async () => {
+          throw new Error("boom");
+        },
+        hold().options,
+      ),
     ).rejects.toThrow("boom");
     expect(limiter.inUse("r")).toBe(0);
   });
 
-  it("releases the slot when the work is aborted", async () => {
+  it("holds the slot until held work settles, even after the answer", async () => {
     const limiter = createGlobalLimiter({ clock: fixedClock(0) });
     const slot = admitted(limiter.admit("r", { concurrency: 1 }));
-    const controller = new AbortController();
-    const work = withAdmission(
+    let finish: () => void = () => undefined;
+    const work = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const deadline = new AbortController();
+    const answer = withAdmission(
       slot,
-      () =>
-        new Promise<never>((_resolve, reject) => {
-          controller.signal.addEventListener("abort", () => reject(controller.signal.reason));
-        }),
+      (keep) =>
+        Promise.race([
+          keep(work),
+          new Promise<never>((_resolve, reject) => {
+            deadline.signal.addEventListener("abort", () => reject(new Error("deadline")));
+          }),
+        ]),
+      hold().options,
     );
+    deadline.abort();
+    await expect(answer).rejects.toThrow("deadline");
     expect(limiter.inUse("r")).toBe(1);
-    controller.abort(new DOMException("deadline", "TimeoutError"));
-    await expect(work).rejects.toThrow("deadline");
+    expect(limiter.admit("r", { concurrency: 1 }).ok).toBe(false);
+    finish();
+    await settle();
     expect(limiter.inUse("r")).toBe(0);
+  });
+
+  it("frees the slot when held work fails, and at once when it settled first", async () => {
+    const limiter = createGlobalLimiter({ clock: fixedClock(0) });
+    const { timers, options } = hold();
+    const first = admitted(limiter.admit("r", { concurrency: 1 }));
+    await expect(
+      withAdmission(first, (keep) => keep(Promise.reject(new Error("boom"))), options),
+    ).rejects.toThrow("boom");
+    expect(limiter.inUse("r")).toBe(0);
+    const second = admitted(limiter.admit("r", { concurrency: 1 }));
+    expect(await withAdmission(second, (keep) => keep(Promise.resolve(7)), options)).toBe(7);
+    expect(limiter.inUse("r")).toBe(0);
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("frees a slot whose work never settles at the backstop, and reports it", async () => {
+    const limiter = createGlobalLimiter({ clock: fixedClock(0) });
+    const overruns: string[] = [];
+    const { timers, options } = hold(() => overruns.push("overrun"));
+    const slot = admitted(limiter.admit("r", { concurrency: 1 }));
+    const answer = withAdmission(
+      slot,
+      async (keep) => {
+        void keep(new Promise<never>(() => undefined));
+        throw new Error("deadline");
+      },
+      options,
+    );
+    await expect(answer).rejects.toThrow("deadline");
+    timers.tick(29_999);
+    expect(limiter.inUse("r")).toBe(1);
+    timers.tick(1);
+    expect(limiter.inUse("r")).toBe(0);
+    expect(overruns).toEqual(["overrun"]);
   });
 
   it("keeps routes apart", () => {

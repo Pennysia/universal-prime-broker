@@ -4,8 +4,9 @@ import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
+import { createGlobalLimiter } from "../infra/global-limit";
 import { crashFields } from "../infra/log";
-import { createRouter, type RouterOptions } from "./router";
+import { createRouter, MAX_OVERRUN_MS, type RouterOptions } from "./router";
 import type { AnyRoute, Schema } from "./types";
 
 const TOKEN = "k".repeat(40);
@@ -165,6 +166,62 @@ describe("route limits", () => {
       "limit null is only for health",
     );
     expect(() => setup([echo({ limit: null })])).toThrow("POST /internal/echo");
+  });
+});
+
+describe("concurrency", () => {
+  it("keeps a slot until a handler that ignores its signal finishes", async () => {
+    let finish: () => void = () => undefined;
+    const slow = echo({
+      method: "GET",
+      path: "/api/v1/slow",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 10 }, global: { concurrency: 1 } },
+      body: undefined as never,
+      deadlineMs: 1000,
+      handler: () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ ok: true });
+        }),
+    });
+    const global = createGlobalLimiter({ clock: fixedClock(0) });
+    const timers = fakeTimers(fixedClock(0));
+    const { send, log } = setup([slow], { global, timers });
+    const first = send(new Request("http://api.test/api/v1/slow"));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    timers.tick(1000);
+    expect((await first).status).toBe(504);
+    expect(global.inUse("GET /api/v1/slow")).toBe(1);
+    const second = await send(new Request("http://api.test/api/v1/slow"), "198.51.100.3");
+    expect(second.status).toBe(429);
+    finish();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(global.inUse("GET /api/v1/slow")).toBe(0);
+    expect(log.entries.some((entry) => entry.event === "http.overrun")).toBe(false);
+  });
+
+  it("frees the slot after MAX_OVERRUN_MS and logs http.overrun", async () => {
+    const stuck = echo({
+      method: "GET",
+      path: "/api/v1/stuck",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 10 }, global: { concurrency: 1 } },
+      body: undefined as never,
+      deadlineMs: 1000,
+      handler: () => new Promise(() => undefined),
+    });
+    const global = createGlobalLimiter({ clock: fixedClock(0) });
+    const timers = fakeTimers(fixedClock(0));
+    const { send, log } = setup([stuck], { global, timers });
+    const first = send(new Request("http://api.test/api/v1/stuck"));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    timers.tick(1000);
+    expect((await first).status).toBe(504);
+    timers.tick(MAX_OVERRUN_MS);
+    expect(global.inUse("GET /api/v1/stuck")).toBe(0);
+    expect(log.entries.filter((entry) => entry.event === "http.overrun")).toEqual([
+      expect.objectContaining({ fields: { route: "/api/v1/stuck" } }),
+    ]);
   });
 });
 

@@ -48,6 +48,13 @@ interface Meta {
   extra: Record<string, string>;
 }
 
+/**
+ * How long a handler may run on after its route answered (deadline or client gone) before its
+ * concurrency slot is freed anyway and http.overrun is logged. Handlers should pass ctx.signal
+ * to every upstream call so this never happens.
+ */
+export const MAX_OVERRUN_MS = 30_000;
+
 /** Route template for the access log when nothing matched. */
 export const UNMATCHED = "unmatched";
 
@@ -130,20 +137,27 @@ export function createRouter(options: RouterOptions): Router {
       }
     }
 
-    const result = await withAdmission(admission, () =>
-      runWithDeadline(request.signal, route.deadlineMs, timers, (signal) => {
-        const ctx: Ctx = {
-          req: request,
-          params,
-          query: parsed.query,
-          body: parsed.body,
-          client,
-          signal,
-          log: withFields(log, { requestId: meta.requestId }),
-          now: clock.now(),
-        };
-        return route.handler(ctx);
-      }),
+    const result = await withAdmission(
+      admission,
+      (hold) =>
+        runWithDeadline(request.signal, route.deadlineMs, timers, (signal) => {
+          const ctx: Ctx = {
+            req: request,
+            params,
+            query: parsed.query,
+            body: parsed.body,
+            client,
+            signal,
+            log: withFields(log, { requestId: meta.requestId }),
+            now: clock.now(),
+          };
+          return hold(route.handler(ctx));
+        }),
+      {
+        timers,
+        maxOverrunMs: MAX_OVERRUN_MS,
+        onOverrun: () => log.warn("http.overrun", { route: route.path }),
+      },
     );
     return result instanceof Response ? finish(result) : json(result, 200, route.cache);
   }

@@ -2,10 +2,12 @@
  * Limits shared by every client of one route: requests per minute, per hour, and how many may
  * run at once. They protect the upstream budgets (CoinGecko, RPC, providers) whatever the
  * client identity is. A request is admitted only if every limit has room, and only then are
- * tokens taken; a concurrency slot is held until the work settles, whether it returns, throws
- * or is aborted.
+ * tokens taken. A concurrency slot is held until the work itself settles, whether it returns
+ * or throws: a handler that ignores its signal and runs past its deadline keeps its slot after
+ * the client has had its 504, so the cap bounds work in progress, not answers in progress. A
+ * backstop frees a slot whose work never settles.
  */
-import type { Clock } from "@upb/core/model/runtime";
+import type { Clock, TimerHandle, Timers } from "@upb/core/model/runtime";
 
 export interface GlobalLimit {
   perMinute?: number;
@@ -93,14 +95,54 @@ export function createGlobalLimiter(options: { clock: Clock }): GlobalLimiter {
   };
 }
 
-/** Runs `work` holding the admission's slot, and releases it however `work` ends. */
+export interface HoldOptions {
+  timers: Timers;
+  /** How long held work may run on after the answer before its slot is freed anyway. */
+  maxOverrunMs: number;
+  /** Called once if the backstop frees a slot (the work is still running). */
+  onOverrun(): void;
+}
+
+/** Marks the promise whose settlement frees the slot; returns it unchanged. */
+export type Hold = <W>(task: Promise<W>) => Promise<W>;
+
+/**
+ * Runs `run` holding the admission's slot. When `run` passes its work to `hold`, the slot is
+ * kept until that work settles, even if `run` settled first (a deadline won the race), but no
+ * longer than `maxOverrunMs` after `run` settled. Without `hold`, the slot is freed when `run`
+ * settles.
+ */
 export async function withAdmission<T>(
   admission: { release(): void },
-  work: () => Promise<T>,
+  run: (hold: Hold) => Promise<T>,
+  options: HoldOptions,
 ): Promise<T> {
+  let held: Promise<unknown> | null = null;
+  let settled = false;
+  const hold: Hold = (task) => {
+    held = task;
+    const mark = () => {
+      settled = true;
+    };
+    task.then(mark, mark);
+    return task;
+  };
   try {
-    return await work();
+    return await run(hold);
   } finally {
-    admission.release();
+    const pending = held as Promise<unknown> | null;
+    if (pending === null || settled) {
+      admission.release();
+    } else {
+      const backstop: TimerHandle = options.timers.setTimeout(() => {
+        admission.release();
+        options.onOverrun();
+      }, options.maxOverrunMs);
+      const done = () => {
+        options.timers.clearTimeout(backstop);
+        admission.release();
+      };
+      pending.then(done, done);
+    }
   }
 }

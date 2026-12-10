@@ -16,6 +16,7 @@ import type { EventName, LogFields, Logger, LogLevel } from "@upb/core/model/run
 export const DECLARED_EVENTS = {
   "http.request": ["route", "method", "status", "ms", "requestId"],
   "http.crash": ["route", "errorClass", "errorCode"],
+  "http.overrun": ["route"],
   "boot.config": [
     "production",
     "coingeckoKey",
