@@ -1,0 +1,5 @@
+{
+  "_provenance": "docs.solanatracker.io/raptor/http/openapi.json BuildFailed example (2026-12-11).",
+  "status": 500,
+  "json": { "error": "Failed to build swap: Execution plan expired", "code": 500 }
+}
