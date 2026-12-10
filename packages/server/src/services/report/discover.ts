@@ -6,11 +6,12 @@
  * transaction (history pruned, or no block time to price at) or a swap over the limit.
  */
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
 import type { SkipReason } from "@upb/core/model/report";
 import { type DiscoverEvent, discoverSwaps } from "@upb/solana/read/discover";
 import type { Venue } from "@upb/solana/read/labels";
 import type { WalletSwap } from "@upb/solana/read/wallet-swap";
-import type { Address, Rpc } from "@upb/solana/types";
+import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
 
 /** A swap the report will price: a block time is known. */
 export interface ReportSwap {
@@ -44,17 +45,57 @@ export interface DiscoverReportOptions {
 
 export type DiscoverProgress = { fetched: number; total: number };
 
+type ReadRpc = Pick<Rpc, "getSignaturesForAddress" | "getTransactions">;
+
+/** Node answers about one transaction that say nothing about the others in its batch. */
+const ITEM_ERRORS = new Set(["rpc_error", "unsupported_version"]);
+
+function itemError(thrown: unknown): boolean {
+  if (!(thrown instanceof ApiError) || thrown.code !== "upstream_unavailable") return false;
+  const reason = thrown.detail?.["reason"];
+  return typeof reason === "string" && ITEM_ERRORS.has(reason);
+}
+
+/**
+ * The reader fails a whole batch when the node refuses one transaction in it (an unsupported
+ * version, a pruned slot). For a report that is one missing transaction, not a failed report:
+ * the batch is read again one by one and a refused transaction counts as missing. Rate limits
+ * and time-outs still fail the read (the job retries discovery once).
+ */
+export function tolerantReads(rpc: ReadRpc): ReadRpc {
+  return {
+    getSignaturesForAddress: (address, page) => rpc.getSignaturesForAddress(address, page),
+    async getTransactions(signatures) {
+      try {
+        return await rpc.getTransactions(signatures);
+      } catch (thrown) {
+        if (!itemError(thrown)) throw thrown;
+      }
+      const out: (ParsedTx | null)[] = [];
+      for (const signature of signatures) {
+        try {
+          out.push(...(await rpc.getTransactions([signature])));
+        } catch (thrown) {
+          if (!itemError(thrown)) throw thrown;
+          out.push(null);
+        }
+      }
+      return out;
+    },
+  };
+}
+
 function compareDesc(a: bigint, b: bigint): number {
   return a === b ? 0 : a > b ? -1 : 1;
 }
 
 export async function discoverReport(
-  rpc: Pick<Rpc, "getSignaturesForAddress" | "getTransactions">,
+  rpc: ReadRpc,
   options: DiscoverReportOptions,
   onProgress: (progress: DiscoverProgress) => void = () => {},
 ): Promise<ReportDiscovery> {
   const found = await discoverSwaps(
-    rpc,
+    tolerantReads(rpc),
     {
       // A Wallet is a checked 32-byte base58 address.
       wallet: options.wallet as string as Address,

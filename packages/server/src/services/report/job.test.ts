@@ -136,8 +136,38 @@ describe("startJob", () => {
         throw { code: -32_000, message: "node is behind" };
       },
     };
-    const { job, view } = setup(undefined, handlers);
+    const { job, view, log } = setup(undefined, handlers);
     await job.done;
     expect(view()).toMatchObject({ state: "failed", error: "upstream_unavailable", rows: [] });
+    expect(log.entries.find((e) => e.event === "report.failed")?.fields).toMatchObject({
+      error: "upstream_unavailable",
+      reason: "rpc_error",
+      upstreamCode: -32_000,
+    });
+  });
+
+  it("retries discovery once after a rate limit", async () => {
+    const base = scenarioRpc();
+    let limited = 0;
+    const handlers = {
+      ...base,
+      getSignaturesForAddress: (params: unknown[]) => {
+        limited += 1;
+        if (limited === 1) throw { code: 429, message: "Too many requests" };
+        return base.getSignaturesForAddress(params);
+      },
+    };
+    const { job, view, timers } = setup(undefined, handlers);
+    let finished = false;
+    void job.done.then(() => {
+      finished = true;
+    });
+    for (let i = 0; i < 100 && !finished; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      timers.tick(1_000);
+    }
+    await job.done;
+    expect(limited).toBe(2);
+    expect(view()).toMatchObject({ state: "done", progress: { done: 3 } });
   });
 });

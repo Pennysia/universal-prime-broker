@@ -1,4 +1,5 @@
 import { unixMs, wallet } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
 import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeRpc } from "@upb/testkit/rpc";
@@ -34,7 +35,7 @@ const TXS = [
   { n: 10, at: T - 1_000, sell: { mint: SOL, raw: 5n }, buy: { mint: USDC, raw: 5n } },
 ];
 
-function setup() {
+function setup(refuse: ReadonlySet<string> = new Set()) {
   const rows = TXS.map((t) => signatureRow(sig(t.n), t.at, t.failed === true));
   const rpc = fakeRpc({
     getSignaturesForAddress: ([, config]) => {
@@ -43,6 +44,7 @@ function setup() {
       return rows.slice(start, start + limit);
     },
     getTransaction: ([s]) => {
+      if (refuse.has(s as string)) throw { code: -32_015, message: "unsupported version" };
       const t = TXS.find((x) => sig(x.n) === s);
       if (t === undefined || t.missing === true) return null;
       return rawSwapTx({
@@ -120,6 +122,26 @@ describe("discoverReport", () => {
     };
     const found = await discoverReport(client, late);
     expect(found).toMatchObject({ swaps: [], scanned: 0, overLimit: 0, missing: 0 });
+  });
+
+  it("counts a transaction the node refuses as missing instead of failing the batch", async () => {
+    const { client, rpc } = setup(new Set([sig(2)]));
+    const found = await discoverReport(client, options(10));
+    expect(found.swaps.map((s) => s.swap.signature)).toEqual([sig(1), sig(3)]);
+    expect(found.missing).toBe(3);
+    // One batch, then each of its signatures alone.
+    expect(rpc.calls.filter((c) => c.method === "getTransaction")).toHaveLength(16);
+  });
+
+  it("still fails the read on a rate limit (the job retries it)", async () => {
+    const { client } = setup();
+    const limited = {
+      ...client,
+      getTransactions: async () => {
+        throw new ApiError("upstream_unavailable", "x", { reason: "rate_limited", code: 429 });
+      },
+    };
+    await expect(discoverReport(limited, options(10))).rejects.toThrow(ApiError);
   });
 
   it("a zero limit keeps nothing and counts every swap as over the limit", async () => {

@@ -23,6 +23,21 @@ import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "
 
 /** Budget waits one fill may sit through before its row gets `budget`. */
 export const MAX_WAITS_PER_FILL = 30;
+/** A transient RPC failure in discovery is retried once, after the RPC back-off (5 s). */
+export const DISCOVERY_RETRY_MS = 6_000;
+const TRANSIENT_RPC = new Set(["rate_limited", "backing_off", "paced", "timeout", "unreachable"]);
+
+/** True for an RPC failure that a short wait can cure (a 429, a time-out). */
+export function transientRpc(thrown: unknown): boolean {
+  if (!(thrown instanceof ApiError)) return false;
+  if (thrown.code === "budget_exhausted") return true;
+  const reason = thrown.detail?.["reason"];
+  return (
+    thrown.code === "upstream_unavailable" &&
+    typeof reason === "string" &&
+    TRANSIENT_RPC.has(reason)
+  );
+}
 
 export interface JobDeps {
   rpc: Pick<Rpc, "getSignaturesForAddress" | "getTransactions" | "getMultipleAccounts">;
@@ -132,17 +147,25 @@ export function startJob(
   async function run(): Promise<{ state: ReportState; error: ErrorCode | null }> {
     write((view) => ({ ...view, state: "running" }));
     onEvent({ kind: "running" });
-    const discovery = await discoverReport(deps.rpc, {
+    const options = {
       wallet: spec.wallet,
       window: spec.window,
       scanCap: spec.limits.scanCap,
       maxSwaps: spec.limits.maxSwaps,
+    };
+    const discovery = await discoverReport(deps.rpc, options).catch(async (thrown: unknown) => {
+      if (!transientRpc(thrown)) throw thrown;
+      await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
+      if (signal.aborted) throw thrown;
+      return discoverReport(deps.rpc, options);
     });
     if (signal.aborted) return { state: "failed", error: "unavailable" };
     const screening = await screenSwaps(deps.rpc, discovery.swaps);
     const swaps = screening.swaps;
     const estimateCalls = refinedCalls(
-      swaps.map((s) => ({ sell: s.sell.mint, buy: s.buy.mint, blockTime: s.found.blockTime })),
+      swaps
+        .filter((s) => s.refused === null)
+        .map((s) => ({ sell: s.sell.mint, buy: s.buy.mint, blockTime: s.found.blockTime })),
       pricer.profile(),
       clock.now(),
     );
@@ -175,7 +198,16 @@ export function startJob(
   const started = clock.now();
   const done = run()
     .catch((thrown: unknown) => {
-      if (thrown instanceof ApiError) return { state: "failed" as const, error: thrown.code };
+      if (thrown instanceof ApiError) {
+        const reason = thrown.detail?.["reason"];
+        const code = thrown.detail?.["code"];
+        log.warn("report.failed", {
+          error: thrown.code,
+          reason: typeof reason === "string" ? reason : null,
+          upstreamCode: typeof code === "number" ? code : null,
+        });
+        return { state: "failed" as const, error: thrown.code };
+      }
       log.error("report.crash", { errorClass: thrown instanceof Error ? thrown.name : "unknown" });
       return { state: "failed" as const, error: "internal" as const };
     })
