@@ -6,7 +6,9 @@
  * they do on chain. Tests edit the post world to model a moved market or an attack.
  */
 import { priorityLamports } from "@upb/core/fees";
+import type { UnixMs } from "@upb/core/model/amount";
 import { lamports, microLamportsPerCu, type Raw, type Wallet } from "@upb/core/model/amount";
+import { ixToParsed } from "@upb/solana/balance/known-ix";
 import { SENDER_TIP_ACCOUNTS, TOKEN_2022_PROGRAM, WSOL_MINT } from "@upb/solana/constants";
 import type { Leg, OrderAccounts } from "@upb/solana/tx/compose";
 import { type DecodedMessage, decodeMessage } from "@upb/solana/tx/policy/decode";
@@ -21,7 +23,14 @@ import {
   type World,
 } from "@upb/solana/tx/testing-sim";
 import { decodeTokenAccount } from "@upb/solana/tx/token-account";
-import type { AccountInfo, Address, SimResult, TokenBalance } from "@upb/solana/types";
+import type {
+  AccountInfo,
+  Address,
+  Ix,
+  ParsedTx,
+  SimResult,
+  TokenBalance,
+} from "@upb/solana/types";
 import { POOL, ROUTER_RULE, VAULT_A, VAULT_B } from "./testing";
 
 export type { World };
@@ -173,3 +182,31 @@ export function simResultOf(
 }
 
 export { asAddress };
+
+/** The landed transaction getTransaction would return for the two worlds. */
+export function landedTxOf(input: {
+  pre: World;
+  post: World;
+  wire: Uint8Array;
+  instructions: readonly Ix[];
+  signature: string;
+  blockTime: UnixMs;
+}): ParsedTx {
+  const decoded = decodeWire(input.wire);
+  const keys = decoded.keys.map((k) => k.address);
+  const payer = keys[0];
+  if (payer === undefined) throw new Error("landedTxOf: no fee payer");
+  return {
+    signature: input.signature,
+    slot: 360_000_000n,
+    blockTime: input.blockTime,
+    version: 0,
+    failed: false,
+    feePayer: payer,
+    signers: [payer],
+    balances: snapshotOf(input.pre, input.post, keys, chargesOf(decoded).fee),
+    instructions: input.instructions.map((ix) => ixToParsed(ix)),
+    inner: [],
+    logs: [],
+  };
+}

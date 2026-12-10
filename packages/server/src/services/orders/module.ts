@@ -9,6 +9,7 @@ import type { AppModule, ModuleContext } from "../../module";
 import { notImplemented } from "../../module";
 import { buildOrder } from "./build/order";
 import { createContextBook } from "./context";
+import { createReceiptQueue } from "./receipts";
 import { buildRoute, submitRoute } from "./routes";
 import { createSettler } from "./settler";
 import { submitOrder } from "./submit/submit";
@@ -65,6 +66,13 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
           { signal, now },
         ),
       );
+      const receipts = createReceiptQueue({
+        rpc: ctx.rpc,
+        coingecko: ctx.coingecko,
+        store: ctx.stores.orders,
+        clock: ctx.clock,
+        log: ctx.log,
+      });
       const settler = createSettler({
         store: ctx.stores.orders,
         rpc: ctx.rpc,
@@ -73,6 +81,8 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         clock: ctx.clock,
         timers: ctx.timers,
         log: ctx.log,
+        onLanded: (order) => receipts.landed(order),
+        work: receipts,
       });
       const submit = submitRoute(async (id, signed, now) => {
         const order = await submitOrder(

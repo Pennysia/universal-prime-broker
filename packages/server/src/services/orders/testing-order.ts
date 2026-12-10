@@ -12,9 +12,11 @@ import { prepare } from "./build/pipeline";
 import { issueTicket } from "./build/ticket";
 import { type ContextBook, createContextBook } from "./context";
 import { createMemoryOrderStore } from "./store";
+import { verifyAndClaim } from "./submit/verify";
 import { AMOUNT, FLOOR, quotedOffer, ROUTER_RULE, routerParts, SOL_LEG, USDC_LEG } from "./testing";
 import { type FakeChain, fakeChain } from "./testing-chain";
-import { asAddress } from "./testing-world";
+import { asAddress, landedTxOf } from "./testing-world";
+import { applyEvent } from "./transition";
 
 export interface Signer {
   wallet: Wallet;
@@ -84,4 +86,39 @@ export async function builtOrder(
   chain.calls.length = 0;
   const signed = signWire(signer, order.message);
   return { order, chain, store, contexts, signed, signature: signed.slice(1, 65) };
+}
+
+/**
+ * A built order taken through claim, send and confirmation, with the landed transaction the
+ * fake chain returns for it (the honest post world, or `edit` applied to it).
+ */
+export async function landedOrder(
+  signer: Signer,
+  clock: TestClock,
+  edit?: (post: ReturnType<FakeChain["postFor"]>, built: Built) => void,
+): Promise<Built> {
+  const built = await builtOrder(signer, clock);
+  const claim = await verifyAndClaim({ store: built.store, clock }, built.order.id, built.signed);
+  if (claim.kind !== "claimed") throw new Error("expected a claim");
+  const context = built.contexts.get(built.order.id);
+  if (context === null || claim.order.signature === null) throw new Error("no context");
+  for (const kind of ["sent", "confirmed"] as const) {
+    built.store.update(built.order.id, (o) => applyEvent(o, { kind }, clock.now()));
+  }
+  const post = built.chain.postFor(claim.wire);
+  edit?.(post, built);
+  built.chain.landed.set(
+    claim.order.signature,
+    landedTxOf({
+      pre: built.chain.pre,
+      post,
+      wire: claim.wire,
+      instructions: context.instructions,
+      signature: claim.order.signature,
+      blockTime: unixMs(clock.now() - 1_000),
+    }),
+  );
+  const order = built.store.get(built.order.id);
+  if (order === null) throw new Error("lost");
+  return { ...built, order };
 }
