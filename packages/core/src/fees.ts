@@ -3,7 +3,91 @@
  * wallet pays and cannot get back count against what the user receives.
  */
 import { ceilDiv } from "./bps";
-import type { Lamports, MicroLamportsPerCu } from "./model/amount";
+import {
+  type Lamports,
+  type MicroLamportsPerCu,
+  type Mint,
+  raw,
+  type TokenAmount,
+} from "./model/amount";
+import type { FeeLine } from "./model/fees";
+
+/** Native SOL fees are lines in the wrapped-SOL mint. */
+export const SOL_MINT = "So11111111111111111111111111111111111111112" as Mint;
+export const SOL_DECIMALS = 9;
+/** The runtime's base fee per signature. */
+export const BASE_FEE_LAMPORTS_PER_SIGNATURE = 5_000n;
+
+export type FeeBasis = FeeLine["basis"];
+export type FeePayer = FeeLine["payer"];
+
+function solLine(
+  kind: FeeLine["kind"],
+  lamports: bigint,
+  basis: FeeBasis,
+  payer: FeePayer,
+  recoverable: boolean,
+  to: string | null,
+): FeeLine {
+  return { kind, amount: { mint: SOL_MINT, raw: raw(lamports) }, basis, payer, recoverable, to };
+}
+
+/** True when a line reduces what the user receives: the wallet pays it and cannot get it back. */
+export function countsAgainstUser(line: FeeLine): boolean {
+  return line.payer === "wallet" && !line.recoverable;
+}
+
+/** 5,000 lamports per signature; exact, because we know the signatures we ask for. */
+export function baseFee(signatures: number, payer: FeePayer = "wallet"): FeeLine {
+  if (!Number.isInteger(signatures) || signatures < 1 || signatures > 127) {
+    throw new RangeError(`signatures ${signatures} outside 1..127`);
+  }
+  const lamports = BASE_FEE_LAMPORTS_PER_SIGNATURE * BigInt(signatures);
+  return solLine("base", lamports, "exact", payer, false, null);
+}
+
+/** A priority fee in lamports (see priorityLamports): estimated at quote time, exact once built. */
+export function priorityFee(
+  lamports: Lamports,
+  basis: FeeBasis,
+  payer: FeePayer = "wallet",
+): FeeLine {
+  return solLine("priority", lamports, basis, payer, false, null);
+}
+
+/** A landing tip to `to` (a published tip account). */
+export function tipFee(
+  lamports: Lamports,
+  to: string,
+  basis: FeeBasis = "exact",
+  payer: FeePayer = "wallet",
+): FeeLine {
+  return solLine("tip", lamports, basis, payer, false, to);
+}
+
+/**
+ * Rent for an account the transaction opens: the ACTUAL lamports (read from the chain or the
+ * landed transaction, never a constant). Recoverable when the wallet can close the account and
+ * get it back; shown, but not counted against the user.
+ */
+export function accountRent(
+  lamports: Lamports,
+  recoverable: boolean,
+  payer: FeePayer = "wallet",
+  basis: FeeBasis = "exact",
+): FeeLine {
+  return solLine("account_rent", lamports, basis, payer, recoverable, null);
+}
+
+/** A fee taken by someone other than the network or the route, in the mint it was paid in. */
+export function thirdPartyFee(
+  amount: TokenAmount,
+  to: string,
+  basis: FeeBasis = "exact",
+  payer: FeePayer = "wallet",
+): FeeLine {
+  return { kind: "third_party", amount, basis, payer, recoverable: false, to };
+}
 
 /** A compute-unit price is in micro-lamports (10^-6 lamport) per unit. */
 export const MICRO_LAMPORTS_PER_LAMPORT = 1_000_000n;

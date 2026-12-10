@@ -1,6 +1,81 @@
 import { describe, expect, it } from "vitest";
-import { priorityLamports, withinPriorityCap } from "./fees";
-import { type Lamports, microLamportsPerCu } from "./model/amount";
+import {
+  accountRent,
+  baseFee,
+  countsAgainstUser,
+  priorityFee,
+  priorityLamports,
+  SOL_MINT,
+  thirdPartyFee,
+  tipFee,
+  withinPriorityCap,
+} from "./fees";
+import { type Lamports, lamports, microLamportsPerCu, mint, raw } from "./model/amount";
+
+const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+const TIP_ACCOUNT = "4ACfpUFoaSD9bfPdeu6DBt89gB6ENTeHBXCAi87NhDEE";
+const FEE_TAKER = "11111111111111111111111111111112";
+
+describe("fee lines", () => {
+  it("builds the base fee from the signature count", () => {
+    expect(baseFee(1)).toEqual({
+      kind: "base",
+      amount: { mint: SOL_MINT, raw: 5_000n },
+      basis: "exact",
+      payer: "wallet",
+      recoverable: false,
+      to: null,
+    });
+    expect(baseFee(2).amount.raw).toBe(10_000n);
+    expect(baseFee(1, "other").payer).toBe("other");
+    for (const bad of [0, 128, 1.5]) expect(() => baseFee(bad)).toThrow(RangeError);
+  });
+
+  it("builds priority and tip lines in SOL", () => {
+    const priority = priorityFee(
+      priorityLamports(600_000, microLamportsPerCu(1_001n)),
+      "estimated",
+    );
+    expect(priority).toMatchObject({ kind: "priority", basis: "estimated", recoverable: false });
+    expect(priority.amount).toEqual({ mint: SOL_MINT, raw: 601n });
+    const tip = tipFee(lamports(5_000n), TIP_ACCOUNT);
+    expect(tip).toMatchObject({ kind: "tip", basis: "exact", to: TIP_ACCOUNT, payer: "wallet" });
+    expect(tip.amount.raw).toBe(5_000n);
+  });
+
+  it("records actual rent, recoverable when the wallet can close the account", () => {
+    const spl = accountRent(lamports(2_039_280n), true);
+    expect(spl).toMatchObject({ kind: "account_rent", recoverable: true, basis: "exact" });
+    expect(spl.amount).toEqual({ mint: SOL_MINT, raw: 2_039_280n });
+    const token2022 = accountRent(lamports(2_074_080n), false);
+    expect(token2022.amount.raw).toBe(2_074_080n);
+    expect(countsAgainstUser(spl)).toBe(false);
+    expect(countsAgainstUser(token2022)).toBe(true);
+  });
+
+  it("keeps third-party fees in the mint they were paid in, with the destination", () => {
+    const line = thirdPartyFee({ mint: USDC, raw: raw("12345") }, FEE_TAKER, "reported");
+    expect(line).toEqual({
+      kind: "third_party",
+      amount: { mint: USDC, raw: 12_345n },
+      basis: "reported",
+      payer: "wallet",
+      recoverable: false,
+      to: FEE_TAKER,
+    });
+  });
+
+  it("counts only wallet-paid, non-recoverable lines against the user", () => {
+    expect(countsAgainstUser(baseFee(1))).toBe(true);
+    expect(countsAgainstUser(baseFee(1, "other"))).toBe(false);
+    expect(countsAgainstUser(tipFee(lamports(5_000n), TIP_ACCOUNT, "exact", "other"))).toBe(false);
+    expect(countsAgainstUser(accountRent(lamports(2_039_280n), true))).toBe(false);
+  });
+
+  it("refuses negative lamports", () => {
+    expect(() => tipFee(-1n as Lamports, TIP_ACCOUNT)).toThrow(RangeError);
+  });
+});
 
 const price = (n: bigint) => microLamportsPerCu(n);
 
