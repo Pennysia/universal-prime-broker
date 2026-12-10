@@ -10,7 +10,7 @@ import { notImplemented } from "../../module";
 import { buildOrder } from "./build/order";
 import { createContextBook } from "./context";
 import { createReceiptQueue } from "./receipts";
-import { buildRoute, submitRoute } from "./routes";
+import { buildRoute, submitRoute, viewRoute } from "./routes";
 import { createSettler } from "./settler";
 import { submitOrder } from "./submit/submit";
 import { viewOf } from "./view";
@@ -100,8 +100,12 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         );
         return viewOf(order, now);
       });
+      const read = viewRoute((id, now) => {
+        const order = ctx.stores.orders.get(id);
+        return order === null ? null : viewOf(order, now);
+      });
       return {
-        routes: [build, submit],
+        routes: [build, submit, read],
         stop: () => settler.stop(),
         api: {
           get: () => notImplemented("orders.get"),

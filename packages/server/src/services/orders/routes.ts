@@ -26,6 +26,7 @@ import {
 
 export const BUILD_PATH = "/api/v1/orders";
 export const SUBMIT_PATH = "/api/v1/orders/:id/submit";
+export const VIEW_PATH = "/api/v1/orders/:id";
 
 /** Build and submit: 10 per client per minute, at most 4 at once overall, 8 s each. */
 export const ORDER_WRITE_LIMIT = {
@@ -76,6 +77,26 @@ export function submitRoute(submit: SubmitFn): Route<unknown, SubmitRequest, Res
       const id = orderIdOf(ctx.params["id"]);
       if (id === null) return errorOf("not_found");
       const view = await submit(id, signedBytesOf(ctx.body), ctx.now);
+      return encoded(OrderViewSchema, view);
+    },
+  };
+}
+
+export type ViewFn = (orderId: string, now: UnixMs) => OrderView | null;
+
+/** GET: read-only (never writes, never calls the chain); unknown or malformed ids are 404. */
+export function viewRoute(read: ViewFn): Route<unknown, unknown, Response> {
+  return {
+    method: "GET",
+    path: VIEW_PATH,
+    access: "public",
+    limit: { perClient: { perMinute: 120, burst: 30 } },
+    cache: "no-store",
+    deadlineMs: 1_000,
+    async handler(ctx) {
+      const id = orderIdOf(ctx.params["id"]);
+      const view = id === null ? null : read(id, ctx.now);
+      if (view === null) return errorOf("not_found");
       return encoded(OrderViewSchema, view);
     },
   };
