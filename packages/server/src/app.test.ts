@@ -183,6 +183,7 @@ describe("createApp", () => {
       .filter((e) => e.event === "boot.unwired")
       .map((e) => (e.fields as { part?: string } | undefined)?.part);
     expect(unwired).not.toContain("providers");
+    expect(unwired).not.toContain("report store");
   });
 });
 

@@ -25,7 +25,6 @@ import {
   unwiredCoinGecko,
   unwiredOrderStore,
   unwiredProviders,
-  unwiredReportStore,
   unwiredRpc,
 } from "./infra/unwired";
 import type {
@@ -37,6 +36,7 @@ import type {
   ServiceLookup,
 } from "./module";
 import { MODULES } from "./modules";
+import { createMemoryReportStore } from "./services/report/store";
 
 export interface AppDeps {
   clock: Clock;
@@ -134,10 +134,11 @@ export async function createApp(
         createProviderRegistry({ jupiter: config.providers.jupiterKey }, { clock, timers, rpc }),
       unwiredProviders,
     );
-  // The memory stores land with the orders and report lanes; until then, fail closed.
+  // In memory: reports expire after 24 h. The order store lands with the orders lane; until
+  // then it fails closed.
   const stores = {
     orders: overrides.orderStore ?? standIn(log, "order store", unwiredOrderStore),
-    reports: overrides.reportStore ?? standIn(log, "report store", unwiredReportStore),
+    reports: overrides.reportStore ?? createMemoryReportStore({ clock }),
   };
   const caches = createCacheFactory({ clock, log, timers });
 
