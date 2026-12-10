@@ -1,16 +1,73 @@
+import { encode } from "@upb/core/contract/codec";
+import { QuoteBookSchema } from "@upb/core/contract/quote";
+import type { QuoteRequest } from "@upb/core/model/offer";
+import type { FetchFn } from "@upb/core/model/runtime";
+import type { Route } from "../../http/types";
 import type { AppModule } from "../../module";
-import { notImplemented } from "../../module";
+import { createRentBook } from "./rent";
+import { QUOTE_QUERY } from "./request";
+import { createQuoteService } from "./service";
 
-/** GET /api/v1/quote and the quote cache (quote lane). Scaffold stub. */
-export const quoteModule: AppModule<"quote"> = {
-  id: "quote",
-  create: () => ({
-    routes: [],
-    api: {
-      quote: () => notImplemented("quote.quote"),
-      loadQuotedOffer: () => notImplemented("quote.loadQuotedOffer"),
-      recordPrioritySample: () => notImplemented("quote.recordPrioritySample"),
-      providerStatus: () => notImplemented("quote.providerStatus"),
+export interface QuoteModuleOptions {
+  /** The fetch providers call through. */
+  fetch: FetchFn;
+}
+
+/** GET /api/v1/quote, the quote cache and the API orders uses. */
+export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote"> {
+  return {
+    id: "quote",
+    create(ctx) {
+      const rent = createRentBook({
+        rpc: ctx.rpc,
+        cache: ctx.cache,
+        clock: ctx.clock,
+        log: ctx.log,
+        name: "quote.rent",
+      });
+      const service = createQuoteService({
+        fetch: options.fetch,
+        clock: ctx.clock,
+        log: ctx.log,
+        timers: ctx.timers,
+        random: ctx.random,
+        providers: ctx.providers,
+        coingecko: ctx.coingecko,
+        rent,
+        senderOn: ctx.config.solana.senderUrl !== null,
+      });
+
+      const quoteRoute: Route<QuoteRequest, unknown, unknown> = {
+        method: "GET",
+        path: "/api/v1/quote",
+        access: "public",
+        limit: { perClient: { perMinute: 30, burst: 10 } },
+        query: QUOTE_QUERY,
+        cache: "no-store",
+        deadlineMs: 3000,
+        // Sent as the contract reads it: no field exists for provider payloads.
+        handler: async (c) =>
+          JSON.parse(encode(QuoteBookSchema, await service.quote(c.query, c.signal))),
+      };
+
+      return {
+        routes: [quoteRoute],
+        api: service,
+        // Not awaited: boot never waits on the RPC; until rent is read, offers omit that line.
+        start: async () => {
+          void rent.refresh();
+        },
+        stop: async () => service.clear(),
+      };
     },
-  }),
-};
+  };
+}
+
+/**
+ * The module as MODULES lists it. ModuleContext carries no fetch yet (asked of the lead), so
+ * providers call the runtime's fetch, looked up per call; tests use createQuoteModule with a
+ * fixture fetch.
+ */
+export const quoteModule: AppModule<"quote"> = createQuoteModule({
+  fetch: (input, init) => globalThis.fetch(input, init),
+});
