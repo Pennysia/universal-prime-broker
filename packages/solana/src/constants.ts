@@ -14,13 +14,18 @@ export interface Known {
 
 const SOLANA_DOCS = "https://solana.com/docs/core/programs (2026-12-11)";
 
-export const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
-export const TOKEN_PROGRAM = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-export const TOKEN_2022_PROGRAM = address("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
-export const ATA_PROGRAM = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
-export const COMPUTE_BUDGET_PROGRAM = address("ComputeBudget111111111111111111111111111111");
+export const SYSTEM_PROGRAM: Address = address("11111111111111111111111111111111");
+export const TOKEN_PROGRAM: Address = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+export const TOKEN_2022_PROGRAM: Address = address("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+export const ATA_PROGRAM: Address = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+export const COMPUTE_BUDGET_PROGRAM: Address = address(
+  "ComputeBudget111111111111111111111111111111",
+);
+export const ADDRESS_LOOKUP_TABLE_PROGRAM: Address = address(
+  "AddressLookupTab1e1111111111111111111111111",
+);
 /** Lighthouse assertion program v2.0.0; immutable (no upgrade authority). */
-export const LIGHTHOUSE_PROGRAM = address("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
+export const LIGHTHOUSE_PROGRAM: Address = address("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
 
 export const PROGRAMS: readonly Known[] = [
   { address: SYSTEM_PROGRAM, name: "System", source: SOLANA_DOCS },
@@ -40,6 +45,7 @@ export const PROGRAMS: readonly Known[] = [
     source: "https://github.com/solana-program/associated-token-account (2026-12-11)",
   },
   { address: COMPUTE_BUDGET_PROGRAM, name: "Compute Budget", source: SOLANA_DOCS },
+  { address: ADDRESS_LOOKUP_TABLE_PROGRAM, name: "Address Lookup Table", source: SOLANA_DOCS },
   {
     address: LIGHTHOUSE_PROGRAM,
     name: "Lighthouse",
