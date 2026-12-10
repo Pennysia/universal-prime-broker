@@ -22,6 +22,7 @@ import {
   DUST_USD,
   fillCost,
   guardReason,
+  IMPLAUSIBLE_FLOOR_CENTI_BPS,
   MAX_BAND_CENTI_BPS,
   plausibleLimit,
 } from "./report-math";
@@ -246,7 +247,7 @@ describe("guardReason (decision 0006)", () => {
     lowerBoundCentiBps: null,
     class: null,
   };
-  it("is volatile only above a 10% band; a null band is left to thin_pool", () => {
+  it("is volatile only above a 10% band; a null band is never volatile", () => {
     expect(MAX_BAND_CENTI_BPS).toBe(100_000n);
     const ref = (band: bigint | null) => ({
       bandCentiBps: band === null ? null : centi(band),
@@ -286,5 +287,25 @@ describe("guardReason (decision 0006)", () => {
     expect(guardReason(ref(31_000n), vs(-310_001n), BUY)).toBe("not_comparable");
     // The band cap comes first: a 15% band is volatile whatever the gap.
     expect(guardReason(ref(150_000n), vs(-1_920_000n), BUY)).toBe("volatile");
+  });
+
+  it("judges a thin reference (null band) for dust and against the 25% floor", () => {
+    expect(plausibleLimit(null)).toBe(IMPLAUSIBLE_FLOOR_CENTI_BPS);
+    const usd: Observed<Price> = {
+      value: { value: p(E18), base: BUY.mint, quote: "usd" },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: unixMs(0),
+      fetchedAt: unixMs(0),
+    };
+    const thin = { bandCentiBps: null, buyUsd: usd };
+    const at = (out: bigint, gap: bigint) => ({
+      ...cost,
+      marketOut: raw(out),
+      vsMarketCentiBps: centi(gap),
+    });
+    expect(guardReason(thin, at(10_000_000n, -6_370_000n), BUY)).toBe("not_comparable"); // −637%
+    expect(guardReason(thin, at(10_000_000n, 250_000n), BUY)).toBeNull(); // exactly 25%
+    expect(guardReason(thin, at(10_000_000n, -250_001n), BUY)).toBe("not_comparable");
+    expect(guardReason(thin, at(999_999n, 0n), BUY)).toBe("dust");
   });
 });

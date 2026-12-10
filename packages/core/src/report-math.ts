@@ -36,11 +36,14 @@ export const DUST_USD = (1n * USD) as UsdE18;
 export const IMPLAUSIBLE_BAND_FACTOR = 10n;
 export const IMPLAUSIBLE_FLOOR_CENTI_BPS = 250_000n as CentiBps;
 
-/** The largest |vsMarket| a plain swap may show against a reference with this band. */
-export function plausibleLimit(band: CentiBps): CentiBps {
+/**
+ * The largest |vsMarket| a plain swap may show against a reference with this band. A thin
+ * reference (null band) has only the floor.
+ */
+export function plausibleLimit(band: CentiBps | null): CentiBps {
   // Bigint: Math.max does not apply.
   let limit: bigint = IMPLAUSIBLE_FLOOR_CENTI_BPS;
-  const scaled = band * IMPLAUSIBLE_BAND_FACTOR;
+  const scaled = band === null ? 0n : band * IMPLAUSIBLE_BAND_FACTOR;
   if (scaled > limit) limit = scaled;
   return limit as CentiBps;
 }
@@ -196,17 +199,17 @@ export function sellUsdAtReference(
 /**
  * The first guard of decision 0006 a priced fill fails, or null, in order: volatile (band over
  * the cap), dust (sell side under DUST_USD; needs a USD price), not_comparable (|vsMarket|
- * beyond plausibleLimit). Only a reference with a band is judged: a null band is already
- * `thin_pool`.
+ * beyond plausibleLimit). A thin reference (null band) cannot be volatile but is still judged
+ * for dust and against the 25% floor, so a thin row never prints a gap the guards refuse.
  */
 export function guardReason(
   reference: Pick<FillReference, "bandCentiBps" | "buyUsd"> | null,
   cost: FillCostMath,
   buy: { mint: Mint; decimals: number },
 ): GuardReason | null {
-  const band = reference?.bandCentiBps ?? null;
-  if (reference === null || band === null) return null;
-  if (band > MAX_BAND_CENTI_BPS) return "volatile";
+  if (reference === null) return null;
+  const band = reference.bandCentiBps;
+  if (band !== null && band > MAX_BAND_CENTI_BPS) return "volatile";
   const sellUsd = sellUsdAtReference(reference, cost, buy);
   if (sellUsd !== null && sellUsd < DUST_USD) return "dust";
   const vs = cost.vsMarketCentiBps;

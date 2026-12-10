@@ -197,6 +197,28 @@ describe("buildFillRow", () => {
     expect(row.flags).toEqual(["anomalous", "own_trade_in_window"]);
   });
 
+  it("judges a thin reference for dust and against the 25% floor before thin_pool", () => {
+    // 1 SOL at 150 USDC, no band: 438 USDC landed is −192%, beyond the floor.
+    const arb = buildFillRow(swap(438_000_000n), priced(null), null);
+    expect(arb.unpricedReason).toBe("not_comparable");
+    expect(arb.cost.vsMarketCentiBps).toBeNull();
+    expect(arb.cost.costUsd).toBeNull();
+    expect(arb.reference?.bandCentiBps).toBeNull();
+    // 0.000754 SOL is $0.1131 at the reference: dust, however close to the market.
+    const base = swap(113_000n);
+    const scrap = buildFillRow(
+      { ...base, sell: { ...base.sell, raw: raw(754_000n) } },
+      priced(null),
+      null,
+    );
+    expect(scrap.unpricedReason).toBe("dust");
+    expect(scrap.cost.vsMarketCentiBps).toBeNull();
+    // −25% exactly is within the floor: still thin_pool, cost shown.
+    const edge = buildFillRow(swap(187_500_000n), priced(null), null);
+    expect(edge.unpricedReason).toBe("thin_pool");
+    expect(edge.cost.vsMarketCentiBps).toBe(-250_000n);
+  });
+
   it("prices a band of exactly 10%, and leaves a wider one volatile with its band kept", () => {
     const capped = buildFillRow(swap(148_500_000n), priced(100_000n), null);
     expect(capped.unpricedReason).toBeNull();

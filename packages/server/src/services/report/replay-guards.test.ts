@@ -113,14 +113,16 @@ function launchSwap(): ScreenedSwap {
   };
 }
 
-/** Never a |vsMarket| above the caps: a printed gap always has a band within both. */
+/**
+ * Never a |vsMarket| above the caps: a printed gap has a band within the cap and a gap within
+ * plausibleLimit; a thin reference (no band) only the 25% floor.
+ */
 function withinCaps(row: FillRow): boolean {
   const vs = row.cost.vsMarketCentiBps;
   const band = row.reference?.bandCentiBps ?? null;
   if (vs === null) return true;
-  if (band === null) return false;
   const gap = vs < 0n ? -vs : vs;
-  return band <= MAX_BAND_CENTI_BPS && gap <= plausibleLimit(band);
+  return (band === null || band <= MAX_BAND_CENTI_BPS) && gap <= plausibleLimit(band);
 }
 
 describe("replay of the 2026-12-11 wallets (decision 0006)", () => {

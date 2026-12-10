@@ -93,9 +93,12 @@ export function buildFillRow(
       : rawToUsd({ mint: swap.buy.mint, raw: net.fees }, swap.buy.decimals, buyUsd.value, "ceil");
   const thin = reference !== null && reference.bandCentiBps === null;
   const math = fillCost(swap.sell, swap.buy, reference);
-  // Decision 0006: a reference that cannot support a number keeps the row, not its cost.
+  // Decision 0006: a reference that cannot support a number keeps the row, not its cost. The
+  // guards run before thin_pool, so a thin row shows its cost only when they all pass.
   const reason =
-    priced.unpricedReason ?? (thin ? "thin_pool" : guardReason(reference, math, swap.buy));
+    priced.unpricedReason ??
+    guardReason(reference, math, swap.buy) ??
+    (thin ? ("thin_pool" as const) : null);
   const flags: FillRow["flags"] = [];
   if (swap.anomalous) flags.push("anomalous");
   if (priced.ownTradeInWindow === true) flags.push("own_trade_in_window");

@@ -37,7 +37,9 @@ Four guards, each shown to the user as a reason instead of a number. The constan
    swap"), never a cost or an improvement.
 
 The guards run in that order on every row, in core's one row builder, so a receipt and its
-report row still agree. A guarded row keeps its reference but has no vsMarket, cost, lower
+report row still agree. A thin reference (no band, design C3) cannot be volatile, but dust and
+the 25% floor of guard 4 still apply before the row is `thin_pool`: a thin row shows its cost
+only when it passes both. A guarded row keeps its reference but has no vsMarket, cost, lower
 bound or class; it is counted under `unpriced.<reason>` and never in a total.
 
 ## Consequences
