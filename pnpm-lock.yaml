@@ -14,6 +14,9 @@ importers:
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
+      '@upb/testkit':
+        specifier: workspace:*
+        version: link:packages/testkit
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
