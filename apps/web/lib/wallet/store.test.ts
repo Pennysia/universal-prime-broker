@@ -1,0 +1,264 @@
+import { isOnCurve } from "@upb/core/contract/on-curve";
+import { type UnixMs, unixMs } from "@upb/core/model/amount";
+import { base58Decode, base58Encode } from "@upb/core/model/base58";
+import { fixedClock } from "@upb/testkit/clock";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { type UsableWallet, usable } from "./discover";
+import { createWalletStore, isUserRejection, sameMessage, WalletError } from "./store";
+import { FAKE_ADDRESS, fakeAccount, fakeWallet } from "./testing";
+
+const flush = async () => {
+  for (let i = 0; i < 10; i += 1) await new Promise<void>((resolve) => queueMicrotask(resolve));
+};
+
+/** One empty signature slot, then a v0 message. */
+function unsigned(): Uint8Array {
+  const bytes = new Uint8Array(1 + 64 + 8);
+  bytes[0] = 1;
+  bytes.set([0x80, 1, 0, 1, 2, 3, 4, 5], 65);
+  return bytes;
+}
+
+function setup() {
+  const clock = fixedClock();
+  const timers = fakeTimers(clock);
+  const store = createWalletStore({ clock, timers });
+  const fake = fakeWallet({ name: "Phantom" });
+  const target = usable(fake.wallet) as UsableWallet;
+  const at = (ms: number): UnixMs => unixMs(clock.now() + ms);
+  return { clock, timers, store, fake, target, at };
+}
+
+async function connected() {
+  const s = setup();
+  await s.store.connect(s.target);
+  const signer = s.store.signer();
+  if (signer === null) throw new Error("not connected");
+  return { ...s, signer };
+}
+
+async function codeOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+    return "ok";
+  } catch (error) {
+    return error instanceof WalletError ? error.code : "other";
+  }
+}
+
+describe("connect", () => {
+  it("connects and exposes the address as the signer", async () => {
+    const { store, target } = setup();
+    expect(store.signer()).toBeNull();
+    const pending = store.connect(target);
+    expect(store.get()).toMatchObject({ status: "connecting", name: "Phantom" });
+    await pending;
+    expect(store.get()).toEqual({
+      status: "connected",
+      name: "Phantom",
+      address: FAKE_ADDRESS,
+      error: null,
+    });
+    expect(store.signer()?.address).toBe(FAKE_ADDRESS);
+  });
+
+  it("records a declined connect", async () => {
+    const { store, target, fake } = setup();
+    fake.behaviour = "reject";
+    await store.connect(target);
+    expect(store.get()).toMatchObject({ status: "disconnected", error: "rejected" });
+  });
+
+  it("refuses an account that cannot sign (off the curve)", async () => {
+    let offCurve = "";
+    for (let i = 1; offCurve === ""; i += 1) {
+      const bytes = new Uint8Array(32).fill(i);
+      if (!isOnCurve(bytes)) offCurve = base58Encode(bytes);
+    }
+    const { store } = setup();
+    await store.connect(usable(fakeWallet({ address: offCurve }).wallet) as UsableWallet);
+    expect(store.get()).toMatchObject({ status: "disconnected", error: "no_account" });
+  });
+
+  it("a later connect wins over an earlier one still pending", async () => {
+    const { store, target } = setup();
+    const other = usable(fakeWallet({ name: "Backpack" }).wallet) as UsableWallet;
+    const first = store.connect(target);
+    const second = store.connect(other);
+    await Promise.all([first, second]);
+    expect(store.get().name).toBe("Backpack");
+  });
+});
+
+describe("signTransaction", () => {
+  it("returns the wallet's signed bytes for the same message", async () => {
+    const { signer, fake, at } = await connected();
+    const tx = unsigned();
+    const signed = await signer.signTransaction(tx, at(30_000));
+    expect(fake.signed).toEqual([tx]);
+    expect(sameMessage(tx, signed)).toBe(true);
+  });
+
+  it("maps a decline to rejected", async () => {
+    const { signer, fake, at } = await connected();
+    fake.behaviour = "reject";
+    expect(await codeOf(signer.signTransaction(unsigned(), at(30_000)))).toBe("rejected");
+  });
+
+  it("refuses a wallet that changed the message", async () => {
+    const { signer, fake, at } = await connected();
+    fake.behaviour = "tamper";
+    expect(await codeOf(signer.signTransaction(unsigned(), at(30_000)))).toBe("changed");
+  });
+
+  it("times out when the ticket expires, and clears its timer after an answer", async () => {
+    const { signer, fake, timers, at } = await connected();
+    fake.behaviour = "hang";
+    const pending = codeOf(signer.signTransaction(unsigned(), at(45_000)));
+    timers.tick(44_999);
+    await flush();
+    timers.tick(1);
+    expect(await pending).toBe("timeout");
+
+    fake.behaviour = "sign";
+    await signer.signTransaction(unsigned(), at(45_000));
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("never asks the wallet once the ticket has expired", async () => {
+    const { signer, fake, at } = await connected();
+    expect(await codeOf(signer.signTransaction(unsigned(), at(0)))).toBe("expired");
+    expect(fake.signed).toEqual([]);
+  });
+
+  it("drops a signature that arrives after a disconnect", async () => {
+    const { signer, store, at } = await connected();
+    const pending = codeOf(signer.signTransaction(unsigned(), at(30_000)));
+    store.disconnect();
+    expect(await pending).toBe("not_connected");
+    expect(store.signer()).toBeNull();
+  });
+});
+
+describe("helpers", () => {
+  it("recognises user rejections", () => {
+    expect(isUserRejection({ code: 4001 })).toBe(true);
+    expect(isUserRejection(new Error("User rejected the request."))).toBe(true);
+    expect(isUserRejection(new Error("Transaction declined"))).toBe(true);
+    expect(isUserRejection(new Error("network down"))).toBe(false);
+    expect(isUserRejection("rejected")).toBe(false);
+  });
+
+  it("sameMessage needs equal length, equal message and a filled slot", () => {
+    const tx = unsigned();
+    const signed = tx.slice();
+    expect(sameMessage(tx, signed)).toBe(false);
+    signed.fill(1, 1, 65);
+    expect(sameMessage(tx, signed)).toBe(true);
+    expect(sameMessage(tx, signed.subarray(0, 70))).toBe(false);
+  });
+});
+
+it("the store has no way to send", () => {
+  const { store } = setup();
+  expect(Object.keys(store).sort()).toEqual(
+    ["connect", "disconnect", "get", "reconnect", "signer", "subscribe"].sort(),
+  );
+});
+
+/** A second on-curve address (the Token program id). */
+const OTHER = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+
+function memory(initial: string | null = null) {
+  let name = initial;
+  return { load: () => name, save: (next: string | null) => (name = next), now: () => name };
+}
+
+describe("account events", () => {
+  it("follows an account change: the new address is the taker", async () => {
+    const s = await connected();
+    expect(isOnCurve(base58Decode(OTHER) as Uint8Array)).toBe(true);
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    expect(s.store.get()).toMatchObject({ status: "connected", address: OTHER });
+    expect(s.store.signer()?.address).toBe(OTHER);
+    s.fake.emit({ accounts: [fakeAccount("not an address")] });
+    expect(s.store.get().status).toBe("disconnected");
+  });
+
+  it("drops a signature the old account gives after an account change", async () => {
+    const s = await connected();
+    s.fake.behaviour = "manual";
+    const pending = codeOf(s.signer.signTransaction(unsigned(), s.at(30_000)));
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    s.fake.release();
+    expect(await pending).toBe("not_connected");
+  });
+
+  it("never asks the new account to sign for the address the signer was made for", async () => {
+    const s = await connected();
+    s.fake.emit({ accounts: [fakeAccount(OTHER)] });
+    expect(await codeOf(s.signer.signTransaction(unsigned(), s.at(30_000)))).toBe("not_connected");
+    expect(s.fake.signed).toHaveLength(0);
+  });
+
+  it("no signing account left means disconnected; a change without accounts is ignored", async () => {
+    const s = await connected();
+    s.fake.emit({ chains: ["solana:mainnet"] });
+    expect(s.store.get().status).toBe("connected");
+    s.fake.emit({ accounts: [] });
+    expect(s.store.get()).toMatchObject({ status: "disconnected", error: null });
+    expect(s.fake.listeners()).toBe(0);
+  });
+
+  it("stops listening on disconnect and on a new connect", async () => {
+    const s = await connected();
+    expect(s.fake.listeners()).toBe(1);
+    await s.store.connect(s.target);
+    expect(s.fake.listeners()).toBe(1);
+    s.store.disconnect();
+    expect(s.fake.listeners()).toBe(0);
+  });
+});
+
+describe("silent reconnect", () => {
+  function withMemory(name: string | null) {
+    const clock = fixedClock();
+    const remembered = memory(name);
+    const store = createWalletStore({ clock, timers: fakeTimers(clock), memory: remembered });
+    const fake = fakeWallet({ name: "Phantom" });
+    return { store, fake, target: usable(fake.wallet) as UsableWallet, remembered };
+  }
+
+  it("reconnects silently to the remembered wallet once it has authorized this site", async () => {
+    const { store, fake, target } = withMemory("Phantom");
+    fake.authorized = true;
+    await store.reconnect([target]);
+    expect(fake.connects).toEqual([{ silent: true }]);
+    expect(store.get().status).toBe("connected");
+  });
+
+  it("stays disconnected, without an error, when the wallet has not authorized it", async () => {
+    const { store, fake, target } = withMemory("Phantom");
+    await store.reconnect([target]);
+    expect(store.get()).toMatchObject({ status: "disconnected", error: null });
+    await store.reconnect([target]);
+    expect(fake.connects).toHaveLength(1);
+  });
+
+  it("does nothing without a remembered wallet, or when it is not installed", async () => {
+    const none = withMemory(null);
+    await none.store.reconnect([none.target]);
+    const other = withMemory("Backpack");
+    await other.store.reconnect([other.target]);
+    expect([none.fake.connects, other.fake.connects]).toEqual([[], []]);
+  });
+
+  it("remembers a connect and forgets on disconnect", async () => {
+    const { store, target, remembered } = withMemory(null);
+    await store.connect(target);
+    expect(remembered.now()).toBe("Phantom");
+    store.disconnect();
+    expect(remembered.now()).toBeNull();
+  });
+});

@@ -1,0 +1,46 @@
+.ladder {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  text-align: left;
+  font-weight: var(--weight-medium);
+  padding: var(--space-1) 0;
+  white-space: nowrap;
+}
+
+.value {
+  text-align: right;
+  padding: var(--space-1) 0;
+  white-space: nowrap;
+}
+
+.source {
+  margin-left: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: normal;
+}
+
+.fee .label,
+.fee .value {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.net .label,
+.net .value {
+  border-top: 1px solid var(--border);
+  font-weight: var(--weight-bold);
+}
+
+.market .label {
+  color: var(--text-muted);
+}
+
+.pending {
+  color: var(--warn);
+}

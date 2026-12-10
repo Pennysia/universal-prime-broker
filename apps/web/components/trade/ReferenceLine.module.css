@@ -1,0 +1,33 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--text-muted);
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.attribution {
+  margin-left: auto;
+  display: inline-flex;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+}
