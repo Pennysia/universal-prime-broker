@@ -212,7 +212,12 @@ export function startJob(
     );
     state = {
       spec,
-      discovery: { ...discovery, missing: discovery.missing + screening.unreadable },
+      // A swap whose mint cannot be read gets no row: it is not counted as a swap found.
+      discovery: {
+        ...discovery,
+        swaps: swaps.map((s) => s.found),
+        missing: discovery.missing + screening.unreadable,
+      },
       swaps,
       priced: swaps.map(() => null),
       retryAt: swaps.map(() => null),

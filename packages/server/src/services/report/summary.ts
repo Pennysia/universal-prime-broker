@@ -22,7 +22,8 @@ export function reportSummary(input: SummaryInput): ReportSummary {
   return summarize(input.rows, {
     scanned: {
       signatures: discovery.scanned,
-      // Every swap found in the window, including those over the swap limit.
+      // Every swap found in the window, including those over the swap limit (the job leaves
+      // out a kept swap whose mint could not be read: it has no row to show).
       swaps: discovery.swaps.length + discovery.overLimit,
       skipped: { ...discovery.skipped },
     },

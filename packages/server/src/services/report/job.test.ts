@@ -10,10 +10,11 @@ import { describe, expect, it } from "vitest";
 import type { ReportStore } from "../../apis";
 import { type JobEvent, MAX_WAITS_PER_FILL, startJob } from "./job";
 import { createMemoryReportStore } from "./store";
-import { signatureOf, testRpc, USDC } from "./testing";
+import { mintOf, SOL, signatureOf, testRpc, USDC } from "./testing";
 import {
   type CandleFailure,
   NOON,
+  SWAPS,
   scenarioCoinGecko,
   scenarioRpc,
   scenarioSpec,
@@ -99,6 +100,21 @@ describe("startJob", () => {
     expect(rows.map((r) => r.signature)).toEqual([signatureOf(1)]);
     expect(rows[0]?.reference?.evidence.steppedBackFrom).toBe(signatureOf(3));
     expect(view()?.summary?.scanned.swaps).toBe(3);
+  });
+
+  it("counts no swap for one whose mint cannot be read; it has no row", async () => {
+    // A fourth swap, oldest, into a mint with no account (closed, or not a mint at all).
+    const closed = {
+      n: 4,
+      at: NOON + 5_000,
+      sell: { mint: SOL, raw: 10n ** 8n },
+      buy: { mint: mintOf(33), raw: 7n },
+    };
+    const { job, view } = setup(undefined, scenarioRpc([...SWAPS, closed]));
+    await job.done;
+    expect(view()?.rows.map((r) => r.signature)).toEqual([1, 2, 3].map(signatureOf));
+    expect(view()?.summary?.scanned.swaps).toBe(3);
+    expect(view()?.progress).toMatchObject({ done: 3, total: 3 });
   });
 
   it("waits for the budget and shows when the next price comes", async () => {
