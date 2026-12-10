@@ -30,7 +30,8 @@ export interface FakeWallet {
   listeners(): number;
 }
 
-export const FAKE_ADDRESS = "7YttLkHDoNj9wyDur5pM1ejNaAvT9X4eqaYcHQqtj2G5";
+/** On the curve (the system program id), so it passes as a taker. Never signs anything real. */
+export const FAKE_ADDRESS = "11111111111111111111111111111111";
 
 export function fakeAccount(address = FAKE_ADDRESS): WalletAccount {
   return {
