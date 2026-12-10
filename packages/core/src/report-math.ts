@@ -2,9 +2,9 @@
  * How a fill is judged against the market (decision 0003): the reference band from a window of
  * candles, and the fill's cost. Every modelling constant lives here, in one place.
  */
-import { ceilDiv } from "./bps";
-import type { CentiBps, PriceE18 } from "./model/amount";
-import type { ReferenceMethod } from "./model/report";
+import { CENTI_BPS_ONE, ceilDiv, convert, diffCentiBps, mulDiv, rawToUsd } from "./bps";
+import type { CentiBps, Mint, Price, PriceE18, Raw, UsdE18 } from "./model/amount";
+import type { CostClass, FillCost, FillReference, ReferenceMethod } from "./model/report";
 
 /** The band is never narrower than this: 10 bps for candles, 50 bps for a prior trade. */
 export const BAND_FLOOR_CENTI_BPS: Readonly<Record<"candles" | "prior_trade", CentiBps>> = {
@@ -65,4 +65,80 @@ export function bandFromWindow(
 /** The two legs of a usd_* reference: their bands add. Null when either is null. */
 export function addBands(a: CentiBps | null, b: CentiBps | null): CentiBps | null {
   return a === null || b === null ? null : ((a + b) as CentiBps);
+}
+
+/** A side of a fill: a mint, an amount and its decimals (TokenLeg fits). */
+export interface FillLeg {
+  mint: Mint;
+  raw: Raw;
+  decimals: number;
+}
+
+/** The execution cost of a fill against its reference, GROSS; fees are reported apart. */
+export type FillCostMath = Omit<FillCost, "feesUsd">;
+
+const NO_COST: FillCostMath = {
+  marketOut: null,
+  vsMarketCentiBps: null,
+  costUsd: null,
+  lowerBoundCentiBps: null,
+  class: null,
+};
+
+/** Cost when above the band, improvement when below −band, noise within; null without both. */
+export function costClass(vsMarket: CentiBps | null, band: CentiBps | null): CostClass | null {
+  if (vsMarket === null || band === null) return null;
+  if (vsMarket > band) return "cost";
+  if (vsMarket < -band) return "improvement";
+  return "noise";
+}
+
+/**
+ * The fill's cost (design 4.4 step 7): marketOut = the sell amount at the reference price
+ * (buy per sell, rounded down); vsMarket = diffCentiBps(landed, marketOut); costUsd =
+ * (marketOut − landed) at the buy token's USD price (rounded up; null without one);
+ * lowerBound = vsMarket − band; class from ±band. All null without a reference.
+ */
+export function fillCost(
+  sell: FillLeg,
+  landed: FillLeg,
+  reference: Pick<FillReference, "price" | "bandCentiBps" | "buyUsd"> | null,
+): FillCostMath {
+  if (reference === null) return NO_COST;
+  const price = reference.price.value;
+  if (price.quote !== landed.mint) {
+    throw new RangeError("unit mismatch: the reference is not priced in the buy mint");
+  }
+  const market = convert(sell, sell.decimals, price, landed.decimals, "floor");
+  if (market === null) return NO_COST;
+  const vsMarket = diffCentiBps(landed.raw, market.raw);
+  const band = reference.bandCentiBps;
+  const buyUsd = reference.buyUsd;
+  const costUsd =
+    buyUsd === null || vsMarket === null
+      ? null
+      : rawToUsd(
+          { mint: landed.mint, raw: market.raw - landed.raw },
+          landed.decimals,
+          buyUsd.value,
+          "ceil",
+        );
+  return {
+    marketOut: market.raw,
+    vsMarketCentiBps: vsMarket,
+    costUsd,
+    lowerBoundCentiBps: vsMarket === null || band === null ? null : ((vsMarket - band) as CentiBps),
+    class: costClass(vsMarket, band),
+  };
+}
+
+/** The band of one fill in USD (its worst case): marketOut × band at the buy USD price. */
+export function bandUsd(
+  marketOut: Raw,
+  band: CentiBps,
+  buy: { mint: Mint; decimals: number },
+  buyUsd: Price,
+): UsdE18 {
+  const inBuy = mulDiv(marketOut, band, CENTI_BPS_ONE, "ceil");
+  return rawToUsd({ mint: buy.mint, raw: inBuy }, buy.decimals, buyUsd, "ceil");
 }

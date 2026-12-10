@@ -1,6 +1,15 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { CentiBps, PriceE18 } from "./model/amount";
+import {
+  type CentiBps,
+  type Mint,
+  mint,
+  type Price,
+  type PriceE18,
+  raw,
+  unixMs,
+} from "./model/amount";
+import type { Observed } from "./model/observed";
 import type { ReferenceMethod } from "./model/report";
 import {
   addBands,
@@ -8,6 +17,8 @@ import {
   type BandPoint,
   bandFloor,
   bandFromWindow,
+  bandUsd,
+  fillCost,
 } from "./report-math";
 
 const E18 = 10n ** 18n;
@@ -80,5 +91,104 @@ describe("addBands", () => {
     expect(addBands(1_000n as CentiBps, 2_500n as CentiBps)).toBe(3_500n);
     expect(addBands(null, 2_500n as CentiBps)).toBeNull();
     expect(addBands(1_000n as CentiBps, null)).toBeNull();
+  });
+});
+
+describe("fillCost", () => {
+  const SOL = mint("So11111111111111111111111111111111111111112");
+  const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+  const T = unixMs(Date.UTC(2026, 11, 10, 12, 0, 0));
+
+  function observed(value: bigint, base: Mint, quote: Price["quote"]): Observed<Price> {
+    return {
+      value: { value: value as PriceE18, base, quote },
+      source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
+      observedAt: T,
+      fetchedAt: T,
+    };
+  }
+
+  const sell = { mint: SOL, raw: raw("1000000000"), decimals: 9 };
+  const landed = (n: bigint) => ({ mint: USDC, raw: raw(n), decimals: 6 });
+  const reference = (band: bigint | null, buyUsd = true) => ({
+    price: observed(150n * E18, SOL, USDC), // 150 USDC per SOL
+    bandCentiBps: band as CentiBps | null,
+    buyUsd: buyUsd ? observed(E18, USDC, "usd") : null,
+  });
+
+  it("measures a cost above the band", () => {
+    expect(fillCost(sell, landed(148_500_000n), reference(5_000n))).toEqual({
+      marketOut: 150_000_000n,
+      vsMarketCentiBps: 10_000n, // 100 bps worse
+      costUsd: 1_500_000_000_000_000_000n, // $1.50
+      lowerBoundCentiBps: 5_000n,
+      class: "cost",
+    });
+  });
+
+  it("classes improvement and noise by ±band", () => {
+    const better = fillCost(sell, landed(151_500_000n), reference(5_000n));
+    expect(better.class).toBe("improvement");
+    expect(better.costUsd).toBe(-1_500_000_000_000_000_000n);
+    expect(fillCost(sell, landed(149_400_000n), reference(5_000n)).class).toBe("noise");
+    expect(fillCost(sell, landed(149_250_000n), reference(5_000n)).class).toBe("noise"); // = band
+  });
+
+  it("keeps the cost but no class for a thin pool, and no dollars without a USD price", () => {
+    const thin = fillCost(sell, landed(148_500_000n), reference(null));
+    expect(thin.vsMarketCentiBps).toBe(10_000n);
+    expect(thin.class).toBeNull();
+    expect(thin.lowerBoundCentiBps).toBeNull();
+    expect(fillCost(sell, landed(148_500_000n), reference(5_000n, false)).costUsd).toBeNull();
+  });
+
+  it("is all null without a reference, and refuses a reference in another mint", () => {
+    expect(fillCost(sell, landed(1n), null)).toEqual({
+      marketOut: null,
+      vsMarketCentiBps: null,
+      costUsd: null,
+      lowerBoundCentiBps: null,
+      class: null,
+    });
+    const wrong = { ...reference(1_000n), price: observed(E18, SOL, SOL) };
+    expect(() => fillCost(sell, landed(1n), wrong)).toThrow(/unit/);
+  });
+
+  it("keeps class, band and dollar sign consistent", () => {
+    const arb = fc.record({
+      sold: fc.bigInt({ min: 1n, max: 10n ** 15n }),
+      got: fc.bigInt({ min: 0n, max: 10n ** 15n }),
+      price: fc.bigInt({ min: 10n ** 12n, max: 10n ** 24n }),
+      band: fc.option(fc.bigInt({ min: 1n, max: 100_000n })),
+    });
+    fc.assert(
+      fc.property(arb, ({ sold, got, price, band }) => {
+        const ref = { ...reference(band), price: observed(price, SOL, USDC) };
+        const cost = fillCost({ ...sell, raw: raw(sold) }, landed(got), ref);
+        const vs = cost.vsMarketCentiBps;
+        if (vs === null || band === null) {
+          expect(cost.class).toBeNull();
+        } else {
+          const expected = vs > band ? "cost" : vs < -band ? "improvement" : "noise";
+          expect(cost.class).toBe(expected);
+          expect(cost.lowerBoundCentiBps).toBe(vs - band);
+        }
+        if (vs !== null && cost.costUsd !== null) {
+          if (vs > 0n) expect(cost.costUsd > 0n).toBe(true);
+          if (vs < 0n) expect(cost.costUsd <= 0n).toBe(true);
+        }
+      }),
+    );
+  });
+});
+
+describe("bandUsd", () => {
+  it("values the band of a fill in dollars, rounded up", () => {
+    const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    const usd: Price = { value: E18 as PriceE18, base: USDC, quote: "usd" };
+    // 150 USDC × 50 bps = 0.75 USDC
+    expect(bandUsd(raw(150_000_000n), 5_000n as CentiBps, { mint: USDC, decimals: 6 }, usd)).toBe(
+      750_000_000_000_000_000n,
+    );
   });
 });
