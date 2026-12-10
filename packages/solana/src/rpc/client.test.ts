@@ -1,0 +1,128 @@
+import { getBase58Decoder } from "@solana/kit";
+import { fixedClock } from "@upb/testkit/clock";
+import { loadFixture } from "@upb/testkit/fixtures";
+import { captureLog } from "@upb/testkit/log";
+import { fakeRpc } from "@upb/testkit/rpc";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { addr } from "../balance/test-helpers";
+import { createRpc } from "./client";
+import { testUrl } from "./test-helpers";
+
+const BUY = loadFixture(
+  new URL("./fixtures/", import.meta.url),
+  "tx-jupiter-buy-v0.capture-2026-12-11.json",
+) as {
+  result: { transaction: { signatures: string[] } };
+};
+const BUY_SIG = BUY.result.transaction.signatures[0] ?? "";
+const SIG = getBase58Decoder().decode(new Uint8Array(64).fill(4));
+const WIRE = Uint8Array.from([
+  1,
+  ...new Uint8Array(64).fill(4),
+  0x80,
+  1,
+  0,
+  0,
+  1,
+  ...new Array(32).fill(1),
+  ...new Array(32).fill(2),
+  0,
+  0,
+]);
+
+function setup(extra: Parameters<typeof fakeRpc>[0] = {}) {
+  const rpc = fakeRpc({
+    getLatestBlockhash: () => ({
+      context: { slot: 5 },
+      value: { blockhash: "abc", lastValidBlockHeight: 7 },
+    }),
+    getBlockHeight: () => 6,
+    getSlot: () => 5,
+    getMultipleAccounts: ([list]) => ({
+      context: { slot: 5 },
+      value: (list as string[]).map(() => null),
+    }),
+    getMinimumBalanceForRentExemption: () => 2_039_280,
+    getRecentPrioritizationFees: () => [{ slot: 5, prioritizationFee: 1_000 }],
+    simulateTransaction: () => ({
+      context: { slot: 5 },
+      value: {
+        err: null,
+        logs: [],
+        accounts: null,
+        fee: 5_000,
+        preBalances: [10],
+        postBalances: [5],
+        unitsConsumed: 1,
+      },
+    }),
+    sendTransaction: () => SIG,
+    getSignatureStatuses: ([list]) => ({
+      context: { slot: 5 },
+      value: (list as string[]).map(() => null),
+    }),
+    getSignaturesForAddress: () => [],
+    getTransaction: () => BUY.result,
+    ...extra,
+  });
+  const clock = fixedClock();
+  const client = createRpc({
+    url: testUrl(),
+    fetch: rpc.fetch,
+    clock,
+    timers: fakeTimers(clock),
+    log: captureLog(),
+  });
+  return { rpc, client };
+}
+
+describe("createRpc", () => {
+  it("wires every Rpc method to the node and counts each call", async () => {
+    const { client, rpc } = setup();
+    expect((await client.getLatestBlockhash()).lastValidBlockHeight).toBe(7n);
+    expect(await client.getBlockHeight()).toBe(6n);
+    expect(await client.getSlot()).toBe(5n);
+    expect(await client.getMultipleAccounts([addr(1), addr(2)])).toEqual([null, null]);
+    expect(await client.getMinimumBalanceForRentExemption(165)).toBe(2_039_280n);
+    expect(await client.getRecentPrioritizationFees([addr(1)])).toEqual([
+      { slot: 5n, microLamportsPerCu: 1_000n },
+    ]);
+    expect((await client.simulateTransaction(WIRE, [])).balances.fee).toBe(5_000n);
+    expect(await client.sendTransaction(WIRE)).toBe(SIG);
+    expect(await client.getSignatureStatuses([SIG])).toEqual([null]);
+    expect(await client.getSignaturesForAddress(addr(1), { limit: 10 })).toEqual([]);
+    expect((await client.getTransactions([BUY_SIG, BUY_SIG])).map((t) => t?.version)).toEqual([
+      0, 0,
+    ]);
+    expect(rpc.calls.map((c) => c.method)).toEqual([
+      "getLatestBlockhash",
+      "getBlockHeight",
+      "getSlot",
+      "getMultipleAccounts",
+      "getMinimumBalanceForRentExemption",
+      "getRecentPrioritizationFees",
+      "simulateTransaction",
+      "sendTransaction",
+      "getSignatureStatuses",
+      "getSignaturesForAddress",
+      "getTransaction",
+      "getTransaction",
+    ]);
+    expect(client.counters()).toEqual({ calls: 12, rateLimited: 0, errors: 0 });
+  });
+
+  it("moves the error and rate-limit counters", async () => {
+    const { client } = setup({
+      getBlockHeight: () => {
+        throw { code: -32005, message: "behind" };
+      },
+      getSlot: () => {
+        throw { code: 429, message: "slow down" };
+      },
+    });
+    await expect(client.getBlockHeight()).rejects.toMatchObject({ code: "upstream_unavailable" });
+    await expect(client.getSlot()).rejects.toMatchObject({ detail: { reason: "rate_limited" } });
+    expect(client.counters()).toEqual({ calls: 2, rateLimited: 1, errors: 2 });
+  });
+});
