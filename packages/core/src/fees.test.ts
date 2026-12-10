@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import * as C from "./fees";
 import {
   accountRent,
   baseFee,
@@ -240,5 +241,32 @@ describe("netOut", () => {
         expect(result.net).toBe(counted >= gross ? 0n : gross - counted);
       }),
     );
+  });
+});
+
+describe("fee and rent constants", () => {
+  it("match the design table", () => {
+    expect(C.SOL_MINT).toBe("So11111111111111111111111111111111111111112");
+    expect(C.SOL_DECIMALS).toBe(9);
+    expect(C.BASE_FEE_LAMPORTS_PER_SIGNATURE).toBe(5_000n);
+    expect(C.MICRO_LAMPORTS_PER_LAMPORT).toBe(1_000_000n);
+    expect(C.MAX_COMPUTE_UNIT_LIMIT).toBe(1_400_000);
+    expect(C.MIN_COMPUTE_UNIT_PRICE).toBe(1_000n);
+    expect(C.MAX_PRIORITY_LAMPORTS).toBe(1_000_000n); // 0.001 SOL
+    expect(C.TIP_MIN_LAMPORTS).toBe(5_000n);
+    expect(C.TIP_MAX_LAMPORTS).toBe(10_000n);
+    expect(C.SOL_RESERVE_LAMPORTS).toBe(10_000_000n); // 0.01 SOL
+    expect(C.TOKEN_ACCOUNT_SIZE).toEqual({ "spl-token": 165, "token-2022": 170 });
+  });
+
+  it("are consistent with each other", () => {
+    expect(C.TIP_MIN_LAMPORTS <= C.TIP_MAX_LAMPORTS).toBe(true);
+    // the floor price at the full limit stays under the priority cap
+    const atFloor = priorityLamports(C.MAX_COMPUTE_UNIT_LIMIT, C.MIN_COMPUTE_UNIT_PRICE);
+    expect(withinPriorityCap(atFloor)).toBe(true);
+    // rent at today's rate for each size: (size + 128) × 3,480 × 2 (fixtures only, never used)
+    const rent = (size: number) => (BigInt(size) + 128n) * 3_480n * 2n;
+    expect(rent(C.TOKEN_ACCOUNT_SIZE["spl-token"])).toBe(2_039_280n);
+    expect(rent(C.TOKEN_ACCOUNT_SIZE["token-2022"])).toBe(2_074_080n);
   });
 });

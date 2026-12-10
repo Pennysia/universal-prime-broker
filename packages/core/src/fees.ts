@@ -18,11 +18,42 @@ import type { FeeLine, NetOut, PriceLookup } from "./model/fees";
 import { MAX_AGE_MS, type Observed } from "./model/observed";
 import { usable } from "./observed";
 
-/** Native SOL fees are lines in the wrapped-SOL mint. */
+/* ------------------------------------------------------------------------------------------
+ * Fee and rent constants, each with where it comes from. "Solana" values are protocol facts;
+ * "policy" values are our own limits (design 3.3, 3.5, 5.4, 6.3) and change only with review.
+ * Rent is NEVER a constant: it is read from the chain per account size (getMinimum
+ * BalanceForRentExemption) or from the landed transaction; only the sizes live here.
+ * ---------------------------------------------------------------------------------------- */
+
+/** Native SOL fees are lines in the wrapped-SOL mint. Solana: the native mint. */
 export const SOL_MINT = "So11111111111111111111111111111111111111112" as Mint;
+/** Solana: 1 SOL = 10^9 lamports. */
 export const SOL_DECIMALS = 9;
-/** The runtime's base fee per signature. */
+/** Solana: 5,000 lamports per signature (https://solana.com/docs/core/fees, 2026-12-11). */
 export const BASE_FEE_LAMPORTS_PER_SIGNATURE = 5_000n;
+/** Solana: compute-unit prices are in micro-lamports (https://solana.com/docs/core/fees). */
+export const MICRO_LAMPORTS_PER_LAMPORT = 1_000_000n;
+/** Solana: the maximum compute-unit limit of one transaction (same page). */
+export const MAX_COMPUTE_UNIT_LIMIT = 1_400_000;
+/** Policy (design 3.5): our floor on the compute-unit price, in micro-lamports per unit. */
+export const MIN_COMPUTE_UNIT_PRICE = 1_000n as MicroLamportsPerCu;
+/** Policy (design 3.5): the priority fee of one transaction is at most 0.001 SOL. */
+export const MAX_PRIORITY_LAMPORTS = 1_000_000n as Lamports;
+/**
+ * Helius Sender with `swqos_only=true`: the minimum landing tip, 0.000005 SOL
+ * (https://www.helius.dev/docs/sending-transactions/sender, checked 2026-11-16).
+ */
+export const TIP_MIN_LAMPORTS = 5_000n as Lamports;
+/** Policy (design 3.5): the policy refuses any tip above this. */
+export const TIP_MAX_LAMPORTS = 10_000n as Lamports;
+/** Policy (design 6.3): SOL kept back after an order, for later fees: 0.01 SOL. */
+export const SOL_RESERVE_LAMPORTS = 10_000_000n as Lamports;
+/**
+ * Solana: account sizes whose rent we read from the chain. SPL token account 165 bytes;
+ * Token-2022 associated account 170 (165 + account type + ImmutableOwner TLV header). A
+ * Token-2022 mint with more account extensions makes larger accounts: read rent from meta.
+ */
+export const TOKEN_ACCOUNT_SIZE = { "spl-token": 165, "token-2022": 170 } as const;
 
 export type FeeBasis = FeeLine["basis"];
 export type FeePayer = FeeLine["payer"];
@@ -94,13 +125,6 @@ export function thirdPartyFee(
 ): FeeLine {
   return { kind: "third_party", amount, basis, payer, recoverable: false, to };
 }
-
-/** A compute-unit price is in micro-lamports (10^-6 lamport) per unit. */
-export const MICRO_LAMPORTS_PER_LAMPORT = 1_000_000n;
-/** The runtime's maximum compute-unit limit per transaction. */
-export const MAX_COMPUTE_UNIT_LIMIT = 1_400_000;
-/** Our cap on the priority fee of one transaction: 0.001 SOL. */
-export const MAX_PRIORITY_LAMPORTS = 1_000_000n as Lamports;
 
 /**
  * The priority fee the runtime charges: ⌈limit × price / 10^6⌉ lamports. The limit (not the

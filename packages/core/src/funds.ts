@@ -2,12 +2,9 @@
  * Can this wallet pay for this order? In bigint only: the sell amount, the SOL every fee line
  * needs up front (rent included, even when recoverable later), and a SOL reserve kept back.
  */
-import { SOL_MINT } from "./fees";
+import { SOL_MINT, SOL_RESERVE_LAMPORTS } from "./fees";
 import type { Lamports, Raw, TokenAmount } from "./model/amount";
 import type { FeeLine } from "./model/fees";
-
-/** SOL left in the wallet after the order, for later fees and its own rent: 0.01 SOL. */
-export const SOL_RESERVE_LAMPORTS = 10_000_000n as Lamports;
 
 export interface FundsInput {
   sell: TokenAmount;

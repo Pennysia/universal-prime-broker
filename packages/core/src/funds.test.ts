@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { accountRent, baseFee, priorityFee, SOL_MINT, thirdPartyFee, tipFee } from "./fees";
-import { checkFunds, type FundsInput, SOL_RESERVE_LAMPORTS } from "./funds";
+import {
+  accountRent,
+  baseFee,
+  priorityFee,
+  SOL_MINT,
+  SOL_RESERVE_LAMPORTS,
+  thirdPartyFee,
+  tipFee,
+} from "./fees";
+import { checkFunds, type FundsInput } from "./funds";
 import { lamports, mint, raw } from "./model/amount";
 
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
