@@ -1,16 +1,16 @@
 /**
  * What the submit re-check and the settler need from a build that the stored order does not
  * carry (it holds the message bytes, not the facts behind them): the derived accounts, the
- * composed instructions, the simulated writable set and its pre-state, the limits the policy
- * accepted, and the program of each top-level instruction. Server-only, in memory, bounded,
- * and kept for CONTEXT_TTL_MS: long past any ticket's 45 s and any order's last valid block
- * height. Without its context an order is never sent (submit fails closed); the settler then
+ * composed instructions, the simulated writable set (submit reads its pre-state again), the
+ * limits the policy accepted, and the program of each top-level instruction. Server-only, in
+ * memory, bounded, and kept for CONTEXT_TTL_MS: long past any ticket's 45 s and any order's
+ * last valid block height. Without its context an order is never sent (submit fails closed); the settler then
  * classifies a failure without knowing which instruction was the guard (chain_error).
  */
 import type { Lamports, Raw } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import type { OrderAccounts } from "@upb/solana/tx/compose";
-import type { AccountInfo, Address, Ix } from "@upb/solana/types";
+import type { Address, Ix } from "@upb/solana/types";
 
 export const CONTEXT_TTL_MS = 10 * 60 * 1000;
 export const MAX_CONTEXTS = 2_000;
@@ -27,7 +27,6 @@ export interface BuildContext {
   instructions: readonly Ix[];
   /** Every writable key of the message, static then loaded: what the simulation returns. */
   writable: readonly Address[];
-  preState: ReadonlyMap<Address, AccountInfo | null>;
   /** The compute-unit limit the policy accepted. */
   limit: number;
   /** The program of each top-level instruction, in order. */

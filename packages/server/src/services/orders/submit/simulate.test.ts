@@ -1,5 +1,6 @@
 import { ApiError } from "@upb/core/model/errors";
 import { addr } from "@upb/solana/balance/test-helpers";
+import { tokenAccount } from "@upb/solana/tx/testing";
 import { editToken } from "@upb/solana/tx/testing-sim";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
@@ -43,6 +44,39 @@ describe("recheckSigned", () => {
     expect(sims).toHaveLength(1);
     expect(sims[0]?.args).toEqual([wire, context.writable]);
     expect(chain.count("sendTransaction")).toBe(0);
+  });
+
+  it("reads the pre-state again first, in one call over the simulated accounts", async () => {
+    const { deps, order, wire, chain, context } = await claimed();
+    await recheckSigned(deps, order, wire);
+    expect(chain.calls.map((c) => c.method)).toEqual([
+      "getMultipleAccounts",
+      "simulateTransaction",
+    ]);
+    expect(chain.calls[0]?.args).toEqual([context.writable]);
+  });
+
+  it("measures this swap alone when a wallet account changed since the build", async () => {
+    const { deps, order, wire, chain, store, context } = await claimed();
+    // After the build an incoming transfer opened the wallet's USDC account with 5 USDC.
+    const { output, wallet, buy } = context.accounts;
+    chain.pre.set(
+      output,
+      tokenAccount(output, { mint: buy.mint, owner: wallet, amount: 5_000_000n }),
+    );
+    const effects = await recheckSigned(deps, order, wire);
+    expect(effects.delivered).toBe(DELIVERED);
+    expect(effects.outputDelta).toBe(DELIVERED);
+    expect(store.get(order.id)?.state).toBe("submitting");
+  });
+
+  it("fails closed when the pre-state read is short, and simulates nothing", async () => {
+    const { deps, order, wire, chain, store } = await claimed();
+    chain.getMultipleAccounts = async () => [];
+    const error = await refusal(recheckSigned(deps, order, wire));
+    expect(error.detail).toMatchObject({ reason: "pre_state_missing", sent: false });
+    expect(store.get(order.id)?.failure).toBe("refused_before_send");
+    expect(chain.count("simulateTransaction")).toBe(0);
   });
 
   it("refuses a moved market: failed refused_before_send, and the error says not sent", async () => {

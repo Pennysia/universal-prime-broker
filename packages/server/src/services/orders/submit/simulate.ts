@@ -1,7 +1,10 @@
 /**
  * Submit, second half before sending (design 3.5, M12): simulate the SIGNED bytes we will send
- * and run the same effects check as the build, against the build's accounts, limits and
- * pre-state. The chain may have moved since the build (a worse price, a spent balance, an
+ * and run the same effects check as the build, against the build's accounts and limits. The
+ * pre-state is read again here, in one getMultipleAccounts call just before the simulation, so
+ * the check measures this transaction alone: a wallet account that changed between build and
+ * submit (an earlier order landing, an incoming transfer) is not counted as this swap's
+ * effect. The policy and the on-chain guards still bind the bytes. The chain may have moved since the build (a worse price, a spent balance, an
  * account changed); whatever the reason, a refusal here moves the order to
  * failed{refused_before_send} and the error says nothing was sent (`detail.sent: false`).
  * Nothing is sent after a refusal, including when the simulation itself is unavailable.
@@ -10,13 +13,13 @@ import { ApiError } from "@upb/core/model/errors";
 import type { Clock } from "@upb/core/model/runtime";
 import { checkEffects, type Effects } from "@upb/solana/tx/effects";
 import { normaliseSim } from "@upb/solana/tx/sim";
-import type { Rpc } from "@upb/solana/types";
+import type { AccountInfo, Address, Rpc } from "@upb/solana/types";
 import type { OrderStore, StoredOrder } from "../../../apis";
 import type { ContextBook } from "../context";
 import { applyEvent } from "../transition";
 
 export interface RecheckDeps {
-  rpc: Pick<Rpc, "simulateTransaction">;
+  rpc: Pick<Rpc, "getMultipleAccounts" | "simulateTransaction">;
   store: Pick<OrderStore, "update">;
   contexts: Pick<ContextBook, "get">;
   clock: Clock;
@@ -29,14 +32,18 @@ async function recheck(deps: RecheckDeps, order: StoredOrder, wire: Uint8Array):
       reason: "context_missing",
     });
   }
-  const sim = await deps.rpc.simulateTransaction(wire, context.writable);
-  const normalised = normaliseSim(
-    sim,
-    context.writable,
-    context.preState,
-    context.limit,
-    context.accounts.wallet,
+  const { writable } = context;
+  const read = await deps.rpc.getMultipleAccounts(writable);
+  if (read.length !== writable.length) {
+    throw new ApiError("simulation_unavailable", "Simulation is unavailable", {
+      reason: "pre_state_missing",
+    });
+  }
+  const preState = new Map<Address, AccountInfo | null>(
+    writable.map((address, i) => [address, read[i] ?? null]),
   );
+  const sim = await deps.rpc.simulateTransaction(wire, writable);
+  const normalised = normaliseSim(sim, writable, preState, context.limit, context.accounts.wallet);
   return checkEffects(normalised, {
     accounts: context.accounts,
     amount: context.amount,

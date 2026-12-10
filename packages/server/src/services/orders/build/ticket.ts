@@ -143,7 +143,6 @@ export function issueTicket(deps: IssueDeps, input: IssueInput): Issued {
     outputRent: prepared.outputRent,
     instructions: composed.instructions,
     writable: info.writable,
-    preState: prepared.preState,
     limit: info.values.limit,
     programs: composed.instructions.map((ix) => ix.programAddress),
   };
