@@ -131,12 +131,12 @@ describe("createOrderRunner", () => {
 describe("abortableSleep", () => {
   it("removes its abort listener when the timer fires, and rejects on abort", async () => {
     const timers = fakeTimers();
-    const sleep = abortableSleep(timers);
+    const pause = abortableSleep(timers);
     const controller = new AbortController();
     const added = vi.spyOn(controller.signal, "addEventListener");
     const removed = vi.spyOn(controller.signal, "removeEventListener");
     for (let i = 0; i < 3; i += 1) {
-      const done = sleep(2_000, controller.signal);
+      const done = pause(2_000, controller.signal);
       timers.tick(2_000);
       await done;
     }
@@ -146,7 +146,7 @@ describe("abortableSleep", () => {
       added.mock.calls.map((call) => call[1]),
     );
 
-    const pending = sleep(2_000, controller.signal);
+    const pending = pause(2_000, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(timers.pending()).toBe(0);
