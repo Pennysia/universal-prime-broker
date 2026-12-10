@@ -3,7 +3,9 @@
  * the same key share the request; when the last holder lets go of a key still in flight, its
  * controller aborts. The abort is deferred one microtask so a holder that lets go and asks
  * again at once (React's strict-mode remount) joins the same request instead of starting two.
- * Nothing is cached once a request settles.
+ * Nothing is cached once a request settles. A holder lets go of the request it joined (its
+ * promise), never of whatever request is in flight for the key by then, so a holder of a settled
+ * request cannot abort a newer one another consumer started for the same key.
  */
 
 import type { AnyErrorCode } from "@upb/core/contract/errors";
@@ -18,8 +20,11 @@ interface Flight<T> {
 export interface KeyedRequests<T> {
   /** Starts the request for `key`, or joins the one in flight. */
   acquire(key: string, run: (signal: AbortSignal) => Promise<T>): Promise<T>;
-  /** One holder lets go; the last one aborts a request still in flight. */
-  release(key: string): void;
+  /**
+   * One holder lets go of the request it joined (the promise `acquire` returned); the last one
+   * aborts it if still in flight. A request that has settled or been replaced is ignored.
+   */
+  release(key: string, joined: Promise<T>): void;
   /** Keys with a request in flight. */
   inFlight(): string[];
 }
@@ -44,9 +49,9 @@ export function createKeyedRequests<T>(
       flights.set(key, { controller, promise, holders: 1 });
       return promise;
     },
-    release(key) {
+    release(key, joined) {
       const flight = flights.get(key);
-      if (flight === undefined) return;
+      if (flight === undefined || flight.promise !== joined) return;
       flight.holders -= 1;
       if (flight.holders > 0) return;
       defer(() => {
@@ -82,6 +87,8 @@ const IDLE = { key: null, status: "idle", data: null, error: null } as const;
 /** One consumer's view of a keyed request, for useSyncExternalStore. */
 export function createResource<T>(requests: KeyedRequests<T>): Resource<T> {
   let state: ResourceState<T> = IDLE;
+  /** The request this consumer holds, for `state.key`. */
+  let joined: Promise<T> | null = null;
   const listeners = new Set<() => void>();
   const set = (next: ResourceState<T>) => {
     state = next;
@@ -96,13 +103,16 @@ export function createResource<T>(requests: KeyedRequests<T>): Resource<T> {
     },
     setKey(key, run) {
       if (key === state.key) return;
-      if (state.key !== null) requests.release(state.key);
+      if (state.key !== null && joined !== null) requests.release(state.key, joined);
+      joined = null;
       if (key === null || run === null) {
         set(IDLE);
         return;
       }
       set({ key, status: "loading", data: null, error: null });
-      requests.acquire(key, run).then(
+      const promise = requests.acquire(key, run);
+      joined = promise;
+      promise.then(
         (data) => {
           if (state.key === key) set({ key, status: "ready", data, error: null });
         },

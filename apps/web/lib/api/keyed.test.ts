@@ -84,10 +84,10 @@ describe("createKeyedRequests", () => {
     });
     p.catch(() => {});
     requests.acquire("k", () => Promise.resolve("never"));
-    requests.release("k");
+    requests.release("k", p);
     runDeferred();
     expect((signal as AbortSignal | null)?.aborted).toBe(false);
-    requests.release("k");
+    requests.release("k", p);
     expect((signal as AbortSignal | null)?.aborted).toBe(false);
     runDeferred();
     expect((signal as AbortSignal | null)?.aborted).toBe(true);
@@ -102,12 +102,34 @@ describe("createKeyedRequests", () => {
       runs += 1;
       return new Promise<string>(() => {});
     };
-    requests.acquire("k", run);
-    requests.release("k");
+    const p = requests.acquire("k", run);
+    requests.release("k", p);
     requests.acquire("k", run);
     runDeferred();
     expect(runs).toBe(1);
     expect(requests.inFlight()).toEqual(["k"]);
+  });
+
+  it("a holder of a settled request cannot abort a newer one for the same key", async () => {
+    const { defer, flush: runDeferred } = manualDefer();
+    const requests = createKeyedRequests<string>(defer);
+    const first = requests.acquire("meta", () => Promise.resolve("old"));
+    await first;
+    let signal: AbortSignal | null = null;
+    const second = requests.acquire("meta", (s) => {
+      signal = s;
+      return new Promise<string>(() => {});
+    });
+    second.catch(() => {});
+    requests.release("meta", first);
+    runDeferred();
+    expect((signal as AbortSignal | null)?.aborted).toBe(false);
+    expect(requests.inFlight()).toEqual(["meta"]);
+
+    requests.release("meta", second);
+    runDeferred();
+    expect((signal as AbortSignal | null)?.aborted).toBe(true);
+    expect(requests.inFlight()).toEqual([]);
   });
 
   it("a synchronous throw rejects the shared promise", async () => {
@@ -141,6 +163,26 @@ describe("createResource with a fake fetch", () => {
     await settle();
     expect(resource.get()).toMatchObject({ key: "report:b", status: "error", error: "not_found" });
     expect(seen).toEqual(["loading", "loading", "error"]);
+  });
+
+  it("a consumer leaving a settled key does not abort another consumer's newer request", async () => {
+    const { fetchFn, calls } = manualFetch();
+    const api = browserApi(fetchFn);
+    const { defer, flush: runDeferred } = manualDefer();
+    const requests = createKeyedRequests<unknown>(defer);
+    const first = createResource(requests);
+    const second = createResource(requests);
+
+    first.setKey("meta", (signal) => api.meta({ signal }));
+    calls[0]?.answer(NOT_FOUND, 404);
+    await settle();
+    expect(first.get().status).toBe("error");
+
+    second.setKey("meta", (signal) => api.meta({ signal }));
+    first.setKey(null, null);
+    runDeferred();
+    expect(calls[1]?.signal?.aborted).toBe(false);
+    expect(second.get().status).toBe("loading");
   });
 
   it("maps a response it cannot read to invalid_response, and a null key to idle", async () => {
