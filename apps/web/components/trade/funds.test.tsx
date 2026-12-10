@@ -1,6 +1,7 @@
 import { META_EXAMPLE, META_UNRESOLVED_EXAMPLE } from "@upb/core/contract/examples/meta";
 import { QUOTE_BOOK_EXAMPLE } from "@upb/core/contract/examples/quote";
 import { TOKENS_EXAMPLE } from "@upb/core/contract/examples/tokens";
+import { accountRent, TIP_MIN_LAMPORTS, tipFee } from "@upb/core/fees";
 import type { Lamports, Raw, TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import { describe, expect, it } from "vitest";
@@ -26,6 +27,16 @@ const RESERVE = 10_000_000n;
 const ATA = 2_039_280n;
 const TIP = 10_000n;
 
+/** The lines the server's quote fees emit for SOL → USDC with Sender on: tip and output ATA rent. */
+const QUOTED: Offer = {
+  ...OFFER,
+  fees: [
+    ...OFFER.fees,
+    tipFee(TIP_MIN_LAMPORTS, "CONSTRUCTED-EXAMPLE-tip-account", "estimated"),
+    accountRent(ATA as Lamports, true, "wallet", "estimated"),
+  ],
+};
+
 describe("fundsNeeded", () => {
   it.each<[string, Offer, TokenInfo, typeof META, bigint, bigint]>([
     // 1 SOL + 5,000 base + 600 priority + output ATA + wSOL ATA + reserve (no Sender tip).
@@ -36,6 +47,15 @@ describe("fundsNeeded", () => {
       USDC,
       META,
       1_000_000_000n + 5_600n + 2n * ATA + TIP + RESERVE,
+      0n,
+    ],
+    // The quote already carries the tip and the output ATA rent: neither is counted twice.
+    [
+      "SOL → USDC, tip and rent quoted",
+      QUOTED,
+      USDC,
+      META,
+      1_000_000_000n + 5_600n + TIP_MIN_LAMPORTS + ATA + ATA + RESERVE,
       0n,
     ],
     // Buying SOL: no output ATA, the wSOL ATA, and the token amount.

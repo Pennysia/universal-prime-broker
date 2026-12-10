@@ -23,10 +23,15 @@ export type FundsNeed =
   | { known: true; sol: bigint; token: bigint; lines: FeeLine[] }
   | { known: false; why: string };
 
-/** The rent lines for the accounts this order may open: the output ATA, and wSOL for SOL legs. */
+/**
+ * The rent lines for the accounts this order may open that the offer's fees do not already
+ * carry: the output ATA (the server's quote fees include its rent line when buying a token, so
+ * it is never counted twice), and wSOL for SOL legs.
+ */
 export function rentLines(offer: Offer, buy: TokenInfo, rent: Rent): FeeLine[] | null {
   const lines: FeeLine[] = [];
-  if (offer.out.mint !== SOL_MINT) {
+  const outputRentQuoted = offer.fees.some((fee) => fee.kind === "account_rent");
+  if (offer.out.mint !== SOL_MINT && !outputRentQuoted) {
     const output = rent[buy.program];
     if (output === null) return null;
     lines.push(accountRent(output, true, "wallet", "estimated"));
