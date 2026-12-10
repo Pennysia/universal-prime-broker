@@ -8,7 +8,7 @@ import { fakeRpc } from "@upb/testkit/rpc";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import type { ReportStore } from "../../apis";
-import { type JobEvent, startJob } from "./job";
+import { type JobEvent, MAX_WAITS_PER_FILL, startJob } from "./job";
 import { createMemoryReportStore } from "./store";
 import { signatureOf, testRpc, USDC } from "./testing";
 import {
@@ -124,6 +124,58 @@ describe("startJob", () => {
       "finished",
     ]);
     expect(view()).toMatchObject({ state: "done", progress: { done: 3, nextPriceAt: null } });
+  });
+
+  it("gives a row `budget` after MAX_WAITS_PER_FILL waits, then prices the rest", async () => {
+    // The second swap's pair leg (USDC in SOL) is always refused, retry in a second.
+    let now = () => 0;
+    const fail: CandleFailure = (q) =>
+      q.currency === "token" && q.token === USDC
+        ? { reason: "budget", retryAt: unixMs(now() + 1_000) }
+        : null;
+    const { job, view, events, timers, clock } = setup(fail);
+    now = () => clock.now();
+    let finished = false;
+    void job.done.then(() => {
+      finished = true;
+    });
+    for (let i = 0; i < 500 && !finished; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      timers.tick(1_000);
+    }
+    expect(finished).toBe(true);
+    expect(events.filter((e) => e.kind === "waiting")).toHaveLength(MAX_WAITS_PER_FILL);
+    expect(view()).toMatchObject({ state: "done", progress: { done: 3, nextPriceAt: null } });
+    expect(view()?.rows.map((r) => r.unpricedReason)).toEqual([
+      null,
+      "budget",
+      "unsupported_token",
+    ]);
+  });
+
+  it("stops when its report is evicted from the store", async () => {
+    // The report is gone once the first priced row would be written.
+    const evicting = (store: ReportStore): ReportStore => {
+      let gone = false;
+      return {
+        ...store,
+        get: (id) => (gone ? null : store.get(id)),
+        update: (id, change) => {
+          if (gone) return null;
+          const probe = store.get(id);
+          if (probe !== null && change(probe).view.rows.length > 0) {
+            gone = true;
+            return null;
+          }
+          return store.update(id, change);
+        },
+      };
+    };
+    const { job, events } = setup(undefined, scenarioRpc(), undefined, { store: evicting });
+    await job.done;
+    // The second swap is never priced.
+    expect(events.map((e) => e.kind)).toEqual(["running", "discovered", "priced", "finished"]);
+    expect(events.at(-1)).toMatchObject({ state: "failed" });
   });
 
   it("stops mid-run: no call after stop, priced rows kept", async () => {
