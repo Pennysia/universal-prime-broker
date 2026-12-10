@@ -10,7 +10,11 @@ import {
   publicMessage,
 } from "./errors";
 
-const CLIENT_CODES: readonly ClientErrorCode[] = ["invalid_response", "unreachable"];
+const CLIENT_CODES: readonly ClientErrorCode[] = [
+  "invalid_request",
+  "invalid_response",
+  "unreachable",
+];
 const ALL: readonly AnyErrorCode[] = [...(Object.keys(ERRORS) as ErrorCode[]), ...CLIENT_CODES];
 
 describe("publicMessage", () => {
@@ -32,6 +36,7 @@ describe("publicMessage", () => {
       "signature_invalid",
       "message_mismatch",
       "order_expired",
+      "invalid_request",
     ] as const) {
       expect(publicMessage(code).startsWith("Not sent:")).toBe(true);
     }

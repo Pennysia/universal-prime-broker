@@ -44,6 +44,8 @@ const PAYLOADS = {
 };
 const orderView = ORDER_VIEW_EXAMPLE;
 const TAKER = BUILD_REQUEST_EXAMPLE.taker;
+/** Off the ed25519 curve (a program-derived address): no wallet can sign for it. */
+const OFF_CURVE = "DjCPq5X1JVdPDCCxpu7fHdTDcDNrKjAouMPs78xKtPxG";
 const SOL = QUOTE_REQUEST_EXAMPLE.sell;
 const USDC = QUOTE_REQUEST_EXAMPLE.buy;
 const build = () => ({ ...BUILD_REQUEST_EXAMPLE, taker: wallet(TAKER) });
@@ -108,6 +110,20 @@ describe("createApiClient", () => {
     const sent = fake.calls[0];
     expect(sent?.headers.get("content-type")).toBe("application/json");
     expect(await sent?.text()).toBe(`{"wallet":"${TAKER}"}`);
+  });
+
+  it("refuses to send a body its schema refuses, as a rejected promise", async () => {
+    const fake = fixtureFetch({});
+    const api = createApiClient(fake.fetch, BASE);
+    const offCurve = { ...build(), taker: wallet(OFF_CURVE) };
+    await expect(api.build(offCurve)).rejects.toMatchObject({
+      code: "invalid_request",
+      status: null,
+    });
+    await expect(
+      api.submit("o_1", { signedTransaction: "not a transaction" }),
+    ).rejects.toBeInstanceOf(ClientError);
+    expect(fake.calls).toHaveLength(0);
   });
 
   it("parses amounts into bigints", async () => {

@@ -1,14 +1,14 @@
 /**
  * The error envelope on the wire and one short public line per code. The server sends these
- * lines as `message`; the web shows them as is. Two codes exist only in the client: a
- * response it could not read, and a server it could not reach.
+ * lines as `message`; the web shows them as is. Three codes exist only in the client: a
+ * request it refused to send, a response it could not read, and a server it could not reach.
  */
 import * as v from "valibot";
 import { ApiError, type ErrorBody, type ErrorCode, type ErrorDetail } from "../model/errors";
 import { text, type WireSchema } from "./primitives";
 import { ErrorCodeSchema } from "./values";
 
-export type ClientErrorCode = "invalid_response" | "unreachable";
+export type ClientErrorCode = "invalid_request" | "invalid_response" | "unreachable";
 export type AnyErrorCode = ErrorCode | ClientErrorCode;
 
 /** A failure seen only by the client: nothing in the catalogue describes it. */
@@ -93,6 +93,8 @@ export function publicMessage(code: AnyErrorCode): string {
       return "Service unavailable.";
     case "internal":
       return "Internal error.";
+    case "invalid_request":
+      return "Not sent: invalid request.";
     case "invalid_response":
       return "Unreadable response.";
     case "unreachable":

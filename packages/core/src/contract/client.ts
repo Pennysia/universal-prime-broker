@@ -2,7 +2,9 @@
  * The typed API client the web uses (and tests use against the server). Every response is
  * parsed by its schema into model types; an error envelope becomes an ApiError, a response
  * that does not parse becomes ClientError("invalid_response"), and a request that never got
- * an answer becomes ClientError("unreachable"). An abort by the caller is rethrown as is.
+ * an answer becomes ClientError("unreachable"). A request body its schema refuses (an
+ * off-curve taker, a malformed signed transaction) is never sent: ClientError("invalid_request").
+ * An abort by the caller is rethrown as is.
  */
 
 import { ApiError } from "../model/errors";
@@ -10,7 +12,7 @@ import type { QuoteBook, QuoteRequest } from "../model/offer";
 import type { BuildTicket, OrderView } from "../model/order";
 import type { ReportView } from "../model/report";
 import type { FetchFn } from "../model/runtime";
-import { decode, encode } from "./codec";
+import { decode, EncodeError, encode } from "./codec";
 import { ClientError, ErrorBodySchema, publicMessage } from "./errors";
 import { type MetaView, MetaViewSchema } from "./meta";
 import {
@@ -49,6 +51,18 @@ export interface ApiClient {
 
 const PREFIX = "/api/v1";
 
+/** A request body, encoded only inside the call so a refusal rejects the promise. */
+function body<T>(schema: WireSchema<T>, value: T): () => string {
+  return () => {
+    try {
+      return encode(schema, value);
+    } catch (error) {
+      if (error instanceof EncodeError) throw new ClientError("invalid_request", null);
+      throw error;
+    }
+  };
+}
+
 function aborted(error: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
 }
@@ -64,8 +78,9 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
     schema: WireSchema<T>,
     path: string,
     options: CallOptions | undefined,
-    body?: string,
+    encodeBody?: () => string,
   ): Promise<T> {
+    const body = encodeBody?.();
     const init: RequestInit = {
       method: body === undefined ? "GET" : "POST",
       headers:
@@ -105,13 +120,13 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
     quote: (request, options) =>
       call(QuoteBookSchema, `/quote?${quoteQuery(request).toString()}`, options),
     build: (request, options) =>
-      call(BuildTicketSchema, "/orders", options, encode(BuildRequestSchema, request)),
+      call(BuildTicketSchema, "/orders", options, body(BuildRequestSchema, request)),
     submit: (orderId, request, options) =>
       call(
         OrderViewSchema,
         `/orders/${id(orderId)}/submit`,
         options,
-        encode(SubmitRequestSchema, request),
+        body(SubmitRequestSchema, request),
       ),
     order: (orderId, options) => call(OrderViewSchema, `/orders/${id(orderId)}`, options),
     createReport: (request, options) =>
@@ -119,7 +134,7 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
         CreateReportResponseSchema,
         "/reports",
         options,
-        encode(CreateReportRequestSchema, request),
+        body(CreateReportRequestSchema, request),
       ),
     report: (reportId, options) => call(ReportViewSchema, `/reports/${id(reportId)}`, options),
   };
