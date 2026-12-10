@@ -38,7 +38,8 @@ by the wallet, trades whose hash is one of the wallet's swaps, trades flagged an
 trades GeckoTerminal leaves out by default (`include_anomalous=false`). If the wallet's own
 swap on one of the fill's mints lies in the window at or before that trade, the reference steps
 back to a trade before it (within the maximum age), else the row is flagged
-`own_trade_in_window`. Keyless and Demo read the latest 300 trades of 24 h and use them only if
+`own_trade_in_window` and the band window starts W before that swap, so the band includes its
+move (as the candle path does). Keyless and Demo read the latest 300 trades of 24 h and use them only if
 the oldest is before the fill (the list is contiguous from the newest); Analyst reads
 `/trades/range` from a minute before the 10-minute limit to the minute after the fill, and
 uses nothing from a range that names a next page. Price = the trade's buy amount over its sell
@@ -69,7 +70,8 @@ pages, `include_anomalous=true`) keeps only tx hash, pools, time and the anomaly
 (`endpoints/wallet-trades.ts`, the one file allowed to name the USD price fields, which it
 never reads). Trades are merged by tx hash. When the RPC signature scan hits its cap, listed
 swaps it missed are read from RPC (up to the swap limit); every amount still comes from the
-chain. A listed anomalous transaction flags its row `anomalous`.
+chain. A listed transaction that is not a swap of the wallet counts as a skip (or missing), like
+the scan's; one dated outside the window on chain is not counted. A listed anomalous transaction flags its row `anomalous`.
 
 **Sources** (read 2026-12-11): pool OHLCV
 https://docs.coingecko.com/reference/pool-ohlcv-contract-address; pool trades
