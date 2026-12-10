@@ -156,16 +156,30 @@ describe("runOrder", () => {
     expect(phases(events)).toEqual(["building", "signing", "submitting", "confirming", "done"]);
   });
 
-  it("an order still built after expiry was never sent", async () => {
+  it("an order the server shows expired and never claimed was never sent", async () => {
     const built = { ...SUBMITTED, state: "built" as const, signature: null, submittedAt: null };
+    const expired = { ...built, state: "expired" as const };
     const { deps } = setup({
       submit: new ClientError("unreachable", null),
-      polls: Array(30).fill(built),
+      polls: [built, expired],
     });
     expect(last(await collect(deps))).toMatchObject({
       failure: { step: "submit", code: "order_expired" },
       sent: "no",
     });
+  });
+
+  it("never judges a built order by the browser clock: a held submit may still land", async () => {
+    const built = { ...SUBMITTED, state: "built" as const, signature: null, submittedAt: null };
+    const { deps, clock } = setup({
+      submit: new ClientError("unreachable", null),
+      polls: [built, built, LANDED],
+    });
+    // The browser clock runs ahead: it already thinks the ticket expired.
+    const ahead = { ...deps, sleep: async () => clock.set(unixMs(TICKET.expiresAt + 5_000)) };
+    const events = await collect(ahead);
+    expect(events.some((e) => e.phase === "failed")).toBe(false);
+    expect(last(events)).toMatchObject({ phase: "done", order: { state: "landed" } });
   });
 
   it.each<[string, OrderView, string, string]>([

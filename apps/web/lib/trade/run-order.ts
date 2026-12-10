@@ -62,6 +62,13 @@ const codeOf = (error: unknown): AnyErrorCode => errorCodeOf(error) ?? "internal
 const settled = (order: OrderView) =>
   order.state === "landed" || order.state === "failed" || order.state === "expired";
 
+/**
+ * The server shows a built order as "expired" once its own clock passes the ticket's expiry, and
+ * a claim then always fails; the claim writes the signature first, so none means none was sent.
+ */
+const neverClaimed = (order: OrderView) =>
+  order.state === "expired" && order.signature === null && order.submittedAt === null;
+
 /** The terminal event for a settled order. */
 function outcome(ticket: BuildTicket, order: OrderView): OrderEvent {
   if (order.state === "landed") return { phase: "done", ticket, order };
@@ -178,12 +185,10 @@ export async function* runOrder(
   let failures = 0;
   for (;;) {
     if (signal.aborted) return;
-    if (order !== null && settled(order)) {
-      yield outcome(ticket, order);
-      return;
-    }
-    // Still "built" after the ticket expired: the submit never reached the server.
-    if (order?.state === "built" && clock.now() >= ticket.expiresAt) {
+    // Only the server's own "expired" for a ticket it never claimed means nothing was sent: a
+    // "built" read is never judged by this browser's clock, since a held submit may still land
+    // before the server's expiry.
+    if (order !== null && neverClaimed(order)) {
       yield {
         phase: "failed",
         failure: { step: "submit", kind: "api", code: "order_expired" },
@@ -191,6 +196,10 @@ export async function* runOrder(
         ticket,
         order,
       };
+      return;
+    }
+    if (order !== null && settled(order)) {
+      yield outcome(ticket, order);
       return;
     }
     yield { phase: "confirming", ticket, order };
