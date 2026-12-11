@@ -65,6 +65,20 @@ describe("pre-commit secret check", () => {
     ]);
   });
 
+  it("extracts URL userinfo passwords of at least 8 characters from .env URLs", () => {
+    const pass = ["secret", "pass", "123"].join("");
+    const text = [
+      `SOLANA_RPC_URL=https://user:${pass}@rpc.example.com/`,
+      "FALLBACK_RPC_URL=https://user:short@rpc.example.com/",
+      "PUBLIC_RPC_URL=https://user@rpc.example.com/",
+    ].join("\n");
+    const extracted = secretValues(text);
+    expect(extracted).toEqual([pass]);
+    expect(
+      problems("leak.ts", `const u = "https://user:${pass}@rpc.example.com/";`, extracted),
+    ).toEqual(["leak.ts: contains a value from your .env"]);
+  });
+
   it("catches RPC path/query keys and provider key prefixes without false positives", () => {
     const bad = [
       ALCHEMY_URL,
