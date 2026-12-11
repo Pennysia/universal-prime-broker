@@ -6,12 +6,19 @@
 import type { UnixMs } from "@upb/core/model/amount";
 import type { ProviderId } from "@upb/core/model/offer";
 
-export type ChartRange = "1H" | "1D" | "1W" | "1M" | "1Y";
+export type ChartRange = "1H" | "1D" | "1W" | "1M" | "1Y" | "ALL";
 
-export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y"];
+export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y", "ALL"];
+
+export type ChartMetric = "price" | "mcap";
 
 export function isChartRange(value: unknown): value is ChartRange {
   return typeof value === "string" && (CHART_RANGES as readonly string[]).includes(value);
+}
+
+export interface SeriesPoint {
+  t: number;
+  v: number;
 }
 
 export interface CandlePoint {
@@ -30,7 +37,8 @@ export interface TokenChartResponse {
   range: ChartRange;
   poolAddress: string | null;
   candles: CandlePoint[];
-  source: "geckoterminal" | null;
+  marketCapSeries?: readonly SeriesPoint[];
+  source: "geckoterminal" | "coingecko" | null;
   observedAt: UnixMs | null;
   reason: string | null;
 }
@@ -102,6 +110,26 @@ export interface TokenDepthResponse {
   tiers: DepthTier[];
   observedAt: UnixMs;
   source: "providers";
+}
+
+export interface OrderbookLevel {
+  price: number;
+  size: number;
+  total: number;
+}
+
+export interface OrderbookResponse {
+  mint?: string;
+  symbol: string | null;
+  mode: "l2" | "depth";
+  venue: string | null;
+  bids: readonly OrderbookLevel[];
+  asks: readonly OrderbookLevel[];
+  midPrice: number | null;
+  spreadBps: number | null;
+  observedAt: UnixMs | null;
+  source: string | null;
+  reason: string | null;
 }
 
 export interface StreamMarketPrice {

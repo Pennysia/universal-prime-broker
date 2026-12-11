@@ -28,6 +28,8 @@ import { NewTokenFeed } from "./services/launchpad/feed";
 import { createLaunchpadRoutes } from "./services/launchpad/routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { viewOf } from "./services/orders/view";
+import { createPerpsAccountLoader } from "./services/perps/account";
+import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
 import type { PerpsGuardrailConfig, PerpsVenueId } from "./services/perps/types";
 import { createPerpsVenueRegistry } from "./services/perps/venues";
@@ -147,6 +149,27 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   } = input;
   const ext = config.extensions;
 
+  const perpsVenues = createPerpsVenueRegistry({
+    fetchFn,
+    clock,
+    cache,
+    rpc,
+    pacificaApiKey: ext.perps.pacificaApiKey,
+  });
+  const perpsOrderbook = createPerpsOrderbookLoader({
+    fetchFn,
+    clock,
+    cache,
+    pacificaApiKey: ext.perps.pacificaApiKey,
+  });
+  const perpsAccount = createPerpsAccountLoader({
+    fetchFn,
+    clock,
+    cache,
+    venues: perpsVenues,
+    pacificaApiKey: ext.perps.pacificaApiKey,
+  });
+
   const market = createMarketIntelligenceService({
     coingecko,
     coingeckoKey: config.coingecko.key,
@@ -158,6 +181,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     timers,
     log,
     tokens: REVIEWED_TOKENS,
+    loadL2Book: (symbol, signal) => perpsOrderbook.load(symbol, undefined, signal),
   });
 
   const sender =
@@ -213,12 +237,6 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   });
   const launchpadRoutes = createLaunchpadRoutes({ feed: launchpadFeed });
 
-  const perpsVenues = createPerpsVenueRegistry({
-    fetchFn,
-    clock,
-    cache,
-    pacificaApiKey: ext.perps.pacificaApiKey,
-  });
   const allowedPerpsVenues = ext.perps.allowedVenues.filter((v): v is PerpsVenueId =>
     VALID_PERPS_VENUES.has(v),
   );
@@ -228,7 +246,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     maxLeverage: ext.perps.maxLeverage ?? 20,
     maxNotionalUsd: ext.perps.maxNotionalUsd ?? 100_000,
   };
-  const perpsRoutes = createPerpsRoutes({ venues: perpsVenues, config: perpsConfig });
+  const perpsRoutes = createPerpsRoutes({
+    venues: perpsVenues,
+    config: perpsConfig,
+    orderbook: perpsOrderbook,
+    account: perpsAccount,
+  });
 
   return {
     routes: [

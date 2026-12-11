@@ -498,5 +498,175 @@
     "coingeckoId": "gold-xstock",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/66699/large/Ticker_GLD__Company_Name_Gold__size_200x200_2x.png?1750267259",
     "referencePool": "5tGLudhm9pHtqbtfymvdarbD59AyMyYimXXwbFfzETV9"
+  },
+  {
+    "mint": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+    "symbol": "CASH",
+    "name": "CASH",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "cash-4",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/69679/large/cash.jpg?1759283906",
+    "referencePool": "E1XDrrALLZJuzicaw7xBfQeSsFCWsZ6tY3dthWuB7GiU"
+  },
+  {
+    "mint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "symbol": "JupUSD",
+    "name": "Jupiter USD",
+    "decimals": 6,
+    "program": "spl-token",
+    "coingeckoId": "jupusd",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/70636/large/icon.png?1767003505",
+    "referencePool": "3iqCGFyyef6gSwwsTpzxozx91ifC9wNaWP8msYoGjKTa"
+  },
+  {
+    "mint": "pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL",
+    "symbol": "PSOL",
+    "name": "Phantom Staked SOL",
+    "decimals": 9,
+    "program": "spl-token",
+    "coingeckoId": "phantom-staked-sol",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/55849/large/PSOL.png?1747410026",
+    "referencePool": "3XLkRVg69AgwKAbnSjJpm3PB4QgVeXFEjiXfw5shWMBT"
+  },
+  {
+    "mint": "Bybit2vBJGhPF52GBdNaQfUJ6ZpThSgHBobjWZpLPb4B",
+    "symbol": "bbSOL",
+    "name": "Bybit Staked SOL",
+    "decimals": 9,
+    "program": "spl-token",
+    "coingeckoId": "bybit-staked-sol",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/40095/large/400x400.png?1725628094",
+    "referencePool": "9ZR2BEDER2WrZTYGrWuUwNFhyPc7L3BxHRf8UWnvnbJY"
+  },
+  {
+    "mint": "he1iusmfkpAdwvxLNGV8Y1iSbj4rUy6yMhEA3fotn9A",
+    "symbol": "hSOL",
+    "name": "Helius Staked SOL",
+    "decimals": 9,
+    "program": "spl-token",
+    "coingeckoId": "helius-staked-sol",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/37480/large/solana.png?1714472253",
+    "referencePool": "51V5bAPGaz3vj4SiJeoLGNzAQNxGr4Vps8gSBKmSZx71"
+  },
+  {
+    "mint": "BPxxfRCXkUVhig4HS1Lh7kZqV6SPJhzfEk4x6fVBjPCy",
+    "symbol": "BP",
+    "name": "Backpack",
+    "decimals": 9,
+    "program": "spl-token",
+    "coingeckoId": "backpack",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102171961/large/image_%285%29.png?1774269858",
+    "referencePool": "7o3bfXjeDL6Wzuwk1VR8nvEwSJTA2hHJhBgUA95nFDDa"
+  },
+  {
+    "mint": "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3",
+    "symbol": "SKR",
+    "name": "Seeker",
+    "decimals": 6,
+    "program": "spl-token",
+    "coingeckoId": "seeker",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/70974/large/seeker-logo.jpg?1764922774",
+    "referencePool": "VY1ZQXjqBwvuWgVfTfhqanJe96GGoQrX7xZZDrWPGiT"
+  },
+  {
+    "mint": "61V8vBaqAGMpgDQi4JcAwo1dmBGHsyhzodcPqnEVpump",
+    "symbol": "ARC",
+    "name": "AI Rig Complex",
+    "decimals": 6,
+    "program": "spl-token",
+    "coingeckoId": "ai-rig-complex",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/52701/large/u312bPNA_400x400.jpg?1734044765",
+    "referencePool": "J3b6dvheS2Y1cbMtVz5TCWXNegSjJDbUKxdUVDPoqmS7"
+  },
+  {
+    "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+    "symbol": "USELESS",
+    "name": "Useless Coin",
+    "decimals": 6,
+    "program": "spl-token",
+    "coingeckoId": "useless-3",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/55684/large/coingeckoupdate.png?1755203747",
+    "referencePool": "Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp"
+  },
+  {
+    "mint": "FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump",
+    "symbol": "jellyjelly",
+    "name": "Jelly My Jelly",
+    "decimals": 6,
+    "program": "spl-token",
+    "coingeckoId": "jelly-my-jelly",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/54087/large/jellyjelly-logo.webp?1738218050",
+    "referencePool": "3bC2e2RxcfvF9oP22LvbaNsVwoS2T98q6ErCRoayQYdq"
+  },
+  {
+    "mint": "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb",
+    "symbol": "SPCX",
+    "name": "SpaceX (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "spacex-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102173747/large/HbrI04tM_400x400.jpg?1781237061",
+    "referencePool": "FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza"
+  },
+  {
+    "mint": "TTWofwAge91oFhZs7kpQdyrVRkmevgM88xijGvQFbKo",
+    "symbol": "TTWO",
+    "name": "Take-Two (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "take-two-interactive-software-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102175225/large/backpack_securities.png?1788858675",
+    "referencePool": "A89z1PrfSvgP19heVAGWg2QBAFtqworqTdXUVs1myCyk"
+  },
+  {
+    "mint": "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv",
+    "symbol": "NVDA",
+    "name": "NVIDIA (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "nvidia-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102174828/large/NVDA.png?1785008323",
+    "referencePool": "39WocYEPr94xTaR7xpc9phndeH7cm1mBzQTkg7aHh1cZ"
+  },
+  {
+    "mint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+    "symbol": "TSLA",
+    "name": "Tesla (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "tesla-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102174829/large/TSLA.png?1785008430",
+    "referencePool": "4hZm9mBGP4A8hXM9TB7DnfqfYT7qrXr58q8jYXcXLDo3"
+  },
+  {
+    "mint": "AMZNw7cwU9L9c7ewZXxTws2PwQYxBGm2Rxg3FLDBJz9B",
+    "symbol": "AMZN",
+    "name": "Amazon (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "amazon-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102174773/large/AMZN.png?1784798800",
+    "referencePool": "Af6Rt3zE8ZCFPtSQEePvAHfqpdqzsYA6H3bzY7P3tgCt"
+  },
+  {
+    "mint": "AMD8XwJXgQ9WV45Wyj9yFLejxzf2J6VM1PJY8bJEjeES",
+    "symbol": "AMD",
+    "name": "AMD (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "advanced-micro-devices-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102174772/large/amd.png?1784798714",
+    "referencePool": "ASvFi45yphKhx6ej9gJEDvTedXcXjhKjkhm3hRERuU2"
+  },
+  {
+    "mint": "SKHYhSjuRWHgikq8eRKbtBbpABgJSkd7ytQV14i9EQ3",
+    "symbol": "SKHY",
+    "name": "SK Hynix (Backpack)",
+    "decimals": 6,
+    "program": "token-2022",
+    "coingeckoId": "sk-hynix-backpack-securities",
+    "logoUrl": "https://coin-images.coingecko.com/coins/images/102174381/large/images_%281%29.png?1783504523",
+    "referencePool": "DPAU7wDyMXDgNAfzQYMfyNqmTjzcoRsSPA2LeGH71hgi"
   }
 ]

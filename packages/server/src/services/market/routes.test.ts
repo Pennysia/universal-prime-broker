@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { jsonPost, routeHarness } from "../../http/testing";
 import { createCacheFactory } from "../../infra/cache";
 import { unwiredCoinGecko } from "../../infra/unwired";
-import { CHART_SPECS } from "./chart";
+import { CHART_SPECS } from "./chart-parse";
 import { GECKOTERMINAL_BASE_URL } from "./http";
 import { createMarketIntelligenceRoutes, createMarketIntelligenceService } from "./routes";
 
@@ -147,7 +147,7 @@ function setup() {
 }
 
 describe("createMarketIntelligenceRoutes", () => {
-  it("declares all 6 expected public routes", () => {
+  it("declares all 7 expected public routes", () => {
     const clock = fixedClock();
     const timers = fakeTimers(clock);
     const log = captureLog();
@@ -167,6 +167,7 @@ describe("createMarketIntelligenceRoutes", () => {
       "GET /api/v1/tokens/:mint/trades",
       "GET /api/v1/tokens/:mint/holders",
       "GET /api/v1/tokens/:mint/depth",
+      "GET /api/v1/tokens/:mint/orderbook",
       "GET /api/v1/stream",
     ]);
     expect(routes.every((r) => r.access === "public")).toBe(true);
@@ -230,7 +231,9 @@ describe("createMarketIntelligenceRoutes", () => {
     expect((await app.fetch("/api/v1/tokens/not-a-mint/depth")).status).toBe(400);
 
     expect((await app.fetch(`/api/v1/tokens/${SOL}/chart?range=99Y`)).status).toBe(400);
+    expect((await app.fetch(`/api/v1/tokens/${SOL}/chart?range=1D&metric=bad`)).status).toBe(400);
     expect((await app.fetch(`/api/v1/tokens/${SOL}/chart?range=1D&extra=1`)).status).toBe(400);
+    expect((await app.fetch("/api/v1/tokens/not-a-mint/orderbook")).status).toBe(400);
     expect((await app.fetch(jsonPost(`/api/v1/tokens/${SOL}/pools`, {}))).status).toBe(405);
   });
 

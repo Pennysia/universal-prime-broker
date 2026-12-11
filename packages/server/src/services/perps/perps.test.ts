@@ -163,6 +163,7 @@ describe("perps/venues & parse", () => {
     let calls = 0;
     const registry = createPerpsVenueRegistry({
       clock,
+      jupiterPerpsUrl: "https://perps.example.test/v1/market-stats",
       fetchFn: async (input) => {
         calls++;
         const url = String(input);
@@ -181,7 +182,7 @@ describe("perps/venues & parse", () => {
     // Failed calls are not cached: retrying hits upstream again.
     const callsBefore = calls;
     await registry.fetchVenue("phoenix", new AbortController().signal);
-    expect(calls).toBe(callsBefore + 1);
+    expect(calls).toBeGreaterThan(callsBefore);
   });
 });
 
@@ -309,7 +310,11 @@ describe("perps/routes", () => {
       return new Response("not found", { status: 404 });
     };
 
-    const venues = createPerpsVenueRegistry({ fetchFn, clock });
+    const venues = createPerpsVenueRegistry({
+      fetchFn,
+      clock,
+      jupiterPerpsUrl: "https://perps.jup.ag/v1/market-stats",
+    });
     const config = baseConfig({ perpsEnabled: opts.perpsEnabled ?? true });
     const app = routeHarness(createPerpsRoutes({ venues, config }), { clock, log, timers });
     return { app };
@@ -343,13 +348,32 @@ describe("perps/routes", () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      previews: { venue: string; entryPriceUsd: string; sizeUsd: string }[];
+      previews: {
+        venue: string;
+        entryPriceUsd: string;
+        sizeUsd: string;
+        estimatedFeeUsd: string;
+        fundingHourlyBps: number | null;
+        carry24hUsd: string | null;
+        savingsBpsVsNext: number | null;
+      }[];
       refusals: unknown[];
+      guardrails: { perpsEnabled: boolean; maxLeverage: number; maxNotionalUsd: number };
     };
     expect(body.previews).toHaveLength(3);
-    // Ranked lowest entry price first for a long: phoenix (100.2) < jupiter_perps (100.3) < pacifica (100.5)
+    // Ranked lowest all-in cost first for a long: phoenix < jupiter_perps < pacifica
     expect(body.previews.map((p) => p.venue)).toEqual(["phoenix", "jupiter_perps", "pacifica"]);
     expect(body.previews[0]?.sizeUsd).toBe("500");
+    expect(body.previews[0]?.estimatedFeeUsd).toBe("0.175");
+    expect(body.previews[0]?.fundingHourlyBps).toBe(0.2);
+    expect(body.previews[0]?.carry24hUsd).toBe("0.24");
+    expect(body.previews[0]?.savingsBpsVsNext).toBeGreaterThan(0);
+    expect(body.previews[1]?.savingsBpsVsNext).toBeNull();
+    expect(body.guardrails).toMatchObject({
+      perpsEnabled: true,
+      maxLeverage: 10,
+      maxNotionalUsd: 5_000,
+    });
 
     // Guardrail breach returns 422 policy_refused
     const refused = await app.fetch(

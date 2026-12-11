@@ -18,8 +18,8 @@ export type TokenProgram = TokenInfo["program"];
 export type RentByProgram = Readonly<Record<TokenProgram, Lamports | null>>;
 
 const PROGRAMS: readonly TokenProgram[] = ["spl-token", "token-2022"];
-/** Rent changes only with a cluster feature; a day is the cache's hard limit. */
-const FRESH_MS = 23 * 60 * 60 * 1000;
+/** Rent rarely changes; refresh hourly with a 1 h stale window (never blocks quotes). */
+const FRESH_MS = 60 * 60 * 1000;
 const STALE_MS = 60 * 60 * 1000;
 export const RENT_RETRY_MS = 30_000;
 

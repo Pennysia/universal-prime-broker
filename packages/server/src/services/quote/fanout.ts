@@ -6,7 +6,7 @@
  * provider that needs a wallet is not asked without one (`needs_wallet`). Every provider gets
  * a ProviderOutcome; a quote whose basic shape is wrong is `invalid_response`, never ranked.
  *
- * The hard deadline is 2.5 s, not the route's 3 s, so the book is still joined, ranked and
+ * The hard deadline is 2.8 s, not the route's 3.5 s, so the book is still joined, ranked and
  * encoded inside the route deadline instead of the route answering 504 and losing the quotes.
  */
 import { U64_MAX } from "@upb/core/model/amount";
@@ -15,8 +15,8 @@ import type { Clock, FetchFn, Logger, TimerHandle, Timers } from "@upb/core/mode
 import type { Provider, ProviderQuote, QuoteResult } from "@upb/sources/types";
 import { crashFields } from "../../infra/log";
 
-export const SOFT_DEADLINE_MS = 1_500;
-export const HARD_DEADLINE_MS = 2_500;
+export const SOFT_DEADLINE_MS = 2_200;
+export const HARD_DEADLINE_MS = 2_800;
 
 export interface FanoutDeps {
   fetch: FetchFn;

@@ -1,5 +1,6 @@
 /**
- * Pure Solana Perps order guardrails and exact bigint margin/liquidation math.
+ * Pure Solana Perps order guardrails, exact bigint margin/liquidation/carry math,
+ * and cross-venue ranking with `savingsBpsVsNext`.
  * Fails closed on disabled perps, disallowed venues/symbols, stale snapshots, missing fees,
  * excessive leverage, out-of-bounds notional, or non-positive collateral.
  */
@@ -14,8 +15,10 @@ import { MAX_AGE_MS } from "@upb/core/model/observed";
 import { MAX_FUTURE_SKEW_MS } from "@upb/core/observed";
 import type {
   PerpsGuardrailConfig,
+  PerpsGuardrailsSummary,
   PerpsMarket,
   PerpsOrderInput,
+  PerpsOrderPreview,
   PerpsRefusalCode,
   PerpsValidationResult,
 } from "./types";
@@ -50,9 +53,25 @@ function estimateImpactBps(sizeE6: bigint, openInterestUsd: string | null): bigi
   if (openInterestUsd === null) return 0n;
   const oi = parseDecimal(openInterestUsd, USD_SCALE, "truncate");
   if (!oi.ok || oi.value <= 0n) return 0n;
-  // 5% of open interest => 25 bps impact; capped at 500 bps.
   const raw = (sizeE6 * BPS_DENOM) / (oi.value * 20n);
   return raw > MAX_IMPACT_BPS ? MAX_IMPACT_BPS : raw;
+}
+
+function signedUsdFromE6(val: bigint): string {
+  if (val < 0n) return `-${toDecimalString(-val, USD_SCALE)}`;
+  return toDecimalString(val, USD_SCALE);
+}
+
+/** Returns explicit active operator guardrails for transparent preview responses. */
+export function summarizeGuardrails(config: PerpsGuardrailConfig): PerpsGuardrailsSummary {
+  return {
+    perpsEnabled: config.perpsEnabled,
+    allowedVenues: config.allowedVenues,
+    maxLeverage: config.maxLeverage,
+    minLeverage: config.minLeverage ?? 1,
+    maxNotionalUsd: config.maxNotionalUsd,
+    maxMarketAgeMs: config.maxMarketAgeMs ?? MAX_AGE_MS.shopGate,
+  };
 }
 
 /**
@@ -151,7 +170,6 @@ export function validatePerpsOrder(
   }
 
   const feeCentiBps = BigInt(Math.round(market.takerFeeBps * 100));
-  // Round opening fee up to the nearest micro-USD (conservative).
   const estFeeE6 = (sizeE6 * feeCentiBps + (CENTI_BPS_DENOM - 1n)) / CENTI_BPS_DENOM;
   const netCollateralE6 = collateralE6 - estFeeE6;
   if (netCollateralE6 <= 0n) {
@@ -181,6 +199,24 @@ export function validatePerpsOrder(
         : (entryPriceE18 * (sizeE6 - bufferE6)) / sizeE6
       : (entryPriceE18 * (sizeE6 + bufferE6)) / sizeE6;
 
+  // 24h carry cost: pool venues (jupiter_perps) charge borrow on both sides; CLOBs settle funding.
+  let carry24hUsd: string | null = null;
+  let carry24hBps = 0;
+  if (market.fundingRateHourlyBps !== null && Number.isFinite(market.fundingRateHourlyBps)) {
+    const directionalHourlyBps =
+      market.venue === "jupiter_perps" || input.side === "long"
+        ? market.fundingRateHourlyBps
+        : -market.fundingRateHourlyBps;
+    carry24hBps = directionalHourlyBps * 24;
+    const carryCentiBps = BigInt(Math.round(carry24hBps * 100));
+    const carryE6 = (sizeE6 * carryCentiBps) / CENTI_BPS_DENOM;
+    carry24hUsd = signedUsdFromE6(carryE6);
+  }
+
+  const feeStr = toDecimalString(estFeeE6, USD_SCALE);
+  const allInCostBps =
+    Math.round((market.takerFeeBps + Number(impactBps) + carry24hBps) * 100) / 100;
+
   return {
     ok: true,
     preview: {
@@ -192,11 +228,62 @@ export function validatePerpsOrder(
       leverage: input.leverage,
       entryPriceUsd: toDecimalString(entryPriceE18, 18),
       estLiquidationPriceUsd: toDecimalString(liqPriceE18, 18),
-      estFeeUsd: toDecimalString(estFeeE6, USD_SCALE),
+      estFeeUsd: feeStr,
+      estimatedFeeUsd: feeStr,
       priceImpactBps: Number(impactBps),
       fundingRateHourlyBps: market.fundingRateHourlyBps,
+      fundingHourlyBps: market.fundingRateHourlyBps,
+      carry24hUsd,
+      allInCostBps,
+      savingsBpsVsNext: null,
       observedAt: market.observedAt,
       source: market.source,
     },
   };
+}
+
+/**
+ * Ranks previews best-first by all-in execution cost (entry price + fee + 24h carry) and
+ * annotates the #1 offer with `savingsBpsVsNext` when >= 2 venues quote the same market.
+ */
+export function rankAndAnnotatePreviews(
+  previews: readonly PerpsOrderPreview[],
+): PerpsOrderPreview[] {
+  if (previews.length <= 1) return [...previews];
+
+  const entries = previews.map((p) => {
+    const parsed = parseDecimal(p.entryPriceUsd, 18, "truncate");
+    return { preview: p, priceE18: parsed.ok ? parsed.value : 0n };
+  });
+  const side = previews[0]?.side ?? "long";
+  const bestPrice = entries.reduce((best, cur) => {
+    if (best === 0n) return cur.priceE18;
+    if (cur.priceE18 === 0n) return best;
+    const better = side === "long" ? cur.priceE18 < best : cur.priceE18 > best;
+    return better ? cur.priceE18 : best;
+  }, 0n);
+
+  const scored = entries.map(({ preview, priceE18 }) => {
+    const priceDiffBps =
+      bestPrice > 0n && priceE18 > 0n
+        ? side === "long"
+          ? Number(((priceE18 - bestPrice) * 1_000_000n) / bestPrice) / 100
+          : Number(((bestPrice - priceE18) * 1_000_000n) / bestPrice) / 100
+        : 0;
+    return { preview, totalBps: priceDiffBps + preview.allInCostBps };
+  });
+
+  scored.sort((a, b) => a.totalBps - b.totalBps);
+  const best = scored[0];
+  const next = scored[1];
+  const savings =
+    best !== undefined && next !== undefined
+      ? Math.max(0, Math.round((next.totalBps - best.totalBps) * 100) / 100)
+      : null;
+
+  return scored.map((entry, idx) =>
+    idx === 0
+      ? { ...entry.preview, savingsBpsVsNext: savings }
+      : { ...entry.preview, savingsBpsVsNext: null },
+  );
 }

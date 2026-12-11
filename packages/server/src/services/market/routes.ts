@@ -1,13 +1,15 @@
 /**
  * Route assembly for the market & token intelligence APIs:
- * - GET /api/v1/tokens/:mint/chart (?range=1H|1D|1W|1M|1Y)
+ * - GET /api/v1/tokens/:mint/chart (?range=1H|1D|1W|1M|1Y|ALL&metric=price|mcap)
  * - GET /api/v1/tokens/:mint/pools
  * - GET /api/v1/tokens/:mint/trades
  * - GET /api/v1/tokens/:mint/holders
  * - GET /api/v1/tokens/:mint/depth
+ * - GET /api/v1/tokens/:mint/orderbook
  * - GET /api/v1/stream (?mints=...)
  * Every route declares `access: "public"` and validates path/query parameters strictly.
  */
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import { isAddress, type Mint, type TokenInfo, mint as toMint } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
@@ -19,11 +21,14 @@ import type { SwrCacheFactory } from "../../module";
 import { createChartLoader } from "./chart";
 import { createDepthLoader } from "./depth";
 import { createHoldersLoader } from "./holders";
+import { createTokenOrderbookLoader, type ExternalL2Loader } from "./orderbook";
 import { createPoolsService } from "./pools";
 import { createStreamHandler } from "./stream";
 import {
+  type ChartMetric,
   type ChartRange,
   isChartRange,
+  type OrderbookResponse,
   type StreamMarketEvent,
   type TokenChartResponse,
   type TokenDepthResponse,
@@ -34,6 +39,7 @@ import {
 
 export interface ChartQuery {
   range: ChartRange;
+  metric: ChartMetric;
 }
 
 const chartQuerySchema: Schema<ChartQuery> = {
@@ -43,14 +49,21 @@ const chartQuerySchema: Schema<ChartQuery> = {
     }
     const record = input as Record<string, unknown>;
     for (const key of Object.keys(record)) {
-      if (key !== "range") return { ok: false, issues: [`unknown query parameter: ${key}`] };
+      if (key !== "range" && key !== "metric") {
+        return { ok: false, issues: [`unknown query parameter: ${key}`] };
+      }
     }
-    const range = record["range"];
-    if (range === undefined) return { ok: true, value: { range: "1D" } };
-    if (!isChartRange(range)) {
-      return { ok: false, issues: ["range must be one of 1H, 1D, 1W, 1M, 1Y"] };
+    const rawRange = record["range"];
+    const range: ChartRange = rawRange === undefined ? "1D" : (rawRange as ChartRange);
+    if (rawRange !== undefined && !isChartRange(rawRange)) {
+      return { ok: false, issues: ["range must be one of 1H, 1D, 1W, 1M, 1Y, ALL"] };
     }
-    return { ok: true, value: { range } };
+    const rawMetric = record["metric"];
+    if (rawMetric !== undefined && rawMetric !== "price" && rawMetric !== "mcap") {
+      return { ok: false, issues: ["metric must be price or mcap"] };
+    }
+    const metric: ChartMetric = rawMetric === "mcap" ? "mcap" : "price";
+    return { ok: true, value: { range, metric } };
   },
 };
 
@@ -63,7 +76,8 @@ function requireMintParam(params: Readonly<Record<string, string>>): Mint {
 }
 
 export interface MarketIntelligenceDeps {
-  coingecko: Pick<CoinGecko, "plan" | "tokenPools" | "shopPrices">;
+  coingecko: Pick<CoinGecko, "plan" | "tokenPools" | "shopPrices"> &
+    Partial<Pick<CoinGeckoExtras, "marketChart">>;
   coingeckoKey?: Secret | null;
   providers: ProviderRegistry;
   rpcUrl: SecretUrl;
@@ -73,6 +87,7 @@ export interface MarketIntelligenceDeps {
   timers: Timers;
   log: Logger;
   tokens?: readonly TokenInfo[];
+  loadL2Book?: ExternalL2Loader;
   upstreamTimeoutMs?: number;
   stream?: {
     loadMarket?: (mints: readonly Mint[]) => Promise<StreamMarketEvent>;
@@ -133,6 +148,12 @@ export function createMarketIntelligenceService(
     ...(deps.upstreamTimeoutMs === undefined ? {} : { timeoutMs: deps.upstreamTimeoutMs }),
   });
 
+  const orderbook = createTokenOrderbookLoader({
+    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...(deps.loadL2Book === undefined ? {} : { loadL2Book: deps.loadL2Book }),
+    depth,
+  });
+
   const stream = createStreamHandler({
     coingecko: deps.coingecko,
     clock: deps.clock,
@@ -158,7 +179,10 @@ export function createMarketIntelligenceService(
     deadlineMs: 10_000,
     async handler(ctx) {
       const targetMint = requireMintParam(ctx.params);
-      const data = await chart.load(targetMint, ctx.query.range, ctx.signal);
+      const data = await chart.load(targetMint, ctx.query.range, {
+        metric: ctx.query.metric,
+        signal: ctx.signal,
+      });
       if (data.source === null) {
         return json(data, 200, "no-store");
       }
@@ -218,12 +242,29 @@ export function createMarketIntelligenceService(
     },
   };
 
+  const orderbookRoute: Route<unknown, unknown, OrderbookResponse> = {
+    method: "GET",
+    path: "/api/v1/tokens/:mint/orderbook",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    cache: { maxAgeS: 3, swrS: 10 },
+    deadlineMs: 8_000,
+    async handler(ctx) {
+      const data = await orderbook.load(requireMintParam(ctx.params), ctx.signal);
+      if (data.source === null) {
+        return json(data, 200, "no-store");
+      }
+      return data;
+    },
+  };
+
   const routes: readonly AnyRoute[] = [
     chartRoute,
     poolsRoute,
     tradesRoute,
     holdersRoute,
     depthRoute,
+    orderbookRoute,
     stream.route,
   ];
 

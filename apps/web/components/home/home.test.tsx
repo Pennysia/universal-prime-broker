@@ -286,8 +286,10 @@ describe("Explore", () => {
 
     const stables = filterAndSortTokens(tokens, "stable", "", "name", new Set());
     expect(stables.map((t) => t.symbol)).toEqual([
+      "CASH",
       "EURC",
       "USDG",
+      "JupUSD",
       "PYUSD",
       "USDT",
       "USDC",
@@ -296,7 +298,7 @@ describe("Explore", () => {
     ]);
 
     const search = filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set());
-    expect(search.map((t) => t.symbol)).toEqual(["BONK"]);
+    expect(search.map((t) => t.symbol)).toEqual(["BONK", "USELESS"]);
 
     const watched = filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint]));
     expect(watched.map((t) => t.symbol)).toEqual(["SOL"]);

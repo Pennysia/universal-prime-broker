@@ -111,10 +111,28 @@ export function parsePacificaMarkets(
   return markets;
 }
 
-/** Parses Phoenix Perps `/v1/view/exchange/markets` into normalized markets. */
-export function parsePhoenixMarkets(body: unknown, now: UnixMs): PerpsMarket[] | null {
+/**
+ * Parses Phoenix Perps `/v1/view/exchange/markets` joined with `/v1/markets/stats/latest`.
+ * Live Phoenix markets carry mark/oracle prices, base OI, and hourly funding % in `stats/latest`
+ * while `riskFactors.maintenanceBps` (e.g. 5000 = 50% of initial margin) scales notional margin.
+ */
+export function parsePhoenixMarkets(
+  body: unknown,
+  now: UnixMs,
+  statsBody?: unknown,
+): PerpsMarket[] | null {
   const list = Array.isArray(body) ? body : asObj(body)?.["markets"];
   if (!Array.isArray(list)) return null;
+
+  const statsList = Array.isArray(statsBody) ? statsBody : asObj(statsBody)?.["markets"];
+  const statsBySymbol = new Map<string, Record<string, unknown>>();
+  if (Array.isArray(statsList)) {
+    for (const row of statsList) {
+      const obj = asObj(row);
+      const sym = normalizeSymbol(obj?.["symbol"]);
+      if (obj !== null && sym !== null) statsBySymbol.set(sym, obj);
+    }
+  }
 
   const markets: PerpsMarket[] = [];
   for (const row of list) {
@@ -124,10 +142,17 @@ export function parsePhoenixMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
       typeof m?.["marketStatus"] === "string" ? m["marketStatus"].toLowerCase() : "active";
     if (symbol === null || (status !== "active" && status !== "open")) continue;
 
-    const stats = asObj(m?.["statsSnapshot"]);
-    const markPriceUsd = positiveDecimal(stats?.["markPrice"] ?? m?.["markPrice"]);
+    const latest = statsBySymbol.get(symbol);
+    const snap = asObj(m?.["statsSnapshot"]);
+    const markPriceUsd = positiveDecimal(
+      latest?.["mark_price"] ?? snap?.["markPrice"] ?? m?.["markPrice"],
+    );
     const indexPriceUsd = positiveDecimal(
-      stats?.["indexPrice"] ?? stats?.["oraclePrice"] ?? m?.["indexPrice"],
+      latest?.["oracle_price"] ??
+        snap?.["indexPrice"] ??
+        snap?.["oraclePrice"] ??
+        m?.["indexPrice"] ??
+        latest?.["mark_price"],
     );
     if (markPriceUsd === null || indexPriceUsd === null) continue;
 
@@ -141,11 +166,30 @@ export function parsePhoenixMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
 
     const takerFrac = finiteNumber(m?.["takerFee"]);
     const risk = asObj(m?.["riskFactors"]);
-    const maintBps = finiteNumber(risk?.["maintenanceBps"]) ?? 250;
-    const fundingPct = finiteNumber(stats?.["fundingRatePercentage"]);
+    const rawMaintBps = finiteNumber(risk?.["maintenanceBps"]);
+    // Phoenix reports maintenanceBps as % of initial margin (e.g. 5000 = 50% of 10000/maxLev).
+    const maintBps =
+      rawMaintBps === null
+        ? Math.max(50, Math.round(10_000 / (maxLeverage * 2)))
+        : rawMaintBps >= 1_000
+          ? Math.max(25, Math.round(((10_000 / maxLeverage) * rawMaintBps) / 10_000))
+          : rawMaintBps;
+
+    const latestFundingPct = finiteNumber(latest?.["current_funding_rate"]);
+    const snapFundingPct = finiteNumber(snap?.["fundingRatePercentage"]);
     const intervalSec = finiteNumber(m?.["fundingIntervalSeconds"]) ?? 3_600;
     const fundingHourlyBps =
-      fundingPct === null || intervalSec <= 0 ? null : fundingPct * 100 * (3_600 / intervalSec);
+      latestFundingPct !== null
+        ? Math.round(latestFundingPct * 100 * 10_000) / 10_000
+        : snapFundingPct !== null && intervalSec > 0
+          ? snapFundingPct * 100 * (3_600 / intervalSec)
+          : null;
+
+    const latestOiBase = positiveDecimal(latest?.["open_interest"]);
+    const openInterestUsd =
+      latestOiBase !== null
+        ? multiplyUsd(latestOiBase, markPriceUsd)
+        : positiveDecimal(snap?.["openInterestUsd"]);
 
     markets.push({
       symbol,
@@ -153,19 +197,22 @@ export function parsePhoenixMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
       markPriceUsd,
       indexPriceUsd,
       fundingRateHourlyBps: fundingHourlyBps,
-      openInterestUsd: positiveDecimal(stats?.["openInterestUsd"]),
+      openInterestUsd,
       maxLeverage,
       minNotionalUsd: positiveDecimal(m?.["minNotionalUsd"]) ?? "10",
       takerFeeBps: takerFrac !== null && takerFrac >= 0 ? takerFrac * 10_000 : null,
       maintenanceMarginBps: maintBps,
       observedAt: now,
-      source: { venue: "phoenix", endpoint: "phoenix /v1/view/exchange/markets" },
+      source: {
+        venue: "phoenix",
+        endpoint: "phoenix /v1/view/exchange/markets + /v1/markets/stats/latest",
+      },
     });
   }
   return markets;
 }
 
-/** Parses Jupiter Perps market stats into normalized markets. */
+/** Parses Jupiter Perps JSON market stats into normalized markets (fallback/test format). */
 export function parseJupiterPerpsMarkets(body: unknown, now: UnixMs): PerpsMarket[] | null {
   const list = Array.isArray(body) ? body : asObj(body)?.["markets"];
   if (!Array.isArray(list)) return null;

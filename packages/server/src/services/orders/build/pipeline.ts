@@ -39,6 +39,7 @@ import type {
 } from "@upb/solana/types";
 import type { PrioritySample } from "../../../apis";
 import type { RandomFn } from "../../../module";
+import type { BlockhashReader } from "./rpc-cache";
 
 /** getRecentPrioritizationFees takes at most this many accounts. */
 const MAX_FEE_ACCOUNTS = 128;
@@ -57,6 +58,8 @@ export interface PipelineDeps {
   senderOn: boolean;
   /** Rent-exempt minimum for an account of `size` bytes, read from the chain. */
   rent(size: number): Promise<Lamports>;
+  /** Optional short-TTL cached blockhash reader to deduplicate burst RPC calls. */
+  latestBlockhash?: BlockhashReader;
   /** Told the compute-unit price each build measured (quotes estimate from it). */
   onSample?(sample: PrioritySample): void;
 }
@@ -128,13 +131,19 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
   const tables = parts.lookupTables;
   const size = TOKEN_ACCOUNT_SIZE[buy.program === TOKEN_2022_PROGRAM ? "token-2022" : "spl-token"];
 
-  const blockhashAt = clock.now();
-  const [blockhash, accounts, fees, outputRent] = await Promise.all([
-    rpc.getLatestBlockhash(),
+  const fallbackBlockhashAt = clock.now();
+  const [bhEntry, accounts, fees, outputRent] = await Promise.all([
+    deps.latestBlockhash !== undefined
+      ? deps.latestBlockhash()
+      : rpc
+          .getLatestBlockhash()
+          .then((blockhash) => ({ blockhash, fetchedAt: fallbackBlockhashAt })),
     rpc.getMultipleAccounts([...tables, ...writable]),
     rpc.getRecentPrioritizationFees(swapWritable(parts)),
     deps.rent(size),
   ]);
+  const blockhash = bhEntry.blockhash;
+  const blockhashAt = bhEntry.fetchedAt;
   const resolved = resolveTables(tables, accounts);
   const preState = new Map<Address, AccountInfo | null>();
   writable.forEach((address, i) => {

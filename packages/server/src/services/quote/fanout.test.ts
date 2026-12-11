@@ -114,7 +114,7 @@ describe("fanOut", () => {
     const { deps, timers, flush, after } = setup();
     const slow = provider(
       "raydium",
-      after(2_000, () => ok("raydium", 151_000_000n)),
+      after(SOFT_DEADLINE_MS + 300, () => ok("raydium", 151_000_000n)),
     );
     const pending = fanOut(
       [provider("jupiter", async () => ok("jupiter", 150_000_000n)), slow],
@@ -134,15 +134,16 @@ describe("fanOut", () => {
 
   it("waits past the soft deadline for the first quote when none is in", async () => {
     const { deps, timers, flush, after } = setup();
+    const firstAt = SOFT_DEADLINE_MS + 200;
     const pending = fanOut(
       [
         provider(
           "jupiter",
-          after(2_000, () => ok("jupiter", 150_000_000n)),
+          after(firstAt, () => ok("jupiter", 150_000_000n)),
         ),
         provider(
           "raydium",
-          after(2_400, () => ok("raydium", 151_000_000n)),
+          after(firstAt + 300, () => ok("raydium", 151_000_000n)),
         ),
       ],
       REQUEST,
@@ -150,11 +151,11 @@ describe("fanOut", () => {
       new AbortController().signal,
     );
     await flush();
-    timers.tick(2_000);
+    timers.tick(firstAt);
     const result = await pending;
     expect(result.outcomes).toEqual([
-      { provider: "jupiter", status: "ok", ms: 2_000 },
-      { provider: "raydium", status: "timeout", ms: 2_000 },
+      { provider: "jupiter", status: "ok", ms: firstAt },
+      { provider: "raydium", status: "timeout", ms: firstAt },
     ]);
   });
 

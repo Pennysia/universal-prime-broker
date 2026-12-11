@@ -1,5 +1,6 @@
 /**
- * Shared types for Solana perpetual futures market comparison and order guardrails.
+ * Shared types for Solana perpetual futures market comparison, orderbooks, account reads,
+ * and order guardrails.
  */
 import type { UnixMs } from "@upb/core/model/amount";
 
@@ -19,7 +20,7 @@ export interface PerpsMarket {
   readonly markPriceUsd: string;
   /** Canonical decimal string USD index/oracle price. */
   readonly indexPriceUsd: string;
-  /** Hourly funding rate in basis points; null when unavailable. */
+  /** Hourly funding (or borrow) rate in basis points; null when unavailable. */
   readonly fundingRateHourlyBps: number | null;
   /** Open interest in USD (decimal string); null when unavailable. */
   readonly openInterestUsd: string | null;
@@ -28,7 +29,7 @@ export interface PerpsMarket {
   readonly minNotionalUsd: string;
   /** Taker fee in basis points; null fails closed in order previews. */
   readonly takerFeeBps: number | null;
-  /** Maintenance margin ratio in basis points (e.g. 50 = 0.5%, 500 = 5%). */
+  /** Maintenance margin ratio in basis points of notional (e.g. 50 = 0.5%, 200 = 2%). */
   readonly maintenanceMarginBps: number;
   readonly observedAt: UnixMs;
   readonly source: PerpsSourceRef;
@@ -55,10 +56,27 @@ export interface PerpsOrderPreview {
   readonly entryPriceUsd: string;
   readonly estLiquidationPriceUsd: string;
   readonly estFeeUsd: string;
+  readonly estimatedFeeUsd: string;
   readonly priceImpactBps: number;
   readonly fundingRateHourlyBps: number | null;
+  readonly fundingHourlyBps: number | null;
+  /** Estimated 24h carry cost in USD (positive = trader pays, negative = trader earns). */
+  readonly carry24hUsd: string | null;
+  /** Combined execution + fee + 24h carry cost in bps for cross-venue comparison. */
+  readonly allInCostBps: number;
+  /** Basis points saved vs the next-best venue when >= 2 venues quote the same market. */
+  readonly savingsBpsVsNext: number | null;
   readonly observedAt: UnixMs;
   readonly source: PerpsSourceRef;
+}
+
+export interface PerpsGuardrailsSummary {
+  readonly perpsEnabled: boolean;
+  readonly allowedVenues: readonly PerpsVenueId[];
+  readonly maxLeverage: number;
+  readonly minLeverage: number;
+  readonly maxNotionalUsd: number;
+  readonly maxMarketAgeMs: number;
 }
 
 export interface PerpsGuardrailConfig {
@@ -98,3 +116,41 @@ export type PerpsVenueErrorReason = "unreachable" | "rate_limited" | "bad_respon
 export type PerpsVenueResult =
   | { readonly ok: true; readonly venue: PerpsVenueId; readonly markets: readonly PerpsMarket[] }
   | { readonly ok: false; readonly venue: PerpsVenueId; readonly reason: PerpsVenueErrorReason };
+
+export interface PerpsAccountPosition {
+  readonly venue: PerpsVenueId;
+  readonly symbol: string;
+  readonly side: PerpsSide;
+  readonly sizeBase: string;
+  readonly entryPriceUsd: string;
+  readonly markPriceUsd: string | null;
+  readonly collateralUsd: string | null;
+  readonly unrealizedPnlUsd: string | null;
+  readonly fundingUsd: string | null;
+  readonly liquidationPriceUsd: string | null;
+  readonly isolated: boolean;
+}
+
+export type PerpsVenueAccountStatus =
+  | {
+      readonly venue: PerpsVenueId;
+      readonly ok: true;
+      readonly initialized: boolean;
+      readonly collateralUsd: string;
+      readonly unrealizedPnlUsd: string;
+      readonly positionCount: number;
+    }
+  | {
+      readonly venue: PerpsVenueId;
+      readonly ok: false;
+      readonly reason: PerpsVenueErrorReason;
+    };
+
+export interface PerpsAccountResponse {
+  readonly wallet: string;
+  readonly totalCollateralUsd: string;
+  readonly totalUnrealizedPnlUsd: string;
+  readonly positions: readonly PerpsAccountPosition[];
+  readonly venues: readonly PerpsVenueAccountStatus[];
+  readonly observedAt: UnixMs;
+}

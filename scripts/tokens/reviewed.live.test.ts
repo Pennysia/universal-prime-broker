@@ -18,24 +18,29 @@ interface Account {
 }
 
 async function accounts(addresses: string[]): Promise<(Account | null)[]> {
-  const response = await fetch(RPC, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    signal: AbortSignal.timeout(20_000),
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "getMultipleAccounts",
-      params: [addresses, { encoding: "base64", commitment: "confirmed" }],
-    }),
-  });
-  expect(response.status).toBe(200);
-  const body = (await response.json()) as { result?: { value?: (Account | null)[] } };
-  const value = body.result?.value;
-  if (!Array.isArray(value) || value.length !== addresses.length) {
-    throw new Error("unexpected getMultipleAccounts answer");
+  const out: (Account | null)[] = [];
+  for (let i = 0; i < addresses.length; i += 100) {
+    const chunk = addresses.slice(i, i + 100);
+    const response = await fetch(RPC, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "getMultipleAccounts",
+        params: [chunk, { encoding: "base64", commitment: "confirmed" }],
+      }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { result?: { value?: (Account | null)[] } };
+    const value = body.result?.value;
+    if (!Array.isArray(value) || value.length !== chunk.length) {
+      throw new Error("unexpected getMultipleAccounts answer");
+    }
+    out.push(...value);
   }
-  return value;
+  return out;
 }
 
 function contains(haystack: Uint8Array, needle: Uint8Array): boolean {

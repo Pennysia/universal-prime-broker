@@ -1,12 +1,17 @@
 /**
- * Solana Perps comparison & preview HTTP routes (`access: "public"`):
+ * Solana Perps HTTP routes (`access: "public"`):
  * - GET  /api/v1/perps/markets — all live venue markets side by side, grouped by symbol
- * - POST /api/v1/perps/preview — validated order previews across venues with guardrails
+ * - GET  /api/v1/perps/book    — live L2 consolidated/per-venue orderbook (?symbol=<SYM>[&venue=])
+ * - GET  /api/v1/perps/account — wallet perp account & positions (?wallet=<ON_CURVE_WALLET>)
+ * - POST /api/v1/perps/preview — ranked order previews with savingsBpsVsNext & guardrails
  */
-import { parseDecimal } from "@upb/core/decimal";
+import { isOnCurve } from "@upb/core/contract/on-curve";
+import { base58Decode } from "@upb/core/model/base58";
 import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
-import { validatePerpsOrder } from "./guardrails";
+import type { PerpsAccountLoader } from "./account";
+import { rankAndAnnotatePreviews, summarizeGuardrails, validatePerpsOrder } from "./guardrails";
+import { type L2PerpsVenueId, normalizeBookSymbol, type PerpsOrderbookLoader } from "./orderbook";
 import type {
   PerpsGuardrailConfig,
   PerpsMarket,
@@ -18,6 +23,8 @@ import type {
 import type { PerpsVenueRegistry } from "./venues";
 
 export const PERPS_MARKETS_PATH = "/api/v1/perps/markets";
+export const PERPS_BOOK_PATH = "/api/v1/perps/book";
+export const PERPS_ACCOUNT_PATH = "/api/v1/perps/account";
 export const PERPS_PREVIEW_PATH = "/api/v1/perps/preview";
 
 const MAX_BODY_BYTES = 2_048;
@@ -27,11 +34,59 @@ const VALID_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>([
   "phoenix",
   "jupiter_perps",
 ]);
+const VALID_L2_VENUES: ReadonlySet<string> = new Set<L2PerpsVenueId>(["pacifica", "phoenix"]);
 
 export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsGuardrailConfig;
+  readonly orderbook?: PerpsOrderbookLoader;
+  readonly account?: PerpsAccountLoader;
 }
+
+const BookQuerySchema: Schema<{ symbol: string; venue?: L2PerpsVenueId }> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const obj = input as Record<string, unknown>;
+    for (const key of Object.keys(obj)) {
+      if (key !== "symbol" && key !== "venue") {
+        return { ok: false, issues: [`unknown query parameter: ${key}`] };
+      }
+    }
+    const rawSym = typeof obj["symbol"] === "string" ? obj["symbol"] : "";
+    const symbol = normalizeBookSymbol(rawSym);
+    if (symbol === null) {
+      return { ok: false, issues: ["symbol must be 1-16 alphanumeric characters"] };
+    }
+    const rawVenue = obj["venue"];
+    if (rawVenue !== undefined) {
+      if (typeof rawVenue !== "string" || !VALID_L2_VENUES.has(rawVenue)) {
+        return { ok: false, issues: ["venue must be pacifica or phoenix"] };
+      }
+      return { ok: true, value: { symbol, venue: rawVenue as L2PerpsVenueId } };
+    }
+    return { ok: true, value: { symbol } };
+  },
+};
+
+const AccountQuerySchema: Schema<{ wallet: string }> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const obj = input as Record<string, unknown>;
+    for (const key of Object.keys(obj)) {
+      if (key !== "wallet") return { ok: false, issues: [`unknown query parameter: ${key}`] };
+    }
+    const raw = typeof obj["wallet"] === "string" ? obj["wallet"].trim() : "";
+    const bytes = raw.length >= 32 && raw.length <= 44 ? base58Decode(raw) : null;
+    if (bytes === null || bytes.length !== 32 || !isOnCurve(bytes)) {
+      return { ok: false, issues: ["wallet must be a valid on-curve Solana address"] };
+    }
+    return { ok: true, value: { wallet: raw } };
+  },
+};
 
 const PreviewBodySchema: Schema<PerpsOrderInput> = {
   parse(input) {
@@ -84,13 +139,6 @@ const PreviewBodySchema: Schema<PerpsOrderInput> = {
     };
   },
 };
-
-function comparePreviews(a: PerpsOrderPreview, b: PerpsOrderPreview): number {
-  const pa = parseDecimal(a.entryPriceUsd, 18, "truncate");
-  const pb = parseDecimal(b.entryPriceUsd, 18, "truncate");
-  if (!pa.ok || !pb.ok || pa.value === pb.value) return 0;
-  return a.side === "long" ? (pa.value < pb.value ? -1 : 1) : pa.value > pb.value ? -1 : 1;
-}
 
 export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
   const marketsRoute: Route<unknown, unknown, Response> = {
@@ -162,16 +210,16 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
         return errorOf("not_found", { reason: "market_not_found" });
       }
 
-      const previews: PerpsOrderPreview[] = [];
+      const valid: PerpsOrderPreview[] = [];
       const refusals: { venue: PerpsVenueId; code: PerpsRefusalCode; reason: string }[] = [];
 
       for (const market of matching) {
         const res = validatePerpsOrder(ctx.body, market, deps.config, ctx.now);
-        if (res.ok) previews.push(res.preview);
+        if (res.ok) valid.push(res.preview);
         else refusals.push({ venue: market.venue, code: res.code, reason: res.reason });
       }
 
-      previews.sort(comparePreviews);
+      const previews = rankAndAnnotatePreviews(valid);
       if (previews.length === 0 && refusals[0] !== undefined) {
         return errorOf("policy_refused", {
           code: refusals[0].code,
@@ -179,9 +227,60 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
         });
       }
 
-      return json({ previews, refusals, observedAt: ctx.now }, 200, "no-store");
+      return json(
+        {
+          previews,
+          refusals,
+          guardrails: summarizeGuardrails(deps.config),
+          observedAt: ctx.now,
+        },
+        200,
+        "no-store",
+      );
     },
   };
 
-  return [marketsRoute, previewRoute];
+  const routes: AnyRoute[] = [marketsRoute, previewRoute];
+
+  if (deps.orderbook !== undefined) {
+    const loader = deps.orderbook;
+    const bookRoute: Route<{ symbol: string; venue?: L2PerpsVenueId }, unknown, Response> = {
+      method: "GET",
+      path: PERPS_BOOK_PATH,
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 20 } },
+      query: BookQuerySchema,
+      cache: { maxAgeS: 3, swrS: 10 },
+      deadlineMs: 6_000,
+      async handler(ctx) {
+        const data = await loader.load(ctx.query.symbol, ctx.query.venue, ctx.signal);
+        if (data.source === null) return json(data, 200, "no-store");
+        return json(data, 200, { maxAgeS: 3, swrS: 10 });
+      },
+    };
+    routes.push(bookRoute);
+  }
+
+  if (deps.account !== undefined) {
+    const loader = deps.account;
+    const accountRoute: Route<{ wallet: string }, unknown, Response> = {
+      method: "GET",
+      path: PERPS_ACCOUNT_PATH,
+      access: "public",
+      limit: { perClient: { perMinute: 30, burst: 10 } },
+      query: AccountQuerySchema,
+      cache: "no-store",
+      deadlineMs: 6_000,
+      async handler(ctx) {
+        const data = await loader.load(ctx.query.wallet, ctx.signal);
+        if (data === null) {
+          return errorOf("upstream_unavailable", { reason: "all_perps_venues_unavailable" });
+        }
+        return json(data, 200, "no-store");
+      },
+    };
+    routes.push(accountRoute);
+  }
+
+  return routes;
 }

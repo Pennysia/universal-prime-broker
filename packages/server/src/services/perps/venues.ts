@@ -1,15 +1,18 @@
 /**
  * Solana Perps venue registry (Pacifica, Phoenix Perps, Jupiter Perps) using injected `fetch`,
- * fail-closed error handling (zero synthesized prices), and SWR memory caching.
+ * on-chain Solana RPC decoding for Jupiter Perps (zero undocumented APIs), fail-closed error
+ * handling (zero synthesized prices), and SWR memory caching.
  */
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
+import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import { loadJupiterPerpsOnChain } from "./jupiter-onchain";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
 import type { PerpsMarket, PerpsVenueErrorReason, PerpsVenueId, PerpsVenueResult } from "./types";
 
 export const PACIFICA_BASE_URL = "https://api.pacifica.fi/api/v1";
 export const PHOENIX_BASE_URL = "https://perp-api.phoenix.trade";
-export const JUPITER_PERPS_URL = "https://perps-api.jup.ag/v1/market-stats";
+export const PUBLIC_MAINNET_RPC_URL = "https://api.mainnet-beta.solana.com";
 
 const DEFAULT_FRESH_MS = 5_000;
 const DEFAULT_STALE_MS = 25_000;
@@ -20,9 +23,12 @@ export interface PerpsVenueOptions {
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly cache?: SwrCacheFactory;
+  readonly rpc?: Pick<Rpc, "getMultipleAccounts">;
+  readonly fallbackRpcUrl?: string;
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
+  /** Optional legacy JSON endpoint override for tests; production uses on-chain RPC. */
   readonly jupiterPerpsUrl?: string;
   readonly freshMs?: number;
   readonly staleMs?: number;
@@ -121,16 +127,29 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
     }
     if (venue === "phoenix") {
       const base = options.phoenixBaseUrl ?? PHOENIX_BASE_URL;
-      const body = await fetchJson(options.fetchFn, `${base}/v1/view/exchange/markets`, signal);
-      const parsed = parsePhoenixMarkets(body, now);
+      const [marketsBody, statsBody] = await Promise.all([
+        fetchJson(options.fetchFn, `${base}/v1/view/exchange/markets`, signal),
+        fetchJson(options.fetchFn, `${base}/v1/markets/stats/latest`, signal).catch(() => null),
+      ]);
+      const parsed = parsePhoenixMarkets(marketsBody, now, statsBody);
+      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (options.jupiterPerpsUrl !== undefined) {
+      const body = await fetchJson(options.fetchFn, options.jupiterPerpsUrl, signal);
+      const parsed = parseJupiterPerpsMarkets(body, now);
       if (parsed === null) throw new VenueFetchError("bad_response");
       return parsed;
     }
-    const url = options.jupiterPerpsUrl ?? JUPITER_PERPS_URL;
-    const body = await fetchJson(options.fetchFn, url, signal);
-    const parsed = parseJupiterPerpsMarkets(body, now);
-    if (parsed === null) throw new VenueFetchError("bad_response");
-    return parsed;
+    const onchain = await loadJupiterPerpsOnChain({
+      ...(options.rpc === undefined ? {} : { rpc: options.rpc }),
+      fetchFn: options.fetchFn,
+      fallbackRpcUrl: options.fallbackRpcUrl ?? PUBLIC_MAINNET_RPC_URL,
+      now,
+      signal,
+    });
+    if (onchain === null) throw new VenueFetchError("unreachable");
+    return onchain;
   }
 
   async function fetchVenue(venue: PerpsVenueId, signal: AbortSignal): Promise<PerpsVenueResult> {

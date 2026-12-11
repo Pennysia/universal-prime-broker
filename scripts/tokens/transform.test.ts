@@ -166,8 +166,8 @@ describe("reviewToken", () => {
     expect(() => reviewedList([token, token])).toThrow(/duplicate mint/);
   });
 
-  it("the reviewed inputs are 50 distinct tokens", () => {
-    expect(REVIEWED).toHaveLength(50);
-    expect(new Set(REVIEWED.map((r) => r.coingeckoId)).size).toBe(50);
+  it("the reviewed inputs are 67 distinct tokens", () => {
+    expect(REVIEWED).toHaveLength(67);
+    expect(new Set(REVIEWED.map((r) => r.coingeckoId)).size).toBe(67);
   });
 });

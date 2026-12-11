@@ -92,8 +92,8 @@ describe("token classification", () => {
     ]);
   });
 
-  it("classifies all 50 reviewed tokens across all eight categories", () => {
-    expect(REVIEWED_TOKENS).toHaveLength(50);
+  it("classifies all 67 reviewed tokens across all eight categories", () => {
+    expect(REVIEWED_TOKENS).toHaveLength(67);
 
     // Every reviewed token has an explicit entry in CATEGORY_BY_SYMBOL.
     for (const token of REVIEWED_TOKENS) {
@@ -121,6 +121,9 @@ describe("token classification", () => {
       "DBR",
       "ORE",
       "PUMP",
+      "BP",
+      "SKR",
+      "ARC",
     ]);
     expect(grouped.get("stable")).toEqual([
       "USDC",
@@ -130,6 +133,8 @@ describe("token classification", () => {
       "USD1",
       "USDS",
       "EURC",
+      "CASH",
+      "JupUSD",
     ]);
     expect(grouped.get("wrapped")).toEqual(["cbBTC", "WBTC", "ETH", "ZEC", "HYPE"]);
     expect(grouped.get("lst")).toEqual([
@@ -140,8 +145,19 @@ describe("token classification", () => {
       "dSOL",
       "INF",
       "bSOL",
+      "PSOL",
+      "bbSOL",
+      "hSOL",
     ]);
-    expect(grouped.get("meme")).toEqual(["BONK", "WIF", "TRUMP", "PENGU", "FARTCOIN"]);
+    expect(grouped.get("meme")).toEqual([
+      "BONK",
+      "WIF",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "USELESS",
+      "jellyjelly",
+    ]);
     expect(grouped.get("stock")).toEqual([
       "AAPLx",
       "MSFTx",
@@ -155,6 +171,13 @@ describe("token classification", () => {
       "CRCLx",
       "MSTRx",
       "GMEx",
+      "SPCX",
+      "TTWO",
+      "NVDA",
+      "TSLA",
+      "AMZN",
+      "AMD",
+      "SKHY",
     ]);
     expect(grouped.get("fund")).toEqual(["JLP"]);
     expect(grouped.get("commodity")).toEqual(["GLDx"]);
@@ -271,8 +294,8 @@ describe("marketPulse, biggestMovers, and categoryIndex", () => {
     expect(pulse.weightedChange24h).toBeNull();
     expect(pulse.upCount).toBe(0);
     expect(pulse.downCount).toBe(0);
-    // 43 non-stables out of 50 reviewed tokens (7 stables).
-    expect(pulse.marks).toHaveLength(43);
+    // 58 non-stables out of 67 reviewed tokens (9 stables).
+    expect(pulse.marks).toHaveLength(58);
     expect(pulse.marks.every((m) => m === "flat")).toBe(true);
   });
 

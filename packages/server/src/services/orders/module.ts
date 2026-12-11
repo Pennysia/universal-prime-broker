@@ -2,12 +2,12 @@
  * The orders module: build, submit, settle and receipts. create() is pure wiring with no I/O;
  * the rent of token accounts is read from the chain on first use and cached.
  */
-import type { Lamports } from "@upb/core/model/amount";
 import type { FetchFn } from "@upb/core/model/runtime";
 import { createSender } from "@upb/solana/send/sender";
-import type { AppModule, ModuleContext } from "../../module";
+import type { AppModule } from "../../module";
 import { createOrdersApi } from "./api";
 import { buildOrder } from "./build/order";
+import { createBlockhashCache, createRentCache } from "./build/rpc-cache";
 import { createContextBook } from "./context";
 import { createReceiptQueue } from "./receipts";
 import { buildRoute, submitRoute, viewRoute } from "./routes";
@@ -22,16 +22,6 @@ export interface OrdersModuleOptions {
   maxContexts?: number;
 }
 
-/** Rent never changes in practice: read once per size, kept 6 h, served stale up to 18 h. */
-function rentReader(ctx: ModuleContext): (size: number) => Promise<Lamports> {
-  const cache = ctx.cache.create<Lamports>("orders.rent", {
-    freshMs: 6 * 60 * 60 * 1000,
-    staleMs: 18 * 60 * 60 * 1000,
-    maxEntries: 4,
-  });
-  return (size) => cache.get(String(size), () => ctx.rpc.getMinimumBalanceForRentExemption(size));
-}
-
 export function createOrdersModule(options: OrdersModuleOptions): AppModule<"orders"> {
   return {
     id: "orders",
@@ -41,7 +31,8 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         store: ctx.stores.orders,
         ...(options.maxContexts === undefined ? {} : { maxEntries: options.maxContexts }),
       });
-      const rent = rentReader(ctx);
+      const rent = createRentCache(ctx.rpc, ctx.clock);
+      const latestBlockhash = createBlockhashCache(ctx.rpc, ctx.clock);
       const senderUrl = ctx.config.solana.senderUrl;
       const sender =
         senderUrl === null
@@ -66,6 +57,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               random: ctx.random,
               senderOn: sender !== null,
               rent,
+              latestBlockhash,
               store: ctx.stores.orders,
               contexts,
             },

@@ -9,6 +9,7 @@ import type { Clock, FetchFn, Logger, Secret, TimerHandle, Timers } from "@upb/c
 import { attributionFor } from "./attribution";
 import { type Budget, createBudget } from "./budget";
 import { type CgCallResult, createCall } from "./call";
+import { createMarketChartLoader } from "./endpoints/market-chart";
 import { createMarketsLoader } from "./endpoints/markets";
 import { createPoolsLoader } from "./endpoints/pools";
 import { createTradesLoader } from "./endpoints/trades";
@@ -117,6 +118,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const trades = createTradesLoader(call, clock);
   const walletTrades = createWalletTradesLoader(call);
   const markets = createMarketsLoader(call, clock);
+  const marketChart = createMarketChartLoader(call, clock);
   const prices = createPriceService({ call, clock, log, profile });
 
   const counters = (): CgCounters[] => {
@@ -147,6 +149,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
         ? walletTrades(query, priority)
         : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
     coinMarkets: (ids, priority) => markets(ids, priority),
+    marketChart: (id, days, priority) => marketChart(id, days, priority),
     async priceFill(input) {
       const p = profile();
       // Report routes answer 503 until the plan resolves; this guards a race only.

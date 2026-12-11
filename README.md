@@ -98,10 +98,11 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
    price older than 60 s needs a tick first. Signing sends a real mainnet transaction; the
    order page then shows its receipt: market, quoted, minimum, simulated and landed output.
 
-The Trade list is 50 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY, mSOL,
+The Trade list is 67 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY, mSOL,
 ORCA, KMNO, MPLX, MET, DBR, ORE, PUMP, PYUSD, USDG, USD1, USDS, EURC, cbBTC, WBTC, ETH, ZEC,
 HYPE, JitoSOL, JupSOL, BNSOL, dSOL, INF, bSOL, TRUMP, PENGU, FARTCOIN, AAPLx, MSFTx, GOOGLx,
-AMZNx, NVDAx, METAx, TSLAx, SPYx, QQQx, CRCLx, MSTRx, GMEx, JLP and GLDx.
+AMZNx, NVDAx, METAx, TSLAx, SPYx, QQQx, CRCLx, MSTRx, GMEx, JLP, GLDx, CASH, JupUSD, PSOL,
+bbSOL, hSOL, BP, SKR, ARC, USELESS, jellyjelly, SPCX, TTWO, NVDA, TSLA, AMZN, AMD and SKHY.
 Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
 chain, then reviewed and committed (`scripts/tokens/generate.ts`). The report reads any token,
 long tail included.
@@ -142,6 +143,7 @@ CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls g
 |---|---|---|---|
 | `/simple/token_price/solana?contract_addresses=…&vs_currencies=usd&include_last_updated_at=true` | all | Trade: **vs market** for each offer, and the price conversion of SOL fees into the output token for **You get (net)**. Priced by mint, so a bridged token is never priced as its underlying; the age is CoinGecko's `last_updated_at`. | `packages/coingecko/src/endpoints/simple-price.ts` |
 | `/coins/markets?vs_currency=usd&ids=…&sparkline=true&price_change_percentage=1h,24h,7d` | all | Storefront: prices, 1h/24h/7d changes, market cap, 24h volume, 24h range and 7d sparklines for the reviewed tokens (`GET /api/v1/market`). Missing fields stay `null`, never `0`. | `packages/coingecko/src/endpoints/markets.ts` |
+| `/coins/{id}/market_chart?vs_currency=usd&days=…` | all | Token chart: historical USD price and market-cap series when `metric=mcap`, when pool OHLCV is empty, or to extend `1Y`/`ALL` history; cached in memory only (≤ 6 h). | `packages/coingecko/src/endpoints/market-chart.ts` |
 | `/onchain/simple/networks/solana/token_price/{mints}` | all | Trade: the same, for a token the aggregate does not price. The response carries no time, so the value shows "age unknown" and never counts as known for the risk check. | `endpoints/onchain-price.ts` |
 | `/onchain/networks/solana/tokens/{mint}/pools` | all | Report: the candidate pools for a fill: pools the swap touched first, then the token's pinned pool, then its top 3. Each pool's reserve in USD decides whether it may be a reference at all (guard 1, [Assumptions](#assumptions)). A pool holding both tokens enables the pair method. | `endpoints/pools.ts`, `reference/candidates.ts` |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` and `/ohlcv/second` | minute: all; second: Analyst | Report and receipt: the market price just before each fill, its age and its band (method, age and band in each row and in the fill drawer), and the dollar value of each row (`currency=usd`). `token={mint}` is sent on every call, and a response whose base token is not that mint is refused, so a price is never read upside down. | `endpoints/ohlcv.ts`, `reference/` |

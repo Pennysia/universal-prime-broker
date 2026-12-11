@@ -53,7 +53,7 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         },
         query: QUOTE_QUERY,
         cache: "no-store",
-        deadlineMs: 3000,
+        deadlineMs: 3500,
         // Sent as the contract reads it: no field exists for provider payloads.
         handler: async (c) => {
           if (c.query.taker !== null) {

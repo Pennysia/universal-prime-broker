@@ -24,6 +24,7 @@ import type { RandomFn } from "../../../module";
 import type { ContextBook } from "../context";
 import { prepare } from "./pipeline";
 import { requote } from "./requote";
+import type { BlockhashReader } from "./rpc-cache";
 import { issueTicket } from "./ticket";
 
 export interface BuildDeps {
@@ -43,6 +44,7 @@ export interface BuildDeps {
   random: RandomFn;
   senderOn: boolean;
   rent(size: number): Promise<Lamports>;
+  latestBlockhash?: BlockhashReader;
   store: Pick<OrderStore, "put">;
   contexts: Pick<ContextBook, "put">;
 }
@@ -78,6 +80,7 @@ export async function buildOrder(
       random: deps.random,
       senderOn: deps.senderOn,
       rent: deps.rent,
+      ...(deps.latestBlockhash === undefined ? {} : { latestBlockhash: deps.latestBlockhash }),
       onSample: (sample) => quote.recordPrioritySample(sample),
     },
     {

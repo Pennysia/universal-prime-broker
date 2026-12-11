@@ -30,6 +30,7 @@ import {
   unwiredRpc,
 } from "../../infra/unwired";
 import type { ModuleContext } from "../../module";
+import { HARD_DEADLINE_MS, SOFT_DEADLINE_MS } from "./fanout";
 import { createQuoteModule } from "./module";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Mint;
@@ -212,11 +213,11 @@ describe("GET /api/v1/quote", () => {
     ]);
     const pending = app.fetch(QUERY);
     await flush();
-    timers.tick(1_500);
+    timers.tick(SOFT_DEADLINE_MS);
     const { book } = await bookOf(await pending);
     expect(book.outcomes).toEqual([
       { provider: "jupiter", status: "ok", ms: 0 },
-      { provider: "raydium", status: "timeout", ms: 1_500 },
+      { provider: "raydium", status: "timeout", ms: SOFT_DEADLINE_MS },
     ]);
   });
 
@@ -273,7 +274,7 @@ describe("GET /api/v1/quote", () => {
     );
     const pending = app.fetch(QUERY);
     await flush();
-    timers.tick(2_500);
+    timers.tick(HARD_DEADLINE_MS);
     const { book } = await bookOf(await pending);
     expect(book.reference).toEqual({ sell: null, buy: null, marketOut: null });
     expect(book.rankedBy).toBe("gross");

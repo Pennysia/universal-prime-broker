@@ -8,7 +8,8 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { createCacheFactory } from "../../infra/cache";
 import { unwiredCoinGecko } from "../../infra/unwired";
-import { CHART_SPECS, createChartLoader, parseOhlcvCandles } from "./chart";
+import { createChartLoader } from "./chart";
+import { CHART_SPECS, parseOhlcvCandles } from "./chart-parse";
 import { GECKOTERMINAL_BASE_URL } from "./http";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
@@ -292,5 +293,79 @@ describe("createChartLoader", () => {
     const result = await loader.load(SOL, "1H");
     expect(result.source).toBe("geckoterminal");
     expect(seenKey).toBe("demo-test-token");
+  });
+
+  it("supports ALL range, ?metric=mcap marketCapSeries, and 1Y/ALL CoinGecko history fallback without wasting quota", async () => {
+    const clock = fixedClock();
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    let mcCalls = 0;
+
+    const fx = fixtureFetch({
+      [ohlcvUrl(SOL_POOL, "1H", SOL)]: {
+        json: ohlcvPayload(SOL, [[1796903940, 150, 152, 149, 151, 500]]),
+      },
+      [ohlcvUrl(SOL_POOL, "ALL", SOL)]: {
+        // Short pool history (1 candle) triggers CoinGecko history prefix on ALL
+        json: ohlcvPayload(SOL, [[1796860800, 150, 155, 148, 152, 900000]]),
+      },
+    });
+
+    const coingecko = {
+      ...unwiredCoinGecko(clock),
+      marketChart: async (id: string, days: "1" | "7" | "30" | "365" | "max") => {
+        mcCalls += 1;
+        return {
+          ok: true as const,
+          value: {
+            id,
+            days,
+            prices: [
+              { t: 1700000000_000, v: 42 },
+              { t: 1750000000_000, v: 110 },
+              { t: 1796860800_000, v: 152 },
+            ],
+            marketCaps: [
+              { t: 1700000000_000, v: 18_000_000_000 },
+              { t: 1796860800_000, v: 72_000_000_000 },
+            ],
+            observedAt: clock.now(),
+          },
+        };
+      },
+    };
+
+    const loader = createChartLoader({
+      coingecko,
+      fetch: fx.fetch,
+      cache,
+      clock,
+      timers,
+      tokens: REVIEWED_TOKENS,
+    });
+
+    // Normal 1H request does NOT call marketChart.
+    const hourly = await loader.load(SOL, "1H");
+    expect(hourly.source).toBe("geckoterminal");
+    expect(hourly.marketCapSeries).toBeUndefined();
+    expect(mcCalls).toBe(0);
+
+    // ALL extends short pool history backwards with real CoinGecko observations.
+    const allPrice = await loader.load(SOL, "ALL");
+    expect(allPrice.range).toBe("ALL");
+    expect(allPrice.candles).toHaveLength(3);
+    expect(allPrice.candles[0]?.c).toBe(42);
+    expect(allPrice.candles[2]?.c).toBe(152);
+    expect(allPrice.marketCapSeries).toBeUndefined();
+    expect(mcCalls).toBe(1);
+
+    // Explicit ?metric=mcap includes marketCapSeries.
+    const allMcap = await loader.load(SOL, "ALL", { metric: "mcap" });
+    expect(allMcap.marketCapSeries).toEqual([
+      { t: 1700000000_000, v: 18_000_000_000 },
+      { t: 1796860800_000, v: 72_000_000_000 },
+    ]);
+    expect(mcCalls).toBe(2);
   });
 });

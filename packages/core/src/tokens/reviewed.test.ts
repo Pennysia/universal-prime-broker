@@ -56,6 +56,23 @@ const EXPECTED = [
   "GMEx",
   "JLP",
   "GLDx",
+  "CASH",
+  "JupUSD",
+  "PSOL",
+  "bbSOL",
+  "hSOL",
+  "BP",
+  "SKR",
+  "ARC",
+  "USELESS",
+  "jellyjelly",
+  "SPCX",
+  "TTWO",
+  "NVDA",
+  "TSLA",
+  "AMZN",
+  "AMD",
+  "SKHY",
 ];
 
 describe("reviewed token list", () => {

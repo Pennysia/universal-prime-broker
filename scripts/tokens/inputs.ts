@@ -84,4 +84,30 @@ export const REVIEWED: readonly ReviewedInput[] = [
   },
   // Commodity
   { symbol: "GLDx", name: "Gold xStock", coingeckoId: "gold-xstock" },
+  // Additional verified tokens across categories
+  { symbol: "CASH", name: "CASH", coingeckoId: "cash-4" },
+  { symbol: "JupUSD", name: "Jupiter USD", coingeckoId: "jupusd" },
+  { symbol: "PSOL", name: "Phantom Staked SOL", coingeckoId: "phantom-staked-sol" },
+  { symbol: "bbSOL", name: "Bybit Staked SOL", coingeckoId: "bybit-staked-sol" },
+  { symbol: "hSOL", name: "Helius Staked SOL", coingeckoId: "helius-staked-sol" },
+  { symbol: "BP", name: "Backpack", coingeckoId: "backpack" },
+  { symbol: "SKR", name: "Seeker", coingeckoId: "seeker" },
+  { symbol: "ARC", name: "AI Rig Complex", coingeckoId: "ai-rig-complex" },
+  { symbol: "USELESS", name: "Useless Coin", coingeckoId: "useless-3" },
+  { symbol: "jellyjelly", name: "Jelly My Jelly", coingeckoId: "jelly-my-jelly" },
+  { symbol: "SPCX", name: "SpaceX (Backpack)", coingeckoId: "spacex-backpack-securities" },
+  {
+    symbol: "TTWO",
+    name: "Take-Two (Backpack)",
+    coingeckoId: "take-two-interactive-software-backpack-securities",
+  },
+  { symbol: "NVDA", name: "NVIDIA (Backpack)", coingeckoId: "nvidia-backpack-securities" },
+  { symbol: "TSLA", name: "Tesla (Backpack)", coingeckoId: "tesla-backpack-securities" },
+  { symbol: "AMZN", name: "Amazon (Backpack)", coingeckoId: "amazon-backpack-securities" },
+  {
+    symbol: "AMD",
+    name: "AMD (Backpack)",
+    coingeckoId: "advanced-micro-devices-backpack-securities",
+  },
+  { symbol: "SKHY", name: "SK Hynix (Backpack)", coingeckoId: "sk-hynix-backpack-securities" },
 ];

@@ -84,6 +84,9 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   DBR: "token",
   ORE: "token",
   PUMP: "token",
+  BP: "token",
+  SKR: "token",
+  ARC: "token",
   // Stablecoin
   USDC: "stable",
   USDT: "stable",
@@ -92,6 +95,8 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   USD1: "stable",
   USDS: "stable",
   EURC: "stable",
+  CASH: "stable",
+  JUPUSD: "stable",
   // Wrapped
   CBBTC: "wrapped",
   WBTC: "wrapped",
@@ -106,12 +111,17 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   DSOL: "lst",
   INF: "lst",
   BSOL: "lst",
+  PSOL: "lst",
+  BBSOL: "lst",
+  HSOL: "lst",
   // Meme
   BONK: "meme",
   WIF: "meme",
   TRUMP: "meme",
   PENGU: "meme",
   FARTCOIN: "meme",
+  USELESS: "meme",
+  JELLYJELLY: "meme",
   // Stock
   AAPLX: "stock",
   MSFTX: "stock",
@@ -125,6 +135,13 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   CRCLX: "stock",
   MSTRX: "stock",
   GMEX: "stock",
+  SPCX: "stock",
+  TTWO: "stock",
+  NVDA: "stock",
+  TSLA: "stock",
+  AMZN: "stock",
+  AMD: "stock",
+  SKHY: "stock",
   // Fund
   JLP: "fund",
   // Commodity
