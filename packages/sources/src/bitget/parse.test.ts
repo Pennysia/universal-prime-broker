@@ -205,6 +205,54 @@ describe("bitget parser", () => {
     });
   });
 
+  it("accepts non-signer destination_owner/payer on bgwaggregator when taker matches, but refuses non-taker or unsigned source_owner", async () => {
+    const acc = await accounts();
+    // Fixture already has accounts[3] (destination_owner) with isSigner: false; also allow accounts[1] (payer) non-signer
+    const okPayer = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
+      data: {
+        instructionLists: Array<{
+          accounts: Array<{ pubkey: string; isSigner: boolean; isWritable: boolean }>;
+        }>;
+      };
+    };
+    const swapAccts = okPayer.data.instructionLists[3]?.accounts;
+    if (!swapAccts?.[1] || !swapAccts[3]) throw new Error("missing swap accounts");
+    expect(swapAccts[3].isSigner).toBe(false);
+    swapAccts[1].isSigner = false;
+    expect(parseBitgetSwap(okPayer, REQ, acc, "bgwaggregator").ok).toBe(true);
+
+    // Unsigned source_owner ([2]) is refused
+    const noSourceSigner = clone(okPayer);
+    const accts2 = noSourceSigner.data.instructionLists[3]?.accounts;
+    if (!accts2?.[2]) throw new Error("missing source_owner");
+    accts2[2].isSigner = false;
+    expect(parseBitgetSwap(noSourceSigner, REQ, acc, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_signer",
+    });
+
+    // Non-taker at [1], [2], or [3] is refused
+    for (const idx of [1, 2, 3] as const) {
+      const badTaker = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
+        data: {
+          instructionLists: Array<{
+            accounts: Array<{ pubkey: string; isSigner: boolean; isWritable: boolean }>;
+          }>;
+        };
+      };
+      const acct = badTaker.data.instructionLists[3]?.accounts[idx];
+      if (!acct) throw new Error("missing account");
+      acct.pubkey = OTHER;
+      acct.isSigner = false;
+      expect(parseBitgetSwap(badTaker, REQ, acc, "bgwaggregator")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "swap_signer",
+      });
+    }
+  });
+
   it("refuses platform fees, fee recipients, and non-zero instruction fee bytes", async () => {
     const acc = await accounts();
 

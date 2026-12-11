@@ -68,6 +68,7 @@ export interface BitgetSwapSpec {
   readonly program: Address;
   readonly name: string;
   readonly bytes: Uint8Array;
+  readonly takerIndices: readonly number[];
   readonly signerIndices: readonly number[];
   readonly optionalFeeAccountIndex: number | null;
   readonly sourceAccountIndex: number;
@@ -90,6 +91,7 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     program: BITGET_SWAP_PROGRAM,
     name: "shared_accounts_route_v2",
     bytes: SHARED_ACCOUNTS_ROUTE_V2,
+    takerIndices: [1],
     signerIndices: [1],
     optionalFeeAccountIndex: null,
     sourceAccountIndex: 2,
@@ -109,6 +111,7 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     program: BITGET_SWAP_PROGRAM,
     name: "route_v2",
     bytes: ROUTE_V2,
+    takerIndices: [0],
     signerIndices: [0],
     optionalFeeAccountIndex: null,
     sourceAccountIndex: 1,
@@ -128,7 +131,8 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     program: BITGET_AGGREGATOR_PROGRAM,
     name: "swap_spl_spl_v3",
     bytes: SWAP_SPL_SPL_V3,
-    signerIndices: [1, 2, 3],
+    takerIndices: [1, 2, 3],
+    signerIndices: [2],
     optionalFeeAccountIndex: null,
     sourceAccountIndex: 9,
     destinationAccountIndex: 10,
@@ -147,7 +151,8 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     program: BITGET_AGGREGATOR_PROGRAM,
     name: "swap_spl_white_v4",
     bytes: SWAP_SPL_WHITE_V4,
-    signerIndices: [1, 2, 3],
+    takerIndices: [1, 2, 3],
+    signerIndices: [2],
     optionalFeeAccountIndex: 4,
     sourceAccountIndex: 10,
     destinationAccountIndex: 11,

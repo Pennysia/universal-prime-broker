@@ -90,8 +90,8 @@
           },
           {
             "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-            "isSigner": true,
-            "isWritable": true
+            "isSigner": false,
+            "isWritable": false
           },
           {
             "pubkey": "35dszeQQQzkMvjcmyrPWPnN5ZyK9ZjYkNp9kKXZWMvji",

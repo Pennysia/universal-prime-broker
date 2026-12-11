@@ -105,6 +105,9 @@ function parseMarket(value: unknown): string | null {
 function checkSwapFeesAndSigners(swap: Ix, spec: BitgetSwapSpec, taker: Address): string | null {
   if (swap.accounts.length < spec.minAccounts) return "swap_accounts";
   if (swap.data.length < spec.minDataLength) return "swap_data";
+  for (const idx of spec.takerIndices) {
+    if (swap.accounts[idx]?.address !== taker) return "swap_signer";
+  }
   for (const idx of spec.signerIndices) {
     const acct = swap.accounts[idx];
     if (acct?.address !== taker || !acct.role.endsWith("s")) return "swap_signer";
