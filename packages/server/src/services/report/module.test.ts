@@ -119,8 +119,8 @@ describe("reportModule", () => {
   });
 
   it("refuses a report the day budget cannot pay one swap for, before any chain read", async () => {
-    // Demo is day-capped; 3 calls left is less than one swap's planned 4.
-    const { create, app, chain } = await setup({ plan: "demo", dayRemaining: 3 });
+    // Demo reserves 75/300 daily calls for Shop; 78 left leaves only 3 report calls (< 4).
+    const { create, app, chain } = await setup({ plan: "demo", dayRemaining: 78 });
     const response = await create();
     expect(response.status).toBe(503);
     expect(await errorCode(response)).toBe("budget_exhausted");
@@ -128,8 +128,9 @@ describe("reportModule", () => {
     await app.stop();
   });
 
-  it("shrinks the swap limit to what the day budget pays for", async () => {
-    const { create, view, settle, app } = await setup({ plan: "demo", dayRemaining: 8 });
+  it("shrinks the swap limit to what the report share of the day budget pays for", async () => {
+    // 83 left on Demo = 75 reserved for Shop + 8 for reports (= 2 swaps).
+    const { create, view, settle, app } = await setup({ plan: "demo", dayRemaining: 83 });
     const { reportId } = (await (await create()).json()) as { reportId: string };
     await settle(async () => (await view(reportId)).state === "done");
     expect((await view(reportId)).rows).toHaveLength(2);
