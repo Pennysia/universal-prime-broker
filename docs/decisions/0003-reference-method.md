@@ -57,6 +57,6 @@ candles, and every modelling choice behind it must be visible and fixed in one p
 ## Consequences
 
 - On deep pools the band can exceed the real cost, so many rows read "noise"; that is honest,
-  and the demo wallet is chosen from real reports with long-tail swaps.
+  and a demo shows a wallet with long-tail swaps.
 - The floors, W, the lag and the ages are modelling constants listed in the README's
   Assumptions table. Changing one is a change to this decision.
