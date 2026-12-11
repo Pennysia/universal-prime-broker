@@ -25,7 +25,8 @@ vendor page changes, and update this file in the same commit.
   instructions and lookup table addresses for local v0 composition).
   - Parameters we send: `binanceChainId=CT_501`, `amount`, `fromTokenAddress`, `toTokenAddress`,
     `userWalletAddress` (real taker), `slippagePercent` (percent string, e.g. `"0.5"` for 50 bps;
-    Solana documented range `[0, 99.9]`), `quoteId` (from a fresh `/quote` call).
+    Solana documented range `[0, 99.9]`, capped locally at `MAX_SLIPPAGE_BPS = 1000` / `10%`),
+    `quoteId` (from a fresh `/quote` call).
   - Parameters we never send: `autoSlippage`, any referral / integrator fee percentage or fee
     recipient wallet, priority fee, or tip parameters.
   - Envelope: `{ code: 0, msg: string, data: { routerResult, tx, instructionLists, addressLookupTableAccount } }`.
@@ -89,8 +90,11 @@ vendor page changes, and update this file in the same commit.
 - `40401`: `quoteId` expired (~30 s TTL) → `unavailable`.
 - `40421`: Insufficient liquidity / no active vendor for pair → `no_route`.
 - `40441`: No valid quote from any vendor → `no_route`.
-- `40461`, `40463`: Swap routing / execution unavailable for pair → `no_route`.
+- `40461`: Swap routing / execution unavailable for pair → `no_route`.
+- `40463`: Price impact exceeds protection threshold (default 90%) → `no_route`.
 - `42900` (or HTTP `429`): Rate limit exceeded → `rate_limited` (with `Retry-After` back-off).
+- `50000`: Internal server error, please retry later → `unavailable`.
+- `50001`: Service temporarily unavailable, please retry later → `unavailable`.
   Source: https://web3.binance.com/en/dev-docs (Authentication, Trading API errors, Prohibited
   Regions, 2026-12-11).
 
@@ -114,18 +118,24 @@ vendor page changes, and update this file in the same commit.
     (multi-hop via LiquidMesh `HuTkmn...`, 102 account metas, 158-byte data)
 - Instruction discriminators (1-byte tag at `data[0]`):
   - `0x11` — `SwapWithPositiveSlippageV4` (**ALLOWED** in `BINANCE_RULES`):
-    - Accounts (minimum 12): `[0]` inner DEX router program (e.g. Jupiter v6, LiquidMesh, DFlow),
-      `[1]` taker (signer, writable), `[2]` taker source ATA (writable), `[3]` source mint,
-      `[4]` source token program, `[5]` taker destination ATA (writable), `[6]` destination mint,
-      `[7]` destination token program, `[8]`/`[9]` Binance collection accounts (writable),
+    - Accounts (minimum 12): `[0]` inner DEX router program (must be read-only and match the
+      `BINANCE_INNER_PROGRAMS` allowlist entry for `routerResult.vendorName`: Jupiter v6
+      `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4`, LiquidMesh
+      `HuTkmnrv4zPnArMqpbMbFhfwzTR7xfWQZHH1aQKzDKFZ`, or DFlow
+      `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH`), `[1]` taker (signer, writable), `[2]` taker
+      source ATA (writable), `[3]` source mint, `[4]` source token program, `[5]` taker destination
+      ATA (writable), `[6]` destination mint, `[7]` destination token program, `[8]`/`[9]` Binance
+      collection accounts (writable; pinned `accounts[8] === accounts[9]` on fee-free swaps),
       `[10]` System program, `[11]` router config/authority PDA, `[12..]` inner CPI accounts.
     - Data layout (minimum 35 bytes, observed across all 5 sampled mainnet swaps):
       - `0`: `0x11` (u8 discriminator)
       - `1..8`: order id (8 bytes)
       - `9..16`: `inAmount` (u64 LE; matched exact input spent in all 5 sampled txs)
-      - `17..20`: 4 bytes (observed `0` in all 5 sampled txs; see Unverified below)
+      - `17..20`: 4 bytes (observed `0` in all sampled mainnet swaps; enforced `=== 0` fail-closed;
+        see Unverified below)
       - `21..28`: `expectOut` (u64 LE; matched quoted output ceiling in all 5 sampled txs)
-      - `29..30`: 2 bytes (observed `0` in all 5 sampled txs; see Unverified below)
+      - `29..30`: 2 bytes (observed `0` in all sampled mainnet swaps; enforced `=== 0` fail-closed;
+        see Unverified below)
       - `31..34`: `cpiDataLen` (u32 LE; `35 + cpiDataLen === data.length` in all 5 sampled txs)
       - `35..`: embedded inner DEX CPI instruction data.
     - Multi-hop routes repeat shared accounts in the meta list (up to 96–102 metas observed on
@@ -143,7 +153,12 @@ vendor page changes, and update this file in the same commit.
 ## Fees and positive slippage
 
 - We send no referral/integrator fee parameters and refuse any response carrying a non-zero
-  `feeAmount` or non-zero `taxRate` / `isHoneyPot: true`.
+  `feeAmount`, non-zero `platformFee`, non-zero 0x11 fee bytes (`data[17..20]` / `data[29..30]`),
+  or split `accounts[8]`/`accounts[9]`. We also defensively refuse any token object carrying a
+  non-zero `taxRate` or `isHoneyPot !== false` when present (Binance's public Trading API docs do
+  not specify `taxRate`/`isHoneyPot` on `/quote` token objects—token security endpoints expose
+  `taxRateBuy`/`taxRateSell` and simulation checks separately—so exact field presence is listed
+  under Unverified below; Source: https://web3.binance.com/en/dev-docs, 2026-12-11).
 - **Positive slippage retention:** `SwapWithPositiveSlippageV4` sweeps output above `expectOut`
   (`data[21..29]`) into Binance's collection account (`accounts[8]`/`[9]`). In mainnet tx
   `4v3PZJZrkd...` (2026-12-11), the user received exactly `expectOut` (`500,236,169` USDC raw).
@@ -154,15 +169,16 @@ vendor page changes, and update this file in the same commit.
 
 ## Regions and terms
 
-- Official prohibited regions list: United States (including Guam, Northern Mariana Islands,
-  Puerto Rico, U.S. Virgin Islands, American Samoa, U.S. Minor Outlying Islands), Canada,
+- Official prohibited regions list (strict server and Developer Portal IP enforcement, no
+  exemptions): United States (including Guam, Northern Mariana Islands, Puerto Rico, U.S. Virgin
+  Islands, American Samoa, U.S. Minor Outlying Islands), United Kingdom (`GB`), Canada,
   Netherlands, Iran, Cuba, North Korea, and Crimea / DPR / LPR regions of Ukraine; Japan is
   conditional. Both server IP and client IP/KYC are screened (`40301`/`40302`); never proxy
   around regional blocks.
   Source: https://web3.binance.com/en/dev-docs/web3-api-prohibited-regions (2026-12-11).
-- Terms of Use: https://www.binance.com/en/terms (API access is subject to separate Binance Web3
-  API terms presented when creating an API key; the operator must review and accept them before
-  configuring `BINANCE_API_KEY` / `BINANCE_API_SECRET`).
+- Terms of Use: https://www.binance.com/en/terms (checked 2026-12-11; API access is subject to
+  separate Binance Web3 API terms presented when creating an API key; the operator must review and
+  accept them before configuring `BINANCE_API_KEY` / `BINANCE_API_SECRET`).
 
 ## Unverified until a key
 
@@ -171,18 +187,19 @@ No `BINANCE_API_KEY` / `BINANCE_API_SECRET` was available when authoring this pr
 `binance.live.test.ts`):
 
 1. Exact JSON wire types of `/quote` and `/swap-instruction` responses (confirm `code` is integer
-   `0`, confirm `fromTokenAmount`/`toTokenAmount`/`minReceiveAmount` are decimal strings, and
-   confirm `dexRouterList` shape across every active Solana vendor including Jupiter, LiquidMesh,
-   and DFlow).
+   `0`, confirm `fromTokenAmount`/`toTokenAmount`/`minReceiveAmount` are decimal strings, confirm
+   exact `vendorName` spellings against `BINANCE_INNER_PROGRAMS` (`Jupiter`, `LiquidMesh`,
+   `DFlow`), confirm whether `fromToken`/`toToken` carry `taxRate`/`isHoneyPot` fields, and
+   confirm `dexRouterList` shape across every active Solana vendor).
 2. Confirm that `tx.to` returned by `/swap-instruction` is always
    `BinAnceLh73MadMEF4zdi47Q3FN2kfMuQHG3fzuhhbs5` (and not an alternate router) and that
    `SwapWithPositiveSlippageV4` (`0x11`) is the only swap discriminator emitted for Solana swaps.
 3. Confirm that `quoteId` returned by `/quote` pins `vendorName` and `toTokenAmount` on the
    subsequent `/swap-instruction` call (and verify whether `expectOut` at `data[21..29]` always
    equals `routerResult.toTokenAmount`).
-4. Confirm whether bytes `17..20` and `29..30` of `SwapWithPositiveSlippageV4` data are always `0`
-   on fee-free `/swap-instruction` responses, and what they represent (likely commission/fee
-   fields).
+4. Confirm that bytes `17..20` and `29..30` of `SwapWithPositiveSlippageV4` data are always `0`
+   and `accounts[8] === accounts[9]` on fee-free `/swap-instruction` responses (our parser
+   enforces both fail-closed).
 5. Confirm whether `/swap-instruction` always uses the taker's canonical wSOL ATA for SOL legs
    (both SOL → token and token → SOL) rather than a `createAccountWithSeed` temporary account.
 6. Confirm the exact `priceImpactPercent` sign convention and whether all Solana pairs return
