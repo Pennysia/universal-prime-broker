@@ -1,0 +1,94 @@
+{
+  "status": 0,
+  "error_code": 0,
+  "data": {
+    "id": "constructed-jup-sol-usdc-001",
+    "market": "jupiter",
+    "contract": "",
+    "calldata": "11111111111111111111111111111111",
+    "deadline": 120,
+    "computeUnits": 400000,
+    "version": "v0",
+    "encoding": "base58",
+    "amountUnit": "wei",
+    "toAmount": "18450000",
+    "minToAmount": "18357750",
+    "addressLookupTableAccount": [
+      "BDqppwFYeMpUicN9xbfoM7FgRnHVW1uTUtrGA7uG2vQg",
+      "6JjsmWMgQtjUrBmA1obh4NZpc2CPqLcQ9cRPd2C5WBoM",
+      "3PiDGEeehivGdhkmLt6Rzyo6mhmogYXtgAjurb25NxxW"
+    ],
+    "instructionLists": [
+      {
+        "programId": "ComputeBudget111111111111111111111111111111",
+        "accounts": [
+          {
+            "pubkey": "jitodontfront111111111111111111BitgetWaLLet",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "AtDdBgA="
+      },
+      {
+        "programId": "JUPSjgjMFjU4453KMgxhqVmzep6W352bQpE4RsNqXAx",
+        "accounts": [
+          {
+            "pubkey": "4Hzo3UJyRq3La26EW8Ft2tUP9efwLoADbBRuQSDWY7ts",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "8LjUgMjzZuHj8VdyxzkmLLQVmW4C3gd56md1nLd76TNW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "5qvgoghnGteY5GbA124TFD1numU7Vdf6ejKg8PhNN3XL",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "7zJjZibUDhZ97ZWSCx1X635KiYccZQEDGCw2ScoxT6ad",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "So11111111111111111111111111111111111111112",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "0ZhTk3z+2OkAAOH1BQAAAABQhhkBAAAAADIAAAAAAAEAAAAAAAAA"
+      }
+    ]
+  },
+  "msg": "success",
+  "title": "",
+  "timestamp": 1765450001000
+}

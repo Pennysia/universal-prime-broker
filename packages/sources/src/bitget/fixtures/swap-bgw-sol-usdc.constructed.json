@@ -1,0 +1,139 @@
+{
+  "status": 0,
+  "error_code": 0,
+  "data": {
+    "id": "constructed-bgw-sol-usdc-001",
+    "market": "bgwaggregator",
+    "contract": "",
+    "calldata": "11111111111111111111111111111111",
+    "deadline": 120,
+    "computeUnits": 320000,
+    "version": "v0",
+    "encoding": "base58",
+    "amountUnit": "wei",
+    "toAmount": "18450000",
+    "minToAmount": "18357750",
+    "addressLookupTableAccount": [
+      "BDqppwFYeMpUicN9xbfoM7FgRnHVW1uTUtrGA7uG2vQg",
+      "6JjsmWMgQtjUrBmA1obh4NZpc2CPqLcQ9cRPd2C5WBoM"
+    ],
+    "instructionLists": [
+      {
+        "programId": "ComputeBudget111111111111111111111111111111",
+        "accounts": [
+          {
+            "pubkey": "jitodontfront111111111111111111BitgetWaLLet",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "AtDdBgA="
+      },
+      {
+        "programId": "ComputeBudget111111111111111111111111111111",
+        "accounts": [],
+        "data": "AzgBAwAAAAAA"
+      },
+      {
+        "programId": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        "accounts": [
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "11111111111111111111111111111111",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "AQ=="
+      },
+      {
+        "programId": "s7SunwrPG5SbViEKiViaDThPRJxkkTrNx2iRPN3exNC",
+        "accounts": [
+          {
+            "pubkey": "Dh6ji16DrAzAZCTDXPSSAdzKsEaprC5rkMTLXGwDN1Fr",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "35dszeQQQzkMvjcmyrPWPnN5ZyK9ZjYkNp9kKXZWMvji",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "So11111111111111111111111111111111111111112",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "8LjUgMjzZuHj8VdyxzkmLLQVmW4C3gd56md1nLd76TNW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          }
+        ],
+        "data": "TWObLkIVmKsAAOH1BQAAAABQhhkBAAAAAPYdGAEAAAAAAQAAAAA="
+      }
+    ]
+  },
+  "msg": "success",
+  "title": "",
+  "timestamp": 1765450001000
+}
