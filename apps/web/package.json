@@ -10,6 +10,8 @@
     "start": "next start --port 3000"
   },
   "dependencies": {
+    "@privy-io/react-auth": "3.52.2",
+    "@solana/kit": "8.6.0",
     "@solana/wallet-standard-features": "1.5.0",
     "@upb/core": "workspace:*",
     "@wallet-standard/app": "1.1.1",

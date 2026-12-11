@@ -12,9 +12,14 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const DEFAULT_API_ORIGIN = "http://127.0.0.1:4020";
 const apiOrigin = new URL(process.env["API_ORIGIN"]?.trim() || DEFAULT_API_ORIGIN).origin;
 const production = process.env["NODE_ENV"] === "production";
+const privyOn = /^[a-z0-9]{10,64}$/i.test(process.env["NEXT_PUBLIC_PRIVY_APP_ID"]?.trim() ?? "");
 
 const securityHeaders = [
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // Privy OAuth/wallet popups require same-origin-allow-popups; default stays strict same-origin.
+  {
+    key: "Cross-Origin-Opener-Policy",
+    value: privyOn ? "same-origin-allow-popups" : "same-origin",
+  },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },

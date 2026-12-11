@@ -1,7 +1,9 @@
 /**
  * The web's Content-Security-Policy, built per request around a fresh nonce (design 6.5).
- * Production has zero exceptions; development adds only what Next's dev server needs
- * (ADR 0002). Scripts are nonce-only in both modes.
+ * Production without Privy has zero exceptions; development adds only what Next's dev server
+ * needs (ADR 0002). Scripts are nonce-only in every mode. When Privy sign-in is configured
+ * (`opts.privy === true`), only Privy's documented Solana origins and modal inline styles are
+ * admitted; scripts remain strictly nonce-only.
  */
 
 export const IMAGE_HOSTS = [
@@ -9,20 +11,64 @@ export const IMAGE_HOSTS = [
   "https://assets.geckoterminal.com",
 ] as const;
 
+/** Privy's documented Solana-only CSP origins (docs.privy.io). */
+export const PRIVY_IMAGE_HOSTS = ["https://explorer-api.walletconnect.com"] as const;
+
+export const PRIVY_FRAME_HOSTS = [
+  "https://auth.privy.io",
+  "https://verify.walletconnect.com",
+  "https://verify.walletconnect.org",
+  "https://challenges.cloudflare.com",
+] as const;
+
+export const PRIVY_CONNECT_HOSTS = [
+  "https://auth.privy.io",
+  "https://*.rpc.privy.systems",
+  "wss://relay.walletconnect.com",
+  "wss://relay.walletconnect.org",
+  "https://explorer-api.walletconnect.com",
+  "https://api.mainnet-beta.solana.com",
+  "wss://api.mainnet-beta.solana.com",
+] as const;
+
 /** Inbound headers a browser could use to choose its own rate-limit bucket (design 2.6). */
 export const FORWARDING_HEADERS = ["x-forwarded-for", "forwarded", "x-real-ip"] as const;
 
-export function buildCsp(nonce: string, dev: boolean): string {
+export interface CspOptions {
+  readonly privy?: boolean;
+}
+
+export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): string {
   if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(nonce)) throw new RangeError("csp: bad nonce");
+  const privy = opts.privy === true;
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
     ["script-src", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
-    // Next's dev server injects style tags without a nonce; a nonce would disable
-    // 'unsafe-inline', so dev drops the nonce for styles only.
-    ["style-src", "'self'", ...(dev ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])],
-    ["img-src", "'self'", "data:", ...IMAGE_HOSTS],
+    // Next's dev server and Privy's sign-in modal inject inline styles without a nonce; a nonce
+    // next to 'unsafe-inline' would disable it, so style-src drops the nonce only in those modes.
+    ["style-src", "'self'", ...(dev || privy ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])],
+    [
+      "img-src",
+      "'self'",
+      ...(privy ? ["blob:"] : []),
+      "data:",
+      ...IMAGE_HOSTS,
+      ...(privy ? PRIVY_IMAGE_HOSTS : []),
+    ],
     ["font-src", "'self'"],
-    ["connect-src", "'self'", ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : [])],
+    [
+      "connect-src",
+      "'self'",
+      ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
+      ...(privy ? PRIVY_CONNECT_HOSTS : []),
+    ],
+    ...(privy
+      ? ([
+          ["frame-src", ...PRIVY_FRAME_HOSTS],
+          ["child-src", ...PRIVY_FRAME_HOSTS],
+          ["worker-src", "'self'"],
+        ] as [string, ...string[]][])
+      : []),
     ["object-src", "'none'"],
     ["base-uri", "'none'"],
     ["frame-ancestors", "'none'"],

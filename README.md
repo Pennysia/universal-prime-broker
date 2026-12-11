@@ -496,6 +496,7 @@ stops the start with a message naming the variable, never its value.
 | `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | unset (Wallet Standard only) | Optional Privy App ID (public identifier) enabling email, Google, Apple embedded Solana wallets alongside browser wallets |
 | `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
 
 `.env.example` is checked against the config schema and this table by tests, so they cannot drift.

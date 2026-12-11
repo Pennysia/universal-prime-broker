@@ -118,6 +118,7 @@ function serverLayers(from: string, to: string, spec: string): string[] {
 const ENV_ALLOWED = [
   /^packages\/config\/src\/[^/]+\.ts$/,
   /^apps\/web\/next\.config\.ts$/,
+  /^apps\/web\/lib\/wallet\/privy-config\.ts$/,
   /^packages\/testkit\/src\/live\.ts$/,
 ];
 

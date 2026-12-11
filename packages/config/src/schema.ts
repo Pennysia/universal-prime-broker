@@ -37,7 +37,7 @@ export const CONFIG_KEYS = [
 ] as const;
 
 /** Read only by apps/web/next.config.ts. */
-export const WEB_ENV_KEYS = ["API_ORIGIN"] as const;
+export const WEB_ENV_KEYS = ["API_ORIGIN", "NEXT_PUBLIC_PRIVY_APP_ID"] as const;
 /** Read only by packages/testkit/src/live.ts. */
 export const TEST_ENV_KEYS = ["UPB_LIVE"] as const;
 
