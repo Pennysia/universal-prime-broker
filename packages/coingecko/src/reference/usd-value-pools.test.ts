@@ -9,6 +9,7 @@
 import { type Mint, mint, priceE18, raw, unixMs, wallet } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
 import { describe, expect, it } from "vitest";
+import { ratioE18 } from "../decimal";
 import { ohlcvRequest } from "../endpoints/ohlcv";
 import { createPoolsLoader, poolsRequest } from "../endpoints/pools";
 import { createTradesLoader, tradesRequest } from "../endpoints/trades";
@@ -148,5 +149,48 @@ describe("a row's dollar value: pools against a reviewed token first", () => {
     });
     // The quiet pools were never asked for the dollar value.
     expect(asked().filter((k) => QUIET.some((pool) => k.includes(pool)))).toEqual([]);
+  });
+
+  // The sold token's USD candle, for a derived value: USDC's three top candidates are stale,
+  // only SOL/USDC (listed fourth) has a fresh one.
+  it("prior_trade USDC → LONG derives LONG's value from USDC in SOL/USDC", async () => {
+    const { price } = setup(USDC, LONG, false);
+    const got = await price();
+    const reference = got.reference ?? expect.unreachable();
+    expect(reference.evidence.method).toBe("prior_trade");
+    expect(reference.buyUsd).toEqual({
+      value: {
+        value: ratioE18(priceE18(E18), reference.price.value.value),
+        base: LONG,
+        quote: "usd",
+      },
+      source: {
+        id: "geckoterminal",
+        endpoint: "GT pool OHLCV minute, derived from the sold token",
+      },
+      observedAt: NOON - MIN,
+      fetchedAt: NOW,
+    });
+  });
+
+  it("pair_1m USDC → LONG derives LONG's value from USDC in SOL/USDC", async () => {
+    const { price } = setup(USDC, LONG, true);
+    const got = await price();
+    const reference = got.reference ?? expect.unreachable();
+    expect(reference.evidence.method).toBe("pair_1m");
+    expect(reference.evidence.pools).toEqual([LONG_USDC]);
+    expect(reference.buyUsd).toEqual({
+      value: {
+        value: ratioE18(priceE18(E18), reference.price.value.value),
+        base: LONG,
+        quote: "usd",
+      },
+      source: {
+        id: "geckoterminal",
+        endpoint: "GT pool OHLCV minute, derived from the sold token",
+      },
+      observedAt: NOON - MIN,
+      fetchedAt: NOW,
+    });
   });
 });
