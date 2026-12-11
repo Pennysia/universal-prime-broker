@@ -86,8 +86,9 @@ export function createSettler(deps: SettlerDeps): Settler {
   let stopped = false;
   /** Orders whose previous read already saw the height past their last valid height. */
   const finalReads = new Set<string>();
-  /** Monotonic sequence of last resend per order for round-robin pacing across ticks. */
+  /** Monotonic sequence of last resend and last Sender call per order for fair rotation. */
   const resendOrder = new Map<string, number>();
+  const senderOrder = new Map<string, number>();
   let resendSeq = 0;
 
   const idle = () =>
@@ -102,16 +103,13 @@ export function createSettler(deps: SettlerDeps): Settler {
     const active = new Set(inFlight.map((o) => o.id));
     for (const id of finalReads) if (!active.has(id)) finalReads.delete(id);
     for (const id of resendOrder.keys()) if (!active.has(id)) resendOrder.delete(id);
+    for (const id of senderOrder.keys()) if (!active.has(id)) senderOrder.delete(id);
   };
 
   const pastMaxAge = (order: StoredOrder, now: number) =>
     now - order.expiresAt >= maxAgePastExpiryMs;
 
-  /**
-   * Each decided event, with every expiry checked against the ledger first. Batch failures
-   * isolate per signature so one malformed transaction never aborts the rest of the batch.
-   * When an order is past the wall-clock max age and the ledger is unreadable, it still expires.
-   */
+  /** Checks expiring orders against the ledger; past max age expires even if ledger fails. */
   const fromLedger = async (
     decided: readonly { order: StoredOrder; event: OrderEvent }[],
     now: number,
@@ -159,6 +157,7 @@ export function createSettler(deps: SettlerDeps): Settler {
       if (event == null) return;
       finalReads.delete(order.id);
       resendOrder.delete(order.id);
+      senderOrder.delete(order.id);
       const next = store.update(order.id, (o) =>
         isInFlight(o) ? applyEvent(o, event, clock.now()) : o,
       );
@@ -169,19 +168,27 @@ export function createSettler(deps: SettlerDeps): Settler {
 
   const resendBatch = async (candidates: readonly StoredOrder[]) => {
     if (candidates.length === 0) return;
-    const ordered = [...candidates].sort(
-      (a, b) => (resendOrder.get(a.id) ?? 0) - (resendOrder.get(b.id) ?? 0),
-    );
-    const batch = ordered.slice(0, maxResends);
+    const batch = [...candidates]
+      .sort((a, b) => (resendOrder.get(a.id) ?? 0) - (resendOrder.get(b.id) ?? 0))
+      .slice(0, maxResends);
+    // At most one resend per tick hits Sender, rotated by its own sequence so multiples of maxResends never starve.
+    const senderTarget =
+      deps.sender === null
+        ? null
+        : batch.reduce((best, o) =>
+            (senderOrder.get(o.id) ?? 0) < (senderOrder.get(best.id) ?? 0) ? o : best,
+          );
+    if (senderTarget !== null) {
+      resendSeq += 1;
+      senderOrder.set(senderTarget.id, resendSeq);
+    }
     await Promise.all(
-      batch.map((order, idx) => {
+      batch.map((order) => {
         resendSeq += 1;
         resendOrder.set(order.id, resendSeq);
-        const wire = order.signedWire;
-        if (wire === null) return Promise.resolve();
-        // At most one resend per tick hits Sender so multiple in-flight orders stay under 1 req/s.
-        const sink = idx === 0 ? deps : { rpc: deps.rpc, sender: null };
-        return broadcast(sink, wire);
+        if (order.signedWire === null) return Promise.resolve();
+        const sink = order.id === senderTarget?.id ? deps : { rpc: deps.rpc, sender: null };
+        return broadcast(sink, order.signedWire);
       }),
     );
   };
@@ -202,18 +209,16 @@ export function createSettler(deps: SettlerDeps): Settler {
       return;
     }
     const statuses = statusesRes.value;
-    let height: bigint | null = null;
-    if (heightRes.status === "fulfilled") {
-      height = heightRes.value;
-    } else {
+    const height = heightRes.status === "fulfilled" ? heightRes.value : null;
+    if (heightRes.status === "rejected")
       log.warn("settler.tick_failed", crashFields(heightRes.reason));
-    }
     const resend: StoredOrder[] = [];
     const decided: { order: StoredOrder; event: OrderEvent }[] = [];
+    const expire: OrderEvent = { kind: "expired_unconfirmed" };
     orders.forEach((order, i) => {
       const status = statuses[i] ?? null;
       if (status === null && height === null) {
-        if (pastMaxAge(order, now)) decided.push({ order, event: { kind: "expired_unconfirmed" } });
+        if (pastMaxAge(order, now)) decided.push({ order, event: expire });
         return;
       }
       const outcome = readStatus({
@@ -223,19 +228,10 @@ export function createSettler(deps: SettlerDeps): Settler {
         finalRead: finalReads.has(order.id),
         programAt: deps.programAt(order.id),
       });
-      if (outcome.kind === "event") {
-        decided.push({ order, event: outcome.event });
-        return;
-      }
-      if (pastMaxAge(order, now)) {
-        decided.push({ order, event: { kind: "expired_unconfirmed" } });
-        return;
-      }
-      if (outcome.kind === "final_read") {
-        finalReads.add(order.id);
-        return;
-      }
-      if (outcome.resend && order.state === "submitted" && order.signedWire !== null) {
+      if (outcome.kind === "event") decided.push({ order, event: outcome.event });
+      else if (pastMaxAge(order, now)) decided.push({ order, event: expire });
+      else if (outcome.kind === "final_read") finalReads.add(order.id);
+      else if (outcome.resend && order.state === "submitted" && order.signedWire !== null) {
         resend.push(order);
       }
     });

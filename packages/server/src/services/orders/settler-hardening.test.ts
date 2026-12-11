@@ -141,3 +141,40 @@ describe("settler fromLedger error isolation", () => {
     await s.settler.stop();
   });
 });
+
+describe("settler Sender resend fairness", () => {
+  const recordingSender = () => {
+    const sent: string[] = [];
+    const sender: Sender = {
+      origin: "https://sender.test",
+      send: async (wire) => {
+        const sig = firstSignature(wire);
+        sent.push(sig);
+        return sig;
+      },
+      counters: () => ({ calls: sent.length, rateLimited: 0, errors: 0 }),
+    };
+    return { sender, sent };
+  };
+
+  it("alternates Sender across 2 unseen orders instead of starving the second", async () => {
+    const { sender, sent } = recordingSender();
+    const s = await setup(2, { sender, getTransactions: async (sigs) => sigs.map(() => null) });
+    const [a, b] = s.orders;
+    if (a?.signature == null || b?.signature == null) throw new Error("missing orders");
+    s.settler.wake();
+    for (let i = 0; i < 4; i += 1) await s.step();
+    expect(sent).toEqual([a.signature, b.signature, a.signature, b.signature]);
+    await s.settler.stop();
+  });
+
+  it("rotates Sender through all 4 unseen orders across 4 ticks when count is a multiple of maxResends", async () => {
+    const { sender, sent } = recordingSender();
+    const s = await setup(4, { sender, getTransactions: async (sigs) => sigs.map(() => null) });
+    s.settler.wake();
+    for (let i = 0; i < 4; i += 1) await s.step();
+    expect(sent).toHaveLength(4);
+    expect(new Set(sent)).toEqual(new Set(s.orders.map((o) => o.signature)));
+    await s.settler.stop();
+  });
+});
