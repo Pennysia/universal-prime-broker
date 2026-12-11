@@ -222,6 +222,42 @@ describe("createHashflowProvider", () => {
     expect(auth.log.entries.some((e) => e.fields["reason"] === "auth")).toBe(true);
   });
 
+  it("backs off both discovery and RFQ gates when either endpoint returns 429", async () => {
+    const fromDiscovery = setup({
+      [MM_URL]: { json: mmJson() },
+      [LEVELS_URL]: { status: 429, headers: { "retry-after": "30" }, body: "rate limit" },
+      [RFQ_URL]: { json: rfqJson({ trader: TAKER }) },
+    });
+    expect(
+      await drive(
+        fromDiscovery.provider.quote(noWalletReq, fromDiscovery.ctx),
+        fromDiscovery.timers,
+      ),
+    ).toEqual({ ok: false, status: "rate_limited" });
+    const callsAfterDiscovery429 = fromDiscovery.calls.length;
+    fromDiscovery.clock.advance(100);
+    expect(
+      await fromDiscovery.provider.quote({ ...noWalletReq, taker: TAKER }, fromDiscovery.ctx),
+    ).toEqual({ ok: false, status: "rate_limited" });
+    expect(fromDiscovery.calls).toHaveLength(callsAfterDiscovery429);
+
+    const fromRfq = setup({
+      [MM_URL]: { json: mmJson() },
+      [LEVELS_URL]: { json: levelsJson() },
+      [RFQ_URL]: { status: 429, headers: { "retry-after": "30" }, body: "rate limit" },
+    });
+    expect(await fromRfq.provider.quote({ ...noWalletReq, taker: TAKER }, fromRfq.ctx)).toEqual({
+      ok: false,
+      status: "rate_limited",
+    });
+    fromRfq.clock.advance(100);
+    expect(await fromRfq.provider.quote(noWalletReq, fromRfq.ctx)).toEqual({
+      ok: false,
+      status: "rate_limited",
+    });
+    expect(fromRfq.calls).toHaveLength(1);
+  });
+
   it("refuses unreviewed mints without calling and refuses foreign payloads at build", async () => {
     const { provider, ctx, calls } = setup({});
     const unknown = mint("11111111111111111111111111111112");

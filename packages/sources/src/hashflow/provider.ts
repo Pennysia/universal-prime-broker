@@ -125,7 +125,11 @@ export function createHashflowProvider(options: HashflowOptions): Provider {
       { ...ctx, timers: options.timers },
     );
     if (!answer.ok) {
-      if (answer.httpStatus === 429) gate.rateLimited(hashflowBackOffMs(answer));
+      if (answer.httpStatus === 429) {
+        const backOffMs = hashflowBackOffMs(answer);
+        discoveryGate.rateLimited(backOffMs);
+        rfqGate.rateLimited(backOffMs);
+      }
       return { ok: false, status: hashflowFailure(answer, ctx.log) };
     }
     return { ok: true, json: answer.json, startedAt: answer.startedAt };
