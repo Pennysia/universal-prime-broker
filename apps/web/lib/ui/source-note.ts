@@ -37,6 +37,14 @@ export function sourceName(id: SourceId): string {
       return "Hashflow";
     case "liquidmesh":
       return "LiquidMesh";
+    case "jupiterz":
+      return "JupiterZ";
+    case "oneinch":
+      return "1inch";
+    case "delora":
+      return "Delora";
+    case "sunrise":
+      return "Sunrise";
   }
 }
 

@@ -488,6 +488,11 @@ stops the start with a message naming the variable, never its value.
 | `HASHFLOW_SOURCE` | unset (off) | Public source name assigned by Hashflow with the key; not secret (needs `HASHFLOW_API_KEY`) |
 | `LIQUIDMESH_API_KEY` | unset (off) | Optional LiquidMesh API key (requires `LIQUIDMESH_PRIVATE_KEY`) |
 | `LIQUIDMESH_PRIVATE_KEY` | unset (off) | Ed25519 private key bound to `LIQUIDMESH_API_KEY` for JWT signing (needs `LIQUIDMESH_API_KEY`) |
+| `JUPITERZ_API_KEY` | unset (off) | Optional JupiterZ RFQ API key (`x-api-key`) |
+| `ONEINCH_API_KEY` | unset (off) | Optional 1inch Solana API key (Bearer token) |
+| `DELORA_API_KEY` | unset (off) | Optional Delora swap API key (requires `DELORA_PROJECT_ID`) |
+| `DELORA_PROJECT_ID` | unset (off) | Public Delora integrator/project ID (needs `DELORA_API_KEY`) |
+| `SUNRISE_API_KEY` | unset (off) | Optional Sunrise swap API key (Bearer token) |
 | `API_HOST` | `127.0.0.1` | Address the API binds to |
 | `API_PORT` | `4020` | Port the API listens on (`1`–`65535`) |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (`0`–`5`) |

@@ -152,4 +152,51 @@ export const PROVIDER_FACTS: Readonly<Record<ProviderId, readonly ProviderFact[]
       text: "Swap instruction checked against the allowlist and wrapped in Pennysia's on-chain guard.",
     },
   ],
+  jupiterz: [
+    { label: "Access", text: "Requires a JupiterZ API key on the server (JUPITERZ_API_KEY)." },
+    {
+      label: "Firm quotes",
+      text: "Market makers sign firm output quotes before expiry with zero AMM slippage.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Verified against the JupiterZ program allowlist and wrapped with Pennysia's minimum check.",
+    },
+  ],
+  oneinch: [
+    { label: "Access", text: "Requires a 1inch Portal API key on the server (ONEINCH_API_KEY)." },
+    {
+      label: "Order creation",
+      text: "Deterministic escrow order instruction checked against exact mints and amounts.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Zero foreign signers or fee skims; simulated before the wallet signs.",
+    },
+  ],
+  delora: [
+    {
+      label: "Access",
+      text: "Requires Delora credentials on the server (DELORA_API_KEY and DELORA_PROJECT_ID).",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero platform fee requested; ranked net of estimated priority fees and rent.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Single swap instruction extracted, allowlist-verified, and guarded on-chain.",
+    },
+  ],
+  sunrise: [
+    { label: "Access", text: "Requires a Sunrise API key on the server (SUNRISE_API_KEY)." },
+    {
+      label: "Fee handling",
+      text: "Zero partner fee requested; extra fee transfers are refused at parse time.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Verified against the Sunrise program allowlist and simulated with Pennysia's floor check.",
+    },
+  ],
 };

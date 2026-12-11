@@ -148,6 +148,42 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     site: "https://liquidmesh.io",
     docs: "https://docs.liquidmesh.io",
   },
+  jupiterz: {
+    name: "JupiterZ",
+    category: "rfq",
+    kindLabel: "Market makers (RFQ)",
+    keyed: true,
+    summary: "Jupiter's firm-quote RFQ orderflow engine with zero AMM price impact.",
+    site: "https://jup.ag",
+    x: "JupiterExchange",
+    docs: "https://dev.jup.ag/",
+  },
+  oneinch: {
+    name: "1inch",
+    category: "rfq",
+    kindLabel: "Market makers (Fusion)",
+    keyed: true,
+    summary: "1inch Solana intent-based swap quoting with Dutch-auction resolver fills.",
+    site: "https://1inch.io",
+    x: "1inch",
+    docs: "https://portal.1inch.dev/",
+  },
+  delora: {
+    name: "Delora",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Solana multi-venue swap router quoting deep on-chain liquidity pools.",
+    site: "https://delora.io",
+  },
+  sunrise: {
+    name: "Sunrise",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Solana routing API aggregating major AMMs and concentrated liquidity pools.",
+    site: "https://sunrise.trade",
+  },
 };
 
 export const PROVIDER_PROFILES: readonly ProviderProfile[] = PROVIDER_ORDER.map((id) => ({

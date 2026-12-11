@@ -17,7 +17,11 @@ export type ProviderId =
   | "bitget"
   | "binance"
   | "hashflow"
-  | "liquidmesh";
+  | "liquidmesh"
+  | "jupiterz"
+  | "oneinch"
+  | "delora"
+  | "sunrise";
 /** aggregator: routes over pools; rfq: a market maker signs a firm price (Hashflow). */
 export type ProviderKind = "aggregator" | "rfq";
 
@@ -33,6 +37,10 @@ export const PROVIDER_ORDER: readonly ProviderId[] = [
   "binance",
   "hashflow",
   "liquidmesh",
+  "jupiterz",
+  "oneinch",
+  "delora",
+  "sunrise",
 ];
 
 export interface QuoteRequest {

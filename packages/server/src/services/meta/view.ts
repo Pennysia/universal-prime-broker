@@ -41,6 +41,10 @@ const KEYED_WHEN_OFF: Readonly<Record<ProviderId, boolean>> = {
   binance: true,
   hashflow: true,
   liquidmesh: true,
+  jupiterz: true,
+  oneinch: true,
+  delora: true,
+  sunrise: true,
 };
 
 /** Every known provider in PROVIDER_ORDER, on or off. */

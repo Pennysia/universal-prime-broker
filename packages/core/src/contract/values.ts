@@ -38,6 +38,10 @@ export const ProviderIdSchema = picklistOf<ProviderId>({
   binance: true,
   hashflow: true,
   liquidmesh: true,
+  jupiterz: true,
+  oneinch: true,
+  delora: true,
+  sunrise: true,
 });
 
 export const SourceIdSchema = picklistOf<SourceId>({
@@ -55,6 +59,10 @@ export const SourceIdSchema = picklistOf<SourceId>({
   binance: true,
   hashflow: true,
   liquidmesh: true,
+  jupiterz: true,
+  oneinch: true,
+  delora: true,
+  sunrise: true,
 });
 
 export const PlanIdSchema = picklistOf<PlanId>({ keyless: true, demo: true, analyst: true });

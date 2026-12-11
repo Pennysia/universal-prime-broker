@@ -6,11 +6,14 @@ import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
 import { BINANCE_RULES } from "./binance/rules";
 import { BITGET_RULES } from "./bitget/rules";
+import { DELORA_RULES } from "./delora/program";
 import { DFLOW_RULES } from "./dflow/rules";
 import { HASHFLOW_RULES } from "./hashflow/rules";
 import { JUPITER_RULES } from "./jupiter/rules";
+import { JUPITERZ_RULES } from "./jupiterz/program";
 import { LIQUIDMESH_RULES } from "./liquidmesh/rules";
 import { OKX_RULES } from "./okx/rules";
+import { ONEINCH_RULES } from "./oneinch/program";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { RAYDIUM_RULES } from "./raydium/rules";
 import {
@@ -21,6 +24,7 @@ import {
   providerAvailability,
   type RegistryDeps,
 } from "./registry";
+import { SUNRISE_RULES } from "./sunrise/program";
 import { TITAN_RULES } from "./titan/rules";
 import type { Provider } from "./types";
 import { ZEROX_RULES } from "./zerox/rules";
@@ -94,7 +98,7 @@ describe("createProviderRegistry", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists all 11 providers: keyless enabled and keyed as needsKey without credentials", () => {
+  it("lists all 15 providers: keyless enabled and keyed as needsKey without credentials", () => {
     expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
@@ -108,10 +112,14 @@ describe("createProviderRegistry", () => {
       { id: "binance", enabled: false, needsKey: true },
       { id: "hashflow", enabled: false, needsKey: true },
       { id: "liquidmesh", enabled: false, needsKey: true },
+      { id: "jupiterz", enabled: false, needsKey: true },
+      { id: "oneinch", enabled: false, needsKey: true },
+      { id: "delora", enabled: false, needsKey: true },
+      { id: "sunrise", enabled: false, needsKey: true },
     ]);
   });
 
-  it("enables all 11 providers in PROVIDER_ORDER when every credential is complete", () => {
+  it("enables all 15 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
@@ -122,6 +130,10 @@ describe("createProviderRegistry", () => {
       binance: { ...credential("bn"), secret: secret("s") },
       hashflow: { ...credential("hf"), project: "upb" },
       liquidmesh: { ...credential("lm"), secret: secret(TEST_ED25519_SEED) },
+      jupiterz: credential("jz"),
+      oneinch: credential("1i"),
+      delora: { ...credential("dl"), project: "pennysia" },
+      sunrise: credential("sr"),
     };
     const registry = createProviderRegistry(keys, deps);
     expect(registry.list().map((p) => p.id)).toEqual(PROVIDER_ORDER);
@@ -137,6 +149,10 @@ describe("createProviderRegistry", () => {
       ...BINANCE_RULES,
       ...HASHFLOW_RULES,
       ...LIQUIDMESH_RULES,
+      ...JUPITERZ_RULES,
+      ...ONEINCH_RULES,
+      ...DELORA_RULES,
+      ...SUNRISE_RULES,
     ]);
   });
 });
