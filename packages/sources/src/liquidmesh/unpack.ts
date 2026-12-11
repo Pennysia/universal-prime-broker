@@ -33,6 +33,9 @@ import {
   LIQUIDMESH_SHARED_ALT,
   LIQUIDMESH_SWAP_DISCRIMINATOR,
   MAX_V0_TRANSACTION_BYTES,
+  MAX_V1_ACCOUNTS,
+  MAX_V1_INSTRUCTIONS,
+  MAX_V1_TRANSACTION_BYTES,
   SWAP_ACCOUNTS,
   SWAP_DATA,
 } from "./program";
@@ -116,7 +119,13 @@ async function resolveMessage(
   }
   const baseKeys = staticKeyRoles(msg.staticAccounts, msg.header);
   if (msg.version === 1) {
-    if (msg.instructionHeaders.length !== msg.instructionPayloads.length) {
+    if (bytesLen > MAX_V1_TRANSACTION_BYTES) return bad("v1_size");
+    if ((msg.configMask & ~0x1f) !== 0) return bad("v1_config_mask");
+    if (msg.staticAccounts.length > MAX_V1_ACCOUNTS) return bad("v1_accounts");
+    if (
+      msg.instructionHeaders.length > MAX_V1_INSTRUCTIONS ||
+      msg.instructionHeaders.length !== msg.instructionPayloads.length
+    ) {
       return bad("v1_instructions");
     }
     const instructions: RawInstruction[] = msg.instructionHeaders.map((hdr, i) => {

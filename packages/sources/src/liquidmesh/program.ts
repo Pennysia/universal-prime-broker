@@ -59,6 +59,9 @@ export const SWAP_ACCOUNTS = Object.freeze({
 /** Max wire bytes: 1,232 for v0 (MTU packet limit), 4,096 for V1 (SIMD-0385 / SIMD-0296). */
 export const MAX_V0_TRANSACTION_BYTES = 1_232;
 export const MAX_V1_TRANSACTION_BYTES = 4_096;
+/** SIMD-0385 V1 structural limits: at most 64 static accounts and 64 instructions. */
+export const MAX_V1_ACCOUNTS = 64;
+export const MAX_V1_INSTRUCTIONS = 64;
 
 /** Max length of optional opaque `extraInfo` JSON string echoed back in `swapInfo`. */
 export const MAX_EXTRA_INFO_BYTES = 4_096;
