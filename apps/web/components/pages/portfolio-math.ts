@@ -9,18 +9,23 @@ import type { EnrichedToken } from "../../lib/market/catalog";
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const SOL_DECIMALS = 9;
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const USDC_DECIMALS = 6;
 
 export interface PortfolioHolding {
   readonly token: EnrichedToken;
   readonly raw: bigint;
   readonly balanceText: string;
   readonly valueUsd: number | null;
+  readonly sharePct: number | null;
 }
 
 export interface PortfolioSummary {
   readonly holdings: readonly PortfolioHolding[];
   readonly solRaw: bigint;
   readonly solBalanceText: string;
+  readonly cashUsdcRaw: bigint;
+  readonly cashUsdcText: string;
   readonly totalReviewedUsd: number | null;
   readonly unpricedCount: number;
 }
@@ -44,12 +49,18 @@ export function buildPortfolioSummary(
 ): PortfolioSummary {
   const wrappedSolRaw = balances.tokens[SOL_MINT] ?? 0n;
   const solRaw = balances.lamports + wrappedSolRaw;
-  const holdings: PortfolioHolding[] = [];
+  const cashUsdcRaw = balances.tokens[USDC_MINT] ?? 0n;
+  const rawHoldings: {
+    token: EnrichedToken;
+    raw: bigint;
+    balanceText: string;
+    valueUsd: number | null;
+  }[] = [];
 
   for (const token of tokens) {
     const raw = token.mint === SOL_MINT ? solRaw : (balances.tokens[token.mint] ?? 0n);
     if (raw <= 0n) continue;
-    holdings.push({
+    rawHoldings.push({
       token,
       raw,
       balanceText: `${formatAmount(raw, token.decimals)} ${token.symbol}`,
@@ -57,7 +68,7 @@ export function buildPortfolioSummary(
     });
   }
 
-  holdings.sort((a, b) => {
+  rawHoldings.sort((a, b) => {
     if (a.valueUsd === null && b.valueUsd === null)
       return a.token.symbol.localeCompare(b.token.symbol);
     if (a.valueUsd === null) return 1;
@@ -69,7 +80,7 @@ export function buildPortfolioSummary(
   let pricedCount = 0;
   let unpricedCount = 0;
 
-  for (const row of holdings) {
+  for (const row of rawHoldings) {
     if (row.valueUsd === null) {
       unpricedCount += 1;
     } else {
@@ -78,12 +89,22 @@ export function buildPortfolioSummary(
     }
   }
 
-  const totalReviewedUsd = holdings.length === 0 ? 0 : pricedCount > 0 ? pricedSum : null;
+  const totalReviewedUsd = rawHoldings.length === 0 ? 0 : pricedCount > 0 ? pricedSum : null;
+
+  const holdings: PortfolioHolding[] = rawHoldings.map((row) => ({
+    ...row,
+    sharePct:
+      totalReviewedUsd !== null && totalReviewedUsd > 0 && row.valueUsd !== null
+        ? (row.valueUsd / totalReviewedUsd) * 100
+        : null,
+  }));
 
   return {
     holdings,
     solRaw,
     solBalanceText: `${formatAmount(solRaw, SOL_DECIMALS)} SOL`,
+    cashUsdcRaw,
+    cashUsdcText: `$${formatAmount(cashUsdcRaw, USDC_DECIMALS)}`,
     totalReviewedUsd,
     unpricedCount,
   };

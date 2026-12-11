@@ -14,6 +14,7 @@ import { BookmarksView } from "./BookmarksView";
 import { CategoryView } from "./CategoryView";
 import { CompareView, parseCompareSymbols } from "./CompareView";
 import { filterCategoryTokens, resolveCategorySlug, sortCategoryTokens } from "./category-slugs";
+import { buildTokensCsv } from "./csv-export";
 import { PortfolioView } from "./PortfolioView";
 import { buildPortfolioSummary, holdingUsdValue, SOL_MINT } from "./portfolio-math";
 
@@ -96,6 +97,8 @@ describe("/compare page and helpers", () => {
       </ApiProvider>,
     );
     expect(html).toContain("7-day normalized comparison of SOL, JUP");
+    expect(html).toContain("Rank by market cap");
+    expect(html).toContain("#1");
     expect(html).toContain("$185.50");
     expect(html).toContain("$0.9200");
     expect(html).toContain("—");
@@ -123,10 +126,16 @@ describe("/portfolio page and bigint valuation", () => {
 
     expect(summary.solRaw).toBe(2_500_000_000n);
     expect(summary.solBalanceText).toBe("2.5 SOL");
+    expect(summary.cashUsdcText).toBe("$1,250");
     expect(summary.holdings).toHaveLength(3);
     expect(summary.holdings[0]?.token.symbol).toBe("USDC");
+    expect(summary.holdings[0]?.sharePct).toBeGreaterThan(60);
     expect(summary.totalReviewedUsd).toBeCloseTo(1250 + 2.5 * 185.5 + 100 * 0.92, 2);
     expect(summary.unpricedCount).toBe(0);
+
+    const csv = buildTokensCsv(enriched.slice(0, 2));
+    expect(csv).toContain("Symbol,Name,Mint,Category,Price (USD)");
+    expect(csv).toContain("SOL,Solana,");
   });
 
   it("fails closed to null total when held tokens have no live prices", () => {
@@ -184,6 +193,10 @@ describe("/portfolio page and bigint valuation", () => {
     expect(holdingsHtml).toContain("Run Fill Report →");
     expect(holdingsHtml).toContain(`/report?wallet=${TEST_WALLET}`);
     expect(holdingsHtml).toContain("Total reviewed value");
+    expect(holdingsHtml).toContain("Cash (USDC)");
+    expect(holdingsHtml).toContain("$500");
+    expect(holdingsHtml).toContain("Deposit");
+    expect(holdingsHtml).toContain("Withdraw");
     expect(holdingsHtml).toContain("3 SOL");
     expect(holdingsHtml).toContain("Swap →");
     expect(holdingsHtml).not.toMatch(/ style\s*=/);
@@ -270,6 +283,7 @@ describe("/category/[slug] pages", () => {
     expect(tokensHtml).toContain("<h1>Tokens</h1>");
     expect(tokensHtml).toContain("Combined market cap");
     expect(tokensHtml).toContain("24h category move");
+    expect(tokensHtml).toContain("Export CSV");
     expect(tokensHtml).toContain('href="/t/SOL"');
     expect(tokensHtml).not.toMatch(/ style\s*=/);
 

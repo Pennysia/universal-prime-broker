@@ -73,11 +73,13 @@ function formatOutputCell(order: PortfolioOrderWire): {
   return { amountText: DASH, label: null };
 }
 
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+
 /** Recent swap order history table wired to `/api/v1/portfolio/:wallet/orders` with CSV export. */
 export function PortfolioOrdersTable({
   wallet,
   initialData,
-  fetchFn = (input, init) => fetch(input, init),
+  fetchFn = defaultFetch,
 }: PortfolioOrdersTableProps) {
   const [data, setData] = useState<PortfolioOrdersPageWire | null>(initialData ?? null);
   const [loading, setLoading] = useState<boolean>(initialData === undefined);

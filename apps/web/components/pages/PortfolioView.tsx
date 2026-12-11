@@ -2,11 +2,10 @@
 
 import type { WalletBalances } from "@upb/core/contract/balances";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
-import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
+import { enrichTokens, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
@@ -15,6 +14,7 @@ import { DepositModal } from "../account/DepositModal";
 import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
 import { WithdrawModal } from "../account/WithdrawModal";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
+import { PortfolioSide } from "./PortfolioSide";
 import styles from "./pages.module.css";
 import { buildPortfolioSummary } from "./portfolio-math";
 import { type PortfolioTab, parsePortfolioTab } from "./query-params";
@@ -39,6 +39,7 @@ export function PortfolioView({
   const [tab, setTab] = useState<PortfolioTab>(initialTab);
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const liveWallet = useWallet();
   const wallet = walletOverride ?? liveWallet;
   const connectedAddress = wallet.status === "connected" ? wallet.address : null;
@@ -81,93 +82,121 @@ export function PortfolioView({
     }
   };
 
+  const handleCopyAddress = () => {
+    if (connectedAddress === null || typeof navigator === "undefined") return;
+    void navigator.clipboard?.writeText(connectedAddress).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  };
+
   return (
-    <article className={styles["page"]}>
-      <header className={styles["header"]}>
+    <article className={styles["pfProduct"]}>
+      <header className={styles["pfHead"]}>
         <div className={styles["headerText"]}>
           <h1>Portfolio</h1>
-          <p className={styles["lede"]}>
-            {connectedAddress !== null ? (
-              <>
-                Wallet <span className={styles["mono"]}>{shortAddress(connectedAddress)}</span> —
-                reviewed Solana balances read directly from RPC.
-              </>
-            ) : (
-              "Your reviewed Solana token holdings and browser watchlist."
-            )}
-          </p>
+          {connectedAddress !== null ? (
+            <p className={styles["pfAddress"]}>
+              <span className={styles["mono"]}>{shortAddress(connectedAddress)}</span>
+              <button type="button" className={styles["pfCopyBtn"]} onClick={handleCopyAddress}>
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </p>
+          ) : (
+            <p className={styles["lede"]}>Your reviewed Solana holdings and local watchlist.</p>
+          )}
         </div>
-        {connectedAddress !== null ? (
-          <div className={styles["headerActions"]}>
-            <button
-              type="button"
-              className={styles["ghostLink"]}
-              onClick={() => setDepositOpen(true)}
-            >
-              Deposit
-            </button>
-            <button
-              type="button"
-              className={styles["ghostLink"]}
-              onClick={() => setWithdrawOpen(true)}
-            >
-              Withdraw
-            </button>
-            <Link
-              href={`/report?wallet=${encodeURIComponent(connectedAddress)}`}
-              className={styles["primaryLink"]}
-            >
-              Run Fill Report →
-            </Link>
-          </div>
-        ) : null}
       </header>
 
-      <div className={styles["tabs"]} role="tablist" aria-label="Portfolio sections">
-        <button
-          type="button"
-          id="portfolio-tab-holdings"
-          role="tab"
-          aria-selected={tab === "holdings"}
-          aria-controls="portfolio-panel-holdings"
-          className={cx(styles["tab"], tab === "holdings" && styles["tabActive"])}
-          onClick={() => switchTab("holdings")}
-        >
-          Holdings
-          {summary !== null ? (
-            <span className={styles["tabCount"]}>{summary.holdings.length}</span>
-          ) : null}
-        </button>
-        <button
-          type="button"
-          id="portfolio-tab-watchlist"
-          role="tab"
-          aria-selected={tab === "watchlist"}
-          aria-controls="portfolio-panel-watchlist"
-          className={cx(styles["tab"], tab === "watchlist" && styles["tabActive"])}
-          onClick={() => switchTab("watchlist")}
-        >
-          Watchlist
-          <span className={styles["tabCount"]}>{savedTokens.length}</span>
-        </button>
+      {connectedAddress !== null ? (
+        <section className={styles["pfSummaryArea"]} aria-label="Portfolio summary">
+          <div className={styles["pfTotalBlock"]}>
+            <span className={styles["pfTotalLabel"]}>Total reviewed value</span>
+            <p className={styles["pfTotalValue"]}>
+              {summary === null ? "—" : formatUsd(summary.totalReviewedUsd)}
+            </p>
+          </div>
+          <dl className={styles["stats3"]}>
+            <div className={styles["stat"]}>
+              <dt>Cash (USDC)</dt>
+              <dd className={styles["statValue"]}>
+                {summary === null ? "—" : summary.cashUsdcText}
+              </dd>
+              <dd className={styles["statNote"]}>Available for spot swaps</dd>
+            </div>
+            <div className={styles["stat"]}>
+              <dt>SOL balance</dt>
+              <dd className={styles["statValue"]}>
+                {summary === null ? "—" : summary.solBalanceText}
+              </dd>
+              <dd className={styles["statNote"]}>Native + wrapped SOL</dd>
+            </div>
+            <div className={styles["stat"]}>
+              <dt>Holdings</dt>
+              <dd className={styles["statValue"]}>
+                {summary === null ? "—" : String(summary.holdings.length)}
+              </dd>
+              <dd className={styles["statNote"]}>Non-zero reviewed tokens</dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+
+      <PortfolioSide
+        connectedAddress={connectedAddress}
+        summary={summary}
+        watchlistCount={savedTokens.length}
+        onDeposit={() => setDepositOpen(true)}
+        onWithdraw={() => setWithdrawOpen(true)}
+      />
+
+      <div className={styles["pfTabsArea"]}>
+        <div className={styles["tabs"]} role="tablist" aria-label="Portfolio sections">
+          <button
+            type="button"
+            id="portfolio-tab-holdings"
+            role="tab"
+            aria-selected={tab === "holdings"}
+            aria-controls="portfolio-panel-holdings"
+            className={cx(styles["tab"], tab === "holdings" && styles["tabActive"])}
+            onClick={() => switchTab("holdings")}
+          >
+            Holdings
+            {summary !== null ? (
+              <span className={styles["tabCount"]}>{summary.holdings.length}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            id="portfolio-tab-watchlist"
+            role="tab"
+            aria-selected={tab === "watchlist"}
+            aria-controls="portfolio-panel-watchlist"
+            className={cx(styles["tab"], tab === "watchlist" && styles["tabActive"])}
+            onClick={() => switchTab("watchlist")}
+          >
+            Watchlist
+            <span className={styles["tabCount"]}>{savedTokens.length}</span>
+          </button>
+        </div>
+
+        {tab === "holdings" ? (
+          <div className={styles["pfTabStack"]}>
+            <HoldingsPanel
+              connected={connectedAddress !== null}
+              summary={summary}
+              loadError={balances.status === "error"}
+            />
+            {connectedAddress !== null ? <PortfolioOrdersTable wallet={connectedAddress} /> : null}
+          </div>
+        ) : (
+          <WatchlistTabPanel
+            savedTokens={savedTokens}
+            onToggle={(mint) => liveBookmarks.toggle(mint)}
+          />
+        )}
       </div>
 
-      {tab === "holdings" ? (
-        <>
-          <HoldingsPanel
-            connected={connectedAddress !== null}
-            summary={summary}
-            loadError={balances.status === "error"}
-            watchlistCount={savedTokens.length}
-          />
-          {connectedAddress !== null ? <PortfolioOrdersTable wallet={connectedAddress} /> : null}
-        </>
-      ) : (
-        <WatchlistTabPanel
-          savedTokens={savedTokens}
-          onToggle={(mint) => liveBookmarks.toggle(mint)}
-        />
-      )}
       {connectedAddress !== null ? (
         <>
           <DepositModal

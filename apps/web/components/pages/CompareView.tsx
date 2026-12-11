@@ -46,6 +46,13 @@ export function CompareView({ initialSymbols, initialMarket }: CompareViewProps)
   const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
   const bySymbol = useMemo(() => new Map(enriched.map((t) => [t.symbol, t])), [enriched]);
 
+  const rankByMint = useMemo(() => {
+    const ranked = enriched
+      .filter((t) => t.marketCapUsd !== null && t.marketCapUsd > 0)
+      .sort((a, b) => (b.marketCapUsd ?? 0) - (a.marketCapUsd ?? 0));
+    return new Map(ranked.map((t, i) => [t.mint, i + 1]));
+  }, [enriched]);
+
   const picked = useMemo(
     () =>
       selected
@@ -79,8 +86,15 @@ export function CompareView({ initialSymbols, initialMarket }: CompareViewProps)
     { label: "1h", render: (t) => <ChangeBadge value={t.change1hPct} variant="arrow" /> },
     { label: "24h", render: (t) => <ChangeBadge value={t.change24hPct} variant="arrow" /> },
     { label: "7d", render: (t) => <ChangeBadge value={t.change7dPct} variant="arrow" /> },
-    { label: "24h Volume", render: (t) => formatCompact(t.volume24hUsd) },
     { label: "Market Cap", render: (t) => formatCompact(t.marketCapUsd) },
+    {
+      label: "Rank by market cap",
+      render: (t) => {
+        const rank = rankByMint.get(t.mint);
+        return rank === undefined ? "—" : `#${rank}`;
+      },
+    },
+    { label: "24h Volume", render: (t) => formatCompact(t.volume24hUsd) },
     { label: "24h High / Low", render: (t) => formatHighLow(t.high24hUsd, t.low24hUsd) },
     {
       label: "Program",
@@ -102,8 +116,8 @@ export function CompareView({ initialSymbols, initialMarket }: CompareViewProps)
         <div className={styles["headerText"]}>
           <h1>Compare tokens</h1>
           <p className={styles["lede"]}>
-            Compare up to four reviewed Solana tokens side by side. Seven-day curves are rebased to
-            100 so relative performance sits on one scale.
+            Up to four reviewed Solana tokens side by side. Seven-day performance is rebased to 100,
+            so the curves compare moves rather than nominal prices.
           </p>
         </div>
         <div className={styles["headerActions"]}>
@@ -115,7 +129,7 @@ export function CompareView({ initialSymbols, initialMarket }: CompareViewProps)
 
       <section className={styles["chipBar"]} aria-label="Select tokens to compare">
         <div className={styles["chipBarHead"]}>
-          <span className={styles["chipBarLabel"]}>Reviewed tokens</span>
+          <span className={styles["chipBarLabel"]}>Select up to {COMPARE_MAX} tokens</span>
           <span className={styles["countPill"]}>
             {selected.length} / {COMPARE_MAX} selected
           </span>
@@ -155,49 +169,52 @@ export function CompareView({ initialSymbols, initialMarket }: CompareViewProps)
         }))}
       />
 
-      <div className={styles["tableWrap"]}>
-        <table className={styles["table"]}>
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              {picked.map((token, idx) => {
-                const dotClass = DOT_CLASSES[idx] ?? "dot0";
-                return (
-                  <th key={token.mint} scope="col" className={styles["num"]}>
-                    <Link href={tokenPath(token.symbol)} className={styles["colHeadToken"]}>
-                      <span className={cx(styles["dot"], styles[dotClass])} aria-hidden="true" />
-                      <TokenLogo
-                        url={token.logoUrl}
-                        mint={token.mint}
-                        symbol={token.symbol}
-                        size={20}
-                      />
-                      <span>{token.symbol}</span>
-                    </Link>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.label}>
-                <th scope="row">{row.label}</th>
-                {picked.map((token) => (
-                  <td key={token.mint} className={styles["num"]}>
-                    {row.render(token)}
-                  </td>
-                ))}
+      <div className={styles["panel"]}>
+        <div className={styles["panelScroll"]}>
+          <table className={styles["cleanTable"]}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className={styles["srOnly"]}>Metric</span>
+                </th>
+                {picked.map((token, idx) => {
+                  const dotClass = DOT_CLASSES[idx] ?? "dot0";
+                  return (
+                    <th key={token.mint} scope="col" className={styles["num"]}>
+                      <Link href={tokenPath(token.symbol)} className={styles["colHeadToken"]}>
+                        <span className={cx(styles["dot"], styles[dotClass])} aria-hidden="true" />
+                        <TokenLogo
+                          url={token.logoUrl}
+                          mint={token.mint}
+                          symbol={token.symbol}
+                          size={20}
+                        />
+                        <span>{token.symbol}</span>
+                      </Link>
+                    </th>
+                  );
+                })}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <th scope="row">{row.label}</th>
+                  {picked.map((token) => (
+                    <td key={token.mint} className={styles["num"]}>
+                      {row.render(token)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={styles["panelFoot"]}>
+          Market prices, volumes, and 7-day history: CoinGecko API. Missing figures appear as — and
+          are never estimated. <Link href="/methodology">Methodology</Link>
+        </p>
       </div>
-
-      <p className={styles["footNote"]}>
-        Market prices, volumes, and 7-day history: CoinGecko API. Missing figures are shown as — and
-        never estimated.
-      </p>
     </article>
   );
 }

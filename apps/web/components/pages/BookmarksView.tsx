@@ -2,13 +2,15 @@
 
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
+import { downloadTokensCsv } from "./csv-export";
 import styles from "./pages.module.css";
 import { TokenCard } from "./TokenCard";
+import { LayoutToggle, TokenTableList, type ViewMode } from "./TokenTableList";
 
 const POPULAR_SYMBOLS = ["SOL", "JUP", "BONK", "mSOL"] as const;
 
@@ -18,6 +20,7 @@ export interface BookmarksViewProps {
 }
 
 export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksViewProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const bookmarks = useBookmarks();
   const market = useResource("market", (api, signal) => api.market({ signal }));
 
@@ -50,11 +53,13 @@ export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksView
             </span>
           </div>
           <p className={styles["lede"]}>
-            Reviewed Solana tokens you&apos;ve starred. Kept locally in this browser — no account
-            required.
+            Tokens you&apos;ve saved, kept locally on this device — no account required.
           </p>
         </div>
         <div className={styles["headerActions"]}>
+          <Link href="/portfolio?tab=watchlist" className={styles["ghostLink"]}>
+            Open in Portfolio
+          </Link>
           <Link href="/" className={styles["ghostLink"]}>
             Explore all tokens
           </Link>
@@ -88,13 +93,44 @@ export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksView
           </div>
         </section>
       ) : (
-        <ul className={styles["cardGrid"]}>
-          {saved.map((token) => (
-            <li key={token.mint}>
-              <TokenCard token={token} saved onToggleBookmark={(mint) => bookmarks.toggle(mint)} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className={styles["toolbar"]}>
+            <span className={styles["mutedText"]}>
+              {saved.length} {saved.length === 1 ? "saved token" : "saved tokens"}
+            </span>
+            <div className={styles["controls"]}>
+              <button
+                type="button"
+                className={styles["ghostBtn"]}
+                onClick={() => downloadTokensCsv(saved, "watchlist")}
+              >
+                Export CSV
+              </button>
+              <LayoutToggle value={viewMode} onChange={setViewMode} />
+            </div>
+          </div>
+
+          {viewMode === "grid" ? (
+            <ul className={styles["cardGrid"]}>
+              {saved.map((token) => (
+                <li key={token.mint}>
+                  <TokenCard
+                    token={token}
+                    saved
+                    onToggleBookmark={(mint) => bookmarks.toggle(mint)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <TokenTableList
+              tokens={saved}
+              isSaved={() => true}
+              onToggleBookmark={(mint) => bookmarks.toggle(mint)}
+              show7d={false}
+            />
+          )}
+        </>
       )}
     </article>
   );

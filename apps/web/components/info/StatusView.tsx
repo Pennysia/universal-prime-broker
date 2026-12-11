@@ -111,7 +111,11 @@ export function StatusView() {
                       <span
                         className={cx(
                           styles["pill"],
-                          enabled ? styles["pillUp"] : styles["pillMuted"],
+                          enabled
+                            ? styles["pillUp"]
+                            : live?.needsKey === true
+                              ? styles["pillWarn"]
+                              : styles["pillMuted"],
                         )}
                       >
                         {label}

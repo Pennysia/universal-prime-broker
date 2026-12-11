@@ -13,14 +13,22 @@ import { cx } from "../../lib/ui/cx";
 import { ProviderLogo } from "../ui/ProviderLogo";
 import styles from "./providers.module.css";
 
-function statusOf(view: ProviderView | undefined): { text: string; active: boolean } | null {
+type StatusTone = "up" | "warn" | "muted";
+
+function statusOf(view: ProviderView | undefined): { text: string; tone: StatusTone } | null {
   if (view === undefined) return null;
-  if (view.enabled) return { text: "Quoting", active: true };
-  if (view.needsKey) return { text: "Needs API key", active: false };
-  return { text: "Off", active: false };
+  if (view.enabled) return { text: "Quoting", tone: "up" };
+  if (view.needsKey) return { text: "Needs API key", tone: "warn" };
+  return { text: "Off", tone: "muted" };
 }
 
-/** Providers directory: live /api/v1/meta summary stats and grouped provider cards. */
+const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
+  up: "statusUp",
+  warn: "statusWarn",
+  muted: "statusMuted",
+};
+
+/** Providers directory: live /api/v1/meta summary stats and category-grouped provider cards. */
 export function ProvidersDirectory() {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const byId = new Map((meta.data?.providers ?? []).map((p) => [p.id, p]));
@@ -32,7 +40,7 @@ export function ProvidersDirectory() {
     {
       label: "Liquidity sources",
       value: String(PROVIDER_PROFILES.length),
-      note: "Aggregators, AMM protocols, and RFQ market makers queried per swap",
+      note: "Aggregators, AMMs, and RFQ market makers queried per order",
     },
     {
       label: "Quoting now",
@@ -42,7 +50,7 @@ export function ProvidersDirectory() {
     {
       label: "Keyless sources",
       value: String(keylessCount),
-      note: `${keyedCount} additional providers activate automatically when keys are configured`,
+      note: `${keyedCount} additional providers activate automatically when keys are set`,
     },
     {
       label: "On-chain guard",
@@ -121,12 +129,7 @@ function ProviderCard({
         <ProviderLogo provider={profile.id} label={profile.name} size={40} />
         <span className={styles["cardName"]}>{profile.name}</span>
         {status === null ? null : (
-          <span
-            className={cx(
-              styles["status"],
-              status.active ? styles["statusUp"] : styles["statusMuted"],
-            )}
-          >
+          <span className={cx(styles["status"], styles[STATUS_CLASS[status.tone]])}>
             {status.text}
           </span>
         )}
@@ -137,7 +140,17 @@ function ProviderCard({
         <span>·</span>
         <span>Guarded on-chain</span>
         <span className={styles["go"]} aria-hidden="true">
-          View ↗
+          View
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M7 17L17 7M9 7h8v8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
       </span>
     </Link>

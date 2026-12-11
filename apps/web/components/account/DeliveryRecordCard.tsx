@@ -61,11 +61,13 @@ function deltaToneClass(bps: number | null): string | undefined {
   return undefined;
 }
 
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+
 /** Execution accuracy card wired to `/api/v1/delivery`; explicit empty state when 0 fills landed. */
 export function DeliveryRecordCard({
   provider,
   initialSummary,
-  fetchFn = (input, init) => fetch(input, init),
+  fetchFn = defaultFetch,
 }: DeliveryRecordCardProps) {
   const [summary, setSummary] = useState<DeliverySummaryWire | null>(initialSummary ?? null);
   const [loading, setLoading] = useState<boolean>(initialSummary === undefined);

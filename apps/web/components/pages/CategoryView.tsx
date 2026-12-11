@@ -9,15 +9,11 @@ import {
   categoryIndex,
   enrichTokens,
   formatCompact,
-  formatUsd,
   marketPulse,
   type TokenMarketData,
 } from "../../lib/market/catalog";
-import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
-import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { DotSpark } from "../visuals/DotSpark";
 import {
   CATEGORY_PAGES,
   type CategoryPageDef,
@@ -26,10 +22,10 @@ import {
   filterCategoryTokens,
   sortCategoryTokens,
 } from "./category-slugs";
+import { downloadTokensCsv } from "./csv-export";
 import styles from "./pages.module.css";
-import { StarButton, TokenCard } from "./TokenCard";
-
-type ViewMode = "grid" | "list";
+import { TokenCard } from "./TokenCard";
+import { LayoutToggle, TokenTableList, type ViewMode } from "./TokenTableList";
 
 export interface CategoryViewProps {
   readonly category: CategoryPageDef;
@@ -49,12 +45,14 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
   const sorted = useMemo(() => sortCategoryTokens(matching, sortBy), [matching, sortBy]);
 
   const pulse = useMemo(() => marketPulse(matching), [matching]);
+  const isStable = category.categoryId === "stable";
   const categoryMove = useMemo(() => {
+    if (isStable) return null;
     if (category.kind === "category" && category.categoryId !== undefined) {
       return categoryIndex(allTokens, category.categoryId).change24h;
     }
     return pulse.weightedChange24h;
-  }, [allTokens, category, pulse.weightedChange24h]);
+  }, [allTokens, category, isStable, pulse.weightedChange24h]);
 
   return (
     <article className={styles["page"]}>
@@ -83,16 +81,13 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
         </div>
       </header>
 
-      <dl className={styles["stats"]}>
-        <div className={styles["stat"]}>
-          <dt>Tokens</dt>
-          <dd className={styles["statValue"]}>{matching.length}</dd>
-          <dd className={styles["statNote"]}>Reviewed Solana listings</dd>
-        </div>
+      <dl className={styles["stats4"]} aria-label="Category figures">
         <div className={styles["stat"]}>
           <dt>Combined market cap</dt>
           <dd className={styles["statValue"]}>{formatCompact(pulse.totalMarketCap)}</dd>
-          <dd className={styles["statNote"]}>Sum of priced tokens</dd>
+          <dd className={styles["statNote"]}>
+            {isStable ? "Listed stablecoins (by supply)" : "Sum of priced tokens"}
+          </dd>
         </div>
         <div className={styles["stat"]}>
           <dt>24h volume</dt>
@@ -102,9 +97,26 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
         <div className={styles["stat"]}>
           <dt>24h category move</dt>
           <dd className={styles["statValue"]}>
-            <ChangeBadge value={categoryMove} variant="arrow" />
+            {isStable ? "—" : <ChangeBadge value={categoryMove} variant="arrow" />}
           </dd>
-          <dd className={styles["statNote"]}>Market-cap weighted 24h change</dd>
+          <dd className={styles["statNote"]}>
+            {isStable ? (
+              "Pegged to USD"
+            ) : pulse.upCount + pulse.downCount > 0 ? (
+              <>
+                <span className={styles["upText"]}>{pulse.upCount} up</span>
+                {" / "}
+                <span className={styles["downText"]}>{pulse.downCount} down</span>
+              </>
+            ) : (
+              "Market-cap weighted 24h change"
+            )}
+          </dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Listed tokens</dt>
+          <dd className={styles["statValue"]}>{matching.length}</dd>
+          <dd className={styles["statNote"]}>Verified, reviewed by Pennysia</dd>
         </div>
       </dl>
 
@@ -127,11 +139,12 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
 
         <div className={styles["controls"]}>
           <label className={styles["sortLabel"]}>
-            <span>Sort</span>
+            <span className={styles["srOnly"]}>Sort tokens</span>
             <select
               className={styles["select"]}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as CategorySortKey)}
+              aria-label="Sort tokens"
             >
               <option value="marketCap">Market cap</option>
               <option value="volume">24h volume</option>
@@ -141,24 +154,16 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
             </select>
           </label>
 
-          <fieldset className={styles["segmented"]} aria-label="Layout">
-            <button
-              type="button"
-              className={cx(styles["segBtn"], viewMode === "grid" && styles["segBtnActive"])}
-              aria-pressed={viewMode === "grid"}
-              onClick={() => setViewMode("grid")}
-            >
-              Grid
-            </button>
-            <button
-              type="button"
-              className={cx(styles["segBtn"], viewMode === "list" && styles["segBtnActive"])}
-              aria-pressed={viewMode === "list"}
-              onClick={() => setViewMode("list")}
-            >
-              List
-            </button>
-          </fieldset>
+          <button
+            type="button"
+            className={styles["ghostBtn"]}
+            disabled={sorted.length === 0}
+            onClick={() => downloadTokensCsv(sorted, category.slug)}
+          >
+            Export CSV
+          </button>
+
+          <LayoutToggle value={viewMode} onChange={setViewMode} />
         </div>
       </div>
 
@@ -179,84 +184,16 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
           ))}
         </ul>
       ) : (
-        <div className={styles["tableWrap"]}>
-          <table className={styles["table"]}>
-            <thead>
-              <tr>
-                <th scope="col">Token</th>
-                <th scope="col" className={styles["num"]}>
-                  Price
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  24h
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  7d
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  24h Volume
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  Market Cap
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  Trend
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  Watch
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((token) => (
-                <tr key={token.mint}>
-                  <td>
-                    <Link href={tokenPath(token.symbol)} className={styles["tokenCell"]}>
-                      <TokenLogo
-                        url={token.logoUrl}
-                        mint={token.mint}
-                        symbol={token.symbol}
-                        size={24}
-                      />
-                      <span className={styles["tokenCellText"]}>
-                        <span className={styles["tokenName"]}>{token.name}</span>
-                        <span className={styles["tokenSub"]}>{token.symbol}</span>
-                      </span>
-                    </Link>
-                  </td>
-                  <td className={styles["num"]}>{formatUsd(token.priceUsd)}</td>
-                  <td className={styles["num"]}>
-                    <ChangeBadge value={token.change24hPct} variant="arrow" />
-                  </td>
-                  <td className={styles["num"]}>
-                    <ChangeBadge value={token.change7dPct} variant="arrow" />
-                  </td>
-                  <td className={styles["num"]}>{formatCompact(token.volume24hUsd)}</td>
-                  <td className={styles["num"]}>{formatCompact(token.marketCapUsd)}</td>
-                  <td className={cx(styles["num"], styles["sparkCell"])}>
-                    <DotSpark
-                      values={token.sparkline24h ?? token.sparkline7d}
-                      change={token.change24hPct}
-                      size="mini"
-                      label={`${token.symbol} 24h trend`}
-                    />
-                  </td>
-                  <td className={styles["num"]}>
-                    <StarButton
-                      symbol={token.symbol}
-                      saved={bookmarks.has(token.mint)}
-                      onToggle={() => bookmarks.toggle(token.mint)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TokenTableList
+          tokens={sorted}
+          isSaved={(mint) => bookmarks.has(mint)}
+          onToggleBookmark={(mint) => bookmarks.toggle(mint)}
+        />
       )}
 
       <p className={styles["footNote"]}>
-        Market prices, volumes, and sparklines: CoinGecko API. Missing figures appear as —.
+        Market prices, volumes, and sparklines: CoinGecko API. Missing figures appear as —.{" "}
+        <Link href="/methodology">Methodology</Link>
       </p>
     </article>
   );
