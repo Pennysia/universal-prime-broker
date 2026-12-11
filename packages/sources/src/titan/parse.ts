@@ -151,7 +151,7 @@ export function parseTitanSwap(
   if (!parsedRoute.ok) return bad(parsedRoute.reason);
   const extracted = extractTitanSwap(route["instructions"], accounts);
   if (!extracted.ok) return bad(extracted.reason);
-  const refused = checkTitanSwap(extracted.swap, request, accounts);
+  const refused = checkTitanSwap(extracted.swap, request, accounts, providerMin);
   if (refused !== null) return bad(refused);
   const lookupTables = parseTables(route["addressLookupTables"]);
   if (lookupTables === null) return bad("lookup_tables");

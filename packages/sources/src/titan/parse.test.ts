@@ -287,6 +287,22 @@ describe("parseTitanSwap", () => {
     ],
     ["a mismatched amount in SwapRouteV3 data", (j) => patchSwapData(j, 2, [1]), "swap_amount"],
     [
+      "a SwapRouteV3 outOrMin (u64@10) set to 1n",
+      (j) => {
+        swapOf(j).d = encodeSwapData(request.amount, 1n, request.slippageBps);
+        return j;
+      },
+      "swap_out",
+    ],
+    [
+      "a SwapRouteV3 outOrMin (u64@10) below providerMin by 1",
+      (j) => {
+        swapOf(j).d = encodeSwapData(request.amount, 100_278_048n, request.slippageBps);
+        return j;
+      },
+      "swap_out",
+    ],
+    [
       "a mismatched slippage in SwapRouteV3 data",
       (j) => patchSwapData(j, 18, [100, 0]),
       "swap_slippage",
@@ -386,6 +402,12 @@ describe("parseTitanSwap", () => {
       status: "no_route",
       reason: "zero_out",
     });
+  });
+
+  it("accepts SwapRouteV3 outOrMin equal to providerMin", async () => {
+    const json = parsedFixture();
+    swapOf(json).d = encodeSwapData(request.amount, 100_278_049n, request.slippageBps);
+    expect(parseTitanSwap(json, request, await accounts()).ok).toBe(true);
   });
 
   it("refuses invalid JSON text", async () => {

@@ -5,6 +5,7 @@
  * and System/Token/Token-2022/ATA setup/cleanup instructions are discarded.
  */
 import type { Address } from "@solana/kit";
+import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import {
   ATA_PROGRAM,
@@ -92,11 +93,12 @@ export function extractTitanSwap(
   return swap === null ? { ok: false, reason: "missing_swap" } : { ok: true, swap };
 }
 
-/** Verifies SwapRouteV3 discriminator, signers, ATAs, zero fee slots/rate, amount and slippage. */
+/** Verifies SwapRouteV3 discriminator, signers, ATAs, zero fee slots/rate, amount, out/min and slippage. */
 export function checkTitanSwap(
   swap: Ix,
   request: QuoteRequest,
   accounts: TakerAccounts,
+  providerMin: Raw,
 ): string | null {
   if (swap.programAddress !== TITAN_PROGRAM) return "swap_program";
   if (!startsWith(swap.data, SWAP_ROUTE_V3) || swap.data.length < SWAP_ROUTE_V3_DATA.minLength) {
@@ -118,6 +120,8 @@ export function checkTitanSwap(
     return "swap_positive_slippage_fee";
   }
   if (readU64(swap.data, SWAP_ROUTE_V3_DATA.inAmount) !== request.amount) return "swap_amount";
+  const swapOut = readU64(swap.data, SWAP_ROUTE_V3_DATA.outOrMin);
+  if (swapOut === null || swapOut < providerMin) return "swap_out";
   if (readU16(swap.data, SWAP_ROUTE_V3_DATA.slippageBps) !== request.slippageBps) {
     return "swap_slippage";
   }
