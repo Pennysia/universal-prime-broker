@@ -1,3 +1,5 @@
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -29,7 +31,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const showAnnounce = jar.get(ANNOUNCE_COOKIE)?.value !== ANNOUNCE_ID;
   return (
-    <html lang="en" data-theme={theme ?? undefined}>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      data-theme={theme ?? undefined}
+    >
       <body>
         <ApiProvider>
           <WalletProvider>

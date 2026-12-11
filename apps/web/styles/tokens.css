@@ -44,6 +44,20 @@
   --promo-green: #248a3d;
   --promo-violet: #5856d6;
   --promo-teal: #0071a4;
+  --promo-red: #d70015;
+  --promo-orange: #c93400;
+  --promo-amber: #b25000;
+
+  /* Charts (pure SVG attribute tokens). */
+  --chart-up: var(--positive);
+  --chart-down: var(--negative);
+  --chart-axis: #8d8d8d;
+  --chart-cursor: #bdbdbb;
+  --chart-s1: #2a78d6;
+  --chart-s2: #eb6834;
+  --chart-s3: #1baf7a;
+  --chart-s4: #eda100;
+  --chart-s5: #e87ba4;
 
   /* Spacing (4 px scale). */
   --space-1: 4px;
@@ -78,8 +92,9 @@
 
   /* Type scale. */
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
@@ -148,6 +163,13 @@
     --warn-soft: rgb(240 180 90 / 0.12);
     --announce-bg: #e1e5f0;
     --announce-ink: #18182b;
+    --chart-axis: #7d7d82;
+    --chart-cursor: #4a4a50;
+    --chart-s1: #3987e5;
+    --chart-s2: #d95926;
+    --chart-s3: #199e70;
+    --chart-s4: #c98500;
+    --chart-s5: #d55181;
 
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);
@@ -186,6 +208,13 @@
   --warn-soft: rgb(240 180 90 / 0.12);
   --announce-bg: #e1e5f0;
   --announce-ink: #18182b;
+  --chart-axis: #7d7d82;
+  --chart-cursor: #4a4a50;
+  --chart-s1: #3987e5;
+  --chart-s2: #d95926;
+  --chart-s3: #199e70;
+  --chart-s4: #c98500;
+  --chart-s5: #d55181;
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);

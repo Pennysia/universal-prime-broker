@@ -15,7 +15,11 @@ function cssFiles(dir: string): string[] {
 }
 
 const tokens = readFileSync(join(WEB, "styles/tokens.css"), "utf8");
-const defined = new Set(Array.from(tokens.matchAll(/^\s*(--[\w-]+)\s*:/gm), (m) => m[1]));
+const defined = new Set([
+  ...Array.from(tokens.matchAll(/^\s*(--[\w-]+)\s*:/gm), (m) => m[1]),
+  "--font-geist-sans",
+  "--font-geist-mono",
+]);
 
 describe("design tokens", () => {
   it("define neutral surfaces, primary actions, meaning tones, and both light and dark schemes", () => {
