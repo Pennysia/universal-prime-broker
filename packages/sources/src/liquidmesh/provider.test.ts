@@ -140,14 +140,14 @@ describe("createLiquidMeshProvider", () => {
     const log = captureLog();
     const quoteFixture = loadFixture(FIXTURES, "quote-wsol-usdc.constructed.json");
     const swapFixture = loadFixture(FIXTURES, "swap-v0-wsol-usdc.constructed.json");
-    const seen: { url: URL; method: string; headers: Headers; body: string }[] = [];
+    const seen: { url: URL; method: string; headers: Headers; body: string; at: number }[] = [];
 
     const fetchMock: typeof fetch = async (input, init) => {
       const url = input instanceof URL ? input : new URL(String(input));
       const method = init?.method ?? "GET";
       const headers = new Headers(init?.headers);
       const body = typeof init?.body === "string" ? init.body : "";
-      seen.push({ url, method, headers, body });
+      seen.push({ url, method, headers, body, at: clock.now() });
       verifyRequestJwt({ url, method, headers, body });
       if (url.pathname === "/v1/sol/quote") return jsonResponse(quoteFixture);
       if (url.pathname === "/v1/sol/swap") return jsonResponse(swapFixture);
@@ -194,6 +194,8 @@ describe("createLiquidMeshProvider", () => {
       "GET /v1/sol/quote",
       "POST /v1/sol/swap",
     ]);
+    // Re-quote and swap share the 1 RPS pace gate (>= 1,000 ms apart).
+    expect((seen[2]?.at ?? 0) - (seen[1]?.at ?? 0)).toBeGreaterThanOrEqual(1_000);
     const swapReqBody = JSON.parse(seen[2]?.body ?? "{}") as Record<string, unknown>;
     expect(swapReqBody["userAddress"]).toBe(TAKER);
     expect(swapReqBody["slippageBps"]).toBe(50);
@@ -311,5 +313,66 @@ describe("createLiquidMeshProvider", () => {
       signal: new AbortController().signal,
     };
     expect(await provider.quote(REQ, ipCtx)).toEqual({ ok: false, status: "unavailable" });
+  });
+
+  it("enforces the 1 RPS pace interval and default 10 s backoff on HTTP 200/400 code 40001", async () => {
+    const clock = fixedClock(unixMs(1_797_000_000_000));
+    const quoteFixture = loadFixture(FIXTURES, "quote-wsol-usdc.constructed.json");
+    let calls = 0;
+    let nextResponse: () => Response = () => jsonResponse(quoteFixture);
+
+    const provider = createLiquidMeshProvider({
+      key: wrapSecret(TEST_API_KEY),
+      secret: wrapSecret(TEST_SEED_B64URL),
+      clock,
+      timers: null,
+      rpc: noRpc,
+      rules: LIQUIDMESH_RULES,
+    });
+    const ctx: ProviderContext = {
+      fetch: async () => {
+        calls += 1;
+        return nextResponse();
+      },
+      clock,
+      log: captureLog(),
+      signal: new AbortController().signal,
+    };
+
+    // 1 RPS pacing: second call before 1,000 ms returns paced without hitting fetch.
+    expect((await provider.quote(REQ, ctx)).ok).toBe(true);
+    expect(calls).toBe(1);
+    clock.advance(999);
+    expect(await provider.quote(REQ, ctx)).toEqual({ ok: false, status: "paced" });
+    expect(calls).toBe(1);
+    clock.advance(1);
+    expect((await provider.quote(REQ, ctx)).ok).toBe(true);
+    expect(calls).toBe(2);
+
+    // HTTP 200 envelope code 40001 without Retry-After trips the gate for the 10 s default backoff.
+    clock.advance(1_000);
+    nextResponse = () => jsonResponse({ code: 40001, msg: "Rate Limited" }, 200);
+    expect(await provider.quote(REQ, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toBe(3);
+    clock.advance(9_999);
+    expect(await provider.quote(REQ, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toBe(3);
+    clock.advance(1);
+    nextResponse = () => jsonResponse(quoteFixture);
+    expect((await provider.quote(REQ, ctx)).ok).toBe(true);
+    expect(calls).toBe(4);
+
+    // HTTP 400 code 40001 without Retry-After also trips the gate for the 10 s default backoff.
+    clock.advance(1_000);
+    nextResponse = () => jsonResponse({ code: 40001, msg: "Rate Limited" }, 400);
+    expect(await provider.quote(REQ, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toBe(5);
+    clock.advance(9_999);
+    expect(await provider.quote(REQ, ctx)).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toBe(5);
+    clock.advance(1);
+    nextResponse = () => jsonResponse(quoteFixture);
+    expect((await provider.quote(REQ, ctx)).ok).toBe(true);
+    expect(calls).toBe(6);
   });
 });
