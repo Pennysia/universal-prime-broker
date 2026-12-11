@@ -106,18 +106,29 @@ interface Grant {
   cost: number;
 }
 
-/** The earliest time ≥ from when `cost` more items fit in `grants` under `limit`. */
+/** Earliest time ≥ from when `cost` more items fit in every sliding window of `windowMs`. */
 function earliest(grants: Grant[], limit: number, windowMs: number, cost: number, from: number) {
-  const active = grants
-    .filter((g) => g.at > from - windowMs && g.at < from + windowMs)
-    .sort((a, b) => a.at - b.at);
-  let excess = active.reduce((sum, g) => sum + g.cost, 0) + cost - limit;
-  if (excess <= 0) return from;
-  for (const grant of active) {
-    excess -= grant.cost;
-    if (excess <= 0) return Math.max(from, grant.at + windowMs);
+  if (cost > limit) return Number.POSITIVE_INFINITY;
+  const sorted = grants.filter((g) => g.at > from - windowMs).sort((a, b) => a.at - b.at);
+  for (let t = from; ; ) {
+    let next = t;
+    const starts = new Set(sorted.filter((g) => g.at > t - windowMs && g.at <= t).map((g) => g.at));
+    starts.add(t);
+    for (const start of starts) {
+      const win = sorted.filter((g) => g.at >= start && g.at < start + windowMs);
+      let excess = win.reduce((sum, g) => sum + g.cost, 0) + cost - limit;
+      if (excess <= 0) continue;
+      for (const g of win) {
+        excess -= g.cost;
+        if (excess <= 0) {
+          next = Math.max(next, g.at + windowMs);
+          break;
+        }
+      }
+    }
+    if (next <= t) return t;
+    t = next;
   }
-  return Number.POSITIVE_INFINITY;
 }
 
 function backgroundCap(cap: number, reserve: number): number {

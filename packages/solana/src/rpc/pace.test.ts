@@ -121,6 +121,71 @@ describe("createPacer", () => {
     ]);
   });
 
+  it("keeps the 25% interactive reserve usable after clock advances with next-window background queued", async () => {
+    const { go, granted, timers } = setup({
+      windowMs: 10_000,
+      overall: 8,
+      perMethod: 8,
+      backOffMs: 5_000,
+      maxWaitMs: 15_000,
+    });
+    // At t=0, background fills its 75% cap (6) and queues 2 more for the next window (t=10_000).
+    await go("getTransaction", 6, { priority: "background" });
+    const queuedBg = go("getTransaction", 2, { priority: "background" });
+    // Advance clock 1 ms past t=0: both t=0 (cost 6) and t=10_000 (cost 2) are within ±windowMs
+    // of t=1, but no single 10 s window contains both. Both reserved interactive slots fit at t=1.
+    timers.tick(1);
+    await Promise.all([
+      go("sendTransaction", 1, { priority: "interactive" }),
+      go("simulateTransaction", 1, { priority: "interactive" }),
+    ]);
+    expect(granted).toEqual(["getTransaction@0", "sendTransaction@1", "simulateTransaction@1"]);
+    // A 3rd interactive call at t=1 exceeds [0, 10_000) (6+1+1+1=9 > 8), so it waits until t=10_000.
+    const thirdInteractive = go("sendTransaction", 1, { priority: "interactive" });
+    timers.tick(9_999);
+    await Promise.all([queuedBg, thirdInteractive]);
+    expect(granted).toEqual([
+      "getTransaction@0",
+      "sendTransaction@1",
+      "simulateTransaction@1",
+      "getTransaction@10000",
+      "sendTransaction@10000",
+    ]);
+  });
+
+  it("enforces sliding-window limits across future queued grants without over-booking", async () => {
+    const { go, granted, timers } = setup({
+      windowMs: 10_000,
+      overall: 8,
+      perMethod: 8,
+      backOffMs: 5_000,
+      maxWaitMs: 15_000,
+    });
+    // Background fills current window (6 at t=0) and queues a full next window (6 at t=10_000).
+    await go("getTransaction", 6, { priority: "background" });
+    const queuedBg = go("getTransaction", 6, { priority: "background" });
+    // At t=1, interactive takes both reserved slots (2 at t=1): [0,10_000) has 8, [1,10_001) has 8.
+    timers.tick(1);
+    await go("sendTransaction", 2, { priority: "interactive" });
+    expect(granted).toEqual(["getTransaction@0", "sendTransaction@1"]);
+    // At t=2, another interactive call (cost 1) cannot fit at t=10_000 because [1, 10_001) already
+    // holds 2 (at t=1) + 6 (at t=10_000) = 8; it must wait until t=10_001 when t=1 expires.
+    timers.tick(1);
+    const delayed = go("sendTransaction", 1, { priority: "interactive" });
+    timers.tick(9_998);
+    await queuedBg;
+    for (let i = 0; i < 5; i++) await flush();
+    expect(granted).toEqual(["getTransaction@0", "sendTransaction@1", "getTransaction@10000"]);
+    timers.tick(1);
+    await delayed;
+    expect(granted).toEqual([
+      "getTransaction@0",
+      "sendTransaction@1",
+      "getTransaction@10000",
+      "sendTransaction@10001",
+    ]);
+  });
+
   it("scopes 429 back-off by priority and method so background 429s do not block live swaps", async () => {
     const { go, granted, pacer, clock } = setup();
     pacer.rateLimited({ priority: "background" });
