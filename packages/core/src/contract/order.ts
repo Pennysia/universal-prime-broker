@@ -7,6 +7,7 @@ import type { Wallet } from "../model/amount";
 import type {
   BuildTicket,
   Check,
+  CheckAmount,
   CheckId,
   FailureReason,
   OrderState,
@@ -71,11 +72,17 @@ const CheckIdSchema = picklistOf<CheckId>({
   sol_spend: true,
 });
 
+export const CheckAmountSchema: WireSchema<CheckAmount> = v.object({
+  label: text(40),
+  amount: TokenAmountSchema,
+});
+
 /** Only passed checks travel: a failed check is an error, never a ticket. */
 export const CheckSchema: WireSchema<Check> = v.object({
   id: CheckIdSchema,
   ok: v.literal(true),
   detail: text(200),
+  amounts: v.pipe(v.array(CheckAmountSchema), v.maxLength(4)),
 });
 
 export const OrderTermsSchema: WireSchema<OrderTerms> = v.pipe(

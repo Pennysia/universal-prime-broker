@@ -1,24 +1,38 @@
 import { ClientError } from "@upb/core/contract/errors";
 import { BUILD_TICKET_EXAMPLE, ORDER_VIEW_EXAMPLE } from "@upb/core/contract/examples/order";
-import { decodeBase64 } from "@upb/core/contract/transaction";
-import { type UnixMs, unixMs, wallet } from "@upb/core/model/amount";
+import { decodeBase64, encodeBase64 } from "@upb/core/contract/transaction";
+import { type Mint, raw, type UnixMs, unixMs, wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { BuildTicket, OrderView } from "@upb/core/model/order";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
 import { type Signer, WalletError } from "../wallet/store";
 import { ORDER_POLL, type OrderDeps, type OrderEvent, runOrder } from "./run-order";
-import { decodeOrder, decodeTicket } from "./testing";
+import {
+  assertData,
+  chosenOfferOf,
+  decodeOrder,
+  decodeTicket,
+  signableTicket,
+  unsignedWire,
+} from "./testing";
 
 const TAKER = wallet("11111111111111111111111111111111");
-const TICKET = decodeTicket(BUILD_TICKET_EXAMPLE);
+
 const SUBMITTED = decodeOrder(ORDER_VIEW_EXAMPLE);
 const LANDED: OrderView = {
   ...SUBMITTED,
   state: "landed",
   settledAt: unixMs(SUBMITTED.createdAt + 30_000),
 };
-const INTENT = { quoteId: "CONSTRUCTED-EXAMPLE-quote-1", offerId: TICKET.offerId, taker: TAKER };
+const TICKET = signableTicket(decodeTicket(BUILD_TICKET_EXAMPLE), TAKER);
+const OFFER = chosenOfferOf(TICKET);
+const INTENT = {
+  quoteId: "CONSTRUCTED-EXAMPLE-quote-1",
+  offerId: TICKET.offerId,
+  taker: TAKER,
+  offer: OFFER,
+};
 
 type Step = OrderView | Error;
 
@@ -135,9 +149,122 @@ describe("runOrder", () => {
     expect(calls.sign).toBe(0);
   });
 
-  it("refuses a ticket for another offer", async () => {
-    const { deps } = setup({ build: { ...TICKET, offerId: "raptor:other" } });
-    expect(last(await collect(deps))).toMatchObject({ failure: { code: "invalid_response" } });
+  describe("refuses a ticket that is not the clicked offer's order, before the wallet sees it", () => {
+    const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" as Mint;
+    const OTHER = "So11111111111111111111111111111111111111112";
+    const { terms } = TICKET;
+    const wire = (parts: Parameters<typeof unsignedWire>[0]) => encodeBase64(unsignedWire(parts));
+    const guards = [assertData(terms.minOut.raw), assertData(-terms.sell.raw)];
+    const cases: [string, BuildTicket][] = [
+      ["another offer", { ...TICKET, offerId: "raptor:other" }],
+      ["another provider", { ...TICKET, provider: "raptor" }],
+      [
+        "a larger amount",
+        { ...TICKET, terms: { ...terms, sell: { ...terms.sell, raw: raw(terms.sell.raw + 1n) } } },
+      ],
+      [
+        "another sold mint",
+        { ...TICKET, terms: { ...terms, sell: { ...terms.sell, mint: USDT } } },
+      ],
+      [
+        "a lower minimum",
+        {
+          ...TICKET,
+          terms: { ...terms, minOut: { ...terms.minOut, raw: raw(terms.minOut.raw - 1n) } },
+        },
+      ],
+      [
+        "another output mint",
+        { ...TICKET, terms: { ...terms, minOut: { ...terms.minOut, mint: USDT } } },
+      ],
+      [
+        "an expected amount in another mint",
+        { ...TICKET, terms: { ...terms, expectedOut: { ...terms.expectedOut, mint: USDT } } },
+      ],
+      [
+        "bytes that are not a message",
+        { ...TICKET, transaction: decodeTicket(BUILD_TICKET_EXAMPLE).transaction },
+      ],
+      [
+        "another fee payer",
+        { ...TICKET, transaction: wire({ feePayer: OTHER, lighthouse: guards }) },
+      ],
+      [
+        "two signers",
+        { ...TICKET, transaction: wire({ feePayer: TAKER, signers: 2, lighthouse: guards }) },
+      ],
+      [
+        "a lower guarded minimum",
+        {
+          ...TICKET,
+          transaction: wire({
+            feePayer: TAKER,
+            lighthouse: [assertData(terms.minOut.raw - 1n), guards[1] ?? []],
+          }),
+        },
+      ],
+      [
+        "a larger guarded input",
+        {
+          ...TICKET,
+          transaction: wire({
+            feePayer: TAKER,
+            lighthouse: [guards[0] ?? [], assertData(-terms.sell.raw - 1n)],
+          }),
+        },
+      ],
+      [
+        "no output guard",
+        { ...TICKET, transaction: wire({ feePayer: TAKER, lighthouse: [guards[1] ?? []] }) },
+      ],
+      [
+        "a third guard",
+        {
+          ...TICKET,
+          transaction: wire({ feePayer: TAKER, lighthouse: [...guards, assertData(0n)] }),
+        },
+      ],
+      [
+        "a guard not encoded as ours",
+        {
+          ...TICKET,
+          transaction: wire({ feePayer: TAKER, lighthouse: [...guards, [4, 0, 1, 0, 64, 6, 1]] }),
+        },
+      ],
+    ];
+    it.each(cases)("%s", async (_, ticket) => {
+      const { deps, calls } = setup({ build: ticket });
+      const events = await collect(deps);
+      expect(phases(events)).toEqual(["building", "failed"]);
+      expect(last(events)).toMatchObject({
+        failure: { step: "build", kind: "api", code: "invalid_response" },
+        sent: "no",
+        ticket: null,
+      });
+      expect(calls.sign).toBe(0);
+      expect(calls.submit).toEqual([]);
+    });
+
+    it("an intent whose offer is not the offer id it names", async () => {
+      const { deps, calls } = setup({});
+      const events: OrderEvent[] = [];
+      const intent = { ...INTENT, offer: { ...OFFER, id: "raptor:other" } };
+      for await (const e of runOrder(deps, intent, new AbortController().signal)) events.push(e);
+      expect(last(events)).toMatchObject({ failure: { code: "invalid_response" }, sent: "no" });
+      expect(calls.sign).toBe(0);
+    });
+
+    it("asks the build endpoint with the wire request only", async () => {
+      const { deps } = setup({});
+      const asked: unknown[] = [];
+      const build = deps.api.build;
+      deps.api.build = async (request, options) => {
+        asked.push(request);
+        return build(request, options);
+      };
+      await collect(deps);
+      expect(asked).toEqual([{ quoteId: INTENT.quoteId, offerId: INTENT.offerId, taker: TAKER }]);
+    });
   });
 
   it("a submit refused before sending ends with nothing sent", async () => {

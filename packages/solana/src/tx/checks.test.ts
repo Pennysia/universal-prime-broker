@@ -1,7 +1,7 @@
 import { lamports } from "@upb/core/model/amount";
 import type { CheckId } from "@upb/core/model/order";
 import { describe, expect, it } from "vitest";
-import { TOKEN_2022_PROGRAM } from "../constants";
+import { TOKEN_2022_PROGRAM, WSOL_MINT } from "../constants";
 import { buildChecks } from "./checks";
 import { checkEffects } from "./effects";
 import { normaliseSim } from "./sim";
@@ -52,14 +52,27 @@ describe("buildChecks", () => {
     },
   );
 
-  it("states the reviewed numbers", async () => {
+  it("states the reviewed numbers as structured amounts, none in the text", async () => {
     const checks = await happy("token_token");
-    const detail = (id: CheckId) => checks.find((c) => c.id === id)?.detail;
-    expect(detail("swap_allowed")).toBe("Test router: route");
-    expect(detail("output_guard")).toContain(String(FLOOR));
-    expect(detail("input_guard")).toContain(String(AMOUNT));
-    expect(detail("simulated_delivery")).toBe(`Simulated ${DELIVERED}, minimum ${FLOOR}`);
-    expect(detail("grammar")).toBe("11 instructions in the allowed order, one swap");
+    const find = (id: CheckId) => checks.find((c) => c.id === id);
+    const s = await simulated("token_token");
+    const { sell, buy } = s.c.accounts;
+    expect(find("swap_allowed")?.detail).toBe("Test router: route");
+    expect(find("output_guard")?.amounts).toEqual([
+      { label: "At least", amount: { mint: buy.mint, raw: FLOOR } },
+    ]);
+    expect(find("input_guard")?.amounts).toEqual([
+      { label: "At most", amount: { mint: sell.mint, raw: AMOUNT } },
+    ]);
+    expect(find("simulated_delivery")?.amounts).toEqual([
+      { label: "Delivered", amount: { mint: buy.mint, raw: DELIVERED } },
+      { label: "Minimum", amount: { mint: buy.mint, raw: FLOOR } },
+    ]);
+    expect(find("grammar")?.detail).toBe("11 instructions in the allowed order, one swap");
+    for (const check of checks) {
+      for (const { amount } of check.amounts)
+        expect(check.detail).not.toContain(String(amount.raw));
+    }
   });
 
   it("names the wSOL route when buying SOL", async () => {
@@ -68,10 +81,19 @@ describe("buildChecks", () => {
   });
 
   it("states SOL received, never a negative spend, when buying SOL", async () => {
-    const sol = (await happy("token_sol")).find((c) => c.id === "sol_spend")?.detail ?? "";
-    expect(sol).not.toMatch(/-\d/);
-    expect(sol).toMatch(/^Net SOL received \d+ lamports, after fee and tip of at most \d+$/);
-    const token = (await happy("sol_token")).find((c) => c.id === "sol_spend")?.detail ?? "";
-    expect(token).toMatch(/^SOL spent \d+ of at most \d+ lamports$/);
+    const received = (await happy("token_sol")).find((c) => c.id === "sol_spend");
+    expect(received?.detail).toBe("Net SOL received, after fee and tip");
+    expect(received?.amounts.map((a) => [a.label, a.amount.mint])).toEqual([
+      ["Received", WSOL_MINT],
+      ["Fee and tip at most", WSOL_MINT],
+    ]);
+    expect(received?.amounts.every((a) => a.amount.raw >= 0n)).toBe(true);
+    const spent = (await happy("sol_token")).find((c) => c.id === "sol_spend");
+    expect(spent?.detail).toBe("SOL spent within its bound");
+    expect(spent?.amounts.map((a) => a.label)).toEqual(["Spent", "At most"]);
+    const [used, bound] = spent?.amounts ?? [];
+    expect(used !== undefined && bound !== undefined && used.amount.raw <= bound.amount.raw).toBe(
+      true,
+    );
   });
 });

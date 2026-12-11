@@ -1,6 +1,7 @@
 /**
  * Receipt work for the settler's ticker (SettlerWork): each landed order is read once it lands,
- * read again every tick while the node has no transaction yet (at most MAX_READS), and priced
+ * read again every tick while the node has no transaction yet or the wallet's own swaps before
+ * it are not all listed (at most MAX_READS; an earlier receipt is kept meanwhile), and priced
  * again when its reference was `pending` (index lag) or refused by the CoinGecko budget, at the
  * time readReceipt gives (at most MAX_REPRICES). Each job runs when due; nothing here touches an order that has a final
  * receipt. Bounded: at most MAX_JOBS jobs, oldest dropped first (that order keeps its last

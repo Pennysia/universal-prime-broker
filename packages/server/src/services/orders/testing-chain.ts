@@ -15,6 +15,7 @@ import type {
   Blockhash,
   ParsedTx,
   Rpc,
+  SignatureInfo,
   SignatureStatus,
   SimResult,
 } from "@upb/solana/types";
@@ -60,6 +61,8 @@ export interface FakeChain extends Rpc {
   feeSamples: bigint[];
   /** Landed transactions getTransactions answers, by signature. */
   landed: Map<string, ParsedTx>;
+  /** The taker's signatures getSignaturesForAddress answers, newest first (default none). */
+  history: SignatureInfo[];
   count(method: string): number;
   /** Confirms a sent wire: its status and the landed transaction from the honest post world. */
   land(wire: Uint8Array, blockTime: UnixMs): string;
@@ -93,6 +96,7 @@ export async function fakeChain(order: ChainOrder): Promise<FakeChain> {
     height: LAST_VALID_BLOCK_HEIGHT - 100n,
     feeSamples: [10_000n, 20_000n, 30_000n],
     landed: new Map(),
+    history: [],
     count: (method) => calls.filter((c) => c.method === method).length,
     land(wire, blockTime) {
       const signature = firstSignature(wire);
@@ -154,9 +158,13 @@ export async function fakeChain(order: ChainOrder): Promise<FakeChain> {
       record("getSignatureStatuses", [...signatures]);
       return signatures.map((s) => chain.statuses.get(s) ?? null);
     },
-    async getSignaturesForAddress() {
-      record("getSignaturesForAddress");
-      throw new Error("fakeChain: orders never list signatures");
+    async getSignaturesForAddress(address, page) {
+      record("getSignaturesForAddress", address, { ...page });
+      const start =
+        page.before === undefined
+          ? 0
+          : chain.history.findIndex((s) => s.signature === page.before) + 1;
+      return chain.history.slice(start, start + page.limit);
     },
     async getTransactions(signatures) {
       record("getTransactions", [...signatures]);

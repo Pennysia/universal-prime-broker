@@ -56,7 +56,14 @@ function ticket(overrides: Record<string, unknown> = {}) {
     offerId: "jupiter:CONSTRUCTED-route-1",
     provider: "jupiter",
     terms,
-    checks: [{ id: "output_guard", ok: true, detail: "min out 149.25 USDC" }],
+    checks: [
+      {
+        id: "output_guard",
+        ok: true,
+        detail: "Lighthouse: output must rise by at least",
+        amounts: [{ label: "At least", amount: { mint: USDC, raw: "149250000" } }],
+      },
+    ],
     expiresAt: 1_765_400_045_000,
     lastValidBlockHeight: "360000150",
     ...overrides,
@@ -132,8 +139,22 @@ describe("order schemas", () => {
 
   it.each<[string, Record<string, unknown>]>([
     ["a signed transaction", { transaction: tx({ slot: 1 }) }],
-    ["a failed check", { checks: [{ id: "grammar", ok: false, detail: "x" }] }],
-    ["an unknown check", { checks: [{ id: "vibes", ok: true, detail: "x" }] }],
+    ["a failed check", { checks: [{ id: "grammar", ok: false, detail: "x", amounts: [] }] }],
+    ["an unknown check", { checks: [{ id: "vibes", ok: true, detail: "x", amounts: [] }] }],
+    ["a check without amounts", { checks: [{ id: "grammar", ok: true, detail: "x" }] }],
+    [
+      "a negative check amount",
+      {
+        checks: [
+          {
+            id: "output_guard",
+            ok: true,
+            detail: "x",
+            amounts: [{ label: "At least", amount: { mint: USDC, raw: "-1" } }],
+          },
+        ],
+      },
+    ],
     ["minimum above expected", { terms: { ...terms, minOut: { mint: USDC, raw: "150000001" } } }],
     ["minimum in another mint", { terms: { ...terms, minOut: { mint: SOL, raw: "1" } } }],
     ["minimum in a third mint", { terms: { ...terms, minOut: { mint: USDT, raw: "1" } } }],

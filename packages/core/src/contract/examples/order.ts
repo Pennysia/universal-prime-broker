@@ -45,9 +45,31 @@ const terms = {
 };
 
 const checks = [
-  { id: "built_by_us", ok: true, detail: "message composed by the server" },
-  { id: "output_guard", ok: true, detail: "minimum 149.1306 USDC" },
-  { id: "simulated_delivery", ok: true, detail: "149.875 USDC" },
+  { id: "built_by_us", ok: true, detail: "message composed by the server", amounts: [] },
+  {
+    id: "output_guard",
+    ok: true,
+    detail: "Lighthouse: output must rise by at least",
+    amounts: [{ label: "At least", amount: { mint: USDC, raw: "149130600" } }],
+  },
+  {
+    id: "simulated_delivery",
+    ok: true,
+    detail: "Simulated delivery of these bytes",
+    amounts: [
+      { label: "Delivered", amount: { mint: USDC, raw: "149875000" } },
+      { label: "Minimum", amount: { mint: USDC, raw: "149130600" } },
+    ],
+  },
+  {
+    id: "sol_spend",
+    ok: true,
+    detail: "SOL spent within its bound",
+    amounts: [
+      { label: "Spent", amount: { mint: SOL, raw: "1002039280" } },
+      { label: "At most", amount: { mint: SOL, raw: "1002100000" } },
+    ],
+  },
 ];
 
 export const BUILD_REQUEST_EXAMPLE = {

@@ -143,6 +143,18 @@ describe("simulateTransaction", () => {
     expect((await simulateTransaction(caller, wire(), [ATA, LOADED_W])).balances.fee).toBeNull();
   });
 
+  it("is simulation_unavailable when a successful answer has no token balances", async () => {
+    for (const field of ["preTokenBalances", "postTokenBalances"]) {
+      for (const missing of [undefined, null]) {
+        const { caller } = setup({ ...OK, value: { ...OK.value, [field]: missing } });
+        await expect(simulateTransaction(caller, wire(), [ATA, LOADED_W])).rejects.toMatchObject({
+          code: "simulation_unavailable",
+          detail: { reason: "token_balances", method: "simulateTransaction" },
+        });
+      }
+    }
+  });
+
   it("returns a failed simulation with its error and null post-state", async () => {
     const failed = {
       ...OK,
@@ -150,6 +162,8 @@ describe("simulateTransaction", () => {
         ...OK.value,
         err: { InstructionError: [2, { Custom: 17 }] },
         accounts: [null, null],
+        preTokenBalances: undefined,
+        postTokenBalances: undefined,
       },
     };
     const { caller } = setup(failed);
@@ -160,6 +174,8 @@ describe("simulateTransaction", () => {
       raw: '{"InstructionError":[2,{"Custom":17}]}',
     });
     expect(sim.accounts).toEqual([null, null]);
+    // A failed simulation may omit its token balances: only its error and logs are used.
+    expect(sim.balances.preTokens).toEqual([]);
   });
 
   it("is simulation_unavailable when the node fails or the table keys do not add up", async () => {

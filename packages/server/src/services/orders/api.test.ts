@@ -13,6 +13,7 @@ async function setup() {
   const clock = fixedClock();
   const landed = await landedOrder(KEYS, clock);
   const coingecko = {
+    candles: async () => ({ ok: false as const, reason: "not_found" as const, retryAt: null }),
     priceFill: async () => ({ reference: null, unpricedReason: "no_pool" as const, retryAt: null }),
   };
   const outcome = await readReceipt({ rpc: landed.chain, coingecko, clock }, landed.order);

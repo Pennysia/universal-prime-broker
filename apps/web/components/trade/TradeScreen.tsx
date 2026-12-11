@@ -102,7 +102,12 @@ export function TradeScreen() {
     if (signer === null || book === null || chosen === null) return;
     startedMarketOut.current = book.reference.marketOut;
     store.setPhase("order");
-    const intent = { quoteId: book.quoteId, offerId: chosen.id, taker: signer.address };
+    const intent = {
+      quoteId: book.quoteId,
+      offerId: chosen.id,
+      taker: signer.address,
+      offer: chosen,
+    };
     void runner.start(intent, signer).finally(() => store.setPhase("edit"));
   };
 
@@ -182,7 +187,12 @@ export function TradeScreen() {
       </Card>
       <div className={styles["column"]}>
         {event !== null ? (
-          <OrderProgress event={event} onRebuild={onRebuild} onDismiss={() => runner.dismiss()} />
+          <OrderProgress
+            event={event}
+            tokens={lookup}
+            onRebuild={onRebuild}
+            onDismiss={() => runner.dismiss()}
+          />
         ) : null}
         {event?.phase === "done" && event.order.receipt !== null ? (
           <Receipt row={event.order.receipt.row} bookMarketOut={startedMarketOut.current} />

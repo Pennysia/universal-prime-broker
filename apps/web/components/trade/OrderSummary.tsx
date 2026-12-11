@@ -79,7 +79,7 @@ export function OrderSummary({ order, tokens }: OrderSummaryProps) {
           </>
         ) : null}
       </dl>
-      <ChecksList checks={order.checks} />
+      <ChecksList checks={order.checks} tokens={tokens} />
       {order.state === "failed" && order.failure !== null ? (
         <p className={styles["error"]}>
           {failureLine({ step: "confirm", kind: "order", reason: order.failure })}

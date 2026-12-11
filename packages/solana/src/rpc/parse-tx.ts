@@ -57,6 +57,10 @@ export function parseLamports(value: JsonExact | undefined, method: string, what
   );
 }
 
+/**
+ * Token balances; an absent list reads as none. That default is kept for getTransaction (the
+ * oldest landed transactions carry no token balances) and for a failed simulation. simulateTransaction refuses a successful answer without them before it gets here.
+ */
 export function parseTokenBalances(value: JsonExact | undefined, method: string): TokenBalance[] {
   return arr(value ?? [], method, "tokenBalances").map((item) => {
     const row = obj(item, method, "tokenBalance");

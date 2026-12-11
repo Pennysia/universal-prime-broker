@@ -1,10 +1,11 @@
 import { decode, encode } from "@upb/core/contract/codec";
 import { BuildTicketSchema } from "@upb/core/contract/order";
 import { decodeBase64 } from "@upb/core/contract/transaction";
-import { type Price, priceE18, unixMs } from "@upb/core/model/amount";
+import { type Price, priceE18, raw, unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Observed } from "@upb/core/model/observed";
 import { TICKET_TTL_MS } from "@upb/core/model/order";
+import type { SwapParts } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
@@ -30,7 +31,7 @@ import { issueTicket, quoteMarket } from "./ticket";
 
 const TAKER = testKeypair().wallet;
 
-async function setup(delivered?: bigint) {
+async function setup(delivered?: bigint, patch: Partial<SwapParts> = {}) {
   const clock = fixedClock();
   const chain = await fakeChain({
     wallet: asAddress(TAKER),
@@ -39,7 +40,7 @@ async function setup(delivered?: bigint) {
     amount: AMOUNT,
     ...(delivered === undefined ? {} : { delivered }),
   });
-  const parts = await routerParts(TAKER);
+  const parts = await routerParts(TAKER, SOL_LEG, USDC_LEG, patch);
   const prepared = await prepare(
     {
       rpc: chain,
@@ -61,16 +62,15 @@ async function setup(delivered?: bigint) {
   const store = createMemoryOrderStore({ clock });
   const contexts = createContextBook({ clock });
   const deps = { store, contexts, clock, random: (n: number) => new Uint8Array(n).fill(0xab) };
-  return { chain, clock, prepared, parts, store, contexts, deps };
+  return { chain, clock, prepared, store, contexts, deps };
 }
 
 describe("issueTicket", () => {
   it("issues a ticket the contract accepts, with the exact unsigned bytes", async () => {
-    const { prepared, parts, deps } = await setup();
+    const { prepared, deps } = await setup();
     const { ticket } = issueTicket(deps, {
       prepared,
       quoted: quotedOffer(deps.clock.now()),
-      parts,
       taker: TAKER,
     });
     const wire = decode(BuildTicketSchema, encode(BuildTicketSchema, ticket));
@@ -80,18 +80,30 @@ describe("issueTicket", () => {
     expect(bytes?.subarray(65)).toEqual(prepared.message);
     expect(ticket.orderId).toMatch(/^o_[A-Za-z0-9_-]{22}$/);
     expect(ticket.terms.minOut).toEqual({ mint: USDC, raw: FLOOR });
-    expect(ticket.terms.expectedOut).toEqual({ mint: USDC, raw: QUOTED_OUT });
+    expect(ticket.terms.expectedOut).toEqual({ mint: USDC, raw: DELIVERED });
     expect(ticket.terms.sell).toEqual({ mint: SOL, raw: AMOUNT });
     expect(ticket.lastValidBlockHeight).toBe(prepared.blockhash.lastValidBlockHeight);
   });
 
+  it("shows the simulated delivery as Expected, not the provider's own claim", async () => {
+    // A provider rebuild that claims 10x the route while its minimum stays at the floor.
+    const { prepared, deps } = await setup(undefined, { quotedOut: raw(QUOTED_OUT * 10n) });
+    const { ticket, order } = issueTicket(deps, {
+      prepared,
+      quoted: quotedOffer(deps.clock.now()),
+      taker: TAKER,
+    });
+    expect(ticket.terms.expectedOut).toEqual({ mint: USDC, raw: DELIVERED });
+    expect(order.terms.expectedOut.raw).toBe(order.stages.simulated);
+    expect(ticket.terms.expectedOut.raw).not.toBe(QUOTED_OUT * 10n);
+  });
+
   it("expires 45 s after the blockhash was fetched, not after issuing", async () => {
-    const { prepared, parts, deps, clock } = await setup();
+    const { prepared, deps, clock } = await setup();
     clock.advance(3_000);
     const { ticket, order } = issueTicket(deps, {
       prepared,
       quoted: quotedOffer(clock.now()),
-      parts,
       taker: TAKER,
     });
     expect(ticket.expiresAt).toBe(prepared.blockhashAt + TICKET_TTL_MS);
@@ -100,11 +112,10 @@ describe("issueTicket", () => {
   });
 
   it("lists every check in order and states the exact fees", async () => {
-    const { prepared, parts, deps } = await setup();
+    const { prepared, deps } = await setup();
     const { ticket } = issueTicket(deps, {
       prepared,
       quoted: quotedOffer(deps.clock.now()),
-      parts,
       taker: TAKER,
     });
     expect(ticket.checks.map((c) => c.id)).toEqual([
@@ -128,11 +139,10 @@ describe("issueTicket", () => {
   });
 
   it("stores the order built, with its stages and its build context", async () => {
-    const { prepared, parts, deps, store, contexts } = await setup();
+    const { prepared, deps, store, contexts } = await setup();
     const { order } = issueTicket(deps, {
       prepared,
       quoted: quotedOffer(deps.clock.now()),
-      parts,
       taker: TAKER,
     });
     expect(store.get(order.id)).toEqual(order);
@@ -150,10 +160,10 @@ describe("issueTicket", () => {
 
   it("stores nothing when the effects refuse (delivery below the floor)", async () => {
     // The guard would stop this on chain; the build's own effects check refuses it first.
-    const { prepared, parts, deps, store } = await setup(FLOOR - 1n);
+    const { prepared, deps, store } = await setup(FLOOR - 1n);
     let thrown: unknown = null;
     try {
-      issueTicket(deps, { prepared, quoted: quotedOffer(deps.clock.now()), parts, taker: TAKER });
+      issueTicket(deps, { prepared, quoted: quotedOffer(deps.clock.now()), taker: TAKER });
     } catch (error) {
       thrown = error;
     }

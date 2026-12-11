@@ -54,6 +54,8 @@ function setup(extra: Parameters<typeof fakeRpc>[0] = {}) {
         fee: 5_000,
         preBalances: [10],
         postBalances: [5],
+        preTokenBalances: [],
+        postTokenBalances: [],
         unitsConsumed: 1,
       },
     }),

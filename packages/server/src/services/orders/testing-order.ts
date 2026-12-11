@@ -80,7 +80,7 @@ export async function builtOrder(
   };
   const { order } = issueTicket(
     { store, contexts, clock, random },
-    { prepared, quoted: offer, parts, taker: signer.wallet },
+    { prepared, quoted: offer, taker: signer.wallet },
   );
   // Build reads are done: later tests count only what submit and the settler do.
   chain.calls.length = 0;
@@ -96,8 +96,9 @@ export async function landedOrder(
   signer: Signer,
   clock: TestClock,
   edit?: (post: ReturnType<FakeChain["postFor"]>, built: Built) => void,
+  pair: { sell?: Leg; buy?: Leg } = {},
 ): Promise<Built> {
-  const built = await builtOrder(signer, clock);
+  const built = await builtOrder(signer, clock, pair);
   const claim = await verifyAndClaim({ store: built.store, clock }, built.order.id, built.signed);
   if (claim.kind !== "claimed") throw new Error("expected a claim");
   const context = built.contexts.get(built.order.id);

@@ -1,7 +1,8 @@
 /**
  * The order flow, framework-free (design 6.3): an async generator that builds, asks the wallet
  * to SIGN (never to send), submits the signed bytes, and follows the order until it lands,
- * fails or expires. The component only renders the latest event. An expired ticket is never
+ * fails or expires. The component only renders the latest event. A ticket that is not the
+ * clicked offer's order (ticket-check.ts) never reaches the wallet, an expired ticket is never
  * submitted, a failed status read is retried and never ends the flow, and every failure says
  * which step it was and whether anything was sent.
  */
@@ -13,6 +14,7 @@ import type { BuildTicket, FailureReason, OrderView } from "@upb/core/model/orde
 import type { Clock } from "@upb/core/model/runtime";
 import { errorCopy, type Sent } from "../ui/errors";
 import { type Signer, WalletError, type WalletErrorCode } from "../wallet/store";
+import { type ChosenOffer, ticketMismatch } from "./ticket-check";
 
 export const ORDER_POLL = {
   /** Between status reads while the order is in flight. */
@@ -27,6 +29,8 @@ export interface OrderIntent {
   quoteId: string;
   offerId: string;
   taker: Wallet;
+  /** The offer the user clicked: the ticket must match it before the wallet sees it. */
+  offer: ChosenOffer;
 }
 
 export type OrderFailure =
@@ -104,7 +108,8 @@ export async function* runOrder(
   yield { phase: "building" };
   let ticket: BuildTicket;
   try {
-    ticket = await api.build(intent, { signal });
+    const { quoteId, offerId, taker } = intent;
+    ticket = await api.build({ quoteId, offerId, taker }, { signal });
   } catch (error) {
     if (signal.aborted) return;
     yield {
@@ -117,12 +122,17 @@ export async function* runOrder(
     return;
   }
   const unsigned = decodeBase64(ticket.transaction);
-  if (ticket.offerId !== intent.offerId || unsigned === null) {
+  if (
+    intent.offer.id !== intent.offerId ||
+    unsigned === null ||
+    ticketMismatch(ticket, intent.offer, intent.taker, unsigned) !== null
+  ) {
+    // Not the clicked offer's order: never shown to the wallet, and its terms are not shown.
     yield {
       phase: "failed",
       failure: { step: "build", kind: "api", code: "invalid_response" },
       sent: "no",
-      ticket,
+      ticket: null,
       order: null,
     };
     return;

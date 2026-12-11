@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { TokenLookup } from "../../lib/trade/offers";
 import { canRebuild, failureLine, STEPS, stepStatus } from "../../lib/trade/order-copy";
 import { orderPath } from "../../lib/trade/order-page";
 import type { OrderEvent } from "../../lib/trade/run-order";
@@ -11,6 +12,8 @@ import styles from "./OrderProgress.module.css";
 
 export interface OrderProgressProps {
   event: OrderEvent;
+  /** Decimals and symbols for the checks' amounts. */
+  tokens: TokenLookup;
   /** First render's time for the countdown (tests). */
   now?: number;
   /** A fresh quote and build, after an expiry. */
@@ -19,7 +22,7 @@ export interface OrderProgressProps {
 }
 
 /** The order's four steps, the server's passed checks, the sign countdown and the outcome. */
-export function OrderProgress({ event, now, onRebuild, onDismiss }: OrderProgressProps) {
+export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: OrderProgressProps) {
   const ticket = event.phase === "building" ? null : event.ticket;
   const order = "order" in event ? event.order : null;
   const signature = order?.signature ?? null;
@@ -43,7 +46,7 @@ export function OrderProgress({ event, now, onRebuild, onDismiss }: OrderProgres
           </li>
         ))}
       </ol>
-      {ticket !== null ? <ChecksList checks={ticket.checks} /> : null}
+      {ticket !== null ? <ChecksList checks={ticket.checks} tokens={tokens} /> : null}
       {link !== null && signature !== null ? (
         <div className={styles["row"]}>
           <span>Transaction</span>
