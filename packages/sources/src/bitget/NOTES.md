@@ -28,7 +28,7 @@ vendor page changes, and update this file in the same commit.
     - `fromAddress`: taker wallet
     - `toAddress`: taker wallet
     - `market`: channel name returned by `/quote`
-    - `slippage`: numeric percentage (e.g. `0.5` for `50` bps; `0` to `< 100`)
+    - `slippage`: numeric percentage (e.g. `0.5` for `50` bps; capped at `MAX_SLIPPAGE_BPS` = `1000` bps / `10%` upfront to match `floorAfterSlippage`, stricter than Bitget's `< 100%` ceiling)
     - `requestMod: "simple"` (returns `toAmount` and `minToAmount` in `wei`)
   - Parameters we never send: `feePayer`, `executorAddress`, `feeRecipientEnabled`, `feeRecipientAddress`, `solTxVersion: "v1"`.
   - Endpoints we never call: `/bgw-pro/swapx/pro/swapr` (restricted solver/payment quota), `/bgw-pro/swapx/pro/send` (our server broadcasts via our own send path), `/bgw-pro/swapx/pro/signBgwSolTx` (cosigner/fee-exempt path; our policy requires the wallet to be the sole signer).

@@ -292,6 +292,29 @@ describe("createBitgetProvider", () => {
       ok: false,
       status: "unavailable",
     });
+
+    // Slippage above MAX_SLIPPAGE_BPS (1000) fails closed before pacing or calling fetch (never throws RangeError)
+    expect(await provider.quote({ ...REQ, slippageBps: 1_500 }, ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+    expect(
+      await provider.build(
+        {
+          ...foreignQuote,
+          payload: {
+            provider: "bitget",
+            request: { ...REQ, slippageBps: 1_500 },
+            market: "bgwaggregator",
+          },
+        },
+        TAKER,
+        ctx,
+      ),
+    ).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
     expect(calls).toHaveLength(0);
   });
 });

@@ -7,7 +7,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
-import type { Raw } from "@upb/core/model/amount";
+import { MAX_SLIPPAGE_BPS, type Raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { isUnsafeInteger, parseJsonExact } from "@upb/solana/json";
 import type { Ix } from "@upb/solana/types";
@@ -69,9 +69,9 @@ export function parseBitgetJson(text: string): unknown {
   return parseJsonExact(text);
 }
 
-/** Slippage in bps (0..9999) → numeric percent for Bitget `/swap` (50 → 0.5), or null. */
+/** Slippage in bps (0..MAX_SLIPPAGE_BPS) → numeric percent for Bitget `/swap` (50 → 0.5), or null. */
 export function bpsToPercentNumber(bps: number): number | null {
-  if (!Number.isInteger(bps) || bps < 0 || bps >= 10_000) return null;
+  if (!Number.isInteger(bps) || bps < 0 || bps > MAX_SLIPPAGE_BPS) return null;
   const whole = Math.floor(bps / 100);
   const frac = String(bps % 100)
     .padStart(2, "0")
@@ -189,6 +189,7 @@ function buildRoute(market: string, request: QuoteRequest): RouteHop[] {
 
 /** Parses `POST /bgw-pro/swapx/pro/quote` (`{ status: 0, data: { toAmount, amountUnit, market } }`). */
 export function parseBitgetQuote(json: unknown, request: QuoteRequest): BitgetQuoteParse {
+  if (bpsToPercentNumber(request.slippageBps) === null) return bad("slippage");
   const data = envelopeData(json);
   if (data === null) return bad("envelope");
   if (data["amountUnit"] !== "wei") return bad("amount_unit");
@@ -220,6 +221,7 @@ export function parseBitgetSwap(
   accounts: TakerAccounts,
   expectedMarket: string,
 ): BitgetBuildParse {
+  if (bpsToPercentNumber(request.slippageBps) === null) return bad("slippage");
   const data = envelopeData(json);
   if (data === null) return bad("envelope");
   if (data["amountUnit"] !== "wei") return bad("amount_unit");

@@ -38,7 +38,10 @@ describe("bitget parser", () => {
     expect(bpsToPercentNumber(50)).toBe(0.5);
     expect(bpsToPercentNumber(100)).toBe(1);
     expect(bpsToPercentNumber(125)).toBe(1.25);
+    expect(bpsToPercentNumber(1_000)).toBe(10);
     expect(bpsToPercentNumber(-1)).toBeNull();
+    expect(bpsToPercentNumber(1_001)).toBeNull();
+    expect(bpsToPercentNumber(1_500)).toBeNull();
     expect(bpsToPercentNumber(10_000)).toBeNull();
     expect(bpsToPercentNumber(0.5)).toBeNull();
   });
