@@ -19,36 +19,22 @@ import { asAddress, asMint, asRecord, decodeBase64 } from "../instruction";
 import { venueLabel } from "../labels";
 import { MAX_ROUTE_HOPS, rawOf, routeHash } from "../route";
 import { LIQUIDMESH_DEX_PROGRAMS, MAX_EXTRA_INFO_BYTES, MAX_V1_TRANSACTION_BYTES } from "./program";
+import {
+  checkLiquidMeshQuoteRoute,
+  checkLiquidMeshSwapAmounts,
+  type LiquidMeshSwapInfo,
+  type LiquidMeshSwapInfoDex,
+  type LiquidMeshSwapInfoPlan,
+  type LiquidMeshSwapInfoSubRouter,
+} from "./route";
 import { unpackLiquidMeshTransaction } from "./unpack";
 
-export interface LiquidMeshSwapInfoDex {
-  readonly dex: string;
-  readonly poolAddress: string;
-  readonly weight: number;
-  readonly extraInfo?: string;
-  readonly reverse?: boolean;
-}
-
-export interface LiquidMeshSwapInfoSubRouter {
-  readonly fromToken: string;
-  readonly toToken: string;
-  readonly dexes: readonly LiquidMeshSwapInfoDex[];
-}
-
-export interface LiquidMeshSwapInfoPlan {
-  readonly amount: string;
-  readonly router: string;
-  readonly subRouters: readonly LiquidMeshSwapInfoSubRouter[];
-}
-
-/** Sanitized `swapInfo` sent back to `POST /v1/sol/swap` (only documented validated fields). */
-export interface LiquidMeshSwapInfo {
-  readonly inputToken: string;
-  readonly inputAmount: string;
-  readonly outputToken: string;
-  readonly outputAmount: string;
-  readonly routePlans: readonly LiquidMeshSwapInfoPlan[];
-}
+export type {
+  LiquidMeshSwapInfo,
+  LiquidMeshSwapInfoDex,
+  LiquidMeshSwapInfoPlan,
+  LiquidMeshSwapInfoSubRouter,
+};
 
 export interface LiquidMeshQuote {
   readonly out: Raw;
@@ -235,11 +221,26 @@ export function parseLiquidMeshQuote(json: unknown, request: QuoteRequest): Liqu
   if (inMint === null || outMint === null || amountIn === null || out === null) {
     return badQuote("amounts");
   }
-  if (out === 0n) return { ok: false, status: "no_route", reason: "zero_out" };
   const floor = floorAfterSlippage(out, request.slippageBps);
-  if (floor <= 0n) return { ok: false, status: "no_route", reason: "zero_floor" };
   const extracted = extractPlans(data["routePlans"], request);
   if (extracted === null) return badQuote("route_plans");
+  const swapInfo: LiquidMeshSwapInfo = {
+    inputToken: inMint,
+    inputAmount: amountIn.toString(),
+    outputToken: outMint,
+    outputAmount: out.toString(),
+    routePlans: extracted.plans,
+  };
+  const checked = checkLiquidMeshQuoteRoute(
+    request,
+    swapInfo,
+    inMint,
+    outMint,
+    amountIn,
+    out,
+    floor,
+  );
+  if (!checked.ok) return checked;
   return {
     ok: true,
     quote: {
@@ -248,13 +249,7 @@ export function parseLiquidMeshQuote(json: unknown, request: QuoteRequest): Liqu
       route: extracted.hops,
       providerImpactPct: null,
       routeHash: routeHash("liquidmesh", extracted.keys),
-      swapInfo: {
-        inputToken: inMint,
-        inputAmount: amountIn.toString(),
-        outputToken: outMint,
-        outputAmount: out.toString(),
-        routePlans: extracted.plans,
-      },
+      swapInfo,
     },
   };
 }
@@ -277,13 +272,15 @@ export async function decomposeLiquidMeshSwap(
   if (bytes === null) return badSwap("swap_transaction");
   const unpacked = await unpackLiquidMeshTransaction(bytes, request, accounts, reads);
   if (!unpacked.ok) return unpacked;
+  const checked = checkLiquidMeshSwapAmounts(unpacked.unpacked.swap, request, quotedOut);
+  if (!checked.ok) return badSwap(checked.reason);
   return {
     ok: true,
     parts: {
       swap: unpacked.unpacked.swap,
       lookupTables: unpacked.unpacked.lookupTables,
       quotedOut,
-      providerMin: unpacked.unpacked.minReturn,
+      providerMin: checked.providerMin,
       cuHint: null,
     },
   };
