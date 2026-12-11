@@ -15,19 +15,17 @@ import type { TakerAccounts } from "../accounts";
 import type { ProviderFailure } from "../http-source";
 import {
   asAddress,
-  asMint,
   asRecord,
   MAX_IX_ACCOUNTS,
   MAX_IX_DATA_BYTES,
   onlyTakerSigns,
   startsWith,
 } from "../instruction";
-import { venueLabel } from "../labels";
-import { MAX_LOOKUP_TABLES, MAX_ROUTE_HOPS, rawOf, routeHash } from "../route";
+import { MAX_LOOKUP_TABLES } from "../route";
 import { SETTLER_SWAP_TAG, ZEROX_SETTLER_PROGRAM } from "./program";
+import { checkZeroxRoute } from "./route";
 
 export const MAX_ZEROX_INSTRUCTIONS = 32;
-const PPB_MAX = 1_000_000_000;
 
 /** Fee fields we never request and refuse if a response ever carries a non-zero value. */
 const UNEXPECTED_FEE_KEYS = [
@@ -167,47 +165,10 @@ function extractSwap(
   return { ok: true, swap };
 }
 
-function parseHopsBasic(value: unknown): { hops: RouteHop[]; keys: string[] } | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ROUTE_HOPS) return null;
-  const hops: RouteHop[] = [];
-  const keys: string[] = [];
-  for (const item of value) {
-    const step = asRecord(item);
-    const pool = asAddress(step?.["dex_address"]);
-    const program = asAddress(step?.["dex_program_id"]);
-    const inMint = asMint(step?.["token_in"]);
-    const outMint = asMint(step?.["token_out"]);
-    const amountIn = rawOf(step?.["amount_in"]);
-    const amountOut = rawOf(step?.["amount_out"]);
-    const label = step?.["dex_label"];
-    const ppb = step?.["ppb"];
-    if (
-      pool === null ||
-      program === null ||
-      inMint === null ||
-      outMint === null ||
-      amountIn === null ||
-      amountOut === null ||
-      typeof label !== "string" ||
-      typeof ppb !== "number" ||
-      !Number.isInteger(ppb) ||
-      ppb < 1 ||
-      ppb > PPB_MAX
-    ) {
-      return null;
-    }
-    const share = Math.min(10_000, Math.max(1, Math.round(ppb / 100_000)));
-    const venue = venueLabel({ program, label, pool });
-    hops.push({ venue, inMint, outMint, shareBps: share });
-    keys.push(`${pool}:${inMint}:${outMint}:${ppb}`);
-  }
-  return { hops, keys };
-}
-
 /** Validates an already-exact-parsed 0x response object against the request and taker accounts. */
 export function parseZeroxResponse(
   json: unknown,
-  _request: QuoteRequest,
+  request: QuoteRequest,
   accounts: TakerAccounts,
 ): ZeroxParse {
   const body = asRecord(json);
@@ -228,8 +189,8 @@ export function parseZeroxResponse(
   if (out === 0n) return { ok: false, status: "no_route", reason: "zero_out" };
   if (providerMin === 0n || providerMin > out) return bad("min_above_out");
 
-  const hops = parseHopsBasic(body["route_plan"]);
-  if (hops === null) return bad("route_plan");
+  const route = checkZeroxRoute(body["route_plan"], request, out, providerMin);
+  if (!route.ok) return bad(route.reason);
 
   const extracted = extractSwap(body["instructions"], accounts);
   if (!extracted.ok) return bad(extracted.reason);
@@ -242,8 +203,8 @@ export function parseZeroxResponse(
     build: {
       out,
       providerMin,
-      route: hops.hops,
-      routeHash: routeHash("zerox", hops.keys),
+      route: route.hops,
+      routeHash: route.routeHash,
       swap: extracted.swap,
       lookupTables,
       zid,
