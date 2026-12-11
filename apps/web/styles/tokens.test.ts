@@ -18,11 +18,24 @@ const tokens = readFileSync(join(WEB, "styles/tokens.css"), "utf8");
 const defined = new Set(Array.from(tokens.matchAll(/^\s*(--[\w-]+)\s*:/gm), (m) => m[1]));
 
 describe("design tokens", () => {
-  it("define one accent and the dark neutrals", () => {
-    for (const name of ["--bg", "--surface", "--border", "--text", "--text-muted", "--accent"]) {
+  it("define neutral surfaces, primary actions, meaning tones, and both light and dark schemes", () => {
+    for (const name of [
+      "--bg",
+      "--surface",
+      "--well",
+      "--border",
+      "--text",
+      "--text-muted",
+      "--primary",
+      "--on-primary",
+      "--accent",
+    ]) {
       expect(defined.has(name), name).toBe(true);
     }
+    expect(tokens).toContain("color-scheme: light dark");
     expect(tokens).toContain("color-scheme: dark");
+    expect(tokens).toContain(':root[data-theme="dark"]');
+    expect(tokens).toContain(':root[data-theme="light"]');
   });
 
   it("every var() in the web's CSS is a defined token", () => {

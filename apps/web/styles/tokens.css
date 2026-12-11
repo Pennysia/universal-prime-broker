@@ -1,31 +1,39 @@
 /*
- * Design tokens: one dark neutral palette, one accent, a spacing scale and the type scale.
- * Components read these through CSS Modules; nothing sets a style inline.
+ * Pennysia design tokens: calm neutral surfaces in light and dark themes, hairline borders,
+ * high-contrast ink actions, tabular figures, and soft floating elevation.
+ * Components consume these through CSS Modules; no inline styles exist anywhere in apps/web.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* Neutrals, darkest first. */
-  --bg: #0b0d10;
-  --surface: #12151a;
-  --surface-raised: #181c22;
-  --border: #252a32;
-  --border-strong: #343a44;
-  --text: #e6e9ee;
-  --text-muted: #9aa3af;
-  --text-faint: #6b7380;
+  /* Neutrals (light canvas). */
+  --bg: #ffffff;
+  --surface: #f6f6f5;
+  --surface-raised: #ececeb;
+  --well: #ffffff;
+  --selected: #ffffff;
+  --border: #e8e8e6;
+  --border-strong: #d6d6d3;
+  --overlay: rgb(10 10 10 / 0.42);
+  --text: #121212;
+  --ink-2: #3b3b3b;
+  --text-muted: #6a6a6a;
+  --text-faint: #9b9b9b;
 
-  /* The one accent, and the three states a number can be in. */
-  --accent: #5b8cff;
-  --accent-soft: rgb(91 140 255 / 0.14);
-  --positive: #3fb68b;
-  --positive-soft: rgb(63 182 139 / 0.14);
-  --negative: #e5604d;
-  --negative-soft: rgb(229 96 77 / 0.14);
-  --warn: #d9a441;
-  --warn-soft: rgb(217 164 65 / 0.14);
+  /* Actions & semantic meaning (colour reserved for meaning). */
+  --primary: #121212;
+  --primary-hover: #2e2e2e;
+  --on-primary: #ffffff;
+  --accent: #121212;
+  --accent-soft: #f1f1f0;
+  --positive: #0a7a4b;
+  --positive-soft: #eaf6f0;
+  --negative: #c2362f;
+  --negative-soft: #fcedec;
+  --warn: #8a4b00;
+  --warn-soft: #fdf3e1;
 
-  /* Spacing (4 px steps). */
+  /* Spacing (4 px scale). */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -34,23 +42,119 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 12px;
+  /* Shape & controls. */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --control-h: 44px;
+  --control-h-sm: 36px;
 
-  /* System font stack; numbers use tabular figures. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Elevation: hairlines first, soft shadows only for floating/selected elements. */
+  --shadow-1: 0 1px 2px rgb(18 18 18 / 0.05);
+  --shadow-2: 0 1px 2px rgb(18 18 18 / 0.04), 0 8px 28px rgb(18 18 18 / 0.06);
+  --shadow-3: 0 4px 12px rgb(18 18 18 / 0.06), 0 24px 56px rgb(18 18 18 / 0.14);
+
+  /* Motion. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+
+  /* Type scale. */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
+  --text-base: 15px;
+  --text-lg: 17px;
   --text-xl: 20px;
   --text-2xl: 28px;
+  --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 600;
+  --tracking-tight: -0.015em;
+  --tracking-display: -0.028em;
 
-  --content-width: 1120px;
-  --drawer-width: 420px;
-  --focus-ring: 0 0 0 2px var(--accent);
+  --content-width: 1200px;
+  --drawer-width: 440px;
+  --focus-ring: 0 0 0 2px var(--primary);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0c0c0d;
+    --surface: #161618;
+    --surface-raised: #222225;
+    --well: #1f1f22;
+    --selected: #28282c;
+    --border: #26262a;
+    --border-strong: #37373c;
+    --overlay: rgb(0 0 0 / 0.62);
+    --text: #f1f1f0;
+    --ink-2: #cdcdcb;
+    --text-muted: #9d9da1;
+    --text-faint: #6f6f74;
+
+    --primary: #f1f1f0;
+    --primary-hover: #d9d9d7;
+    --on-primary: #0c0c0d;
+    --accent: #f1f1f0;
+    --accent-soft: rgb(255 255 255 / 0.07);
+    --positive: #3ec58b;
+    --positive-soft: rgb(62 197 139 / 0.13);
+    --negative: #f2685f;
+    --negative-soft: rgb(242 104 95 / 0.13);
+    --warn: #f0b45a;
+    --warn-soft: rgb(240 180 90 / 0.12);
+
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px rgb(0 0 0 / 0.35);
+    --shadow-3: 0 4px 12px rgb(0 0 0 / 0.42), 0 24px 56px rgb(0 0 0 / 0.58);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c0c0d;
+  --surface: #161618;
+  --surface-raised: #222225;
+  --well: #1f1f22;
+  --selected: #28282c;
+  --border: #26262a;
+  --border-strong: #37373c;
+  --overlay: rgb(0 0 0 / 0.62);
+  --text: #f1f1f0;
+  --ink-2: #cdcdcb;
+  --text-muted: #9d9da1;
+  --text-faint: #6f6f74;
+
+  --primary: #f1f1f0;
+  --primary-hover: #d9d9d7;
+  --on-primary: #0c0c0d;
+  --accent: #f1f1f0;
+  --accent-soft: rgb(255 255 255 / 0.07);
+  --positive: #3ec58b;
+  --positive-soft: rgb(62 197 139 / 0.13);
+  --negative: #f2685f;
+  --negative-soft: rgb(242 104 95 / 0.13);
+  --warn: #f0b45a;
+  --warn-soft: rgb(240 180 90 / 0.12);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px rgb(0 0 0 / 0.35);
+  --shadow-3: 0 4px 12px rgb(0 0 0 / 0.42), 0 24px 56px rgb(0 0 0 / 0.58);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+  }
 }
