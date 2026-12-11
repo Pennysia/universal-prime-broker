@@ -2,6 +2,7 @@ import { type UnixMs, wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { Avatar } from "../../components/wallet/Avatar";
 import { PrivyWalletButtonView } from "../../components/wallet/PrivyWalletButtonView";
+import { SignInModalView, type SignInModalViewProps } from "../../components/wallet/SignInModal";
 import { WalletButton } from "../../components/wallet/WalletButton";
 import { markup, structure } from "../ui/testing";
 import type { PrivySnapshot } from "./privy-bridge";
@@ -250,5 +251,68 @@ describe("PrivyWalletButtonView", () => {
     expect(html).toContain("Address copied");
     expect(html).not.toContain("Export wallet (private key)");
     expect(html).toContain("Sign out");
+  });
+});
+
+describe("SignInModalView", () => {
+  const baseProps: SignInModalViewProps = {
+    open: true,
+    step: "choose",
+    email: "",
+    code: "",
+    busy: null,
+    error: null,
+    onEmailChange: noop,
+    onCodeChange: noop,
+    onSubmitEmail: noop,
+    onSubmitCode: noop,
+    onResendCode: noop,
+    onChangeEmail: noop,
+    onMethod: noop,
+    onClose: noop,
+  };
+
+  it("renders nothing when closed", () => {
+    expect(markup(<SignInModalView {...baseProps} open={false} />)).toBe("");
+  });
+
+  it("renders Email above the or divider and Google, Apple, Wallet, and Passkey below with zero inline styles", () => {
+    const html = markup(<SignInModalView {...baseProps} />);
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain("Sign in to start trading");
+    expect(html).toContain('placeholder="your@email.com"');
+    expect(html).toContain(">Continue<");
+    expect(html).toContain(">or<");
+    expect(html).toContain("Continue with Google");
+    expect(html).toContain("Continue with Apple");
+    expect(html).toContain("Continue with a wallet");
+    expect(html).toContain("I have a passkey");
+    expect(html).toContain("Create passkey");
+    expect(html).toContain('href="/terms"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain("Protected by Privy");
+    expect(html.indexOf("your@email.com")).toBeLessThan(html.indexOf(">or<"));
+    expect(html.indexOf(">or<")).toBeLessThan(html.indexOf("Continue with Google"));
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders the 6-digit email verification code step and error status cleanly", () => {
+    const html = markup(
+      <SignInModalView
+        {...baseProps}
+        step="code"
+        email="trader@pennysia.com"
+        code="123456"
+        error="Invalid verification code."
+      />,
+    );
+    expect(html).toContain("Enter the 6-digit code sent to");
+    expect(html).toContain("trader@pennysia.com");
+    expect(html).toContain(">Verify<");
+    expect(html).toContain(">Resend code<");
+    expect(html).toContain(">Change email<");
+    expect(html).toContain("Invalid verification code.");
+    expect(html).not.toMatch(/ style\s*=/);
   });
 });
