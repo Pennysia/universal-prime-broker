@@ -133,6 +133,27 @@ describe("SummaryCards", () => {
     expect(card(html, "Band")).toContain("<div>worst case · 6 of 8 swaps</div>");
   });
 
+  it("shows the median in Net cost when an improvement row lacks dollars", () => {
+    const summary: ReportSummary = {
+      ...constructed(),
+      cost: { value: usd(2n, 40n), rows: 2 },
+      improvement: { value: usd(-1n), rows: 1 },
+      net: { value: usd(1n, 40n), rows: 3 },
+      medianCentiBps: 5_000n as CentiBps,
+    };
+    const all = [
+      ...rows(2, "cost", 11_900n, usd(1n, 20n)),
+      row("i1", "improvement", -2_000n, usd(-1n)),
+      row("i2", "improvement", -3_000n, null),
+    ];
+    const html = structure(<SummaryCards summary={summary} rows={all} />);
+    // A dollar net would leave out the unvalued improvement: the median instead.
+    expect(card(html, "Net cost")).toContain(
+      '<data value="5000">50.0 bps</data></div><div>median of 4 swaps</div>',
+    );
+    expect(card(html, "Net cost")).not.toContain("$");
+  });
+
   it("notes the share in Net cost when only noise rows lack dollars", () => {
     const summary: ReportSummary = {
       ...constructed(),
