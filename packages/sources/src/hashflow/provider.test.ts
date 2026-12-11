@@ -15,6 +15,7 @@ import { marketMakersUrl, priceLevelsUrl, rfqUrl } from "./auth";
 import {
   HASHFLOW_BASE_URL,
   HASHFLOW_PROGRAM,
+  HASHFLOW_RFQ_PACE,
   MARKET_MAKERS_TTL_MS,
   MIN_FIRM_VALIDITY_MS,
   TRADE,
@@ -206,14 +207,43 @@ describe("createHashflowProvider", () => {
   });
 
   it("respects RFQ pacing, backs off on 429 Retry-After, and logs auth on 403", async () => {
-    const busy = setup({
-      [RFQ_URL]: { status: 429, headers: { "retry-after": "12" }, body: "rate limit" },
-    });
     const req: QuoteRequest = { ...noWalletReq, taker: TAKER };
+    const paced = setup({ [RFQ_URL]: { json: rfqJson({ trader: TAKER }) } });
+    const first = await paced.provider.quote(req, paced.ctx);
+    expect(first.ok).toBe(true);
+    expect(paced.calls).toHaveLength(1);
+
+    // Second /rfq waits for the 1 s interval; a third while that slot is held is paced.
+    const secondPromise = paced.provider.quote(req, paced.ctx);
+    expect(await paced.provider.quote(req, paced.ctx)).toEqual({ ok: false, status: "paced" });
+    paced.timers.tick(HASHFLOW_RFQ_PACE.intervalMs - 1);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(paced.calls).toHaveLength(1);
+    paced.timers.tick(1);
+    const second = await secondPromise;
+    if (!first.ok || !second.ok) throw new Error("expected paced RFQ quotes to succeed");
+    expect(paced.calls).toHaveLength(2);
+    expect(second.quote.quotedAt - first.quote.quotedAt).toBe(HASHFLOW_RFQ_PACE.intervalMs);
+
+    let rfqCalls = 0;
+    const busy = setup({
+      [RFQ_URL]: () => {
+        rfqCalls += 1;
+        if (rfqCalls === 1) {
+          return { status: 429, headers: { "retry-after": "20" }, body: "rate limit" };
+        }
+        return { json: rfqJson({ trader: TAKER }) };
+      },
+    });
     expect(await busy.provider.quote(req, busy.ctx)).toEqual({ ok: false, status: "rate_limited" });
-    busy.clock.advance(5_000);
+    // Past the 10 s default back-off, still inside Retry-After: 20 s
+    busy.clock.advance(HASHFLOW_RFQ_PACE.backOffMs + 5_000);
     expect(await busy.provider.quote(req, busy.ctx)).toEqual({ ok: false, status: "rate_limited" });
     expect(busy.calls).toHaveLength(1);
+    // Once the full 20 s Retry-After window passes, traffic resumes
+    busy.clock.advance(5_000);
+    expect((await busy.provider.quote(req, busy.ctx)).ok).toBe(true);
+    expect(busy.calls).toHaveLength(2);
 
     const auth = setup({
       [RFQ_URL]: loadFixture(FIXTURES, "error-auth-403.constructed.json") as FixtureResponse,
