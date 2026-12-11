@@ -14,7 +14,7 @@ interface Mark {
 }
 
 /**
- * The official logos (public/brand, unaltered from CoinGecko's Brand Kit), most specific link
+ * The logos from CoinGecko's Brand Kit (public/brand, unaltered), most specific link
  * first: the CoinGecko API page before coingecko.com.
  */
 const MARKS: readonly Mark[] = [
