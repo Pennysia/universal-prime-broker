@@ -180,12 +180,14 @@ Titan on in production:
 1. **Live success JSON shape**: confirm exact field names and casing on `GET /api/v1/quote/swap`
    with `Accept: application/json`, `providers=Titan`, `numQuotes=1`, `titanSwapVersion=3`,
    `transactionFormat=0`.
-2. **SOL-input wrap interaction**: on mainnet `SwapRouteV3` transactions where the user had no
-   wSOL ATA (e.g. `5vfNB9...`), `SwapRouteV3` transferred native lamports from `[1]` into a
-   router wSOL account instead of spending `[3]`. Verify via simulation that when our composer
-   creates and funds the taker's wSOL ATA beforehand, `SwapRouteV3` spends from `[3]` (our
-   guarded wSOL ATA) rather than pulling native SOL a second time (which `effects.ts` would
-   refuse under `sol_spend`).
+2. **SOL-input wrap interaction and `data[1]` flags**: on mainnet `SwapRouteV3` transactions
+   with `data[1] = 0x00` (e.g. `5vfNB9...`), `SwapRouteV3` transfers native lamports directly
+   from `accounts[1]` (user) into a router wSOL account instead of spending `accounts[3]` (our
+   Lighthouse-guarded wSOL ATA). Because `compose.ts`'s tidy `CloseAccount` refunds an untouched
+   wSOL ATA back to the wallet, `effects.ts` sees net `solSpent <= solBound` and would NOT catch
+   an unguarded native pull. We therefore fail closed to `data[1] === 0x02` (SPL-input mode).
+   Live-verify with a Portal key how Swap V3 encodes `data[1]` for SOL-input swaps (when the wSOL
+   ATA exists or does not exist) and confirm all flag bits.
 3. **`outputWsol=true` output account**: confirm that buying SOL with `outputWsol=true` sets
    `accounts[4]` to the taker's wSOL ATA (writable) and delivers wSOL there instead of
    unwrapping native SOL to the wallet.

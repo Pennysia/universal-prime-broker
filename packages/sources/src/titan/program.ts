@@ -15,6 +15,13 @@ export const TITAN_PROGRAM: Address = address("T1TANpTeScyeqVzzgNViGDNrkQ6qHz9Kr
 /** Single-byte native discriminator for SwapRouteV3 (0x2a = 42). */
 export const SWAP_ROUTE_V3 = hexBytes("2a");
 
+/**
+ * SwapRouteV3 flags byte (`data[1]`) for SPL token account input (`0x02`).
+ * `0x00` pulls native lamports directly from `accounts[1]` (user) instead of spending the
+ * guarded wSOL ATA at `accounts[3]` and is refused. Live-verify all flag bits with a key.
+ */
+export const SWAP_ROUTE_V3_SPL_FLAGS = 0x02;
+
 /** SwapRouteV3 leading accounts observed on mainnet (2026-12-11). */
 export const SWAP_ROUTE_V3_ACCOUNTS = {
   /** Fee/rent payer: must be the taker (no sponsor/relayer). */
@@ -40,6 +47,7 @@ export const SWAP_ROUTE_V3_ACCOUNTS = {
  * slippage u16, fee-mode/count u8, clientFeeRate u16 (centi-bps).
  */
 export const SWAP_ROUTE_V3_DATA = {
+  flags: 1,
   inAmount: 2,
   outOrMin: 10,
   slippageBps: 18,

@@ -233,6 +233,12 @@ describe("parseTitanSwap", () => {
     ],
     ["a non-SwapRouteV3 discriminator", (j) => patchSwapData(j, 0, [0x29]), "swap_instruction"],
     [
+      "native-SOL-input SwapRouteV3 flags byte (0x00)",
+      (j) => patchSwapData(j, 1, [0x00]),
+      "swap_flags",
+    ],
+    ["an unknown SwapRouteV3 flags byte (0x03)", (j) => patchSwapData(j, 1, [0x03]), "swap_flags"],
+    [
       "a separate fee payer / sponsor at accounts[0]",
       (j) => {
         swapOf(j).a[0] = { p: OTHER, s: false, w: true };

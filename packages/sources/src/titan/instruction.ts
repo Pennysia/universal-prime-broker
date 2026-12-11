@@ -30,6 +30,7 @@ import {
   SWAP_ROUTE_V3,
   SWAP_ROUTE_V3_ACCOUNTS,
   SWAP_ROUTE_V3_DATA,
+  SWAP_ROUTE_V3_SPL_FLAGS,
   TITAN_PROGRAM,
 } from "./program";
 
@@ -104,6 +105,7 @@ export function checkTitanSwap(
   if (!startsWith(swap.data, SWAP_ROUTE_V3) || swap.data.length < SWAP_ROUTE_V3_DATA.minLength) {
     return "swap_instruction";
   }
+  if (swap.data[SWAP_ROUTE_V3_DATA.flags] !== SWAP_ROUTE_V3_SPL_FLAGS) return "swap_flags";
   if (swap.accounts.length < SWAP_ROUTE_V3_ACCOUNTS.minLength) return "swap_instruction";
   const at = (i: number) => swap.accounts[i];
   const payer = at(SWAP_ROUTE_V3_ACCOUNTS.payer);
