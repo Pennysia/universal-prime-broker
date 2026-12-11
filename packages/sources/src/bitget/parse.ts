@@ -16,8 +16,8 @@ import type { ProviderFailure } from "../http-source";
 import { asAddress, asRecord, onlyTakerSigns, parseIx, readU16, startsWith } from "../instruction";
 import { venueLabel } from "../labels";
 import { MAX_LOOKUP_TABLES, rawOf, routeHash } from "../route";
+import { checkBgwInstructionFees } from "./bgw-fees";
 import {
-  BGW_DATA,
   BITGET_AGGREGATOR_PROGRAM,
   BITGET_ALLOWED_SWAPS,
   BITGET_DISCARDABLE_PROGRAMS,
@@ -155,8 +155,9 @@ function checkSwapFeesAndSigners(swap: Ix, spec: BitgetSwapSpec, taker: Address)
     const off = spec.kind === "jup_shared_v2" ? JUP_SHARED_DATA : JUP_ROUTE_DATA;
     if (readU16(swap.data, off.platformFeeBps) !== 0) return "platform_fee";
     if (readU16(swap.data, off.positiveSlippageBps) !== 0) return "platform_fee";
-  } else if (swap.data[BGW_DATA.feeFlag] !== 0) {
-    return "platform_fee";
+  } else {
+    const bgwErr = checkBgwInstructionFees(swap.data, spec.kind);
+    if (bgwErr !== null) return bgwErr;
   }
   return null;
 }

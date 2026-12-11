@@ -4,6 +4,7 @@ import type { QuoteRequest } from "@upb/core/model/offer";
 import { loadFixture } from "@upb/testkit/fixtures";
 import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
+import { checkBgwInstructionFees } from "./bgw-fees";
 import { bpsToPercentNumber, parseBitgetJson, parseBitgetQuote, parseBitgetSwap } from "./parse";
 import { BITGET_AGGREGATOR_PROGRAM, BITGET_SWAP_PROGRAM } from "./program";
 
@@ -237,20 +238,85 @@ describe("bitget parser", () => {
       reason: "platform_fee",
     });
 
-    // 3. Non-zero fee_flag in swap_spl_spl_v3
-    const bgw = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
+    // 3. Trailing commission_bps (50 bps) or fixed_fee after route-plan steps in swap_spl_spl_v3,
+    // even when data[8] === 0 (matches mainnet tx 4N4S8yd... and 3VWTas6...)
+    for (const [offset, write] of [
+      [43, (b: Buffer) => b.writeUInt16LE(50, 43)],
+      [45, (b: Buffer) => b.writeBigUInt64LE(125_663n, 45)],
+    ] as const) {
+      const bgw = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
+        data: { instructionLists: Array<{ data: string }> };
+      };
+      const bgwIx = bgw.data.instructionLists[3];
+      if (!bgwIx) throw new Error(`missing swap ix for offset ${offset}`);
+      const bgwBytes = Buffer.from(bgwIx.data, "base64");
+      expect(bgwBytes[8]).toBe(0);
+      write(bgwBytes);
+      bgwIx.data = bgwBytes.toString("base64");
+      expect(parseBitgetSwap(bgw, REQ, acc, "bgwaggregator")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "platform_fee",
+      });
+    }
+
+    // Non-zero data[8] with zero trailing fee bytes is accepted (byte[8] is not a fee flag)
+    const bgwByte8 = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
       data: { instructionLists: Array<{ data: string }> };
     };
-    const bgwIx = bgw.data.instructionLists[3];
-    if (!bgwIx) throw new Error("missing swap ix");
-    const bgwBytes = Buffer.from(bgwIx.data, "base64");
-    bgwBytes.writeUInt8(1, 8);
-    bgwIx.data = bgwBytes.toString("base64");
-    expect(parseBitgetSwap(bgw, REQ, acc, "bgwaggregator")).toEqual({
-      ok: false,
-      status: "invalid_response",
-      reason: "platform_fee",
-    });
+    const ix8 = bgwByte8.data.instructionLists[3];
+    if (!ix8) throw new Error("missing swap ix");
+    const bytes8 = Buffer.from(ix8.data, "base64");
+    bytes8.writeUInt8(1, 8);
+    ix8.data = bytes8.toString("base64");
+    expect(parseBitgetSwap(bgwByte8, REQ, acc, "bgwaggregator").ok).toBe(true);
+  });
+
+  it("decodes mainnet bgw v3 and v4 payloads, blocking trailing fees and malformed tails", () => {
+    // Exact mainnet hex from cited tx 4N4S8yd... (SwapSplSplV3, 4 steps, data[8]===0, 50 bps @ tail)
+    const mainnetV3 = Buffer.from(
+      "4d639b2e421598ab002cf069a30000000064f91f43010000009ce9a7250100000004040000002502001027011500f0230127002003053900102732000000000000000000b3c0bd73eb9e55933c4d467533b4bc88",
+      "hex",
+    );
+    expect(mainnetV3[8]).toBe(0);
+    expect(checkBgwInstructionFees(mainnetV3, "bgw_spl_v3")).toBe("platform_fee");
+    const zeroV3 = Buffer.from(mainnetV3);
+    zeroV3.writeUInt16LE(0, 58); // zero 50 bps commission after 4*5B steps
+    expect(checkBgwInstructionFees(zeroV3, "bgw_spl_v3")).toBeNull();
+    // Truncated or extra trailing bytes fail closed as swap_data
+    expect(checkBgwInstructionFees(zeroV3.subarray(0, zeroV3.length - 1), "bgw_spl_v3")).toBe(
+      "swap_data",
+    );
+
+    // Exact mainnet hex from cited tx 2LJ7GcA... (SwapSplWhiteV4, 4 steps, data[8]===0, 50 bps @ +9)
+    const mainnetV4 = Buffer.from(
+      "9863aef360e0631a0006e4f1ca110200009dc420010000000024a50f01000000000404000000240200102700041c002d01002e2c00e32500043a001027000000000000000000003200000000000000000000000000000082c74d644db7e296b5407f6bf3f7dc71",
+      "hex",
+    );
+    expect(mainnetV4[8]).toBe(0);
+    expect(checkBgwInstructionFees(mainnetV4, "bgw_white_v4")).toBe("platform_fee");
+    const zeroV4 = Buffer.from(mainnetV4);
+    zeroV4.writeUInt16LE(0, 71); // zero 50 bps commission at +9 of 25-byte fee block
+    expect(checkBgwInstructionFees(zeroV4, "bgw_white_v4")).toBeNull();
+    // Non-zero fixed_fee at +1 of 25-byte fee block (as in VjCY7kXoTRTY) is refused
+    const fixedFeeV4 = Buffer.from(zeroV4);
+    fixedFeeV4.writeBigUInt64LE(1_084_091n, 63);
+    expect(checkBgwInstructionFees(fixedFeeV4, "bgw_white_v4")).toBe("platform_fee");
+    // Variable-length Option::Some step extra (16 B, as in 3dYe3VqN9uQd) decodes cleanly
+    const someStepV4 = Buffer.concat([
+      zeroV4.subarray(0, 34),
+      Buffer.from([1, 0, 0, 0]), // 1 step
+      Buffer.from([0x3a, 0x02, 0x00, 0x10, 0x27, 0x01]), // Option::Some
+      Buffer.from([16, 0, 0, 0]), // 16-byte extra
+      Buffer.alloc(16, 0xaa),
+      Buffer.alloc(25, 0), // zero fee block
+      Buffer.alloc(16, 0xbb), // trace_id
+    ]);
+    expect(checkBgwInstructionFees(someStepV4, "bgw_white_v4")).toBeNull();
+    // Invalid Option tag (2) fails closed as swap_data
+    const badOptV4 = Buffer.from(someStepV4);
+    badOptV4[43] = 2;
+    expect(checkBgwInstructionFees(badOptV4, "bgw_white_v4")).toBe("swap_data");
   });
 
   it("refuses sponsor, non-taker feePayer, executorAddress, or non-taker recipient", async () => {

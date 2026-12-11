@@ -80,7 +80,7 @@ export interface BitgetSwapSpec {
   readonly minAccounts: number;
   readonly inAmountOffset: number;
   readonly quotedOutOffset: number;
-  /** `jup_*` carry slippageBps + platformFeeBps + positiveSlippageBps; `bgw_*` carry feeFlag + minOut. */
+  /** `jup_*` carry slippageBps + platformFeeBps + positiveSlippageBps; `bgw_*` carry steps + trailing fees + trace_id. */
   readonly minDataLength: number;
 }
 
@@ -140,7 +140,7 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     minAccounts: 11,
     inAmountOffset: 9,
     quotedOutOffset: 17,
-    minDataLength: 33,
+    minDataLength: 69,
   },
   {
     kind: "bgw_white_v4",
@@ -159,7 +159,7 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     minAccounts: 12,
     inAmountOffset: 9,
     quotedOutOffset: 17,
-    minDataLength: 33,
+    minDataLength: 85,
   },
 ]);
 
@@ -176,6 +176,5 @@ export const JUP_ROUTE_DATA = {
 } as const;
 
 export const BGW_DATA = {
-  feeFlag: 8,
   minOut: 25,
 } as const;
