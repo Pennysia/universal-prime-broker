@@ -11,6 +11,7 @@ import {
   type HttpRequest,
   httpJson,
   MAX_BODY_BYTES,
+  MAX_RETRY_AFTER_MS,
   parseRetryAfter,
 } from "./http";
 
@@ -143,15 +144,34 @@ describe("httpJson outcomes", () => {
     expect(timers.pending()).toBe(0);
   });
 
-  it("refuses a body over 2 MiB, declared or streamed", async () => {
+  it("refuses a body over 2 MiB, declared or streamed, and cancels a declared oversized body", async () => {
     const big = "x".repeat(MAX_BODY_BYTES + 1);
-    const declared = answer({
-      body: "{}",
-      headers: { "content-length": String(MAX_BODY_BYTES + 1) },
+    let cancelled = false;
+    const declaredStream = new ReadableStream({
+      cancel() {
+        cancelled = true;
+      },
     });
+    const declared = setup(
+      async () =>
+        new Response(declaredStream, {
+          status: 200,
+          headers: { "content-length": String(MAX_BODY_BYTES + 1) },
+        }),
+    );
     expect(await httpJson(request, declared.deps)).toMatchObject({ reason: "bad_response" });
+    expect(cancelled).toBe(true);
     const streamed = answer({ body: `"${big}"` });
     expect(await httpJson(request, streamed.deps)).toMatchObject({ reason: "bad_response" });
+  });
+
+  it("caps Retry-After on a 429 at MAX_RETRY_AFTER_MS", async () => {
+    const { deps } = answer({ status: 429, headers: { "retry-after": "86400" } });
+    expect(await httpJson(request, deps)).toMatchObject({
+      ok: false,
+      reason: "rate_limited",
+      retryAfterMs: MAX_RETRY_AFTER_MS,
+    });
   });
 
   it("logs host, template, status and outcome, never the URL, query or key", async () => {
@@ -176,13 +196,17 @@ describe("httpJson outcomes", () => {
 describe("helpers", () => {
   const now = unixMs(Date.UTC(2026, 11, 10, 12, 0, 0));
 
-  it("parses Retry-After seconds and dates; ≤ 0 is absent", () => {
+  it("parses Retry-After seconds and dates; ≤ 0 is absent and large values are capped", () => {
     expect(parseRetryAfter("12", now)).toBe(12_000);
     expect(parseRetryAfter("0", now)).toBeNull();
     expect(parseRetryAfter(null, now)).toBeNull();
     expect(parseRetryAfter("soon", now)).toBeNull();
     expect(parseRetryAfter(new Date(now + 5_000).toUTCString(), now)).toBe(5_000);
     expect(parseRetryAfter(new Date(now - 5_000).toUTCString(), now)).toBeNull();
+    expect(parseRetryAfter("999999", now)).toBe(MAX_RETRY_AFTER_MS);
+    expect(parseRetryAfter(new Date(now + 24 * 60 * 60_000).toUTCString(), now)).toBe(
+      MAX_RETRY_AFTER_MS,
+    );
   });
 
   it("reads error_code at the top level or under status", () => {

@@ -16,6 +16,9 @@ export const SIMPLE_PRICE_SOURCE: SourceRef = Object.freeze({
   endpoint: "CG simple token_price",
 });
 
+/** CoinGecko error_code for exceeding the per-request address count (docs/spikes F1). */
+const ADDRESS_LIMIT_ERROR_CODE = 10012;
+
 export function simplePriceRequest(mints: readonly Mint[]): CgCallRequest {
   return {
     host: "coins",
@@ -66,9 +69,10 @@ export interface SimplePrices {
 }
 
 /**
- * Prices for `mints`, `perCall` addresses per call. If a multi-address call is refused as a
- * plan error (an address limit lower than we assumed), each of its mints is asked alone.
- * Fails as a whole only when every call failed.
+ * Prices for `mints`, `perCall` addresses per call. If a multi-address call hits CoinGecko's
+ * address-count limit (error_code 10012), each of its mints is asked alone; any other
+ * `plan_error` (such as 401/403 auth or plan refusal) fails fast without splitting or calling
+ * further chunks. Fails as a whole only when every call failed.
  */
 export async function fetchSimplePrices(
   call: CgCall,
@@ -89,12 +93,20 @@ export async function fetchSimplePrices(
     const chunk = chunks.shift() ?? [];
     const result = await call(simplePriceRequest(chunk), priority);
     if (!result.ok) {
-      if (result.reason === "plan_error" && chunk.length > 1) {
+      if (
+        result.reason === "plan_error" &&
+        result.errorCode === ADDRESS_LIMIT_ERROR_CODE &&
+        chunk.length > 1
+      ) {
         chunks.unshift(...chunk.map((m) => [m]));
         continue;
       }
       failed.push(...chunk);
       lastFailure = { reason: result.reason, retryAt: result.retryAt };
+      if (result.reason === "plan_error") {
+        for (const rest of chunks) failed.push(...rest);
+        break;
+      }
       continue;
     }
     const parsed = parseSimplePrice(result.json, chunk, result.fetchedAt);
