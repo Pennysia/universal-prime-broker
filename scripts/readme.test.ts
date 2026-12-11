@@ -405,3 +405,18 @@ describe("README Configuration table", () => {
     expect([...listed].sort()).toEqual([...envKeys].sort());
   });
 });
+
+describe("Operations runbook drift checks", () => {
+  const runbook = readFileSync(`${REPO_ROOT}docs/operations/runbook.md`, "utf8");
+
+  it("lists only health/internal endpoints actually registered in health.ts", () => {
+    const healthSrc = readFileSync(`${REPO_ROOT}packages/server/src/infra/health.ts`, "utf8");
+    const registered = [...healthSrc.matchAll(/path:\s*"(\/[^"]+)"/g)].map((m) => m[1] ?? "");
+    const start = runbook.indexOf("\n### Endpoints\n");
+    const end = runbook.indexOf("\n### ", start + 1);
+    const table = runbook.slice(start, end);
+    const documented = [...table.matchAll(/^\| `GET (\/[^`]+)` \|/gm)].map((m) => m[1] ?? "");
+    expect(documented.length).toBeGreaterThan(0);
+    expect(documented).toEqual(registered);
+  });
+});

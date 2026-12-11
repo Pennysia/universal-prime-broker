@@ -121,7 +121,11 @@ them into `web`).
 | `GET /healthz` | Public | None | None | **Liveness probe.** Returns `200 {"status":"ok"}` whenever the Node process is responsive. Used by Docker `HEALTHCHECK` (`interval: 15s`, `timeout: 3s`, `retries: 3`). |
 | `GET /readyz` | Public | None | None | **Readiness probe** (polled by Caddy every `3 s`). Returns `200 {"status":"ready","plan":{...}}` when the CoinGecko plan is resolved and the server is accepting traffic. Returns **`503`** in three cases: (1) `unavailable` (`reason: "draining"`) immediately upon `SIGTERM`/`SIGINT` during shutdown; (2) `unavailable` (`plan: "unresolved"`) while CoinGecko plan resolution is retrying; (3) `plan_error` if CoinGecko rejected the key or host. |
 | `GET /internal/status` | Internal (`Bearer INTERNAL_TOKEN`) | 30/min, burst 10 per client | None | **Operational snapshot.** Returns `uptimeS`, `plan` summary, `upstreams.rpc` (`calls`, `rateLimited`, `errors`), `upstreams.coingecko[]` (`host`, `calls`, `rateLimited`, `errors`, `minuteRemaining`, `dayRemaining`), and `caches[]` stats. Answers `503` if `INTERNAL_TOKEN` is unset, `401` on invalid/missing bearer token. |
-| `GET /internal/metrics` | Internal (`Bearer INTERNAL_TOKEN`) | Per-client internal limit | None | **Metrics scrape endpoint** for Prometheus/OpenMetrics scraping (HTTP request latency/status counts, upstream RPC/CoinGecko/provider counters, order/report store and cache telemetry). Protected by the same bearer token and blocked at Caddy's public edge. |
+
+> [!NOTE]
+> `packages/server/src/infra/health.ts` currently registers only `/healthz`, `/readyz`, and
+> `/internal/status` on `main`. A Prometheus/OpenMetrics `/internal/metrics` scrape endpoint is not
+> yet enabled on `main` and will return `404 not_found` if queried.
 
 ### Reaching `/internal/*` safely
 
@@ -137,8 +141,7 @@ docker compose -f docker-compose.prod.yml exec server \
 
 ### Recommended alerts
 
-Monitor structured JSON logs on stdout and scrape `/readyz`, `/internal/status`, and
-`/internal/metrics`:
+Monitor structured JSON logs on stdout and poll `/readyz` and `/internal/status`:
 
 - **Availability:** `/readyz` non-200 for > 30 s (distinguish planned drain vs `plan_error` vs
   `unresolved`).
