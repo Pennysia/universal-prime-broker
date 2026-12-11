@@ -1,11 +1,11 @@
 .layout {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -20,15 +20,20 @@
 
 .empty {
   margin: 0;
-  padding: var(--space-5);
+  padding: var(--space-6) var(--space-5);
   text-align: center;
   color: var(--text-muted);
-  border: 1px dashed var(--border);
+  font-size: var(--text-sm);
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .error {
   margin: 0;
+  padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
   color: var(--negative);
+  background: var(--negative-soft);
+  border-radius: var(--radius);
 }

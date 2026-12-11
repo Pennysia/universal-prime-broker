@@ -15,6 +15,7 @@ import { sourceName } from "../../lib/ui/source-note";
 import { Amount } from "../ui/Amount";
 import { Badge } from "../ui/Badge";
 import { Bps } from "../ui/Bps";
+import { ProviderLogo } from "../ui/ProviderLogo";
 import { Countdown } from "./Countdown";
 import { OfferDetails } from "./OfferDetails";
 import styles from "./OfferTable.module.css";
@@ -86,10 +87,12 @@ export function OfferTable(props: OfferTableProps) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ offer, metric }) => {
+          {rows.map(({ offer, metric }, index) => {
             const selected = offer.id === chosen;
             const expanded = offer.id === expandedId;
+            const isBestNet = index === 0 && rankedBy === "net" && offer.net.net !== null;
             const why = vsMarketWhy(offer.vsMarket.reason, offer.vsMarket.gateKnown);
+            const label = sourceName(offer.provider);
             return (
               <Fragment key={offer.id}>
                 <tr className={selected ? styles["selected"] : undefined}>
@@ -102,7 +105,9 @@ export function OfferTable(props: OfferTableProps) {
                       onClick={() => onSelect(offer.id)}
                     >
                       <span className={styles["dot"]} aria-hidden="true" />
-                      {sourceName(offer.provider)}
+                      <ProviderLogo provider={offer.provider} label={label} />
+                      <span className={styles["providerName"]}>{label}</span>
+                      {isBestNet ? <Badge tone="positive">Best net</Badge> : null}
                     </button>
                   </td>
                   <td className={cx(styles["td"], styles["numeric"])}>

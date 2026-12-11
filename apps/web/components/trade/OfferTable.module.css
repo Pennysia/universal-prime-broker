@@ -3,7 +3,7 @@
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: var(--well);
 }
 
 .table {
@@ -15,17 +15,20 @@
 
 .th {
   text-align: left;
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
   white-space: nowrap;
 }
 
 .td {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  transition: background-color var(--dur-1) var(--ease);
 }
 
 .numeric {
@@ -34,7 +37,11 @@
 }
 
 .selected .td {
-  background: var(--accent-soft);
+  background: var(--surface);
+}
+
+.selected .td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .pick {
@@ -44,37 +51,64 @@
   padding: 0;
   border: none;
   background: transparent;
+  color: var(--text);
   font-weight: var(--weight-medium);
   cursor: pointer;
+}
+
+.providerName {
+  white-space: nowrap;
 }
 
 .dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-strong);
   flex: none;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
 }
 
 .selected .dot {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 
 .toggle {
-  padding: 0 var(--space-1);
-  border: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.toggle:hover {
+  background: var(--surface-raised);
+  color: var(--text);
 }
 
 .toggle[aria-expanded="true"] {
-  color: var(--accent);
+  color: var(--text);
+  background: var(--surface-raised);
 }
 
 .details .td {
-  background: var(--bg);
+  background: var(--surface);
+}
+
+.table tbody tr:hover .td {
+  background: var(--surface);
 }
 
 .foot {
@@ -82,7 +116,9 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
@@ -94,7 +130,7 @@
 
   .th,
   .td {
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-3);
   }
 
   .pick,
@@ -105,5 +141,6 @@
   .foot {
     flex-wrap: wrap;
     gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
   }
 }

@@ -1,5 +1,18 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.ring {
+  display: block;
+  flex: none;
+}
+
 .left {
   font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
 }
 
 .expired {

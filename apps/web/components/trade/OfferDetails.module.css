@@ -6,10 +6,12 @@
 }
 
 .title {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-2);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .list {
@@ -25,6 +27,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
+  font-size: var(--text-sm);
 }
 
 .note {

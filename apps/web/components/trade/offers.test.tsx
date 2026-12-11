@@ -47,10 +47,7 @@ function render(book: QuoteBook, expandedId: string | null = null) {
 
 /** Provider names in the order the rows render. */
 function shownOrder(html: string): string[] {
-  return Array.from(
-    html.matchAll(/aria-hidden="true"><\/span>(\w+)<\/button>/g),
-    (m) => m[1] ?? "",
-  );
+  return Array.from(html.matchAll(/providerName[^>]*>([^<]+)<\/span>/g), (m) => m[1] ?? "");
 }
 
 describe("rankedOffers", () => {
@@ -74,6 +71,8 @@ describe("OfferTable", () => {
     };
     const html = render(book);
     expect(shownOrder(html)).toEqual(["Jupiter", "Raptor"]);
+    expect(html).toContain("/brand/sources/jupiter.png");
+    expect(html).toContain("Best net");
     expect(html).toContain("You get (net)");
     expect(html).not.toContain("Ranked by gross");
     // The first row's "You get" is its net, 149.0001 USDC (149,001,000 − 900 raw).
@@ -87,6 +86,7 @@ describe("OfferTable", () => {
     };
     const html = render(book);
     expect(shownOrder(html)).toEqual(["Raptor", "Jupiter"]);
+    expect(html).not.toContain("Best net");
     expect(html).toContain("You get (gross)");
     expect(html).toContain("Ranked by gross");
     expect(html).toContain('value="149200000"');

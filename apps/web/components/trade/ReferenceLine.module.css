@@ -1,8 +1,12 @@
 .line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
   font-size: var(--text-sm);
 }
 
@@ -14,10 +18,14 @@
 
 .label {
   color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
 
 .figure {
   font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-medium);
+  color: var(--text);
 }
 
 .source {
@@ -28,6 +36,7 @@
 .attribution {
   margin-left: auto;
   display: inline-flex;
+  align-items: center;
   gap: var(--space-3);
   font-size: var(--text-xs);
 }

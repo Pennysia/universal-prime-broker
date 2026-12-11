@@ -4,8 +4,10 @@
   padding: var(--space-2) 0;
   border: none;
   background: transparent;
+  color: var(--text);
   font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
 }
 
@@ -22,5 +24,5 @@
 }
 
 .input:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
 }
