@@ -16,6 +16,15 @@
   }
 }
 
+html {
+  /* Reserve the scrollbar gutter at all times so scroll-locking modals (Privy, dialogs) never
+     shift the page horizontally; override Headless UI's inline padding-right compensation which
+     otherwise double-compensates or miscomputes under html zoom. */
+  scrollbar-gutter: stable;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides Headless UI's inline html paddingRight on scroll lock. */
+  padding-right: 0 !important;
+}
+
 html,
 body {
   margin: 0;
