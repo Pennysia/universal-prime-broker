@@ -95,7 +95,10 @@ vendor page changes, and update this file in the same commit.
 - Allowed direct exact-in swap discriminators in `rules.ts` (all 5 share accounts `0: payer (signer)`,
   `1: source_token_account (w)`, `2: destination_token_account (w)`, `3: source_mint`,
   `4: destination_mint`, and leading `SwapArgs`: `order_id u64`, `amount_in u64`,
-  `expect_amount_out u64`, `slippage u16`, `routes Vec<Route>`):
+  `expect_amount_out u64`, `slippage u16`, `routes Vec<Route>`). `swap-args.ts` strictly
+  forward-decodes `SwapArgs.routes` (`153` `Dex` variants from the on-chain IDL) so trailing fee
+  fields are read at exact Borsh offsets and unconsumed trailing bytes or unknown `Dex` tags are
+  refused:
   - `swap` (`f8c69e91e17587c8`) — fee-free direct swap.
   - `proxy_swap` (`132c829448382cee`) — fee-free SA-proxy swap.
   - `swap_tob` (`aa2955b184501f35`) — ToB API swap; trailing `commission_info u32`,

@@ -1,8 +1,9 @@
 /**
  * On-chain instruction verification for OKX DEX Router (`proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u`)
  * swap instructions (okx/NOTES.md): verifies accounts 0..4 (taker signer, source/destination ATAs,
- * mints), leading SwapArgs (`amount_in`, `expect_amount_out`, `slippage`, non-empty `routes`),
- * zero commission/platform/charge fee rates, and zero fee recipients.
+ * mints), strict forward Borsh decoding of `SwapArgs` (`amount_in`, `expect_amount_out`, `slippage`,
+ * `routes`), exact length consumption (no trailing padding), zero commission/platform/charge fee
+ * rates, and zero fee recipients.
  */
 import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
@@ -10,61 +11,62 @@ import type { Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
 import { onlyTakerSigns, readU16, readU64, sameKey } from "../instruction";
 import { OKX_ROUTER_PROGRAM, OKX_SWAP_ACCOUNTS, OKX_SWAP_DATA, type OkxSwapSpec } from "./program";
+import { decodeOkxSwapArgsEnd } from "./swap-args";
 
 function readU32(data: Uint8Array, at: number): number | null {
   if (at < 0 || at + 4 > data.length) return null;
   return new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(at, true);
 }
 
-function zeroBytes(data: Uint8Array, start: number, count: number): boolean {
-  if (start < 0 || start + count > data.length) return false;
-  for (let i = start; i < start + count; i++) {
-    if (data[i] !== 0) return false;
-  }
-  return true;
-}
-
-/** Verifies zero integrator/platform fee accounts and zero fee rates in the swap instruction. */
-export function checkOkxSwapFees(swap: Ix, spec: OkxSwapSpec): string | null {
+/**
+ * Verifies zero integrator/platform/charge fee accounts and zero fee rates at the exact Borsh
+ * offset `argsEnd` immediately following `SwapArgs`, refusing any unconsumed trailing bytes.
+ */
+export function checkOkxSwapFees(swap: Ix, spec: OkxSwapSpec, argsEnd: number): string | null {
   for (const idx of spec.feeAccountIndices) {
     if (swap.accounts[idx]?.address !== OKX_ROUTER_PROGRAM) return "fee_recipient";
   }
-  const len = swap.data.length;
+  const data = swap.data;
+  const len = data.length;
   switch (spec.feeKind) {
     case "none":
-      return null;
+      return argsEnd === len ? null : "swap_instruction";
     case "tob": {
-      // Trailing: commission_info u32 (4) + platform_fee_rate u16 (2) + trim_rate u8 (1).
-      if (len < OKX_SWAP_DATA.minLength + 7) return "swap_instruction";
-      return readU32(swap.data, len - 7) === 0 && readU16(swap.data, len - 3) === 0
-        ? null
-        : "platform_fee";
+      // Exact layout after SwapArgs: commission_info u32 (4) + platform_fee_rate u16 (2) + trim_rate u8 (1).
+      if (len < argsEnd + 7) return "swap_instruction";
+      if (readU32(data, argsEnd) !== 0 || readU16(data, argsEnd + 4) !== 0) return "platform_fee";
+      return len === argsEnd + 7 ? null : "swap_instruction";
     }
     case "tob_enhanced": {
-      // Trailing: commission_info u32 + platform_fee_rate u16 + trim_rate u8 + charge_rate u16.
-      if (len < OKX_SWAP_DATA.minLength + 9) return "swap_instruction";
+      // Exact layout after SwapArgs: commission_info u32 + platform_fee_rate u16 + trim_rate u8 + charge_rate u16.
+      if (len < argsEnd + 9) return "swap_instruction";
       const ok =
-        readU32(swap.data, len - 9) === 0 &&
-        readU16(swap.data, len - 5) === 0 &&
-        readU16(swap.data, len - 2) === 0;
-      return ok ? null : "platform_fee";
+        readU32(data, argsEnd) === 0 &&
+        readU16(data, argsEnd + 4) === 0 &&
+        readU16(data, argsEnd + 7) === 0;
+      if (!ok) return "platform_fee";
+      return len === argsEnd + 9 ? null : "swap_instruction";
     }
     case "tob_v3": {
-      // Trailing: MultiCommissionConfig { flags u8, rates Vec<u32> } + Option<TrimConfig { trim_rate u16, charge_rate u16 }>.
-      if (len >= OKX_SWAP_DATA.minLength + 6 && swap.data[len - 1] === 0) {
-        return zeroBytes(swap.data, len - 6, 5) ? null : "platform_fee";
+      // Exact layout after SwapArgs: MultiCommissionConfig { flags u8, rates Vec<u32> }
+      // + Option<TrimConfig { trim_rate u16, charge_rate u16 }>.
+      if (len < argsEnd + 6) return "swap_instruction";
+      const flags = data[argsEnd];
+      const ratesLen = readU32(data, argsEnd + 1);
+      if (flags !== 0 || ratesLen !== 0) return "platform_fee";
+      const trimTag = data[argsEnd + 5];
+      if (trimTag === 0) return len === argsEnd + 6 ? null : "swap_instruction";
+      if (trimTag === 1) {
+        if (len < argsEnd + 10) return "swap_instruction";
+        if (readU16(data, argsEnd + 8) !== 0) return "platform_fee";
+        return len === argsEnd + 10 ? null : "swap_instruction";
       }
-      if (len >= OKX_SWAP_DATA.minLength + 10 && swap.data[len - 5] === 1) {
-        return zeroBytes(swap.data, len - 10, 5) && readU16(swap.data, len - 2) === 0
-          ? null
-          : "platform_fee";
-      }
-      return "platform_fee";
+      return "swap_instruction";
     }
   }
 }
 
-/** Checks an allowlisted OKX swap instruction's accounts, SwapArgs header and fees. */
+/** Checks an allowlisted OKX swap instruction's accounts, SwapArgs header/routes and fees. */
 export function checkOkxSwapInstruction(
   swap: Ix,
   spec: OkxSwapSpec,
@@ -90,5 +92,7 @@ export function checkOkxSwapInstruction(
   if (readU16(swap.data, OKX_SWAP_DATA.slippageBps) !== request.slippageBps) return "swap_slippage";
   const routesLen = readU32(swap.data, OKX_SWAP_DATA.routesLen);
   if (routesLen === null || routesLen < 1) return "swap_routes";
-  return checkOkxSwapFees(swap, spec);
+  const argsEnd = decodeOkxSwapArgsEnd(swap.data);
+  if (argsEnd === null) return "swap_instruction";
+  return checkOkxSwapFees(swap, spec, argsEnd);
 }

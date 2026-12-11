@@ -320,6 +320,22 @@ describe("parseOkxSwapInstruction", () => {
     );
     expect(parseOkxSwapInstruction(v3Ok, REQ, accounts).ok).toBe(true);
 
+    const v3SomeZero = buildFixture();
+    const v3SomeZeroSwap = (
+      (v3SomeZero["data"] as Record<string, unknown>)["instructionLists"] as Record<
+        string,
+        unknown
+      >[]
+    )[2] as Record<string, unknown>;
+    v3SomeZeroSwap["data"] = encodeSwapData(
+      "0ebf2cf68ee1e09d",
+      REQ.amount,
+      14_250_000n,
+      50,
+      "0000000000010a000000", // flags=0, rates=[], trim=Some{trim_rate=10, charge_rate=0}
+    );
+    expect(parseOkxSwapInstruction(v3SomeZero, REQ, accounts).ok).toBe(true);
+
     const v3Charge = buildFixture();
     const v3Bad = (
       (v3Charge["data"] as Record<string, unknown>)["instructionLists"] as Record<string, unknown>[]
@@ -332,6 +348,26 @@ describe("parseOkxSwapInstruction", () => {
       "0000000000010a000100", // flags=0, rates=[], trim=Some{trim_rate=10, charge_rate=1}
     );
     expect(parseOkxSwapInstruction(v3Charge, REQ, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "platform_fee",
+    });
+
+    const v3MultiRate = buildFixture();
+    const v3MultiSwap = (
+      (v3MultiRate["data"] as Record<string, unknown>)["instructionLists"] as Record<
+        string,
+        unknown
+      >[]
+    )[2] as Record<string, unknown>;
+    v3MultiSwap["data"] = encodeSwapData(
+      "0ebf2cf68ee1e09d",
+      REQ.amount,
+      14_250_000n,
+      50,
+      "0102000000f40100000000000000", // flags=1, rates=[500, 0], trim=None
+    );
+    expect(parseOkxSwapInstruction(v3MultiRate, REQ, accounts)).toEqual({
       ok: false,
       status: "invalid_response",
       reason: "platform_fee",
