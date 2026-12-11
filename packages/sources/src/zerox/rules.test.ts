@@ -174,92 +174,110 @@ describe("ZEROX_RULES", () => {
     expect(error).toBe("swap_discriminator");
   });
 
-  it("allows selling SOL with a pre-existing wSOL balance when only amount is spent, and refuses a wSOL sweep", async () => {
-    const preWsol = 5_000_000n;
-    const { composed, message, preState, floor, budget, mine, out } = await buildComposed();
-    preState.set(mine.source, tokenAcc(mine.source, WSOL_MINT, mine.taker, preWsol, preWsol));
+  it("allows selling SOL with a pre-existing wSOL balance, enforces the Lighthouse input guard for small sweeps (<= RENT), and refuses sweeps > RENT in checkEffects", async () => {
+    const runWithPreWsol = async (preWsol: bigint) => {
+      const { composed, message, preState, floor, budget, mine, out } = await buildComposed();
+      preState.set(mine.source, tokenAcc(mine.source, WSOL_MINT, mine.taker, preWsol, preWsol));
 
-    const info = checkPolicy({
-      message,
-      tables: [],
-      rules: ZEROX_RULES,
-      preState,
-      accounts: composed.accounts,
-      amount: AMOUNT,
-      floor,
-      tip: "required",
-    });
-
-    const simulateWith = (sweptWsol: bigint) => {
-      const keys = info.decoded.keys.map((k) => k.address);
-      const idx = (a: Address) => keys.indexOf(a);
-      const preLamports = keys.map((k) => preState.get(k)?.lamports ?? lamports(0n));
-      const postLamports = [...preLamports];
-      // Wallet starts at 10 SOL, spends AMOUNT + FEE + TIP + output RENT, and recovers preWsol + wSOL RENT
-      // minus any swept wSOL that did not return to the wallet.
-      const walletPost = 10_000_000_000n - AMOUNT - FEE - TIP - RENT + RENT + (preWsol - sweptWsol);
-      postLamports[idx(mine.taker)] = lamports(walletPost);
-      postLamports[idx(mine.source)] = lamports(0n);
-      postLamports[idx(mine.destination)] = RENT;
-      postLamports[idx(TIP_ACCOUNT)] = lamports(1_000_000_000n + TIP);
-
-      const postMap = new Map<Address, AccountInfo | null>(preState);
-      postMap.set(mine.taker, sysAcc(mine.taker, walletPost));
-      postMap.set(mine.source, null);
-      postMap.set(mine.destination, tokenAcc(mine.destination, USDC, mine.taker, out));
-      postMap.set(TIP_ACCOUNT, sysAcc(TIP_ACCOUNT, 1_000_000_000n + TIP));
-
-      const sim: SimResult = {
-        err: null,
-        logs: [],
-        unitsConsumed: 120_000n,
-        balances: {
-          accountKeys: keys,
-          preLamports,
-          postLamports,
-          preTokens: [
-            {
-              accountIndex: idx(mine.source),
-              mint: WSOL_MINT,
-              owner: mine.taker,
-              programId: TOKEN_PROGRAM,
-              amount: raw(preWsol),
-              decimals: 9,
-            },
-          ],
-          postTokens: [
-            {
-              accountIndex: idx(mine.destination),
-              mint: USDC,
-              owner: mine.taker,
-              programId: TOKEN_PROGRAM,
-              amount: out,
-              decimals: 6,
-            },
-          ],
-          fee: FEE,
-        },
-        accounts: info.writable.map((a) => postMap.get(a) ?? null),
-        inner: [],
-      };
-      const normalised = normaliseSim(sim, info.writable, preState, budget.limit, mine.taker);
-      return checkEffects(normalised, {
+      const info = checkPolicy({
+        message,
+        tables: [],
+        rules: ZEROX_RULES,
+        preState,
         accounts: composed.accounts,
         amount: AMOUNT,
         floor,
-        tip: TIP,
-        outputRent: RENT,
-        instructions: composed.instructions,
+        tip: "required",
       });
+
+      const simulateWith = (sweptWsol: bigint) => {
+        const keys = info.decoded.keys.map((k) => k.address);
+        const idx = (a: Address) => keys.indexOf(a);
+        const preLamports = keys.map((k) => preState.get(k)?.lamports ?? lamports(0n));
+        const postLamports = [...preLamports];
+        // Wallet starts at 10 SOL, spends AMOUNT + FEE + TIP + output RENT, and recovers preWsol + wSOL RENT
+        // minus any swept wSOL that did not return to the wallet.
+        const walletPost =
+          10_000_000_000n - AMOUNT - FEE - TIP - RENT + RENT + (preWsol - sweptWsol);
+        postLamports[idx(mine.taker)] = lamports(walletPost);
+        postLamports[idx(mine.source)] = lamports(0n);
+        postLamports[idx(mine.destination)] = RENT;
+        postLamports[idx(TIP_ACCOUNT)] = lamports(1_000_000_000n + TIP);
+
+        const postMap = new Map<Address, AccountInfo | null>(preState);
+        postMap.set(mine.taker, sysAcc(mine.taker, walletPost));
+        postMap.set(mine.source, null);
+        postMap.set(mine.destination, tokenAcc(mine.destination, USDC, mine.taker, out));
+        postMap.set(TIP_ACCOUNT, sysAcc(TIP_ACCOUNT, 1_000_000_000n + TIP));
+
+        const sim: SimResult = {
+          err: null,
+          logs: [],
+          unitsConsumed: 120_000n,
+          balances: {
+            accountKeys: keys,
+            preLamports,
+            postLamports,
+            preTokens: [
+              {
+                accountIndex: idx(mine.source),
+                mint: WSOL_MINT,
+                owner: mine.taker,
+                programId: TOKEN_PROGRAM,
+                amount: raw(preWsol),
+                decimals: 9,
+              },
+            ],
+            postTokens: [
+              {
+                accountIndex: idx(mine.destination),
+                mint: USDC,
+                owner: mine.taker,
+                programId: TOKEN_PROGRAM,
+                amount: out,
+                decimals: 6,
+              },
+            ],
+            fee: FEE,
+          },
+          accounts: info.writable.map((a) => postMap.get(a) ?? null),
+          inner: [],
+        };
+        const normalised = normaliseSim(sim, info.writable, preState, budget.limit, mine.taker);
+        return checkEffects(normalised, {
+          accounts: composed.accounts,
+          amount: AMOUNT,
+          floor,
+          tip: TIP,
+          outputRent: RENT,
+          instructions: composed.instructions,
+        });
+      };
+
+      return { composed, info, out, simulateWith };
     };
 
-    const ok = simulateWith(0n);
-    expect(ok.delivered).toBe(out);
-    expect(ok.solSpent).toBeLessThanOrEqual(ok.solBound);
+    // Small pre-existing wSOL (<= RENT): closing the wSOL ATA refunds RENT, so checkEffects's
+    // solBound has RENT headroom; Lighthouse's input delta guard (>= -AMOUNT on wsol) is what
+    // stops a <= RENT sweep on-chain.
+    const smallPreWsol = 550_840n;
+    const small = await runWithPreWsol(smallPreWsol);
+    expect(small.info.shape.asserts[1].account.address).toBe(small.composed.accounts.wsol);
+    expect(small.info.shape.asserts[1].value).toBe(-AMOUNT);
+    const smallOk = small.simulateWith(0n);
+    expect(smallOk.delivered).toBe(small.out);
+    expect(smallOk.solSpent).toBeLessThanOrEqual(smallOk.solBound);
+    // Document the exact RENT slack in checkEffects when closing a pre-existing wSOL ATA.
+    const smallSwept = small.simulateWith(smallPreWsol);
+    expect(smallSwept.solBound - smallSwept.solSpent).toBe(RENT - smallPreWsol);
 
+    // Large pre-existing wSOL (> RENT): checkEffects also refuses the sweep as sol_spend.
+    const largePreWsol = 5_000_000n;
+    const large = await runWithPreWsol(largePreWsol);
+    expect(large.simulateWith(0n).delivered).toBe(large.out);
     let sweptReason: string | null = null;
     try {
-      simulateWith(preWsol);
+      large.simulateWith(largePreWsol);
     } catch (error) {
       sweptReason = reasonOf(error);
     }
