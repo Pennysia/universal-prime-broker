@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SERVER_OPTIONS } from "./main";
-import { SHUTDOWN_DRAIN_MS } from "./shutdown";
+import { SHUTDOWN_DRAIN_MS, SHUTDOWN_GRACE_MS } from "./shutdown";
 
 const rootFile = (relativePath: string) =>
   readFileSync(new URL(`../../../${relativePath}`, import.meta.url), "utf8");
@@ -64,5 +64,27 @@ describe("Docker image pinning", () => {
     for (const image of images) {
       expect(image).toMatch(PINNED_IMAGE);
     }
+  });
+});
+
+describe("API_PORT wiring across Compose and Caddyfile", () => {
+  const compose = rootFile("docker-compose.prod.yml");
+  const caddyfile = rootFile("deploy/Caddyfile");
+
+  it("parameterizes API_PORT consistently across server, web, and caddy", () => {
+    expect(compose).toMatch(/expose:\s*\n\s*-\s*"\$\{API_PORT:-4020\}"/);
+    expect(compose.match(/API_ORIGIN:\s*"http:\/\/server:\$\{API_PORT:-4020\}"/g)).toHaveLength(2);
+    expect(compose.match(/API_PORT:\s*"\$\{API_PORT:-4020\}"/g)).toHaveLength(2);
+    expect(compose).not.toContain("server:4020");
+    expect(compose).not.toMatch(/expose:\s*\n\s*-\s*"4020"/);
+
+    expect(caddyfile).toContain("reverse_proxy server:{$API_PORT:4020}");
+    expect(caddyfile).not.toContain("reverse_proxy server:4020");
+  });
+
+  it("sets server stop_grace_period above SHUTDOWN_GRACE_MS", () => {
+    const match = /stop_grace_period:\s*(\d+)s\b/.exec(compose);
+    expect(match).not.toBeNull();
+    expect(Number(match?.[1]) * 1000).toBeGreaterThan(SHUTDOWN_GRACE_MS);
   });
 });
