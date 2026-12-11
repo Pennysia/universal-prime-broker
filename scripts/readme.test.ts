@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRADES_TTL_MS } from "../packages/coingecko/src/endpoints/trades";
@@ -13,8 +14,11 @@ import {
   MIN_FLAT_POINTS,
   MIN_REFERENCE_RESERVE_USD,
 } from "../packages/core/src/report-math";
+import { REVIEWED_TOKENS } from "../packages/core/src/tokens/reviewed";
+import { ORDER_TTL_MS } from "../packages/server/src/services/orders/store";
 import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
 import { REPORT_LIMITS } from "../packages/server/src/services/report/request";
+import { REPORT_TTL_MS, REUSE_MS } from "../packages/server/src/services/report/store";
 import { MAX_BATCH } from "../packages/solana/src/rpc/batch";
 import {
   PUBLIC_MAINNET_LIMITS,
@@ -241,5 +245,60 @@ describe("README: how the numbers are computed", () => {
     );
     expect(numbers).toContain('"derived from the sold token"');
     expect(flat(usdValue)).toMatch(/derived from the sold token/i);
+  });
+});
+
+describe("README: Try it", () => {
+  const tryIt = flat(section("Try it"));
+  const reasons = readFileSync(`${REPO_ROOT}apps/web/lib/report/reasons.ts`, "utf8");
+
+  it("comes right after Run it", () => {
+    const headings = [...README.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(headings[headings.indexOf("Run it") + 1]).toBe("Try it");
+  });
+
+  it("keeps the founder's 'Where this comes from' section byte for byte", () => {
+    const text = section("Where this comes from");
+    expect(createHash("sha256").update(text).digest("hex")).toBe(
+      "36911a0a1a5745851cdd10e31b938f914353ce4f358e0269b6b408905654c3c0",
+    );
+  });
+
+  it("lists exactly the reviewed tokens", () => {
+    const symbols = REVIEWED_TOKENS.map((t) => t.symbol);
+    const listed = `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1)}`;
+    expect(tryIt).toContain(`The Trade list is ${symbols.length} reviewed tokens: ${listed}.`);
+  });
+
+  it("states the keyless report size and the reuse window", () => {
+    const { maxSwaps, days } = REPORT_LIMITS.keyless;
+    expect(tryIt).toContain(`last ${maxSwaps} swaps in the past ${days} days`);
+    expect(tryIt).toContain(`within ${REUSE_MS / 60_000} minutes`);
+  });
+
+  it("states how long reports and orders are kept", () => {
+    expect(REPORT_TTL_MS).toBe(ORDER_TTL_MS);
+    expect(flat(section("Run it"))).toContain(
+      `kept in memory for ${REPORT_TTL_MS / 3_600_000} hours. Restarting the API forgets them`,
+    );
+  });
+
+  it("names the reasons as the report labels them", () => {
+    const bold = [...tryIt.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1] ?? "");
+    const named = bold.filter((label) => reasons.includes(`return "${label}";`));
+    for (const label of [
+      "Pending",
+      "No pool",
+      "No candle",
+      "Stale",
+      "Pool too thin",
+      "Market moved too much",
+      "Too small to score",
+      "Not a plain swap",
+      "Budget reached",
+      "Unsupported token",
+    ]) {
+      expect(named, label).toContain(label);
+    }
   });
 });

@@ -72,6 +72,53 @@ Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` 
 builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
 in `.env` (for example `4021` and `http://127.0.0.1:4021`).
 
+Reports, orders and receipts are kept in memory for 24 hours. Restarting the API forgets them
+(`pnpm dev` restarts it when a server file changes); the chain does not.
+
+## Try it
+
+**Trade** (http://localhost:3000). No wallet is needed to see prices.
+
+1. The screen opens on SOL → USDC. Type `1` as the sell amount.
+2. Jupiter, Raptor and Raydium are asked at once; within 3 s the offers appear, ranked by
+   **You get (net)**. Each row shows **vs market (gross)** against CoinGecko's price, with the
+   price's age, the **Minimum** the transaction will enforce, the **Fees** in the output token
+   and a countdown. Open a row for gross, minimum and net output, each fee, and the route.
+3. **Connect** lists the Wallet Standard wallets in your browser. **Swap** has the server build,
+   check and simulate the transaction, then asks the wallet only to sign it (Build, Sign,
+   Submit, Confirm). A gap to the market of 5 % or more, an unknown gap, or one resting on a
+   price older than 60 s needs a tick first. Signing sends a real mainnet transaction; the
+   order page then shows its receipt: market, quoted, minimum, simulated and landed output.
+
+The Trade list is 10 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY and mSOL.
+Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
+chain, then reviewed and committed (`scripts/tokens/generate.ts`). The report reads any token,
+long tail included.
+
+**Report** (http://localhost:3000/report). Paste any Solana wallet address and press
+**Run report** (`/report?wallet=<address>` fills the form). Keyless, it covers the wallet's
+last 10 swaps in the past 2 days and takes a few minutes ([Run it](#run-it)); the progress line
+shows what was scanned, the swaps found, how many are priced and when the next price can run.
+Running the same wallet again within 10 minutes shows the same report.
+
+| Column | Meaning |
+|---|---|
+| Via | **UPB** for a swap placed here, **External** for any other |
+| Pair, Time, Landed | What was sold and bought, when, and the amount received |
+| vs market | Landed output against the market price just before the fill; positive is worse |
+| Band | How far that market price can be off: half its recent range, with a floor |
+| Class | **Cost** above the band, **Improvement** below minus the band, **Noise** within it, or the reason the row is not scored |
+
+Click a pair to open the fill drawer: the method, the pool with a link to GeckoTerminal, the
+age ("≤ N s"), the band, and every amount from gross to net. The cards above the table total
+the scored rows ([Summary cards](#how-the-numbers-are-computed)).
+
+A row is shown but not scored when its Class reads **Pending** (its candle is not final yet),
+**No pool**, **No candle**, **Stale**, **Pool too thin**, **Market moved too much**, **Too small
+to score**, **Not a plain swap**, **Budget reached** or **Unsupported token** (a Token-2022
+extension that changes amounts). Hover a reason for its detail; the guard reasons are explained
+under [Guards](#how-the-numbers-are-computed).
+
 ## How CoinGecko API is used
 
 CoinGecko is the independent market reference behind every number the product shows. Prices
@@ -286,8 +333,8 @@ the drawer but has no vs market, cost or class, and is never in a total:
 4. **Not a plain swap:** `|vs market|` is above max(10 × band, 25%), as for an arbitrage or a
    bundled transfer.
 
-**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). The totals cover only the rows that are
-priced, banded and unguarded. **Execution cost**, **Improvement** (shown as a magnitude) and
+**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). The totals
+cover only the rows that are priced, banded and unguarded. **Execution cost**, **Improvement** (shown as a magnitude) and
 **Within noise** each sum their rows' dollar figures; when only some rows have one the note
 says so ("4 of 6 swaps"), and when none has one the card shows the class's median vs market
 instead ("median of 6 swaps"). **Net cost** (cost, improvement and noise summed, with the median
