@@ -1,0 +1,16 @@
+{
+  "status": 0,
+  "error_code": 0,
+  "data": {
+    "toAmount": "18450000",
+    "amountUnit": "wei",
+    "market": "bgwaggregator",
+    "slippage": "0.5",
+    "estimateRevert": false,
+    "gasLimit": 0,
+    "computeUnits": 320000
+  },
+  "msg": "success",
+  "title": "",
+  "timestamp": 1765450000000
+}
