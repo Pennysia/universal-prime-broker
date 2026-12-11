@@ -117,7 +117,7 @@ describe("pause and resume", () => {
     });
     clock.advance(PAUSE_MS);
     expect(budget.remaining(B).pausedUntil).toBeNull();
-    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: true });
   });
 
   it("a success or an answered error resets the streak", async () => {
@@ -151,11 +151,13 @@ describe("pause and resume", () => {
       budget.acquire(B, "interactive"),
       budget.acquire(B, "report"),
     ]);
-    expect(first).toEqual({ ok: true });
+    expect(first).toMatchObject({ ok: true });
+    const probeId = first.ok ? first.probeId : undefined;
+    expect(probeId).toBeDefined();
     expect(second).toEqual({ ok: false, reason: "budget", retryAt: probeAt + PROBE_TIMEOUT_MS });
     expect(third).toEqual({ ok: false, reason: "budget", retryAt: probeAt + PROBE_TIMEOUT_MS });
 
-    budget.record(B, { kind: "ok" });
+    budget.record(B, { kind: "ok" }, probeId);
     expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
     expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
   });
@@ -164,13 +166,15 @@ describe("pause and resume", () => {
     const { budget, clock } = setup(100);
     budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
     clock.advance(5_000);
-    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
-    budget.record(B, { kind: "failed" });
+    const p1 = await budget.acquire(B, "interactive");
+    expect(p1).toMatchObject({ ok: true });
+    budget.record(B, { kind: "failed" }, p1.ok ? p1.probeId : undefined);
     expect(budget.remaining(B).pausedUntil).toBe(clock.now() + PAUSE_MS);
 
     clock.advance(PAUSE_MS);
-    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
-    budget.record(B, { kind: "rate_limited", retryAfterMs: 7_000 });
+    const p2 = await budget.acquire(B, "interactive");
+    expect(p2).toMatchObject({ ok: true });
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 7_000 }, p2.ok ? p2.probeId : undefined);
     expect(budget.remaining(B).pausedUntil).toBe(clock.now() + 7_000);
   });
 
@@ -178,10 +182,65 @@ describe("pause and resume", () => {
     const { budget, clock } = setup(100);
     budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
     clock.advance(5_000);
-    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    const first = await budget.acquire(B, "interactive");
+    expect(first).toMatchObject({ ok: true });
     expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
     clock.advance(PROBE_TIMEOUT_MS);
-    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    const second = await budget.acquire(B, "interactive");
+    expect(second).toMatchObject({ ok: true });
+    expect(second.ok ? second.probeId : undefined).not.toBe(first.ok ? first.probeId : undefined);
     expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+    // Stale first probe completing must not clear the replacement probe.
+    budget.record(B, { kind: "ok" }, first.ok ? first.probeId : undefined);
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+    budget.record(B, { kind: "ok" }, second.ok ? second.probeId : undefined);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+  });
+
+  it("ignores pre-pause in-flight outcomes while a half-open probe is active", async () => {
+    const { budget, clock } = setup(100);
+    // Call A and Call B are acquired before any pause (no probeId).
+    const callA = await budget.acquire(B, "interactive");
+    const callB = await budget.acquire(B, "interactive");
+    expect(callA).toEqual({ ok: true });
+    expect(callB).toEqual({ ok: true });
+
+    clock.advance(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 1_000 });
+    clock.advance(1_000);
+    // Call C acquires the single half-open probe.
+    const probeC = await budget.acquire(B, "interactive");
+    expect(probeC).toMatchObject({ ok: true });
+    const probeId = probeC.ok ? probeC.probeId : undefined;
+    expect(probeId).toBeDefined();
+
+    // Pre-pause Call B returns ok or failed: must neither clear the probe nor re-pause.
+    clock.advance(100);
+    budget.record(B, { kind: "ok" });
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+    budget.record(B, { kind: "failed" });
+    expect(budget.remaining(B).pausedUntil).toBeNull();
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+
+    // Only probe C's own ok clears the half-open gate.
+    budget.record(B, { kind: "ok" }, probeId);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+  });
+
+  it("clears pausedUntil when the probe settles ok at or after PROBE_TIMEOUT_MS", async () => {
+    const { budget, clock } = setup(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 2_000 });
+    clock.advance(2_000);
+    const probe = await budget.acquire(B, "interactive");
+    expect(probe).toMatchObject({ ok: true });
+    const probeId = probe.ok ? probe.probeId : undefined;
+
+    // Probe finishes right at PROBE_TIMEOUT_MS before any second probe starts.
+    clock.advance(PROBE_TIMEOUT_MS);
+    budget.record(B, { kind: "ok" }, probeId);
+    // Next calls run immediately as normal traffic (no extra probe).
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
   });
 });
