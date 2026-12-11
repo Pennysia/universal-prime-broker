@@ -19,11 +19,11 @@ import { DFLOW_PROGRAM } from "./program";
 
 interface ParsedLeg {
   venue: string;
+  marketKey: string;
   inMint: Mint;
   outMint: Mint;
   inAmount: Raw;
   outAmount: Raw;
-  key: string;
 }
 
 export type DflowRouteCheck =
@@ -59,11 +59,11 @@ function parseLegs(value: unknown): ParsedLeg[] | null {
     const pool = asAddress(marketKey) ?? DFLOW_PROGRAM;
     legs.push({
       venue: venueLabel({ program: null, label: venueRaw, pool }),
+      marketKey,
       inMint,
       outMint,
       inAmount,
       outAmount,
-      key: `${marketKey}:${inMint}:${outMint}:${inAmount}:${outAmount}`,
     });
   }
   return legs;
@@ -190,12 +190,12 @@ export function checkDflowRoute(
       shareBps: Math.min(10_000, Math.max(1, rounded)),
     };
   });
+  const keys = legs.map(
+    (leg, i) => `${leg.marketKey}:${leg.inMint}:${leg.outMint}:${hops[i]?.shareBps}`,
+  );
   return {
     ok: true,
     hops,
-    routeHash: routeHash(
-      "dflow",
-      legs.map((l) => l.key),
-    ),
+    routeHash: routeHash("dflow", keys),
   };
 }

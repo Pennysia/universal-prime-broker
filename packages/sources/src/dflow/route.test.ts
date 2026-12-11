@@ -258,4 +258,61 @@ describe("checkDflowRoute", () => {
       reason: "route_plan",
     });
   });
+
+  it("keeps routeHash stable across outAmount price ticks and varies it on split or pool changes", () => {
+    const tick1 = checkDflowRoute(
+      [leg({ outAmount: "18500000" })],
+      request,
+      raw(18_500_000n),
+      raw(18_407_500n),
+    );
+    const tick2 = checkDflowRoute(
+      [leg({ outAmount: "18500001" })],
+      request,
+      raw(18_500_001n),
+      raw(18_407_501n),
+    );
+    const otherPool = checkDflowRoute(
+      [leg({ marketKey: POOL_B, outAmount: "18500000" })],
+      request,
+      raw(18_500_000n),
+      raw(18_407_500n),
+    );
+    expect(tick1.ok && tick2.ok && otherPool.ok).toBe(true);
+    if (!tick1.ok || !tick2.ok || !otherPool.ok) return;
+    expect(tick1.routeHash).toBe(tick2.routeHash);
+    expect(tick1.routeHash).not.toBe(otherPool.routeHash);
+
+    const splitA = checkDflowRoute(
+      [
+        leg({ marketKey: POOL_A, inAmount: "60000000", outAmount: "11100000" }),
+        leg({ marketKey: POOL_B, inAmount: "40000000", outAmount: "7400000" }),
+      ],
+      request,
+      raw(18_500_000n),
+      raw(18_407_500n),
+    );
+    const splitATick2 = checkDflowRoute(
+      [
+        leg({ marketKey: POOL_A, inAmount: "60000000", outAmount: "11100500" }),
+        leg({ marketKey: POOL_B, inAmount: "40000000", outAmount: "7400500" }),
+      ],
+      request,
+      raw(18_501_000n),
+      raw(18_408_495n),
+    );
+    const splitB = checkDflowRoute(
+      [
+        leg({ marketKey: POOL_A, inAmount: "50000000", outAmount: "9250000" }),
+        leg({ marketKey: POOL_B, inAmount: "50000000", outAmount: "9250000" }),
+      ],
+      request,
+      raw(18_500_000n),
+      raw(18_407_500n),
+    );
+    expect(splitA.ok && splitATick2.ok && splitB.ok).toBe(true);
+    if (!splitA.ok || !splitATick2.ok || !splitB.ok) return;
+    expect(splitA.routeHash).toBe(splitATick2.routeHash);
+    expect(splitA.routeHash).not.toBe(splitB.routeHash);
+  });
 });
