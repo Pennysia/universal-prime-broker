@@ -2,6 +2,7 @@
 
 import type { Raw } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import errorStyles from "../../app/error.module.css";
 import { useResource } from "../../lib/api/useResource";
@@ -15,6 +16,7 @@ import {
   type RiskTick as Tick,
 } from "../../lib/trade/cta";
 import { rankedOffers, tokenLookup } from "../../lib/trade/offers";
+import { orderPath } from "../../lib/trade/order-page";
 import { type ResumeFrom, resumeFrom, resumeOn } from "../../lib/trade/resume";
 import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store";
 import { useOrder } from "../../lib/trade/useOrder";
@@ -64,7 +66,7 @@ export function TradeScreen() {
   // Close the picker once a wallet connects (state adjusted during render, React's pattern).
   const picker = pickerOpen(picking, wallet.status === "connected");
   if (picker !== picking) setPicking(picker);
-  const { runner, event } = useOrder();
+  const { runner, event, recoveredOrderId, dismissRecovered } = useOrder();
   /** The book's market out when the order started: the receipt's market at quote. */
   const startedMarketOut = useRef<Raw | null>(null);
   /**
@@ -211,6 +213,25 @@ export function TradeScreen() {
             <button type="button" className={errorStyles["secondary"]} onClick={retryBoot}>
               Retry
             </button>
+          </div>
+        ) : null}
+        {event === null && recoveredOrderId !== null ? (
+          <div className={errorStyles["retryRow"]} role="status">
+            <p className={errorStyles["message"]}>
+              An order was still in progress before this page reloaded.
+            </p>
+            <div className={errorStyles["actions"]}>
+              <Link
+                href={orderPath(recoveredOrderId)}
+                className={errorStyles["primary"]}
+                onClick={dismissRecovered}
+              >
+                Check order
+              </Link>
+              <button type="button" className={errorStyles["secondary"]} onClick={dismissRecovered}>
+                Dismiss
+              </button>
+            </div>
           </div>
         ) : null}
         {event !== null ? (
