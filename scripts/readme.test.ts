@@ -421,27 +421,22 @@ describe("Operations runbook drift checks", () => {
     expect(documented).toEqual(registered);
   });
 
-  it("does not claim active server-side enforcement for options not wired in app.ts", () => {
+  it("matches server-side enforcement wiring in app.ts", () => {
     const appSrc = readFileSync(`${REPO_ROOT}packages/server/src/app.ts`, "utf8");
     const providersDoc = readFileSync(`${REPO_ROOT}docs/operations/providers.md`, "utf8");
-    if (!appSrc.includes("geoBlockedCountries")) {
-      expect(flat(runbook)).toContain("Server-side geoblocking enforcement is not yet active");
-      expect(flat(providersDoc)).toContain("server-side enforcement is not yet active");
-    }
-    if (!appSrc.includes("trustedProxyCidrs")) {
-      expect(flat(runbook)).toContain("does not yet wire `config.server.trustedProxyCidrs`");
-    }
-    if (!appSrc.includes("rpcRps")) {
-      expect(flat(runbook)).toContain("does not yet wire `config.solana.rpcRps`");
-    }
+    expect(appSrc).toContain("geoBlockedCountries");
+    expect(appSrc).toContain("trustedProxyCidrs");
+    expect(appSrc).toContain("rpcRps");
+    expect(flat(runbook)).not.toContain("not yet active");
+    expect(flat(runbook)).not.toContain("does not yet wire");
+    expect(flat(providersDoc)).not.toContain("not yet active");
   });
 
-  it("filters upstream.call logs by a declared field (host, not provider)", () => {
+  it("filters upstream.call logs by declared fields (provider and host)", () => {
     const fields: readonly string[] = DECLARED_EVENTS["upstream.call"];
     expect(fields).toContain("host");
-    expect(fields).not.toContain("provider");
-    expect(flat(runbook)).toContain("`upstream.call` logs filtered by `host`");
-    expect(flat(runbook)).not.toContain("`upstream.call` logs filtered by `provider`");
+    expect(fields).toContain("provider");
+    expect(flat(runbook)).toContain("`upstream.call` logs filtered by `provider` or `host`");
   });
 
   it("has no broken internal heading anchor links", () => {

@@ -53,8 +53,8 @@ socket peer by default, folding IPv4-mapped IPv6 to IPv4 and grouping IPv6 clien
 | Variable | Default (config / Compose) | Operational behavior |
 |---|---|---|
 | `TRUSTED_PROXY_HOPS` | `0` / `1` | Number of hops (`0`–`5`) to count from the right of `X-Forwarded-For`. Ignored unless the socket peer is trusted. Set to `1` behind Caddy alone; raise to `2` if a CDN (e.g. Cloudflare) sits in front of Caddy, and configure Caddy's global `servers { trusted_proxies ... }` so Caddy preserves the upstream header. |
-| `TRUSTED_PROXY_CIDRS` | unset (loopback only) / `172.16.0.0/12,10.0.0.0/8` | Up to 32 comma-separated IPv4/IPv6 CIDRs parsed and validated at boot (malformed CIDRs stop boot). `createRouter()` supports `trustedProxyCidrs`, **but `createApp()` in `packages/server/src/app.ts` does not yet wire `config.server.trustedProxyCidrs` into `createRouter()` on `main`**, so at runtime only loopback peers (`127.0.0.0/8`, `::1`) are trusted for `X-Forwarded-For`. Enforce per-IP rate limiting at Caddy or your CDN until `app.ts` wires this option. |
-| `GEO_BLOCKED_COUNTRIES` | unset (off) | Up to 64 comma-separated ISO 3166-1 alpha-2 country codes (e.g. `CU,IR,KP`) parsed and validated at boot and logged as a count in `boot.config`. **Server-side geoblocking enforcement is not yet active on `main`** — requests carrying `CF-IPCountry` or `X-Country` are not rejected by `packages/server/` yet. Enforce regional restrictions at your reverse proxy or CDN edge until server-side enforcement lands. Some keyed providers (Binance Wallet, LiquidMesh) also enforce their own server-IP and client-jurisdiction restrictions; see [providers.md](providers.md). |
+| `TRUSTED_PROXY_CIDRS` | unset (loopback only) / `172.16.0.0/12,10.0.0.0/8` | Up to 32 comma-separated IPv4/IPv6 CIDRs of reverse proxies allowed to supply `X-Forwarded-For` and edge country headers alongside loopback (`127.0.0.0/8`, `::1`). Malformed CIDRs stop boot. Wired in `createApp()` (`packages/server/src/app.ts`) into `createRouter()`; untrusted peers fail closed and their forwarded headers are ignored. |
+| `GEO_BLOCKED_COUNTRIES` | unset (off) | Up to 64 comma-separated ISO 3166-1 alpha-2 country codes (e.g. `CU,IR,KP`) blocked on quote and order routes (`/api/v1/quote`, `/api/v1/orders*`) with HTTP `451` (`unavailable`, `reason: "geo_blocked"`) when `TRUSTED_PROXY_HOPS > 0` and a trusted proxy supplies `CF-IPCountry`, `X-Vercel-IP-Country`, or `X-Country` (`packages/server/src/http/geo.ts`, wired in `app.ts` / `router.ts`). Some keyed providers (Binance Wallet, LiquidMesh) also enforce their own server-IP and client-jurisdiction restrictions; see [providers.md](providers.md). |
 
 ### Paid Solana RPC throughput (`SOLANA_RPC_RPS`)
 
@@ -65,12 +65,10 @@ socket peer by default, folding IPv4-mapped IPv6 to IPv4 and grouping IPv6 clien
   spacing on `getTransaction` when using the default `https://api.mainnet-beta.solana.com`.
 - Set `SOLANA_RPC_URL` to a dedicated HTTPS RPC (such as Helius) for production. Any non-default
   URL unlocks 10-item `getTransaction` batches for reports.
-- `SOLANA_RPC_RPS` (`1`–`500`) is parsed and validated at boot (`packages/config/src/parse.ts`),
-  and `createRpc()`/`limitsFor()` support scaling to `overall = SOLANA_RPC_RPS * 10` per `10 s`
-  and `perMethod = floor(overall * 0.5)`. **However, `createApp()` in `packages/server/src/app.ts`
-  does not yet wire `config.solana.rpcRps` into `createRpc()` on `main`**, so the server
-  currently always runs with the default `80` / `30` per `10 s` pacer limits regardless of
-  `SOLANA_RPC_RPS`.
+- `SOLANA_RPC_RPS` (`1`–`500`) is parsed and validated at boot (`packages/config/src/parse.ts`)
+  and wired by `createApp()` into `createRpc()`, scaling the pacer to
+  `overall = SOLANA_RPC_RPS * 10` per `10 s` and `perMethod = floor(overall * 0.5)`. Leave unset
+  to keep the conservative default `80` / `30` per `10 s` profile.
 
 ## 2. Secret management, rotation, and zero-secret logging
 
@@ -122,12 +120,8 @@ them into `web`).
 |---|---|---|---|---|
 | `GET /healthz` | Public | None | None | **Liveness probe.** Returns `200 {"status":"ok"}` whenever the Node process is responsive. Used by Docker `HEALTHCHECK` (`interval: 15s`, `timeout: 3s`, `retries: 3`). |
 | `GET /readyz` | Public | None | None | **Readiness probe** (polled by Caddy every `3 s`). Returns `200 {"status":"ready","plan":{...}}` when the CoinGecko plan is resolved and the server is accepting traffic. Returns **`503`** in three cases: (1) `unavailable` (`reason: "draining"`) immediately upon `SIGTERM`/`SIGINT` during shutdown; (2) `unavailable` (`plan: "unresolved"`) while CoinGecko plan resolution is retrying; (3) `plan_error` if CoinGecko rejected the key or host. |
-| `GET /internal/status` | Internal (`Bearer INTERNAL_TOKEN`) | 30/min, burst 10 per client | None | **Operational snapshot.** Returns `uptimeS`, `plan` summary, `upstreams.rpc` (`calls`, `rateLimited`, `errors`), `upstreams.coingecko[]` (`host`, `calls`, `rateLimited`, `errors`, `minuteRemaining`, `dayRemaining`), and `caches[]` stats. Answers `503` if `INTERNAL_TOKEN` is unset, `401` on invalid/missing bearer token. |
-
-> [!NOTE]
-> `packages/server/src/infra/health.ts` currently registers only `/healthz`, `/readyz`, and
-> `/internal/status` on `main`. A Prometheus/OpenMetrics `/internal/metrics` scrape endpoint is not
-> yet enabled on `main` and will return `404 not_found` if queried.
+| `GET /internal/status` | Internal (`Bearer INTERNAL_TOKEN`) | 30/min, burst 10 per client | None | **Operational snapshot.** Returns `uptimeS`, `draining`, `providers`, `memory` (`rss`, `heapUsed`), `plan` summary, `upstreams.rpc` (`calls`, `rateLimited`, `errors`), `upstreams.coingecko[]` (`host`, `calls`, `rateLimited`, `errors`, `minuteRemaining`, `dayRemaining`), and `caches[]` stats. Answers `503` if `INTERNAL_TOKEN` is unset, `401` on invalid/missing bearer token. |
+| `GET /internal/metrics` | Internal (`Bearer INTERNAL_TOKEN`) | 30/min, burst 10 per client | None | **Prometheus / OpenMetrics scrape endpoint** (`text/plain; version=0.0.4; charset=utf-8`, `Cache-Control: no-store`). Exposes `upb_ready`, `upb_draining`, `upb_uptime_seconds`, `upb_providers_enabled`, process memory gauges, RPC and CoinGecko counters/budgets, and cache stats. Answers `503` if `INTERNAL_TOKEN` is unset, `401` on invalid/missing bearer token. |
 
 ### Reaching `/internal/*` safely
 
@@ -284,13 +278,12 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 2. If you are on a paid RPC, check your vendor dashboard for your plan's actual RPS / CU-per-second
    ceiling (remember `getTransactions` and `simulateTransaction` often cost higher CU weights than
    simple reads).
-3. Note that `createApp()` on `main` does not yet wire `SOLANA_RPC_RPS` into `createRpc()` (so the
-   server currently uses the default `8 req/s` overall / `3 req/s` per-method pacer). If you still
-   see `429` responses on a paid tier, verify CU-weighted rate limits or upgrade your RPC plan.
-4. Check for abusive client traffic flooding report creation (`POST /api/v1/reports`). Because
-   `createApp()` on `main` does not yet wire `TRUSTED_PROXY_CIDRS` into `createRouter()`, requests
-   from a non-loopback proxy (such as the Docker `caddy` container) currently fall into one shared
-   peer bucket; apply per-client-IP rate limiting at Caddy or your CDN edge if needed.
+3. If you see `429` responses on a paid RPC tier, lower `SOLANA_RPC_RPS` to stay below your
+   vendor's effective CU-weighted throughput ceiling (or upgrade your RPC plan).
+4. Check for abusive client traffic flooding report creation (`POST /api/v1/reports`). Confirm
+   `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` match your reverse-proxy topology (e.g. Docker
+   bridge `172.16.0.0/12,10.0.0.0/8`) so clients are bucketed individually rather than collapsing
+   into the proxy's peer IP.
 
 ---
 
@@ -370,9 +363,9 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 
 **Triage and mitigation:**
 
-1. Inspect `upstream.call` logs filtered by `host` (declared fields: `host`, `endpoint`, `status`,
-   `ms`, `outcome`), or filter `quote.refused` / `quote.provider_threw` by `provider`, to classify
-   the failure:
+1. Inspect `upstream.call` logs filtered by `provider` or `host` (declared fields: `host`,
+   `provider`, `endpoint`, `status`, `ms`, `outcome`), or filter `quote.refused` /
+   `quote.provider_threw` by `provider`, to classify the failure:
    - **`status: 429` (`rate_limited`):** You have exceeded the provider's tier limit (e.g. Jupiter
      keyless `0.5 req/s`, Titan Sandbox `1 req/s`, OKX Trial `1 req/s`, or monthly credit
      exhaustion such as Titan `allowance_exhausted`). Add `JUPITER_API_KEY` (doubles Jupiter from
