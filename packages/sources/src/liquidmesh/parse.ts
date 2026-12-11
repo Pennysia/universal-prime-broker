@@ -20,7 +20,8 @@ import { venueLabel } from "../labels";
 import { MAX_ROUTE_HOPS, rawOf, routeHash } from "../route";
 import { LIQUIDMESH_DEX_PROGRAMS, MAX_EXTRA_INFO_BYTES, MAX_V1_TRANSACTION_BYTES } from "./program";
 import {
-  checkLiquidMeshQuoteRoute,
+  checkLiquidMeshQuoteEcho,
+  checkLiquidMeshRoutePlans,
   checkLiquidMeshSwapAmounts,
   type LiquidMeshSwapInfo,
   type LiquidMeshSwapInfoDex,
@@ -222,6 +223,8 @@ export function parseLiquidMeshQuote(json: unknown, request: QuoteRequest): Liqu
     return badQuote("amounts");
   }
   const floor = floorAfterSlippage(out, request.slippageBps);
+  const echoed = checkLiquidMeshQuoteEcho(request, inMint, outMint, amountIn, out, floor);
+  if (!echoed.ok) return echoed;
   const extracted = extractPlans(data["routePlans"], request);
   if (extracted === null) return badQuote("route_plans");
   const swapInfo: LiquidMeshSwapInfo = {
@@ -231,15 +234,7 @@ export function parseLiquidMeshQuote(json: unknown, request: QuoteRequest): Liqu
     outputAmount: out.toString(),
     routePlans: extracted.plans,
   };
-  const checked = checkLiquidMeshQuoteRoute(
-    request,
-    swapInfo,
-    inMint,
-    outMint,
-    amountIn,
-    out,
-    floor,
-  );
+  const checked = checkLiquidMeshRoutePlans(request, swapInfo);
   if (!checked.ok) return checked;
   return {
     ok: true,

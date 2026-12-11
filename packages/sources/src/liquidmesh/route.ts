@@ -55,10 +55,9 @@ const bad = (reason: string): RouteCheckResult => ({
   reason,
 });
 
-/** Verifies quote mints, exact input amount, positive floor, and connected split route plans. */
-export function checkLiquidMeshQuoteRoute(
+/** Verifies quote mints, exact non-zero input amount, positive output, and positive floor. */
+export function checkLiquidMeshQuoteEcho(
   request: QuoteRequest,
-  swapInfo: LiquidMeshSwapInfo,
   inMint: Mint,
   outMint: Mint,
   amountIn: Raw,
@@ -73,8 +72,16 @@ export function checkLiquidMeshQuoteRoute(
     providerMin: floor,
   });
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
+  if (request.amount <= 0n) return bad("amount_mismatch");
   if (floor <= 0n) return { ok: false, status: "no_route", reason: "zero_floor" };
+  return { ok: true };
+}
 
+/** Verifies split route plan conservation, connectivity, and hop weights. */
+export function checkLiquidMeshRoutePlans(
+  request: QuoteRequest,
+  swapInfo: LiquidMeshSwapInfo,
+): RouteCheckResult {
   if (swapInfo.routePlans.length === 0) return bad("empty_route_plans");
   let plannedTotal = 0n;
   for (const plan of swapInfo.routePlans) {
@@ -106,6 +113,21 @@ export function checkLiquidMeshQuoteRoute(
   }
   if (plannedTotal !== request.amount) return bad("plan_amount_mismatch");
   return { ok: true };
+}
+
+/** Verifies quote mints, exact input amount, positive floor, and connected split route plans. */
+export function checkLiquidMeshQuoteRoute(
+  request: QuoteRequest,
+  swapInfo: LiquidMeshSwapInfo,
+  inMint: Mint,
+  outMint: Mint,
+  amountIn: Raw,
+  out: Raw,
+  floor: Raw,
+): RouteCheckResult {
+  const echo = checkLiquidMeshQuoteEcho(request, inMint, outMint, amountIn, out, floor);
+  if (!echo.ok) return echo;
+  return checkLiquidMeshRoutePlans(request, swapInfo);
 }
 
 export type SwapAmountCheckResult = { ok: true; providerMin: Raw } | { ok: false; reason: string };

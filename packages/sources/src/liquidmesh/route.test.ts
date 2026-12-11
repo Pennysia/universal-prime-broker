@@ -180,9 +180,10 @@ describe("LiquidMesh quote route and echo checks", () => {
     });
   });
 
-  it("refuses zero output and zero post-slippage floor as no_route", () => {
+  it("refuses zero output and zero post-slippage floor as no_route even with empty routePlans", () => {
     const zeroOut = quoteFixture();
     zeroOut.data["outputAmount"] = "0";
+    zeroOut.data["routePlans"] = [];
     expect(parseLiquidMeshQuote(zeroOut, REQ)).toEqual({
       ok: false,
       status: "no_route",
@@ -191,10 +192,28 @@ describe("LiquidMesh quote route and echo checks", () => {
 
     const dustOut = quoteFixture();
     dustOut.data["outputAmount"] = "1";
+    dustOut.data["routePlans"] = [];
     expect(parseLiquidMeshQuote(dustOut, REQ)).toEqual({
       ok: false,
       status: "no_route",
       reason: "zero_floor",
+    });
+  });
+
+  it("fails closed without dividing by zero when request.amount is 0n", () => {
+    const zeroReq: QuoteRequest = { ...REQ, amount: raw(0n) };
+    expect(parseLiquidMeshQuote(quoteFixture(), zeroReq)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "amount_mismatch",
+    });
+
+    const echoedZero = quoteFixture();
+    echoedZero.data["inputAmount"] = "0";
+    expect(parseLiquidMeshQuote(echoedZero, zeroReq)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "amount_mismatch",
     });
   });
 
