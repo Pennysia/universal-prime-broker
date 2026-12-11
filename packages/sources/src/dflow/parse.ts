@@ -8,21 +8,25 @@
 import type { Address } from "@solana/kit";
 import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
-import { ATA_PROGRAM, SYSTEM_PROGRAM, TOKEN_PROGRAM } from "@upb/solana/constants";
+import {
+  ATA_PROGRAM,
+  COMPUTE_BUDGET_PROGRAM,
+  SYSTEM_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  TOKEN_PROGRAM,
+} from "@upb/solana/constants";
 import { isUnsafeInteger, parseJsonExact } from "@upb/solana/json";
 import type { Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
-import { asAddress, asRecord, onlyTakerSigns, parseIx, startsWith } from "../instruction";
+import { asAddress, asRecord, onlyTakerSigns, parseIx, sameKey, startsWith } from "../instruction";
 import { finiteOrNull, MAX_LOOKUP_TABLES, rawOf } from "../route";
 import {
+  DFLOW_ALL_SWAP_DISCS,
   DFLOW_EVENT_AUTHORITY,
-  DFLOW_FORBIDDEN_AUX_DISCS,
   DFLOW_PROGRAM,
-  DFLOW_SWAP,
   DFLOW_SWAP_ACCOUNTS,
-  DFLOW_SWAP2,
 } from "./program";
 import { checkDflowRoute } from "./route";
 import { checkDflowSwapData } from "./swap-data";
@@ -134,21 +138,63 @@ export function parseDflowQuoteText(text: string, request: QuoteRequest): DflowQ
   return parsed.ok ? parseDflowQuote(parsed.json, request) : bad("invalid_json");
 }
 
-function checkAuxInstructions(value: unknown, taker: Address): string | null {
-  if (value === undefined || value === null) return null;
+type AuxKind = "computeBudgetInstructions" | "setupInstructions" | "cleanupInstructions";
+
+/** Allows SetComputeUnitLimit (tag 2, 5 B), SetComputeUnitPrice (tag 3, 9 B), SetLoadedAccountsDataSizeLimit (tag 4, 5 B). */
+function isDiscardableBudget(ix: Ix): boolean {
+  if (ix.programAddress !== COMPUTE_BUDGET_PROGRAM) return false;
+  const tag = ix.data[0];
+  return ((tag === 2 || tag === 4) && ix.data.length === 5) || (tag === 3 && ix.data.length === 9);
+}
+
+/** Allows only ATA CreateIdempotent (byte `[1]`) for the taker's own source or destination ATA. */
+function isTakerIdempotentAtaCreate(
+  ix: Ix,
+  request: QuoteRequest,
+  accounts: TakerAccounts,
+): boolean {
+  if (ix.programAddress !== ATA_PROGRAM) return false;
+  if (ix.data.length !== 1 || ix.data[0] !== 1 || ix.accounts.length !== 6) return false;
+  const [payer, ata, owner, mintAcc, sys, tokenProg] = ix.accounts;
+  if (payer?.address !== accounts.taker || owner?.address !== accounts.taker) return false;
+  if (sys?.address !== SYSTEM_PROGRAM) return false;
+  if (tokenProg?.address !== TOKEN_PROGRAM && tokenProg?.address !== TOKEN_2022_PROGRAM) {
+    return false;
+  }
+  const forSource = ata?.address === accounts.source && sameKey(mintAcc?.address, request.sell);
+  const forDest = ata?.address === accounts.destination && sameKey(mintAcc?.address, request.buy);
+  return forSource || forDest;
+}
+
+function isAllowedAux(
+  kind: AuxKind,
+  ix: Ix,
+  request: QuoteRequest,
+  accounts: TakerAccounts,
+): boolean {
+  if (kind === "computeBudgetInstructions") return isDiscardableBudget(ix);
+  if (kind === "setupInstructions") return isTakerIdempotentAtaCreate(ix, request, accounts);
+  return false;
+}
+
+function checkAuxInstructions(
+  kind: AuxKind,
+  value: unknown,
+  request: QuoteRequest,
+  accounts: TakerAccounts,
+): string | null {
   if (!Array.isArray(value) || value.length > MAX_AUX_INSTRUCTIONS) return "aux_instructions";
   for (const item of value) {
     const ix = parseIx(item);
     if (ix === null) return "aux_instruction_malformed";
-    if (!onlyTakerSigns(ix, taker)) return "aux_signer";
-    if (ix.programAddress === DFLOW_PROGRAM) {
-      if (startsWith(ix.data, DFLOW_SWAP) || startsWith(ix.data, DFLOW_SWAP2)) {
-        return "multiple_swaps";
-      }
-      if (DFLOW_FORBIDDEN_AUX_DISCS.some((disc) => startsWith(ix.data, disc))) {
-        return "aux_fee_or_sponsor";
-      }
+    if (!onlyTakerSigns(ix, accounts.taker)) return "aux_signer";
+    if (
+      ix.programAddress === DFLOW_PROGRAM &&
+      DFLOW_ALL_SWAP_DISCS.some((disc) => startsWith(ix.data, disc))
+    ) {
+      return "multiple_swaps";
     }
+    if (!isAllowedAux(kind, ix, request, accounts)) return "aux_instruction_forbidden";
   }
   return null;
 }
@@ -204,8 +250,12 @@ export function parseDflowSwapInstructions(
   if (other !== undefined && other !== null && (!Array.isArray(other) || other.length > 0)) {
     return bad("other_instructions");
   }
-  for (const field of ["computeBudgetInstructions", "setupInstructions", "cleanupInstructions"]) {
-    const auxErr = checkAuxInstructions(body[field], accounts.taker);
+  for (const field of [
+    "computeBudgetInstructions",
+    "setupInstructions",
+    "cleanupInstructions",
+  ] as const) {
+    const auxErr = checkAuxInstructions(field, body[field], request, accounts);
     if (auxErr !== null) return bad(auxErr);
   }
   const swap = parseIx(body["swapInstruction"]);

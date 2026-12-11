@@ -37,12 +37,14 @@ export const DFLOW_WITHDRAW_FEES = hexBytes("c6d4ab6d90d7ae59");
 export const DFLOW_CLOSE_EMPTY_TOKEN_ACCOUNT = hexBytes("e84b8c88fa4ee0bc");
 export const DFLOW_INIT_MARKET_LEDGER = hexBytes("b72b8b4f7de1239f");
 
-/** DFlow fee/sponsor instructions that must never appear even in setup/cleanup arrays. */
-export const DFLOW_FORBIDDEN_AUX_DISCS: readonly Uint8Array[] = Object.freeze([
-  DFLOW_TRANSFER_FEE,
-  DFLOW_TRANSFER_TO_SPONSOR,
-  DFLOW_CREATE_REFERRAL_ATA,
-  DFLOW_WITHDRAW_FEES,
+/** All six swap discriminators on `DFLOW_PROGRAM` (used to detect stray swaps in aux arrays). */
+export const DFLOW_ALL_SWAP_DISCS: readonly Uint8Array[] = Object.freeze([
+  DFLOW_SWAP,
+  DFLOW_SWAP2,
+  DFLOW_SWAP_WITH_DESTINATION,
+  DFLOW_SWAP2_WITH_DESTINATION,
+  DFLOW_SWAP_WITH_DESTINATION_NATIVE,
+  DFLOW_SWAP2_WITH_DESTINATION_NATIVE,
 ]);
 
 /** Fixed leading accounts of `swap` and `swap2` (IDL order). */
