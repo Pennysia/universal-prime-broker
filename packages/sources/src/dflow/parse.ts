@@ -16,7 +16,6 @@ import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
 import {
   asAddress,
-  asMint,
   asRecord,
   onlyTakerSigns,
   parseIx,
@@ -24,8 +23,7 @@ import {
   readU64,
   startsWith,
 } from "../instruction";
-import { venueLabel } from "../labels";
-import { finiteOrNull, MAX_LOOKUP_TABLES, MAX_ROUTE_HOPS, rawOf, routeHash } from "../route";
+import { finiteOrNull, MAX_LOOKUP_TABLES, rawOf } from "../route";
 import {
   DFLOW_EVENT_AUTHORITY,
   DFLOW_FORBIDDEN_AUX_DISCS,
@@ -36,6 +34,7 @@ import {
   SWAP_DATA,
   SWAP2_DATA,
 } from "./program";
+import { checkDflowRoute } from "./route";
 
 const MAX_AUX_INSTRUCTIONS = 32;
 
@@ -82,10 +81,6 @@ function isZeroFee(value: unknown): boolean {
   return fee !== null && fee["feeBps"] === 0 && rawOf(fee["amount"]) === 0n;
 }
 
-function isDecimals(n: unknown): boolean {
-  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 18;
-}
-
 function parseJsonSafe(text: string): { ok: true; json: unknown } | { ok: false } {
   try {
     return { ok: true, json: parseJsonExact(text) };
@@ -101,39 +96,6 @@ const FIXED_ACCOUNTS: readonly [number, Address][] = [
   [DFLOW_SWAP_ACCOUNTS.eventAuthority, DFLOW_EVENT_AUTHORITY],
   [DFLOW_SWAP_ACCOUNTS.program, DFLOW_PROGRAM],
 ];
-
-function parseBasicHops(value: unknown): { hops: RouteHop[]; keys: string[] } | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ROUTE_HOPS) return null;
-  const hops: RouteHop[] = [];
-  const keys: string[] = [];
-  for (const item of value) {
-    const step = asRecord(item);
-    const venueRaw = step?.["venue"];
-    const marketKey = step?.["marketKey"];
-    const inMint = asMint(step?.["inputMint"]);
-    const outMint = asMint(step?.["outputMint"]);
-    const inAmt = rawOf(step?.["inAmount"]);
-    const outAmt = rawOf(step?.["outAmount"]);
-    if (typeof venueRaw !== "string" || venueRaw.trim() === "") return null;
-    if (typeof marketKey !== "string" || marketKey.trim() === "" || marketKey.length > 64) {
-      return null;
-    }
-    if (inMint === null || outMint === null || inAmt === null || outAmt === null) return null;
-    if (inAmt <= 0n || outAmt <= 0n) return null;
-    if (!isDecimals(step?.["inputMintDecimals"]) || !isDecimals(step?.["outputMintDecimals"])) {
-      return null;
-    }
-    const pool = asAddress(marketKey) ?? DFLOW_PROGRAM;
-    hops.push({
-      venue: venueLabel({ program: null, label: venueRaw, pool }),
-      inMint,
-      outMint,
-      shareBps: 10_000,
-    });
-    keys.push(`${marketKey}:${inMint}:${outMint}:${inAmt}:${outAmt}`);
-  }
-  return { hops, keys };
-}
 
 /** Parses a `GET /quote` JSON payload against `request`. */
 export function parseDflowQuote(json: unknown, request: QuoteRequest): DflowQuoteParse {
@@ -160,17 +122,17 @@ export function parseDflowQuote(json: unknown, request: QuoteRequest): DflowQuot
     slippageBps: body["slippageBps"],
   });
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
-  const parsedHops = parseBasicHops(body["routePlan"]);
-  if (parsedHops === null) return bad("route_plan");
+  const route = checkDflowRoute(body["routePlan"], request, out, threshold);
+  if (!route.ok) return bad(route.reason);
   const impact = finiteOrNull(body["priceImpactPct"]);
   return {
     ok: true,
     quote: {
       out,
       providerMin: threshold,
-      route: parsedHops.hops,
+      route: route.hops,
       providerImpactPct: impact === null ? null : impact * 100,
-      routeHash: routeHash("dflow", parsedHops.keys),
+      routeHash: route.routeHash,
       quoteResponse: body,
     },
   };
