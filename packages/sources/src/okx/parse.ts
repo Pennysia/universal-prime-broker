@@ -84,14 +84,12 @@ export function bpsToPercent(bps: number): string | null {
   return frac === "" ? String(whole) : `${whole}.${frac}`;
 }
 
-/** True when a token object is malformed, flagged as honeypot, or carries a non-zero taxRate. */
+/** True when a token object is malformed, missing safety fields, flagged as honeypot, or taxed. */
 export function isUnsafeToken(value: unknown): boolean {
   const token = asRecord(value);
   if (token === null) return true;
-  if (token["isHoneyPot"] === true) return true;
-  if (token["isHoneyPot"] !== undefined && typeof token["isHoneyPot"] !== "boolean") return true;
+  if (token["isHoneyPot"] !== false) return true;
   const tax = token["taxRate"];
-  if (tax === undefined || tax === null) return false;
   return typeof tax !== "string" || !/^0(\.0+)?$/.test(tax.trim());
 }
 

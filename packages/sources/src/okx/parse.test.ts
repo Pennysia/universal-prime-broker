@@ -130,6 +130,51 @@ describe("parseOkxQuote", () => {
       reason: "route_plan",
     });
   });
+
+  it("fails closed when isHoneyPot or taxRate is missing or null on top-level or hop tokens", () => {
+    const missingHoneypot = quoteFixture();
+    const mhRow = (missingHoneypot["data"] as Record<string, unknown>[])[0] as Record<
+      string,
+      unknown
+    >;
+    delete (mhRow["fromToken"] as Record<string, unknown>)["isHoneyPot"];
+    expect(parseOkxQuote(missingHoneypot, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unsafe_token",
+    });
+
+    const nullTax = quoteFixture();
+    const ntRow = (nullTax["data"] as Record<string, unknown>[])[0] as Record<string, unknown>;
+    (ntRow["toToken"] as Record<string, unknown>)["taxRate"] = null;
+    expect(parseOkxQuote(nullTax, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unsafe_token",
+    });
+
+    const missingTax = quoteFixture();
+    const mtRow = (missingTax["data"] as Record<string, unknown>[])[0] as Record<string, unknown>;
+    delete (mtRow["fromToken"] as Record<string, unknown>)["taxRate"];
+    expect(parseOkxQuote(missingTax, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unsafe_token",
+    });
+
+    const hopMissing = quoteFixture();
+    const hmRow = (hopMissing["data"] as Record<string, unknown>[])[0] as Record<string, unknown>;
+    const hmHop = (hmRow["dexRouterList"] as Record<string, unknown>[])[0] as Record<
+      string,
+      unknown
+    >;
+    delete (hmHop["fromToken"] as Record<string, unknown>)["isHoneyPot"];
+    expect(parseOkxQuote(hopMissing, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "route_plan",
+    });
+  });
 });
 
 describe("parseOkxSwapInstruction", () => {

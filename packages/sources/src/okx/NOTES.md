@@ -81,9 +81,10 @@ vendor page changes, and update this file in the same commit.
 - `fromToken` and `toToken` carry `isHoneyPot` (boolean) and `taxRate` (decimal fraction string
   in `0..1`, e.g. `"0"` for regular tokens, `"0.01"` for 1% tax).
   Source: https://web3.okx.com/onchainos/dev-docs/trade/dex-get-quote (2026-12-11).
-- We refuse any quote or build where `fromToken` or `toToken` (or any hop token) has
-  `isHoneyPot === true` or a non-zero `taxRate` (anything other than absent/null or `"0"` /
-  `"0.0..."`), since a transfer tax alters delivered output outside our exact-in swap model.
+- We refuse any quote or build where `fromToken` or `toToken` (or any hop token) omits or nulls
+  `isHoneyPot` / `taxRate`, has `isHoneyPot !== false`, or carries a non-zero `taxRate` (anything
+  other than `"0"` / `"0.0..."`), failing closed so missing safety metadata is never treated as
+  zero tax or safe.
 
 ## Swap program and discriminators
 
