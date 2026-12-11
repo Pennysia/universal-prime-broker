@@ -129,15 +129,31 @@ function reasonOf(thrown: unknown): UnpricedReason {
 }
 
 /**
+ * The wallet's signature pages starting at the fill (`before` = its signature), so the
+ * wallet's transactions after the fill never use up the scan's pages.
+ */
+function fromFill(rpc: ReceiptDeps["rpc"], fill: string): ReceiptDeps["rpc"] {
+  return {
+    getTransactions: (signatures) => rpc.getTransactions(signatures),
+    getSignaturesForAddress: (address, page) =>
+      rpc.getSignaturesForAddress(
+        address,
+        page.before === undefined ? { ...page, before: fill } : page,
+      ),
+  };
+}
+
+/**
  * The wallet's own dated swaps in the window before the fill, as a report's discovery lists
- * them (same reader, same parser). The fill's own second is left out: a swap in it can never
- * step the reference back. A failed read throws, so the receipt is read again later.
+ * them (same reader, same parser). The scan starts at the fill, so only the window is read.
+ * The fill's own second is left out: a swap in it can never step the reference back. A failed
+ * read throws, so the receipt is read again later.
  */
 export async function ownSwapsBefore(
   rpc: ReceiptDeps["rpc"],
   swap: ParsedSwap,
 ): Promise<PriceFillInput["ownSwaps"]> {
-  const found = await discoverSwaps(rpc, {
+  const found = await discoverSwaps(fromFill(rpc, swap.signature), {
     wallet: swap.wallet as string as Address,
     cap: OWN_SWAP_SCAN_CAP,
     from: unixMs(swap.blockTime - OWN_SWAP_LOOKBACK_MS),

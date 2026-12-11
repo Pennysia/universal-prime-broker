@@ -254,6 +254,40 @@ describe("readReceipt", () => {
     expect(read.flat()).toEqual([tx.signature, "earlier-own-swap"]);
   });
 
+  it("scans from the fill, so later signatures never crowd out the window", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const tx = chain.landed.get(order.signature ?? "");
+    if (tx === undefined || tx.blockTime === null) throw new Error("no tx");
+    const at = tx.blockTime;
+    const earlierAt = unixMs(at - 90_000);
+    chain.landed.set("earlier-own-swap", {
+      ...tx,
+      signature: "earlier-own-swap",
+      slot: tx.slot - 150n,
+      blockTime: earlierAt,
+    });
+    // A busy wallet: 101 signatures after the fill, newest first, before the fill itself.
+    const after = Array.from({ length: 101 }, (_, i) => ({
+      signature: `after-${i}`,
+      slot: tx.slot + BigInt(101 - i),
+      blockTime: unixMs(at + 60_000 + (101 - i) * 1_000),
+      failed: false,
+    }));
+    chain.history = [
+      ...after,
+      { signature: tx.signature, slot: tx.slot, blockTime: at, failed: false },
+      { signature: "earlier-own-swap", slot: tx.slot - 150n, blockTime: earlierAt, failed: false },
+    ];
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(cg.asked[0]?.ownSwaps).toEqual([
+      { signature: "earlier-own-swap", blockTime: earlierAt, mints: [SOL, USDC] },
+    ]);
+    const pages = chain.calls.filter((c) => c.method === "getSignaturesForAddress");
+    expect(pages[0]?.args[1]).toMatchObject({ before: tx.signature });
+  });
+
   it("reads the receipt again when the wallet's own swaps cannot be listed", async () => {
     const clock = fixedClock();
     const { order, chain } = await landedOrder(KEYS, clock);
