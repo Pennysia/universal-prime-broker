@@ -35,7 +35,10 @@ const RESOLVED_PROFILE: PlanProfile = {
 
 const PEER = { peer: "198.51.100.20" };
 
-function deps(): AppDeps & { log: ReturnType<typeof captureLog> } {
+function deps(): AppDeps & {
+  log: ReturnType<typeof captureLog>;
+  timers: ReturnType<typeof fakeTimers>;
+} {
   const clock = fixedClock();
   return {
     clock,
@@ -235,13 +238,22 @@ describe("createApp", () => {
     const prodConfig = parseConfig({
       NODE_ENV: "production",
       SOLANA_RPC_URL: "https://rpc.example.com",
-      SOLANA_RPC_RPS: "25",
+      SOLANA_RPC_RPS: "1",
       TRUSTED_PROXY_HOPS: "1",
       TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
     });
+    const rpcFixture = fixtureFetch({
+      "POST https://rpc.example.com/": async (request) => {
+        const body = (await request.json()) as { id: number };
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: 42 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
     const limited: AppModule<"meta"> = {
       id: "meta",
-      create: () => ({
+      create: (ctx) => ({
         routes: [
           {
             method: "GET",
@@ -250,7 +262,16 @@ describe("createApp", () => {
             limit: { perClient: { perMinute: 1, burst: 1 } },
             cache: "no-store",
             deadlineMs: 1000,
-            handler: async (ctx) => ({ client: ctx.client }),
+            handler: async (routeCtx) => ({ client: routeCtx.client }),
+          },
+          {
+            method: "GET",
+            path: "/api/v1/height",
+            access: "public",
+            limit: { perClient: { perMinute: 60, burst: 20 } },
+            cache: "no-store",
+            deadlineMs: 15_000,
+            handler: async () => ({ height: await ctx.rpc.getBlockHeight() }),
           },
         ],
         api: {
@@ -260,7 +281,8 @@ describe("createApp", () => {
         },
       }),
     };
-    const app = await createApp(prodConfig, deps(), { modules: [limited] });
+    const d = { ...deps(), fetch: rpcFixture.fetch };
+    const app = await createApp(prodConfig, d, { modules: [limited] });
     const req = new Request("http://api.test/api/v1/ping", {
       headers: { "x-forwarded-for": "203.0.113.10" },
     });
@@ -270,6 +292,22 @@ describe("createApp", () => {
     expect(await res.json()).toEqual({ client: "ip4:203.0.113.10" });
     const untrusted = await app.fetch(req, { peer: "198.51.100.1" });
     expect(await untrusted.json()).toEqual({ client: "ip4:198.51.100.1" });
+
+    // SOLANA_RPC_RPS=1 gives perMethod=5 over a 10 s window (vs 30 default), so the 6th call paces.
+    for (let i = 0; i < 5; i++) {
+      const h = await app.fetch(new Request("http://api.test/api/v1/height"), PEER);
+      expect(h.status).toBe(200);
+      expect(await h.json()).toEqual({ height: "42" });
+    }
+    expect(rpcFixture.calls).toHaveLength(5);
+    const sixth = app.fetch(new Request("http://api.test/api/v1/height"), PEER);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(rpcFixture.calls).toHaveLength(5);
+    d.timers.tick(10_000);
+    const sixthRes = await sixth;
+    expect(sixthRes.status).toBe(200);
+    expect(await sixthRes.json()).toEqual({ height: "42" });
+    expect(rpcFixture.calls).toHaveLength(6);
   });
 
   it("exposes draining, memory, provider count and Prometheus metrics on internal routes", async () => {
