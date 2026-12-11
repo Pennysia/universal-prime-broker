@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,13 +15,30 @@ import {
 import { type Discovery, discover, type UsableWallet } from "./discover";
 import { createWalletStore, type WalletMemory, type WalletState, type WalletStore } from "./store";
 
-interface WalletContextValue {
-  store: WalletStore;
-  /** Null until the page has mounted: discovery needs `window`. */
-  discovery: Discovery | null;
+export interface WalletAuth {
+  readonly mode: "standard" | "privy";
+  /** True when the active wallet is a Privy embedded Solana wallet. */
+  readonly embedded: boolean;
+  /** True when signed in (even while an embedded wallet finishes provisioning). */
+  readonly signedIn: boolean;
+  /** True while the lazy Privy SDK chunk is loading or initializing. */
+  readonly loading: boolean;
+  /** Sign-in or loader error message (Privy mode only). */
+  readonly authError: string | null;
+  /** Opens the Privy sign-in modal (null in Wallet Standard mode). */
+  readonly openSignIn: (() => void) | null;
+  /** Opens Privy's isolated private-key export modal (embedded wallets only). */
+  readonly exportKey: (() => Promise<void>) | null;
 }
 
-const WalletContext = createContext<WalletContextValue | null>(null);
+export interface WalletContextValue {
+  readonly store: WalletStore;
+  /** Null until the page has mounted or in Privy mode. */
+  readonly discovery: Discovery | null;
+  readonly auth: WalletAuth;
+}
+
+export const WalletContext = createContext<WalletContextValue | null>(null);
 
 /** Only the wallet's name is kept, so a reload can reconnect silently; never an address. */
 const MEMORY_KEY = "upb.wallet";
@@ -62,6 +80,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 function WalletRoot({ children }: { children: ReactNode }) {
   const [store] = useState(() => createWalletStore(browserDeps));
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -92,7 +111,26 @@ function WalletRoot({ children }: { children: ReactNode }) {
       });
     };
   }, [store]);
-  return <WalletContext.Provider value={{ store, discovery }}>{children}</WalletContext.Provider>;
+
+  const auth = useMemo<WalletAuth>(
+    () => ({
+      mode: "standard",
+      embedded: false,
+      signedIn: state.status === "connected",
+      loading: false,
+      authError: null,
+      openSignIn: null,
+      exportKey: null,
+    }),
+    [state.status],
+  );
+
+  const value = useMemo<WalletContextValue>(
+    () => ({ store, discovery, auth }),
+    [store, discovery, auth],
+  );
+
+  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
 function useWalletContext(): WalletContextValue {
@@ -110,11 +148,15 @@ export function useWallet(): WalletState {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
+export function useWalletAuth(): WalletAuth {
+  return useWalletContext().auth;
+}
+
 const NONE: readonly UsableWallet[] = [];
 const noSubscribe = () => () => {};
 const none = () => NONE;
 
-/** Every usable wallet; empty on the server and before discovery runs. */
+/** Every usable wallet; empty on the server, before discovery runs, or in Privy mode. */
 export function useWallets(): readonly UsableWallet[] {
   const { discovery } = useWalletContext();
   return useSyncExternalStore(discovery?.subscribe ?? noSubscribe, discovery?.get ?? none, none);

@@ -1,7 +1,7 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { ANNOUNCE_COOKIE, ANNOUNCE_ID, Announcement } from "../components/shell/Announcement";
@@ -15,6 +15,8 @@ import { SiteMenu } from "../components/shell/SiteMenu";
 import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
 import { parseTheme, THEME_COOKIE } from "../lib/ui/theme";
+import { privyAppId } from "../lib/wallet/privy-config";
+import { PrivyWalletProvider } from "../lib/wallet/privy-lazy";
 import { WalletProvider } from "../lib/wallet/WalletProvider";
 import "../styles/tokens.css";
 import "./globals.css";
@@ -27,9 +29,35 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Every page renders per request, so Next puts this request's CSP nonce on its scripts.
   await connection();
-  const jar = await cookies();
+  const [jar, reqHeaders] = await Promise.all([cookies(), headers()]);
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const showAnnounce = jar.get(ANNOUNCE_COOKIE)?.value !== ANNOUNCE_ID;
+  const appId = privyAppId();
+  const nonce = reqHeaders.get("x-nonce") ?? undefined;
+
+  const content = (
+    <>
+      <a href="#main" className={headerStyles["skip"]}>
+        Skip to content
+      </a>
+      {showAnnounce ? <Announcement /> : null}
+      <AppHeader
+        search={<NavSearch />}
+        actions={
+          <>
+            <IntroButton />
+            <span className={headerStyles["sep"]} aria-hidden="true" />
+            <WalletButton />
+            <SiteMenu />
+          </>
+        }
+        nav={<CategoryBar />}
+      />
+      {children}
+      <SiteFooter />
+    </>
+  );
+
   return (
     <html
       lang="en"
@@ -38,26 +66,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         <ApiProvider>
-          <WalletProvider>
-            <a href="#main" className={headerStyles["skip"]}>
-              Skip to content
-            </a>
-            {showAnnounce ? <Announcement /> : null}
-            <AppHeader
-              search={<NavSearch />}
-              actions={
-                <>
-                  <IntroButton />
-                  <span className={headerStyles["sep"]} aria-hidden="true" />
-                  <WalletButton />
-                  <SiteMenu />
-                </>
-              }
-              nav={<CategoryBar />}
-            />
-            {children}
-            <SiteFooter />
-          </WalletProvider>
+          {appId !== null ? (
+            <PrivyWalletProvider appId={appId} nonce={nonce}>
+              {content}
+            </PrivyWalletProvider>
+          ) : (
+            <WalletProvider>{content}</WalletProvider>
+          )}
         </ApiProvider>
       </body>
     </html>
