@@ -23,11 +23,11 @@
     "tokens:generate": "pnpm --filter @upb/server-app exec tsx ../../scripts/tokens/generate.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "22.20.5",
     "@upb/testkit": "workspace:*",
     "fast-check": "4.11.0",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
