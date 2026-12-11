@@ -7,7 +7,7 @@
     "program": "spl-token",
     "coingeckoId": "solana",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/4128/large/solana.png?1718769756",
-    "referencePool": "HWwd82pM8UbLybbBMfCnBKJNikThREAF8nHTh9Jp9g8c"
+    "referencePool": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"
   },
   {
     "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
@@ -17,7 +17,7 @@
     "program": "spl-token",
     "coingeckoId": "usd-coin",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/6319/large/USDC.png?1769615602",
-    "referencePool": "72M2oFKRDEFFNkkRWL24uUtVbECgKeLdaFaaF3VQYKer"
+    "referencePool": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"
   },
   {
     "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",

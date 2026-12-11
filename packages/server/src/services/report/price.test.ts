@@ -177,6 +177,6 @@ describe("plan helpers", () => {
   });
 
   it("pins every reviewed token's reference pool", () => {
-    expect(reviewedPools().get(SOL)).toBe("HWwd82pM8UbLybbBMfCnBKJNikThREAF8nHTh9Jp9g8c");
+    expect(reviewedPools().get(SOL)).toBe("Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE");
   });
 });
