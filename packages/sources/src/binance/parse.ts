@@ -26,6 +26,7 @@ import {
 } from "../route";
 import { extractBinanceSwap } from "./instruction";
 import { BINANCE_ROUTER_PROGRAM, BINANCE_SOLANA_CHAIN_ID } from "./program";
+import { checkBinanceRouteGraph, checkBinanceSwapInstruction } from "./route";
 
 const U64_MAX = (1n << 64n) - 1n;
 const MAX_ROUTES = 16;
@@ -182,6 +183,8 @@ function parseRouteObject(
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
   const hops = parseHops(r["dexRouterList"], vendorName, request);
   if (hops === null) return bad("route_plan");
+  const graphError = checkBinanceRouteGraph(hops.hops, request.sell, request.buy);
+  if (graphError !== null) return bad(graphError);
   return {
     ok: true,
     out,
@@ -273,6 +276,8 @@ export function parseBinanceSwapInstruction(
   if (!routed.ok) return routed;
   const extracted = extractBinanceSwap(data["instructionLists"], request, accounts);
   if (!extracted.ok) return bad(extracted.reason);
+  const swapError = checkBinanceSwapInstruction(extracted.swap, request, accounts, routed.out);
+  if (swapError !== null) return bad(swapError);
   const lookupTables = parseLookupTables(data["addressLookupTableAccount"]);
   if (lookupTables === null) return bad("lookup_tables");
   return {
