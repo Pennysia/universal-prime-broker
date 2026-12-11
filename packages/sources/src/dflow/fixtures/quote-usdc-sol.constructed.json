@@ -1,0 +1,37 @@
+{
+  "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "inAmount": "100000000",
+  "outputMint": "So11111111111111111111111111111111111111112",
+  "outAmount": "540000000",
+  "otherAmountThreshold": "537300000",
+  "minOutAmount": "537300000",
+  "slippageBps": 50,
+  "priceImpactPct": "0.0012",
+  "routePlan": [
+    {
+      "venue": "Meteora DLMM",
+      "marketKey": "BGm1tav58oGcsQJehL9WXBFXF7D27vZsKefj4xJKD5Y",
+      "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "outputMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "inAmount": "100000000",
+      "outAmount": "125000000",
+      "inputMintDecimals": 6,
+      "outputMintDecimals": 6
+    },
+    {
+      "venue": "Raydium CLMM",
+      "marketKey": "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
+      "inputMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "outputMint": "So11111111111111111111111111111111111111112",
+      "inAmount": "125000000",
+      "outAmount": "540000000",
+      "inputMintDecimals": 6,
+      "outputMintDecimals": 9
+    }
+  ],
+  "contextSlot": 310000010,
+  "routingSlot": 310000010,
+  "platformFee": null,
+  "forJitoBundle": false,
+  "requestId": "dflow-constructed-usdc-sol-002"
+}
