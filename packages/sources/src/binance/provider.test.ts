@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
 import type { ProviderContext } from "../types";
 import {
+  BINANCE_INNER_PROGRAMS,
   BINANCE_PACE,
   BINANCE_QUOTE_PATH,
   BINANCE_QUOTE_TTL_MS,
@@ -184,10 +185,17 @@ describe("Binance provider (quote and build)", () => {
     const log = captureLog();
     const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
     const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
-      data: { routerResult: Record<string, unknown> };
+      data: {
+        routerResult: Record<string, unknown>;
+        instructionLists: { accounts: { pubkey: string }[] }[];
+      };
     };
     const switchedVendor = structuredClone(swapFixture);
     switchedVendor.data.routerResult["vendorName"] = "LiquidMesh";
+    const swapAccounts = switchedVendor.data.instructionLists[4]?.accounts[0];
+    if (swapAccounts && BINANCE_INNER_PROGRAMS["LiquidMesh"]) {
+      swapAccounts.pubkey = BINANCE_INNER_PROGRAMS["LiquidMesh"];
+    }
 
     const { fetch } = scriptedFetch([
       () => jsonResponse(quoteFixture),

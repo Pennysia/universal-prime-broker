@@ -7,7 +7,12 @@ import { loadFixture } from "@upb/testkit/fixtures";
 import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
 import { parseBinanceQuote, parseBinanceSwapInstruction } from "./parse";
-import { BINANCE_SWAP_ACCOUNTS, BINANCE_SWAP_DATA } from "./program";
+import {
+  BINANCE_INNER_PROGRAMS,
+  BINANCE_ROUTER_PROGRAM,
+  BINANCE_SWAP_ACCOUNTS,
+  BINANCE_SWAP_DATA,
+} from "./program";
 import {
   checkBinanceBuildPinning,
   checkBinanceRouteGraph,
@@ -186,22 +191,58 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
     const { swap, out } = await parsedFixtureSwap();
-    expect(checkBinanceSwapInstruction(swap, REQ, accounts, out)).toBeNull();
+    expect(checkBinanceSwapInstruction(swap, REQ, accounts, out, "Jupiter")).toBeNull();
 
     const mutateAcct = (idx: number, patch: Partial<Ix["accounts"][number]>): Ix => ({
       ...swap,
       accounts: swap.accounts.map((a, i) => (i === idx ? { ...a, ...patch } : a)),
     });
 
-    // Inner program cannot be System program.
+    // Allowlisted LiquidMesh and DFlow inner programs pass when bound to matching vendorName.
+    for (const vendor of ["LiquidMesh", "DFlow"] as const) {
+      const innerProgram = BINANCE_INNER_PROGRAMS[vendor];
+      if (!innerProgram) throw new Error(`missing ${vendor}`);
+      expect(
+        checkBinanceSwapInstruction(
+          mutateAcct(BINANCE_SWAP_ACCOUNTS.innerProgram, { address: innerProgram }),
+          REQ,
+          accounts,
+          out,
+          vendor,
+        ),
+      ).toBeNull();
+    }
+
+    // Inner program allowlist refuses System, re-entrant router, arbitrary programs, writable
+    // inner programs, unknown vendors, and vendorName/program mismatches.
+    for (const badInner of [
+      SYSTEM_PROGRAM,
+      BINANCE_ROUTER_PROGRAM,
+      OTHER_ADDR,
+      BINANCE_INNER_PROGRAMS["LiquidMesh"] as typeof OTHER_ADDR,
+    ]) {
+      expect(
+        checkBinanceSwapInstruction(
+          mutateAcct(BINANCE_SWAP_ACCOUNTS.innerProgram, { address: badInner }),
+          REQ,
+          accounts,
+          out,
+          "Jupiter",
+        ),
+      ).toBe("swap_inner_program");
+    }
     expect(
       checkBinanceSwapInstruction(
-        mutateAcct(BINANCE_SWAP_ACCOUNTS.innerProgram, { address: SYSTEM_PROGRAM }),
+        mutateAcct(BINANCE_SWAP_ACCOUNTS.innerProgram, { role: "w" }),
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_inner_program");
+    expect(checkBinanceSwapInstruction(swap, REQ, accounts, out, "UnreviewedDex")).toBe(
+      "swap_inner_program",
+    );
 
     // Source ATA mismatch (e.g. createAccountWithSeed temp account instead of taker ATA).
     expect(
@@ -210,6 +251,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_source");
 
@@ -220,6 +262,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_destination");
     expect(
@@ -228,6 +271,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_destination");
 
@@ -238,6 +282,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_mints");
     expect(
@@ -246,6 +291,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_token_programs");
 
@@ -256,41 +302,42 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
         REQ,
         accounts,
         out,
+        "Jupiter",
       ),
     ).toBe("swap_collection_accounts");
 
     // Encoded inAmount mismatch at offset 9.
     const badIn = new Uint8Array(swap.data);
     new DataView(badIn.buffer).setBigUint64(BINANCE_SWAP_DATA.inAmount, 99_999_999n, true);
-    expect(checkBinanceSwapInstruction({ ...swap, data: badIn }, REQ, accounts, out)).toBe(
-      "swap_amount",
-    );
+    expect(
+      checkBinanceSwapInstruction({ ...swap, data: badIn }, REQ, accounts, out, "Jupiter"),
+    ).toBe("swap_amount");
 
     // Non-zero fee/commission bytes at offsets 17..20 or 29..30 must fail closed.
     const nonZeroFeeA = new Uint8Array(swap.data);
     new DataView(nonZeroFeeA.buffer).setUint32(BINANCE_SWAP_DATA.feeFieldA, 30, true);
-    expect(checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeA }, REQ, accounts, out)).toBe(
-      "swap_fee",
-    );
+    expect(
+      checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeA }, REQ, accounts, out, "Jupiter"),
+    ).toBe("swap_fee");
     const nonZeroFeeB = new Uint8Array(swap.data);
     new DataView(nonZeroFeeB.buffer).setUint16(BINANCE_SWAP_DATA.feeFieldB, 1, true);
-    expect(checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeB }, REQ, accounts, out)).toBe(
-      "swap_fee",
-    );
+    expect(
+      checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeB }, REQ, accounts, out, "Jupiter"),
+    ).toBe("swap_fee");
 
     // Encoded expectOut below quoted output at offset 21 (would skim quoted output).
     const lowOut = new Uint8Array(swap.data);
     new DataView(lowOut.buffer).setBigUint64(BINANCE_SWAP_DATA.expectOut, out - 1n, true);
-    expect(checkBinanceSwapInstruction({ ...swap, data: lowOut }, REQ, accounts, out)).toBe(
-      "swap_expect_out",
-    );
+    expect(
+      checkBinanceSwapInstruction({ ...swap, data: lowOut }, REQ, accounts, out, "Jupiter"),
+    ).toBe("swap_expect_out");
 
     // Embedded CPI data length mismatch at offset 31.
     const badLen = new Uint8Array(swap.data);
     new DataView(badLen.buffer).setUint32(BINANCE_SWAP_DATA.cpiDataLen, 99, true);
-    expect(checkBinanceSwapInstruction({ ...swap, data: badLen }, REQ, accounts, out)).toBe(
-      "swap_cpi_length",
-    );
+    expect(
+      checkBinanceSwapInstruction({ ...swap, data: badLen }, REQ, accounts, out, "Jupiter"),
+    ).toBe("swap_cpi_length");
   });
 
   it("refuses vendor switch or output downgrade between fresh quote and swap-instruction", () => {

@@ -24,6 +24,24 @@ export const BINANCE_ROUTER_PROGRAM: Address = address(
 );
 
 /**
+ * Verified composable inner DEX programs forwarded by `SwapWithPositiveSlippageV4` (`accounts[0]`),
+ * keyed by Binance's `vendorName` (mainnet verified 2026-12-11; see binance/NOTES.md).
+ * Any unlisted vendor or program (including `BINANCE_ROUTER_PROGRAM` itself) fails closed.
+ */
+export const BINANCE_INNER_PROGRAMS: Readonly<Record<string, Address>> = Object.freeze({
+  Jupiter: address("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"),
+  LiquidMesh: address("HuTkmnrv4zPnArMqpbMbFhfwzTR7xfWQZHH1aQKzDKFZ"),
+  DFlow: address("DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH"),
+});
+
+/** Returns the allowlisted inner DEX program for `vendorName`, or null when unreviewed. */
+export function innerProgramForVendor(vendorName: string): Address | null {
+  return Object.hasOwn(BINANCE_INNER_PROGRAMS, vendorName)
+    ? (BINANCE_INNER_PROGRAMS[vendorName] ?? null)
+    : null;
+}
+
+/**
  * Multi-hop SwapWithPositiveSlippageV4 instructions repeat shared accounts across inner DEX CPI
  * legs (mainnet txs regularly have 96-102 metas for ~55 unique keys). Bound metas to 256
  * (Solana v0 key-index space); compileV0 enforces the 256-key and 1,232-byte transaction limits.

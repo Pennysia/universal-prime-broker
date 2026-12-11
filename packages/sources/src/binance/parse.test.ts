@@ -75,6 +75,36 @@ describe("Binance quote and swap-instruction parser", () => {
     });
   });
 
+  it("refuses unreviewed vendors in /quote and /swap-instruction", async () => {
+    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
+      code: number;
+      data: Record<string, unknown>[];
+    };
+    const unknownOnly = clone(quoteFixture);
+    const jup = clone(unknownOnly.data[2] as Record<string, unknown>);
+    jup["vendorName"] = "UnreviewedDex";
+    unknownOnly.data = [jup];
+    expect(parseBinanceQuote(unknownOnly, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unknown_vendor",
+    });
+
+    const accounts = await takerAccounts(TAKER, WSOL, USDC);
+    if (accounts === null) throw new Error("accounts");
+    const swapFixture = clone(
+      loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+        data: { routerResult: Record<string, unknown> };
+      },
+    );
+    swapFixture.data.routerResult["vendorName"] = "UnreviewedDex";
+    expect(parseBinanceSwapInstruction(swapFixture, REQ, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unknown_vendor",
+    });
+  });
+
   it("parses /swap-instruction, discards setup/cleanup/BatchCreate, keeps one 0x11 swap and deduplicates ALTs", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");

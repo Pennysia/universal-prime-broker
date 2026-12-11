@@ -10,12 +10,7 @@
  */
 import type { Mint, Raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
-import {
-  ATA_PROGRAM,
-  SYSTEM_PROGRAM,
-  TOKEN_2022_PROGRAM,
-  TOKEN_PROGRAM,
-} from "@upb/solana/constants";
+import { SYSTEM_PROGRAM } from "@upb/solana/constants";
 import type { Ix } from "@upb/solana/types";
 import { type TakerAccounts, tokenProgramOf } from "../accounts";
 import { onlyTakerSigns, readU16, readU64, sameKey, startsWith } from "../instruction";
@@ -24,6 +19,7 @@ import {
   BINANCE_ROUTER_PROGRAM,
   BINANCE_SWAP_ACCOUNTS,
   BINANCE_SWAP_DATA,
+  innerProgramForVendor,
   SWAP_WITH_POSITIVE_SLIPPAGE_V4,
 } from "./program";
 
@@ -56,13 +52,6 @@ export type BinanceSwapRefusal =
   | "swap_cpi_length";
 
 export type BinancePinRefusal = "vendor_changed" | "out_downgraded";
-
-const NON_VENDOR_PROGRAMS = new Set<string>([
-  SYSTEM_PROGRAM,
-  TOKEN_PROGRAM,
-  TOKEN_2022_PROGRAM,
-  ATA_PROGRAM,
-]);
 
 function reachable(start: Mint, adj: ReadonlyMap<Mint, readonly Mint[]>): Set<Mint> {
   const seen = new Set<Mint>([start]);
@@ -146,6 +135,7 @@ export function checkBinanceSwapInstruction(
   request: QuoteRequest,
   accounts: TakerAccounts,
   out: Raw,
+  vendorName: string,
 ): BinanceSwapRefusal | null {
   if (swap.programAddress !== BINANCE_ROUTER_PROGRAM) return "swap_program";
   if (
@@ -156,12 +146,13 @@ export function checkBinanceSwapInstruction(
     return "swap_instruction";
   }
   const at = (i: number) => swap.accounts[i];
+  const expectedInner = innerProgramForVendor(vendorName);
   const inner = at(BINANCE_SWAP_ACCOUNTS.innerProgram);
   if (
+    expectedInner === null ||
     inner === undefined ||
-    inner.role.endsWith("s") ||
-    inner.address === accounts.taker ||
-    NON_VENDOR_PROGRAMS.has(inner.address)
+    inner.role !== "r" ||
+    inner.address !== expectedInner
   ) {
     return "swap_inner_program";
   }

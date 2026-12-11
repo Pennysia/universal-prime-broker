@@ -25,12 +25,11 @@ import {
   shareBps,
 } from "../route";
 import { extractBinanceSwap } from "./instruction";
-import { BINANCE_ROUTER_PROGRAM, BINANCE_SOLANA_CHAIN_ID } from "./program";
+import { BINANCE_ROUTER_PROGRAM, BINANCE_SOLANA_CHAIN_ID, innerProgramForVendor } from "./program";
 import { checkBinanceRouteGraph, checkBinanceSwapInstruction } from "./route";
 
 const U64_MAX = (1n << 64n) - 1n;
 const MAX_ROUTES = 16;
-const VENDOR_NAME = /^[A-Za-z0-9 ._()+-]{1,48}$/;
 const QUOTE_ID = /^[A-Za-z0-9_-]{8,128}$/;
 
 export interface BinanceQuote {
@@ -158,7 +157,7 @@ function parseRouteObject(
   json: unknown,
   request: QuoteRequest,
   stated?: { providerMin: Raw; slippageBps: number | null },
-): ({ ok: true } & RouteOk) | { ok: false; status: ProviderFailure; reason: string } {
+): { ok: true; route: RouteOk } | { ok: false; status: ProviderFailure; reason: string } {
   const r = asRecord(json);
   if (r === null) return bad("router_result");
   if (r["binanceChainId"] !== BINANCE_SOLANA_CHAIN_ID) return bad("chain_mismatch");
@@ -170,7 +169,9 @@ function parseRouteObject(
   const out = rawExact(r["toTokenAmount"]);
   if (amountIn === null || out === null) return bad("amounts");
   const vendorName = r["vendorName"];
-  if (typeof vendorName !== "string" || !VENDOR_NAME.test(vendorName)) return bad("vendor_name");
+  if (typeof vendorName !== "string" || innerProgramForVendor(vendorName) === null) {
+    return bad("unknown_vendor");
+  }
   const providerMin = stated?.providerMin ?? floorAfterSlippage(out, request.slippageBps);
   const echo = checkEcho(request, {
     inMint: fromMint,
@@ -187,12 +188,14 @@ function parseRouteObject(
   if (graphError !== null) return bad(graphError);
   return {
     ok: true,
-    out,
-    providerMin,
-    vendorName,
-    route: hops.hops,
-    providerImpactPct: finiteOrNull(r["priceImpactPercent"]),
-    routeHash: routeHash("binance", hops.keys),
+    route: {
+      out,
+      providerMin,
+      vendorName,
+      route: hops.hops,
+      providerImpactPct: finiteOrNull(r["priceImpactPercent"]),
+      routeHash: routeHash("binance", hops.keys),
+    },
   };
 }
 
@@ -229,16 +232,8 @@ export function parseBinanceQuote(json: unknown, request: QuoteRequest): Binance
       firstError ??= bad("missing_quote_id");
       continue;
     }
-    if (best === null || parsed.out > best.out) {
-      best = {
-        out: parsed.out,
-        providerMin: parsed.providerMin,
-        vendorName: parsed.vendorName,
-        quoteId,
-        route: parsed.route,
-        providerImpactPct: parsed.providerImpactPct,
-        routeHash: parsed.routeHash,
-      };
+    if (best === null || parsed.route.out > best.out) {
+      best = { ...parsed.route, quoteId };
     }
   }
   if (best !== null) return { ok: true, quote: best };
@@ -276,21 +271,15 @@ export function parseBinanceSwapInstruction(
   if (!routed.ok) return routed;
   const extracted = extractBinanceSwap(data["instructionLists"], request, accounts);
   if (!extracted.ok) return bad(extracted.reason);
-  const swapError = checkBinanceSwapInstruction(extracted.swap, request, accounts, routed.out);
+  const swapError = checkBinanceSwapInstruction(
+    extracted.swap,
+    request,
+    accounts,
+    routed.route.out,
+    routed.route.vendorName,
+  );
   if (swapError !== null) return bad(swapError);
   const lookupTables = parseLookupTables(data["addressLookupTableAccount"]);
   if (lookupTables === null) return bad("lookup_tables");
-  return {
-    ok: true,
-    build: {
-      out: routed.out,
-      providerMin,
-      vendorName: routed.vendorName,
-      route: routed.route,
-      providerImpactPct: routed.providerImpactPct,
-      routeHash: routed.routeHash,
-      swap: extracted.swap,
-      lookupTables,
-    },
-  };
+  return { ok: true, build: { ...routed.route, swap: extracted.swap, lookupTables } };
 }
