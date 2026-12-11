@@ -127,6 +127,11 @@ export interface MethodCandidates {
    */
   refused?: { pair: boolean; sell: boolean; buy: boolean };
   /**
+   * Pools for the bought token's own USD candle in prior_trade (usd-value.ts); `buy` when
+   * absent.
+   */
+  buyUsd?: readonly Candidate[];
+  /**
    * Pools for the sold token's USD candle when the bought token's dollar value is derived
    * (usd-value.ts); `sell` when absent.
    */
@@ -134,9 +139,10 @@ export interface MethodCandidates {
 }
 
 /**
- * Where to read the sold token's USD candle for a derived dollar value: first its deep listed
- * pools that pair it with another reviewed token, in listing order (a real market that trades
- * often), then the sell leg's candidates; at most TOP_POOLS. GeckoTerminal's listing can lead
+ * Where to read a mint's USD candle for a row's dollar value (the bought token's own, or the
+ * sold token's for a derived one): first its deep listed pools that pair it with another
+ * reviewed token, in listing order (a real market that trades often), then the leg's
+ * candidates; at most TOP_POOLS. GeckoTerminal's listing can lead
  * with pools whose reported reserve is inflated and that rarely trade: on 2026-12-11 the first
  * ten pools listed for USDC had billions in reported reserve and no trades in 5 minutes, and the
  * eleventh was SOL/USDC, so the top pools gave only stale candles.
@@ -144,7 +150,7 @@ export interface MethodCandidates {
 export function usdValuePools(
   mint: Mint,
   deepPools: readonly PoolInfo[],
-  sellCandidates: readonly Candidate[],
+  legCandidates: readonly Candidate[],
 ): Candidate[] {
   const out: Candidate[] = [];
   const seen = new Set<string>();
@@ -160,7 +166,7 @@ export function usdValuePools(
       add({ address: pool.address, origin: "top", pool });
     }
   }
-  for (const candidate of sellCandidates) add(candidate);
+  for (const candidate of legCandidates) add(candidate);
   return out;
 }
 
@@ -189,6 +195,7 @@ export function candidatesFor(
     pair: pair.kept,
     sell: sellLeg.kept,
     buy: buyLeg.kept,
+    buyUsd: usdValuePools(buy, deep.buy, buyLeg.kept),
     sellUsd: usdValuePools(sell, deep.sell, sellLeg.kept),
     refused: {
       pair: pair.refused || thinListed((p) => holdsBoth(p, sell, buy)),

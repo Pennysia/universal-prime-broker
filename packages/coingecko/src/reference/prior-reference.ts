@@ -3,8 +3,8 @@
  * each pool's trades and picks the prior trade (prior-trade.ts). A picked trade with a band
  * wins at once; a thin one is kept as the fallback. Budget, plan errors and `pending` stop at
  * once, as for candles. The buy token's USD value, only to value the cost in dollars, comes
- * from a minute USD candle of the buy mint's first candidate pool, else from the sold token's
- * (usd-value.ts); null when neither is usable.
+ * from a minute USD candle of the buy mint's deep pools (pools against a reviewed token first),
+ * else from the sold token's (usd-value.ts); null when neither is usable.
  */
 import { type Price, priceE18, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { INDEX_LAG_MS, MAX_AGE_MS, type Observed } from "@upb/core/model/observed";
@@ -35,6 +35,7 @@ export async function priceByPriorTrade(
     pair: readonly Candidate[];
     buy: readonly Candidate[];
     sell: readonly Candidate[];
+    buyUsd?: readonly Candidate[];
     sellUsd?: readonly Candidate[];
     refused?: { pair: boolean };
   },
@@ -80,12 +81,13 @@ export async function priceByPriorTrade(
     observedAt: pick.trade.at,
     fetchedAt: chosen.fetchedAt,
   };
-  // Dollars from a minute USD candle of the buy mint's first pool, else derived from the sold
-  // token's (usd-value.ts).
+  // Dollars from a minute USD candle of the buy mint's own pools, else derived from the sold
+  // token's (usd-value.ts). Pools against a reviewed token come first: a stablecoin's top
+  // listed pools can be quiet ones with only stale candles.
   const usd = await buyUsdFor(ctx, {
     timeframe: "minute",
     reference: price,
-    buyPool: pools.buy[0]?.address ?? null,
+    buyPools: (pools.buyUsd ?? pools.buy).map((c) => c.address),
     sellPools: pools.sellUsd ?? pools.sell,
   });
   if ("done" in usd) return usd;

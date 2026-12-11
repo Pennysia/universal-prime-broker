@@ -40,12 +40,12 @@ candles, and every modelling choice behind it must be visible and fixed in one p
    and widen the window to include its move.
 8. **Dollar value.** Used only for a row's dollar figures (cost, band, fees) and the dust guard
    of decision 0006, never in the reference or the class. For every method, the bought token's
-   own USD candle comes first: the pair pool for `pair_*`, the buy leg for `usd_*`, the buy
-   mint's first pool for `prior_trade`. When it has no usable candle, the value is derived
-   from the sold token's: its USD candle (`currency=usd`, closed before the fill, final, within
-   the maximum age) from the first of its deep pools (decision 0006) that has one, trying at
-   most three: first the pools that pair it with another reviewed token, then the sell leg's
-   usual candidates. GeckoTerminal's listing can lead with pools whose reported reserve is
+   own USD candle comes first: the pair pool for `pair_*`, the buy leg for `usd_*`, and for
+   `prior_trade` the first of the buy mint's deep pools (decision 0006) that has one, trying
+   at most three: first the pools that pair it with another reviewed token, then the buy
+   leg's usual candidates. When it has no usable candle, the value is derived from the sold
+   token's: its USD candle (`currency=usd`, closed before the fill, final, within the maximum
+   age) from the first of its deep pools that has one, in the same order and limit. GeckoTerminal's listing can lead with pools whose reported reserve is
    inflated and that rarely trade (2026-12-11: the first ten listed for USDC, billions in
    reported reserve, no trades in 5 minutes; SOL/USDC was eleventh). The candle is divided by
    the fill's reference price (buy per sell). The derived value's source says so ("derived

@@ -1,12 +1,14 @@
 /**
  * The bought token's USD price, used only to value a row's cost and fees in dollars (decision
- * 0003, rule 8). First the buy mint's own USD candle (the method's pool for pair_*, the buy
- * mint's first pool for prior_trade). When that pool has no usable candle, the price is
- * derived from the sold token's: its USD candle (`currency=usd`, closed before the fill, final)
- * from the first of its deep pools that has one, pools pairing it with a reviewed token first
- * (usdValuePools in candidates.ts), divided by the fill's reference price (buy per sell). The derived value is as old as the older of its two parts and says so in its
- * source. Neither side known: null, never a guess. GeckoTerminal trade USD fields are never
- * used (H4). Budget and plan errors stop the fill as for any leg; `pending` leaves it null.
+ * 0003, rule 8). First the buy mint's own USD candle: the method's pool for pair_*; for
+ * prior_trade, the first of the buy mint's deep pools that has one, pools pairing it with a
+ * reviewed token first (usdValuePools in candidates.ts). When none has a usable candle, the
+ * price is derived from the sold token's: its USD candle (`currency=usd`, closed before the
+ * fill, final) from the first of its deep pools that has one, in the same order, divided by the
+ * fill's reference price (buy per sell). The derived value is as old as the older of its two
+ * parts and says so in its source. Neither side known: null, never a guess. GeckoTerminal
+ * trade USD fields are never used (H4). Budget and plan errors stop the fill as for any leg;
+ * `pending` leaves it null.
  */
 import type { Price, UnixMs } from "@upb/core/model/amount";
 import type { Observed } from "@upb/core/model/observed";
@@ -51,23 +53,23 @@ function older(a: UnixMs, b: UnixMs): UnixMs {
 
 /**
  * The buy token's USD price for a fill priced at `reference` (buy per sell): the buy mint's
- * own candle in `buyPool` when it has one, else derived from the sold token's candle.
+ * own candle in the first of `buyPools` that has one, else derived from the sold token's.
  */
 export async function buyUsdFor(
   ctx: LegContext,
   options: {
     timeframe: Timeframe;
     reference: Observed<Price>;
-    /** The pool whose USD candle of the buy mint is tried first; none skips it. */
-    buyPool: string | null;
+    /** The pools whose USD candle of the buy mint is tried first, in order; may be empty. */
+    buyPools: readonly string[];
     /** The sold mint's deep pools, in the resolver's order. */
     sellPools: readonly Candidate[];
   },
 ): Promise<UsdValue> {
   const { timeframe, reference } = options;
   const { sell, buy } = ctx.input.fill;
-  if (options.buyPool !== null) {
-    const direct = await usdLeg(ctx, options.buyPool, timeframe, buy.mint);
+  for (const pool of options.buyPools) {
+    const direct = await usdLeg(ctx, pool, timeframe, buy.mint);
     if ("done" in direct) return direct;
     if (direct.leg !== null) {
       const leg = direct.leg;

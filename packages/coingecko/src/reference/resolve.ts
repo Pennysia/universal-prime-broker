@@ -139,7 +139,7 @@ export async function priceByMethod(
     const usd = await buyUsdFor(ctx, {
       timeframe,
       reference: price,
-      buyPool: pool,
+      buyPools: [pool],
       sellPools: candidates.sellUsd ?? candidates.sell,
     });
     if ("done" in usd) return usd;

@@ -108,7 +108,7 @@ const run = (candles: ReturnType<typeof loader>["candles"], sellPools: Candidate
   buyUsdFor(ctxWith(candles), {
     timeframe: "minute",
     reference: REFERENCE,
-    buyPool: PAIR_POOL,
+    buyPools: [PAIR_POOL],
     sellPools,
   });
 
@@ -172,7 +172,7 @@ describe("buyUsdFor", () => {
       [`${USDC_POOL} usd ${USDC}`]: { closes: [E18], lastStart: NOON - MIN },
     });
     const ctx = ctxWith(candles);
-    const base = { timeframe: "minute" as const, buyPool: null, sellPools: [top(USDC_POOL)] };
+    const base = { timeframe: "minute" as const, buyPools: [], sellPools: [top(USDC_POOL)] };
     const ageless = { ...REFERENCE, observedAt: null };
     expect(await buyUsdFor(ctx, { ...base, reference: ageless })).toEqual({ usd: null });
     const flipped = { ...REFERENCE, value: { ...REFERENCE.value, base: TOKEN, quote: USDC } };
