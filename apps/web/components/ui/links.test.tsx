@@ -1,9 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { base58Encode } from "@upb/core/model/base58";
 import { describe, expect, it } from "vitest";
 import { accountUrl, isSafeHref, poolUrl, shortAddress, tokenUrl, txUrl } from "../../lib/ui/links";
 import { markup, structure } from "../../lib/ui/testing";
 import { ExternalLink } from "./ExternalLink";
-import { isAllowedLogo, TokenLogo } from "./TokenLogo";
+import { isAllowedLogo, LOCAL_TOKEN_LOGOS, TokenLogo } from "./TokenLogo";
 
 const SIG = base58Encode(new Uint8Array(64).fill(9));
 const POOL = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
@@ -77,5 +79,21 @@ describe("TokenLogo", () => {
     expect(structure(<TokenLogo url="https://evil.example/x.png" symbol="sol" />)).toBe(
       '<span aria-hidden="true">S</span>',
     );
+  });
+
+  it("serves local PNGs only for self-hosted mints and falls back to CSP-allowed remote logos", () => {
+    const tokensDir = join(import.meta.dirname, "../../public/tokens");
+    for (const mint of LOCAL_TOKEN_LOGOS) {
+      expect(existsSync(join(tokensDir, `${mint}.png`)), mint).toBe(true);
+    }
+
+    const localHtml = markup(<TokenLogo url={allowed} mint={SOL} symbol="SOL" />);
+    expect(localHtml).toContain(`src="/tokens/${SOL}.png"`);
+    expect(localHtml).not.toContain('referrerPolicy="no-referrer"');
+
+    const jlpMint = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4";
+    const remoteHtml = markup(<TokenLogo url={allowed} mint={jlpMint} symbol="JLP" />);
+    expect(remoteHtml).toContain(`src="${allowed}"`);
+    expect(remoteHtml).toContain('referrerPolicy="no-referrer"');
   });
 });

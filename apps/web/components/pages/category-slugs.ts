@@ -1,7 +1,7 @@
 /**
- * Category page definitions, token filtering, and sorting for /category/[slug].
- * Supports both live feeds (`trending`, `hot`) and reviewed token categories
- * (`tokens`, `stables`, `memes`, `lsts`). Unknown slugs resolve to null (-> notFound()).
+ * Category page definitions, token filtering, bundle selection, and sorting for /category/[slug].
+ * Supports live feeds (`trending`, `hot`) and all eight reviewed token categories from
+ * `TOKEN_CATEGORIES`, plus backward-compatible plural/alias slugs.
  */
 
 import {
@@ -11,7 +11,17 @@ import {
   type TokenCategory,
 } from "../../lib/market/catalog";
 
-export type CategorySlug = "trending" | "hot" | "tokens" | "stables" | "memes" | "lsts";
+export type CategorySlug =
+  | "trending"
+  | "hot"
+  | "token"
+  | "stablecoin"
+  | "wrapped"
+  | "lst"
+  | "meme"
+  | "stock"
+  | "fund"
+  | "commodity";
 
 export type CategorySortKey = "marketCap" | "volume" | "change24h" | "price" | "name";
 
@@ -24,9 +34,17 @@ export interface CategoryPageDef {
   readonly defaultSort: CategorySortKey;
 }
 
-const catMeta = (id: TokenCategory) => TOKEN_CATEGORIES.find((c) => c.id === id);
+export const MAG7_SYMBOLS: readonly string[] = [
+  "AAPLx",
+  "MSFTx",
+  "GOOGLx",
+  "AMZNx",
+  "NVDAx",
+  "METAx",
+  "TSLAx",
+];
 
-export const CATEGORY_PAGES: readonly CategoryPageDef[] = [
+const FEED_PAGES: readonly CategoryPageDef[] = [
   {
     slug: "trending",
     label: "Trending",
@@ -41,52 +59,42 @@ export const CATEGORY_PAGES: readonly CategoryPageDef[] = [
     kind: "feed",
     defaultSort: "change24h",
   },
-  {
-    slug: "tokens",
-    label: catMeta("token")?.label ?? "Tokens",
-    about: catMeta("token")?.about ?? "Core Solana ecosystem, DeFi, and infrastructure tokens.",
-    kind: "category",
-    categoryId: "token",
-    defaultSort: "marketCap",
-  },
-  {
-    slug: "stables",
-    label: catMeta("stable")?.label ?? "Stablecoins",
-    about: catMeta("stable")?.about ?? "Dollar-pegged tokens used for settlement and quoting.",
-    kind: "category",
-    categoryId: "stable",
-    defaultSort: "marketCap",
-  },
-  {
-    slug: "memes",
-    label: catMeta("meme")?.label ?? "Memes",
-    about: catMeta("meme")?.about ?? "Community-driven tokens with high spot turnover.",
-    kind: "category",
-    categoryId: "meme",
-    defaultSort: "marketCap",
-  },
-  {
-    slug: "lsts",
-    label: catMeta("lst")?.label ?? "Liquid Staking",
-    about: catMeta("lst")?.about ?? "Liquid staked SOL tokens accruing staking yield.",
-    kind: "category",
-    categoryId: "lst",
-    defaultSort: "marketCap",
-  },
 ];
+
+const MARKET_CATEGORY_PAGES: readonly CategoryPageDef[] = TOKEN_CATEGORIES.map((meta) => ({
+  slug: meta.slug as CategorySlug,
+  label: meta.label,
+  about: meta.about,
+  kind: "category",
+  categoryId: meta.id,
+  defaultSort: "marketCap",
+}));
+
+export const CATEGORY_PAGES: readonly CategoryPageDef[] = [...FEED_PAGES, ...MARKET_CATEGORY_PAGES];
 
 const SLUG_BY_KEY: Readonly<Record<string, CategorySlug>> = {
   trending: "trending",
   hot: "hot",
-  tokens: "tokens",
-  stables: "stables",
-  stablecoins: "stables",
-  memes: "memes",
-  lsts: "lsts",
-  "liquid-staking": "lsts",
+  token: "token",
+  tokens: "token",
+  stablecoin: "stablecoin",
+  stablecoins: "stablecoin",
+  stables: "stablecoin",
+  wrapped: "wrapped",
+  lst: "lst",
+  lsts: "lst",
+  "liquid-staking": "lst",
+  meme: "meme",
+  memes: "meme",
+  stock: "stock",
+  stocks: "stock",
+  fund: "fund",
+  funds: "fund",
+  commodity: "commodity",
+  commodities: "commodity",
 };
 
-/** Resolves a route slug to its category definition, or null for unknown slugs. */
+/** Resolves a canonical slug or legacy alias to its category definition, or null if unknown. */
 export function resolveCategorySlug(raw: string): CategoryPageDef | null {
   const canonical = SLUG_BY_KEY[raw.toLowerCase()];
   if (canonical === undefined) return null;
@@ -155,4 +163,20 @@ export function sortCategoryTokens(
     }
   });
   return copy;
+}
+
+/** Picks up to 5 largest non-USDC tokens in a category for its equal-weight basket (empty if < 2). */
+export function pickCategoryBundle(tokens: readonly EnrichedToken[]): EnrichedToken[] {
+  const eligible = tokens.filter((t) => t.symbol.toUpperCase() !== "USDC");
+  if (eligible.length < 2) return [];
+  return sortCategoryTokens(eligible, "marketCap").slice(0, 5);
+}
+
+/** Picks the Magnificent 7 tokenized stocks in canonical order (empty if fewer than 2 exist). */
+export function pickMag7Bundle(tokens: readonly EnrichedToken[]): EnrichedToken[] {
+  const byUpper = new Map(tokens.map((t) => [t.symbol.toUpperCase(), t]));
+  const picked = MAG7_SYMBOLS.map((sym) => byUpper.get(sym.toUpperCase())).filter(
+    (t): t is EnrichedToken => t !== undefined,
+  );
+  return picked.length >= 2 ? picked : [];
 }

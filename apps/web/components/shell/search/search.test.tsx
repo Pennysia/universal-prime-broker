@@ -32,9 +32,18 @@ describe("searchCatalog", () => {
     expect(byName.tokens[0]?.sublabel).toBe("WIF");
   });
 
-  it("matches categories, liquidity providers, and all six quick routes", () => {
+  it("matches categories across all 8 types, liquidity providers, and all six quick routes", () => {
     const stables = searchCatalog("stablecoins");
-    expect(stables.categories.some((c) => c.href === "/category/stables")).toBe(true);
+    expect(stables.categories.some((c) => c.href === "/category/stablecoin")).toBe(true);
+
+    const stocks = searchCatalog("mag7");
+    expect(stocks.categories.some((c) => c.href === "/category/stock")).toBe(true);
+
+    const wrapped = searchCatalog("wrapped");
+    expect(wrapped.categories.some((c) => c.href === "/category/wrapped")).toBe(true);
+
+    const commodity = searchCatalog("gold");
+    expect(commodity.categories.some((c) => c.href === "/category/commodity")).toBe(true);
 
     const hashflow = searchCatalog("hashflow");
     expect(hashflow.providers[0]?.href).toBe("/providers/hashflow");
@@ -142,9 +151,11 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
   it("renders typed Results dropdown with Tokens (N), providers, See all results, and empty state", () => {
     const matchHtml = markup(<GlobalSearchView initialOpen initialQuery="jup" />);
     expect(matchHtml).toContain('role="listbox"');
-    expect(matchHtml).toContain("Tokens (1)");
+    expect(matchHtml).toContain("Tokens (3)");
     expect(matchHtml).toContain("Providers");
     expect(matchHtml).toContain('href="/t/JUP"');
+    expect(matchHtml).toContain('href="/t/JupSOL"');
+    expect(matchHtml).toContain('href="/t/JLP"');
     expect(matchHtml).toContain('href="/providers/jupiter"');
     expect(matchHtml).toContain("See all results for");
     expect(matchHtml).toContain("to search");

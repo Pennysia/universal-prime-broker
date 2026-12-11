@@ -1,5 +1,5 @@
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
-import { tokenCategory } from "../../lib/market/catalog";
+import { TOKEN_CATEGORIES, type TokenCategory, tokenCategory } from "../../lib/market/catalog";
 
 /** Up to 7 bookmarked tokens plus Add (<= 7 saved) or More (8+ saved). */
 export const WATCHLIST_SLOTS = 8;
@@ -29,36 +29,55 @@ export const DISCOVER_TABS = [
   { href: "/new-tokens", label: "New", badges: [] },
 ] as const;
 
-export const TYPE_TABS = [
-  { href: "/category/tokens", label: "Tokens" },
-  { href: "/category/stablecoins", label: "Stablecoins" },
-  { href: "/category/memes", label: "Memes" },
-  { href: "/category/lsts", label: "LSTs" },
-] as const;
+export const TYPE_TABS = TOKEN_CATEGORIES.map((category) => ({
+  href: `/category/${category.slug}`,
+  label: category.label,
+}));
 
-const CATEGORY_HREF: Readonly<Record<string, string>> = {
-  token: "/category/tokens",
-  stable: "/category/stablecoins",
-  meme: "/category/memes",
-  lst: "/category/lsts",
+const CATEGORY_HREF: Readonly<Record<TokenCategory, string>> = {
+  token: "/category/token",
+  stable: "/category/stablecoin",
+  wrapped: "/category/wrapped",
+  lst: "/category/lst",
+  meme: "/category/meme",
+  stock: "/category/stock",
+  fund: "/category/fund",
+  commodity: "/category/commodity",
 };
 
-/** Maps a route pathname to the active Discover or Type tab href, or null if none. */
+const SLUG_TO_HREF: Readonly<Record<string, string>> = {
+  token: "/category/token",
+  tokens: "/category/token",
+  stablecoin: "/category/stablecoin",
+  stablecoins: "/category/stablecoin",
+  stables: "/category/stablecoin",
+  wrapped: "/category/wrapped",
+  lst: "/category/lst",
+  lsts: "/category/lst",
+  "liquid-staking": "/category/lst",
+  meme: "/category/meme",
+  memes: "/category/meme",
+  stock: "/category/stock",
+  stocks: "/category/stock",
+  fund: "/category/fund",
+  funds: "/category/fund",
+  commodity: "/category/commodity",
+  commodities: "/category/commodity",
+};
+
+/** Maps a route pathname (canonical, legacy alias, or `/t/[symbol]`) to the active tab href. */
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/category/trending" || path === "/category/hot") return "/category/trending";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
-  if (path === "/category/stables" || path === "/category/stablecoins") {
-    return "/category/stablecoins";
-  }
-  if (path === "/category/liquid-staking" || path === "/category/lsts") return "/category/lsts";
-  if (path === "/category/tokens" || path === "/category/memes") return path;
+  const cat = /^\/category\/([^/]+)/.exec(path);
+  if (cat?.[1]) return SLUG_TO_HREF[cat[1].toLowerCase()] ?? null;
   const tok = /^\/t\/([^/]+)/.exec(path);
   if (!tok?.[1]) return null;
   try {
     const key = decodeURIComponent(tok[1]);
     const token = TOKEN_BY_KEY.get(key) ?? TOKEN_BY_KEY.get(key.toLowerCase());
-    return token === undefined ? null : (CATEGORY_HREF[tokenCategory(token.symbol)] ?? null);
+    return token === undefined ? null : CATEGORY_HREF[tokenCategory(token.symbol)];
   } catch {
     return null;
   }

@@ -82,13 +82,51 @@ export function counterTokenFor(
 
 const DEFAULT_CATEGORY: TokenCategoryMeta = {
   id: "token",
-  slug: "tokens",
-  label: "Tokens",
-  about: "Core Solana ecosystem, DeFi, and infrastructure tokens.",
+  slug: "token",
+  label: "Token",
+  about: "Crypto tokens, biggest first.",
 };
+
+const MAG7_STOCK_SYMBOLS: ReadonlySet<string> = new Set([
+  "AAPLX",
+  "MSFTX",
+  "GOOGLX",
+  "AMZNX",
+  "NVDAX",
+  "METAX",
+  "TSLAX",
+]);
+
+export interface TokenBundleLink {
+  readonly href: string;
+  readonly label: string;
+  readonly note: string;
+}
 
 /** Resolves a token's category metadata (label, slug, description) for breadcrumbs and facts. */
 export function categoryMetaFor(symbol: string): TokenCategoryMeta {
   const id = tokenCategory(symbol);
   return TOKEN_CATEGORIES.find((cat) => cat.id === id) ?? DEFAULT_CATEGORY;
+}
+
+/** Resolves the right-column bundle CTA for non-stable categories with a matching basket anchor. */
+export function bundleLinkFor(
+  symbol: string,
+  category: TokenCategoryMeta,
+  categoryTokenCount: number,
+): TokenBundleLink | null {
+  if (category.id === "stable") return null;
+  if (category.id === "stock" && MAG7_STOCK_SYMBOLS.has(symbol.toUpperCase())) {
+    return {
+      href: "/category/stock#bundle-mag7",
+      label: "Buy the Mag 7 bundle →",
+      note: "all 7 Mag 7 tokenized stocks in one basket",
+    };
+  }
+  if (categoryTokenCount < 2) return null;
+  return {
+    href: `/category/${category.slug}#bundle`,
+    label: `Buy the ${category.label} bundle →`,
+    note: "the type's largest tokens in one approval",
+  };
 }

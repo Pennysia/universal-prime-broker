@@ -75,6 +75,9 @@ export function filterAndSortTokens(
   });
 }
 
+const INITIAL_VISIBLE = 20;
+const SHOW_MORE_STEP = 20;
+
 export interface ExploreProps {
   readonly tokens: readonly EnrichedToken[];
   readonly initialView?: ExploreView;
@@ -87,11 +90,16 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ExploreSort>("mcap");
   const [view, setView] = useState<ExploreView>(initialView);
+  const [limit, setLimit] = useState(INITIAL_VISIBLE);
 
   const visible = useMemo(
     () => filterAndSortTokens(tokens, filter, query, sort, bookmarks),
     [tokens, filter, query, sort, bookmarks],
   );
+
+  const showAll = query.trim() !== "" || filter !== "all";
+  const shown = showAll ? visible : visible.slice(0, limit);
+  const hasMore = !showAll && shown.length < visible.length;
 
   return (
     <section id="explore" className={styles["section"]} aria-labelledby="explore-heading">
@@ -114,7 +122,10 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
                 type="button"
                 aria-pressed={active}
                 className={cx(styles["chip"], active && styles["chipActive"])}
-                onClick={() => setFilter(chip.id)}
+                onClick={() => {
+                  setFilter(chip.id);
+                  setLimit(INITIAL_VISIBLE);
+                }}
               >
                 <span>{chip.label}</span>
                 {chip.id === "watchlist" && bookmarks.size > 0 ? (
@@ -180,7 +191,10 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
           <select
             className={styles["sort"]}
             value={sort}
-            onChange={(e) => setSort(e.target.value as ExploreSort)}
+            onChange={(e) => {
+              setSort(e.target.value as ExploreSort);
+              setLimit(INITIAL_VISIBLE);
+            }}
             aria-label="Sort tokens"
           >
             {SORT_OPTIONS.map((opt) => (
@@ -239,7 +253,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
       </div>
 
       <div className={styles["frame"]}>
-        {visible.length === 0 ? (
+        {shown.length === 0 ? (
           <p className={styles["empty"]}>
             {filter === "watchlist"
               ? "Your watchlist is empty. Star any token to pin it here."
@@ -247,13 +261,24 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
           </p>
         ) : view === "grid" ? (
           <div className={styles["grid"]}>
-            {visible.map((token) => (
+            {shown.map((token) => (
               <TokenCard key={token.mint} token={token} />
             ))}
           </div>
         ) : (
-          <TokenList tokens={visible} />
+          <TokenList tokens={shown} />
         )}
+        {hasMore ? (
+          <div className={styles["showMoreRow"]}>
+            <button
+              type="button"
+              className={styles["showMore"]}
+              onClick={() => setLimit((prev) => prev + SHOW_MORE_STEP)}
+            >
+              Show more markets
+            </button>
+          </div>
+        ) : null}
       </div>
     </section>
   );

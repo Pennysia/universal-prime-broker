@@ -96,7 +96,7 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * Second header row: Discover (Trending, Hot, New), Type (Tokens, Stablecoins, Memes, LSTs),
+ * Second header row: Discover (Trending, Hot, New), Type (8 canonical token categories),
  * and Watchlist (bookmarked tokens + Add / More), flush on the header's bottom hairline.
  */
 export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | null }) {

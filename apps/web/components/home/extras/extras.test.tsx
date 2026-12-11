@@ -13,6 +13,7 @@ import { TrustSection } from "../TrustSection";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { BundleCards, buildBundles, bundleCompareHref, logoSize } from "./BundleCards";
 import { CardRail } from "./CardRail";
+import { buildCategoryRows } from "./category-panels";
 import { computeSectorIndices, SectorIndexStrip } from "./SectorIndexStrip";
 
 const UP_SPARK = Array.from({ length: 30 }, (_, i) => 100 + i * 0.6);
@@ -48,7 +49,8 @@ function sampleMarketRows(): TokenMarketData[] {
 
   add("SOL", 180, 4.0, UP_SPARK);
   add("USDC", 1.0, 0.0, UP_SPARK);
-  add("USDT", 1.0, 0.02, UP_SPARK);
+  add("USDT", 1.002, 0.02, UP_SPARK);
+  add("EURC", 1.09, 0.1, UP_SPARK);
   add("mSOL", 220, 4.4, UP_SPARK);
   add("JUP", 0.95, 8.0, UP_SPARK);
   add("RAY", 3.5, 4.0, UP_SPARK);
@@ -56,6 +58,13 @@ function sampleMarketRows(): TokenMarketData[] {
   add("PYTH", 0.42, -2.0, DOWN_SPARK);
   add("BONK", 0.000024, -6.0, DOWN_SPARK);
   add("WIF", 1.4, -2.0, DOWN_SPARK);
+  add("AAPLx", 225, 1.5, UP_SPARK);
+  add("MSFTx", 415, 2.5, UP_SPARK);
+  add("GOOGLx", 185, 0.5, UP_SPARK);
+  add("AMZNx", 210, 3.0, UP_SPARK);
+  add("NVDAx", 135, 5.0, UP_SPARK);
+  add("METAx", 590, 2.0, UP_SPARK);
+  add("TSLAx", 340, -0.5, DOWN_SPARK);
 
   return rows;
 }
@@ -177,8 +186,16 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     ]);
   });
 
-  it("renders CategoryCards rail with mixed layouts, stats, movers, and zero inline styles", () => {
+  it("renders CategoryCards rail with all 8 real categories and skips EURC in $1 peg watch", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
+    const rows = buildCategoryRows(tokens);
+    expect(rows).toHaveLength(8);
+    const stableRow = rows.find((r) => r.id === "stable");
+    expect(stableRow?.standouts).toEqual({
+      kind: "peg",
+      furthest: { symbol: "USDT", change: expect.closeTo(0.2, 5) },
+    });
+
     const html = markup(<CategoryCards tokens={tokens} />);
 
     expect(html).toContain('id="rail-types"');
@@ -190,10 +207,14 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     expect(html).toContain("Best");
     expect(html).toContain("Worst");
     expect(html).toContain("Furthest from $1");
-    expect(html).toContain('href="/category/tokens"');
-    expect(html).toContain('href="/category/stablecoins"');
-    expect(html).toContain('href="/category/memes"');
-    expect(html).toContain('href="/category/liquid-staking"');
+    expect(html).toContain('href="/category/token"');
+    expect(html).toContain('href="/category/stablecoin"');
+    expect(html).toContain('href="/category/wrapped"');
+    expect(html).toContain('href="/category/lst"');
+    expect(html).toContain('href="/category/meme"');
+    expect(html).toContain('href="/category/stock"');
+    expect(html).toContain('href="/category/fund"');
+    expect(html).toContain('href="/category/commodity"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -226,33 +247,47 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
 
 describe("BundleCards", () => {
   it("scales constituent logos largest in the center and tapers toward edges", () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => logoSize(i, 7))).toEqual([35, 35, 47, 60, 47, 35, 35]);
     expect([0, 1, 2, 3, 4].map((i) => logoSize(i, 5))).toEqual([35, 47, 60, 47, 35]);
     expect([0, 1, 2].map((i) => logoSize(i, 3))).toEqual([47, 60, 47]);
   });
 
-  it("builds curated Solana bundles with weighted 24h returns and deep links", () => {
+  it("builds Mag 7 bundle first, then equal-weight top-5 baskets per non-stable category", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
     const bundles = buildBundles(tokens);
 
-    expect(bundles.slice(0, 3).map((b) => b.title)).toEqual([
-      "Solana Core",
-      "DeFi Stack",
-      "Ecosystem Movers",
+    expect(bundles.map((b) => b.title)).toEqual([
+      "Mag 7 bundle",
+      "Token bundle",
+      "Wrapped bundle",
+      "LST bundle",
+      "Meme bundle",
+      "Stock bundle",
     ]);
 
-    // Solana Core: 50%*4.0 + 25%*0.0 + 25%*4.4 = 3.1%
-    expect(bundles[0]?.change24hPct).toBeCloseTo(3.1, 5);
-    expect(bundles[0]?.compareHref).toBe("/compare?tokens=SOL,USDC,mSOL");
-    expect(bundles[0]?.swapHref).toBe("/swap");
+    // Mag 7 equal-weighted: (1.5 + 2.5 + 0.5 + 3.0 + 5.0 + 2.0 - 0.5) / 7 = 2.0%
+    expect(bundles[0]?.href).toBe("/category/stock#bundle-mag7");
+    expect(bundles[0]?.members.map((m) => m.symbol)).toEqual([
+      "AAPLx",
+      "MSFTx",
+      "GOOGLx",
+      "AMZNx",
+      "NVDAx",
+      "METAx",
+      "TSLAx",
+    ]);
+    expect(bundles[0]?.change24hPct).toBeCloseTo(2.0, 5);
     expect(bundles[0]?.spark24h).not.toBeNull();
 
-    // DeFi Stack: 30%*8 + 25%*4 + 25%*2 + 20%*(-2) = 3.5%
-    expect(bundles[1]?.change24hPct).toBeCloseTo(3.5, 5);
-    expect(bundles[1]?.compareHref).toBe("/compare?tokens=JUP,RAY,JTO,PYTH");
+    // Token bundle (top 5 priced: SOL 4, JUP 8, RAY 4, JTO 2, PYTH -2 => avg 3.2%)
+    expect(bundles[1]?.href).toBe("/category/token#bundle");
+    expect(bundles[1]?.members).toHaveLength(5);
+    expect(bundles[1]?.change24hPct).toBeCloseTo(3.2, 5);
 
-    // Ecosystem Movers: 50%*(-6) + 50%*(-2) = -4.0%
-    expect(bundles[2]?.change24hPct).toBeCloseTo(-4.0, 5);
-    expect(bundles[2]?.compareHref).toBe("/compare?tokens=BONK,WIF");
+    // Meme bundle (BONK -6, WIF -2 => avg -4.0%)
+    const meme = bundles.find((b) => b.id === "meme");
+    expect(meme?.href).toBe("/category/meme#bundle");
+    expect(meme?.change24hPct).toBeCloseTo(-4.0, 5);
 
     expect(bundleCompareHref(["SOL", "USDC"])).toBe("/compare?tokens=SOL,USDC");
   });
@@ -264,14 +299,20 @@ describe("BundleCards", () => {
     expect(html).toContain('id="rail-bundles"');
     expect(html).toContain("Bundles.");
     expect(html).toContain("A whole basket in one checkout.");
-    expect(html).toContain("Solana Core");
-    expect(html).toContain("DeFi Stack");
-    expect(html).toContain("Ecosystem Movers");
-    expect(html).toContain("3 tokens");
+    expect(html).toContain("Mag 7 bundle");
+    expect(html).toContain("7 tokens");
+    expect(html).toContain("Token bundle");
+    expect(html).toContain("Wrapped bundle");
+    expect(html).toContain("LST bundle");
+    expect(html).toContain("Meme bundle");
+    expect(html).toContain("Stock bundle");
     expect(html).toContain("See bundle ›");
-    expect(html).toContain('href="/compare?tokens=SOL,USDC,mSOL"');
-    expect(html).toContain('href="/compare?tokens=JUP,RAY,JTO,PYTH"');
-    expect(html).toContain('href="/compare?tokens=BONK,WIF"');
+    expect(html).toContain('href="/category/stock#bundle-mag7"');
+    expect(html).toContain('href="/category/token#bundle"');
+    expect(html).toContain('href="/category/wrapped#bundle"');
+    expect(html).toContain('href="/category/lst#bundle"');
+    expect(html).toContain('href="/category/meme#bundle"');
+    expect(html).toContain('href="/category/stock#bundle"');
     expect(html).not.toContain('href="/t/SOL"');
     expect(html).not.toContain("Compare basket");
     expect(html).toContain('aria-label="Next bundles"');
@@ -304,8 +345,14 @@ describe("PWA manifest, robots, and sitemap", () => {
     expect(urls.has("https://pennysia.com/swap")).toBe(true);
     expect(urls.has("https://pennysia.com/report")).toBe(true);
     expect(urls.has("https://pennysia.com/compare")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/tokens")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/stables")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/token")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/stablecoin")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/wrapped")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/lst")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/meme")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/stock")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/fund")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/commodity")).toBe(true);
 
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);

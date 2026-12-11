@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { readBookmarks } from "./bookmarks";
 import {
   biggestMovers,
+  CATEGORY_BY_SYMBOL,
   categoryIndex,
   enrichTokens,
   formatCompact,
   formatPct,
   formatUsd,
+  isDollarStable,
   marketPulse,
+  NON_USD_STABLE_SYMBOLS,
   TOKEN_CATEGORIES,
   type TokenMarketData,
   tokenCategory,
@@ -36,25 +39,140 @@ function marketRow(mint: string, overrides: Partial<TokenMarketData> = {}): Toke
 }
 
 describe("token classification", () => {
-  it("classifies all 10 reviewed tokens into the four Pennysia categories", () => {
-    expect(REVIEWED_TOKENS).toHaveLength(10);
-    expect(TOKEN_CATEGORIES.map((c) => c.id)).toEqual(["token", "stable", "meme", "lst"]);
+  it("exposes all eight categories in exact tab order", () => {
+    expect(TOKEN_CATEGORIES).toEqual([
+      {
+        id: "token",
+        slug: "token",
+        label: "Token",
+        about: "Crypto tokens, biggest first.",
+      },
+      {
+        id: "stable",
+        slug: "stablecoin",
+        label: "Stablecoin",
+        about: "Dollar stablecoins, biggest first.",
+      },
+      {
+        id: "wrapped",
+        slug: "wrapped",
+        label: "Wrapped",
+        about: "Wrapped and bridged assets from other chains, biggest first.",
+      },
+      {
+        id: "lst",
+        slug: "lst",
+        label: "LST",
+        about: "Liquid staking tokens, biggest first.",
+      },
+      {
+        id: "meme",
+        slug: "meme",
+        label: "Meme",
+        about: "Meme coins, biggest first.",
+      },
+      {
+        id: "stock",
+        slug: "stock",
+        label: "Stock",
+        about: "Tokenized stocks, biggest first.",
+      },
+      {
+        id: "fund",
+        slug: "fund",
+        label: "Fund",
+        about: "Fund and pool tokens, biggest first.",
+      },
+      {
+        id: "commodity",
+        slug: "commodity",
+        label: "Commodity",
+        about: "Tokenized commodities, biggest first.",
+      },
+    ]);
+  });
 
-    const bySymbol = Object.fromEntries(
-      REVIEWED_TOKENS.map((t) => [t.symbol, tokenCategory(t.symbol)]),
-    );
-    expect(bySymbol).toEqual({
-      SOL: "token",
-      JUP: "token",
-      JTO: "token",
-      PYTH: "token",
-      RAY: "token",
-      USDC: "stable",
-      USDT: "stable",
-      BONK: "meme",
-      WIF: "meme",
-      mSOL: "lst",
-    });
+  it("classifies all 50 reviewed tokens across all eight categories", () => {
+    expect(REVIEWED_TOKENS).toHaveLength(50);
+
+    // Every reviewed token has an explicit entry in CATEGORY_BY_SYMBOL.
+    for (const token of REVIEWED_TOKENS) {
+      expect(CATEGORY_BY_SYMBOL[token.symbol.toUpperCase()]).toBeDefined();
+    }
+
+    const grouped = new Map<string, string[]>();
+    for (const token of REVIEWED_TOKENS) {
+      const cat = tokenCategory(token.symbol);
+      const list = grouped.get(cat) ?? [];
+      list.push(token.symbol);
+      grouped.set(cat, list);
+    }
+
+    expect(grouped.get("token")).toEqual([
+      "SOL",
+      "JUP",
+      "JTO",
+      "PYTH",
+      "RAY",
+      "ORCA",
+      "KMNO",
+      "MPLX",
+      "MET",
+      "DBR",
+      "ORE",
+      "PUMP",
+    ]);
+    expect(grouped.get("stable")).toEqual([
+      "USDC",
+      "USDT",
+      "PYUSD",
+      "USDG",
+      "USD1",
+      "USDS",
+      "EURC",
+    ]);
+    expect(grouped.get("wrapped")).toEqual(["cbBTC", "WBTC", "ETH", "ZEC", "HYPE"]);
+    expect(grouped.get("lst")).toEqual([
+      "mSOL",
+      "JitoSOL",
+      "JupSOL",
+      "BNSOL",
+      "dSOL",
+      "INF",
+      "bSOL",
+    ]);
+    expect(grouped.get("meme")).toEqual(["BONK", "WIF", "TRUMP", "PENGU", "FARTCOIN"]);
+    expect(grouped.get("stock")).toEqual([
+      "AAPLx",
+      "MSFTx",
+      "GOOGLx",
+      "AMZNx",
+      "NVDAx",
+      "METAx",
+      "TSLAx",
+      "SPYx",
+      "QQQx",
+      "CRCLx",
+      "MSTRx",
+      "GMEx",
+    ]);
+    expect(grouped.get("fund")).toEqual(["JLP"]);
+    expect(grouped.get("commodity")).toEqual(["GLDx"]);
+
+    // Every category has at least one token.
+    for (const cat of TOKEN_CATEGORIES) {
+      expect((grouped.get(cat.id) ?? []).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("identifies USD-pegged stables and excludes EURC from dollar peg watch", () => {
+    expect(NON_USD_STABLE_SYMBOLS.has("EURC")).toBe(true);
+    expect(isDollarStable("USDC")).toBe(true);
+    expect(isDollarStable("usdt")).toBe(true);
+    expect(isDollarStable("PYUSD")).toBe(true);
+    expect(isDollarStable("EURC")).toBe(false);
+    expect(isDollarStable("eurc")).toBe(false);
+    expect(isDollarStable("SOL")).toBe(false);
   });
 });
 
@@ -125,7 +243,7 @@ describe("enrichTokens", () => {
     const bonkRow = enriched.find((t) => t.symbol === "BONK");
 
     expect(solRow?.category).toBe("token");
-    expect(solRow?.categoryLabel).toBe("Tokens");
+    expect(solRow?.categoryLabel).toBe("Token");
     expect(solRow?.priceUsd).toBe(142.35);
     expect(solRow?.sparkline24h).toHaveLength(25);
     expect(solRow?.sparkline24h?.[0]).toBe(spark30[5]);
@@ -133,7 +251,7 @@ describe("enrichTokens", () => {
 
     // Fewer than 25 points yields null sparkline24h instead of synthesizing.
     expect(usdcRow?.sparkline24h).toBeNull();
-    expect(usdcRow?.categoryLabel).toBe("Stablecoins");
+    expect(usdcRow?.categoryLabel).toBe("Stablecoin");
 
     // Unmatched token has strictly null market fields.
     expect(bonkRow?.priceUsd).toBeNull();
@@ -153,8 +271,8 @@ describe("marketPulse, biggestMovers, and categoryIndex", () => {
     expect(pulse.weightedChange24h).toBeNull();
     expect(pulse.upCount).toBe(0);
     expect(pulse.downCount).toBe(0);
-    // 8 non-stables out of 10 reviewed tokens.
-    expect(pulse.marks).toHaveLength(8);
+    // 43 non-stables out of 50 reviewed tokens (7 stables).
+    expect(pulse.marks).toHaveLength(43);
     expect(pulse.marks.every((m) => m === "flat")).toBe(true);
   });
 

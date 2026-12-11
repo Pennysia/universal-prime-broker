@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { EnrichedToken } from "../../../lib/market/catalog";
+import { type EnrichedToken, TOKEN_CATEGORIES } from "../../../lib/market/catalog";
 import { cx } from "../../../lib/ui/cx";
 import { TokenLogo } from "../../ui/TokenLogo";
 import { ChangeBadge } from "../../visuals/Change";
@@ -7,102 +7,28 @@ import { DotSpark } from "../../visuals/DotSpark";
 import { CardRail } from "./CardRail";
 import styles from "./Extras.module.css";
 
-export interface BundleAllocation {
-  readonly symbol: string;
-  readonly weightPct: number;
-}
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const BUNDLE_SIZE = 5;
 
-export interface BundleDefinition {
-  readonly id:
-    | "solana-core"
-    | "defi-stack"
-    | "ecosystem-movers"
-    | "solana-leaders"
-    | "staking-defi"
-    | "meme-momentum";
+export const MAG7_SYMBOLS = [
+  "AAPLx",
+  "MSFTx",
+  "GOOGLx",
+  "AMZNx",
+  "NVDAx",
+  "METAx",
+  "TSLAx",
+] as const;
+
+export interface BundleSummary {
+  readonly id: string;
   readonly title: string;
-  readonly summary: string;
-  readonly allocations: readonly BundleAllocation[];
-}
-
-export const CURATED_BUNDLES: readonly BundleDefinition[] = [
-  {
-    id: "solana-core",
-    title: "Solana Core",
-    summary: "Native SOL, liquid staking yield, and dollar settlement liquidity.",
-    allocations: [
-      { symbol: "SOL", weightPct: 50 },
-      { symbol: "USDC", weightPct: 25 },
-      { symbol: "mSOL", weightPct: 25 },
-    ],
-  },
-  {
-    id: "defi-stack",
-    title: "DeFi Stack",
-    summary: "Leading Solana routing, AMM liquidity, MEV staking, and oracle tokens.",
-    allocations: [
-      { symbol: "JUP", weightPct: 30 },
-      { symbol: "RAY", weightPct: 25 },
-      { symbol: "JTO", weightPct: 25 },
-      { symbol: "PYTH", weightPct: 20 },
-    ],
-  },
-  {
-    id: "ecosystem-movers",
-    title: "Ecosystem Movers",
-    summary: "High-turnover Solana community tokens with deep spot pools.",
-    allocations: [
-      { symbol: "BONK", weightPct: 50 },
-      { symbol: "WIF", weightPct: 50 },
-    ],
-  },
-  {
-    id: "solana-leaders",
-    title: "Solana Leaders",
-    summary: "Five flagship Solana ecosystem tokens across L1, DEX, staking, and oracles.",
-    allocations: [
-      { symbol: "JUP", weightPct: 20 },
-      { symbol: "RAY", weightPct: 20 },
-      { symbol: "SOL", weightPct: 20 },
-      { symbol: "JTO", weightPct: 20 },
-      { symbol: "PYTH", weightPct: 20 },
-    ],
-  },
-  {
-    id: "staking-defi",
-    title: "Staking & Yield",
-    summary: "Liquid staked SOL paired with MEV infrastructure and routing governance.",
-    allocations: [
-      { symbol: "mSOL", weightPct: 34 },
-      { symbol: "SOL", weightPct: 33 },
-      { symbol: "JTO", weightPct: 33 },
-    ],
-  },
-  {
-    id: "meme-momentum",
-    title: "Meme & Momentum",
-    summary: "Top Solana community tokens balanced alongside SOL and JUP.",
-    allocations: [
-      { symbol: "BONK", weightPct: 25 },
-      { symbol: "SOL", weightPct: 25 },
-      { symbol: "WIF", weightPct: 25 },
-      { symbol: "JUP", weightPct: 25 },
-    ],
-  },
-];
-
-export interface ResolvedBundleConstituent {
-  readonly symbol: string;
-  readonly weightPct: number;
-  readonly token: EnrichedToken | null;
-}
-
-export interface BundleSummary extends BundleDefinition {
-  readonly constituents: readonly ResolvedBundleConstituent[];
-  readonly change24hPct: number | null;
-  readonly spark24h: readonly number[] | null;
+  readonly href: string;
   readonly compareHref: string;
   readonly swapHref: string;
+  readonly members: readonly EnrichedToken[];
+  readonly change24hPct: number | null;
+  readonly spark24h: readonly number[] | null;
 }
 
 const isFiniteNum = (value: number | null | undefined): value is number =>
@@ -135,76 +61,93 @@ export function bundleCompareHref(symbols: readonly string[]): string {
   return `/compare?tokens=${symbols.map((symbol) => encodeURIComponent(symbol)).join(",")}`;
 }
 
-function weightedBasketSpark(
-  constituents: readonly ResolvedBundleConstituent[],
-): readonly number[] | null {
-  const active = constituents.filter(
-    (
-      c,
-    ): c is ResolvedBundleConstituent & {
-      readonly token: EnrichedToken & { readonly sparkline24h: readonly number[] };
-    } => {
-      const spark = c.token?.sparkline24h;
-      return (
-        spark !== null &&
-        spark !== undefined &&
-        spark.length >= 2 &&
-        isFiniteNum(spark[0]) &&
-        spark[0] > 0
-      );
+/** Equal-weight average 24h change across bundle members that have a known 24h change. */
+export function basketChange(members: readonly EnrichedToken[]): number | null {
+  let sum = 0;
+  let count = 0;
+  for (const token of members) {
+    if (!isFiniteNum(token.change24hPct)) continue;
+    sum += token.change24hPct;
+    count += 1;
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/** Equal-weight rebased 24h index across bundle members; null without at least two histories. */
+export function basketIndex(members: readonly EnrichedToken[]): readonly number[] | null {
+  const active = members.filter(
+    (t): t is EnrichedToken & { readonly sparkline24h: readonly number[] } => {
+      const s = t.sparkline24h;
+      return s !== null && s.length >= 2 && isFiniteNum(s[0]) && s[0] > 0;
     },
   );
   if (active.length < 2) return null;
 
-  const len = Math.min(...active.map((c) => c.token.sparkline24h.length));
-  const totalWeight = active.reduce((acc, c) => acc + c.weightPct, 0);
-  if (totalWeight <= 0) return null;
-
+  const len = Math.min(...active.map((t) => t.sparkline24h.length));
   return Array.from({ length: len }, (_, idx) => {
-    let weighted = 0;
-    for (const item of active) {
-      const series = item.token.sparkline24h;
+    let sum = 0;
+    for (const token of active) {
+      const series = token.sparkline24h;
       const offset = series.length - len;
       const start = series[offset] ?? 1;
       const point = series[offset + idx] ?? start;
-      weighted += item.weightPct * ((point / start) * 100);
+      sum += (point / start) * 100;
     }
-    return weighted / totalWeight;
+    return sum / active.length;
   });
 }
 
-/** Enriches curated bundles with live allocation-weighted 24h performance and trend sparklines. */
-export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleSummary[] {
-  const bySymbol = new Map<string, EnrichedToken>();
-  for (const token of tokens) {
-    bySymbol.set(token.symbol.toUpperCase(), token);
+function pickMag7(tokens: readonly EnrichedToken[]): readonly EnrichedToken[] {
+  const bySymbol = new Map(tokens.map((t) => [t.symbol.toUpperCase(), t]));
+  const picked: EnrichedToken[] = [];
+  for (const symbol of MAG7_SYMBOLS) {
+    const token = bySymbol.get(symbol.toUpperCase());
+    if (token !== undefined) picked.push(token);
   }
+  return picked.length === MAG7_SYMBOLS.length ? picked : [];
+}
 
-  return CURATED_BUNDLES.map((bundle) => {
-    const constituents: ResolvedBundleConstituent[] = bundle.allocations.map((alloc) => ({
-      symbol: alloc.symbol,
-      weightPct: alloc.weightPct,
-      token: bySymbol.get(alloc.symbol.toUpperCase()) ?? null,
-    }));
+function pickCategoryBasket(members: readonly EnrichedToken[]): readonly EnrichedToken[] {
+  const eligible = members.filter((t) => t.mint !== USDC_MINT);
+  const priced = eligible.some((t) => isFiniteNum(t.marketCapUsd) && t.marketCapUsd > 0);
+  const ordered = priced
+    ? [...eligible].sort((a, b) => (b.marketCapUsd ?? -1) - (a.marketCapUsd ?? -1))
+    : eligible;
+  return ordered.slice(0, BUNDLE_SIZE);
+}
 
-    let weightedChange = 0;
-    let weightSum = 0;
-    for (const item of constituents) {
-      const change = item.token?.change24hPct;
-      if (!isFiniteNum(change)) continue;
-      weightedChange += change * item.weightPct;
-      weightSum += item.weightPct;
-    }
+/** Builds the Mag 7 bundle followed by equal-weight top-5 baskets per non-stable category. */
+export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleSummary[] {
+  const mag7 = pickMag7(tokens);
+  const raw = [
+    ...(mag7.length > 0
+      ? [
+          {
+            id: "mag7",
+            title: "Mag 7 bundle",
+            href: "/category/stock#bundle-mag7",
+            members: mag7,
+          },
+        ]
+      : []),
+    ...TOKEN_CATEGORIES.filter((cat) => cat.id !== "stable").map((cat) => ({
+      id: cat.id,
+      title: `${cat.label} bundle`,
+      href: `/category/${cat.slug}#bundle`,
+      members: pickCategoryBasket(tokens.filter((t) => t.category === cat.id)),
+    })),
+  ].filter((entry) => entry.members.length >= 2);
 
-    return {
-      ...bundle,
-      constituents,
-      change24hPct: weightSum > 0 ? weightedChange / weightSum : null,
-      spark24h: weightedBasketSpark(constituents),
-      compareHref: bundleCompareHref(bundle.allocations.map((a) => a.symbol)),
-      swapHref: "/swap",
-    };
-  });
+  return raw.map((entry) => ({
+    id: entry.id,
+    title: entry.title,
+    href: entry.href,
+    compareHref: bundleCompareHref(entry.members.map((m) => m.symbol)),
+    swapHref: "/swap",
+    members: entry.members,
+    change24hPct: basketChange(entry.members),
+    spark24h: basketIndex(entry.members),
+  }));
 }
 
 export interface BundleCardsProps {
@@ -214,6 +157,7 @@ export interface BundleCardsProps {
 /** "Bundles." horizontal rail of single-link basket cards with graduated logo shelf and See bundle cue. */
 export function BundleCards({ tokens }: BundleCardsProps) {
   const bundles = buildBundles(tokens);
+  if (bundles.length === 0) return null;
 
   return (
     <CardRail
@@ -225,10 +169,10 @@ export function BundleCards({ tokens }: BundleCardsProps) {
     >
       {bundles.map((bundle) => (
         <li key={bundle.id} className={styles["bundleItem"]}>
-          <Link href={bundle.compareHref} prefetch={false} className={styles["bcard"]}>
+          <Link href={bundle.href} prefetch={false} className={styles["bcard"]}>
             <span className={styles["bcardHead"]}>
               <span className={styles["bcardTitle"]}>{bundle.title}</span>
-              <span className={styles["bcardCount"]}>{bundle.constituents.length} tokens</span>
+              <span className={styles["bcardCount"]}>{bundle.members.length} tokens</span>
             </span>
 
             <span className={styles["bcardPerf"]}>
@@ -247,17 +191,17 @@ export function BundleCards({ tokens }: BundleCardsProps) {
             />
 
             <span className={styles["bcardArt"]} aria-hidden="true">
-              {bundle.constituents.map((item, idx) => {
-                const px = logoSize(idx, bundle.constituents.length);
+              {bundle.members.map((token, idx) => {
+                const px = logoSize(idx, bundle.members.length);
                 return (
                   <span
-                    key={item.symbol}
+                    key={token.mint}
                     className={cx(styles["bcardBadge"], styles[logoSizeClass(px)])}
                   >
                     <TokenLogo
-                      url={item.token?.logoUrl ?? null}
-                      mint={item.token?.mint ?? null}
-                      symbol={item.symbol}
+                      url={token.logoUrl}
+                      mint={token.mint}
+                      symbol={token.symbol}
                       size={44}
                     />
                   </span>
@@ -266,7 +210,7 @@ export function BundleCards({ tokens }: BundleCardsProps) {
             </span>
 
             <span className={styles["srOnly"]}>
-              {listNames(bundle.constituents.map((c) => c.symbol))}
+              {listNames(bundle.members.map((m) => m.symbol))}
             </span>
 
             <span className={styles["bcardFoot"]}>

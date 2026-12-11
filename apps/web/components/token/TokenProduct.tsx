@@ -2,7 +2,7 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
-import { categoryMetaFor } from "./amount-math";
+import { bundleLinkFor, categoryMetaFor } from "./amount-math";
 import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
 import { TokenDepthCard } from "./depth/TokenDepthCard";
@@ -38,6 +38,10 @@ export function TokenProduct({ token }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
   const category = categoryMetaFor(token.symbol);
+  const categoryCount = vm.allTokens.filter(
+    (item) => categoryMetaFor(item.symbol).id === category.id,
+  ).length;
+  const bundleLink = bundleLinkFor(token.symbol, category, categoryCount);
   const hasAmount = vm.state.inputs.amount.trim() !== "";
 
   return (
@@ -182,14 +186,12 @@ export function TokenProduct({ token }: TokenProductProps) {
             variant="block"
           />
 
-          {category.slug !== "stablecoins" ? (
+          {bundleLink !== null ? (
             <p className={styles["bundleLink"]}>
-              <Link href={`/category/${category.slug}#bundle`} className={styles["bundleCta"]}>
-                Buy the {category.label} bundle →
+              <Link href={bundleLink.href} className={styles["bundleCta"]}>
+                {bundleLink.label}
               </Link>{" "}
-              <span className={styles["bundleNote"]}>
-                the type's largest tokens in one approval
-              </span>
+              <span className={styles["bundleNote"]}>{bundleLink.note}</span>
             </p>
           ) : null}
 

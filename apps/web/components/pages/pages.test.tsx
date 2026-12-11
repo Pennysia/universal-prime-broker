@@ -6,6 +6,7 @@ import BookmarksPage from "../../app/bookmarks/page";
 import CategoryPage, { generateMetadata as categoryMetadata } from "../../app/category/[slug]/page";
 import ComparePage from "../../app/compare/page";
 import PortfolioPage from "../../app/portfolio/page";
+import sitemap from "../../app/sitemap";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
@@ -13,7 +14,13 @@ import { WalletProvider } from "../../lib/wallet/WalletProvider";
 import { BookmarksView } from "./BookmarksView";
 import { CategoryView } from "./CategoryView";
 import { CompareView, parseCompareSymbols } from "./CompareView";
-import { filterCategoryTokens, resolveCategorySlug, sortCategoryTokens } from "./category-slugs";
+import {
+  CATEGORY_PAGES,
+  filterCategoryTokens,
+  MAG7_SYMBOLS,
+  resolveCategorySlug,
+  sortCategoryTokens,
+} from "./category-slugs";
 import { buildTokensCsv } from "./csv-export";
 import { PortfolioView } from "./PortfolioView";
 import { buildPortfolioSummary, holdingUsdValue, SOL_MINT } from "./portfolio-math";
@@ -256,9 +263,37 @@ describe("/bookmarks page", () => {
 });
 
 describe("/category/[slug] pages", () => {
-  it("resolves all supported slugs and rejects unknown slugs", () => {
-    for (const slug of ["trending", "hot", "tokens", "stables", "memes", "lsts"]) {
-      expect(resolveCategorySlug(slug)).not.toBeNull();
+  it("resolves all 10 canonical slugs and backward-compatible aliases, and rejects unknown slugs", () => {
+    const canonical = [
+      "trending",
+      "hot",
+      "token",
+      "stablecoin",
+      "wrapped",
+      "lst",
+      "meme",
+      "stock",
+      "fund",
+      "commodity",
+    ];
+    expect(CATEGORY_PAGES.map((p) => p.slug)).toEqual(canonical);
+    for (const slug of canonical) {
+      expect(resolveCategorySlug(slug)?.slug).toBe(slug);
+    }
+
+    const aliases: readonly [string, string][] = [
+      ["tokens", "token"],
+      ["stables", "stablecoin"],
+      ["stablecoins", "stablecoin"],
+      ["memes", "meme"],
+      ["lsts", "lst"],
+      ["liquid-staking", "lst"],
+      ["stocks", "stock"],
+      ["funds", "fund"],
+      ["commodities", "commodity"],
+    ];
+    for (const [alias, expected] of aliases) {
+      expect(resolveCategorySlug(alias)?.slug).toBe(expected);
     }
     expect(resolveCategorySlug("unknown-category")).toBeNull();
   });
@@ -276,22 +311,58 @@ describe("/category/[slug] pages", () => {
     }
   });
 
-  it("renders /category/tokens and /category/trending with stats strip, cards, and zero inline styles", async () => {
-    const tokensNode = await CategoryPage({ params: Promise.resolve({ slug: "tokens" }) });
-    const tokensHtml = markup(<ApiProvider>{tokensNode}</ApiProvider>);
-    expect(tokensHtml).toContain("Store");
-    expect(tokensHtml).toContain("<h1>Tokens</h1>");
-    expect(tokensHtml).toContain("Combined market cap");
-    expect(tokensHtml).toContain("24h category move");
-    expect(tokensHtml).toContain("Export CSV");
-    expect(tokensHtml).toContain('href="/t/SOL"');
-    expect(tokensHtml).not.toMatch(/ style\s*=/);
+  it("renders canonical and alias category pages with stats, bundle anchors, and zero inline styles", async () => {
+    const tokenNode = await CategoryPage({ params: Promise.resolve({ slug: "tokens" }) });
+    const tokenHtml = markup(<ApiProvider>{tokenNode}</ApiProvider>);
+    expect(tokenHtml).toContain("Store");
+    expect(tokenHtml).toContain("<h1>Token</h1>");
+    expect(tokenHtml).toContain("Combined market cap");
+    expect(tokenHtml).toContain("24h category move");
+    expect(tokenHtml).toContain('id="bundle"');
+    expect(tokenHtml).toContain("Token bundle");
+    expect(tokenHtml).toContain("Export CSV");
+    expect(tokenHtml).toContain('href="/t/SOL"');
+    expect(tokenHtml).not.toMatch(/ style\s*=/);
+
+    const stockNode = await CategoryPage({ params: Promise.resolve({ slug: "stock" }) });
+    const stockHtml = markup(<ApiProvider>{stockNode}</ApiProvider>);
+    expect(stockHtml).toContain("<h1>Stock</h1>");
+    expect(stockHtml).toContain('id="bundle-mag7"');
+    expect(stockHtml).toContain("Mag 7 bundle");
+    expect(stockHtml).toContain('id="bundle"');
+    expect(stockHtml).toContain("Stock bundle");
+    for (const sym of MAG7_SYMBOLS) {
+      expect(stockHtml).toContain(`href="/t/${sym}"`);
+    }
+    expect(stockHtml).toContain('href="/compare?tokens=');
+    expect(stockHtml).toContain('href="/swap"');
+    expect(stockHtml).not.toMatch(/ style\s*=/);
+
+    const stableNode = await CategoryPage({ params: Promise.resolve({ slug: "stablecoin" }) });
+    const stableHtml = markup(<ApiProvider>{stableNode}</ApiProvider>);
+    expect(stableHtml).toContain("<h1>Stablecoin</h1>");
+    expect(stableHtml).not.toContain('id="bundle"');
+    expect(stableHtml).not.toMatch(/ style\s*=/);
+
+    const fundNode = await CategoryPage({ params: Promise.resolve({ slug: "fund" }) });
+    const fundHtml = markup(<ApiProvider>{fundNode}</ApiProvider>);
+    expect(fundHtml).toContain("<h1>Fund</h1>");
+    expect(fundHtml).toContain('href="/t/JLP"');
+    expect(fundHtml).not.toContain('id="bundle"');
+
+    const commodityNode = await CategoryPage({ params: Promise.resolve({ slug: "commodity" }) });
+    const commodityHtml = markup(<ApiProvider>{commodityNode}</ApiProvider>);
+    expect(commodityHtml).toContain("<h1>Commodity</h1>");
+    expect(commodityHtml).toContain('href="/t/GLDx"');
+    expect(commodityHtml).not.toContain('id="bundle"');
 
     const trendingNode = await CategoryPage({ params: Promise.resolve({ slug: "trending" }) });
     const trendingHtml = markup(<ApiProvider>{trendingNode}</ApiProvider>);
     expect(trendingHtml).toContain("<h1>Trending</h1>");
     expect(trendingHtml).toContain("24h volume");
-    expect(trendingHtml).toContain('href="/category/stables"');
+    expect(trendingHtml).toContain('href="/category/stablecoin"');
+    expect(trendingHtml).toContain('href="/category/wrapped"');
+    expect(trendingHtml).toContain('href="/category/stock"');
     expect(trendingHtml).not.toMatch(/ style\s*=/);
 
     const def = resolveCategorySlug("hot");
@@ -309,5 +380,16 @@ describe("/category/[slug] pages", () => {
 
     const meta = await categoryMetadata({ params: Promise.resolve({ slug: "unknown" }) });
     expect(meta.title).toContain("Category not found");
+  });
+
+  it("includes all 10 category pages and all 50 reviewed tokens in sitemap.ts", () => {
+    const urls = new Set(sitemap().map((entry) => entry.url));
+    expect(REVIEWED_TOKENS).toHaveLength(50);
+    for (const cat of CATEGORY_PAGES) {
+      expect(urls.has(`https://pennysia.com/category/${cat.slug}`)).toBe(true);
+    }
+    for (const token of REVIEWED_TOKENS) {
+      expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);
+    }
   });
 });

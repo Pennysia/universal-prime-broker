@@ -3,7 +3,12 @@
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
 import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
-import { formatUsd, type TokenMarketData } from "../../lib/market/catalog";
+import {
+  formatUsd,
+  TOKEN_CATEGORIES,
+  type TokenMarketData,
+  tokenCategory,
+} from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
@@ -89,14 +94,13 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
   };
 
   const categories = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const token of tokens) {
-      const meta = categoryMetaFor(token.symbol);
-      if (!seen.has(meta.slug)) seen.set(meta.slug, meta.label);
-    }
+    const present = new Set(tokens.map((token) => tokenCategory(token.symbol)));
     return [
       { id: "all", label: "All" },
-      ...Array.from(seen, ([id, label]) => ({ id, label })),
+      ...TOKEN_CATEGORIES.filter((cat) => present.has(cat.id)).map((cat) => ({
+        id: cat.slug,
+        label: cat.label,
+      })),
     ] as const;
   }, [tokens]);
 

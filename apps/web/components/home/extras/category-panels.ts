@@ -1,19 +1,14 @@
-import type { EnrichedToken, TokenCategory } from "../../../lib/market/catalog";
+import {
+  type EnrichedToken,
+  isDollarStable,
+  TOKEN_CATEGORIES,
+  type TokenCategory,
+} from "../../../lib/market/catalog";
 
 export const BIG_LAYOUTS = ["band", "white", "dark", "grey"] as const;
 export type BigLayout = (typeof BIG_LAYOUTS)[number];
 
 export type TypeColumn<T> = { readonly big: T } | { readonly pair: readonly [T, T] };
-
-export type PaletteId = "token" | "stable" | "meme" | "lst" | "defi" | "hot" | "trending" | "infra";
-
-interface CategoryPanelDef {
-  readonly id: PaletteId;
-  readonly label: string;
-  readonly href: string;
-  readonly isStable?: boolean;
-  readonly select: (tokens: readonly EnrichedToken[]) => readonly EnrichedToken[];
-}
 
 export interface MoverSummary {
   readonly symbol: string;
@@ -26,7 +21,7 @@ export type CategoryStandouts =
   | null;
 
 export interface CategoryPanelRow {
-  readonly id: PaletteId;
+  readonly id: TokenCategory;
   readonly label: string;
   readonly href: string;
   readonly members: readonly EnrichedToken[];
@@ -39,57 +34,6 @@ export interface CategoryPanelRow {
   readonly down: number;
   readonly standouts: CategoryStandouts;
 }
-
-const byCategory = (cat: TokenCategory) => (tokens: readonly EnrichedToken[]) =>
-  tokens.filter((t) => t.category === cat);
-
-const bySymbols = (symbols: readonly string[]) => {
-  const wanted = new Set(symbols.map((s) => s.toUpperCase()));
-  return (tokens: readonly EnrichedToken[]) =>
-    tokens.filter((t) => wanted.has(t.symbol.toUpperCase()));
-};
-
-const PANEL_DEFS: readonly CategoryPanelDef[] = [
-  { id: "token", label: "Tokens", href: "/category/tokens", select: byCategory("token") },
-  {
-    id: "stable",
-    label: "Stablecoins",
-    href: "/category/stablecoins",
-    isStable: true,
-    select: byCategory("stable"),
-  },
-  {
-    id: "trending",
-    label: "Trending",
-    href: "/category/trending",
-    select: (tokens) => tokens,
-  },
-  { id: "meme", label: "Memes", href: "/category/memes", select: byCategory("meme") },
-  {
-    id: "lst",
-    label: "Liquid Staking",
-    href: "/category/liquid-staking",
-    select: byCategory("lst"),
-  },
-  {
-    id: "defi",
-    label: "DeFi",
-    href: "/category/tokens",
-    select: bySymbols(["JUP", "RAY", "JTO", "PYTH"]),
-  },
-  {
-    id: "hot",
-    label: "Hot Movers",
-    href: "/category/hot",
-    select: (tokens) => tokens.filter((t) => t.category !== "stable"),
-  },
-  {
-    id: "infra",
-    label: "Core Solana",
-    href: "/category/tokens",
-    select: bySymbols(["SOL", "JTO", "PYTH"]),
-  },
-];
 
 const isFiniteNum = (v: number | null | undefined): v is number =>
   typeof v === "number" && Number.isFinite(v);
@@ -176,6 +120,7 @@ function computeStandouts(members: readonly EnrichedToken[], isStable: boolean):
   if (isStable) {
     let furthest: MoverSummary | null = null;
     for (const t of members) {
+      if (!isDollarStable(t.symbol)) continue;
       if (!isFiniteNum(t.priceUsd)) continue;
       const off = (t.priceUsd - 1) * 100;
       if (!furthest || Math.abs(off) > Math.abs(furthest.change)) {
@@ -199,10 +144,15 @@ function computeStandouts(members: readonly EnrichedToken[], isStable: boolean):
   };
 }
 
-/** Builds live market-panel rows for the "Shop by category." horizontal rail. */
+/**
+ * Builds live market-panel rows for all 8 real categories in TOKEN_CATEGORIES,
+ * sorted by combined market cap descending (falling back to TOKEN_CATEGORIES order when null).
+ */
 export function buildCategoryRows(tokens: readonly EnrichedToken[]): CategoryPanelRow[] {
-  return PANEL_DEFS.map((def) => {
-    const members = def.select(tokens);
+  const order = new Map(TOKEN_CATEGORIES.map((c, idx) => [c.id, idx]));
+
+  const rows = TOKEN_CATEGORIES.map((cat) => {
+    const members = tokens.filter((t) => t.category === cat.id);
     const leaders = [...members]
       .sort((a, b) => (b.marketCapUsd ?? -1) - (a.marketCapUsd ?? -1))
       .slice(0, 3);
@@ -214,9 +164,9 @@ export function buildCategoryRows(tokens: readonly EnrichedToken[]): CategoryPan
       else down += 1;
     }
     return {
-      id: def.id,
-      label: def.label,
-      href: def.href,
+      id: cat.id,
+      label: cat.label,
+      href: `/category/${cat.slug}`,
       members,
       leaders,
       change24h: weightedChange(members),
@@ -225,7 +175,16 @@ export function buildCategoryRows(tokens: readonly EnrichedToken[]): CategoryPan
       spark24h: weightedSpark(members),
       up,
       down,
-      standouts: computeStandouts(members, def.isStable === true),
+      standouts: computeStandouts(members, cat.id === "stable"),
     };
   }).filter((r) => r.members.length > 0);
+
+  return rows.sort((a, b) => {
+    if (a.marketCap !== null && b.marketCap !== null && a.marketCap !== b.marketCap) {
+      return b.marketCap - a.marketCap;
+    }
+    if (a.marketCap !== null && b.marketCap === null) return -1;
+    if (a.marketCap === null && b.marketCap !== null) return 1;
+    return (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99);
+  });
 }

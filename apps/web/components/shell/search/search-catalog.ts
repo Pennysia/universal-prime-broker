@@ -14,11 +14,15 @@ export interface QuickRouteEntry {
   readonly keywords: readonly string[];
 }
 
-const CATEGORY_META: Readonly<Record<TokenCategory, readonly [string, readonly string[]]>> = {
-  token: ["tokens", ["solana", "defi", "core", "l1"]],
-  stable: ["stables", ["usdc", "usdt", "dollar", "peg", "stablecoins"]],
-  meme: ["memes", ["memecoins", "bonk", "wif", "community"]],
-  lst: ["lsts", ["lst", "msol", "staking", "yield", "liquid-staking"]],
+const CATEGORY_KEYWORDS: Readonly<Record<TokenCategory, readonly string[]>> = {
+  token: ["tokens", "solana", "defi", "core", "l1", "crypto"],
+  stable: ["stables", "stablecoins", "usdc", "usdt", "dollar", "peg", "eurc"],
+  wrapped: ["btc", "eth", "cbbtc", "wbtc", "bridged", "cross-chain"],
+  lst: ["lsts", "msol", "jitosol", "jupsol", "staking", "yield", "liquid-staking"],
+  meme: ["memes", "memecoins", "bonk", "wif", "trump", "pengu", "community"],
+  stock: ["stocks", "xstocks", "equities", "mag7", "aapl", "nvda", "tsla", "spy", "qqq"],
+  fund: ["funds", "jlp", "pool", "index", "etf"],
+  commodity: ["commodities", "gold", "gldx", "metals"],
 };
 
 export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
@@ -34,10 +38,12 @@ export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
     about: "Non-stable Solana tokens with the largest 24-hour moves",
     keywords: ["movers", "gainers", "losers", "volatile"],
   },
-  ...TOKEN_CATEGORIES.map((category) => {
-    const [slug, keywords] = CATEGORY_META[category.id];
-    return { slug, label: category.label, about: category.about, keywords };
-  }),
+  ...TOKEN_CATEGORIES.map((category) => ({
+    slug: category.slug,
+    label: category.label,
+    about: category.about,
+    keywords: CATEGORY_KEYWORDS[category.id],
+  })),
 ];
 
 export const QUICK_ROUTES: readonly QuickRouteEntry[] = [

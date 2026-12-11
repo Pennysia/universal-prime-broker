@@ -71,12 +71,12 @@
   background: #2f8559;
 }
 
-.layout_band.pal_meme {
-  background: #f6c3d9;
+.layout_band.pal_wrapped {
+  background: #e8ec95;
 }
 
-.layout_band.pal_meme::after {
-  background: #c94f84;
+.layout_band.pal_wrapped::after {
+  background: #8f9a12;
 }
 
 .layout_band.pal_lst {
@@ -87,35 +87,35 @@
   background: #1e6aa6;
 }
 
-.layout_band.pal_defi {
+.layout_band.pal_meme {
+  background: #f6c3d9;
+}
+
+.layout_band.pal_meme::after {
+  background: #c94f84;
+}
+
+.layout_band.pal_stock {
   background: #f8c7b2;
 }
 
-.layout_band.pal_defi::after {
+.layout_band.pal_stock::after {
   background: #d9581f;
 }
 
-.layout_band.pal_hot {
+.layout_band.pal_fund {
   background: #a6ddd6;
 }
 
-.layout_band.pal_hot::after {
+.layout_band.pal_fund::after {
   background: #19867b;
 }
 
-.layout_band.pal_trending {
-  background: #e8ec95;
-}
-
-.layout_band.pal_trending::after {
-  background: #8f9a12;
-}
-
-.layout_band.pal_infra {
+.layout_band.pal_commodity {
   background: #efdbb8;
 }
 
-.layout_band.pal_infra::after {
+.layout_band.pal_commodity::after {
   background: #9a6f2e;
 }
 
@@ -201,6 +201,34 @@
 
 .layout_grey .logoSlot {
   box-shadow: 0 0 0 2px #f0f0f2;
+}
+
+.layout_band.pal_stable .logoSlot {
+  box-shadow: 0 0 0 2px #a9dcc0;
+}
+
+.layout_band.pal_wrapped .logoSlot {
+  box-shadow: 0 0 0 2px #e8ec95;
+}
+
+.layout_band.pal_lst .logoSlot {
+  box-shadow: 0 0 0 2px #b6d4ee;
+}
+
+.layout_band.pal_meme .logoSlot {
+  box-shadow: 0 0 0 2px #f6c3d9;
+}
+
+.layout_band.pal_stock .logoSlot {
+  box-shadow: 0 0 0 2px #f8c7b2;
+}
+
+.layout_band.pal_fund .logoSlot {
+  box-shadow: 0 0 0 2px #a6ddd6;
+}
+
+.layout_band.pal_commodity .logoSlot {
+  box-shadow: 0 0 0 2px #efdbb8;
 }
 
 /* Big 24h change figure. */
@@ -373,21 +401,53 @@
   --chart-down: #1d1d1f;
 }
 
-/* Per-category palettes for deep and soft half-tiles. */
-.tile_deep.pal_meme {
-  background: #c94f84;
+/* Per-category palettes for all 8 categories across deep and soft half-tiles. */
+.tile_deep.pal_token {
+  background: #6b55c2;
 }
 
-.tile_deep.pal_meme .logoSlot {
-  box-shadow: 0 0 0 2px #c94f84;
+.tile_deep.pal_token .logoSlot {
+  box-shadow: 0 0 0 2px #6b55c2;
 }
 
-.tile_soft.pal_meme {
-  background: #f6c3d9;
+.tile_soft.pal_token {
+  background: #c9bff2;
 }
 
-.tile_soft.pal_meme .logoSlot {
-  box-shadow: 0 0 0 2px #f6c3d9;
+.tile_soft.pal_token .logoSlot {
+  box-shadow: 0 0 0 2px #c9bff2;
+}
+
+.tile_deep.pal_stable {
+  background: #2f8559;
+}
+
+.tile_deep.pal_stable .logoSlot {
+  box-shadow: 0 0 0 2px #2f8559;
+}
+
+.tile_soft.pal_stable {
+  background: #a9dcc0;
+}
+
+.tile_soft.pal_stable .logoSlot {
+  box-shadow: 0 0 0 2px #a9dcc0;
+}
+
+.tile_deep.pal_wrapped {
+  background: #8f9a12;
+}
+
+.tile_deep.pal_wrapped .logoSlot {
+  box-shadow: 0 0 0 2px #8f9a12;
+}
+
+.tile_soft.pal_wrapped {
+  background: #e8ec95;
+}
+
+.tile_soft.pal_wrapped .logoSlot {
+  box-shadow: 0 0 0 2px #e8ec95;
 }
 
 .tile_deep.pal_lst {
@@ -406,52 +466,68 @@
   box-shadow: 0 0 0 2px #b6d4ee;
 }
 
-.tile_deep.pal_defi {
+.tile_deep.pal_meme {
+  background: #c94f84;
+}
+
+.tile_deep.pal_meme .logoSlot {
+  box-shadow: 0 0 0 2px #c94f84;
+}
+
+.tile_soft.pal_meme {
+  background: #f6c3d9;
+}
+
+.tile_soft.pal_meme .logoSlot {
+  box-shadow: 0 0 0 2px #f6c3d9;
+}
+
+.tile_deep.pal_stock {
   background: #d9581f;
 }
 
-.tile_deep.pal_defi .logoSlot {
+.tile_deep.pal_stock .logoSlot {
   box-shadow: 0 0 0 2px #d9581f;
 }
 
-.tile_soft.pal_defi {
+.tile_soft.pal_stock {
   background: #f8c7b2;
 }
 
-.tile_soft.pal_defi .logoSlot {
+.tile_soft.pal_stock .logoSlot {
   box-shadow: 0 0 0 2px #f8c7b2;
 }
 
-.tile_deep.pal_hot {
+.tile_deep.pal_fund {
   background: #19867b;
 }
 
-.tile_deep.pal_hot .logoSlot {
+.tile_deep.pal_fund .logoSlot {
   box-shadow: 0 0 0 2px #19867b;
 }
 
-.tile_soft.pal_hot {
+.tile_soft.pal_fund {
   background: #a6ddd6;
 }
 
-.tile_soft.pal_hot .logoSlot {
+.tile_soft.pal_fund .logoSlot {
   box-shadow: 0 0 0 2px #a6ddd6;
 }
 
-.tile_deep.pal_stable {
-  background: #2f8559;
-}
-
-.tile_soft.pal_stable {
-  background: #a9dcc0;
-}
-
-.tile_deep.pal_infra {
+.tile_deep.pal_commodity {
   background: #9a6f2e;
 }
 
-.tile_soft.pal_infra {
+.tile_deep.pal_commodity .logoSlot {
+  box-shadow: 0 0 0 2px #9a6f2e;
+}
+
+.tile_soft.pal_commodity {
   background: #efdbb8;
+}
+
+.tile_soft.pal_commodity .logoSlot {
+  box-shadow: 0 0 0 2px #efdbb8;
 }
 
 .tileLines {

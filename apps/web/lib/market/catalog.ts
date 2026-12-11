@@ -5,6 +5,26 @@
 
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import {
+  CATEGORY_BY_SYMBOL,
+  categoryLabelOf,
+  isDollarStable,
+  NON_USD_STABLE_SYMBOLS,
+  TOKEN_CATEGORIES,
+  type TokenCategory,
+  type TokenCategoryMeta,
+  tokenCategory,
+} from "./categories";
+
+export {
+  CATEGORY_BY_SYMBOL,
+  isDollarStable,
+  NON_USD_STABLE_SYMBOLS,
+  TOKEN_CATEGORIES,
+  type TokenCategory,
+  type TokenCategoryMeta,
+  tokenCategory,
+};
 
 export interface TokenMarketData {
   readonly mint: string;
@@ -19,62 +39,6 @@ export interface TokenMarketData {
   readonly sparkline7d: readonly number[] | null;
   readonly observedAt: number | null;
 }
-
-export type TokenCategory = "token" | "stable" | "meme" | "lst";
-
-export interface TokenCategoryMeta {
-  readonly id: TokenCategory;
-  readonly slug: string;
-  readonly label: string;
-  readonly about: string;
-}
-
-export const TOKEN_CATEGORIES: readonly TokenCategoryMeta[] = [
-  {
-    id: "token",
-    slug: "tokens",
-    label: "Tokens",
-    about: "Core Solana ecosystem, DeFi, and infrastructure tokens.",
-  },
-  {
-    id: "stable",
-    slug: "stablecoins",
-    label: "Stablecoins",
-    about: "Dollar-pegged tokens used for settlement and quoting.",
-  },
-  {
-    id: "meme",
-    slug: "memes",
-    label: "Memes",
-    about: "Community-driven tokens with high spot turnover.",
-  },
-  {
-    id: "lst",
-    slug: "liquid-staking",
-    label: "Liquid Staking",
-    about: "Liquid staked SOL tokens accruing staking yield.",
-  },
-];
-
-const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
-  SOL: "token",
-  JUP: "token",
-  JTO: "token",
-  PYTH: "token",
-  RAY: "token",
-  USDC: "stable",
-  USDT: "stable",
-  BONK: "meme",
-  WIF: "meme",
-  MSOL: "lst",
-};
-
-/** Classifies a token symbol into its Pennysia market category. */
-export const tokenCategory = (symbol: string): TokenCategory =>
-  CATEGORY_BY_SYMBOL[symbol.toUpperCase()] ?? "token";
-
-const categoryLabelOf = (id: TokenCategory): string =>
-  TOKEN_CATEGORIES.find((c) => c.id === id)?.label ?? "Tokens";
 
 export interface EnrichedToken extends TokenInfo, Omit<TokenMarketData, "mint"> {
   readonly category: TokenCategory;

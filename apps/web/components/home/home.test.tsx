@@ -194,15 +194,26 @@ describe("HomePage", () => {
     expect(exploreIdx).toBeGreaterThan(bundleIdx);
     expect(trustIdx).toBeGreaterThan(exploreIdx);
 
-    // Category cards
+    // Category cards (all 8 real categories)
     expect(html).toContain("Shop by category");
-    expect(html).toContain('href="/category/stablecoins"');
-    expect(html).toContain('href="/category/memes"');
-    expect(html).toContain('href="/category/liquid-staking"');
+    expect(html).toContain('href="/category/token"');
+    expect(html).toContain('href="/category/stablecoin"');
+    expect(html).toContain('href="/category/wrapped"');
+    expect(html).toContain('href="/category/lst"');
+    expect(html).toContain('href="/category/meme"');
+    expect(html).toContain('href="/category/stock"');
+    expect(html).toContain('href="/category/fund"');
+    expect(html).toContain('href="/category/commodity"');
+
+    // Bundles rail
+    expect(html).toContain("Mag 7 bundle");
+    expect(html).toContain('href="/category/stock#bundle-mag7"');
+    expect(html).toContain('href="/category/token#bundle"');
 
     // Explore section
     expect(html).toContain("Explore");
     expect(html).toContain("Watchlist");
+    expect(html).toContain("Show more markets");
     expect(html).toContain('aria-label="Search tokens"');
     expect(html).toContain('aria-label="Sort tokens"');
     expect(html).toContain('aria-label="Grid view"');
@@ -274,7 +285,15 @@ describe("Explore", () => {
     expect(byCap.at(-1)?.marketCapUsd).toBeNull();
 
     const stables = filterAndSortTokens(tokens, "stable", "", "name", new Set());
-    expect(stables.map((t) => t.symbol)).toEqual(["USDT", "USDC"]);
+    expect(stables.map((t) => t.symbol)).toEqual([
+      "EURC",
+      "USDG",
+      "PYUSD",
+      "USDT",
+      "USDC",
+      "USDS",
+      "USD1",
+    ]);
 
     const search = filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set());
     expect(search.map((t) => t.symbol)).toEqual(["BONK"]);

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { markup, structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
 import { CategoryBar } from "./CategoryBar";
+import { resolveCategoryTabHref } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
@@ -70,16 +71,20 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders Discover, Type, and Watchlist groups without unbookmarked tokens or app-page links", () => {
+  it("renders Discover, all 8 canonical Type tabs, and Watchlist without unbookmarked tokens or app-page links", () => {
     const html = markup(<CategoryBar pathname="/" />);
     for (const href of [
       'href="/"',
       'href="/category/trending"',
       'href="/new-tokens"',
-      'href="/category/tokens"',
-      'href="/category/stablecoins"',
-      'href="/category/memes"',
-      'href="/category/lsts"',
+      'href="/category/token"',
+      'href="/category/stablecoin"',
+      'href="/category/wrapped"',
+      'href="/category/lst"',
+      'href="/category/meme"',
+      'href="/category/stock"',
+      'href="/category/fund"',
+      'href="/category/commodity"',
       'href="/#explore"',
     ]) {
       expect(html).toContain(href);
@@ -96,6 +101,22 @@ describe("CategoryBar and RootLayout shell", () => {
     }
     expect(html).toContain('aria-current="page"');
     expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("resolves canonical slugs, legacy aliases, and token pages to their active Type tab", () => {
+    expect(resolveCategoryTabHref("/category/tokens")).toBe("/category/token");
+    expect(resolveCategoryTabHref("/category/stables")).toBe("/category/stablecoin");
+    expect(resolveCategoryTabHref("/category/stablecoins")).toBe("/category/stablecoin");
+    expect(resolveCategoryTabHref("/category/liquid-staking")).toBe("/category/lst");
+    expect(resolveCategoryTabHref("/category/lsts")).toBe("/category/lst");
+    expect(resolveCategoryTabHref("/category/memes")).toBe("/category/meme");
+    expect(resolveCategoryTabHref("/category/stocks")).toBe("/category/stock");
+    expect(resolveCategoryTabHref("/category/funds")).toBe("/category/fund");
+    expect(resolveCategoryTabHref("/category/commodities")).toBe("/category/commodity");
+    expect(resolveCategoryTabHref("/t/cbBTC")).toBe("/category/wrapped");
+    expect(resolveCategoryTabHref("/t/AAPLx")).toBe("/category/stock");
+    expect(resolveCategoryTabHref("/t/JLP")).toBe("/category/fund");
+    expect(resolveCategoryTabHref("/t/GLDx")).toBe("/category/commodity");
   });
 
   it("includes Home, Swap, Perps, Fill Report, Compare, and Providers in BrandMenu Explore column", () => {

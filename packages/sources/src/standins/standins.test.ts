@@ -19,9 +19,10 @@ const file = (wallets: Record<string, string[]>) => ({
 
 describe("the committed stand-ins", () => {
   it("lists on-curve wallets for every reviewed token but the known gaps", () => {
-    // 2026-12-10: every mSOL holder in its pool's recent swaps held under 0.01 mSOL; a
-    // visitor selling mSOL without a wallet gets needs_wallet from Jupiter.
-    const gaps = new Set(["mSOL"]);
+    // 2026-12-10 / 2026-12-11: no recent pool swapper held >= 0.01 in an unfrozen
+    // canonical ATA for mSOL, cbBTC, or dSOL; a visitor selling them without a wallet
+    // gets needs_wallet from Jupiter.
+    const gaps = new Set(["mSOL", "cbBTC", "dSOL"]);
     for (const token of REVIEWED_TOKENS) {
       expect(STAND_IN_FILE.wallets[token.mint], token.symbol).toBeDefined();
       const wallets = standInsFor(token.mint);

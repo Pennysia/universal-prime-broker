@@ -98,7 +98,10 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
    price older than 60 s needs a tick first. Signing sends a real mainnet transaction; the
    order page then shows its receipt: market, quoted, minimum, simulated and landed output.
 
-The Trade list is 10 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY and mSOL.
+The Trade list is 50 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY, mSOL,
+ORCA, KMNO, MPLX, MET, DBR, ORE, PUMP, PYUSD, USDG, USD1, USDS, EURC, cbBTC, WBTC, ETH, ZEC,
+HYPE, JitoSOL, JupSOL, BNSOL, dSOL, INF, bSOL, TRUMP, PENGU, FARTCOIN, AAPLx, MSFTx, GOOGLx,
+AMZNx, NVDAx, METAx, TSLAx, SPYx, QQQx, CRCLx, MSTRx, GMEx, JLP and GLDx.
 Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
 chain, then reviewed and committed (`scripts/tokens/generate.ts`). The report reads any token,
 long tail included.

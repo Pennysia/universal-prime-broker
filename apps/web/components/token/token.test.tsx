@@ -15,6 +15,7 @@ import { markup } from "../../lib/ui/testing";
 import { WalletProvider } from "../../lib/wallet/WalletProvider";
 import {
   balanceForMint,
+  bundleLinkFor,
   categoryMetaFor,
   counterTokenFor,
   estimateUsd,
@@ -33,6 +34,7 @@ const SOL = REVIEWED_TOKENS.find((t) => t.symbol === "SOL") as TokenInfo;
 const USDC = REVIEWED_TOKENS.find((t) => t.symbol === "USDC") as TokenInfo;
 const JUP = REVIEWED_TOKENS.find((t) => t.symbol === "JUP") as TokenInfo;
 const BONK = REVIEWED_TOKENS.find((t) => t.symbol === "BONK") as TokenInfo;
+const AAPLX = REVIEWED_TOKENS.find((t) => t.symbol === "AAPLx") as TokenInfo;
 
 const SAMPLE_WALLET = "11111111111111111111111111111111" as Wallet;
 
@@ -126,9 +128,22 @@ describe("percentage bigint math and fail-closed helpers", () => {
     expect(counterTokenFor(USDC, REVIEWED_TOKENS)?.symbol).toBe("SOL");
     expect(counterTokenFor(SOL, REVIEWED_TOKENS, JUP.mint)?.symbol).toBe("JUP");
 
-    expect(categoryMetaFor("SOL")).toMatchObject({ slug: "tokens", label: "Tokens" });
-    expect(categoryMetaFor("USDC")).toMatchObject({ slug: "stablecoins", label: "Stablecoins" });
-    expect(categoryMetaFor("BONK")).toMatchObject({ slug: "memes", label: "Memes" });
+    expect(categoryMetaFor("SOL")).toMatchObject({ slug: "token", label: "Token" });
+    expect(categoryMetaFor("USDC")).toMatchObject({ slug: "stablecoin", label: "Stablecoin" });
+    expect(categoryMetaFor("cbBTC")).toMatchObject({ slug: "wrapped", label: "Wrapped" });
+    expect(categoryMetaFor("mSOL")).toMatchObject({ slug: "lst", label: "LST" });
+    expect(categoryMetaFor("BONK")).toMatchObject({ slug: "meme", label: "Meme" });
+    expect(categoryMetaFor("AAPLx")).toMatchObject({ slug: "stock", label: "Stock" });
+    expect(categoryMetaFor("JLP")).toMatchObject({ slug: "fund", label: "Fund" });
+    expect(categoryMetaFor("GLDx")).toMatchObject({ slug: "commodity", label: "Commodity" });
+
+    expect(bundleLinkFor("SOL", categoryMetaFor("SOL"), 12)?.href).toBe("/category/token#bundle");
+    expect(bundleLinkFor("AAPLx", categoryMetaFor("AAPLx"), 12)?.href).toBe(
+      "/category/stock#bundle-mag7",
+    );
+    expect(bundleLinkFor("SPYx", categoryMetaFor("SPYx"), 12)?.href).toBe("/category/stock#bundle");
+    expect(bundleLinkFor("USDC", categoryMetaFor("USDC"), 7)).toBeNull();
+    expect(bundleLinkFor("JLP", categoryMetaFor("JLP"), 1)).toBeNull();
   });
 });
 
@@ -147,6 +162,11 @@ describe("TokenPickerDialog", () => {
     expect(filterPickerTokens(REVIEWED_TOKENS, "", "stable", held).map((t) => t.symbol)).toEqual([
       "USDC",
       "USDT",
+      "PYUSD",
+      "USDG",
+      "USD1",
+      "USDS",
+      "EURC",
     ]);
   });
 
@@ -318,14 +338,28 @@ describe("ProductTabs and TokenRail", () => {
     expect(activeHtml).not.toMatch(/ style\s*=/);
   });
 
-  it("renders all 10 reviewed tokens in TokenRail with collapsible search, categories, prices, and active state", () => {
+  it("renders all 50 reviewed tokens in TokenRail with collapsible search, 8 canonical category chips, prices, and active state", () => {
     const html = markup(
       <TokenRail tokens={REVIEWED_TOKENS} currentMint={SOL.mint} marketByMint={SAMPLE_MARKET} />,
     );
     expect(html).toContain('aria-label="Search tokens"');
-    expect(html).toContain(">All<");
-    expect(html).toContain(">Tokens<");
-    expect(html).toContain(">Stablecoins<");
+    const orderedLabels = [
+      "All",
+      "Token",
+      "Stablecoin",
+      "Wrapped",
+      "LST",
+      "Meme",
+      "Stock",
+      "Fund",
+      "Commodity",
+    ];
+    let lastPos = -1;
+    for (const label of orderedLabels) {
+      const pos = html.indexOf(`>${label}</button>`);
+      expect(pos, label).toBeGreaterThan(lastPos);
+      lastPos = pos;
+    }
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("$162.45");
     for (const token of REVIEWED_TOKENS) {
@@ -340,7 +374,7 @@ describe("TokenProduct and /t/[symbol] page", () => {
     const node = await TokenPage({ params: Promise.resolve({ symbol: "SOL" }) });
     const html = markup(<ApiProvider>{node}</ApiProvider>);
     expect(html).toContain(">Store<");
-    expect(html).toContain('href="/category/tokens"');
+    expect(html).toContain('href="/category/token"');
     expect(html).toContain("Solana");
     expect(html).toContain("/brand/verified-badge.png");
     expect(html).toContain('id="verified-token-tip"');
@@ -361,24 +395,38 @@ describe("TokenProduct and /t/[symbol] page", () => {
     expect(html).not.toContain("Loading SOL holder distribution");
     expect(html).toContain(">Spot<");
     expect(html).toContain("Price alert");
-    expect(html).toContain("Buy the Tokens bundle →");
+    expect(html).toContain('href="/category/token#bundle"');
+    expect(html).toContain("Buy the Token bundle →");
     expect(html).toContain("Terms of Use");
     expect(html).toContain('aria-label="Search tokens"');
     expect(html).not.toContain('role="toolbar"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders TokenProduct directly inside ApiProvider and WalletProvider", () => {
-    const html = markup(
+  it("renders TokenProduct for stablecoins and Mag 7 stocks with canonical category and bundle links", () => {
+    const usdcHtml = markup(
       <ApiProvider>
         <WalletProvider>
           <TokenProduct token={USDC} />
         </WalletProvider>
       </ApiProvider>,
     );
-    expect(html).toContain('href="/category/stablecoins"');
-    expect(html).toContain("USD Coin");
-    expect(html).toContain('aria-label="Pay with: SOL"');
-    expect(html).not.toMatch(/ style\s*=/);
+    expect(usdcHtml).toContain('href="/category/stablecoin"');
+    expect(usdcHtml).toContain("USD Coin");
+    expect(usdcHtml).toContain('aria-label="Pay with: SOL"');
+    expect(usdcHtml).not.toContain("Buy the ");
+    expect(usdcHtml).not.toMatch(/ style\s*=/);
+
+    const stockHtml = markup(
+      <ApiProvider>
+        <WalletProvider>
+          <TokenProduct token={AAPLX} />
+        </WalletProvider>
+      </ApiProvider>,
+    );
+    expect(stockHtml).toContain('href="/category/stock"');
+    expect(stockHtml).toContain('href="/category/stock#bundle-mag7"');
+    expect(stockHtml).toContain("Buy the Mag 7 bundle →");
+    expect(stockHtml).not.toMatch(/ style\s*=/);
   });
 });

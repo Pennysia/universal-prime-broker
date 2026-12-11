@@ -8,14 +8,16 @@ import { categoryMetaFor } from "./amount-math";
 import styles from "./TokenInfoPanels.module.css";
 
 const CATEGORY_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  tokens:
+  token:
     "Core Solana ecosystem asset traded across major on-chain liquidity venues and market makers.",
-  stablecoins:
-    "Dollar-referenced Solana token used for settlement, liquidity quoting, and cash balances.",
-  memes:
-    "Community-driven Solana token with high volatility; verify depth and slippage before sizing up.",
-  lsts: "Liquid staking token representing staked SOL positions that accrue staking rewards over time.",
-  defi: "Solana DeFi protocol token with on-chain liquidity across AMM pools and aggregators.",
+  stablecoin:
+    "Fiat-referenced Solana token used for settlement, liquidity quoting, and cash balances.",
+  wrapped: "Wrapped or bridged asset bringing cross-chain exposure to Solana liquidity venues.",
+  lst: "Liquid staking token representing staked SOL positions that accrue staking rewards over time.",
+  meme: "Community-driven Solana token with high volatility; verify depth and slippage before sizing up.",
+  stock: "Tokenized equity asset trading on Solana liquidity venues with on-chain settlement.",
+  fund: "Fund and liquidity pool token representing a diversified on-chain strategy or LP vault.",
+  commodity: "Tokenized commodity asset providing on-chain exposure backed by real-world reserves.",
 };
 
 export interface TokenAboutPanelProps {

@@ -14,12 +14,15 @@ import {
 } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { ChangeBadge } from "../visuals/Change";
+import { CategoryBundleCard } from "./CategoryBundleCard";
 import {
   CATEGORY_PAGES,
   type CategoryPageDef,
   type CategorySortKey,
   categoryHref,
   filterCategoryTokens,
+  pickCategoryBundle,
+  pickMag7Bundle,
   sortCategoryTokens,
 } from "./category-slugs";
 import { downloadTokensCsv } from "./csv-export";
@@ -53,6 +56,15 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
     }
     return pulse.weightedChange24h;
   }, [allTokens, category, isStable, pulse.weightedChange24h]);
+
+  const bundleTokens = useMemo(
+    () => (category.kind === "category" && !isStable ? pickCategoryBundle(matching) : []),
+    [category.kind, isStable, matching],
+  );
+  const mag7Tokens = useMemo(
+    () => (category.categoryId === "stock" ? pickMag7Bundle(matching) : []),
+    [category.categoryId, matching],
+  );
 
   return (
     <article className={styles["page"]}>
@@ -101,7 +113,7 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
           </dd>
           <dd className={styles["statNote"]}>
             {isStable ? (
-              "Pegged to USD"
+              "Fiat-pegged settlement assets"
             ) : pulse.upCount + pulse.downCount > 0 ? (
               <>
                 <span className={styles["upText"]}>{pulse.upCount} up</span>
@@ -119,6 +131,24 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
           <dd className={styles["statNote"]}>Verified, reviewed by Pennysia</dd>
         </div>
       </dl>
+
+      {mag7Tokens.length >= 2 ? (
+        <CategoryBundleCard
+          anchor="bundle-mag7"
+          title="Mag 7 bundle"
+          about="Equal parts of Apple, Microsoft, Alphabet, Amazon, NVIDIA, Meta, and Tesla as Solana xStocks."
+          tokens={mag7Tokens}
+        />
+      ) : null}
+
+      {bundleTokens.length >= 2 ? (
+        <CategoryBundleCard
+          anchor="bundle"
+          title={`${category.label} bundle`}
+          about={`Equal parts of the ${bundleTokens.length} largest ${category.label} tokens by market cap, compared side by side or swapped via best-offer routing.`}
+          tokens={bundleTokens}
+        />
+      ) : null}
 
       <div className={styles["toolbar"]}>
         <nav className={styles["pillNav"]} aria-label="Categories">
