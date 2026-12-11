@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkGeo,
+  createGeoChecker,
+  GEO_BLOCKED_MESSAGE,
+  GEO_BLOCKED_STATUS,
+  type GeoConfig,
+  geoBlockedResponse,
+  normalizeCountryCode,
+} from "./geo";
+import { SECURITY_HEADERS } from "./respond";
+
+const hdrs = (init: Record<string, string>) => new Headers(init);
+
+const BASE_CONFIG: GeoConfig = {
+  blockedCountries: ["CU", "IR", "KP"],
+  trustedProxyHops: 1,
+  trustedProxyCidrs: ["10.0.0.0/8", "fd00::/8"],
+};
+
+describe("normalizeCountryCode", () => {
+  it.each([
+    ["us", "US"],
+    ["  kp ", "KP"],
+    ["GB", "GB"],
+  ])("normalizes %j to %s", (raw, expected) => {
+    expect(normalizeCountryCode(raw)).toBe(expected);
+  });
+
+  it.each([null, "", "   ", "U", "USA", "T1", "12", "U$", "US,KP"])(
+    "rejects invalid code %j",
+    (raw) => {
+      expect(normalizeCountryCode(raw)).toBeNull();
+    },
+  );
+});
+
+describe("checkGeo", () => {
+  it("disables geoblocking when blockedCountries is empty", () => {
+    const config: GeoConfig = {
+      blockedCountries: [],
+      trustedProxyHops: 1,
+      trustedProxyCidrs: ["10.0.0.0/8"],
+    };
+    expect(checkGeo("127.0.0.1", hdrs({ "cf-ipcountry": "KP" }), config)).toEqual({
+      ok: true,
+      country: null,
+    });
+    expect(checkGeo("10.1.2.3", hdrs({ "x-country": "IR" }), config)).toEqual({
+      ok: true,
+      country: null,
+    });
+  });
+
+  it("allows requests from non-blocked countries behind trusted proxies", () => {
+    expect(checkGeo("127.0.0.1", hdrs({ "cf-ipcountry": "SG" }), BASE_CONFIG)).toEqual({
+      ok: true,
+      country: "SG",
+    });
+    expect(checkGeo("10.2.3.4", hdrs({ "x-vercel-ip-country": "de" }), BASE_CONFIG)).toEqual({
+      ok: true,
+      country: "DE",
+    });
+    expect(checkGeo("fd12::1", hdrs({ "x-country": "JP" }), BASE_CONFIG)).toEqual({
+      ok: true,
+      country: "JP",
+    });
+    expect(checkGeo("10.2.3.4", new Headers(), BASE_CONFIG)).toEqual({
+      ok: true,
+      country: null,
+    });
+  });
+
+  it("blocks configured countries from loopback and trusted IPv4/IPv6 proxy CIDRs", () => {
+    expect(checkGeo("127.0.0.1", hdrs({ "cf-ipcountry": "KP" }), BASE_CONFIG)).toEqual({
+      ok: false,
+      country: "KP",
+    });
+    expect(checkGeo("::1", hdrs({ "x-vercel-ip-country": "CU" }), BASE_CONFIG)).toEqual({
+      ok: false,
+      country: "CU",
+    });
+    expect(checkGeo("::ffff:127.0.0.1", hdrs({ "x-country": "IR" }), BASE_CONFIG)).toEqual({
+      ok: false,
+      country: "IR",
+    });
+    expect(checkGeo("10.9.8.7", hdrs({ "cf-ipcountry": "IR" }), BASE_CONFIG)).toEqual({
+      ok: false,
+      country: "IR",
+    });
+    expect(checkGeo("::ffff:10.9.8.7", hdrs({ "x-vercel-ip-country": "KP" }), BASE_CONFIG)).toEqual(
+      {
+        ok: false,
+        country: "KP",
+      },
+    );
+    expect(checkGeo("fd00::42", hdrs({ "x-country": "CU" }), BASE_CONFIG)).toEqual({
+      ok: false,
+      country: "CU",
+    });
+  });
+
+  it("ignores spoofed country headers from untrusted peers or when trustedProxyHops is 0", () => {
+    // Public internet peer attempting to spoof every country header.
+    const spoofed = hdrs({
+      "cf-ipcountry": "KP",
+      "x-vercel-ip-country": "IR",
+      "x-country": "CU",
+    });
+    expect(checkGeo("203.0.113.5", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
+    expect(checkGeo("11.0.0.1", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
+    expect(checkGeo("2001:db8::1", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
+    expect(checkGeo("not-an-ip", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
+
+    // Even loopback and configured CIDRs ignore headers when trustedProxyHops === 0.
+    const noHops: GeoConfig = { ...BASE_CONFIG, trustedProxyHops: 0 };
+    expect(checkGeo("127.0.0.1", spoofed, noHops)).toEqual({ ok: true, country: null });
+    expect(checkGeo("10.1.2.3", spoofed, noHops)).toEqual({ ok: true, country: null });
+  });
+
+  it("is case-insensitive for both header values and blockedCountries config", () => {
+    const mixedConfig: GeoConfig = {
+      blockedCountries: ["cu", " ir ", "Kp"],
+      trustedProxyHops: 2,
+      trustedProxyCidrs: ["10.0.0.0/8"],
+    };
+    expect(checkGeo("10.0.0.5", hdrs({ "cf-ipcountry": "cu" }), mixedConfig)).toEqual({
+      ok: false,
+      country: "CU",
+    });
+    expect(checkGeo("10.0.0.5", hdrs({ "x-vercel-ip-country": " Ir " }), mixedConfig)).toEqual({
+      ok: false,
+      country: "IR",
+    });
+    expect(checkGeo("10.0.0.5", hdrs({ "x-country": "kP" }), mixedConfig)).toEqual({
+      ok: false,
+      country: "KP",
+    });
+  });
+
+  it("applies header precedence cf-ipcountry > x-vercel-ip-country > x-country", () => {
+    // cf-ipcountry wins over lower-precedence headers.
+    expect(
+      checkGeo(
+        "10.0.0.1",
+        hdrs({ "cf-ipcountry": "SG", "x-vercel-ip-country": "KP", "x-country": "IR" }),
+        BASE_CONFIG,
+      ),
+    ).toEqual({ ok: true, country: "SG" });
+
+    // Blank cf-ipcountry falls through to x-vercel-ip-country.
+    expect(
+      checkGeo(
+        "10.0.0.1",
+        hdrs({ "cf-ipcountry": "  ", "x-vercel-ip-country": "KP", "x-country": "SG" }),
+        BASE_CONFIG,
+      ),
+    ).toEqual({ ok: false, country: "KP" });
+
+    // Non-empty malformed/pseudo header (e.g. Cloudflare Tor "T1") does not fall through to x-country.
+    expect(
+      checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "T1", "x-country": "KP" }), BASE_CONFIG),
+    ).toEqual({ ok: true, country: null });
+  });
+});
+
+describe("createGeoChecker", () => {
+  it("matches checkGeo behavior using pre-compiled CIDRs and blocked set", () => {
+    const check = createGeoChecker(BASE_CONFIG);
+    expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "ir" }))).toEqual({
+      ok: false,
+      country: "IR",
+    });
+    expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "SG" }))).toEqual({
+      ok: true,
+      country: "SG",
+    });
+    expect(check("203.0.113.9", hdrs({ "cf-ipcountry": "IR" }))).toEqual({
+      ok: true,
+      country: null,
+    });
+
+    const disabled = createGeoChecker({ ...BASE_CONFIG, blockedCountries: [] });
+    expect(disabled("127.0.0.1", hdrs({ "cf-ipcountry": "KP" }))).toEqual({
+      ok: true,
+      country: null,
+    });
+  });
+});
+
+describe("geoBlockedResponse", () => {
+  it("returns HTTP 451 unavailable JSON with security headers and no raw header leaks", async () => {
+    const res = geoBlockedResponse();
+    expect(res.status).toBe(GEO_BLOCKED_STATUS);
+    expect(res.status).toBe(451);
+    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(res.headers.get(header)).toBe(value);
+    }
+
+    const body = (await res.json()) as unknown;
+    expect(body).toEqual({
+      error: {
+        code: "unavailable",
+        message: GEO_BLOCKED_MESSAGE,
+        detail: { reason: "geo_blocked" },
+      },
+    });
+    const raw = JSON.stringify(body).toLowerCase();
+    expect(raw).not.toContain("cf-ipcountry");
+    expect(raw).not.toContain("x-vercel-ip-country");
+    expect(raw).not.toContain("x-country");
+  });
+});
