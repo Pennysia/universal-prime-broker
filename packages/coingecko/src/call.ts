@@ -72,7 +72,7 @@ export function createCall(deps: CallDeps): CgCall {
       { url, host: request.host, endpoint: request.endpoint, headers },
       deps.http,
     );
-    deps.budget.record(bucket, outcomeOf(result));
+    deps.budget.record(bucket, outcomeOf(result), slot.probeId);
     if (result.ok) return finish({ ok: true, json: result.json, fetchedAt: result.fetchedAt });
     const retryAt =
       result.reason === "rate_limited"

@@ -7,10 +7,9 @@ import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import type { ReportApi } from "../../apis";
 import { errorCode, jsonPost, routeHarness } from "../../http/testing";
 import { createAdmission, JOB_CONCURRENCY } from "./admission";
-import { reportRoutes } from "./routes";
+import { type ReportRouteApi, reportRoutes } from "./routes";
 import { rowFor } from "./rows";
 import { reportSummary } from "./summary";
 import { SOL, USDC, WALLET } from "./testing";
@@ -44,15 +43,15 @@ function viewWithRow(): ReportView {
   };
 }
 
-function setup(start?: ReportApi["start"]) {
+function setup(start?: ReportRouteApi["start"]) {
   const clock = fixedClock();
-  const started: [Wallet, UnixMs][] = [];
-  const api: ReportApi = {
+  const started: [Wallet, UnixMs, string | undefined][] = [];
+  const api: ReportRouteApi = {
     get: (id) => (id === ID ? viewWithRow() : null),
     start:
       start ??
-      (async (wallet, now) => {
-        started.push([wallet, now]);
+      (async (wallet, now, client) => {
+        started.push([wallet, now, client]);
         return { reportId: ID, estimateCalls: 40 };
       }),
   };
@@ -74,7 +73,14 @@ describe("POST /api/v1/reports", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = decode(CreateReportResponseSchema, await response.text());
     expect(body).toEqual({ ok: true, value: { reportId: ID, estimate: { calls: 40 } } });
-    expect(started).toEqual([[WALLET, clock.now()]]);
+    expect(started).toEqual([[WALLET, clock.now(), "ip4:198.51.100.10"]]);
+  });
+
+  it("forwards the HTTP client identity to api.start", async () => {
+    const { app, started, clock } = setup();
+    const response = await app.fetch(post(WALLET), "198.51.100.88");
+    expect(response.status).toBe(200);
+    expect(started).toEqual([[WALLET, clock.now(), "ip4:198.51.100.88"]]);
   });
 
   it.each([["not an address"], [""], [42]])("refuses %j as a wallet", async (wallet) => {

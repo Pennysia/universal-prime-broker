@@ -4,7 +4,13 @@ import { type FixtureResponse, fixtureFetch } from "@upb/testkit/fetch";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createPlanResolver, type PlanSetting, probePlan, RETRY_FIRST_MS } from "./resolve";
+import {
+  createPlanResolver,
+  type PlanSetting,
+  probePlan,
+  RETRY_FIRST_MS,
+  RETRY_MAX_MS,
+} from "./resolve";
 
 const PRO = "GET https://pro-api.coingecko.com/api/v3/key";
 const DEMO = "GET https://api.coingecko.com/api/v3/ping";
@@ -134,6 +140,49 @@ describe("createPlanResolver", () => {
     expect(timers.pending()).toBe(1);
     resolver.stop();
     expect(timers.pending()).toBe(0);
+  });
+
+  it("retries across repeated 5xx and network outages with capped backoff until recovery", async () => {
+    let attempt = 0;
+    const { deps, timers } = setup({});
+    const transientDeps = {
+      ...deps,
+      fetch: async () => {
+        attempt += 1;
+        if (attempt <= 2) return new Response("", { status: 503 });
+        if (attempt <= 5) throw new TypeError("fetch failed");
+        return new Response(JSON.stringify({ gecko_says: "ok" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    };
+    const resolver = createPlanResolver({ key: KEY, plan: "demo" }, transientDeps);
+    await resolver.start();
+    const first = resolver.state();
+    expect(first.state).toBe("unresolved");
+    const since = first.state === "unresolved" ? first.since : -1;
+
+    // Backoff schedule: 30s -> 60s -> 120s -> 240s -> 300s (RETRY_MAX_MS).
+    for (const step of [
+      RETRY_FIRST_MS,
+      RETRY_FIRST_MS * 2,
+      RETRY_FIRST_MS * 4,
+      RETRY_FIRST_MS * 8,
+    ]) {
+      timers.tick(step);
+      await flushPromises();
+      const s = resolver.state();
+      expect(s.state).toBe("unresolved");
+      if (s.state === "unresolved") expect(s.since).toBe(since);
+    }
+
+    timers.tick(RETRY_MAX_MS);
+    await flushPromises();
+    expect(planOf(resolver.state())).toBe("demo");
+    expect(attempt).toBe(6);
+    expect(timers.pending()).toBe(0);
+    resolver.stop();
   });
 });
 

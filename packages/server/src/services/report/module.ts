@@ -4,20 +4,21 @@
  * (wallet, plan) from the last 10 minutes, is served again; otherwise the plan must be
  * resolved, the day budget must pay for at least one swap, admission must allow a new job,
  * and a job starts in the background. get(id) answers the stored view and lets a finished
- * report re-price its pending rows. stop() cancels every job and waits for them.
+ * report re-price its pending rows under bounded concurrency. stop() cancels and awaits both
+ * active jobs and active repricers and clears the periodic sweep timer.
  */
 
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
-import type { ReportApi } from "../../apis";
+import type { TimerHandle } from "@upb/core/model/runtime";
 import type { AppModule, ModuleContext } from "../../module";
 import { createAdmission } from "./admission";
 import { upfrontEstimate } from "./estimate";
 import { type RunningJob, startJob } from "./job";
-import { createPendingRepricer, type PendingRepricer } from "./pending";
+import { createPendingRepricer, createRepriceLimiter, type PendingRepricer } from "./pending";
 import { limitsFor, reportWindow, resolvedProfile } from "./request";
-import { reportRoutes } from "./routes";
-import { REUSE_MS } from "./store";
+import { type ReportRouteApi, reportRoutes } from "./routes";
+import { type MemoryReportStore, REUSE_MS, SWEEP_EVERY_MS } from "./store";
 import { queuedView } from "./view";
 
 interface Entry {
@@ -33,13 +34,17 @@ export function newReportId(random: ModuleContext["random"]): string {
 }
 
 export function createReportService(ctx: ModuleContext): {
-  api: ReportApi;
+  api: ReportRouteApi;
+  start(): void;
   stop(): Promise<void>;
 } {
-  const { clock, log, coingecko, rpc } = ctx;
+  const { clock, log, coingecko, rpc, timers } = ctx;
   const store = ctx.stores.reports;
+  const memStore = store as Partial<MemoryReportStore>;
   const admission = createAdmission(clock);
+  const repriceLimiter = createRepriceLimiter();
   const entries = new Map<string, Entry>();
+  let sweeper: TimerHandle | null = null;
   // Resolved lazily (never during create): the orders service may not be wired yet.
   const orders = () => {
     try {
@@ -48,11 +53,36 @@ export function createReportService(ctx: ModuleContext): {
       return null;
     }
   };
-  const deps = { rpc, coingecko, store, clock, timers: ctx.timers, log, orders };
+  const deps = { rpc, coingecko, store, clock, timers, log, orders };
+
+  const canDelete = (id: string, entry: Entry) =>
+    entries.get(id) === entry && entry.finished && !entry.repricer.active();
+
+  const evict = (id: string, entry: Entry) => {
+    void entry.repricer.stop();
+    if (!entry.finished) {
+      entry.job.stop();
+      void entry.job.done.then(() => {
+        if (canDelete(id, entry)) entries.delete(id);
+      });
+      return;
+    }
+    if (entry.repricer.active()) {
+      void entry.repricer.stop().then(() => {
+        if (canDelete(id, entry)) entries.delete(id);
+      });
+      return;
+    }
+    entries.delete(id);
+  };
 
   const prune = () => {
     for (const [id, entry] of entries) {
-      if (entry.finished && store.get(id) === null) entries.delete(id);
+      if (store.get(id) === null) {
+        evict(id, entry);
+      } else if (entry.finished && entry.job.state() === null && !entry.repricer.active()) {
+        entries.delete(id);
+      }
     }
   };
   const runningFor = (wallet: Wallet): Entry | null => {
@@ -63,7 +93,7 @@ export function createReportService(ctx: ModuleContext): {
   };
   const running = () => [...entries.values()].filter((e) => !e.finished).length;
 
-  async function start(wallet: Wallet, now: UnixMs) {
+  async function start(wallet: Wallet, now: UnixMs, client?: string) {
     const profile = resolvedProfile(coingecko.plan());
     const busy = runningFor(wallet);
     const existing =
@@ -83,7 +113,7 @@ export function createReportService(ctx: ModuleContext): {
         scope: "day",
       });
     }
-    const admitted = admission.admit(profile.id, running());
+    const admitted = admission.admit(profile.id, running(), client);
     if (!admitted.ok) {
       throw new ApiError("rate_limited", "no report slot is free", {
         scope: admitted.scope,
@@ -99,17 +129,24 @@ export function createReportService(ctx: ModuleContext): {
       estimateCalls: estimate.calls,
     };
     store.put({ view: queuedView(spec, now), plan: profile.id, finishedAt: null });
+    prune();
     log.info("report.started", { plan: profile.id, maxSwaps: estimate.swaps });
     const job = startJob(deps, spec);
     const entry: Entry = {
       job,
       wallet,
-      repricer: createPendingRepricer({ store, clock, log }, job),
+      repricer: createPendingRepricer({ store, clock, log, limiter: repriceLimiter }, job),
       finished: false,
     };
     entries.set(spec.reportId, entry);
     void job.done.then(() => {
       entry.finished = true;
+      if (
+        (job.state() === null || store.get(spec.reportId) === null) &&
+        canDelete(spec.reportId, entry)
+      ) {
+        entries.delete(spec.reportId);
+      }
     });
     return { reportId: spec.reportId, estimateCalls: estimate.calls };
   }
@@ -118,16 +155,52 @@ export function createReportService(ctx: ModuleContext): {
     api: {
       get(reportId) {
         const stored = store.get(reportId);
-        if (stored === null) return null;
-        entries.get(reportId)?.repricer.poke();
+        if (stored === null) {
+          const entry = entries.get(reportId);
+          if (entry !== undefined) evict(reportId, entry);
+          return null;
+        }
+        const entry = entries.get(reportId);
+        if (entry !== undefined) {
+          if (entry.finished && entry.job.state() === null && !entry.repricer.active()) {
+            entries.delete(reportId);
+          } else {
+            const flight = entry.repricer.poke();
+            if (flight !== null) {
+              void flight.finally(() => {
+                if (
+                  canDelete(reportId, entry) &&
+                  (entry.job.state() === null || store.get(reportId) === null)
+                ) {
+                  entries.delete(reportId);
+                }
+              });
+            }
+          }
+        }
         return stored.view;
       },
       start,
     },
+    start() {
+      if (sweeper === null) {
+        sweeper = timers.setInterval(() => {
+          memStore.sweep?.();
+          prune();
+        }, SWEEP_EVERY_MS);
+      }
+    },
     async stop() {
-      const jobs = [...entries.values()].map((e) => e.job);
-      for (const job of jobs) job.stop();
-      await Promise.all(jobs.map((job) => job.done));
+      if (sweeper !== null) timers.clearInterval(sweeper);
+      sweeper = null;
+      memStore.stop?.();
+      const current = [...entries.values()];
+      for (const e of current) e.job.stop();
+      await Promise.all([
+        ...current.map((e) => e.job.done),
+        ...current.map((e) => e.repricer.stop()),
+      ]);
+      entries.clear();
     },
   };
 }
@@ -140,6 +213,7 @@ export const reportModule: AppModule<"report"> = {
     return {
       routes: reportRoutes(service.api),
       api: service.api,
+      start: async () => service.start(),
       stop: () => service.stop(),
     };
   },

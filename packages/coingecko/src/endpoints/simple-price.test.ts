@@ -79,6 +79,20 @@ describe("fetchSimplePrices", () => {
     expect(h.calls).toHaveLength(3);
   });
 
+  it("fails fast on 401/403 plan errors without splitting or calling further chunks", async () => {
+    for (const status of [401, 403] as const) {
+      const h = harness("demo", {
+        [routeOf("demo", simplePriceRequest([SOL, USDC]))]: { status },
+        [routeOf("demo", simplePriceRequest([BONK, JUP]))]: {
+          json: { [BONK]: { usd: 1 }, [JUP]: { usd: 2 } },
+        },
+      });
+      const result = await fetchSimplePrices(h.call, [SOL, USDC, BONK, JUP], 2, "interactive");
+      expect(result).toEqual({ ok: false, reason: "plan_error", retryAt: null });
+      expect(h.calls).toHaveLength(1);
+    }
+  });
+
   it("reports failed mints apart from unknown ones, and fails only when every call failed", async () => {
     const h = harness("keyless", {
       [routeOf("keyless", simplePriceRequest([SOL]))]: { json: { [SOL]: { usd: 100 } } },

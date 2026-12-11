@@ -98,26 +98,43 @@ export function createPlanResolver(setting: PlanSetting, deps: HttpDeps): PlanRe
     }
   };
 
+  const unresolvedState = (): PlanState => ({
+    state: "unresolved",
+    since: current.state === "unresolved" ? current.since : deps.clock.now(),
+  });
+
   const retry = () => {
-    if (stopped) return;
+    if (stopped || timer !== null) return;
     timer = deps.timers.setTimeout(() => {
       timer = null;
-      void probePlan(setting, deps).then((next) => {
-        if (stopped) return;
-        delay = Math.min(delay * 2, RETRY_MAX_MS);
-        settle(next);
-        if (next.state === "unresolved") retry();
-      });
+      void probePlan(setting, deps)
+        .catch(() => unresolvedState())
+        .then((next) => {
+          if (stopped) return;
+          const resolved = next.state === "unresolved" ? unresolvedState() : next;
+          if (resolved.state === "resolved") {
+            delay = RETRY_FIRST_MS;
+            settle(resolved);
+            return;
+          }
+          delay = Math.min(delay * 2, RETRY_MAX_MS);
+          settle(resolved);
+          if (resolved.state === "unresolved") retry();
+        });
     }, delay);
   };
 
   return {
     state: () => current,
     async start() {
-      const next = await probePlan(setting, deps);
-      settle(next);
-      if (next.state === "error") throw new Error(`coingecko plan: ${next.detail}`);
-      if (next.state === "unresolved") retry();
+      stopped = false;
+      delay = RETRY_FIRST_MS;
+      const next = await probePlan(setting, deps).catch(() => unresolvedState());
+      if (stopped) return;
+      const resolved = next.state === "unresolved" ? unresolvedState() : next;
+      settle(resolved);
+      if (resolved.state === "error") throw new Error(`coingecko plan: ${resolved.detail}`);
+      if (resolved.state === "unresolved") retry();
     },
     stop() {
       stopped = true;

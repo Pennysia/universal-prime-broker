@@ -7,6 +7,7 @@
  * gives the refined count (deduplicated pools and shared candle cells) with the same clock
  * reading that pricing uses.
  */
+import { reportShare } from "@upb/coingecko/plan";
 import { type EstimateFill, estimateReportCalls } from "@upb/coingecko/reference/plan-windows";
 import type { CgCounters, PlanProfile } from "@upb/coingecko/types";
 import type { ReportLimits } from "./request";
@@ -19,16 +20,20 @@ export function plannedCalls(swaps: number): number {
 }
 
 /**
- * Calls left today on the host the report uses (candles and pools are on-chain calls), or
- * null when the plan has no day cap. A capped plan whose counter is missing has 0 left.
+ * Calls left today that reports may spend on the on-chain host (excluding the daily share
+ * reserved for interactive Shop calls), or null when the plan has no day cap. A capped plan
+ * whose counter is missing has 0 left.
  */
 export function remainingDayBudget(
   profile: Pick<PlanProfile, "budget">,
   counters: readonly CgCounters[],
 ): number | null {
-  if (profile.budget.perDay === null) return null;
+  const perDay = profile.budget.perDay;
+  if (perDay === null) return null;
   const onchain = counters.find((c) => c.host === "onchain");
-  return Math.max(0, onchain?.dayRemaining ?? 0);
+  if (onchain?.dayRemaining === null || onchain?.dayRemaining === undefined) return 0;
+  const reserved = perDay - reportShare(perDay);
+  return Math.max(0, onchain.dayRemaining - reserved);
 }
 
 /** The most swaps the day budget can price, never above the plan's limit. */

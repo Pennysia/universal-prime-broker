@@ -1,18 +1,15 @@
 /**
- * The report job runner (design 4.3, 3.6): discovery → mint screen → the refined estimate →
- * priceFill per swap, newest first, under the plan's budget. Rows are published as they are
- * priced. A budget refusal waits for its retry time ("next price in N s") on the injected
- * timers; a plan error stops the job and gives every swap not yet priced the reason
- * `plan_error`; stop() ends the job at once: a chain read in flight is no longer awaited, and
- * the job never starts another call after it.
- * An RPC failure fails the job with its catalogue code; rows already priced stay. On Analyst
- * the wallet's indexed trades are read first, as an optional second listing for discovery.
+ * The report job runner (design 4.3, 3.6): discovery → mint screen → refined estimate →
+ * priceFill per swap, newest first, under the plan's budget. A budget refusal waits on
+ * injected timers; a plan error stops the job; stop() or JOB_TIMEOUT_MS ends the job at once.
+ * Each job caps its CoinGecko calls and releases PricingState once finished with 0 pending rows.
  */
 import type { WalletTradeHint } from "@upb/coingecko/endpoints/wallet-trades";
+import type { CgResult } from "@upb/coingecko/types";
 import type { PricedFill } from "@upb/core/fill-row";
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError, type ErrorCode } from "@upb/core/model/errors";
-import type { ReportState, ReportView } from "@upb/core/model/report";
+import type { PlanId, ReportState, ReportView } from "@upb/core/model/report";
 import type { Clock, Logger, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { ReportStore } from "../../apis";
@@ -24,13 +21,16 @@ import { type OrdersLookup, orderStagesOf, UNSUPPORTED } from "./rows";
 import { screenSwaps } from "./screen";
 import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
 
-/** Budget waits one fill may sit through before its row gets `budget`. */
 export const MAX_WAITS_PER_FILL = 30;
-/** A transient RPC failure in discovery is retried once, after the RPC back-off (5 s). */
+export const JOB_TIMEOUT_MS = 15 * 60_000;
+export const MAX_CG_CALLS_PER_REPORT: Readonly<Record<PlanId, number>> = {
+  keyless: 100,
+  demo: 225,
+  analyst: 1_200,
+};
 export const DISCOVERY_RETRY_MS = 6_000;
 const TRANSIENT_RPC = new Set(["rate_limited", "backing_off", "paced", "timeout", "unreachable"]);
 
-/** True for an RPC failure that a short wait can cure (a 429, a time-out). */
 export function transientRpc(thrown: unknown): boolean {
   if (!(thrown instanceof ApiError)) return false;
   if (thrown.code === "budget_exhausted") return true;
@@ -49,8 +49,9 @@ export interface JobDeps {
   clock: Clock;
   timers: Timers;
   log: Logger;
-  /** The orders service, for via-UPB rows; null (or absent) while it is not available. */
   orders?: () => OrdersLookup | null;
+  jobTimeoutMs?: number;
+  maxCgCalls?: number;
 }
 
 export type JobEvent =
@@ -62,23 +63,42 @@ export type JobEvent =
 
 export interface RunningJob {
   readonly reportId: string;
-  /** Settles when the job has stopped (it never rejects). */
   readonly done: Promise<void>;
   stop(): void;
-  /** The pricing state once discovery is done (for re-pricing pending rows). */
   state(): PricingState | null;
+  releaseState(): void;
   pricer(): LegPricer;
 }
 
-/** The job's chain reads, each cut short by the signal. */
 function stoppable(rpc: JobDeps["rpc"], signal: AbortSignal): JobDeps["rpc"] {
   return {
-    getSignaturesForAddress: (address, page) =>
-      untilAborted(signal, () => rpc.getSignaturesForAddress(address, page)),
-    getTransactions: (signatures) => untilAborted(signal, () => rpc.getTransactions(signatures)),
-    getMultipleAccounts: (addresses) =>
-      untilAborted(signal, () => rpc.getMultipleAccounts(addresses)),
+    getSignaturesForAddress: (a, p) =>
+      untilAborted(signal, () => rpc.getSignaturesForAddress(a, p)),
+    getTransactions: (sigs) => untilAborted(signal, () => rpc.getTransactions(sigs)),
+    getMultipleAccounts: (addrs) => untilAborted(signal, () => rpc.getMultipleAccounts(addrs)),
   };
+}
+
+function capCoinGecko(base: ReportCoinGecko, maxCalls: number, signal: AbortSignal) {
+  let calls = 0;
+  const meter = <T>(fn: () => Promise<CgResult<T>>): Promise<CgResult<T>> => {
+    if (signal.aborted || calls >= maxCalls) {
+      return Promise.resolve({ ok: false, reason: "budget", retryAt: null });
+    }
+    calls += 1;
+    return fn().then((res) => {
+      if (!res.ok && res.reason === "budget") calls -= 1;
+      return res;
+    });
+  };
+  const { poolTrades, walletTrades } = base;
+  const coingecko: ReportCoinGecko = {
+    tokenPools: (mint, p) => meter(() => base.tokenPools(mint, p)),
+    candles: (q, p) => meter(() => base.candles(q, p)),
+    ...(poolTrades ? { poolTrades: (q, p) => meter(() => poolTrades(q, p)) } : {}),
+    ...(walletTrades ? { walletTrades: (q, p) => meter(() => walletTrades(q, p)) } : {}),
+  };
+  return { coingecko, exhausted: () => calls >= maxCalls };
 }
 
 export function startJob(
@@ -89,8 +109,17 @@ export function startJob(
   const { clock, store, log } = deps;
   const control = new AbortController();
   const { signal } = control;
+  let timedOut = false;
+  const deadline = deps.timers.setTimeout(() => {
+    timedOut = true;
+    control.abort();
+  }, deps.jobTimeoutMs ?? JOB_TIMEOUT_MS);
+  const abortError = (): ErrorCode => (timedOut ? "deadline_exceeded" : "unavailable");
+
   const rpc = stoppable(deps.rpc, signal);
-  const pricer = createLegPricer({ coingecko: deps.coingecko, profile: spec.profile, clock });
+  const maxCalls = deps.maxCgCalls ?? MAX_CG_CALLS_PER_REPORT[spec.profile.id];
+  const metered = capCoinGecko(deps.coingecko, maxCalls, signal);
+  const pricer = createLegPricer({ coingecko: metered.coingecko, profile: spec.profile, clock });
   let state: PricingState | null = null;
 
   const write = (change: (view: ReportView) => ReportView, finishedAt: UnixMs | null = null) => {
@@ -99,7 +128,6 @@ export function startJob(
       view: change(r.view),
       finishedAt: finishedAt ?? r.finishedAt,
     }));
-    // The report is gone (evicted): nothing left to work for.
     if (next === null) control.abort();
   };
   const publish = () => {
@@ -109,25 +137,25 @@ export function startJob(
   async function priceOne(s: PricingState, i: number): Promise<"ok" | "plan_error"> {
     const swap = s.swaps[i];
     if (swap === undefined) return "ok";
-    if (swap.refused !== null) {
-      s.priced[i] = UNSUPPORTED;
+    if (swap.refused !== null || metered.exhausted()) {
+      s.priced[i] =
+        swap.refused !== null ? UNSUPPORTED : { reference: null, unpricedReason: "budget" };
       return "ok";
     }
     for (let waits = 0; ; waits += 1) {
       if (signal.aborted) return "ok";
-      const outcome = await pricer.price(fillOf(swap), ownSwapsOf(s));
+      const outcome = await untilAborted(signal, () =>
+        pricer.price(fillOf(swap), ownSwapsOf(s), signal),
+      );
       if (outcome.kind === "plan_error") return "plan_error";
       if (outcome.kind === "priced") {
         const r = outcome.result;
+        const ref = r.reference;
         s.priced[i] =
-          r.reference === null
+          ref === null
             ? { reference: null, unpricedReason: r.unpricedReason }
-            : {
-                reference: r.reference,
-                unpricedReason: null,
-                ownTradeInWindow: r.ownTradeInWindow,
-              };
-        s.retryAt[i] = r.reference === null ? r.retryAt : null;
+            : { reference: ref, unpricedReason: null, ownTradeInWindow: r.ownTradeInWindow };
+        s.retryAt[i] = ref === null ? r.retryAt : null;
         return "ok";
       }
       if (waits >= MAX_WAITS_PER_FILL) {
@@ -142,12 +170,11 @@ export function startJob(
     }
   }
 
-  /** Analyst: the wallet's indexed trades, an optional second listing (never required). */
   async function listing(): Promise<WalletTradeHint[]> {
-    const load = deps.coingecko.walletTrades;
+    const load = metered.coingecko.walletTrades;
     if (load === undefined || spec.profile.id !== "analyst") return [];
     const query = { wallet: spec.wallet, from: spec.window.from, to: spec.window.to };
-    const result = await load(query, "report");
+    const result = await untilAborted(signal, () => load(query, "report"));
     if (result.ok) return result.value.hints;
     log.warn("report.listing_failed", { reason: result.reason });
     return [];
@@ -156,23 +183,21 @@ export function startJob(
   async function run(): Promise<{ state: ReportState; error: ErrorCode | null }> {
     write((view) => ({ ...view, state: "running" }));
     onEvent({ kind: "running" });
-    const options = {
+    const opts = {
       wallet: spec.wallet,
       window: spec.window,
       scanCap: spec.limits.scanCap,
       maxSwaps: spec.limits.maxSwaps,
     };
     const hints = await listing();
-    if (signal.aborted) return { state: "failed", error: "unavailable" };
-    const discovery = await discoverReport(rpc, options, undefined, hints).catch(
-      async (thrown: unknown) => {
-        if (!transientRpc(thrown)) throw thrown;
-        await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
-        if (signal.aborted) throw new JobStopped();
-        return discoverReport(rpc, options, undefined, hints);
-      },
-    );
-    if (signal.aborted) return { state: "failed", error: "unavailable" };
+    if (signal.aborted) return { state: "failed", error: abortError() };
+    const discovery = await discoverReport(rpc, opts, undefined, hints).catch(async (thrown) => {
+      if (!transientRpc(thrown)) throw thrown;
+      await pause(deps.timers, DISCOVERY_RETRY_MS, signal);
+      if (signal.aborted) throw new JobStopped();
+      return discoverReport(rpc, opts, undefined, hints);
+    });
+    if (signal.aborted) return { state: "failed", error: abortError() };
     const screening = await screenSwaps(rpc, discovery.swaps);
     const swaps = screening.swaps;
     const estimateCalls = refinedCalls(
@@ -184,7 +209,6 @@ export function startJob(
     );
     state = {
       spec,
-      // A swap whose mint cannot be read gets no row: it is not counted as a swap found.
       discovery: {
         ...discovery,
         swaps: swaps.map((s) => s.found),
@@ -201,14 +225,14 @@ export function startJob(
     publish();
     onEvent({ kind: "discovered", swaps: swaps.length, estimateCalls });
     for (let i = 0; i < swaps.length; i += 1) {
-      if (signal.aborted) return { state: "failed", error: "unavailable" };
+      if (signal.aborted) return { state: "failed", error: abortError() };
       if ((await priceOne(state, i)) === "plan_error") {
         const stopped: PricedFill = { reference: null, unpricedReason: "plan_error" };
         state.priced = state.priced.map((p, j) => p ?? (swaps[j]?.refused ? UNSUPPORTED : stopped));
         publish();
         return { state: "failed", error: "plan_error" };
       }
-      if (signal.aborted) return { state: "failed", error: "unavailable" };
+      if (signal.aborted) return { state: "failed", error: abortError() };
       publish();
       onEvent({ kind: "priced", done: i + 1, total: swaps.length });
     }
@@ -220,11 +244,9 @@ export function startJob(
   const started = clock.now();
   const done = run()
     .catch((thrown: unknown) => {
-      if (thrown instanceof JobStopped)
-        return { state: "failed" as const, error: "unavailable" as const };
+      if (thrown instanceof JobStopped) return { state: "failed" as const, error: abortError() };
       if (thrown instanceof ApiError) {
-        const reason = thrown.detail?.["reason"];
-        const code = thrown.detail?.["code"];
+        const { reason, code } = thrown.detail ?? {};
         log.warn("report.failed", {
           error: thrown.code,
           reason: typeof reason === "string" ? reason : null,
@@ -236,34 +258,42 @@ export function startJob(
       return { state: "failed" as const, error: "internal" as const };
     })
     .then((ended) => {
+      deps.timers.clearTimeout(deadline);
       let end = ended;
       if (state !== null) state.nextPriceAt = null;
       try {
         publish();
       } catch (thrown) {
-        // A row that cannot be built (a unit mismatch): the rows already published stay.
         crashed(thrown);
         end = { state: "failed", error: "internal" };
       }
       write((view) => ({ ...view, state: end.state, error: end.error }), unixMs(clock.now()));
       if (pricer.downgraded()) log.warn("report.downgraded", { plan: spec.profile.id });
+      const swapCount = state?.swaps.length ?? 0;
+      const pending = state?.priced.some((p) => p?.unpricedReason === "pending") ?? false;
+      if (end.state !== "done" || !pending) state = null;
       log.info("report.finished", {
         plan: spec.profile.id,
         state: end.state,
         error: end.error,
-        swaps: state?.swaps.length ?? 0,
+        swaps: swapCount,
         ms: Math.max(0, clock.now() - started),
       });
       onEvent({ kind: "finished", state: end.state, error: end.error });
     })
-    // `done` never rejects: a store that cannot be written is logged, not thrown at the caller.
-    .catch(crashed);
+    .catch((thrown: unknown) => {
+      deps.timers.clearTimeout(deadline);
+      crashed(thrown);
+    });
 
   return {
     reportId: spec.reportId,
     done,
     stop: () => control.abort(),
     state: () => state,
+    releaseState: () => {
+      state = null;
+    },
     pricer: () => pricer,
   };
 }

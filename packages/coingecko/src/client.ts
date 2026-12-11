@@ -73,9 +73,9 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
         ? Promise.resolve({ ok: false, reason: "budget", retryAt: clock.now() })
         : budgetOf(p).acquire(bucket, priority);
     },
-    record: (bucket, outcome) => {
+    record: (bucket, outcome, probeId) => {
       const p = profile();
-      if (p !== null) budgetOf(p).record(bucket, outcome);
+      if (p !== null) budgetOf(p).record(bucket, outcome, probeId);
     },
     remaining: (bucket) => {
       const p = profile();

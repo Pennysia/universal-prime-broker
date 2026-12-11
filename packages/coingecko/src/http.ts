@@ -9,6 +9,8 @@ import type { CgFailure, CgHost } from "./types";
 
 export const HTTP_TIMEOUT_MS = 6_000;
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
+/** Cap Retry-After so a hostile or broken header cannot wedge CoinGecko until restart. */
+export const MAX_RETRY_AFTER_MS = 10 * 60_000;
 
 /** CoinGecko error codes that mean "this key or plan cannot do this" (job-level, design 4.2). */
 export const PLAN_ERROR_CODES: ReadonlySet<number> = new Set([10005, 10010, 10011, 10012, 10013]);
@@ -42,18 +44,18 @@ export interface HttpDeps {
   log: Logger;
 }
 
-/** Retry-After as seconds or an HTTP date; ≤ 0 is treated as absent. */
+/** Retry-After as seconds or an HTTP date; ≤ 0 is treated as absent, capped at 10 min. */
 export function parseRetryAfter(value: string | null, now: UnixMs): number | null {
   if (value === null) return null;
   const text = value.trim();
   if (/^\d+$/.test(text)) {
     const ms = Number.parseInt(text, 10) * 1000;
-    return ms > 0 ? ms : null;
+    return ms > 0 ? Math.min(ms, MAX_RETRY_AFTER_MS) : null;
   }
   const at = Date.parse(text);
   if (Number.isNaN(at)) return null;
   const ms = at - now;
-  return ms > 0 ? ms : null;
+  return ms > 0 ? Math.min(ms, MAX_RETRY_AFTER_MS) : null;
 }
 
 /** `error_code` at the top level or under `status` (both shapes are documented). */
@@ -71,7 +73,10 @@ export function errorCodeOf(json: unknown): number | null {
 
 async function readCapped(response: Response): Promise<string | null> {
   const declared = response.headers.get("content-length");
-  if (declared !== null && Number.parseInt(declared, 10) > MAX_BODY_BYTES) return null;
+  if (declared !== null && Number.parseInt(declared, 10) > MAX_BODY_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
   if (response.body === null) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
