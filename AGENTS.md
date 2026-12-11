@@ -7,7 +7,9 @@ do not copy code from elsewhere.
 ## Hard rules (non-negotiable; there is no external audit)
 
 1. **No secrets in git.** Every variable is in `.env.example` with a comment and an empty value;
-   `.env*` is ignored. Never paste a key into code, fixtures, logs, commits or chat.
+   `.env*` is ignored. Never paste a key into code, fixtures, logs, commits or chat. Every clone
+   turns on the pre-commit check once (`git config core.hooksPath scripts/hooks`): it refuses
+   env files, values from the local `.env` and key-shaped strings.
 2. **Every route declares `access`.** Internal routes need the bearer token (SHA-256 +
    timing-safe compare); with no token configured they answer 503.
 3. **Fail closed.** A missing fee, a stale or unknown price age, an unresolved plan or a bad
