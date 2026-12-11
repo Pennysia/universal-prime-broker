@@ -117,6 +117,15 @@ export function checkTitanSwap(
   if (src?.address !== accounts.source || src.role !== "w") return "swap_source";
   const dst = at(SWAP_ROUTE_V3_ACCOUNTS.userDestinationTokenAccount);
   if (dst?.address !== accounts.destination || dst.role !== "w") return "swap_destination";
+  if (
+    at(SWAP_ROUTE_V3_ACCOUNTS.tokenProgram)?.address !== TOKEN_PROGRAM ||
+    at(SWAP_ROUTE_V3_ACCOUNTS.token2022Program)?.address !== TOKEN_2022_PROGRAM ||
+    at(SWAP_ROUTE_V3_ACCOUNTS.systemProgram)?.address !== SYSTEM_PROGRAM ||
+    at(SWAP_ROUTE_V3_ACCOUNTS.associatedTokenProgram)?.address !== ATA_PROGRAM ||
+    at(SWAP_ROUTE_V3_ACCOUNTS.sentinel)?.address !== TITAN_PROGRAM
+  ) {
+    return "swap_programs";
+  }
   if (at(SWAP_ROUTE_V3_ACCOUNTS.feeAccount)?.address !== TITAN_PROGRAM) return "swap_fee_account";
   if (at(SWAP_ROUTE_V3_ACCOUNTS.positiveSlippageFeeReceiver)?.address !== TITAN_PROGRAM) {
     return "swap_positive_slippage_fee";

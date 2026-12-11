@@ -410,6 +410,22 @@ describe("parseTitanSwap", () => {
     });
   });
 
+  it.each([
+    [5, "TOKEN_PROGRAM"],
+    [6, "TOKEN_2022_PROGRAM"],
+    [7, "SYSTEM_PROGRAM"],
+    [8, "ATA_PROGRAM"],
+    [9, "TITAN_PROGRAM sentinel"],
+  ])("refuses a rogue program substituted at accounts[%i] (%s)", async (slot) => {
+    const json = parsedFixture();
+    swapOf(json).a[slot] = { p: OTHER, s: false, w: false };
+    expect(parseTitanSwap(json, request, await accounts())).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_programs",
+    });
+  });
+
   it("accepts SwapRouteV3 outOrMin equal to providerMin", async () => {
     const json = parsedFixture();
     swapOf(json).d = encodeSwapData(request.amount, 100_278_049n, request.slippageBps);

@@ -34,6 +34,16 @@ export const SWAP_ROUTE_V3_ACCOUNTS = {
   userSourceTokenAccount: 3,
   /** Taker's output token account (wSOL ATA when buying SOL with outputWsol=true). */
   userDestinationTokenAccount: 4,
+  /** SPL Token program. */
+  tokenProgram: 5,
+  /** SPL Token-2022 program. */
+  token2022Program: 6,
+  /** System program. */
+  systemProgram: 7,
+  /** Associated Token Account program. */
+  associatedTokenProgram: 8,
+  /** Titan program sentinel observed across mainnet SwapRouteV3 transactions. */
+  sentinel: 9,
   /** Client fee recipient (`TITAN_PROGRAM` sentinel when absent). */
   feeAccount: 10,
   /** Positive-slippage fee receiver (`TITAN_PROGRAM` sentinel when absent). */
