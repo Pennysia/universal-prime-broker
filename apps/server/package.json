@@ -12,7 +12,7 @@
     "@hono/node-server": "2.1.5",
     "@upb/config": "workspace:*",
     "@upb/server": "workspace:*",
-    "hono": "4.13.16",
+    "hono": "5.0.0",
     "tsx": "4.23.15"
   }
 }
