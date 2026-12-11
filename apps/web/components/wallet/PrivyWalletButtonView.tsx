@@ -22,7 +22,7 @@ export interface PrivyWalletButtonViewProps {
   readonly onSignOut: () => void;
 }
 
-/** Privy sign-in controls: Log in / Sign up when signed out, round Avatar + account menu when connected. */
+/** Privy sign-in controls: Sign in when signed out, round Avatar + account menu when connected. */
 export function PrivyWalletButtonView(props: PrivyWalletButtonViewProps) {
   const {
     state,
@@ -154,19 +154,11 @@ export function PrivyWalletButtonView(props: PrivyWalletButtonViewProps) {
     <div className={styles["authRow"]}>
       <button
         type="button"
-        className={styles["ghostButton"]}
-        disabled={auth.loading}
-        onClick={onSignIn}
-      >
-        Log in
-      </button>
-      <button
-        type="button"
         className={styles["primaryButton"]}
         disabled={auth.loading}
         onClick={onSignIn}
       >
-        {auth.loading ? "Loading…" : "Sign up"}
+        {auth.loading ? "Loading…" : "Sign in"}
       </button>
       {auth.authError !== null ? (
         <p className={styles["authStatus"]} role="status">

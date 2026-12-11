@@ -119,7 +119,7 @@ describe("toWalletState", () => {
 });
 
 describe("PrivyWalletProvider SSR", () => {
-  it("renders Log in and Sign up in loading state without invoking the lazy loader during SSR", () => {
+  it("renders a single Sign in button in loading state without invoking the lazy loader during SSR", () => {
     let loaded = false;
     const html = markup(
       <PrivyWalletProvider
@@ -134,7 +134,8 @@ describe("PrivyWalletProvider SSR", () => {
       </PrivyWalletProvider>,
     );
     expect(loaded).toBe(false);
-    expect(html).toContain(">Log in<");
+    expect(html).not.toContain(">Log in<");
+    expect(html).not.toContain(">Sign up<");
     expect(html).toContain(">Loading…<");
     expect(html).not.toMatch(/ style\s*=/);
   });
@@ -179,18 +180,19 @@ describe("PrivyWalletButtonView", () => {
       />,
     );
 
-  it("shows Log in and Sign up when signed out and ready", () => {
+  it("shows a single Sign in button when signed out and ready", () => {
     const html = render(DISCONNECTED, baseAuth, false);
-    expect(html).toContain(">Log in<");
-    expect(html).toContain(">Sign up<");
+    expect(html).toContain(">Sign in<");
+    expect(html).not.toContain(">Log in<");
+    expect(html).not.toContain(">Sign up<");
     expect(html).not.toContain('disabled=""');
   });
 
-  it("disables buttons and shows Loading… while Privy boots", () => {
+  it("disables the button and shows Loading… while Privy boots", () => {
     const html = render(DISCONNECTED, { ...baseAuth, loading: true }, false);
-    expect(html).toContain(">Log in<");
     expect(html).toContain(">Loading…<");
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html).not.toContain(">Sign in<");
+    expect(html.match(/disabled=""/g)).toHaveLength(1);
   });
 
   it("surfaces auth errors with role=status", () => {
