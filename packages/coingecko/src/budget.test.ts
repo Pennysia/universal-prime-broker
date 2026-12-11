@@ -1,7 +1,7 @@
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createBudget, DAY_MS, MINUTE_MS, PAUSE_MS } from "./budget";
+import { createBudget, DAY_MS, MINUTE_MS, PAUSE_MS, PROBE_TIMEOUT_MS } from "./budget";
 
 const B = "https://api.coingecko.com";
 
@@ -76,6 +76,29 @@ describe("day counter", () => {
     expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
     expect(budget.remaining(B).day).toBe(1);
   });
+
+  it("caps the report class at 75 % of perDay and reserves 25 % for interactive", async () => {
+    const { budget, clock } = setup(100, 20);
+    const nextDay = (Math.floor(clock.now() / DAY_MS) + 1) * DAY_MS;
+    for (let i = 0; i < 15; i += 1) expect(await budget.acquire(B, "report")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "report")).toEqual({
+      ok: false,
+      reason: "budget",
+      retryAt: nextDay,
+    });
+    expect(budget.remaining(B).day).toBe(5);
+    for (let i = 0; i < 5; i += 1) {
+      expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    }
+    expect(await budget.acquire(B, "interactive")).toEqual({
+      ok: false,
+      reason: "budget",
+      retryAt: nextDay,
+    });
+    expect(budget.remaining(B).day).toBe(0);
+    clock.set(nextDay);
+    expect(await budget.acquire(B, "report")).toEqual({ ok: true });
+  });
 });
 
 describe("pause and resume", () => {
@@ -116,5 +139,49 @@ describe("pause and resume", () => {
     clock.advance(5_000);
     budget.record(B, { kind: "rate_limited", retryAfterMs: null });
     expect(budget.remaining(B).pausedUntil).toBe(clock.now() + PAUSE_MS);
+  });
+
+  it("allows only one half-open probe after pause expires, then resumes on ok", async () => {
+    const { budget, clock } = setup(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
+    clock.advance(5_000);
+    const probeAt = clock.now();
+    const [first, second, third] = await Promise.all([
+      budget.acquire(B, "interactive"),
+      budget.acquire(B, "interactive"),
+      budget.acquire(B, "report"),
+    ]);
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: false, reason: "budget", retryAt: probeAt + PROBE_TIMEOUT_MS });
+    expect(third).toEqual({ ok: false, reason: "budget", retryAt: probeAt + PROBE_TIMEOUT_MS });
+
+    budget.record(B, { kind: "ok" });
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+  });
+
+  it("re-pauses immediately if the half-open probe fails or hits 429", async () => {
+    const { budget, clock } = setup(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
+    clock.advance(5_000);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    budget.record(B, { kind: "failed" });
+    expect(budget.remaining(B).pausedUntil).toBe(clock.now() + PAUSE_MS);
+
+    clock.advance(PAUSE_MS);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 7_000 });
+    expect(budget.remaining(B).pausedUntil).toBe(clock.now() + 7_000);
+  });
+
+  it("releases a leaked half-open probe after PROBE_TIMEOUT_MS", async () => {
+    const { budget, clock } = setup(100);
+    budget.record(B, { kind: "rate_limited", retryAfterMs: 5_000 });
+    clock.advance(5_000);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
+    clock.advance(PROBE_TIMEOUT_MS);
+    expect(await budget.acquire(B, "interactive")).toEqual({ ok: true });
+    expect(await budget.acquire(B, "interactive")).toMatchObject({ ok: false, reason: "budget" });
   });
 });

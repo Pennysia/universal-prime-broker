@@ -1,9 +1,10 @@
 /**
  * Our own CoinGecko call budget (design 4.3): one sliding minute window and one UTC-day
  * counter per bucket (a bucket is a host origin, plan.ts bucketOf). The report class may use
- * at most 75 % of a minute; interactive calls may use it all. A call that cannot run within
- * 2 s is refused with a retry time instead of queueing. Three failures in a row, or a 429,
- * pause the bucket. Every attempted call counts, errors included (CoinGecko counts them too).
+ * at most 75 % of a minute and 75 % of a day; interactive calls may use it all. A call that
+ * cannot run within 2 s is refused with a retry time instead of queueing. Three failures in a
+ * row, or a 429, pause the bucket; when a pause expires, one probe call runs before full
+ * traffic resumes. Every attempted call counts, errors included (CoinGecko counts them too).
  */
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 import type { Clock, Timers } from "@upb/core/model/runtime";
@@ -14,6 +15,7 @@ export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
 export const MAX_WAIT_MS = 2_000;
 export const PAUSE_MS = 60_000;
+export const PROBE_TIMEOUT_MS = 10_000;
 export const FAILURES_TO_PAUSE = 3;
 
 export interface BudgetLimits {
@@ -49,6 +51,8 @@ interface State {
   dayCount: number;
   failures: number;
   pausedUntil: number;
+  probing: boolean;
+  probeExpiresAt: number;
 }
 
 export function createBudget(limits: BudgetLimits, deps: { clock: Clock; timers: Timers }): Budget {
@@ -57,7 +61,15 @@ export function createBudget(limits: BudgetLimits, deps: { clock: Clock; timers:
   const stateOf = (bucket: string, now: number): State => {
     let s = states.get(bucket);
     if (s === undefined) {
-      s = { calls: [], day: Math.floor(now / DAY_MS), dayCount: 0, failures: 0, pausedUntil: 0 };
+      s = {
+        calls: [],
+        day: Math.floor(now / DAY_MS),
+        dayCount: 0,
+        failures: 0,
+        pausedUntil: 0,
+        probing: false,
+        probeExpiresAt: 0,
+      };
       states.set(bucket, s);
     }
     const day = Math.floor(now / DAY_MS);
@@ -66,13 +78,21 @@ export function createBudget(limits: BudgetLimits, deps: { clock: Clock; timers:
       s.dayCount = 0;
     }
     while (s.calls.length > 0 && (s.calls[0] ?? 0) <= now - MINUTE_MS) s.calls.shift();
+    if (s.probing && now >= s.probeExpiresAt) {
+      s.probing = false;
+      s.probeExpiresAt = 0;
+    }
     return s;
   };
 
   /** 0 when a call may run now, else the earliest time it might. */
   const readyAt = (s: State, priority: CgPriority, now: number): number => {
     if (now < s.pausedUntil) return s.pausedUntil;
-    if (limits.perDay !== null && s.dayCount >= limits.perDay) return (s.day + 1) * DAY_MS;
+    if (s.probing) return s.probeExpiresAt;
+    if (limits.perDay !== null) {
+      const dayLimit = priority === "report" ? reportShare(limits.perDay) : limits.perDay;
+      if (s.dayCount >= dayLimit) return (s.day + 1) * DAY_MS;
+    }
     const limit = priority === "report" ? reportShare(limits.perMinute) : limits.perMinute;
     if (s.calls.length < limit) return 0;
     return (s.calls[s.calls.length - limit] ?? now) + MINUTE_MS;
@@ -93,6 +113,10 @@ export function createBudget(limits: BudgetLimits, deps: { clock: Clock; timers:
         if (at === 0) {
           s.calls.push(now);
           s.dayCount += 1;
+          if (s.pausedUntil > 0) {
+            s.probing = true;
+            s.probeExpiresAt = now + PROBE_TIMEOUT_MS;
+          }
           return { ok: true };
         }
         if (at - now > MAX_WAIT_MS) return { ok: false, reason: "budget", retryAt: unixMs(at) };
@@ -107,11 +131,29 @@ export function createBudget(limits: BudgetLimits, deps: { clock: Clock; timers:
       const s = stateOf(bucket, now);
       if (outcome.kind === "ok" || outcome.kind === "answered") {
         s.failures = 0;
+        if (s.probing) {
+          s.probing = false;
+          s.probeExpiresAt = 0;
+          s.pausedUntil = 0;
+        }
         return;
+      }
+      const wasProbing = s.probing;
+      if (wasProbing) {
+        s.probing = false;
+        s.probeExpiresAt = 0;
       }
       if (outcome.kind === "rate_limited") {
         // Retry-After ≤ 0 or absent already arrives as null: pause the full minute (spike F2).
         s.pausedUntil = Math.max(s.pausedUntil, now + (outcome.retryAfterMs ?? PAUSE_MS));
+        if (wasProbing) {
+          s.failures = 0;
+          return;
+        }
+      } else if (wasProbing) {
+        s.pausedUntil = Math.max(s.pausedUntil, now + PAUSE_MS);
+        s.failures = 0;
+        return;
       }
       s.failures += 1;
       if (s.failures >= FAILURES_TO_PAUSE) {
