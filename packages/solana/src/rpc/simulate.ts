@@ -4,6 +4,11 @@
  * the requested accounts in base64. The answer is normalised into a SimResult whose account
  * keys come from our own message (static) and the node's loadedAddresses (table keys), so
  * balances are keyed exactly like a landed transaction's. A missing fee stays null.
+ *
+ * A successful simulation must carry its token balances: without them every token change
+ * (including the wallet's wSOL, which the SOL-spend bound counts) would read as zero, so an
+ * answer that leaves them out is `simulation_unavailable` (reason `token_balances`), never "no
+ * token moved". Only a failed simulation, whose error and logs are all we use, may omit them.
  */
 import {
   type Address,
@@ -60,6 +65,8 @@ function accountKeysOf(wire: Uint8Array, value: Record<string, JsonExact>): Addr
   return [...keys, ...more.map((k) => addr(k, METHOD, "loadedAddress"))];
 }
 
+const absent = (value: JsonExact | undefined): boolean => value === undefined || value === null;
+
 function unavailable(error: unknown): ApiError {
   const detail = error instanceof ApiError ? (error.detail ?? {}) : { reason: "amount_unsafe" };
   return new ApiError("simulation_unavailable", "Simulation is unavailable", {
@@ -86,6 +93,11 @@ export async function simulateTransaction(
     const value = obj(isObj(result) ? result["value"] : undefined, METHOD, "value");
     const keys = accountKeysOf(wire, value);
     const failed = value["err"] !== null && value["err"] !== undefined;
+    if (!failed && (absent(value["preTokenBalances"]) || absent(value["postTokenBalances"]))) {
+      throw new ApiError("simulation_unavailable", "Simulation is unavailable", {
+        reason: "token_balances",
+      });
+    }
     // A failed simulation may come without balances; its error and logs are what we use.
     const bare = failed && value["preBalances"] === undefined;
     const preLamports = bare ? [] : parseLamports(value["preBalances"], METHOD, "preBalances");
