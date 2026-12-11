@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { poolUrl, tokenUrl } from "../../lib/ui/links";
+import { CopyAddress } from "../ui/CopyAddress";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { categoryMetaFor } from "./amount-math";
@@ -145,7 +146,7 @@ export interface TokenIdentityHeaderProps {
   readonly market: TokenMarketData | null;
 }
 
-/** Token identity (44px logo, name, symbol, verified badge tooltip) + live market stats row. */
+/** Token identity (44px logo, name, symbol, verified badge tooltip, copy address) + live market stats row. */
 export function TokenIdentityHeader({ token, market }: TokenIdentityHeaderProps) {
   const stats = [
     { key: "price", label: "Price", value: formatUsd(market?.priceUsd ?? null) },
@@ -187,12 +188,7 @@ export function TokenIdentityHeader({ token, market }: TokenIdentityHeaderProps)
               </span>
             </button>
           </div>
-          <div className={styles["priceRow"]}>
-            <data className={styles["livePrice"]} value={market?.priceUsd ?? ""}>
-              {formatUsd(market?.priceUsd ?? null)}
-            </data>
-            <ChangeBadge value={market?.change24hPct ?? null} variant="pill" period="24h" />
-          </div>
+          <CopyAddress address={token.mint} />
         </div>
       </div>
 

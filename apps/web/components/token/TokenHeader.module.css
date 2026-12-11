@@ -125,7 +125,7 @@
 .idText {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
   min-width: 0;
 }
 
@@ -139,7 +139,7 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   line-height: 1.2;
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tight);
@@ -201,21 +201,6 @@
 .verifiedBtn:hover .tip,
 .verifiedBtn:focus-visible .tip {
   display: block;
-}
-
-.priceRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.livePrice {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
 }
 
 .stats {

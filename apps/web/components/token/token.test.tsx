@@ -286,28 +286,43 @@ describe("BuyBox", () => {
 });
 
 describe("ProductTabs and TokenRail", () => {
-  it("renders Offers active by default with count badge and SSR-accessible About and Safety panels", () => {
-    const html = markup(
+  it("renders About active by default when no amount is entered, and Offers active when hasAmount is true", () => {
+    const emptyHtml = markup(
       <ProductTabs
-        offerCount={4}
+        offerCount={0}
+        hasAmount={false}
         offers={<p>Live offers</p>}
         about={<TokenAboutPanel token={SOL} />}
         safety={<TokenSafetyPanel token={SOL} />}
       />,
     );
-    expect(html).toContain('id="pd-tab-offers"');
-    expect(html).toContain('aria-selected="true"');
-    expect(html).toContain(">4<");
-    expect(html).toContain("Token details");
-    expect(html).toContain("Safety &amp; execution checks");
-    expect(html).not.toMatch(/ style\s*=/);
+    expect(emptyHtml).toContain('id="pd-tab-about"');
+    expect(emptyHtml).toContain('aria-disabled="true"');
+    expect(emptyHtml).toContain("Choose a token and enter an amount to see offers.");
+
+    const activeHtml = markup(
+      <ProductTabs
+        offerCount={4}
+        hasAmount={true}
+        offers={<p>Live offers</p>}
+        about={<TokenAboutPanel token={SOL} />}
+        safety={<TokenSafetyPanel token={SOL} />}
+      />,
+    );
+    expect(activeHtml).toContain('id="pd-tab-offers"');
+    expect(activeHtml).toContain('aria-selected="true"');
+    expect(activeHtml).toContain(">4<");
+    expect(activeHtml).toContain("Market data");
+    expect(activeHtml).toContain("Token details");
+    expect(activeHtml).toContain("Safety &amp; execution checks");
+    expect(activeHtml).not.toMatch(/ style\s*=/);
   });
 
-  it("renders all 10 reviewed tokens in TokenRail with live prices and active state", () => {
+  it("renders all 10 reviewed tokens in TokenRail with collapsible search, categories, prices, and active state", () => {
     const html = markup(
       <TokenRail tokens={REVIEWED_TOKENS} currentMint={SOL.mint} marketByMint={SAMPLE_MARKET} />,
     );
-    expect(html).toContain("Reviewed tokens");
+    expect(html).toContain('aria-label="Search tokens"');
     expect(html).toContain(">All<");
     expect(html).toContain(">Tokens<");
     expect(html).toContain(">Stablecoins<");
@@ -321,7 +336,7 @@ describe("ProductTabs and TokenRail", () => {
 });
 
 describe("TokenProduct and /t/[symbol] page", () => {
-  it("renders the full two-column product frame without inline styles", async () => {
+  it("renders the full two-column product frame with About default, PriceAlert, bundle link, and TokenRail", async () => {
     const node = await TokenPage({ params: Promise.resolve({ symbol: "SOL" }) });
     const html = markup(<ApiProvider>{node}</ApiProvider>);
     expect(html).toContain(">Store<");
@@ -329,19 +344,27 @@ describe("TokenProduct and /t/[symbol] page", () => {
     expect(html).toContain("Solana");
     expect(html).toContain("/brand/verified-badge.png");
     expect(html).toContain('id="verified-token-tip"');
+    expect(html).toContain(`Copy address ${SOL.mint}`);
     expect(html).toContain("Solscan");
     expect(html).toContain("CoinGecko");
     expect(html).toContain("Market cap");
     expect(html).toContain("Volume 24h");
     expect(html).toContain("24h High");
     expect(html).toContain("24h Low");
-    for (const tab of ["Offers", "Markets", "Trades", "Holders", "Depth", "About", "Safety"]) {
+    for (const tab of ["Offers", "About", "Markets", "Safety checks", "Transactions"]) {
       expect(html).toContain(`>${tab}<`);
     }
+    expect(html).toContain("Market data");
+    expect(html).toContain("Execution depth");
     expect(html).toContain("Token details");
     expect(html).toContain("Safety &amp; execution checks");
+    expect(html).not.toContain("Loading SOL holder distribution");
     expect(html).toContain(">Spot<");
-    expect(html).toContain("Reviewed tokens");
+    expect(html).toContain("Price alert");
+    expect(html).toContain("Buy the Tokens bundle →");
+    expect(html).toContain("Terms of Use");
+    expect(html).toContain('aria-label="Search tokens"');
+    expect(html).not.toContain('role="toolbar"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 

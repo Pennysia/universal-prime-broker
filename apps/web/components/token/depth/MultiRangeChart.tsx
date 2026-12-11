@@ -102,68 +102,11 @@ export function MultiRangeChart({
   const toneColor =
     periodReturnPct === null || periodReturnPct >= 0 ? "var(--chart-up)" : "var(--chart-down)";
   const timeLabel =
-    activeIdx !== null && activeCandle !== null
-      ? formatCandleTime(activeCandle.t, range)
-      : hasSeries
-        ? `${range} close`
-        : range;
+    activeIdx !== null && activeCandle !== null ? formatCandleTime(activeCandle.t, range) : range;
   const poolHref = activeData?.poolAddress ? poolUrl(activeData.poolAddress) : null;
 
   return (
-    <section className={cx(styles["card"], className)} aria-label={`${symbol} price chart`}>
-      <div className={styles["chartHeader"]}>
-        <div className={styles["chartReadout"]}>
-          <data className={styles["chartPrice"]} value={displayPrice ?? ""}>
-            {formatUsd(displayPrice)}
-          </data>
-          <div className={styles["chartMeta"]}>
-            <ChangeBadge value={periodReturnPct} variant="pill" period={range} />
-            <span className={styles["chartTime"]}>{timeLabel}</span>
-            {activeIdx !== null && activeCandle !== null ? (
-              <span className={styles["ohlcRow"]}>
-                <span className={styles["ohlcItem"]}>
-                  <span className={styles["ohlcKey"]}>O</span>
-                  {formatUsd(activeCandle.o)}
-                </span>
-                <span className={styles["ohlcItem"]}>
-                  <span className={styles["ohlcKey"]}>H</span>
-                  {formatUsd(activeCandle.h)}
-                </span>
-                <span className={styles["ohlcItem"]}>
-                  <span className={styles["ohlcKey"]}>L</span>
-                  {formatUsd(activeCandle.l)}
-                </span>
-                <span className={styles["ohlcItem"]}>
-                  <span className={styles["ohlcKey"]}>C</span>
-                  {formatUsd(activeCandle.c)}
-                </span>
-                {activeCandle.v !== null ? (
-                  <span className={styles["ohlcItem"]}>
-                    <span className={styles["ohlcKey"]}>V</span>
-                    {formatCompact(activeCandle.v)}
-                  </span>
-                ) : null}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">
-          {CHART_RANGES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={range === option}
-              className={cx(styles["rangeTab"], range === option && styles["rangeTabActive"])}
-              onClick={() => selectRange(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <section className={cx(styles["chartSection"], className)} aria-label={`${symbol} price chart`}>
       {geometry !== null ? (
         <MultiRangeChartPlot
           symbol={symbol}
@@ -191,25 +134,76 @@ export function MultiRangeChart({
         </div>
       )}
 
-      <div className={styles["sourceRow"]}>
-        <span className={styles["sourceLeft"]}>
+      <div className={styles["chartControls"]}>
+        <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">
+          {CHART_RANGES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={range === option}
+              className={cx(styles["rangeTab"], range === option && styles["rangeTabActive"])}
+              onClick={() => selectRange(option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+
+        <div className={styles["chartMeta"]}>
+          {activeIdx !== null && activeCandle !== null ? (
+            <>
+              <data className={styles["hoverPrice"]} value={displayPrice ?? ""}>
+                {formatUsd(displayPrice)}
+              </data>
+              <ChangeBadge value={periodReturnPct} variant="pill" period={range} />
+              <span className={styles["chartTime"]}>{timeLabel}</span>
+              <span className={styles["ohlcRow"]}>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>O</span>
+                  {formatUsd(activeCandle.o)}
+                </span>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>H</span>
+                  {formatUsd(activeCandle.h)}
+                </span>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>L</span>
+                  {formatUsd(activeCandle.l)}
+                </span>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>C</span>
+                  {formatUsd(activeCandle.c)}
+                </span>
+                {activeCandle.v !== null ? (
+                  <span className={styles["ohlcItem"]}>
+                    <span className={styles["ohlcKey"]}>V</span>
+                    {formatCompact(activeCandle.v)}
+                  </span>
+                ) : null}
+              </span>
+            </>
+          ) : (
+            <ChangeBadge value={periodReturnPct} variant="pill" period={range} />
+          )}
+        </div>
+
+        <span className={styles["sourceCredit"]}>
           <span>
             Source: {activeData?.source === "geckoterminal" ? "GeckoTerminal" : "Unavailable"}
           </span>
           {activeData?.poolAddress ? (
             <>
               <span aria-hidden="true">·</span>
-              <span>
-                Pool:{" "}
-                <ExternalLink href={poolHref} title={activeData.poolAddress}>
-                  {shortAddress(activeData.poolAddress)}
-                </ExternalLink>
-              </span>
+              <ExternalLink href={poolHref} title={activeData.poolAddress}>
+                {shortAddress(activeData.poolAddress)}
+              </ExternalLink>
             </>
           ) : null}
-        </span>
-        <span className={styles["monoMuted"]}>
-          {hasSeries ? `${candles.length} candles` : "No candles"}
+          <span aria-hidden="true">·</span>
+          <span className={styles["monoMuted"]}>
+            {hasSeries ? `${candles.length} candles` : "No candles"}
+          </span>
         </span>
       </div>
     </section>

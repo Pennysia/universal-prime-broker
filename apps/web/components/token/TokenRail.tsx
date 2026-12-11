@@ -2,7 +2,7 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
 import { formatUsd, type TokenMarketData } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
@@ -17,13 +17,76 @@ export interface TokenRailProps {
   readonly marketByMint: ReadonlyMap<string, TokenMarketData>;
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      className={styles["searchIcon"]}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </svg>
+  );
+}
+
 /**
- * Compact vertical rail of reviewed tokens underneath the BuyBox: category filter chips,
- * quick filter input, 28px logos, live USD prices, compact 24h change pills, and active state.
+ * Compact token list underneath the BuyBox: a search icon leads horizontal category chips,
+ * expanding smoothly into a search field on click and collapsing on close/Escape/blur,
+ * above a scrollable 28px-logo list with live prices and 24h change pills.
  */
 export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps) {
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
   const [category, setCategory] = useState<string>("all");
+
+  const searchBtn = useRef<HTMLButtonElement | null>(null);
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const searchBox = useRef<HTMLDivElement | null>(null);
+  const pressInRail = useRef(false);
+
+  const closeSearch = (refocus = true) => {
+    setSearching(false);
+    setQuery("");
+    if (refocus) requestAnimationFrame(() => searchBtn.current?.focus());
+  };
+
+  useEffect(() => {
+    const onUp = () => {
+      pressInRail.current = false;
+    };
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+    return () => {
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (searching && document.activeElement !== searchInput.current) {
+      searchInput.current?.focus();
+    }
+  }, [searching]);
+
+  const onSearchBlur = (event: FocusEvent<HTMLElement>) => {
+    const box = searchBox.current;
+    if (!box || box.contains(event.relatedTarget as Node | null)) return;
+    const finish = () => {
+      if (!box.contains(document.activeElement)) closeSearch(false);
+    };
+    if (pressInRail.current) {
+      document.addEventListener("pointerup", () => window.setTimeout(finish, 0), { once: true });
+    } else {
+      finish();
+    }
+  };
 
   const categories = useMemo(() => {
     const seen = new Map<string, string>();
@@ -47,17 +110,27 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
   }, [tokens, query, category]);
 
   return (
-    <aside className={styles["rail"]} aria-labelledby="token-rail-heading">
-      <div className={styles["head"]}>
-        <div className={styles["titleRow"]}>
-          <h2 id="token-rail-heading" className={styles["title"]}>
-            Reviewed tokens
-          </h2>
-          <span className={styles["count"]}>{tokens.length}</span>
-        </div>
+    <nav
+      className={styles["rail"]}
+      aria-label="Tokens"
+      onPointerDown={() => {
+        pressInRail.current = true;
+      }}
+    >
+      <div className={styles["head"]} data-search={searching ? "on" : "off"}>
+        <button
+          ref={searchBtn}
+          type="button"
+          className={cx(styles["cat"], styles["searchBtn"])}
+          aria-label="Search tokens"
+          aria-expanded={searching}
+          onClick={() => setSearching(true)}
+        >
+          <SearchIcon />
+        </button>
 
         <fieldset className={styles["cats"]}>
-          <legend className={styles["srOnly"]}>Filter by category</legend>
+          <legend className={styles["srOnly"]}>Category</legend>
           {categories.map((chip) => (
             <button
               key={chip.id}
@@ -71,34 +144,54 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
           ))}
         </fieldset>
 
-        <label className={styles["search"]}>
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <span className={styles["srOnly"]}>Filter reviewed tokens</span>
+        <div className={styles["searchOverlay"]} ref={searchBox}>
+          <SearchIcon />
           <input
+            ref={searchInput}
             type="search"
             className={styles["searchInput"]}
             placeholder="Search tokens"
+            aria-label="Search tokens"
             value={query}
-            onChange={(e) => setQuery(e.target.value.slice(0, 32))}
+            onBlur={onSearchBlur}
+            onFocus={() => setSearching(true)}
+            onChange={(e) => {
+              setQuery(e.target.value.slice(0, 32));
+              setSearching(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                closeSearch(true);
+              }
+            }}
           />
-        </label>
+          <button
+            type="button"
+            className={styles["searchClose"]}
+            aria-label="Close search"
+            onBlur={onSearchBlur}
+            onClick={() => closeSearch(true)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <ul className={styles["list"]}>
         {visible.length === 0 ? (
-          <li className={styles["empty"]}>No matching token.</li>
+          <li className={styles["empty"]}>No token matches.</li>
         ) : (
           visible.map((item) => {
             const active = item.mint === currentMint;
@@ -110,7 +203,9 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
                   className={cx(styles["row"], active && styles["rowOn"])}
                   aria-current={active ? "page" : undefined}
                 >
-                  <TokenLogo url={item.logoUrl} mint={item.mint} symbol={item.symbol} size={24} />
+                  <span className={styles["logoWrap"]}>
+                    <TokenLogo url={item.logoUrl} mint={item.mint} symbol={item.symbol} size={32} />
+                  </span>
                   <span className={styles["text"]}>
                     <span className={styles["sym"]}>{item.symbol}</span>
                     <span className={styles["name"]}>{item.name}</span>
@@ -127,6 +222,6 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
           })
         )}
       </ul>
-    </aside>
+    </nav>
   );
 }

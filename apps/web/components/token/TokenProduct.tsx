@@ -1,13 +1,15 @@
 "use client";
 
 import type { TokenInfo } from "@upb/core/model/amount";
+import Link from "next/link";
+import { categoryMetaFor } from "./amount-math";
 import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
 import { TokenDepthCard } from "./depth/TokenDepthCard";
 import { TokenHoldersCard } from "./depth/TokenHoldersCard";
 import { TokenPoolsTable } from "./depth/TokenPoolsTable";
 import { TokenTradesTable } from "./depth/TokenTradesTable";
-import { TokenUtilityBar } from "./depth/TokenUtilityBar";
+import { MobileBuyBar, PriceAlertButton } from "./depth/TokenUtilityBar";
 import { ProductTabs } from "./ProductTabs";
 import { TokenBreadcrumbBar, TokenIdentityHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
@@ -28,12 +30,15 @@ function focusTradePanel(): void {
 }
 
 /**
- * Pennysia's two-column token product frame: breadcrumb bar, live market header, interactive
- * multi-range chart, unified product/intelligence tabs, sticky BuyBox, and reviewed-token rail.
+ * Pennysia's two-column token product frame: breadcrumb bar, identity + live stats header,
+ * full-bleed multi-range chart, reference ProductTabs (About default), sticky BuyBox + PriceAlert
+ * + bundle CTA + terms + collapsible-search TokenRail.
  */
 export function TokenProduct({ token }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
+  const category = categoryMetaFor(token.symbol);
+  const hasAmount = vm.state.inputs.amount.trim() !== "";
 
   return (
     <div className={styles["shell"]}>
@@ -50,23 +55,6 @@ export function TokenProduct({ token }: TokenProductProps) {
           <TokenIdentityHeader token={token} market={vm.tokenMarket} />
         </div>
 
-        <div className={styles["utilityArea"]}>
-          <TokenUtilityBar
-            mint={token.mint}
-            symbol={token.symbol}
-            referencePool={token.referencePool}
-            currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
-            onBuy={() => {
-              store.setInputs({ sell: activeCounter, buy: token, amount: "" });
-              focusTradePanel();
-            }}
-            onSell={() => {
-              store.setInputs({ sell: token, buy: activeCounter, amount: "" });
-              focusTradePanel();
-            }}
-          />
-        </div>
-
         <div className={styles["chartArea"]}>
           <MultiRangeChart
             mint={token.mint}
@@ -78,6 +66,7 @@ export function TokenProduct({ token }: TokenProductProps) {
         <div className={styles["tabsArea"]}>
           <ProductTabs
             offerCount={vm.book?.offers.length ?? 0}
+            hasAmount={hasAmount}
             offers={
               <TokenOffersPanel
                 bootError={vm.bootError}
@@ -110,16 +99,32 @@ export function TokenProduct({ token }: TokenProductProps) {
                 }}
               />
             }
-            markets={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
-            trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
-            holders={<TokenHoldersCard mint={token.mint} symbol={token.symbol} />}
-            depth={
-              <TokenDepthCard mint={token.mint} symbol={token.symbol} decimals={token.decimals} />
+            about={
+              <TokenAboutPanel
+                token={token}
+                market={vm.tokenMarket}
+                allTokens={vm.allTokens}
+                marketByMint={vm.marketByMint}
+                depth={
+                  <TokenDepthCard
+                    mint={token.mint}
+                    symbol={token.symbol}
+                    decimals={token.decimals}
+                  />
+                }
+              />
             }
-            about={<TokenAboutPanel token={token} />}
+            markets={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
             safety={<TokenSafetyPanel token={token} />}
+            safetyExtra={<TokenHoldersCard mint={token.mint} symbol={token.symbol} />}
+            trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
           />
         </div>
+
+        <p className={styles["notice"]}>
+          Non-custodial quotes aggregated from independent Solana liquidity venues. Not financial
+          advice — review the on-chain minimum output before signing.
+        </p>
 
         <div className={styles["rightCol"]} id="trade-panel">
           <BuyBox
@@ -170,8 +175,30 @@ export function TokenProduct({ token }: TokenProductProps) {
             onTouch={() => store.touch()}
           />
 
+          <PriceAlertButton
+            mint={token.mint}
+            symbol={token.symbol}
+            currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
+            variant="block"
+          />
+
+          {category.slug !== "stablecoins" ? (
+            <p className={styles["bundleLink"]}>
+              <Link href={`/category/${category.slug}#bundle`} className={styles["bundleCta"]}>
+                Buy the {category.label} bundle →
+              </Link>{" "}
+              <span className={styles["bundleNote"]}>
+                the type's largest tokens in one approval
+              </span>
+            </p>
+          ) : null}
+
           <p className={styles["tradeTerms"]}>
-            Wallets sign exact transaction bytes · No standing approvals
+            By shopping, you agree to the{" "}
+            <Link href="/terms" className={styles["termsLink"]}>
+              Terms of Use
+            </Link>
+            .
           </p>
 
           <TokenRail
@@ -181,6 +208,19 @@ export function TokenProduct({ token }: TokenProductProps) {
           />
         </div>
       </div>
+
+      <MobileBuyBar
+        symbol={token.symbol}
+        priceUsd={vm.tokenMarket?.priceUsd ?? null}
+        onBuy={() => {
+          store.setInputs({ sell: activeCounter, buy: token, amount: "" });
+          focusTradePanel();
+        }}
+        onSell={() => {
+          store.setInputs({ sell: token, buy: activeCounter, amount: "" });
+          focusTradePanel();
+        }}
+      />
     </div>
   );
 }

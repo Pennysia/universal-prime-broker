@@ -1,11 +1,55 @@
-import type { TokenInfo } from "@upb/core/model/amount";
+import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
 import { poolUrl, shortAddress, tokenUrl } from "../../lib/ui/links";
+import { ChangeBadge } from "../visuals/Change";
 import { categoryMetaFor } from "./amount-math";
 import styles from "./TokenInfoPanels.module.css";
 
-/** About tab content: structured definition list of token metadata and explorer links. */
-export function TokenAboutPanel({ token }: { readonly token: TokenInfo }) {
+const CATEGORY_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  tokens:
+    "Core Solana ecosystem asset traded across major on-chain liquidity venues and market makers.",
+  stablecoins:
+    "Dollar-referenced Solana token used for settlement, liquidity quoting, and cash balances.",
+  memes:
+    "Community-driven Solana token with high volatility; verify depth and slippage before sizing up.",
+  lsts: "Liquid staking token representing staked SOL positions that accrue staking rewards over time.",
+  defi: "Solana DeFi protocol token with on-chain liquidity across AMM pools and aggregators.",
+};
+
+export interface TokenAboutPanelProps {
+  readonly token: TokenInfo;
+  readonly market?: TokenMarketData | null;
+  readonly allTokens?: readonly TokenInfo[];
+  readonly marketByMint?: ReadonlyMap<string, TokenMarketData>;
+  readonly depth?: ReactNode;
+}
+
+function marketRank(
+  mint: string,
+  tokens: readonly TokenInfo[],
+  marketByMint: ReadonlyMap<string, TokenMarketData>,
+): { readonly rank: number | null; readonly total: number } {
+  const ranked = tokens
+    .map((item) => ({ mint: item.mint, cap: marketByMint.get(item.mint)?.marketCapUsd ?? null }))
+    .filter((entry): entry is { mint: Mint; cap: number } => entry.cap !== null && entry.cap > 0)
+    .sort((a, b) => b.cap - a.cap);
+  const idx = ranked.findIndex((entry) => entry.mint === mint);
+  return { rank: idx >= 0 ? idx + 1 : null, total: tokens.length };
+}
+
+/**
+ * About tab content: Market data context, optional Trading-at-size depth ladder,
+ * and structured Token facts definition list matching the reference layout.
+ */
+export function TokenAboutPanel({
+  token,
+  market = null,
+  allTokens = [],
+  marketByMint,
+  depth = null,
+}: TokenAboutPanelProps) {
   const category = categoryMetaFor(token.symbol);
   const solscanHref = tokenUrl(token.mint);
   const geckoPoolHref = token.referencePool === null ? null : poolUrl(token.referencePool);
@@ -14,83 +58,187 @@ export function TokenAboutPanel({ token }: { readonly token: TokenInfo }) {
       ? null
       : `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`;
 
+  const turnoverPct =
+    market !== null &&
+    market.volume24hUsd !== null &&
+    market.marketCapUsd !== null &&
+    market.marketCapUsd > 0
+      ? (market.volume24hUsd / market.marketCapUsd) * 100
+      : null;
+
+  const overall =
+    marketByMint && allTokens.length > 0
+      ? marketRank(token.mint, allTokens, marketByMint)
+      : { rank: null, total: 0 };
+  const peers = allTokens.filter((item) => categoryMetaFor(item.symbol).slug === category.slug);
+  const inType =
+    marketByMint && peers.length > 0
+      ? marketRank(token.mint, peers, marketByMint)
+      : { rank: null, total: 0 };
+  const comparePeer = token.symbol === "SOL" ? "JUP" : "SOL";
+  const description =
+    CATEGORY_DESCRIPTIONS[category.slug] ??
+    "Reviewed Solana token quoted across independent liquidity venues.";
+
   return (
-    <div className={styles["panel"]}>
-      <h2 className={styles["panelTitle"]}>Token details</h2>
-      <dl className={styles["facts"]}>
-        <div className={styles["factRow"]}>
-          <dt>Category</dt>
-          <dd>
-            <Link href={`/category/${category.slug}`} className={styles["link"]}>
-              {category.label}
-            </Link>
-          </dd>
-        </div>
-        <div className={styles["factRow"]}>
-          <dt>Mint address</dt>
-          <dd className={styles["mono"]}>{token.mint}</dd>
-        </div>
-        <div className={styles["factRow"]}>
-          <dt>Token program</dt>
-          <dd>{token.program === "token-2022" ? "Token-2022" : "SPL Token"}</dd>
-        </div>
-        <div className={styles["factRow"]}>
-          <dt>Decimals</dt>
-          <dd>{token.decimals}</dd>
-        </div>
-        {token.referencePool === null ? null : (
+    <div className={styles["aboutStack"]}>
+      <section className={styles["section"]} aria-labelledby="pd-market-data">
+        <h3 id="pd-market-data" className={styles["sectionTitle"]}>
+          Market data
+        </h3>
+        <dl className={styles["facts"]}>
           <div className={styles["factRow"]}>
-            <dt>Reference pool</dt>
-            <dd className={styles["mono"]}>{token.referencePool}</dd>
+            <dt>Market cap</dt>
+            <dd className={styles["factStack"]}>
+              <span>{formatCompact(market?.marketCapUsd ?? null)}</span>
+              {overall.rank !== null ? (
+                <span className={styles["factNote"]}>
+                  #{overall.rank} of {overall.total} listed tokens by market cap
+                </span>
+              ) : null}
+            </dd>
           </div>
-        )}
-        {token.coingeckoId === null ? null : (
           <div className={styles["factRow"]}>
-            <dt>CoinGecko ID</dt>
-            <dd className={styles["mono"]}>{token.coingeckoId}</dd>
+            <dt>Volume 24h</dt>
+            <dd>{formatCompact(market?.volume24hUsd ?? null)}</dd>
           </div>
-        )}
-        <div className={styles["factRow"]}>
-          <dt>Explorers</dt>
-          <dd className={styles["explorers"]}>
-            {solscanHref === null ? null : (
+          <div className={styles["factRow"]}>
+            <dt>Volume / market cap</dt>
+            <dd>{turnoverPct === null ? "—" : `${turnoverPct.toFixed(2)}%`}</dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>24h range</dt>
+            <dd>
+              {market?.low24hUsd != null && market?.high24hUsd != null
+                ? `${formatUsd(market.low24hUsd)} – ${formatUsd(market.high24hUsd)}`
+                : "—"}
+            </dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>In its type</dt>
+            <dd className={styles["factStack"]}>
+              <span>
+                {inType.rank !== null ? `#${inType.rank} of ${inType.total} in ` : "In "}
+                <Link href={`/category/${category.slug}`} className={styles["link"]}>
+                  {category.label}
+                </Link>
+              </span>
+              {market?.change24hPct != null ? (
+                <span className={styles["factNote"]}>
+                  <ChangeBadge value={market.change24hPct} variant="arrow" period="24h" />
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+        <p className={styles["footnote"]}>
+          Market figures from CoinGecko.{" "}
+          <Link
+            href={`/compare?tokens=${encodeURIComponent(`${token.symbol},${comparePeer}`)}`}
+            className={styles["link"]}
+          >
+            Compare {token.symbol} with {comparePeer}
+          </Link>
+        </p>
+      </section>
+
+      {depth}
+
+      <section className={styles["section"]} aria-labelledby="pd-token-facts">
+        <h3 id="pd-token-facts" className={styles["sectionTitle"]}>
+          Token details
+        </h3>
+        <dl className={styles["facts"]}>
+          <div className={styles["factRow"]}>
+            <dt>Category</dt>
+            <dd>
+              <Link href={`/category/${category.slug}`} className={styles["link"]}>
+                {category.label}
+              </Link>
+            </dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Mint address</dt>
+            <dd className={styles["mono"]}>{token.mint}</dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Token program</dt>
+            <dd>{token.program === "token-2022" ? "Token-2022" : "SPL Token"}</dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Decimals</dt>
+            <dd>{token.decimals}</dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Explorer</dt>
+            <dd className={styles["explorers"]}>
+              {solscanHref === null ? null : (
+                <a
+                  href={solscanHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles["link"]}
+                >
+                  View on Solscan
+                </a>
+              )}
+              {coingeckoHref === null ? null : (
+                <a
+                  href={coingeckoHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles["link"]}
+                >
+                  CoinGecko
+                </a>
+              )}
+              {geckoPoolHref === null ? null : (
+                <a
+                  href={geckoPoolHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles["link"]}
+                >
+                  GeckoTerminal Pool
+                </a>
+              )}
+            </dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Chart data</dt>
+            <dd>
+              OHLCV and pool liquidity:{" "}
               <a
-                href={solscanHref}
+                href="https://www.geckoterminal.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles["link"]}
               >
-                Solscan ↗
+                GeckoTerminal
               </a>
-            )}
-            {coingeckoHref === null ? null : (
+              . Reference prices:{" "}
               <a
-                href={coingeckoHref}
+                href="https://www.coingecko.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles["link"]}
               >
-                CoinGecko ↗
+                CoinGecko
               </a>
-            )}
-            {geckoPoolHref === null ? null : (
-              <a
-                href={geckoPoolHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles["link"]}
-              >
-                GeckoTerminal Pool ↗
-              </a>
-            )}
-          </dd>
-        </div>
-      </dl>
+              .
+            </dd>
+          </div>
+          <div className={styles["factRow"]}>
+            <dt>Description</dt>
+            <dd className={styles["desc"]}>{description}</dd>
+          </div>
+        </dl>
+      </section>
     </div>
   );
 }
 
-/** Safety tab content: Pennysia's green check rows documenting execution and listing guards. */
+/** Safety checks tab content: hairline-divided checklist documenting execution and listing guards. */
 export function TokenSafetyPanel({ token }: { readonly token: TokenInfo }) {
   const checks = [
     {

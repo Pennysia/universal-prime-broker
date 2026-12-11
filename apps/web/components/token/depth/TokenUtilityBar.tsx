@@ -127,6 +127,7 @@ export interface PriceAlertButtonProps {
   readonly currentPriceUsd?: number | null | undefined;
   readonly initialVapid?: VapidStatusResponse | null | undefined;
   readonly defaultOpen?: boolean | undefined;
+  readonly variant?: "compact" | "block" | undefined;
   readonly onCreated?: ((alert: AlertView) => void) | undefined;
 }
 
@@ -137,6 +138,7 @@ export function PriceAlertButton({
   currentPriceUsd = null,
   initialVapid = null,
   defaultOpen = false,
+  variant = "compact",
   onCreated,
 }: PriceAlertButtonProps) {
   const [open, setOpen] = useState(defaultOpen);
@@ -145,7 +147,7 @@ export function PriceAlertButton({
     <>
       <button
         type="button"
-        className={styles["utilBtn"]}
+        className={variant === "block" ? styles["alertBlockBtn"] : styles["utilBtn"]}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}

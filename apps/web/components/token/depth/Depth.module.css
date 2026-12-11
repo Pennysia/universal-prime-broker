@@ -27,35 +27,44 @@
 
 /* ------------------------------------ MultiRangeChart ------------------------------------ */
 
-.chartHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.chartReadout {
+.chartSection {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.chartPrice {
-  font-size: var(--text-3xl);
+.chartControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  min-height: 32px;
+}
+
+.hoverPrice {
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
 .chartMeta {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sourceCredit {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 
 .chartTime {
@@ -92,7 +101,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--surface-raised);
 }
 
 .rangeTab {
@@ -404,6 +413,31 @@
   background: var(--surface-raised);
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.alertBlockBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.alertBlockBtn:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
 }
 
 .menu {
