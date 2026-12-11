@@ -28,7 +28,7 @@ describe("Binance error mapping", () => {
     for (const code of [40421, 40441, 40461, 40463]) {
       expect(statusForBinanceCode(code)).toBe("no_route");
     }
-    for (const code of [40101, 40102, 40103, 40104, 40301, 40302, 40401]) {
+    for (const code of [40101, 40102, 40103, 40104, 40301, 40302, 40401, 50000, 50001]) {
       expect(statusForBinanceCode(code)).toBe("unavailable");
     }
     expect(statusForBinanceCode(42900)).toBe("rate_limited");
@@ -161,6 +161,23 @@ describe("Binance error mapping", () => {
       rateLimited: false,
       retryAfterMs: null,
     });
+
+    for (const code of [50000, 50001]) {
+      expect(binanceEnvelopeFailure({ code, msg: "server error" }, null, NOW)).toEqual({
+        status: "unavailable",
+        reason: `code_${code}`,
+        rateLimited: false,
+        retryAfterMs: null,
+      });
+      expect(
+        binanceHttpFailure(failed({ httpStatus: 400, body: { code, msg: "server error" } }), NOW),
+      ).toEqual({
+        status: "unavailable",
+        reason: `code_${code}`,
+        rateLimited: false,
+        retryAfterMs: null,
+      });
+    }
 
     // Bad responses: non-object, string "0", missing code.
     expect(binanceEnvelopeFailure("oops", null, NOW)).toEqual({

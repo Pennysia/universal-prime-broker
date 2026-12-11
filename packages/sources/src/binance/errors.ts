@@ -12,7 +12,7 @@ type FailedHttp = Extract<HttpAnswer, { ok: false }>;
 
 const NO_ROUTE_CODES = new Set([40421, 40441, 40461, 40463]);
 const AUTH_AND_REGION_CODES = new Set([40101, 40102, 40103, 40104, 40301, 40302]);
-const UNAVAILABLE_CODES = new Set([40401]);
+const UNAVAILABLE_CODES = new Set([40401, 50000, 50001]);
 
 export interface BinanceErrorMapping {
   readonly status: ProviderFailure;
