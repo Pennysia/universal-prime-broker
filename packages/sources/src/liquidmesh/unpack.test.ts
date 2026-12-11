@@ -32,6 +32,7 @@ import {
   LIQUIDMESH_ROUTER_PROGRAM,
   LIQUIDMESH_SWAP_DISCRIMINATOR,
   MAX_V1_TRANSACTION_BYTES,
+  SWAP_ACCOUNTS,
 } from "./program";
 import { unpackLiquidMeshTransaction } from "./unpack";
 
@@ -41,6 +42,7 @@ const TAKER = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
 const AUTH = address("6TYDxGmVxkBPBmEfnmLXx6jVff9LknsjRHqdTjVyZmG8");
 const EVENT_AUTH = address("275r6rNn5nRKn3ZWPC5fxdi6e42nHEaYTkmUCDxF1uxj");
 const POOL = address("3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv");
+const OTHER = address("4fYNw3dojWmQ4dXtSGE9epjRGy9pFSx62YypT7avPYvA");
 const BLOCKHASH = blockhash("11111111111111111111111111111111");
 
 const REQ: QuoteRequest = {
@@ -230,6 +232,93 @@ describe("unpackLiquidMeshTransaction V1 (SIMD-0385) hardening", () => {
       ok: false,
       status: "invalid_response",
       reason: "v1_instructions",
+    });
+  });
+
+  it("enforces readonly roles on mint, sentinel, and program slots and checks router slot [11]", async () => {
+    const base = await buildBaseSwapIx();
+
+    for (const [slot, expectedReason] of [
+      [SWAP_ACCOUNTS.inputMint, "swap_mints"],
+      [SWAP_ACCOUNTS.outputMint, "swap_mints"],
+      [SWAP_ACCOUNTS.inputTokenProgram, "swap_programs"],
+      [SWAP_ACCOUNTS.ataProgram, "swap_programs"],
+      [SWAP_ACCOUNTS.systemProgram, "swap_programs"],
+    ] as const) {
+      const metas = base.ix.accounts.map((a, i) =>
+        i === slot ? { ...a, role: AccountRole.WRITABLE } : a,
+      );
+      const wire = compileV1Wire(base.accounts.taker, [{ ...base.ix, accounts: metas }]);
+      expect(await unpackLiquidMeshTransaction(wire, REQ, base.accounts, noRpc)).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: expectedReason,
+      });
+    }
+
+    // Slot [11] (routerProgram) must equal LIQUIDMESH_ROUTER_PROGRAM.
+    const wrongRouterMetas = base.ix.accounts.map((a, i) =>
+      i === SWAP_ACCOUNTS.routerProgram ? { address: OTHER, role: AccountRole.READONLY } : a,
+    );
+    const wrongRouterWire = compileV1Wire(base.accounts.taker, [
+      { ...base.ix, accounts: wrongRouterMetas },
+    ]);
+    expect(await unpackLiquidMeshTransaction(wrongRouterWire, REQ, base.accounts, noRpc)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_programs",
+    });
+
+    // Wire-level header tampering: setting numReadonlyNonSignerAccounts = 0 makes all slots writable.
+    const validWire = compileV1Wire(base.accounts.taker, [base.ix]);
+    const rawZeroReadonly = new Uint8Array(validWire);
+    rawZeroReadonly[3] = 0;
+    expect(await unpackLiquidMeshTransaction(rawZeroReadonly, REQ, base.accounts, noRpc)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_mints",
+    });
+
+    // Wire-level tampering with only LIQUIDMESH_ROUTER_PROGRAM marked writable (mints stay readonly).
+    const tx = getTransactionDecoder().decode(validWire);
+    const decoded = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+    if (decoded.version !== 1) throw new Error("expected V1");
+    const routerIdx = decoded.staticAccounts.indexOf(LIQUIDMESH_ROUTER_PROGRAM);
+    const writableRouterAccounts = [
+      decoded.staticAccounts[0] as Address,
+      LIQUIDMESH_ROUTER_PROGRAM,
+      ...decoded.staticAccounts.filter((_a, i) => i !== 0 && i !== routerIdx),
+    ];
+    const remap = (oldIdx: number) =>
+      writableRouterAccounts.indexOf(decoded.staticAccounts[oldIdx] as Address);
+    const writableRouterMsg = getCompiledTransactionMessageEncoder().encode({
+      ...decoded,
+      staticAccounts: writableRouterAccounts,
+      header: {
+        ...decoded.header,
+        numReadonlyNonSignerAccounts: decoded.header.numReadonlyNonSignerAccounts - 1,
+      },
+      instructionHeaders: decoded.instructionHeaders.map((h) => ({
+        ...h,
+        programAccountIndex: remap(h.programAccountIndex),
+      })),
+      instructionPayloads: decoded.instructionPayloads.map((p) => ({
+        ...p,
+        instructionAccountIndices: p.instructionAccountIndices.map(remap),
+      })),
+    });
+    const writableRouterWire = new Uint8Array(
+      getTransactionEncoder().encode({
+        messageBytes: writableRouterMsg as unknown as typeof tx.messageBytes,
+        signatures: { [base.accounts.taker]: null },
+      }),
+    );
+    expect(
+      await unpackLiquidMeshTransaction(writableRouterWire, REQ, base.accounts, noRpc),
+    ).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "commission_recipient",
     });
   });
 });

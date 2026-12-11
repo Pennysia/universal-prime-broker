@@ -190,10 +190,17 @@ function checkSwapStructure(
     return { ok: false, reason: "swap_taker" };
   }
   if (!onlyTakerSigns(swap, accounts.taker)) return { ok: false, reason: "swap_signer" };
-  if (swap.accounts[A.commissionRecipient]?.address !== LIQUIDMESH_ROUTER_PROGRAM) {
+  const isReadonly = (idx: number, expected: Address): boolean => {
+    const meta = swap.accounts[idx];
+    return meta?.address === expected && meta.role === "r";
+  };
+  if (swap.accounts[A.inputMint]?.role !== "r" || swap.accounts[A.outputMint]?.role !== "r") {
+    return { ok: false, reason: "swap_mints" };
+  }
+  if (!isReadonly(A.commissionRecipient, LIQUIDMESH_ROUTER_PROGRAM)) {
     return { ok: false, reason: "commission_recipient" };
   }
-  if (swap.accounts[A.posSlippageRecipient]?.address !== LIQUIDMESH_ROUTER_PROGRAM) {
+  if (!isReadonly(A.posSlippageRecipient, LIQUIDMESH_ROUTER_PROGRAM)) {
     return { ok: false, reason: "pos_slippage_recipient" };
   }
   const sellProg = tokenProgramOf(request.sell);
@@ -201,10 +208,11 @@ function checkSwapStructure(
   if (
     sellProg === null ||
     buyProg === null ||
-    swap.accounts[A.inputTokenProgram]?.address !== sellProg ||
-    swap.accounts[A.outputTokenProgram]?.address !== buyProg ||
-    swap.accounts[A.ataProgram]?.address !== ATA_PROGRAM ||
-    swap.accounts[A.systemProgram]?.address !== SYSTEM_PROGRAM
+    !isReadonly(A.inputTokenProgram, sellProg) ||
+    !isReadonly(A.outputTokenProgram, buyProg) ||
+    !isReadonly(A.ataProgram, ATA_PROGRAM) ||
+    !isReadonly(A.systemProgram, SYSTEM_PROGRAM) ||
+    !isReadonly(A.routerProgram, LIQUIDMESH_ROUTER_PROGRAM)
   ) {
     return { ok: false, reason: "swap_programs" };
   }
