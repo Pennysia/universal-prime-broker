@@ -137,6 +137,23 @@ describe("priceFromLevels", () => {
     });
   });
 
+  it("rounds indicative output down (floor) even when the fractional remainder is >= 0.5", () => {
+    const maker: MakerPriceLevels[] = [
+      {
+        maker: "mm-beta",
+        levels: [
+          { q: "0", p: "150.25" },
+          { q: "2", p: "150.25" },
+        ],
+      },
+    ];
+    // 1_000_005 lamports * 150.25 USDC/SOL = 150_250.75125 raw USDC -> floors to 150_250
+    expect(priceFromLevels(maker, request(1_000_005n))).toMatchObject({
+      ok: true,
+      value: { out: 150_250n },
+    });
+  });
+
   it("refuses malformed decimal strings (exponents, negatives, zero price) and unreviewed mints", () => {
     const expQ: MakerPriceLevels[] = [{ maker: "m", levels: [{ q: "1e2", p: "150" }] }];
     expect(priceFromLevels(expQ, request(1_000_000_000n))).toMatchObject({
