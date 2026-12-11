@@ -150,8 +150,10 @@ describe("connect", () => {
       error: null,
     });
     expect(timers.pending()).toBe(0);
-    deferred.resolve?.({ accounts: [fake.account] });
+    // Settled immediately without waiting for the hanging wallet promise.
     await pending;
+    deferred.resolve?.({ accounts: [fake.account] });
+    await flush();
     expect(store.get().status).toBe("disconnected");
 
     // No-op when already connected.
@@ -229,17 +231,23 @@ describe("signTransaction", () => {
     expect(timers.pending()).toBe(0);
   });
 
-  it("refuses signTransaction outputs when outputs.length !== 1", async () => {
+  it("refuses signTransaction outputs when outputs is not a 1-element array", async () => {
     const tx = unsigned();
     const signed = tx.slice();
     signed.fill(9, 1, 65);
-    for (const outputs of [[], [{ signedTransaction: signed }, { signedTransaction: signed }]]) {
+    const badOutputs: readonly unknown[] = [
+      [],
+      [{ signedTransaction: signed }, { signedTransaction: signed }],
+      null,
+      { length: 1, 0: { signedTransaction: signed } },
+    ];
+    for (const outputs of badOutputs) {
       const { store, target, at } = setup();
       const odd: UsableWallet = {
         ...target,
         sign: {
           ...target.sign,
-          signTransaction: async () => outputs,
+          signTransaction: async () => outputs as readonly { signedTransaction: Uint8Array }[],
         },
       };
       await store.connect(odd);

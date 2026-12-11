@@ -125,6 +125,7 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
   let generation = 0;
   let unfollow: (() => void) | null = null;
   let connectTimer: TimerHandle | null = null;
+  let cancelConnect: (() => void) | null = null;
   const pendingSigns = new Set<() => void>();
   const tried = new Set<string>();
   const listeners = new Set<() => void>();
@@ -133,10 +134,11 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     for (const listener of listeners) listener();
   };
 
-  const clearConnectTimer = () => {
-    if (connectTimer === null) return;
-    deps.timers.clearTimeout(connectTimer);
+  const stopConnect = (abort: boolean) => {
+    if (connectTimer !== null) deps.timers.clearTimeout(connectTimer);
     connectTimer = null;
+    if (abort) cancelConnect?.();
+    cancelConnect = null;
   };
 
   const abortSigns = () => {
@@ -144,11 +146,7 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     pendingSigns.clear();
   };
 
-  async function sign(
-    signer: Wallet,
-    transaction: Uint8Array,
-    expiresAt: UnixMs,
-  ): Promise<Uint8Array> {
+  async function sign(signer: Wallet, transaction: Uint8Array, expiresAt: UnixMs) {
     const current = target;
     const from = account;
     const at = generation;
@@ -173,7 +171,7 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
         aborted,
       ]);
       if (generation !== at) throw new WalletError("not_connected");
-      if (outputs.length !== 1) throw new WalletError("changed");
+      if (!Array.isArray(outputs) || outputs.length !== 1) throw new WalletError("changed");
       const signed = outputs[0]?.signedTransaction;
       if (!(signed instanceof Uint8Array) || !sameMessage(transaction, signed)) {
         throw new WalletError("changed");
@@ -190,7 +188,7 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
 
   const reset = () => {
     generation += 1;
-    clearConnectTimer();
+    stopConnect(true);
     abortSigns();
     unfollow?.();
     unfollow = null;
@@ -224,23 +222,24 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     const silent = options.silent === true;
     set({ status: "connecting", name: next.name, address: null, error: null });
     let accounts: readonly WalletAccount[];
-    const timeout = new Promise<never>((_, reject) => {
+    const wait = new Promise<never>((_, reject) => {
       connectTimer = deps.timers.setTimeout(
         () => reject(new WalletError("timeout")),
         CONNECT_TIMEOUT_MS,
       );
+      cancelConnect = () => reject(new WalletError("not_connected"));
     });
     try {
       ({ accounts } = await Promise.race([
         next.connect.connect(silent ? { silent: true } : undefined),
-        timeout,
+        wait,
       ]));
     } catch (error) {
       if (generation !== at) return;
       set({ ...DISCONNECTED, error: connectErrorCode(error, silent) });
       return;
     } finally {
-      if (generation === at) clearConnectTimer();
+      if (generation === at) stopConnect(false);
     }
     if (generation !== at) return;
     const chosen = signingAccount(accounts);
@@ -268,11 +267,10 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
       if (state.status === "connecting") drop();
     },
     disconnect() {
-      const prev = target;
+      const disconnectFn = target?.disconnect;
       deps.memory?.save(null);
       drop();
-      const disconnectFn = prev?.disconnect;
-      if (disconnectFn !== null && disconnectFn !== undefined) {
+      if (disconnectFn) {
         void Promise.resolve()
           .then(() => disconnectFn.disconnect())
           .catch(() => undefined);
