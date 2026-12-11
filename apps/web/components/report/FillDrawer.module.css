@@ -15,6 +15,7 @@
   bottom: 0;
   width: min(var(--drawer-width), 100vw);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border-left: 1px solid var(--border);
   padding: var(--space-5);

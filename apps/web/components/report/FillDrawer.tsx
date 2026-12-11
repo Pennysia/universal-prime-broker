@@ -162,7 +162,7 @@ export function FillDrawer({ row, onClose }: FillDrawerProps) {
         tabIndex={-1}
         onClick={onClose}
       />
-      <aside className={styles["drawer"]} role="dialog" aria-modal="true" aria-label="Fill">
+      <div className={styles["drawer"]} role="dialog" aria-modal="true" aria-label="Fill">
         <header className={styles["head"]}>
           <h2>
             {legLabel(row.sell)} → {buy}
@@ -240,7 +240,7 @@ export function FillDrawer({ row, onClose }: FillDrawerProps) {
 
         <h3>Reference</h3>
         <Reference row={row} />
-      </aside>
+      </div>
     </>
   );
 }
