@@ -92,7 +92,7 @@ export async function buildOrder(
   );
   const { ticket } = issueTicket(
     { store: deps.store, contexts: deps.contexts, clock: deps.clock, random: deps.random },
-    { prepared, quoted, parts, taker: request.taker },
+    { prepared, quoted, taker: request.taker },
   );
   deps.log.info("order.built", { provider: provider.id, checks: ticket.checks.length });
   return ticket;

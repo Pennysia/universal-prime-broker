@@ -52,6 +52,7 @@ export interface Check {
 export interface OrderTerms {
   sell: TokenAmount;
   minOut: TokenAmount;
+  /** The simulated delivery of the exact bytes the wallet signs; at least `minOut`. */
   expectedOut: TokenAmount;
   fees: FeeLine[];
 }

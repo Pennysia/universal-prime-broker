@@ -6,6 +6,11 @@
  * before its last valid block height. The order keeps the stages its receipt and report row
  * show: the market at quote time, the quoted gross out, the signed minimum and the simulated
  * delivery.
+ *
+ * Expected is the simulated delivery of the exact bytes the wallet signs, never the provider's
+ * own claim at rebuild (its `quotedOut`): a provider that overstates its route cannot inflate
+ * the figure the order page shows. The effects check has already refused a delivery below the
+ * floor, so the minimum never exceeds Expected.
  */
 import { crossPrice } from "@upb/core/bps";
 import { encodeBase64 } from "@upb/core/contract/transaction";
@@ -20,7 +25,7 @@ import { SYSTEM_PROGRAM, WSOL_MINT } from "@upb/solana/constants";
 import { buildChecks } from "@upb/solana/tx/checks";
 import { checkEffects, type Effects } from "@upb/solana/tx/effects";
 import { unsignedTransaction } from "@upb/solana/tx/serialize";
-import type { AccountInfo, SwapParts } from "@upb/solana/types";
+import type { AccountInfo } from "@upb/solana/types";
 import type { OrderStore, QuotedOffer, StoredOrder } from "../../../apis";
 import type { RandomFn } from "../../../module";
 import type { BuildContext, ContextBook } from "../context";
@@ -37,7 +42,6 @@ export interface IssueDeps {
 export interface IssueInput {
   prepared: Prepared;
   quoted: QuotedOffer;
-  parts: SwapParts;
   taker: Wallet;
 }
 
@@ -87,7 +91,7 @@ function feeLines(prepared: Prepared, quoted: QuotedOffer): FeeLine[] {
 }
 
 export function issueTicket(deps: IssueDeps, input: IssueInput): Issued {
-  const { prepared, quoted, parts, taker } = input;
+  const { prepared, quoted, taker } = input;
   const { offer } = quoted;
   const { composed, info, sim } = prepared;
   const amount = offer.sell.raw;
@@ -106,7 +110,7 @@ export function issueTicket(deps: IssueDeps, input: IssueInput): Issued {
   const terms = {
     sell: offer.sell,
     minOut: { mint: buy, raw: floor },
-    expectedOut: { mint: buy, raw: parts.quotedOut },
+    expectedOut: { mint: buy, raw: effects.delivered },
     fees: feeLines(prepared, quoted),
   };
   const now = deps.clock.now();

@@ -80,7 +80,7 @@ export async function builtOrder(
   };
   const { order } = issueTicket(
     { store, contexts, clock, random },
-    { prepared, quoted: offer, parts, taker: signer.wallet },
+    { prepared, quoted: offer, taker: signer.wallet },
   );
   // Build reads are done: later tests count only what submit and the settler do.
   chain.calls.length = 0;
