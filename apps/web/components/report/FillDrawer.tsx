@@ -1,3 +1,4 @@
+import { formatPrice } from "@upb/core/format";
 import type { FillRow } from "@upb/core/model/report";
 import type { ReactNode } from "react";
 import {
@@ -9,14 +10,16 @@ import {
   ladder,
 } from "../../lib/report/ladder";
 import { legLabel, unpricedLabel, unpricedTitle } from "../../lib/report/reasons";
+import { isDerivedUsd, usdPriceAgeMs } from "../../lib/report/usd-price";
 import { poolUrl, shortAddress, txUrl } from "../../lib/ui/links";
-import { methodLabel, sourceNoteText, utcTime } from "../../lib/ui/source-note";
+import { methodLabel, sourceLine, sourceNoteText, utcTime } from "../../lib/ui/source-note";
 import { Age } from "../ui/Age";
 import { Amount } from "../ui/Amount";
 import { Badge } from "../ui/Badge";
 import { Bps } from "../ui/Bps";
 import { ExternalLink } from "../ui/ExternalLink";
 import { SourceNote } from "../ui/SourceNote";
+import { Unknown } from "../ui/Unknown";
 import { Usd } from "../ui/Usd";
 import styles from "./FillDrawer.module.css";
 
@@ -26,6 +29,44 @@ function Item({ label, children }: { label: ReactNode; children: ReactNode }) {
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+/** The dollar price every USD figure of the row rests on: value, source and age. */
+function UsdPrice({ row }: { row: FillRow }) {
+  const usd = row.reference?.buyUsd ?? null;
+  if (usd === null) {
+    return (
+      <Item label="USD price">
+        <Unknown why="No dollar price for the bought token" />
+      </Item>
+    );
+  }
+  const derived = isDerivedUsd(usd.source);
+  return (
+    <>
+      <Item label="USD price">
+        <span className={styles["usd"]}>
+          {derived ? (
+            <Badge tone="warn" title="Sold token's USD price divided by the reference price">
+              Derived
+            </Badge>
+          ) : null}
+          <span title={sourceNoteText(usd.source)}>
+            {formatPrice(usd.value)} per {legLabel(row.buy)}
+          </span>
+        </span>
+      </Item>
+      <Item label="USD source">{sourceLine(usd.source)}</Item>
+      <Item label="USD age">
+        <Age
+          ms={usdPriceAgeMs(row)}
+          bound="upper"
+          why="No time for the dollar price"
+          title="Fill time minus the start of the oldest candle used"
+        />
+      </Item>
+    </>
   );
 }
 
@@ -87,6 +128,7 @@ function Reference({ row }: { row: FillRow }) {
             why={reason === null ? "No dollar price for the bought token" : why}
           />
         </Item>
+        <UsdPrice row={row} />
       </dl>
       <SourceNote source={ref.price.source} evidence={ref.evidence} />
       {row.flags.includes("own_trade_in_window") ? (

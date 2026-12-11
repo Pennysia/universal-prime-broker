@@ -1,5 +1,5 @@
 import { FILL_ROW_EXAMPLE } from "@upb/core/contract/examples/report";
-import type { Mint, Raw } from "@upb/core/model/amount";
+import { type Mint, priceE18, type Raw, unixMs } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
 import type { FillRow } from "@upb/core/model/report";
 import { describe, expect, it } from "vitest";
@@ -152,5 +152,74 @@ describe("FillDrawer, a fill a reference guard left unpriced (decision 0006)", (
 
   it("a priced row has no status line", () => {
     expect(structure(<FillDrawer row={upb} onClose={() => {}} />)).not.toContain("<dt>Status</dt>");
+  });
+});
+
+describe("FillDrawer, the dollar price behind Cost and Fees in USD", () => {
+  const USDC = upb.buy.mint;
+  const withUsd = (endpoint: string, observedAt: number | null): FillRow => {
+    const ref = upb.reference;
+    if (ref === null) throw new Error("the example has a reference");
+    return {
+      ...upb,
+      reference: {
+        ...ref,
+        buyUsd: {
+          value: { value: priceE18(999_800_000_000_000_000n), base: USDC, quote: "usd" },
+          source: { id: "geckoterminal", endpoint },
+          observedAt: observedAt === null ? null : unixMs(observedAt),
+          fetchedAt: unixMs(upb.blockTime + 600_000),
+        },
+      },
+    };
+  };
+
+  it("shows the bought token's own USD candle: value, source and age", () => {
+    const h = structure(
+      <FillDrawer
+        row={withUsd("GT pool OHLCV minute", upb.blockTime - 64_000)}
+        onClose={() => {}}
+      />,
+    );
+    expect(h).toContain(
+      item(
+        "USD price",
+        '<span><span title="GeckoTerminal · GT pool OHLCV minute">$0.9998 per USDC</span></span>',
+      ),
+    );
+    expect(h).toContain(item("USD source", "GeckoTerminal · GT pool OHLCV minute"));
+    expect(h).toContain(
+      item(
+        "USD age",
+        '<span title="Fill time minus the start of the oldest candle used">≤ 64 s</span>',
+      ),
+    );
+    expect(h).not.toContain("Derived");
+  });
+
+  it("marks a value derived from the sold token", () => {
+    const endpoint = "GT pool OHLCV minute, derived from the sold token";
+    const h = structure(
+      <FillDrawer row={withUsd(endpoint, upb.blockTime - 120_000)} onClose={() => {}} />,
+    );
+    expect(h).toContain(
+      '<span title="Sold token&#x27;s USD price divided by the reference price">Derived</span>',
+    );
+    expect(h).toContain(item("USD source", `GeckoTerminal · ${endpoint}`));
+    expect(h).toContain(">≤ 2 min</span>");
+  });
+
+  it("says when there is none, and an unknown age, never 0", () => {
+    const none = structure(<FillDrawer row={upb} onClose={() => {}} />);
+    expect(none).toContain(
+      item("USD price", '<span title="No dollar price for the bought token">—</span>'),
+    );
+    expect(none).not.toContain("USD source");
+    const ageless = structure(
+      <FillDrawer row={withUsd("GT pool OHLCV minute", null)} onClose={() => {}} />,
+    );
+    expect(ageless).toContain(
+      item("USD age", '<span title="No time for the dollar price">—</span>'),
+    );
   });
 });
