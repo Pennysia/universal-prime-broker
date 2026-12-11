@@ -2,6 +2,7 @@
 
 import type { ProviderView } from "@upb/core/contract/meta";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import {
   PROVIDER_CATEGORIES,
@@ -10,7 +11,9 @@ import {
   providerPath,
 } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
 import { ProviderLogo } from "../ui/ProviderLogo";
+import { DIRECT_SOLANA_AMMS, ExecutionLayers, PERPS_VENUE_META } from "./ExecutionLayers";
 import styles from "./providers.module.css";
 
 type StatusTone = "up" | "warn" | "muted";
@@ -28,34 +31,60 @@ const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
   muted: "statusMuted",
 };
 
-/** Providers directory: live /api/v1/meta summary stats and category-grouped provider cards. */
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+
+/** Providers Hub: all 3 execution layers (15 Spot providers, 12 Direct Solana AMMs, 3 Perps venues). */
 export function ProvidersDirectory() {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
+  const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void defaultFetch("/api/v1/perps/markets", {
+      headers: { accept: "application/json" },
+      signal: ctrl.signal,
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<PerpsMarketsResponse>) : null))
+      .then((body) => {
+        if (!ctrl.signal.aborted && body !== null && Array.isArray(body.venues)) {
+          setPerpsVenues(body.venues);
+        }
+      })
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, []);
+
   const byId = new Map((meta.data?.providers ?? []).map((p) => [p.id, p]));
   const activeCount = meta.data ? meta.data.providers.filter((p) => p.enabled).length : null;
-  const keylessCount = PROVIDER_PROFILES.filter((p) => !p.keyed).length;
-  const keyedCount = PROVIDER_PROFILES.length - keylessCount;
+  const livePerpMarkets =
+    perpsVenues !== null ? perpsVenues.reduce((sum, v) => sum + (v.ok ? v.count : 0), 0) : null;
 
   const stats = [
     {
-      label: "Liquidity sources",
+      label: "Spot providers",
       value: String(PROVIDER_PROFILES.length),
-      note: "Aggregators, AMMs, and RFQ market makers queried per order",
+      note:
+        activeCount === null
+          ? "Aggregators, AMMs & RFQ makers queried per swap"
+          : `${activeCount} actively quoting live right now`,
     },
     {
-      label: "Quoting now",
-      value: activeCount === null ? "—" : String(activeCount),
-      note: "Enabled on this server and competing on live quotes",
+      label: "Direct on-chain AMMs",
+      value: String(DIRECT_SOLANA_AMMS.length),
+      note: "Raydium, Orca, Meteora, PumpSwap, Phoenix & more",
     },
     {
-      label: "Keyless sources",
-      value: String(keylessCount),
-      note: `${keyedCount} additional providers activate automatically when keys are set`,
+      label: "Solana Perps venues",
+      value: String(PERPS_VENUE_META.length),
+      note:
+        livePerpMarkets !== null
+          ? `${livePerpMarkets} live perpetual markets across 3 venues`
+          : "Pacifica, Phoenix Perps & Jupiter Perps",
     },
     {
       label: "On-chain guard",
       value: "100%",
-      note: "Every order enforces your signed minimum output on-chain",
+      note: "Every spot swap enforces your signed minimum output on-chain",
     },
   ];
 
@@ -64,10 +93,10 @@ export function ProvidersDirectory() {
       <header className={styles["header"]}>
         <h1>Providers</h1>
         <p className={styles["lede"]}>
-          Pennysia queries every enabled liquidity source at the same moment and ranks their offers
-          strictly by what reaches your wallet after all fees. Each provider returns one swap
-          instruction; Pennysia checks it against the allowlist, appends your on-chain minimum
-          guard, and simulates it before you sign.
+          Pennysia routes across three execution layers: {PROVIDER_PROFILES.length} spot liquidity
+          providers, {DIRECT_SOLANA_AMMS.length} direct on-chain Solana AMMs, and{" "}
+          {PERPS_VENUE_META.length} Solana perpetual futures venues. Offers are ranked strictly by
+          net output after fees, with on-chain minimum protection and pre-sign simulation.
         </p>
       </header>
 
@@ -107,9 +136,11 @@ export function ProvidersDirectory() {
         );
       })}
 
+      <ExecutionLayers perpsVenues={perpsVenues} />
+
       <p className={styles["footNote"]}>
         How offers are ranked and protected: <Link href="/how-it-works">How it works</Link> ·{" "}
-        <Link href="/status">Live data status</Link>
+        <Link href="/perps">Solana Perps</Link> · <Link href="/status">Live data status</Link>
       </p>
     </article>
   );

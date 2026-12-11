@@ -1,4 +1,3 @@
-import type { ProviderView } from "@upb/core/contract/meta";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -10,56 +9,55 @@ import {
   type MarketPulse,
   TOKEN_CATEGORIES,
 } from "../../lib/market/catalog";
-import { PROVIDER_PROFILES, providerPath, tokenPath } from "../../lib/providers/catalog";
+import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
-import { ProviderLogo } from "../ui/ProviderLogo";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotMeter } from "../visuals/DotMeter";
 import { DotSpark } from "../visuals/DotSpark";
 import styles from "./HeroCards.module.css";
+import {
+  type HeroIntelligenceData,
+  type HeroIntelMover,
+  resolveIntelTokenHref,
+} from "./HeroIntelCards";
 
 const LEAD_DOT_GRID = { cols: 40, rows: 10, scale: 0.6 } as const;
 const MOVE_DOTS = 8;
-const NON_STABLE_CATS = TOKEN_CATEGORIES.filter((c) => c.id !== "stable");
-const STAT_AUDIT = [
-  { term: "Realized cost", value: "bps & USD" },
-  { term: "Reference", value: "Market candles" },
-  { term: "Access", value: "Read-only" },
-] as const;
+const CORE_CATS = TOKEN_CATEGORIES.filter((c) => c.id !== "stable").slice(0, 5);
 
-type Cta = { readonly href: string; readonly label: string };
-type StatItem = { readonly term: string; readonly value: string | number };
+export type FrameProps = {
+  readonly id: string;
+  readonly title: string;
+  readonly tag: string;
+  readonly note: string;
+  readonly cta?: readonly [string, string];
+  readonly big?: ReactNode;
+  readonly sub?: ReactNode;
+  readonly children: ReactNode;
+};
 
-function CardFrame(p: {
-  id: string;
-  title: string;
-  tag: string;
-  note: string;
-  cta?: Cta;
-  figure?: { readonly big: ReactNode; readonly sub: ReactNode };
-  children: ReactNode;
-}) {
+export function CardFrame({ id, title, tag, note, cta, big, sub, children }: FrameProps) {
   return (
-    <section className={styles["card"]} aria-labelledby={p.id}>
+    <section className={styles["card"]} aria-labelledby={id}>
       <div className={styles["head"]}>
-        <h2 id={p.id} className={styles["title"]}>
-          {p.title}
+        <h2 id={id} className={styles["title"]}>
+          {title}
         </h2>
-        <span className={styles["tag"]}>{p.tag}</span>
+        <span className={styles["tag"]}>{tag}</span>
       </div>
-      {p.figure ? (
+      {big !== undefined ? (
         <div className={styles["heroFigure"]}>
-          <span className={styles["big"]}>{p.figure.big}</span>
-          <span className={styles["sub"]}>{p.figure.sub}</span>
+          <span className={styles["big"]}>{big}</span>
+          <span className={styles["sub"]}>{sub}</span>
         </div>
       ) : null}
-      {p.children}
+      {children}
       <div className={styles["foot"]}>
-        <p className={styles["footNote"]}>{p.note}</p>
-        {p.cta ? (
-          <Link href={p.cta.href} className={styles["primaryBtn"]} prefetch={false}>
-            {p.cta.label}
+        <p className={styles["footNote"]}>{note}</p>
+        {cta ? (
+          <Link href={cta[0]} className={styles["primaryBtn"]} prefetch={false}>
+            {cta[1]}
           </Link>
         ) : null}
       </div>
@@ -67,13 +65,13 @@ function CardFrame(p: {
   );
 }
 
-function StatTiles({ items, cols = 2 }: { items: readonly StatItem[]; cols?: 2 | 3 }) {
+export function StatTiles({ items }: { readonly items: readonly (readonly [string, string])[] }) {
   return (
-    <dl className={cols === 3 ? styles["statsThree"] : styles["stats"]}>
-      {items.map((item) => (
-        <div key={item.term} className={styles["statBox"]}>
-          <dt className={styles["statTerm"]}>{item.term}</dt>
-          <dd className={styles["statVal"]}>{item.value}</dd>
+    <dl className={items.length === 3 ? styles["statsThree"] : styles["stats"]}>
+      {items.map(([term, val]) => (
+        <div key={term} className={styles["statBox"]}>
+          <dt className={styles["statTerm"]}>{term}</dt>
+          <dd className={styles["statVal"]}>{val}</dd>
         </div>
       ))}
     </dl>
@@ -83,30 +81,67 @@ function StatTiles({ items, cols = 2 }: { items: readonly StatItem[]; cols?: 2 |
 export function MarketTodayCard({
   pulse,
   tokens = [],
+  intelligence = null,
 }: {
   readonly pulse: MarketPulse;
   readonly tokens?: readonly EnrichedToken[];
+  readonly intelligence?: HeroIntelligenceData | null;
 }) {
+  const g = intelligence?.global ?? null;
+  const solUp = intelligence?.solSentiment?.upPct ?? null;
+  const solDom = g?.solDominancePct ?? null;
+  const hasGlobal = g?.totalMarketCapUsd != null;
+  const stats: (readonly [string, string])[] = [
+    ["24h volume", formatCompact(pulse.totalVolume24h)],
+    ["Market cap", formatCompact(pulse.totalMarketCap)],
+    ...(hasGlobal
+      ? ([["SOL dominance", solDom !== null ? `${solDom.toFixed(1)}%` : "—"]] as const)
+      : []),
+  ];
+  const sentimentClass =
+    solUp !== null && solUp >= 50 ? styles["sentimentUp"] : styles["sentimentDown"];
+
   return (
     <CardFrame
       id="hcard-pulse"
-      title="Market today"
-      tag="24h"
-      note="Weighted by market cap. Stablecoins are left out of the move and the dots."
-      cta={{ href: "/compare", label: "Compare tokens →" }}
-      figure={{
-        big: <ChangeBadge value={pulse.weightedChange24h} variant="arrow" />,
-        sub: (
+      title="Market pulse & sentiment"
+      tag={hasGlobal ? "Live" : "24h"}
+      note="Global macro via CoinGecko. Solana breadth excludes stablecoins."
+      cta={["/markets", "Markets hub →"]}
+      big={
+        hasGlobal ? (
+          <>
+            {formatCompact(g.totalMarketCapUsd)}{" "}
+            <ChangeBadge value={g.marketCapChange24hPct} variant="arrow" />
+          </>
+        ) : (
+          <ChangeBadge value={pulse.weightedChange24h} variant="arrow" />
+        )
+      }
+      sub={
+        hasGlobal ? (
+          <>
+            Global cap{solDom !== null ? ` · SOL ${solDom.toFixed(1)}% dom` : ""}{" "}
+            {solUp !== null ? (
+              <span className={cx(styles["sentimentPill"], sentimentClass)}>
+                SOL {Math.round(solUp)}% bullish
+              </span>
+            ) : null}
+          </>
+        ) : (
           <>
             <span className={styles["up"]}>{pulse.upCount} up</span> ·{" "}
             <span className={styles["down"]}>{pulse.downCount} down</span> of {pulse.marks.length}{" "}
             tokens
           </>
-        ),
-      }}
+        )
+      }
     >
       <figure className={styles["fieldBox"]}>
-        <span className={styles["fieldLabel"]}>Market breadth</span>
+        <span className={styles["fieldLabel"]}>
+          Solana breadth · <span className={styles["up"]}>{pulse.upCount} up</span> ·{" "}
+          <span className={styles["down"]}>{pulse.downCount} down</span>
+        </span>
         <DotMeter
           count={pulse.marks.length}
           marks={pulse.marks}
@@ -115,7 +150,7 @@ export function MarketTodayCard({
       </figure>
       {tokens.length > 0 ? (
         <ul className={styles["types"]} aria-label="Each category's move today">
-          {NON_STABLE_CATS.map((cat) => (
+          {CORE_CATS.map((cat) => (
             <li key={cat.id}>
               <Link href={`/category/${cat.slug}`} className={styles["typeChip"]} prefetch={false}>
                 <span>{cat.label}</span>
@@ -125,12 +160,7 @@ export function MarketTodayCard({
           ))}
         </ul>
       ) : null}
-      <StatTiles
-        items={[
-          { term: "24h volume", value: formatCompact(pulse.totalVolume24h) },
-          { term: "Market cap", value: formatCompact(pulse.totalMarketCap) },
-        ]}
-      />
+      <StatTiles items={stats} />
     </CardFrame>
   );
 }
@@ -139,44 +169,62 @@ function MoverColumn(p: {
   title: string;
   dir: "up" | "down";
   list: readonly EnrichedToken[];
+  cgList: readonly HeroIntelMover[];
   topAbs: number;
 }) {
-  const [lead, ...rest] = p.list.slice(0, 4);
+  const [lead, ...solRest] = p.list.slice(0, 4);
+  const cgRows = p.cgList.slice(0, lead ? 3 : 4);
+  const sideTone = p.dir === "up" ? styles["sideUp"] : styles["sideDown"];
   return (
     <div className={styles["side"]}>
-      <h3
-        className={cx(styles["sideTitle"], p.dir === "up" ? styles["sideUp"] : styles["sideDown"])}
-      >
-        {p.title}
-      </h3>
-      {!lead ? (
+      <h3 className={cx(styles["sideTitle"], sideTone)}>{p.title}</h3>
+      {!lead && cgRows.length === 0 ? (
         <p className={styles["emptyNote"]}>
           No {p.dir === "up" ? "gainers" : "decliners"} right now.
         </p>
       ) : (
         <>
-          <Link href={tokenPath(lead.symbol)} className={styles["moverLead"]} prefetch={false}>
-            <span className={styles["leadHead"]}>
-              <TokenLogo url={lead.logoUrl} mint={lead.mint} symbol={lead.symbol} size={32} />
-              <span className={styles["moverId"]}>
-                <span className={styles["moverSym"]}>{lead.symbol}</span>
-                <span className={styles["moverPrice"]}>{formatUsd(lead.priceUsd)}</span>
+          {lead ? (
+            <Link href={tokenPath(lead.symbol)} className={styles["moverLead"]} prefetch={false}>
+              <span className={styles["leadHead"]}>
+                <TokenLogo url={lead.logoUrl} mint={lead.mint} symbol={lead.symbol} size={32} />
+                <span className={styles["moverId"]}>
+                  <span className={styles["moverSym"]}>{lead.symbol}</span>
+                  <span className={styles["moverPrice"]}>{formatUsd(lead.priceUsd)}</span>
+                </span>
+                <ChangeBadge value={lead.change24hPct} variant="arrow" />
               </span>
-              <ChangeBadge value={lead.change24hPct} variant="arrow" />
-            </span>
-            <DotSpark
-              values={lead.sparkline24h ?? lead.sparkline7d}
-              change={lead.change24hPct}
-              size="mini"
-              grid={LEAD_DOT_GRID}
-              className={styles["leadChart"] ?? ""}
-              label={`24-hour trend for ${lead.symbol}`}
-            />
-          </Link>
-          {rest.length > 0 ? (
+              <DotSpark
+                values={lead.sparkline24h ?? lead.sparkline7d}
+                change={lead.change24hPct}
+                size="mini"
+                grid={LEAD_DOT_GRID}
+                className={styles["leadChart"] ?? ""}
+                label={`24-hour trend for ${lead.symbol}`}
+              />
+            </Link>
+          ) : null}
+          {cgRows.length > 0 ? (
+            <ol className={styles["miniList"]} start={lead ? 2 : 1}>
+              {cgRows.map((m) => (
+                <li key={m.id}>
+                  <Link
+                    href={resolveIntelTokenHref(m, "/markets#movers")}
+                    className={styles["miniRow"]}
+                    prefetch={false}
+                  >
+                    <TokenLogo url={m.logoUrl} mint={m.solanaMint} symbol={m.symbol} size={20} />
+                    <span className={styles["moverSym"]}>{m.symbol}</span>
+                    <span className={styles["moverPrice"]}>{formatUsd(m.priceUsd)}</span>
+                    <ChangeBadge value={m.change24hPct} variant="arrow" />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : solRest.length > 0 ? (
             <ol className={styles["miniList"]} start={2}>
-              {rest.map((t) => {
-                const filled =
+              {solRest.map((t) => {
+                const fill =
                   p.topAbs > 0 ? (Math.abs(t.change24hPct ?? 0) / p.topAbs) * MOVE_DOTS : 0;
                 return (
                   <li key={t.mint}>
@@ -185,9 +233,9 @@ function MoverColumn(p: {
                       <span className={styles["moverSym"]}>{t.symbol}</span>
                       <DotMeter
                         count={MOVE_DOTS}
-                        filled={filled}
+                        filled={fill}
                         tone={p.dir}
-                        label={`${Math.round((filled / MOVE_DOTS) * 100)}% of the day's biggest move`}
+                        label={`${Math.round((fill / MOVE_DOTS) * 100)}% of the day's biggest move`}
                       />
                       <ChangeBadge value={t.change24hPct} variant="arrow" />
                     </Link>
@@ -202,7 +250,13 @@ function MoverColumn(p: {
   );
 }
 
-export function BiggestMovesCard({ movers }: { readonly movers: BiggestMovers }) {
+export function BiggestMovesCard({
+  movers,
+  intelligence = null,
+}: {
+  readonly movers: BiggestMovers;
+  readonly intelligence?: HeroIntelligenceData | null;
+}) {
   const topAbs = Math.max(
     0,
     ...movers.up.slice(0, 4).map((t) => Math.abs(t.change24hPct ?? 0)),
@@ -213,85 +267,25 @@ export function BiggestMovesCard({ movers }: { readonly movers: BiggestMovers })
       id="hcard-moves"
       title="Biggest moves"
       tag="24h"
-      note="Reviewed non-stable tokens ranked by observed 24h change."
+      note="Solana reviewed movers & CoinGecko 24h leaders."
+      cta={["/markets#movers", "All movers →"]}
     >
       <div className={styles["sides"]}>
-        <MoverColumn title="▲ Top gainers" dir="up" list={movers.up} topAbs={topAbs} />
-        <MoverColumn title="▼ Top decliners" dir="down" list={movers.down} topAbs={topAbs} />
+        <MoverColumn
+          title="▲ Top gainers"
+          dir="up"
+          list={movers.up}
+          cgList={intelligence?.gainers ?? []}
+          topAbs={topAbs}
+        />
+        <MoverColumn
+          title="▼ Top decliners"
+          dir="down"
+          list={movers.down}
+          cgList={intelligence?.losers ?? []}
+          topAbs={topAbs}
+        />
       </div>
-    </CardFrame>
-  );
-}
-
-export function FillAuditCard() {
-  return (
-    <CardFrame
-      id="hcard-audit"
-      title="Fill-Quality Audit"
-      tag="Live"
-      note="No wallet connection required. Missing candles stay unscored."
-      cta={{ href: "/report", label: "Audit a wallet →" }}
-      figure={{ big: "bps & USD", sub: "realized execution cost per historical swap" }}
-    >
-      <p className={styles["body"]}>
-        Paste any Solana wallet address to score past swaps against historical market candles in
-        basis points and dollars, with explicit uncertainty bands and fail-closed checks.
-      </p>
-      <StatTiles cols={3} items={STAT_AUDIT} />
-    </CardFrame>
-  );
-}
-
-const PROVIDER_MIX = [
-  {
-    term: "Aggregators",
-    value: PROVIDER_PROFILES.filter((p) => p.category === "aggregator").length,
-  },
-  { term: "RFQ makers", value: PROVIDER_PROFILES.filter((p) => p.category === "rfq").length },
-  { term: "AMM pools", value: PROVIDER_PROFILES.filter((p) => p.category === "amm").length },
-] as const;
-
-export function LiquiditySourcesCard({
-  providers,
-}: {
-  readonly providers: readonly ProviderView[] | null;
-}) {
-  const enabledMap = providers ? new Map(providers.map((p) => [p.id, p.enabled])) : null;
-  const active = providers ? providers.filter((p) => p.enabled).length : null;
-  const total = PROVIDER_PROFILES.length;
-  return (
-    <CardFrame
-      id="hcard-sources"
-      title={`${total} Liquidity Sources`}
-      tag="Live"
-      note="Every quote is ranked strictly by net tokens delivered to your wallet."
-      cta={{ href: "/providers", label: "All providers →" }}
-      figure={{
-        big: active !== null ? `${active}/${total}` : total,
-        sub:
-          active !== null
-            ? "active sources quoting Solana swaps right now"
-            : "aggregators, AMMs, and RFQ market makers integrated",
-      }}
-    >
-      <ul className={styles["providerGrid"]} aria-label="Integrated liquidity sources">
-        {PROVIDER_PROFILES.map((p) => (
-          <li key={p.id}>
-            <Link
-              href={providerPath(p.id)}
-              className={cx(
-                styles["providerChip"],
-                enabledMap?.get(p.id) === false && styles["providerOff"],
-              )}
-              prefetch={false}
-            >
-              <ProviderLogo provider={p.id} label={p.name} size={20} />
-              <span>{p.name}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <StatTiles cols={3} items={PROVIDER_MIX} />
     </CardFrame>
   );
 }

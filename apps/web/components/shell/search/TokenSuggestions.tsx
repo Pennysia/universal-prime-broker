@@ -47,13 +47,34 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
       ) : null}
 
       <span className={styles["rowId"]}>
-        <span className={styles["optName"]}>{item.label}</span>
+        <span className={styles["nameRow"]}>
+          <span className={styles["optName"]}>{item.label}</span>
+          {item.token ? (
+            <span className={styles["pills"]}>
+              <span
+                className={cx(
+                  styles["tierPill"],
+                  item.token.tier === "ecosystem"
+                    ? styles["tierEcosystem"]
+                    : styles["tierReviewed"],
+                )}
+              >
+                {item.token.tier === "ecosystem" ? "Ecosystem" : "Reviewed"}
+              </span>
+              {item.token.hasPerp ? <span className={styles["perpPill"]}>Perp</span> : null}
+            </span>
+          ) : null}
+        </span>
         {item.token ? (
           <span className={styles["rowSub"]}>
             {item.token.symbol} <span className={styles["mono"]}>{shortMint(item.token.mint)}</span>
           </span>
         ) : (
-          <span className={item.kind === "wallet" ? styles["mono"] : styles["rowSub"]}>
+          <span
+            className={
+              item.kind === "wallet" || item.badge === "Mint" ? styles["mono"] : styles["rowSub"]
+            }
+          >
             {item.sublabel}
           </span>
         )}

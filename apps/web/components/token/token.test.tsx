@@ -25,10 +25,12 @@ import {
 } from "./amount-math";
 import { BuyBox } from "./BuyBox";
 import { ProductTabs } from "./ProductTabs";
+import { marketFromProfile, profileToTokenInfo, type TokenProfileData } from "./profile-types";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { filterPickerTokens, TokenPickerDialog } from "./TokenPickerDialog";
 import { TokenProduct } from "./TokenProduct";
 import { TokenRail } from "./TokenRail";
+import { TokenSentimentCard } from "./TokenSentimentCard";
 
 const SOL = REVIEWED_TOKENS.find((t) => t.symbol === "SOL") as TokenInfo;
 const USDC = REVIEWED_TOKENS.find((t) => t.symbol === "USDC") as TokenInfo;
@@ -420,5 +422,77 @@ describe("TokenProduct and /t/[symbol] page", () => {
     expect(pumpHtml).toContain("Pump.fun");
     expect(pumpHtml).toContain("Token-2022");
     expect(pumpHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders TokenSentimentCard fundamentals and supports arbitrary ecosystem tokens", () => {
+    const ecoProfile: TokenProfileData = {
+      tier: "ecosystem",
+      mint: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
+      symbol: "LINK",
+      name: "Chainlink",
+      decimals: null,
+      program: null,
+      logoUrl: "https://coin-images.coingecko.com/coins/images/877/large/Chainlink_Logo_500.png",
+      coingeckoId: "chainlink",
+      sentimentUpPct: 65.12,
+      sentimentDownPct: 34.88,
+      marketCapRank: 17,
+      athUsd: 52.7,
+      athChangePct: -86.45,
+      athDate: "2021-05-09T16:13:57.000Z",
+      atlUsd: 0.148,
+      atlChangePct: 4717.2,
+      circulatingSupply: 766_850_000,
+      totalSupply: 1_000_000_000,
+      maxSupply: 1_000_000_000,
+      priceUsd: 7.14,
+      change24hPct: -2.12,
+      marketCapUsd: 5_474_000_000,
+      fdvUsd: 7_138_000_000,
+      volume24hUsd: 219_147_000,
+      description: "Decentralized oracle network connecting smart contracts with real-world data.",
+      links: {
+        website: "https://chain.link",
+        x: "https://x.com/chainlink",
+        coingecko: "https://www.coingecko.com/en/coins/chainlink",
+      },
+      observedAt: 1_700_000_000_000 as UnixMs,
+      source: "coingecko",
+    };
+    const ecoToken = profileToTokenInfo(ecoProfile);
+    expect(ecoToken).not.toBeNull();
+    expect(profileToTokenInfo({ ...ecoProfile, mint: "not-a-mint" })).toBeNull();
+    expect(marketFromProfile(ecoProfile)?.priceUsd).toBe(7.14);
+
+    const cardHtml = markup(
+      <TokenSentimentCard token={ecoToken as TokenInfo} initialProfile={ecoProfile} />,
+    );
+    expect(cardHtml).toContain("Sentiment &amp; fundamentals");
+    expect(cardHtml).toContain("Rank #17");
+    expect(cardHtml).toContain("Bullish 65.1%");
+    expect(cardHtml).toContain("Bearish 34.9%");
+    expect(cardHtml).toContain("$52.70");
+    expect(cardHtml).toContain("-86.5%");
+    expect(cardHtml).toContain("May 9, 2021");
+    expect(cardHtml).toContain("76.7% circulating");
+    expect(cardHtml).toContain("766.85M");
+    expect(cardHtml).toContain("1.00B");
+    expect(cardHtml).toContain("https://chain.link");
+    expect(cardHtml).toContain("https://x.com/chainlink");
+    expect(cardHtml).not.toMatch(/ style\s*=/);
+
+    const ecoHtml = markup(
+      <ApiProvider>
+        <WalletProvider>
+          <TokenProduct token={ecoToken as TokenInfo} initialProfile={ecoProfile} />
+        </WalletProvider>
+      </ApiProvider>,
+    );
+    expect(ecoHtml).toContain("Chainlink");
+    expect(ecoHtml).toContain(">Ecosystem<");
+    expect(ecoHtml).not.toContain("/brand/verified-badge.png");
+    expect(ecoHtml).toContain("$7.14");
+    expect(ecoHtml).toContain("Solana ecosystem listing");
+    expect(ecoHtml).not.toMatch(/ style\s*=/);
   });
 });

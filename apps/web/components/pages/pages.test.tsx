@@ -205,6 +205,11 @@ describe("/portfolio page and bigint valuation", () => {
     expect(holdingsHtml).toContain("Run Fill Report →");
     expect(holdingsHtml).toContain(`/report?wallet=${TEST_WALLET}`);
     expect(holdingsHtml).toContain("Total reviewed value");
+    expect(holdingsHtml).toContain("24h weighted");
+    expect(holdingsHtml).toContain("Allocation by category");
+    expect(holdingsHtml).toContain("Watchlist top movers (24h)");
+    expect(holdingsHtml).toContain("Fill-Quality Audit");
+    expect(holdingsHtml).toContain("Audit fills →");
     expect(holdingsHtml).toContain("Cash (USDC)");
     expect(holdingsHtml).toContain("$500");
     expect(holdingsHtml).toContain("Deposit");

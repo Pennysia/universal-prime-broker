@@ -72,6 +72,21 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
     keywords: ["balances", "holdings", "wallet", "account"],
   },
   {
+    href: "/markets",
+    label: "Markets",
+    description: "Macro, sentiment, news, and 200+ Solana assets",
+    keywords: [
+      "macro",
+      "intelligence",
+      "sentiment",
+      "news",
+      "gainers",
+      "losers",
+      "universe",
+      "ecosystem",
+    ],
+  },
+  {
     href: "/perps",
     label: "Perps",
     description: "Perpetual markets and leverage overview",

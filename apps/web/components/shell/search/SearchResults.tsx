@@ -22,6 +22,7 @@ export function visibleResultGroups(result: SearchCatalogResult) {
   const routes = result.routes.slice(0, secondaryLimit);
   const items: SearchResultItem[] = [
     ...(result.walletAction ? [result.walletAction] : []),
+    ...(result.mintAction ? [result.mintAction] : []),
     ...result.tokens,
     ...providers,
     ...categories,
@@ -45,6 +46,18 @@ export function SearchResults({ id, result, activeId, onSelect, onHover }: Searc
               <SearchResultRow
                 item={result.walletAction}
                 active={activeId === result.walletAction.id}
+                onSelect={onSelect}
+                onHover={onHover}
+              />
+            </div>
+          ) : null}
+
+          {result.mintAction ? (
+            <div className={styles["sec"]}>
+              <p className={styles["secTitle"]}>Direct token mint</p>
+              <SearchResultRow
+                item={result.mintAction}
+                active={activeId === result.mintAction.id}
                 onSelect={onSelect}
                 onHover={onHover}
               />

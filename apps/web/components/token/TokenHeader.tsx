@@ -9,11 +9,13 @@ import { CopyAddress } from "../ui/CopyAddress";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { solanafmUrl } from "./depth/types";
+import type { TokenTier } from "./profile-types";
 import styles from "./TokenHeader.module.css";
 
 export interface TokenHeaderProps {
   readonly token: TokenInfo;
   readonly market: TokenMarketData | null;
+  readonly tier?: TokenTier;
   readonly bookmarked: boolean;
   readonly onToggleBookmark: () => void;
 }
@@ -28,7 +30,13 @@ function solanaExplorerUrl(mint: string): string {
  * - Middle: inline horizontal stats strip (Price, 1D change, Market cap, Volume 24H, 24H range)
  * - Right: outbound tracker icon links + Explorer dropdown (Solscan, SolanaFM, Solana Explorer)
  */
-export function TokenHeader({ token, market, bookmarked, onToggleBookmark }: TokenHeaderProps) {
+export function TokenHeader({
+  token,
+  market,
+  tier = "reviewed",
+  bookmarked,
+  onToggleBookmark,
+}: TokenHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -79,23 +87,36 @@ export function TokenHeader({ token, market, bookmarked, onToggleBookmark }: Tok
             <h1 className={styles["title"]}>
               {token.name} <span className={styles["sym"]}>{token.symbol}</span>
             </h1>
-            <button
-              type="button"
-              className={styles["verifiedBtn"]}
-              aria-describedby="verified-token-tip"
-            >
-              {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-              <img
-                src="/brand/verified-badge.png"
-                width={16}
-                height={16}
-                alt="Verified"
-                className={styles["verified"]}
-              />
-              <span id="verified-token-tip" role="tooltip" className={styles["tip"]}>
-                Verified in Pennysia's reviewed Solana token list.
-              </span>
-            </button>
+            {tier === "reviewed" ? (
+              <button
+                type="button"
+                className={styles["verifiedBtn"]}
+                aria-describedby="verified-token-tip"
+              >
+                {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+                <img
+                  src="/brand/verified-badge.png"
+                  width={16}
+                  height={16}
+                  alt="Verified"
+                  className={styles["verified"]}
+                />
+                <span id="verified-token-tip" role="tooltip" className={styles["tip"]}>
+                  Verified in Pennysia's reviewed Solana token list.
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles["verifiedBtn"]}
+                aria-describedby="ecosystem-token-tip"
+              >
+                <span className={styles["ecoPill"]}>Ecosystem</span>
+                <span id="ecosystem-token-tip" role="tooltip" className={styles["tip"]}>
+                  Solana ecosystem token indexed via CoinGecko. Verify mint before trading.
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className={cx(styles["bookmarkBtn"], bookmarked && styles["bookmarkOn"])}

@@ -14,7 +14,7 @@ export function HeroFacts({ tokenCount, providerCount, volume24h }: HeroFactsPro
     {
       value: tokenCount.toLocaleString("en-US"),
       label: "tokens to swap",
-      href: "/category/tokens",
+      href: "/category/token",
     },
     {
       value: providerCount.toLocaleString("en-US"),

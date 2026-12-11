@@ -63,7 +63,14 @@ export function useTokenProductState(token: TokenInfo) {
   );
 
   const apiTokens = tokensRes.data?.tokens ?? null;
-  const allTokens = apiTokens ?? REVIEWED_TOKENS;
+  const allTokens = useMemo(() => {
+    const base = apiTokens ?? REVIEWED_TOKENS;
+    return base.some((item) => item.mint === token.mint) ? base : [token, ...base];
+  }, [apiTokens, token]);
+  const tradeTokens = useMemo(
+    () => (apiTokens === null ? null : allTokens),
+    [apiTokens, allTokens],
+  );
   const meta = metaRes.data;
   const walletBalances = balancesRes.data;
   const bootError = tokensRes.error ?? metaRes.error;
@@ -82,7 +89,7 @@ export function useTokenProductState(token: TokenInfo) {
     [token.symbol],
   );
 
-  const { state, store, fetcher } = useTrade(apiTokens, wallet.address, initialPair);
+  const { state, store, fetcher } = useTrade(tradeTokens, wallet.address, initialPair);
   const { runner, event, recoveredOrderId, dismissRecovered } = useOrder();
 
   const [preferredCounterMint, setPreferredCounterMint] = useState<Mint | null>(null);

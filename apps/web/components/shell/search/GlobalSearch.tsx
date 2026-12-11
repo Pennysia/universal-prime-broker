@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -14,26 +15,23 @@ import {
 import { useResource } from "../../../lib/api/useResource";
 import { type EnrichedToken, enrichTokens } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES, type ProviderProfile } from "../../../lib/providers/catalog";
-import { pushRecent } from "./recent";
+import { pushRecent, recordVisitedTokenPath } from "./recent";
 import styles from "./Search.module.css";
 import { SearchBrowse } from "./SearchBrowse";
 import { SearchResults, visibleResultGroups } from "./SearchResults";
 import { SearchShortcut } from "./SearchShortcut";
 import { type SearchableToken, type SearchResultItem, searchCatalog } from "./search-index";
+import {
+  loadSearchUniverse,
+  mergeUniverseTokens,
+  type UniverseSearchToken,
+} from "./universe-cache";
 
 const DEFAULT_ENRICHED = enrichTokens(REVIEWED_TOKENS);
 
-const TOKEN_BY_KEY = new Map<string, (typeof REVIEWED_TOKENS)[number]>(
-  REVIEWED_TOKENS.flatMap((token) => [
-    [token.mint, token],
-    [token.symbol.toLowerCase(), token],
-  ]),
-);
-
-function toEnriched(tokens: readonly SearchableToken[]): EnrichedToken[] {
-  const already = tokens.every((t) => "category" in t && "sparkline24h" in t);
-  if (already) return tokens as EnrichedToken[];
-  return enrichTokens(tokens);
+function toBrowseTokens(tokens: readonly SearchableToken[]): readonly EnrichedToken[] {
+  const enriched = tokens.filter((t): t is EnrichedToken => "category" in t && "sparkline24h" in t);
+  return enriched.length > 0 ? enriched : DEFAULT_ENRICHED;
 }
 
 export interface GlobalSearchProps {
@@ -45,7 +43,9 @@ export interface GlobalSearchProps {
 }
 
 export interface GlobalSearchViewProps extends GlobalSearchProps {
+  readonly browseTokens?: readonly EnrichedToken[];
   readonly onNavigate?: (href: string) => void;
+  readonly onOpen?: () => void;
 }
 
 /**
@@ -56,11 +56,13 @@ export interface GlobalSearchViewProps extends GlobalSearchProps {
  */
 export function GlobalSearchView({
   tokens = DEFAULT_ENRICHED,
+  browseTokens,
   providers = PROVIDER_PROFILES,
   placeholder = "Search tokens",
   initialOpen = false,
   initialQuery = "",
   onNavigate,
+  onOpen,
 }: GlobalSearchViewProps) {
   const reactId = useId();
   const inputId = `global-search-${reactId}`;
@@ -72,11 +74,15 @@ export function GlobalSearchView({
   const [query, setQuery] = useState(initialQuery);
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  const enrichedTokens = useMemo(() => toEnriched(tokens), [tokens]);
-  const result = useMemo(
-    () => searchCatalog(query, enrichedTokens, providers),
-    [query, enrichedTokens, providers],
+  const openDropdown = () => {
+    setOpen(true);
+    onOpen?.();
+  };
+  const enrichedBrowse = useMemo(
+    () => browseTokens ?? toBrowseTokens(tokens),
+    [browseTokens, tokens],
   );
+  const result = useMemo(() => searchCatalog(query, tokens, providers), [query, tokens, providers]);
   const visibleItems = useMemo(() => visibleResultGroups(result).items, [result]);
 
   const trimmed = result.query;
@@ -205,12 +211,12 @@ export function GlobalSearchView({
           aria-autocomplete="list"
           aria-activedescendant={activeItem ? activeItem.id : undefined}
           aria-keyshortcuts="/ Control+K Meta+K"
-          onFocus={() => setOpen(true)}
-          onClick={() => setOpen(true)}
+          onFocus={openDropdown}
+          onClick={openDropdown}
           onChange={(event) => {
             setQuery(event.target.value.slice(0, 64));
             setActiveIndex(-1);
-            setOpen(true);
+            openDropdown();
           }}
           onKeyDown={onKeyDown}
         />
@@ -237,7 +243,7 @@ export function GlobalSearchView({
             </svg>
           </button>
         ) : (
-          <SearchShortcut inputId={inputId} onActivate={() => setOpen(true)} />
+          <SearchShortcut inputId={inputId} onActivate={openDropdown} />
         )}
       </label>
 
@@ -251,40 +257,41 @@ export function GlobalSearchView({
         />
       ) : null}
 
-      {browsing ? <SearchBrowse id={browseId} tokens={enrichedTokens} onPick={close} /> : null}
+      {browsing ? <SearchBrowse id={browseId} tokens={enrichedBrowse} onPick={close} /> : null}
     </form>
   );
 }
 
-/** App Router + live /api/v1/market connected GlobalSearch recording `/t/[symbol]` visits. */
+/** App Router + live /api/v1/market & lazy /api/v1/tokens/universe connected GlobalSearch. */
 export function GlobalSearch(props: GlobalSearchProps) {
   const router = useRouter();
   const pathname = usePathname();
   const market = useResource("market", (api, signal) => api.market({ signal }));
+  const [universe, setUniverse] = useState<readonly UniverseSearchToken[] | null>(null);
 
-  const enriched = useMemo(
-    () => enrichTokens(props.tokens ?? REVIEWED_TOKENS, market.data?.tokens),
-    [props.tokens, market.data],
+  const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]);
+  const searchTokens = useMemo(
+    () => mergeUniverseTokens(props.tokens ?? enriched, universe),
+    [props.tokens, enriched, universe],
   );
 
+  const handleOpen = useCallback(() => {
+    void loadSearchUniverse().then((data) => {
+      if (data) setUniverse(data);
+    });
+  }, []);
+
   useEffect(() => {
-    if (!pathname) return;
-    const match = /^\/t\/([^/]+)/.exec(pathname);
-    if (!match?.[1]) return;
-    try {
-      const key = decodeURIComponent(match[1]);
-      const token = TOKEN_BY_KEY.get(key) ?? TOKEN_BY_KEY.get(key.toLowerCase());
-      if (token) pushRecent("viewed", token.mint);
-    } catch {
-      // Ignore malformed URI segment.
-    }
+    recordVisitedTokenPath(pathname);
   }, [pathname]);
 
   return (
     <GlobalSearchView
       key={pathname ?? "/"}
       {...props}
-      tokens={enriched}
+      tokens={searchTokens}
+      browseTokens={enriched}
+      onOpen={handleOpen}
       onNavigate={(href) => router.push(href)}
     />
   );

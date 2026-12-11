@@ -16,16 +16,19 @@ import { TokenTradesTable } from "./depth/TokenTradesTable";
 import { MobileBuyBar } from "./depth/TokenUtilityBar";
 import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
+import { marketFromProfile, type TokenProfileData } from "./profile-types";
 import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { TokenOffersPanel } from "./TokenOffersPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenRail } from "./TokenRail";
+import { TokenSentimentCard } from "./TokenSentimentCard";
 import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
 
 export interface TokenProductProps {
   readonly token: TokenInfo;
+  readonly initialProfile?: TokenProfileData | null;
 }
 
 function focusTradePanel(): void {
@@ -42,11 +45,13 @@ function focusTradePanel(): void {
  *   `Trades`, `Safety checks`, `My orders`).
  * - Right: Sticky unified Spot/Perp `BuyBox` + `Related tokens` (`TokenRail`).
  */
-export function TokenProduct({ token }: TokenProductProps) {
+export function TokenProduct({ token, initialProfile = null }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
   const perp = usePerpTrade(token.symbol, side, wallet.address);
   const isPerp = perp.leverage > LEVERAGE_MIN;
+  const tier = initialProfile?.tier ?? "reviewed";
+  const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
 
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
@@ -81,14 +86,15 @@ export function TokenProduct({ token }: TokenProductProps) {
         <section className={styles["topCard"]} aria-label={`${token.name} market overview`}>
           <TokenHeader
             token={token}
-            market={vm.tokenMarket}
+            market={resolvedMarket}
+            tier={tier}
             bookmarked={vm.bookmarks.has(token.mint)}
             onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
           />
           <MultiRangeChart
             mint={token.mint}
             symbol={token.symbol}
-            currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
+            currentPriceUsd={resolvedMarket?.priceUsd ?? null}
           />
         </section>
 
@@ -182,9 +188,11 @@ export function TokenProduct({ token }: TokenProductProps) {
             about={
               <TokenAboutPanel
                 token={token}
-                market={vm.tokenMarket}
+                market={resolvedMarket}
                 allTokens={vm.allTokens}
                 marketByMint={vm.marketByMint}
+                profile={initialProfile}
+                sentiment={<TokenSentimentCard token={token} initialProfile={initialProfile} />}
                 depth={
                   <TokenDepthCard
                     mint={token.mint}
@@ -196,7 +204,7 @@ export function TokenProduct({ token }: TokenProductProps) {
             }
             pools={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
             trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
-            safety={<TokenSafetyPanel token={token} />}
+            safety={<TokenSafetyPanel token={token} tier={tier} />}
             safetyExtra={<TokenHoldersCard mint={token.mint} symbol={token.symbol} />}
             orders={myOrdersPanel}
           />
@@ -267,7 +275,7 @@ export function TokenProduct({ token }: TokenProductProps) {
 
       <MobileBuyBar
         symbol={token.symbol}
-        priceUsd={vm.tokenMarket?.priceUsd ?? null}
+        priceUsd={resolvedMarket?.priceUsd ?? null}
         onBuy={() => {
           store.setInputs({ sell: activeCounter, buy: token, amount: "" });
           focusTradePanel();

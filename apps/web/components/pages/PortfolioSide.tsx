@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatUsd } from "../../lib/market/catalog";
+import { type EnrichedToken, formatUsd } from "../../lib/market/catalog";
 import {
   computeUnifiedEquityText,
   formatSignedUsdDecimal,
@@ -9,7 +9,9 @@ import {
   type PerpsAccountWire,
   parseSignedUsdE18,
 } from "../account/perps-account-api";
+import { ChangeBadge } from "../visuals/Change";
 import { WalletButton } from "../wallet/WalletButton";
+import { PortfolioInsights } from "./PortfolioInsights";
 import styles from "./pages.module.css";
 import type { PortfolioSummary } from "./portfolio-math";
 
@@ -17,13 +19,17 @@ export interface UnifiedSummaryStripProps {
   readonly summary: PortfolioSummary | null;
   readonly perpsAccount: PerpsAccountWire | null;
   readonly perpsLoading: boolean;
+  readonly savedTokens: readonly EnrichedToken[];
+  readonly connectedAddress: string;
 }
 
-/** Unified Prime Broker account summary strip combining Spot equity, Perp margin & PnL, and Cash. */
+/** Unified Prime Broker account summary strip combining Spot equity, 24h move, Perp margin & PnL, and Cash. */
 export function UnifiedSummaryStrip({
   summary,
   perpsAccount,
   perpsLoading,
+  savedTokens,
+  connectedAddress,
 }: UnifiedSummaryStripProps) {
   const unifiedEquityText = computeUnifiedEquityText(
     summary?.totalReviewedUsd ?? null,
@@ -43,7 +49,15 @@ export function UnifiedSummaryStrip({
     <section className={styles["pfSummaryArea"]} aria-label="Unified Prime Broker account">
       <div className={styles["pfTotalBlock"]}>
         <span className={styles["pfTotalLabel"]}>Total unified equity</span>
-        <p className={styles["pfTotalValue"]}>{unifiedEquityText}</p>
+        <div className={styles["pfTotalRow"]}>
+          <p className={styles["pfTotalValue"]}>{unifiedEquityText}</p>
+          {summary?.weightedChange24hPct !== null && summary?.weightedChange24hPct !== undefined ? (
+            <span className={styles["pfMoveBadge"]}>
+              <ChangeBadge value={summary.weightedChange24hPct} variant="pill" />
+              <span className={styles["statNote"]}>24h weighted</span>
+            </span>
+          ) : null}
+        </div>
       </div>
       <dl className={styles["stats4"]}>
         <div className={styles["stat"]}>
@@ -90,6 +104,11 @@ export function UnifiedSummaryStrip({
           <dd className={styles["statNote"]}>Available for spot &amp; margin</dd>
         </div>
       </dl>
+      <PortfolioInsights
+        summary={summary}
+        savedTokens={savedTokens}
+        connectedAddress={connectedAddress}
+      />
     </section>
   );
 }

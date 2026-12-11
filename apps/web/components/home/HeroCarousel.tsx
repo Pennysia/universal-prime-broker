@@ -2,6 +2,7 @@
 
 import {
   Children,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useCallback,
@@ -148,9 +149,18 @@ export function HeroCarousel({ labels, start, children }: HeroCarouselProps) {
   };
 
   const initialClass = styles[AT_CLASSES[initial] ?? "at0"];
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === "ArrowLeft") go(at - 1);
+    else if (e.key === "ArrowRight") go(at + 1);
+  };
 
   return (
-    <section className={styles["carousel"]} aria-roledescription="carousel" aria-label="Highlights">
+    <section
+      className={styles["carousel"]}
+      aria-roledescription="carousel"
+      aria-label="Highlights"
+      onKeyDown={onKeyDown}
+    >
       <button
         type="button"
         className={cx(styles["nav"], styles["navLeft"])}

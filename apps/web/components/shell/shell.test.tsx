@@ -120,10 +120,11 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/t/GLDx")).toBe("/category/commodity");
   });
 
-  it("includes Home, Swap, Perps, Fill Report, Compare, and Providers in BrandMenu Explore column", () => {
+  it("includes Home, Markets, Swap, Perps, Fill Report, Compare, and Providers in BrandMenu Explore column", () => {
     const brandSource = readFileSync(join(import.meta.dirname, "BrandMenu.tsx"), "utf8");
     for (const href of [
       'href="/"',
+      'href="/markets"',
       'href="/swap"',
       'href="/perps"',
       'href="/report"',
@@ -132,6 +133,7 @@ describe("CategoryBar and RootLayout shell", () => {
     ]) {
       expect(brandSource).toContain(href);
     }
+    expect(brandSource).toContain("Macro, sentiment, news & 200+ Solana assets");
     expect(brandSource).toContain("Help and community");
   });
 

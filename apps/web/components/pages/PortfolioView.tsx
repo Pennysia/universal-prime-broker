@@ -151,6 +151,8 @@ export function PortfolioView({
           summary={summary}
           perpsAccount={perpsAccount}
           perpsLoading={perpsLoading}
+          savedTokens={savedTokens}
+          connectedAddress={connectedAddress}
         />
       ) : null}
 

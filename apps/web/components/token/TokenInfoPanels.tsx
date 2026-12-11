@@ -5,6 +5,7 @@ import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market
 import { poolUrl, shortAddress, tokenUrl } from "../../lib/ui/links";
 import { ChangeBadge } from "../visuals/Change";
 import { categoryMetaFor } from "./amount-math";
+import type { TokenProfileData, TokenTier } from "./profile-types";
 import styles from "./TokenInfoPanels.module.css";
 
 const CATEGORY_DESCRIPTIONS: Readonly<Record<string, string>> = {
@@ -25,6 +26,8 @@ export interface TokenAboutPanelProps {
   readonly market?: TokenMarketData | null;
   readonly allTokens?: readonly TokenInfo[];
   readonly marketByMint?: ReadonlyMap<string, TokenMarketData>;
+  readonly profile?: TokenProfileData | null;
+  readonly sentiment?: ReactNode;
   readonly depth?: ReactNode;
 }
 
@@ -41,24 +44,31 @@ function marketRank(
   return { rank: idx >= 0 ? idx + 1 : null, total: tokens.length };
 }
 
-/**
- * About tab content: Market data context, optional Trading-at-size depth ladder,
- * and structured Token facts definition list matching the reference layout.
- */
+/** About tab: Market data, Sentiment & fundamentals, execution depth, and Token details. */
 export function TokenAboutPanel({
   token,
   market = null,
   allTokens = [],
   marketByMint,
+  profile = null,
+  sentiment = null,
   depth = null,
 }: TokenAboutPanelProps) {
   const category = categoryMetaFor(token.symbol);
-  const solscanHref = tokenUrl(token.mint);
-  const geckoPoolHref = token.referencePool === null ? null : poolUrl(token.referencePool);
-  const coingeckoHref =
-    token.coingeckoId === null
-      ? null
-      : `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`;
+  const explorerLinks = [
+    { label: "View on Solscan", href: tokenUrl(token.mint) },
+    {
+      label: "CoinGecko",
+      href:
+        token.coingeckoId === null
+          ? null
+          : `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`,
+    },
+    {
+      label: "GeckoTerminal Pool",
+      href: token.referencePool === null ? null : poolUrl(token.referencePool),
+    },
+  ].filter((item): item is { label: string; href: string } => item.href !== null);
 
   const turnoverPct =
     market !== null &&
@@ -78,6 +88,14 @@ export function TokenAboutPanel({
       ? marketRank(token.mint, peers, marketByMint)
       : { rank: null, total: 0 };
   const comparePeer = token.symbol === "SOL" ? "JUP" : "SOL";
+  const tokenProgramLabel =
+    profile?.tier === "ecosystem" && profile.program === null
+      ? "—"
+      : token.program === "token-2022"
+        ? "Token-2022"
+        : "SPL Token";
+  const decimalsLabel =
+    profile?.tier === "ecosystem" && profile.decimals === null ? "—" : token.decimals;
   const description =
     CATEGORY_DESCRIPTIONS[category.slug] ??
     "Reviewed Solana token quoted across independent liquidity venues.";
@@ -144,6 +162,8 @@ export function TokenAboutPanel({
         </p>
       </section>
 
+      {sentiment}
+
       {depth}
 
       <section className={styles["section"]} aria-labelledby="pd-token-facts">
@@ -165,45 +185,26 @@ export function TokenAboutPanel({
           </div>
           <div className={styles["factRow"]}>
             <dt>Token program</dt>
-            <dd>{token.program === "token-2022" ? "Token-2022" : "SPL Token"}</dd>
+            <dd>{tokenProgramLabel}</dd>
           </div>
           <div className={styles["factRow"]}>
             <dt>Decimals</dt>
-            <dd>{token.decimals}</dd>
+            <dd>{decimalsLabel}</dd>
           </div>
           <div className={styles["factRow"]}>
             <dt>Explorer</dt>
             <dd className={styles["explorers"]}>
-              {solscanHref === null ? null : (
+              {explorerLinks.map((item) => (
                 <a
-                  href={solscanHref}
+                  key={item.label}
+                  href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={styles["link"]}
                 >
-                  View on Solscan
+                  {item.label}
                 </a>
-              )}
-              {coingeckoHref === null ? null : (
-                <a
-                  href={coingeckoHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles["link"]}
-                >
-                  CoinGecko
-                </a>
-              )}
-              {geckoPoolHref === null ? null : (
-                <a
-                  href={geckoPoolHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles["link"]}
-                >
-                  GeckoTerminal Pool
-                </a>
-              )}
+              ))}
             </dd>
           </div>
           <div className={styles["factRow"]}>
@@ -241,16 +242,26 @@ export function TokenAboutPanel({
 }
 
 /** Safety checks tab content: hairline-divided checklist documenting execution and listing guards. */
-export function TokenSafetyPanel({ token }: { readonly token: TokenInfo }) {
+export function TokenSafetyPanel({
+  token,
+  tier = "reviewed",
+}: {
+  readonly token: TokenInfo;
+  readonly tier?: TokenTier;
+}) {
   const checks = [
-    {
-      label: "Verified reviewed listing",
-      detail: `Mint ${shortAddress(token.mint)} is verified in Pennysia's reviewed Solana token list.`,
-    },
+    tier === "reviewed"
+      ? {
+          label: "Verified reviewed listing",
+          detail: `Mint ${shortAddress(token.mint)} is verified in Pennysia's reviewed Solana token list.`,
+        }
+      : {
+          label: "Solana ecosystem listing",
+          detail: `Mint ${shortAddress(token.mint)} is indexed via CoinGecko's Solana ecosystem catalog.`,
+        },
     {
       label: "On-chain minimum guard",
-      detail:
-        "Every swap transaction appends a minimum-output check and simulates before you sign.",
+      detail: "Every swap appends a minimum-output check and simulates before you sign.",
     },
     {
       label: "No standing approvals",

@@ -401,6 +401,167 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pfTotalRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.pfMoveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Portfolio user intelligence (8-category allocation bar, watchlist movers, audit CTA) */
+.insightsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.insightsRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.insightCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  min-width: 0;
+}
+
+.insightHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.insightTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.allocSvg {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.catFillToken {
+  fill: var(--chart-s1);
+}
+
+.catFillStable {
+  fill: var(--positive);
+}
+
+.catFillWrapped {
+  fill: var(--chart-s4);
+}
+
+.catFillLst {
+  fill: var(--chart-s3);
+}
+
+.catFillMeme {
+  fill: var(--chart-s5);
+}
+
+.catFillStock {
+  fill: var(--chart-s2);
+}
+
+.catFillFund {
+  fill: var(--safe);
+}
+
+.catFillCommodity {
+  fill: var(--warn);
+}
+
+.allocLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.allocLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.allocPct {
+  color: var(--text-muted);
+}
+
+.moverPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moverPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.moverPill:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.moverPillSym {
+  font-weight: var(--weight-medium);
+}
+
+.auditCard {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.auditCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 200px;
+}
+
 .pfSide {
   grid-area: side;
   position: sticky;

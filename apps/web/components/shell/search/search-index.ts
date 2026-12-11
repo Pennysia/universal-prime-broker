@@ -1,4 +1,3 @@
-import type { TokenInfo } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import {
   PROVIDER_PROFILES,
@@ -8,9 +7,18 @@ import {
 } from "../../../lib/providers/catalog";
 import { QUICK_ROUTES, type QuickRouteEntry, SEARCH_CATEGORIES } from "./search-catalog";
 
-export interface SearchableToken extends TokenInfo {
+export type TokenTier = "reviewed" | "ecosystem";
+
+export interface SearchableToken {
+  readonly mint: string;
+  readonly symbol: string;
+  readonly name: string;
+  readonly logoUrl: string | null;
   readonly priceUsd?: number | null;
   readonly change24hPct?: number | null;
+  readonly tier?: TokenTier;
+  readonly hasPerp?: boolean;
+  readonly perpVenues?: readonly string[];
 }
 
 export type SearchItemKind = "wallet" | "token" | "category" | "provider" | "route";
@@ -33,6 +41,7 @@ export interface SearchCatalogResult {
   readonly query: string;
   readonly isEmptyQuery: boolean;
   readonly walletAction: SearchResultItem | null;
+  readonly mintAction: SearchResultItem | null;
   readonly tokens: readonly SearchResultItem[];
   readonly categories: readonly SearchResultItem[];
   readonly providers: readonly SearchResultItem[];
@@ -95,8 +104,9 @@ const toTokenItem = (token: SearchableToken, score: number): SearchResultItem =>
   kind: "token",
   label: token.name,
   sublabel: token.symbol,
-  href: tokenPath(token.symbol),
-  badge: "Token",
+  href:
+    token.tier === "ecosystem" ? `/t/${encodeURIComponent(token.mint)}` : tokenPath(token.symbol),
+  badge: token.tier === "ecosystem" ? "Ecosystem" : "Reviewed",
   score,
   token,
 });
@@ -132,6 +142,7 @@ export function searchCatalog(
       query: trimmed,
       isEmptyQuery: true,
       walletAction: null,
+      mintAction: null,
       tokens: suggestedTokens,
       categories: [],
       providers: [],
@@ -140,24 +151,38 @@ export function searchCatalog(
     };
   }
 
-  const walletAction: SearchResultItem | null =
-    SOLANA_ADDRESS.test(trimmed) && !tokens.some((token) => token.mint === trimmed)
-      ? {
-          id: `wallet-${trimmed}`,
-          kind: "wallet",
-          label: "Audit wallet in Fill Report",
-          sublabel: `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`,
-          href: `/report?wallet=${encodeURIComponent(trimmed)}`,
-          badge: "Audit",
-          score: 1200,
-        }
-      : null;
+  const isUnknownAddress =
+    SOLANA_ADDRESS.test(trimmed) && !tokens.some((token) => token.mint === trimmed);
+
+  const walletAction: SearchResultItem | null = isUnknownAddress
+    ? {
+        id: `wallet-${trimmed}`,
+        kind: "wallet",
+        label: "Audit wallet in Fill Report",
+        sublabel: `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`,
+        href: `/report?wallet=${encodeURIComponent(trimmed)}`,
+        badge: "Audit",
+        score: 1200,
+      }
+    : null;
+
+  const mintAction: SearchResultItem | null = isUnknownAddress
+    ? {
+        id: `mint-${trimmed}`,
+        kind: "token",
+        label: `Open token ${trimmed.slice(0, 4)}…${trimmed.slice(-4)} →`,
+        sublabel: trimmed,
+        href: `/t/${encodeURIComponent(trimmed)}`,
+        badge: "Mint",
+        score: 1150,
+      }
+    : null;
 
   const matchedTokens = rankTop(
     tokens,
     (t) => scoreToken(t, q),
-    (t) => t.symbol,
-    6,
+    (t) => `${t.tier === "ecosystem" ? "1" : "0"}-${t.symbol}`,
+    8,
     toTokenItem,
   );
 
@@ -206,12 +231,14 @@ export function searchCatalog(
     query: trimmed,
     isEmptyQuery: false,
     walletAction,
+    mintAction,
     tokens: matchedTokens,
     categories: matchedCategories,
     providers: matchedProviders,
     routes: matchedRoutes,
     items: [
       ...(walletAction ? [walletAction] : []),
+      ...(mintAction ? [mintAction] : []),
       ...matchedTokens,
       ...matchedCategories,
       ...matchedProviders,

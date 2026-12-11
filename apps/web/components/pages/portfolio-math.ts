@@ -1,11 +1,12 @@
 /**
- * Pure bigint balance aggregation and display-edge USD valuation for /portfolio.
+ * Pure bigint balance aggregation, display-edge USD valuation, 24h weighted move,
+ * and 8-category allocation breakdown for /portfolio.
  * Raw balances remain bigint end-to-end; missing live prices stay null (never 0).
  */
 
 import type { WalletBalances } from "@upb/core/contract/balances";
 import { formatAmount, rawToUsd } from "@upb/core/format";
-import type { EnrichedToken } from "../../lib/market/catalog";
+import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const SOL_DECIMALS = 9;
@@ -20,6 +21,13 @@ export interface PortfolioHolding {
   readonly sharePct: number | null;
 }
 
+export interface CategoryAllocation {
+  readonly category: TokenCategory;
+  readonly label: string;
+  readonly valueUsd: number;
+  readonly sharePct: number;
+}
+
 export interface PortfolioSummary {
   readonly holdings: readonly PortfolioHolding[];
   readonly solRaw: bigint;
@@ -27,6 +35,8 @@ export interface PortfolioSummary {
   readonly cashUsdcRaw: bigint;
   readonly cashUsdcText: string;
   readonly totalReviewedUsd: number | null;
+  readonly weightedChange24hPct: number | null;
+  readonly allocations: readonly CategoryAllocation[];
   readonly unpricedCount: number;
 }
 
@@ -79,17 +89,29 @@ export function buildPortfolioSummary(
   let pricedSum = 0;
   let pricedCount = 0;
   let unpricedCount = 0;
+  let weightedMoveNum = 0;
+  let weightedMoveDen = 0;
+  const valueByCategory = new Map<TokenCategory, number>();
 
   for (const row of rawHoldings) {
     if (row.valueUsd === null) {
       unpricedCount += 1;
-    } else {
-      pricedSum += row.valueUsd;
-      pricedCount += 1;
+      continue;
+    }
+    pricedSum += row.valueUsd;
+    pricedCount += 1;
+    valueByCategory.set(
+      row.token.category,
+      (valueByCategory.get(row.token.category) ?? 0) + row.valueUsd,
+    );
+    if (row.token.change24hPct !== null && Number.isFinite(row.token.change24hPct)) {
+      weightedMoveNum += row.valueUsd * row.token.change24hPct;
+      weightedMoveDen += row.valueUsd;
     }
   }
 
   const totalReviewedUsd = rawHoldings.length === 0 ? 0 : pricedCount > 0 ? pricedSum : null;
+  const weightedChange24hPct = weightedMoveDen > 0 ? weightedMoveNum / weightedMoveDen : null;
 
   const holdings: PortfolioHolding[] = rawHoldings.map((row) => ({
     ...row,
@@ -99,6 +121,21 @@ export function buildPortfolioSummary(
         : null,
   }));
 
+  const allocations: CategoryAllocation[] =
+    totalReviewedUsd !== null && totalReviewedUsd > 0
+      ? TOKEN_CATEGORIES.map((meta) => {
+          const val = valueByCategory.get(meta.id) ?? 0;
+          return {
+            category: meta.id,
+            label: meta.label,
+            valueUsd: val,
+            sharePct: (val / totalReviewedUsd) * 100,
+          };
+        })
+          .filter((slice) => slice.valueUsd > 0)
+          .sort((a, b) => b.valueUsd - a.valueUsd)
+      : [];
+
   return {
     holdings,
     solRaw,
@@ -106,6 +143,8 @@ export function buildPortfolioSummary(
     cashUsdcRaw,
     cashUsdcText: `$${formatAmount(cashUsdcRaw, USDC_DECIMALS)}`,
     totalReviewedUsd,
+    weightedChange24hPct,
+    allocations,
     unpricedCount,
   };
 }

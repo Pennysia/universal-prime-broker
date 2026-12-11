@@ -6,8 +6,16 @@ import { markup } from "../../../lib/ui/testing";
 import { GlobalSearchView } from "./GlobalSearch";
 import { MAX_RECENT, parseRecent, withFirst } from "./recent";
 import { isCommandK, SearchShortcut } from "./SearchShortcut";
-import { searchCatalog } from "./search-index";
+import { type SearchableToken, searchCatalog } from "./search-index";
 import { TokenSuggestions } from "./TokenSuggestions";
+import {
+  loadSearchUniverse,
+  mergeUniverseTokens,
+  parseUniverseResponse,
+  resetSearchUniverseCache,
+  UNIVERSE_CACHE_TTL_MS,
+  type UniverseSearchToken,
+} from "./universe-cache";
 
 describe("searchCatalog", () => {
   it("returns popular token suggestions and quick jump routes for an empty query", () => {
@@ -49,6 +57,8 @@ describe("searchCatalog", () => {
     expect(hashflow.providers[0]?.href).toBe("/providers/hashflow");
 
     for (const [query, expectedHref] of [
+      ["markets", "/markets"],
+      ["macro", "/markets"],
       ["swap", "/swap"],
       ["report", "/report"],
       ["compare", "/compare"],
@@ -64,13 +74,16 @@ describe("searchCatalog", () => {
     }
   });
 
-  it("offers a direct Fill Report audit action when a Solana wallet address is pasted", () => {
-    const wallet = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
-    const res = searchCatalog(wallet);
+  it("offers Fill Report audit and direct Open token actions when a base58 Solana address is pasted", () => {
+    const addr = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    const res = searchCatalog(addr);
 
     expect(res.walletAction).not.toBeNull();
-    expect(res.walletAction?.href).toBe(`/report?wallet=${wallet}`);
+    expect(res.walletAction?.href).toBe(`/report?wallet=${addr}`);
     expect(res.items[0]?.kind).toBe("wallet");
+    expect(res.mintAction).not.toBeNull();
+    expect(res.mintAction?.href).toBe(`/t/${addr}`);
+    expect(res.mintAction?.label).toBe("Open token 9xQe…VFin →");
   });
 
   it("returns zero results cleanly when nothing matches", () => {
@@ -183,5 +196,138 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
     expect(suggestHtml).toContain('aria-selected="true"');
     expect(suggestHtml).toContain('href="/t/SOL"');
     expect(suggestHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders Reviewed, Ecosystem, and Perp pills and direct mint action cleanly with zero inline styles", () => {
+    const ecoMint = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
+    const customTokens: SearchableToken[] = [
+      {
+        mint: "So11111111111111111111111111111111111111112",
+        symbol: "SOL",
+        name: "Solana",
+        logoUrl: null,
+        priceUsd: 140,
+        change24hPct: 2.5,
+        tier: "reviewed",
+        hasPerp: true,
+        perpVenues: ["pacifica", "phoenix"],
+      },
+      {
+        mint: ecoMint,
+        symbol: "POPCAT",
+        name: "Popcat",
+        logoUrl: null,
+        priceUsd: 0.42,
+        change24hPct: 5.1,
+        tier: "ecosystem",
+        hasPerp: true,
+        perpVenues: ["pacifica"],
+      },
+    ];
+    const solHtml = markup(
+      <GlobalSearchView tokens={customTokens} initialOpen initialQuery="sol" />,
+    );
+    expect(solHtml).toContain(">Reviewed<");
+    expect(solHtml).toContain(">Perp<");
+    expect(solHtml).toContain('href="/t/SOL"');
+    expect(solHtml).not.toMatch(/ style\s*=/);
+
+    const ecoHtml = markup(
+      <GlobalSearchView tokens={customTokens} initialOpen initialQuery="popcat" />,
+    );
+    expect(ecoHtml).toContain(">Ecosystem<");
+    expect(ecoHtml).toContain(">Perp<");
+    expect(ecoHtml).toContain(`href="/t/${ecoMint}"`);
+    expect(ecoHtml).not.toMatch(/ style\s*=/);
+
+    const unknownMint = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    const mintHtml = markup(
+      <GlobalSearchView tokens={customTokens} initialOpen initialQuery={unknownMint} />,
+    );
+    expect(mintHtml).toContain("Open token 9xQe…VFin →");
+    expect(mintHtml).toContain(`href="/t/${unknownMint}"`);
+    expect(mintHtml).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("lazy universe cache and merging", () => {
+  it("parses valid universe tokens, caches for 5 minutes, and fails closed on errors", async () => {
+    resetSearchUniverseCache();
+    const solMint = REVIEWED_TOKENS[0]?.mint ?? "So11111111111111111111111111111111111111112";
+    const ecoMint = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
+    let calls = 0;
+    let nowMs = 1_000_000;
+    const mockFetch: typeof fetch = async (input) => {
+      calls += 1;
+      expect(String(input)).toBe("/api/v1/tokens/universe?limit=250");
+      return new Response(
+        JSON.stringify({
+          tokens: [
+            {
+              mint: solMint,
+              symbol: "SOL",
+              name: "Solana",
+              tier: "reviewed",
+              logoUrl: null,
+              priceUsd: 150,
+              change24hPct: 3.2,
+              hasPerp: true,
+              perpVenues: ["pacifica", "phoenix"],
+              marketCapRank: 6,
+            },
+            {
+              mint: ecoMint,
+              symbol: "POPCAT",
+              name: "Popcat",
+              tier: "ecosystem",
+              logoUrl: null,
+              priceUsd: 0.45,
+              change24hPct: -1.1,
+              hasPerp: false,
+              perpVenues: [],
+              marketCapRank: 180,
+            },
+            { mint: "", symbol: "BAD", name: "Broken" },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const first = await loadSearchUniverse({ fetchFn: mockFetch, now: () => nowMs });
+    expect(calls).toBe(1);
+    expect(first).toHaveLength(2);
+
+    // Within 5-minute TTL: returns cached with 0 additional fetches.
+    nowMs += UNIVERSE_CACHE_TTL_MS - 1_000;
+    const second = await loadSearchUniverse({ fetchFn: mockFetch, now: () => nowMs });
+    expect(calls).toBe(1);
+    expect(second).toEqual(first);
+
+    // Past 5-minute TTL: re-fetches cleanly.
+    nowMs += 2_000;
+    await loadSearchUniverse({ fetchFn: mockFetch, now: () => nowMs });
+    expect(calls).toBe(2);
+
+    // Fails closed on network error when cold.
+    resetSearchUniverseCache();
+    const failed = await loadSearchUniverse({
+      fetchFn: async () => {
+        throw new Error("offline");
+      },
+    });
+    expect(failed).toBeNull();
+    expect(parseUniverseResponse(null)).toBeNull();
+
+    // Merges reviewed + ecosystem deduplicated by mint, enriching reviewed perp flags.
+    const merged = mergeUniverseTokens(
+      REVIEWED_TOKENS.slice(0, 2),
+      first as readonly UniverseSearchToken[],
+    );
+    expect(merged).toHaveLength(3);
+    expect(merged[0]?.tier).toBe("reviewed");
+    expect(merged[0]?.hasPerp).toBe(true);
+    expect(merged[2]?.mint).toBe(ecoMint);
+    expect(merged[2]?.tier).toBe("ecosystem");
   });
 });

@@ -63,6 +63,27 @@
   font-weight: var(--weight-medium);
 }
 
+.sentimentPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sentimentUp {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.sentimentDown {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
 .fieldBox {
   display: flex;
   align-items: center;

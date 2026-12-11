@@ -1,61 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
+import { BrandMenuRichLink as RichLink } from "./BrandMenuItem";
 import { CompassIcon, OPEN_INTRO_EVENT } from "./IntroButton";
 import styles from "./Menu.module.css";
-
-function Glyph({ children }: { children: ReactNode }) {
-  return (
-    <span className={styles["iconTile"]} aria-hidden="true">
-      <svg
-        className={styles["icon"]}
-        width="17"
-        height="17"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
-    </span>
-  );
-}
-
-function RichLink({
-  href,
-  label,
-  hint,
-  icon,
-  onSelect,
-}: {
-  href: string;
-  label: string;
-  hint: string;
-  icon: ReactNode;
-  onSelect: () => void;
-}) {
-  return (
-    <Link
-      role="menuitem"
-      href={href}
-      className={cx(styles["item"], styles["rich"])}
-      onClick={onSelect}
-    >
-      <Glyph>{icon}</Glyph>
-      <span className={styles["richText"]}>
-        <span className={styles["richLabel"]}>{label}</span>
-        <span className={styles["richHint"]}>{hint}</span>
-      </span>
-    </Link>
-  );
-}
 
 /**
  * The Pennysia logo as a four-column navigation menu: Explore, Learn, Data, and Help and community,
@@ -117,6 +67,18 @@ export function BrandMenu() {
                   label="Home"
                   hint="Trending tokens and today's market"
                   icon={<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />}
+                  onSelect={close}
+                />
+                <RichLink
+                  href="/markets"
+                  label="Markets"
+                  hint="Macro, sentiment, news & 200+ Solana assets"
+                  icon={
+                    <>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                    </>
+                  }
                   onSelect={close}
                 />
                 <RichLink
