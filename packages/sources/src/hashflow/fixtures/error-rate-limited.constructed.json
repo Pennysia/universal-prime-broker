@@ -1,0 +1,6 @@
+{
+  "_provenance": "Constructed 429 response with Retry-After header for pacing back-off tests (hashflow/NOTES.md; live 429 headers unverified until a key).",
+  "status": 429,
+  "headers": { "retry-after": "12" },
+  "json": { "error": "Too many requests" }
+}

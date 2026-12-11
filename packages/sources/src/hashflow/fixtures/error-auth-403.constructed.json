@@ -1,0 +1,6 @@
+{
+  "_provenance": "Constructed from unauthenticated 403 Cloudflare HTML response observed on https://api.hashflow.com/taker/v3/market-makers on 2026-12-11 (hashflow/NOTES.md).",
+  "status": 403,
+  "headers": { "content-type": "text/html" },
+  "body": "<html><head><title>403 Forbidden</title></head><body>Access denied</body></html>"
+}
