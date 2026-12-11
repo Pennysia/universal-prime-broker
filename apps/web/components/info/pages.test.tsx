@@ -1,0 +1,119 @@
+import { PROVIDER_ORDER } from "@upb/core/model/offer";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { describe, expect, it } from "vitest";
+import HelpPage from "../../app/help/page";
+import HowItWorksPage from "../../app/how-it-works/page";
+import MethodologyPage from "../../app/methodology/page";
+import ProvidersPage from "../../app/providers/page";
+import StatusPage from "../../app/status/page";
+import TokenPage from "../../app/t/[symbol]/page";
+import { ApiProvider } from "../../lib/api/ApiProvider";
+import { PROVIDER_PROFILES, providerProfile } from "../../lib/providers/catalog";
+import { markup } from "../../lib/ui/testing";
+import { ProviderDetail } from "../providers/ProviderDetail";
+import { Announcement } from "../shell/Announcement";
+import { BrandMenu } from "../shell/BrandMenu";
+import { CategoryBar } from "../shell/CategoryBar";
+import { IntroButton } from "../shell/IntroButton";
+import { SiteMenu } from "../shell/SiteMenu";
+import { HomeHeroFacts, TokenShowcase } from "../trade/TokenShowcase";
+
+describe("Pennysia shell and showcase components", () => {
+  it("renders Announcement, BrandMenu, IntroButton, SiteMenu, and CategoryBar cleanly", () => {
+    const html = markup(
+      <>
+        <Announcement />
+        <BrandMenu />
+        <IntroButton />
+        <SiteMenu />
+        <CategoryBar pathname="/providers" />
+      </>,
+    );
+    expect(html).toContain("zero platform fee");
+    expect(html).toContain("/brand/logo-on-light.svg");
+    expect(html).toContain("Welcome to Pennysia");
+    expect(html).toContain('aria-label="Menu"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders HomeHeroFacts and TokenShowcase with all reviewed tokens and trust items", () => {
+    const html = markup(
+      <>
+        <HomeHeroFacts />
+        <TokenShowcase />
+      </>,
+    );
+    expect(html).toContain("tokens to swap");
+    expect(html).toContain("Built to be relied on");
+    for (const token of REVIEWED_TOKENS) {
+      expect(html).toContain(`/t/${token.symbol}`);
+    }
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("Pennysia provider catalog and pages", () => {
+  it("covers every provider in PROVIDER_ORDER", () => {
+    expect(PROVIDER_PROFILES.map((p) => p.id)).toEqual([...PROVIDER_ORDER]);
+    expect(providerProfile("unknown-provider")).toBeNull();
+  });
+
+  it("renders /providers and /providers/[id] without inline styles", () => {
+    const dirHtml = markup(
+      <ApiProvider>
+        <ProvidersPage />
+      </ApiProvider>,
+    );
+    expect(dirHtml).toContain("<h1>Providers</h1>");
+    expect(dirHtml).toContain("Jupiter");
+    expect(dirHtml).toContain("Hashflow");
+    expect(dirHtml).not.toMatch(/ style\s*=/);
+
+    const jup = providerProfile("jupiter");
+    expect(jup).not.toBeNull();
+    if (jup !== null) {
+      const detailHtml = markup(
+        <ApiProvider>
+          <ProviderDetail profile={jup} />
+        </ApiProvider>,
+      );
+      expect(detailHtml).toContain("<h1>Jupiter</h1>");
+      expect(detailHtml).toContain("How Pennysia uses it");
+      expect(detailHtml).not.toMatch(/ style\s*=/);
+    }
+  });
+});
+
+describe("Pennysia token and informational pages", () => {
+  it("renders /t/SOL with verified badge, copy address, and token rail", async () => {
+    const node = await TokenPage({ params: Promise.resolve({ symbol: "SOL" }) });
+    const html = markup(<ApiProvider>{node}</ApiProvider>);
+    expect(html).toContain("Solana");
+    expect(html).toContain("/brand/verified-badge.png");
+    expect(html).toContain("Token details");
+    expect(html).toContain("Safety &amp; execution checks");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders /how-it-works, /methodology, /status, and /help cleanly", () => {
+    const pages = [
+      { title: "How it works", html: markup(<HowItWorksPage />) },
+      { title: "Data &amp; methodology", html: markup(<MethodologyPage />) },
+      {
+        title: "Data status",
+        html: markup(
+          <ApiProvider>
+            <StatusPage />
+          </ApiProvider>,
+        ),
+      },
+      { title: "Help &amp; FAQ", html: markup(<HelpPage />) },
+    ];
+    for (const page of pages) {
+      expect(page.html).toContain(`<h1>${page.title}</h1>`);
+      expect(page.html).not.toMatch(/ style\s*=/);
+    }
+  });
+});

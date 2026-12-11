@@ -161,12 +161,29 @@
 
 .rich {
   align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.iconTile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  transition: background var(--dur-1) var(--ease);
+}
+
+.rich:hover .iconTile {
+  background: var(--border-strong);
 }
 
 .icon {
   flex: none;
-  color: var(--text-muted);
-  margin-top: 1px;
+  display: block;
 }
 
 .richText {

@@ -4,20 +4,24 @@
   gap: var(--space-2);
 }
 
-/* Inputs are wells: crisp elevated surface inside the grey swap card. */
+/* Inputs are soft grey wells inside the crisp hairline card. */
 .leg {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
+  padding: 12px 14px 14px 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--well);
+  background: var(--surface);
   transition: border-color var(--dur-1) var(--ease);
 }
 
-.leg:focus-within {
+.leg:hover {
   border-color: var(--border-strong);
+}
+
+.leg:focus-within {
+  border-color: var(--primary);
 }
 
 .legLabel {
@@ -35,10 +39,11 @@
 .out {
   flex: 1;
   min-width: 0;
-  padding: var(--space-2) 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
+  padding: var(--space-1) 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-regular);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .flip {

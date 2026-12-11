@@ -1,86 +1,162 @@
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { tokenPath } from "../../lib/providers/catalog";
+import { PROVIDER_PROFILES, providerPath, tokenPath } from "../../lib/providers/catalog";
+import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
+import { ProviderLogo } from "../ui/ProviderLogo";
 import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./TokenShowcase.module.css";
 
-const HIGHLIGHTS = [
+const HERO_FACTS = [
+  { value: String(REVIEWED_TOKENS.length), label: "tokens to swap", href: "#reviewed-tokens" },
+  { value: String(PROVIDER_ORDER.length), label: "liquidity sources", href: "/providers" },
+  { value: "0%", label: "Pennysia fee", href: "/how-it-works#fees" },
+  { value: "On-chain", label: "minimum guard", href: "/how-it-works#safety" },
+  { value: "Live", label: "fill-quality audit", href: "/report" },
+] as const;
+
+const TRUST_ITEMS = [
   {
-    label: "Liquidity providers",
-    value: String(PROVIDER_ORDER.length),
-    note: "Aggregators, AMMs, and RFQ market makers compared per swap",
+    title: "Every provider competes",
+    body: `${PROVIDER_ORDER.length} aggregators, AMMs, and RFQ market makers quote side by side, ranked strictly by net output to your wallet.`,
     href: "/providers",
+    linkLabel: "See the providers",
   },
   {
-    label: "Reviewed tokens",
-    value: String(REVIEWED_TOKENS.length),
-    note: "Verified mints with pinned GeckoTerminal reference pools",
-    href: "/t/SOL",
+    title: "Rankings aren't for sale",
+    body: "No paid placements, boosts, or hidden spreads. Missing fees or stale market prices are shown explicitly — never guessed.",
+    href: "/methodology",
+    linkLabel: "Read the methodology",
   },
   {
-    label: "Pennysia fee",
-    value: "0%",
-    note: "Zero platform markup; rankings are never for sale",
+    title: "Your wallet only signs",
+    body: "We build, allowlist-check, and simulate every transaction on our server, and enforce your minimum output on-chain.",
+    href: "/how-it-works#safety",
+    linkLabel: "What is checked",
+  },
+  {
+    title: "No Pennysia fee",
+    body: "Pennysia adds zero markup to your swap. Provider fees are already inside the quoted output; beyond that you pay only network costs.",
     href: "/how-it-works#fees",
-  },
-  {
-    label: "Fill-quality audit",
-    value: "Live",
-    note: "Score any Solana wallet's past swaps against market candles",
-    href: "/report",
+    linkLabel: "What you pay",
   },
 ] as const;
 
-/** Pennysia overview strip and reviewed token card grid below the swap desk. */
+/** Centered Pennysia hero facts row with vertical hairline separators. */
+export function HomeHeroFacts() {
+  return (
+    <ul className={styles["facts"]} aria-label="Pennysia in numbers">
+      {HERO_FACTS.map((fact) => (
+        <li key={fact.label} className={styles["fact"]}>
+          <Link href={fact.href} className={styles["factLink"]}>
+            <span className={styles["factVal"]}>{fact.value}</span>
+            <span className={styles["factLabel"]}>{fact.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Pennysia promo cards, unfilled hairline reviewed-token cards, and "Built to be relied on" trust grid. */
 export function TokenShowcase() {
   return (
     <div className={styles["stack"]}>
-      <section className={styles["section"]} aria-labelledby="highlights-heading">
-        <div className={styles["sectionHead"]}>
-          <h2 id="highlights-heading">Execution overview</h2>
-          <Link href="/how-it-works" className={styles["moreLink"]}>
-            How it works →
-          </Link>
-        </div>
-        <div className={styles["stats"]}>
-          {HIGHLIGHTS.map((item) => (
-            <Link key={item.label} href={item.href} className={styles["stat"]}>
-              <span className={styles["statLabel"]}>{item.label}</span>
-              <span className={styles["statValue"]}>{item.value}</span>
-              <span className={styles["statNote"]}>{item.note}</span>
+      <div className={styles["promoRow"]}>
+        <div className={cx(styles["promo"], styles["promoGreen"])}>
+          <div className={styles["promoStrip"]}>
+            <span className={styles["promoLead"]}>Fill-Quality Audit</span>
+            <span className={styles["promoSep"]} aria-hidden="true" />
+            <span className={styles["promoNote"]}>Score past Solana swaps vs market candles</span>
+            <Link href="/report" className={styles["promoCta"]}>
+              See more ›
             </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles["section"]} aria-labelledby="tokens-heading">
-        <div className={styles["sectionHead"]}>
-          <div>
-            <h2 id="tokens-heading">Reviewed Solana tokens</h2>
-            <p className={styles["sub"]}>
-              Every token below has its mint, decimals, program, and reference pool verified.
-            </p>
           </div>
+          <div className={styles["promoInner"]}>
+            <p className={styles["promoBody"]}>
+              Paste any Solana wallet address to measure realized execution cost in basis points and
+              dollars against CoinGecko and GeckoTerminal candles, with explicit uncertainty bands
+              and fail-closed guards.
+            </p>
+            <Link href="/report" className={styles["promoAction"]}>
+              Open Fill Report →
+            </Link>
+          </div>
+        </div>
+
+        <div className={cx(styles["promo"], styles["promoViolet"])}>
+          <div className={styles["promoStrip"]}>
+            <span className={styles["promoLead"]}>11 Liquidity Sources</span>
+            <span className={styles["promoSep"]} aria-hidden="true" />
+            <span className={styles["promoNote"]}>Aggregators, AMMs, and RFQ makers</span>
+            <Link href="/providers" className={styles["promoCta"]}>
+              See more ›
+            </Link>
+          </div>
+          <div className={styles["promoInner"]}>
+            <div className={styles["providerRow"]}>
+              {PROVIDER_PROFILES.slice(0, 6).map((p) => (
+                <Link
+                  key={p.id}
+                  href={providerPath(p.id)}
+                  className={styles["providerChip"]}
+                  title={p.name}
+                >
+                  <ProviderLogo provider={p.id} label={p.name} size={20} />
+                  <span>{p.name}</span>
+                </Link>
+              ))}
+            </div>
+            <Link href="/providers" className={styles["promoAction"]}>
+              Explore all {PROVIDER_PROFILES.length} providers →
+            </Link>
+          </div>
+        </div>
+
+        <div className={cx(styles["promo"], styles["promoTeal"])}>
+          <div className={styles["promoStrip"]}>
+            <span className={styles["promoLead"]}>Exact-Bytes Security</span>
+            <span className={styles["promoSep"]} aria-hidden="true" />
+            <span className={styles["promoNote"]}>No standing approvals, ever</span>
+            <Link href="/how-it-works#safety" className={styles["promoCta"]}>
+              See more ›
+            </Link>
+          </div>
+          <div className={styles["promoInner"]}>
+            <p className={styles["promoBody"]}>
+              Each provider hands back one swap instruction. Pennysia verifies it against an
+              allowlist, appends your on-chain minimum guard, simulates it, and submits only the
+              exact bytes you signed.
+            </p>
+            <Link href="/status" className={styles["promoAction"]}>
+              Check live status →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <section id="reviewed-tokens" className={styles["section"]} aria-labelledby="tokens-heading">
+        <div className={styles["sectionHead"]}>
+          <h2 id="tokens-heading">Explore reviewed tokens</h2>
           <Link href="/providers" className={styles["moreLink"]}>
-            View all {PROVIDER_ORDER.length} providers →
+            Compare across {PROVIDER_ORDER.length} providers →
           </Link>
         </div>
         <ul className={styles["grid"]}>
           {REVIEWED_TOKENS.map((token) => (
             <li key={token.mint}>
-              <Link href={tokenPath(token.symbol)} className={styles["card"]}>
-                <div className={styles["cardHead"]}>
+              <Link href={tokenPath(token.symbol)} className={styles["tcard"]}>
+                <div className={styles["tcardHead"]}>
                   <TokenLogo
                     url={token.logoUrl}
                     mint={token.mint}
                     symbol={token.symbol}
                     size={40}
                   />
-                  <div className={styles["id"]}>
-                    <span className={styles["nameRow"]}>
-                      <span className={styles["name"]}>{token.name}</span>
+                  <div className={styles["tcardId"]}>
+                    <span className={styles["tcardNameRow"]}>
+                      <span className={styles["tcardName"]}>{token.name}</span>
                       {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
                       <img
                         className={styles["verified"]}
@@ -90,19 +166,30 @@ export function TokenShowcase() {
                         alt="Verified"
                       />
                     </span>
-                    <span className={styles["symbol"]}>{token.symbol}</span>
+                    <span className={styles["tcardSym"]}>{token.symbol}</span>
                   </div>
-                  <span className={styles["open"]} aria-hidden="true">
-                    Trade →
-                  </span>
                 </div>
-                <div className={styles["meta"]}>
+                <div className={styles["tcardMeta"]}>
                   <span className={styles["mono"]}>{shortAddress(token.mint)}</span>
-                  <span>
-                    {token.program === "token-2022" ? "Token-2022" : "SPL"} · {token.decimals} dec
-                  </span>
+                  <span className={styles["tcardSep"]} aria-hidden="true" />
+                  <span>{token.program === "token-2022" ? "Token-2022" : "SPL"}</span>
+                  <span className={styles["tcardSep"]} aria-hidden="true" />
+                  <span>{token.decimals} dec</span>
                 </div>
               </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles["section"]} aria-labelledby="trust-heading">
+        <h2 id="trust-heading">Built to be relied on</h2>
+        <ul className={styles["trustGrid"]}>
+          {TRUST_ITEMS.map((item) => (
+            <li key={item.title} className={styles["trustItem"]}>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+              <Link href={item.href}>{item.linkLabel}</Link>
             </li>
           ))}
         </ul>

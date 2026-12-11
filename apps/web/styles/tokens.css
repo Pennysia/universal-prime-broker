@@ -37,6 +37,14 @@
   --warn: #8a4b00;
   --warn-soft: #fdf3e1;
 
+  /* Announcement row & Apple-style promo shells. */
+  --announce-bg: #18182b;
+  --announce-ink: #ffffff;
+  --promo-blue: #0071e3;
+  --promo-green: #248a3d;
+  --promo-violet: #5856d6;
+  --promo-teal: #0071a4;
+
   /* Spacing (4 px scale). */
   --space-1: 4px;
   --space-2: 8px;
@@ -138,6 +146,8 @@
     --safe-soft: rgb(85 194 181 / 0.12);
     --warn: #f0b45a;
     --warn-soft: rgb(240 180 90 / 0.12);
+    --announce-bg: #e1e5f0;
+    --announce-ink: #18182b;
 
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);
@@ -174,6 +184,8 @@
   --safe-soft: rgb(85 194 181 / 0.12);
   --warn: #f0b45a;
   --warn-soft: rgb(240 180 90 / 0.12);
+  --announce-bg: #e1e5f0;
+  --announce-ink: #18182b;
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);

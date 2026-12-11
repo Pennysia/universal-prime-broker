@@ -9,20 +9,22 @@ import styles from "./Menu.module.css";
 
 function Glyph({ children }: { children: ReactNode }) {
   return (
-    <svg
-      className={styles["icon"]}
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
+    <span className={styles["iconTile"]} aria-hidden="true">
+      <svg
+        className={styles["icon"]}
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {children}
+      </svg>
+    </span>
   );
 }
 
@@ -152,7 +154,9 @@ export function BrandMenu() {
                     window.dispatchEvent(new Event(OPEN_INTRO_EVENT));
                   }}
                 >
-                  <CompassIcon className={styles["icon"]} />
+                  <span className={styles["iconTile"]} aria-hidden="true">
+                    <CompassIcon className={styles["icon"]} />
+                  </span>
                   <span className={styles["richText"]}>
                     <span className={styles["richLabel"]}>Intro</span>
                     <span className={styles["richHint"]}>Swapping in three steps</span>
