@@ -4,6 +4,7 @@ import { parseConfig } from "@upb/config/parse";
 import { decode } from "@upb/core/contract/codec";
 import { MetaViewSchema } from "@upb/core/contract/meta";
 import { type Lamports, unixMs } from "@upb/core/model/amount";
+import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
@@ -125,13 +126,11 @@ describe("planView", () => {
 });
 
 describe("providerViews", () => {
-  it("lists every provider in order; an off provider needs a key only for 0x", () => {
-    expect(providerViews(unwiredProviders())).toEqual([
-      { id: "jupiter", enabled: false, needsKey: false },
-      { id: "raptor", enabled: false, needsKey: false },
-      { id: "raydium", enabled: false, needsKey: false },
-      { id: "zerox", enabled: false, needsKey: true },
-    ]);
+  it("lists every provider in order; an off provider needs a key unless it has a keyless tier", () => {
+    const keyless = ["jupiter", "raptor", "raydium"];
+    expect(providerViews(unwiredProviders())).toEqual(
+      PROVIDER_ORDER.map((id) => ({ id, enabled: false, needsKey: !keyless.includes(id) })),
+    );
   });
 });
 
@@ -207,7 +206,7 @@ describe("GET /api/v1/meta", () => {
     const { instance } = setup();
     const info = instance.api.meta();
     expect(info.plan.state).toBe("resolved");
-    expect(info.providers.map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "zerox"]);
+    expect(info.providers.map((p) => p.id)).toEqual(PROVIDER_ORDER);
     expect(info.capabilities).toEqual({ sender: true, secondCandles: false });
   });
 });

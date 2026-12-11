@@ -6,11 +6,34 @@ import type { CentiBps, Mint, Price, Raw, TokenAmount, UnixMs, Wallet } from "./
 import type { FeeLine, NetOut } from "./fees";
 import type { Observed } from "./observed";
 
-export type ProviderId = "jupiter" | "raptor" | "raydium" | "zerox";
-/** Later: "rfq" | "perps_venue" (no code now). */
-export type ProviderKind = "aggregator";
+export type ProviderId =
+  | "jupiter"
+  | "raptor"
+  | "raydium"
+  | "zerox"
+  | "titan"
+  | "okx"
+  | "dflow"
+  | "bitget"
+  | "binance"
+  | "hashflow"
+  | "liquidmesh";
+/** aggregator: routes over pools; rfq: a market maker signs a firm price (Hashflow). */
+export type ProviderKind = "aggregator" | "rfq";
 
-export const PROVIDER_ORDER: readonly ProviderId[] = ["jupiter", "raptor", "raydium", "zerox"];
+export const PROVIDER_ORDER: readonly ProviderId[] = [
+  "jupiter",
+  "raptor",
+  "raydium",
+  "zerox",
+  "titan",
+  "okx",
+  "dflow",
+  "bitget",
+  "binance",
+  "hashflow",
+  "liquidmesh",
+];
 
 export interface QuoteRequest {
   sell: Mint;

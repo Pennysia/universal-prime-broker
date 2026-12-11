@@ -23,6 +23,20 @@ export function sourceName(id: SourceId): string {
       return "Raydium";
     case "zerox":
       return "0x";
+    case "titan":
+      return "Titan";
+    case "okx":
+      return "OKX";
+    case "dflow":
+      return "DFlow";
+    case "bitget":
+      return "Bitget Wallet";
+    case "binance":
+      return "Binance Wallet";
+    case "hashflow":
+      return "Hashflow";
+    case "liquidmesh":
+      return "LiquidMesh";
   }
 }
 

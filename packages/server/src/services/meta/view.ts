@@ -26,14 +26,21 @@ export function planView(state: PlanState): PlanView {
 }
 
 /**
- * Providers that are off are off because they need a key nobody configured: only 0x has no
- * keyless tier (design 2.5). An enabled provider says for itself.
+ * Providers that are off are off because they need a key nobody configured: only Jupiter,
+ * Raptor and Raydium have a keyless tier (design 2.5). An enabled provider says for itself.
  */
 const KEYED_WHEN_OFF: Readonly<Record<ProviderId, boolean>> = {
   jupiter: false,
   raptor: false,
   raydium: false,
   zerox: true,
+  titan: true,
+  okx: true,
+  dflow: true,
+  bitget: true,
+  binance: true,
+  hashflow: true,
+  liquidmesh: true,
 };
 
 /** Every known provider in PROVIDER_ORDER, on or off. */
