@@ -117,7 +117,7 @@ Running the same wallet again within 10 minutes shows the same report.
 
 Click a pair to open the fill drawer: the method, the pool with a link to GeckoTerminal, the
 age ("≤ N s"), the band, and every amount from gross to net. The cards above the table total
-the scored rows ([Summary cards](#how-the-numbers-are-computed)).
+the scored rows, Fees every row with a valued fee ([Summary cards](#how-the-numbers-are-computed)).
 
 A row is shown but not scored when its Class reads **Pending** (its candle is not final yet),
 **No pool**, **No candle**, **Stale**, **Pool too thin**, **Market moved too much**, **Too small
@@ -307,7 +307,7 @@ rests on a price older than 60 s or of unknown age, needs an explicit tick befor
   least 3 candles in a pool that passed guard 1: a stable price, so the band is the 10 bps
   floor and the row is priced as usual ([decision 0006](docs/decisions/0006-reference-guards.md),
   rule 5; a stable pair's candles are flat). Otherwise, and always for a prior trade, the row is
-  `thin_pool`: shown, but kept out of every total.
+  `thin_pool`: shown, but kept out of every total but Fees.
 - If the wallet's own earlier swap on the same token falls in the window, the reference steps
   back to before it; when it cannot, the row is flagged and the window widened to include it.
 
@@ -329,7 +329,7 @@ figure.
 **Guards** ([decision 0006](docs/decisions/0006-reference-guards.md)). Guard 1 acts when the
 reference pool is chosen (`reference/candidates.ts`); guards 2 to 4 run in that order in the one
 row builder the receipt also uses (`fill-row.ts`). A row they set aside keeps its reference for
-the drawer but has no vs market, cost or class, and is never in a total:
+the drawer but has no vs market, cost or class, and is in no total but Fees:
 
 1. **Pool too thin:** a pool is a reference only if GeckoTerminal reports its reserve and it
    is at least $10,000 (unknown fails, pinned pools included); with no such pool the row is
@@ -339,16 +339,18 @@ the drawer but has no vs market, cost or class, and is never in a total:
 4. **Not a plain swap:** `|vs market|` is above max(10 × band, 25%), as for an arbitrage or a
    bundled transfer.
 
-**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). The totals
-cover only the rows that are priced, banded and unguarded. **Execution cost**, **Improvement** (shown as a magnitude) and
-**Within noise** each sum their rows' dollar figures; when only some rows have one the note
-says so ("4 of 6 swaps"), and when none has one the card shows the class's median vs market
-instead ("median of 6 swaps"). **Net cost** (cost, improvement and noise summed, with the median
-vs market beside it) is in dollars only when every cost and improvement row has a dollar
-figure; otherwise it shows the median vs market of every counted row. **Fees** are a separate
-total ("for k of n" rows), never mixed into execution cost. **Band** is the worst case in
-dollars, ± the sum of each row's band ("worst case · 4 of 6 swaps" when some rows have no
-dollar figure). A class with no rows is "—" with the reason on hover, never $0.00.
+**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). Every card
+but Fees covers only the rows that are priced, banded and unguarded. **Execution cost**,
+**Improvement** (shown as a magnitude) and **Within noise** each sum their rows' dollar figures;
+when only some rows have one the note says so ("4 of 6 swaps"), and when none has one the card
+shows the class's median vs market instead ("median of 6 swaps"). **Net cost** (cost,
+improvement and noise summed, with the median vs market beside it) is in dollars only when every
+cost and improvement row has a dollar figure; otherwise it shows the median vs market of every
+counted row. **Band** is the worst case in dollars, ± the sum of each row's band ("worst case · 4
+of 6 swaps" when some rows have no dollar figure). **Fees** sum every row whose fee has a dollar
+value, scored or not, and are never mixed into execution cost; the note reads "for k of n", where
+n is every row in the report, priced or not. A class with no rows is "—" with the reason on
+hover, never $0.00.
 
 **What is not claimed.**
 
@@ -357,7 +359,7 @@ dollar figure). A class with no rows is "—" with the reason on hover, never $0
 - A cost within the band is reported as noise, not as a cost or a saving.
 - A fill that cannot be priced (for example no pool, no candle, stale, thin pool, budget,
   unsupported token, pending) or that a guard sets aside ([Assumptions](#assumptions)) is
-  counted and shown with its reason, and left out of the totals.
+  counted and shown with its reason, and left out of every total but Fees.
 - Fees are what the transaction shows; route and LP fees inside the swap are part of
   execution cost, because the chain does not separate them.
 - No figure is a forecast: the report describes swaps that already landed.

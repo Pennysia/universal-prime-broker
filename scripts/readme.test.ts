@@ -238,6 +238,28 @@ describe("README: how the numbers are computed", () => {
     }
   });
 
+  it("states that Fees cover every row and that its n is every reported row", () => {
+    const summary = flat(readFileSync(`${REPO_ROOT}packages/core/src/summary.ts`, "utf8"));
+    // The fee total reads every row; the other totals read only the counted ones.
+    expect(summary).toContain("fees: total(rows.flatMap((r) => (r.cost.feesUsd === null");
+    expect(summary).toContain("cost: total(costsOf(counted,");
+    // The card's n is priced plus every unpriced reason.
+    expect(flat(cards)).toContain(
+      "let rows = summary.priced; for (const n of Object.values(summary.unpriced)) rows += n ?? 0;",
+    );
+    expect(numbers).toContain("Every card but Fees covers only the rows that are priced");
+    expect(numbers).toContain("**Fees** sum every row whose fee has a dollar value, scored or not");
+    expect(numbers).toContain('"for k of n", where n is every row in the report, priced or not');
+    expect(numbers).toContain("left out of every total but Fees");
+    // A guarded or thin row keeps its fee (fill-row.ts), so no claim may leave it out of Fees.
+    const fillRow = readFileSync(`${REPO_ROOT}packages/core/src/fill-row.ts`, "utf8");
+    expect(fillRow).toContain("cost: { ...(isGuardReason(reason) ? NO_COST : math), feesUsd }");
+    expect(flat(README)).not.toMatch(
+      /(every total|never in a total|out of the totals)(?! but Fees)/,
+    );
+    expect(flat(section("Try it"))).toContain("the scored rows, Fees every row with a valued fee");
+  });
+
   it("names the derived dollar source as the code labels it", () => {
     const usdValue = readFileSync(
       `${REPO_ROOT}packages/coingecko/src/reference/usd-value.ts`,
