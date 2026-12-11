@@ -282,6 +282,31 @@ describe("LiquidMesh quote route and echo checks", () => {
       status: "invalid_response",
       reason: "route_end_mismatch",
     });
+
+    const selfLoop = quoteFixture();
+    selfLoop.data["routePlans"] = [
+      {
+        amount: "100000000",
+        router: `${WSOL} - ${USDC}`,
+        subRouters: [
+          {
+            fromToken: WSOL,
+            toToken: WSOL,
+            dexes: [{ dex: "RaydiumClmmV2", poolAddress: POOL_A, weight: 100 }],
+          },
+          {
+            fromToken: WSOL,
+            toToken: USDC,
+            dexes: [{ dex: "RaydiumClmmV2", poolAddress: POOL_B, weight: 100 }],
+          },
+        ],
+      },
+    ];
+    expect(parseLiquidMeshQuote(selfLoop, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "self_loop_hop",
+    });
   });
 
   it("refuses route plan amounts under/over input and hop weights not summing to 100", () => {

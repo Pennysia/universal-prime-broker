@@ -99,6 +99,7 @@ export function checkLiquidMeshRoutePlans(
     let cursor: string = request.sell;
     for (const step of plan.subRouters) {
       if (step.fromToken !== cursor) return bad("disconnected_route");
+      if (step.fromToken === step.toToken) return bad("self_loop_hop");
       let weightSum = 0;
       for (const d of step.dexes) {
         if (!Number.isInteger(d.weight) || d.weight < 1 || d.weight > 100) {
