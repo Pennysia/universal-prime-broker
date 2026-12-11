@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useId, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import { Badge } from "../ui/Badge";
@@ -9,7 +10,10 @@ import {
   formatDecimalUsd,
   formatFundingBps,
   formatImpactBps,
+  formatSavingsBps,
+  formatSignedDecimalUsd,
   parsePerpsPreviewError,
+  perpTokenTradeTarget,
   venueLabel,
 } from "./markets-model";
 import type { ApiErrorEnvelope, PerpsPreviewError, PerpsPreviewResponse, PerpsSide } from "./types";
@@ -44,6 +48,7 @@ export function PerpsPreviewPanel({
   const activeSymbol = symbolChoices.includes(selectedSymbol)
     ? selectedSymbol
     : (symbolChoices[0] ?? "SOL");
+  const tradeTarget = perpTokenTradeTarget(activeSymbol, leverage);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -97,11 +102,11 @@ export function PerpsPreviewPanel({
   };
 
   return (
-    <aside className={styles["previewPanel"]} aria-label="Perps order preview">
+    <section className={styles["previewPanel"]} aria-label="Perps order preview">
       <div className={styles["panelHead"]}>
         <h2>Order preview</h2>
         <p className={styles["panelSub"]}>
-          Compare ranked venue entry, liquidation, fees, and guardrails before trading.
+          Compare ranked venue entry, fees, 24h carry, liquidation, and guardrails before trading.
         </p>
       </div>
 
@@ -188,6 +193,12 @@ export function PerpsPreviewPanel({
         <button type="submit" className={styles["primaryBtn"]} disabled={submitting}>
           {submitting ? "Checking venues…" : "Preview across venues"}
         </button>
+
+        {tradeTarget !== null ? (
+          <Link href={tradeTarget.href} className={styles["tradeDeepLink"]}>
+            Trade on /t/{tradeTarget.tokenSymbol} →
+          </Link>
+        ) : null}
       </form>
 
       {error !== null ? (
@@ -205,42 +216,54 @@ export function PerpsPreviewPanel({
 
       {preview !== null && preview.previews.length > 0 ? (
         <ol className={styles["previewList"]} aria-label="Ranked venue previews">
-          {preview.previews.map((item, idx) => (
-            <li key={item.venue} className={styles["previewCard"]}>
-              <div className={styles["previewCardTop"]}>
-                <span className={styles["venueName"]}>{venueLabel(item.venue)}</span>
-                <Badge tone={idx === 0 ? "positive" : "neutral"}>
-                  {idx === 0 ? "#1 Best entry" : `Rank #${idx + 1}`}
-                </Badge>
-              </div>
-              <dl className={styles["previewMetrics"]}>
-                <div className={styles["previewMetric"]}>
-                  <dt>Notional</dt>
-                  <dd>{formatDecimalUsd(item.sizeUsd)}</dd>
+          {preview.previews.map((item, idx) => {
+            const savings = idx === 0 ? formatSavingsBps(item.savingsBpsVsNext) : null;
+            const feeText = item.estimatedFeeUsd ?? item.estFeeUsd;
+            const fundingBps = item.fundingHourlyBps ?? item.fundingRateHourlyBps;
+            return (
+              <li key={item.venue} className={styles["previewCard"]}>
+                <div className={styles["previewCardTop"]}>
+                  <span className={styles["venueName"]}>{venueLabel(item.venue)}</span>
+                  <div className={styles["previewBadges"]}>
+                    <Badge tone={idx === 0 ? "positive" : "neutral"}>
+                      {idx === 0 ? "#1 Best entry" : `Rank #${idx + 1}`}
+                    </Badge>
+                    {savings !== null ? <Badge tone="positive">{savings}</Badge> : null}
+                  </div>
                 </div>
-                <div className={styles["previewMetric"]}>
-                  <dt>Entry price</dt>
-                  <dd>{formatDecimalUsd(item.entryPriceUsd)}</dd>
-                </div>
-                <div className={styles["previewMetric"]}>
-                  <dt>Est. liquidation</dt>
-                  <dd>{formatDecimalUsd(item.estLiquidationPriceUsd)}</dd>
-                </div>
-                <div className={styles["previewMetric"]}>
-                  <dt>Est. opening fee</dt>
-                  <dd>{formatDecimalUsd(item.estFeeUsd)}</dd>
-                </div>
-                <div className={styles["previewMetric"]}>
-                  <dt>Price impact</dt>
-                  <dd>{formatImpactBps(item.priceImpactBps)}</dd>
-                </div>
-                <div className={styles["previewMetric"]}>
-                  <dt>Hourly funding</dt>
-                  <dd>{formatFundingBps(item.fundingRateHourlyBps)}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
+                <dl className={styles["previewMetrics"]}>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Notional</dt>
+                    <dd>{formatDecimalUsd(item.sizeUsd)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Entry price</dt>
+                    <dd>{formatDecimalUsd(item.entryPriceUsd)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Est. liquidation</dt>
+                    <dd>{formatDecimalUsd(item.estLiquidationPriceUsd)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Est. opening fee</dt>
+                    <dd>{formatDecimalUsd(feeText)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>24h carry</dt>
+                    <dd>{formatSignedDecimalUsd(item.carry24hUsd)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Hourly funding</dt>
+                    <dd>{formatFundingBps(fundingBps)}</dd>
+                  </div>
+                  <div className={styles["previewMetric"]}>
+                    <dt>Price impact</dt>
+                    <dd>{formatImpactBps(item.priceImpactBps)}</dd>
+                  </div>
+                </dl>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
 
@@ -254,6 +277,6 @@ export function PerpsPreviewPanel({
           ))}
         </ul>
       ) : null}
-    </aside>
+    </section>
   );
 }

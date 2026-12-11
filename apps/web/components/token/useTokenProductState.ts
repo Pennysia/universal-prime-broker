@@ -255,6 +255,7 @@ export function useTokenProductState(token: TokenInfo) {
     picker,
     cta,
     rebuild,
+    refreshQuotes: () => fetcher.fetch(),
     onAction,
     setPreferredCounterMint,
   };

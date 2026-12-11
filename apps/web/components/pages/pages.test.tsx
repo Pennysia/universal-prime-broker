@@ -11,6 +11,11 @@ import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
 import { WalletProvider } from "../../lib/wallet/WalletProvider";
+import {
+  computeUnifiedEquityText,
+  type PerpsAccountWire,
+  perpManageHref,
+} from "../account/perps-account-api";
 import { BookmarksView } from "./BookmarksView";
 import { CategoryView } from "./CategoryView";
 import { CompareView, parseCompareSymbols } from "./CompareView";
@@ -224,6 +229,87 @@ describe("/portfolio page and bigint valuation", () => {
     expect(watchlistHtml).toContain("SOL 24h trend");
     expect(watchlistHtml).toContain("JUP 24h trend");
     expect(watchlistHtml).not.toMatch(/ style\s*=/);
+
+    const samplePerps: PerpsAccountWire = {
+      wallet: TEST_WALLET,
+      totalCollateralUsd: "1200.50",
+      totalUnrealizedPnlUsd: "45.25",
+      observedAt: 1_760_000_000_000,
+      venues: [
+        {
+          venue: "pacifica",
+          ok: true,
+          initialized: true,
+          collateralUsd: "1200.50",
+          unrealizedPnlUsd: "45.25",
+          positionCount: 2,
+        },
+        {
+          venue: "phoenix",
+          ok: true,
+          initialized: false,
+          collateralUsd: "0",
+          unrealizedPnlUsd: "0",
+          positionCount: 0,
+        },
+      ],
+      positions: [
+        {
+          venue: "pacifica",
+          symbol: "BTC",
+          side: "long",
+          sizeBase: "0.05",
+          entryPriceUsd: "95000",
+          markPriceUsd: "95905",
+          collateralUsd: "1000",
+          unrealizedPnlUsd: "45.25",
+          fundingUsd: "-1.10",
+          liquidationPriceUsd: "76000",
+          isolated: false,
+        },
+        {
+          venue: "pacifica",
+          symbol: "kBONK",
+          side: "short",
+          sizeBase: "1000",
+          entryPriceUsd: "0.025",
+          markPriceUsd: "0.025",
+          collateralUsd: "200.50",
+          unrealizedPnlUsd: "0",
+          fundingUsd: "0.25",
+          liquidationPriceUsd: "0.032",
+          isolated: true,
+        },
+      ],
+    };
+
+    expect(perpManageHref("BTC", 5)).toBe("/t/cbBTC?leverage=5");
+    expect(perpManageHref("kBONK", 5)).toBe("/t/BONK?leverage=5");
+    expect(perpManageHref("XAU", 5)).toBe("/t/GLDx?leverage=5");
+    expect(computeUnifiedEquityText(1000, samplePerps)).toBe("$2,245.75");
+
+    const positionsHtml = markup(
+      <ApiProvider>
+        <WalletProvider>
+          <PortfolioView
+            initialTab="positions"
+            walletOverride={connectedState}
+            initialBalances={balances}
+            initialMarket={SAMPLE_MARKET}
+            initialPerpsAccount={samplePerps}
+          />
+        </WalletProvider>
+      </ApiProvider>,
+    );
+    expect(positionsHtml).toContain("Total unified equity");
+    expect(positionsHtml).toContain("Perp margin &amp; PnL");
+    expect(positionsHtml).toContain("$1,200.50");
+    expect(positionsHtml).toContain("+$45.25");
+    expect(positionsHtml).toContain("BTC-PERP");
+    expect(positionsHtml).toContain('href="/t/cbBTC?leverage=5"');
+    expect(positionsHtml).toContain('href="/t/BONK?leverage=5"');
+    expect(positionsHtml).toContain("Manage / Trade →");
+    expect(positionsHtml).not.toMatch(/ style\s*=/);
   });
 });
 
@@ -382,9 +468,9 @@ describe("/category/[slug] pages", () => {
     expect(meta.title).toContain("Category not found");
   });
 
-  it("includes all 10 category pages and all 50 reviewed tokens in sitemap.ts", () => {
+  it("includes all 10 category pages and all reviewed tokens in sitemap.ts", () => {
     const urls = new Set(sitemap().map((entry) => entry.url));
-    expect(REVIEWED_TOKENS).toHaveLength(50);
+    expect(REVIEWED_TOKENS.length).toBeGreaterThanOrEqual(67);
     for (const cat of CATEGORY_PAGES) {
       expect(urls.has(`https://pennysia.com/category/${cat.slug}`)).toBe(true);
     }

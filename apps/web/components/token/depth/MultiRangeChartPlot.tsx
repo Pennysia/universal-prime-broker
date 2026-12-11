@@ -1,90 +1,38 @@
 "use client";
 
 /**
- * Pure-SVG geometry and interactive canvas for `MultiRangeChart`: smooth close line,
- * translucent area fill, volume bars, High/Low dashed bounds, and pointer scrubbing crosshair.
+ * Pure-SVG chart canvas for `MultiRangeChart`:
+ * - Dot-matrix mode (default): 6px-pitch 8-level LED dot field (`buildPixelDotField`).
+ * - Candlestick mode: crisp OHLCV candles with wicks and subtle volume bars.
+ * - Right-aligned Y-axis ticks + colored current-value pill, bottom X-axis timestamps, crosshair.
  */
 
-import { type PointerEvent, useId } from "react";
-import { formatUsd } from "../../../lib/market/catalog";
+import type { PointerEvent } from "react";
+import {
+  BASE_Y,
+  buildCandleGeometry,
+  type ChartGeometry,
+  formatAxisValue,
+  PAD_LEFT,
+  PAD_TOP,
+  PLOT_H,
+  PLOT_W,
+  round1,
+  SVG_H,
+  SVG_W,
+  Y_AXIS_W,
+} from "./chart-geometry";
 import styles from "./Depth.module.css";
-import type { CandlePoint, ChartRange } from "./types";
+import { buildPixelDotField, pixelDotOpacity, pixelDotWidth } from "./pixel-dots";
+import { type ChartMetric, type ChartMode, type ChartRange, formatAxisTime } from "./types";
 
-const SVG_W = 640;
-const SVG_H = 240;
-const PAD_TOP = 22;
-const PAD_BOTTOM = 24;
-const PAD_X = 2;
-const PLOT_W = SVG_W - PAD_X * 2;
-const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
-const MID_Y = Math.round((PAD_TOP + PLOT_H / 2) * 10) / 10;
-const BASE_Y = PAD_TOP + PLOT_H;
-const VOL_H = 30;
-
-const round1 = (value: number) => Math.round(value * 10) / 10;
-
-export interface PlottedCandle {
-  readonly x: number;
-  readonly y: number;
-  readonly volH: number;
-  readonly candle: CandlePoint;
-}
-
-export interface ChartGeometry {
-  readonly points: readonly PlottedCandle[];
-  readonly linePath: string;
-  readonly areaPath: string;
-  readonly min: number;
-  readonly max: number;
-  readonly barW: number;
-}
-
-function buildSmoothPath(points: readonly PlottedCandle[]): string {
-  const first = points[0];
-  if (!first) return "";
-  if (points.length === 2) {
-    const second = points[1] ?? first;
-    return `M${first.x} ${first.y}L${second.x} ${second.y}`;
-  }
-  let path = `M${first.x} ${first.y}`;
-  for (let i = 1; i < points.length - 1; i += 1) {
-    const cur = points[i] ?? first;
-    const next = points[i + 1] ?? cur;
-    path += `Q${cur.x} ${cur.y} ${round1((cur.x + next.x) / 2)} ${round1((cur.y + next.y) / 2)}`;
-  }
-  const last = points[points.length - 1] ?? first;
-  return `${path}L${last.x} ${last.y}`;
-}
-
-export function buildCandleGeometry(candles: readonly CandlePoint[]): ChartGeometry {
-  const closes = candles.map((c) => c.c);
-  const min = Math.min(...closes);
-  const max = Math.max(...closes);
-  const span = max - min;
-  const maxVol = candles.reduce((acc, c) => (c.v !== null && c.v > acc ? c.v : acc), 0);
-  const lastIdx = Math.max(1, candles.length - 1);
-
-  const points: PlottedCandle[] = candles.map((candle, i) => ({
-    x: round1(PAD_X + (i / lastIdx) * PLOT_W),
-    y:
-      span === 0
-        ? round1(PAD_TOP + PLOT_H / 2)
-        : round1(PAD_TOP + (1 - (candle.c - min) / span) * PLOT_H),
-    volH: maxVol > 0 && candle.v !== null && candle.v > 0 ? round1((candle.v / maxVol) * VOL_H) : 0,
-    candle,
-  }));
-
-  const linePath = buildSmoothPath(points);
-  const first = points[0];
-  const last = points[points.length - 1];
-  const areaPath = first && last ? `${linePath}L${last.x} ${BASE_Y}L${first.x} ${BASE_Y}Z` : "";
-  const barW = Math.max(1.5, Math.min(6, round1(PLOT_W / Math.max(12, candles.length) - 1)));
-  return { points, linePath, areaPath, min, max, barW };
-}
+export { buildCandleGeometry, type ChartGeometry };
 
 export interface MultiRangeChartPlotProps {
   readonly symbol: string;
   readonly range: ChartRange;
+  readonly metric: ChartMetric;
+  readonly mode: ChartMode;
   readonly geometry: ChartGeometry;
   readonly toneColor: string;
   readonly activeIdx: number | null;
@@ -94,27 +42,42 @@ export interface MultiRangeChartPlotProps {
 export function MultiRangeChartPlot({
   symbol,
   range,
+  metric,
+  mode,
   geometry,
   toneColor,
   activeIdx,
   onHoverIndex,
 }: MultiRangeChartPlotProps) {
-  const gradId = useId();
   const total = geometry.points.length;
   const activePoint =
     activeIdx !== null
       ? (geometry.points[activeIdx] ?? null)
       : (geometry.points[total - 1] ?? null);
 
+  const dotField =
+    mode === "dots"
+      ? buildPixelDotField(
+          geometry.points,
+          { x: PAD_LEFT, y: PAD_TOP, width: PLOT_W, height: PLOT_H },
+          6,
+        )
+      : null;
+
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
     if (total < 2) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const svgX = ((event.clientX - rect.left) / rect.width) * SVG_W;
-    const clamped = Math.max(PAD_X, Math.min(SVG_W - PAD_X, svgX));
-    const idx = Math.round(((clamped - PAD_X) / PLOT_W) * (total - 1));
+    const clamped = Math.max(PAD_LEFT, Math.min(PAD_LEFT + PLOT_W, svgX));
+    const idx = Math.round(((clamped - PAD_LEFT) / PLOT_W) * (total - 1));
     onHoverIndex(Math.max(0, Math.min(total - 1, idx)));
   };
+
+  const pillY = activePoint
+    ? Math.max(PAD_TOP + 10, Math.min(BASE_Y - 10, activePoint.y))
+    : PAD_TOP + 10;
+  const pillLabel = activePoint ? formatAxisValue(activePoint.candle.c, metric) : "—";
 
   return (
     <div className={styles["plotWrap"]}>
@@ -122,79 +85,124 @@ export function MultiRangeChartPlot({
         className={styles["chartSvg"]}
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         role="img"
-        aria-label={`${symbol} ${range} price chart`}
+        aria-label={`${symbol} ${range} ${metric === "mcap" ? "market cap" : "price"} chart`}
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onHoverIndex(null)}
       >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={toneColor} stopOpacity={0.18} />
-            <stop offset="100%" stopColor={toneColor} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        {[PAD_TOP, MID_Y, BASE_Y].map((y) => (
-          <line
-            key={y}
-            x1={PAD_X}
-            y1={y}
-            x2={SVG_W - PAD_X}
-            y2={y}
-            stroke="var(--border)"
-            strokeOpacity={0.85}
-            strokeWidth={1}
-            strokeDasharray="2 4"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        <text x={SVG_W - PAD_X} y={14} textAnchor="end" className={styles["axisLabel"]}>
-          High {formatUsd(geometry.max)}
-        </text>
-        <text x={SVG_W - PAD_X} y={SVG_H - 6} textAnchor="end" className={styles["axisLabel"]}>
-          Low {formatUsd(geometry.min)}
-        </text>
-        {geometry.points.map((pt) =>
-          pt.volH > 0 ? (
-            <rect
-              key={pt.candle.t}
-              x={round1(pt.x - geometry.barW / 2)}
-              y={round1(BASE_Y - pt.volH)}
-              width={geometry.barW}
-              height={pt.volH}
-              fill="var(--border-strong)"
-              fillOpacity={0.4}
+        {geometry.yTicks.map((tick) => (
+          <g key={tick.y}>
+            <line
+              x1={PAD_LEFT}
+              y1={tick.y}
+              x2={PAD_LEFT + PLOT_W}
+              y2={tick.y}
+              stroke="var(--border)"
+              strokeOpacity={0.55}
+              strokeWidth={1}
+              strokeDasharray="2 4"
+              vectorEffect="non-scaling-stroke"
             />
-          ) : null,
-        )}
-        <path d={geometry.areaPath} fill={`url(#${gradId})`} stroke="none" />
-        <path
-          d={geometry.linePath}
-          fill="none"
-          stroke={toneColor}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        {activeIdx !== null && activePoint !== null ? (
-          <line
-            x1={activePoint.x}
-            y1={PAD_TOP}
-            x2={activePoint.x}
-            y2={BASE_Y}
-            stroke="var(--chart-cursor)"
-            strokeWidth={1}
-            strokeDasharray="3 3"
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
-        {activePoint !== null ? (
+            <text x={SVG_W - 4} y={tick.y + 3.5} textAnchor="end" className={styles["axisLabel"]}>
+              {formatAxisValue(tick.value, metric)}
+            </text>
+          </g>
+        ))}
+
+        {mode === "dots" && dotField !== null ? (
           <>
-            <circle
-              cx={activePoint.x}
-              cy={activePoint.y}
-              r={8}
-              fill={toneColor}
-              fillOpacity={0.2}
+            {dotField.levels.map((d, lvl) =>
+              d ? (
+                <path
+                  // Fixed 8-bucket LED depth slots.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed depth buckets 0..7.
+                  key={lvl}
+                  d={d}
+                  fill="none"
+                  stroke={toneColor}
+                  strokeWidth={pixelDotWidth(lvl)}
+                  strokeOpacity={pixelDotOpacity(lvl)}
+                  strokeLinecap="round"
+                />
+              ) : null,
+            )}
+            {dotField.end !== null ? (
+              <>
+                <circle
+                  cx={dotField.end.x}
+                  cy={dotField.end.y}
+                  r={7}
+                  fill={toneColor}
+                  fillOpacity={0.22}
+                />
+                <circle cx={dotField.end.x} cy={dotField.end.y} r={3.2} fill={toneColor} />
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {geometry.points.map((pt) =>
+              pt.volH > 0 ? (
+                <rect
+                  key={`v-${pt.candle.t}`}
+                  x={round1(pt.x - geometry.barW / 2)}
+                  y={round1(BASE_Y - pt.volH)}
+                  width={geometry.barW}
+                  height={pt.volH}
+                  fill="var(--border-strong)"
+                  fillOpacity={0.35}
+                />
+              ) : null,
+            )}
+            {geometry.points.map((pt) => {
+              const up = pt.candle.c >= pt.candle.o;
+              const fill = up ? "var(--chart-up)" : "var(--chart-down)";
+              const bodyTop = Math.min(pt.yOpen, pt.y);
+              const bodyH = Math.max(1.5, Math.abs(pt.y - pt.yOpen));
+              return (
+                <g key={pt.candle.t}>
+                  <line
+                    x1={pt.x}
+                    y1={pt.yHigh}
+                    x2={pt.x}
+                    y2={pt.yLow}
+                    stroke={fill}
+                    strokeWidth={1.2}
+                  />
+                  <rect
+                    x={round1(pt.x - geometry.barW / 2)}
+                    y={round1(bodyTop)}
+                    width={geometry.barW}
+                    height={round1(bodyH)}
+                    rx={1}
+                    fill={fill}
+                  />
+                </g>
+              );
+            })}
+          </>
+        )}
+
+        {activeIdx !== null && activePoint !== null ? (
+          <>
+            <line
+              x1={activePoint.x}
+              y1={PAD_TOP}
+              x2={activePoint.x}
+              y2={BASE_Y}
+              stroke="var(--chart-cursor)"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+              vectorEffect="non-scaling-stroke"
+            />
+            <line
+              x1={PAD_LEFT}
+              y1={activePoint.y}
+              x2={PAD_LEFT + PLOT_W}
+              y2={activePoint.y}
+              stroke="var(--chart-cursor)"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+              vectorEffect="non-scaling-stroke"
             />
             <circle
               cx={activePoint.x}
@@ -206,6 +214,39 @@ export function MultiRangeChartPlot({
             />
           </>
         ) : null}
+
+        {activePoint !== null ? (
+          <g>
+            <rect
+              x={PAD_LEFT + PLOT_W + 6}
+              y={round1(pillY - 10)}
+              width={Y_AXIS_W - 8}
+              height={20}
+              rx={5}
+              fill={toneColor}
+            />
+            <text
+              x={PAD_LEFT + PLOT_W + 6 + (Y_AXIS_W - 8) / 2}
+              y={round1(pillY + 3.5)}
+              textAnchor="middle"
+              className={styles["pricePillText"]}
+            >
+              {pillLabel}
+            </text>
+          </g>
+        ) : null}
+
+        {geometry.xTicks.map((tick, idx) => (
+          <text
+            key={`${tick.t}-${tick.x}`}
+            x={tick.x}
+            y={SVG_H - 8}
+            textAnchor={idx === 0 ? "start" : idx === geometry.xTicks.length - 1 ? "end" : "middle"}
+            className={styles["axisLabel"]}
+          >
+            {formatAxisTime(tick.t, range)}
+          </text>
+        ))}
       </svg>
     </div>
   );

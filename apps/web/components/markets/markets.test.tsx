@@ -17,6 +17,7 @@ import type {
   LaunchpadToken,
   NewTokensResponse,
   PerpsMarketsResponse,
+  PerpsOrderbookResponse,
   PerpsPreviewError,
   PerpsPreviewResponse,
 } from "./types";
@@ -114,8 +115,13 @@ const SAMPLE_PREVIEW: PerpsPreviewResponse = {
       entryPriceUsd: "185.45",
       estLiquidationPriceUsd: "153.12",
       estFeeUsd: "0.5625",
+      estimatedFeeUsd: "0.5625",
       priceImpactBps: 2,
       fundingRateHourlyBps: 0.14,
+      fundingHourlyBps: 0.14,
+      carry24hUsd: "0.42",
+      allInCostBps: 6.5,
+      savingsBpsVsNext: 3.5,
       observedAt: 1_760_000_000_000,
       source: { venue: "pacifica", endpoint: "pacifica/markets" },
     },
@@ -313,10 +319,34 @@ describe("LeverageControl", () => {
   });
 });
 
+const SAMPLE_ORDERBOOK: PerpsOrderbookResponse = {
+  symbol: "SOL",
+  mode: "l2",
+  venue: "pacifica+phoenix",
+  venues: ["pacifica", "phoenix"],
+  bids: [
+    { price: 185.4, size: 120.5, total: 120.5 },
+    { price: 185.35, size: 80.0, total: 200.5 },
+  ],
+  asks: [
+    { price: 185.45, size: 95.0, total: 95.0 },
+    { price: 185.5, size: 150.0, total: 245.0 },
+  ],
+  midPrice: 185.425,
+  spreadBps: 2.7,
+  observedAt: 1_760_000_000_000,
+  source: "pacifica+phoenix",
+  reason: null,
+};
+
 describe("PerpsScreen and /perps page", () => {
-  it("renders populated cross-venue markets and ranked order previews with zero inline styles", () => {
+  it("renders populated cross-venue markets, L2 orderbook, and ranked previews with zero inline styles", () => {
     const html = markup(
-      <PerpsScreen initialMarkets={SAMPLE_MARKETS} initialPreview={SAMPLE_PREVIEW} />,
+      <PerpsScreen
+        initialMarkets={SAMPLE_MARKETS}
+        initialPreview={SAMPLE_PREVIEW}
+        initialOrderbook={SAMPLE_ORDERBOOK}
+      />,
     );
     expect(html).toContain("<h1>Solana Perps</h1>");
     expect(html).toContain("SOL-PERP");
@@ -328,6 +358,13 @@ describe("PerpsScreen and /perps page", () => {
     expect(html).toContain("+0.14 bps/h");
     expect(html).toContain("$12.5M");
     expect(html).toContain("#1 Best entry");
+    expect(html).toContain("Best · saves 3.5 bps");
+    expect(html).toContain("+$0.42");
+    expect(html).toContain('href="/t/SOL?leverage=5"');
+    expect(html).toContain("Trade on /t/SOL →");
+    expect(html).toContain("SOL-PERP Orderbook");
+    expect(html).toContain("Pacifica + Phoenix Perps L2");
+    expect(html).toContain("Spread 2.70 bps");
     expect(html).toContain("$1,250.00");
     expect(html).toContain("$153.12");
     expect(html).toContain("Venue taker fee is unavailable");

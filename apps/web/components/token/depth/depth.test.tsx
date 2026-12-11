@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { markup, structure } from "../../../lib/ui/testing";
 import { MultiRangeChart } from "./MultiRangeChart";
 import { PriceAlertModal } from "./PriceAlertModal";
+import { buildPixelDotField, PIXEL_DOT_LEVELS } from "./pixel-dots";
 import { TokenDepthCard } from "./TokenDepthCard";
 import { TokenDepthTabs } from "./TokenDepthTabs";
 import { TokenHoldersCard } from "./TokenHoldersCard";
+import { TokenOrderbook } from "./TokenOrderbook";
 import { TokenPoolsTable } from "./TokenPoolsTable";
 import { TokenTradesTable } from "./TokenTradesTable";
 import { ExplorerMenu, MobileBuyBar, TokenUtilityBar } from "./TokenUtilityBar";
@@ -15,6 +17,7 @@ import {
   formatRawBalance,
   formatTimeAgo,
   geckoTokenUrl,
+  type OrderbookResponse,
   solanafmUrl,
   type TokenChartResponse,
   type TokenDepthResponse,
@@ -130,8 +133,41 @@ const SAMPLE_DEPTH: TokenDepthResponse = {
   source: "providers",
 };
 
-describe("MultiRangeChart", () => {
-  it("renders all 5 timeframe pills, pure SVG paths, return badge, and pool source note", () => {
+const SAMPLE_ORDERBOOK: OrderbookResponse = {
+  mint: SOL_MINT,
+  symbol: "SOL",
+  mode: "l2",
+  venue: "pacifica+phoenix",
+  bids: [
+    { price: 153.95, size: 120.5, total: 120.5 },
+    { price: 153.9, size: 250, total: 370.5 },
+  ],
+  asks: [
+    { price: 154.05, size: 95.25, total: 95.25 },
+    { price: 154.1, size: 180, total: 275.25 },
+  ],
+  midPrice: 154,
+  spreadBps: 6.5,
+  observedAt: NOW_MS,
+  source: "pacifica+phoenix",
+  reason: null,
+};
+
+describe("MultiRangeChart and TokenOrderbook", () => {
+  it("renders all 6 timeframe pills, metric selector, dot-matrix LED paths, Compare+, and pool source note", () => {
+    const dots = buildPixelDotField(
+      [
+        { x: 10, y: 80 },
+        { x: 120, y: 40 },
+        { x: 240, y: 60 },
+      ],
+      { x: 0, y: 0, width: 250, height: 120 },
+      6,
+    );
+    expect(dots.levels).toHaveLength(PIXEL_DOT_LEVELS);
+    expect(dots.levels[0]).toMatch(/^M[\d.]+ [\d.]+h0/);
+    expect(dots.end).not.toBeNull();
+
     const html = markup(
       <MultiRangeChart
         mint={SOL_MINT}
@@ -141,10 +177,14 @@ describe("MultiRangeChart", () => {
       />,
     );
     expect(html).not.toContain(INLINE_ATTR);
-    for (const tf of ["1H", "1D", "1W", "1M", "1Y"]) {
-      expect(html).toContain(`role="tab"`);
+    for (const tf of ["1H", "1D", "1W", "1M", "1Y", "All"]) {
+      expect(html).toContain('role="tab"');
       expect(html).toContain(`>${tf}</button>`);
     }
+    expect(html).toContain("Compare");
+    expect(html).toContain('aria-label="Dot matrix chart"');
+    expect(html).toContain('aria-label="Candlestick chart"');
+    expect(html).toContain('aria-label="Show orderbook"');
     expect(html).toContain("<svg");
     expect(html).toContain("<path");
     expect(html).toContain("High $154.00");
@@ -153,13 +193,31 @@ describe("MultiRangeChart", () => {
     expect(html).toContain("GeckoTerminal");
     expect(html).toContain(`https://www.geckoterminal.com/solana/pools/${POOL_ADDR}`);
     expect(html).toContain("4 candles");
+    expect(html).not.toContain("Pacifica + Phoenix L2");
+  });
+
+  it("renders live L2 orderbook split-pane only when open and fails closed without inline styles", () => {
+    const closedHtml = markup(
+      <TokenOrderbook mint={SOL_MINT} symbol="SOL" open={false} initialData={SAMPLE_ORDERBOOK} />,
+    );
+    expect(closedHtml).toBe("");
+
+    const openHtml = markup(
+      <TokenOrderbook mint={SOL_MINT} symbol="SOL" open={true} initialData={SAMPLE_ORDERBOOK} />,
+    );
+    expect(openHtml).not.toContain(INLINE_ATTR);
+    expect(openHtml).toContain("Pacifica + Phoenix L2");
+    expect(openHtml).toContain("Spread 6.5 bps");
+    expect(openHtml).toContain("$154.05");
+    expect(openHtml).toContain("$153.95");
+    expect(openHtml).toContain("<rect");
   });
 
   it("fails closed with an explicit empty state when candles are unavailable", () => {
     const html = structure(
       <MultiRangeChart mint={SOL_MINT} symbol="SOL" initialData={EMPTY_CHART} />,
     );
-    expect(html).not.toContain("<svg");
+    expect(html).not.toContain('role="img"');
     expect(html).toContain('role="status"');
     expect(html).toContain("Chart data unavailable for 1D");
     expect(html).toContain("No active pool found");

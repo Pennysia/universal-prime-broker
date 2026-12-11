@@ -276,6 +276,58 @@
   border-color: var(--border-strong);
 }
 
+.symbolActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.symbolActionLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.symbolActionLink:hover {
+  background: var(--surface-raised);
+  text-decoration: none;
+}
+
+.filterBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.searchInput {
+  width: 100%;
+  max-width: 320px;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.searchInput::placeholder {
+  color: var(--text-muted);
+}
+
+.searchInput:focus {
+  border-color: var(--border-strong);
+  background: var(--bg);
+}
+
 /* Hairline tables (aligned with homepage TokenList) */
 .tableWrap {
   overflow-x: auto;
@@ -349,10 +401,17 @@
   font-size: var(--text-xs);
 }
 
-/* Sticky Order Preview panel (mirrors token BuyBox & portfolio side panel) */
-.previewPanel {
+/* Sticky right column holding Order Preview + Consolidated L2 Orderbook */
+.sideColumn {
   position: sticky;
   top: calc(var(--header-h) + var(--space-5));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.previewPanel {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -361,6 +420,195 @@
   border-radius: var(--radius-xl);
   background: var(--raised);
   box-shadow: var(--shadow-2);
+}
+
+.tradeDeepLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.tradeDeepLink:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.previewBadges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Consolidated L2 Orderbook panel */
+.obCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--raised);
+}
+
+.obHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.obTitleGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.obTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+}
+
+.obActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.obVenueBar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.obVenueBtn {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.obVenueBtn:hover {
+  color: var(--text);
+}
+
+.obVenueBtnOn {
+  background: var(--selected);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.obEmpty {
+  margin: 0;
+  padding: var(--space-4) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.obGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.obColHead {
+  display: grid;
+  grid-template-columns: 1.15fr 0.9fr 0.95fr;
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.obRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.obRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.15fr 0.9fr 0.95fr;
+  align-items: center;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.obBarSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.obBarAsk {
+  fill: var(--negative-soft);
+}
+
+.obBarBid {
+  fill: var(--positive-soft);
+}
+
+.obPrice {
+  position: relative;
+  font-weight: var(--weight-medium);
+}
+
+.obNum {
+  position: relative;
+  text-align: right;
+}
+
+.obMid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  margin: 2px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-xs);
+}
+
+.obMidPrice {
+  font-weight: var(--weight-medium);
+  color: var(--text);
 }
 
 .panelHead {
@@ -899,7 +1147,7 @@
     grid-template-columns: 1fr;
   }
 
-  .previewPanel {
+  .sideColumn {
     position: static;
   }
 }

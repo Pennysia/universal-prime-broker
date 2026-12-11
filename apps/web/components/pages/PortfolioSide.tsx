@@ -1,14 +1,103 @@
 "use client";
 
 import Link from "next/link";
+import { formatUsd } from "../../lib/market/catalog";
+import {
+  computeUnifiedEquityText,
+  formatSignedUsdDecimal,
+  formatUsdDecimal,
+  type PerpsAccountWire,
+  parseSignedUsdE18,
+} from "../account/perps-account-api";
 import { WalletButton } from "../wallet/WalletButton";
 import styles from "./pages.module.css";
 import type { PortfolioSummary } from "./portfolio-math";
 
+export interface UnifiedSummaryStripProps {
+  readonly summary: PortfolioSummary | null;
+  readonly perpsAccount: PerpsAccountWire | null;
+  readonly perpsLoading: boolean;
+}
+
+/** Unified Prime Broker account summary strip combining Spot equity, Perp margin & PnL, and Cash. */
+export function UnifiedSummaryStrip({
+  summary,
+  perpsAccount,
+  perpsLoading,
+}: UnifiedSummaryStripProps) {
+  const unifiedEquityText = computeUnifiedEquityText(
+    summary?.totalReviewedUsd ?? null,
+    perpsAccount,
+  );
+  const perpPnlE18 =
+    perpsAccount !== null ? parseSignedUsdE18(perpsAccount.totalUnrealizedPnlUsd) : null;
+  const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
+  const pnlTone =
+    perpPnlE18 !== null && perpPnlE18 > 0n
+      ? styles["upText"]
+      : perpPnlE18 !== null && perpPnlE18 < 0n
+        ? styles["downText"]
+        : undefined;
+
+  return (
+    <section className={styles["pfSummaryArea"]} aria-label="Unified Prime Broker account">
+      <div className={styles["pfTotalBlock"]}>
+        <span className={styles["pfTotalLabel"]}>Total unified equity</span>
+        <p className={styles["pfTotalValue"]}>{unifiedEquityText}</p>
+      </div>
+      <dl className={styles["stats4"]}>
+        <div className={styles["stat"]}>
+          <dt>Spot value</dt>
+          <dd className={styles["statValue"]}>
+            {summary === null ? "—" : formatUsd(summary.totalReviewedUsd)}
+          </dd>
+          <dd className={styles["statNote"]}>
+            Total reviewed value · {summary === null ? "—" : summary.solBalanceText}
+          </dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Perp margin &amp; PnL</dt>
+          <dd className={styles["statValue"]}>
+            {perpsAccount === null ? "—" : formatUsdDecimal(perpsAccount.totalCollateralUsd)}
+          </dd>
+          <dd className={styles["statNote"]}>
+            {perpsAccount === null ? (
+              perpsLoading ? (
+                "Reading perp venues…"
+              ) : (
+                "Pacifica · Phoenix Perps"
+              )
+            ) : (
+              <>
+                Unrealized{" "}
+                <span className={pnlTone}>
+                  {formatSignedUsdDecimal(perpsAccount.totalUnrealizedPnlUsd)}
+                </span>
+              </>
+            )}
+          </dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Open perp positions</dt>
+          <dd className={styles["statValue"]}>
+            {perpPositionsCount === null ? "—" : String(perpPositionsCount)}
+          </dd>
+          <dd className={styles["statNote"]}>Pacifica + Phoenix Perps</dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Cash (USDC)</dt>
+          <dd className={styles["statValue"]}>{summary === null ? "—" : summary.cashUsdcText}</dd>
+          <dd className={styles["statNote"]}>Available for spot &amp; margin</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export interface PortfolioSideProps {
   readonly connectedAddress: string | null;
   readonly summary: PortfolioSummary | null;
-  readonly watchlistCount: number;
+  readonly perpPositionsCount: number | null;
   readonly onDeposit: () => void;
   readonly onWithdraw: () => void;
 }
@@ -17,7 +106,7 @@ export interface PortfolioSideProps {
 export function PortfolioSide({
   connectedAddress,
   summary,
-  watchlistCount,
+  perpPositionsCount,
   onDeposit,
   onWithdraw,
 }: PortfolioSideProps) {
@@ -112,12 +201,12 @@ export function PortfolioSide({
               <dd>{summary === null ? "—" : summary.cashUsdcText}</dd>
             </div>
             <div>
-              <dt>Tokens held</dt>
+              <dt>Holdings</dt>
               <dd>{summary === null ? "—" : summary.holdings.length}</dd>
             </div>
             <div>
-              <dt>Watchlist</dt>
-              <dd>{watchlistCount}</dd>
+              <dt>Perp pos.</dt>
+              <dd>{perpPositionsCount === null ? "—" : perpPositionsCount}</dd>
             </div>
           </dl>
         </>
@@ -125,8 +214,9 @@ export function PortfolioSide({
         <div className={styles["pfSideConnect"]}>
           <h2 className={styles["emptyTitle"]}>Connect a wallet to view your holdings</h2>
           <p className={styles["emptyBody"]}>
-            Pennysia reads native SOL and reviewed SPL token balances directly from Solana RPC with
-            zero custody. Nothing is signed and nothing leaves your wallet.
+            Pennysia reads native SOL, reviewed SPL balances, and public perpetual positions
+            directly from Solana &amp; venue feeds with zero custody. Nothing is signed and nothing
+            leaves your wallet.
           </p>
           <WalletButton />
         </div>

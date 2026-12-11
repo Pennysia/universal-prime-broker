@@ -1,9 +1,10 @@
 /**
- * Wire types for Solana perpetual futures market comparison, order previews,
- * and launchpad new-token safety-gate responses.
+ * Wire types for Solana perpetual futures market comparison, live L2 orderbooks,
+ * order previews, and launchpad new-token safety-gate responses.
  */
 
 export type PerpsVenueId = "pacifica" | "phoenix" | "jupiter_perps";
+export type L2PerpsVenueId = "pacifica" | "phoenix";
 export type PerpsSide = "long" | "short";
 
 export interface PerpsSourceRef {
@@ -46,10 +47,24 @@ export interface PerpsOrderPreview {
   readonly entryPriceUsd: string;
   readonly estLiquidationPriceUsd: string;
   readonly estFeeUsd: string;
+  readonly estimatedFeeUsd?: string;
   readonly priceImpactBps: number;
   readonly fundingRateHourlyBps: number | null;
+  readonly fundingHourlyBps?: number | null;
+  readonly carry24hUsd?: string | null;
+  readonly allInCostBps?: number;
+  readonly savingsBpsVsNext?: number | null;
   readonly observedAt: number;
   readonly source: PerpsSourceRef;
+}
+
+export interface PerpsGuardrailsSummary {
+  readonly perpsEnabled: boolean;
+  readonly allowedVenues: readonly PerpsVenueId[];
+  readonly maxLeverage: number;
+  readonly minLeverage: number;
+  readonly maxNotionalUsd: number;
+  readonly maxMarketAgeMs: number;
 }
 
 export interface PerpsVenueRefusal {
@@ -61,7 +76,28 @@ export interface PerpsVenueRefusal {
 export interface PerpsPreviewResponse {
   readonly previews: readonly PerpsOrderPreview[];
   readonly refusals: readonly PerpsVenueRefusal[];
+  readonly guardrails?: PerpsGuardrailsSummary;
   readonly observedAt: number;
+}
+
+export interface PerpsBookLevel {
+  readonly price: number;
+  readonly size: number;
+  readonly total: number;
+}
+
+export interface PerpsOrderbookResponse {
+  readonly symbol: string;
+  readonly mode: "l2";
+  readonly venue: string | null;
+  readonly venues?: readonly L2PerpsVenueId[];
+  readonly bids: readonly PerpsBookLevel[];
+  readonly asks: readonly PerpsBookLevel[];
+  readonly midPrice: number | null;
+  readonly spreadBps: number | null;
+  readonly observedAt: number | null;
+  readonly source: string | null;
+  readonly reason: string | null;
 }
 
 export interface PerpsPreviewError {

@@ -5,6 +5,7 @@
 import { parseDecimal } from "@upb/core/decimal";
 import { DASH, formatBps, formatScaled, formatUsd, MINUS } from "@upb/core/format";
 import type { CentiBps, UsdE18 } from "@upb/core/model/amount";
+import { perpSymbolToTokenSymbol } from "../account/perps-account-api";
 import type {
   ApiErrorEnvelope,
   LaunchpadToken,
@@ -19,8 +20,39 @@ export const PERPS_VENUE_LABELS: Readonly<Record<PerpsVenueId, string>> = {
   jupiter_perps: "Jupiter Perps",
 };
 
+const PRIORITY_PERP_SYMBOLS = ["SOL", "BTC", "ETH", "JUP", "kBONK", "WIF", "PUMP", "HYPE"] as const;
+
+export function sortPerpsSymbols(
+  symbols: readonly string[],
+  marketsBySymbol: Readonly<Record<string, readonly unknown[]>>,
+): string[] {
+  return [...symbols].sort((a, b) => {
+    const ia = PRIORITY_PERP_SYMBOLS.indexOf(a as (typeof PRIORITY_PERP_SYMBOLS)[number]);
+    const ib = PRIORITY_PERP_SYMBOLS.indexOf(b as (typeof PRIORITY_PERP_SYMBOLS)[number]);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return (
+      (marketsBySymbol[b]?.length ?? 0) - (marketsBySymbol[a]?.length ?? 0) || a.localeCompare(b)
+    );
+  });
+}
+
 export function venueLabel(venue: PerpsVenueId): string {
   return PERPS_VENUE_LABELS[venue];
+}
+
+/** Deep link to `/t/<TOKEN>?leverage=<N>` when a perp symbol maps to a reviewed token. */
+export function perpTokenTradeTarget(
+  perpSymbol: string,
+  leverage: number,
+): { readonly tokenSymbol: string; readonly href: string } | null {
+  const tokenSymbol = perpSymbolToTokenSymbol(perpSymbol);
+  if (tokenSymbol === null) return null;
+  return {
+    tokenSymbol,
+    href: `/t/${encodeURIComponent(tokenSymbol)}?leverage=${leverage}`,
+  };
 }
 
 export function formatDecimalUsd(text: string | null | undefined): string {
@@ -33,6 +65,51 @@ export function formatDecimalUsd(text: string | null | undefined): string {
   if (!parsed.ok) return DASH;
   const signed = negative ? -parsed.value : parsed.value;
   return formatUsd(signed as UsdE18);
+}
+
+export function formatSignedDecimalUsd(text: string | null | undefined): string {
+  if (text === null || text === undefined) return DASH;
+  const trimmed = text.trim();
+  if (trimmed === "") return DASH;
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative
+    ? trimmed.slice(1)
+    : trimmed.startsWith("+")
+      ? trimmed.slice(1)
+      : trimmed;
+  const parsed = parseDecimal(unsigned, 18, "truncate");
+  if (!parsed.ok) return DASH;
+  if (parsed.value === 0n) return "$0.00";
+  const abs = formatUsd(parsed.value as UsdE18);
+  return negative ? `${MINUS}${abs}` : `+${abs}`;
+}
+
+export function formatSavingsBps(bps: number | null | undefined): string | null {
+  if (bps === null || bps === undefined || !Number.isFinite(bps) || bps <= 0) return null;
+  const rounded = Math.round(bps * 10) / 10;
+  if (rounded <= 0) return null;
+  return `Best · saves ${rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)} bps`;
+}
+
+export function formatBookPrice(price: number | null): string {
+  if (price === null || !Number.isFinite(price)) return DASH;
+  if (price >= 1_000)
+    return `$${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (price >= 1) return `$${price.toFixed(price >= 100 ? 2 : 4)}`;
+  return `$${price.toPrecision(4)}`;
+}
+
+export function formatBookSize(size: number): string {
+  if (!Number.isFinite(size)) return DASH;
+  if (size >= 1_000_000) return `${(size / 1_000_000).toFixed(2)}M`;
+  if (size >= 1_000) return `${(size / 1_000).toFixed(2)}K`;
+  if (size >= 10) return size.toFixed(2);
+  return size.toFixed(3);
+}
+
+export function formatSpreadBps(bps: number | null): string {
+  if (bps === null || !Number.isFinite(bps)) return DASH;
+  return `${bps.toFixed(2)} bps`;
 }
 
 const COMPACT_BIGINT_UNITS: readonly (readonly [bigint, string])[] = [

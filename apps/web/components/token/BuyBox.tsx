@@ -1,34 +1,26 @@
 "use client";
 
-import { parseAmountInput } from "@upb/core/amount-input";
 import type { WalletBalances } from "@upb/core/contract/balances";
 import type { MetaView } from "@upb/core/contract/meta";
-import { formatAmount } from "@upb/core/format";
 import type { TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import type { RankedBy } from "@upb/core/rank";
-import { useState } from "react";
-import { formatUsd, type TokenMarketData } from "../../lib/market/catalog";
+import { useId, useState } from "react";
+import type { TokenMarketData } from "../../lib/market/catalog";
 import type { CtaAction, CtaState, RiskTick as Tick } from "../../lib/trade/cta";
 import type { TradeInputs } from "../../lib/trade/store";
 import { cx } from "../../lib/ui/cx";
 import type { WalletErrorCode } from "../../lib/wallet/store";
-import { AmountInput } from "../trade/AmountInput";
 import { RiskTick } from "../trade/RiskTick";
 import { SwapButton } from "../trade/SwapButton";
-import { TokenLogo } from "../ui/TokenLogo";
 import { type PickerWallet, WalletPicker } from "../wallet/WalletPicker";
-import {
-  balanceForMint,
-  estimateUsd,
-  PCT_SHORTCUTS,
-  percentOfRaw,
-  rawToInputText,
-  spendableBalance,
-} from "./amount-math";
 import styles from "./BuyBox.module.css";
 import { BuyBoxDetails } from "./BuyBoxDetails";
+import { LEVERAGE_MIN, LeverageButton, LeveragePanel } from "./LeverageControl";
+import { PerpTradeBox } from "./PerpTradeBox";
+import { SpotAmountWell } from "./SpotAmountWell";
 import { TokenPickerDialog } from "./TokenPickerDialog";
+import type { PerpTradeState } from "./usePerpTrade";
 
 export type TradeSide = "buy" | "sell";
 
@@ -53,6 +45,7 @@ export interface BuyBoxProps {
   readonly wallets: readonly PickerWallet[];
   readonly walletConnecting: string | null;
   readonly walletError: WalletErrorCode | null;
+  readonly perp?: PerpTradeState | undefined;
   readonly onSideChange: (side: TradeSide) => void;
   readonly onCounterPick: (counter: TokenInfo) => void;
   readonly onAmountChange: (amount: string) => void;
@@ -65,49 +58,39 @@ export interface BuyBoxProps {
 }
 
 /**
- * Pennysia institutional BuyBox: Spot header with info tooltip, sliding Buy/Sell toggle,
- * hover-reveal BigInt percentage shortcuts, native TokenPickerDialog, collapsible You get
- * disclosure, RiskTick, and solid ink SwapButton wired to UPB's ctaState and order runner.
+ * Unified Spot & Perpetual Trade Card:
+ * - Header: `Spot ⓘ` (at 1x) or `Perp · Nx ⓘ` (at > 1x)
+ * - Row: sliding `Buy/Long | Sell/Short` toggle beside the interactive `1x` leverage button
+ * - Spot mode (1x): exact-bytes swap quoting, bigint balance shortcuts, `You get`, `RiskTick`, CTA
+ * - Perp mode (> 1x): cross-venue margin & preview calculator inside the same card
  */
 export function BuyBox(props: BuyBoxProps) {
-  const { token, counterToken, side, inputs, offer, locked, balances, connected, marketByMint } =
-    props;
-  const [pctSelected, setPctSelected] = useState<bigint | null>(null);
+  const {
+    token,
+    counterToken,
+    side,
+    inputs,
+    offer,
+    locked,
+    balances,
+    connected,
+    marketByMint,
+    perp,
+  } = props;
+  const [levOpen, setLevOpen] = useState(false);
+  const levPanelId = useId();
+
+  const leverage = perp?.leverage ?? LEVERAGE_MIN;
+  const maxLeverage = perp?.maxLeverage ?? LEVERAGE_MIN;
+  const isSpot = leverage <= LEVERAGE_MIN;
 
   const payToken = side === "buy" ? counterToken : token;
   const getToken = side === "buy" ? token : counterToken;
-  const sellBalance = connected ? balanceForMint(balances, payToken.mint) : null;
-  const spendable = spendableBalance(sellBalance, payToken.mint);
-  const knowsBalance = connected && spendable !== null;
-  const canPct = spendable !== null && spendable > 0n;
-
-  const parsed =
-    inputs.amount.trim() === "" ? null : parseAmountInput(inputs.amount, payToken.decimals);
-  const sellRaw = parsed?.ok && parsed.raw > 0n ? parsed.raw : null;
-  const sellUsdEst = estimateUsd(
-    sellRaw,
-    payToken.decimals,
-    marketByMint.get(payToken.mint)?.priceUsd ?? null,
-  );
-
-  const applyPct = (pct: bigint) => {
-    if (spendable === null || spendable <= 0n || locked) return;
-    setPctSelected(pct);
-    props.onTouch();
-    props.onAmountChange(rawToInputText(percentOfRaw(spendable, pct), payToken.decimals));
-  };
 
   const handleSide = (next: TradeSide) => {
     if (next === side || locked) return;
-    setPctSelected(null);
     props.onTouch();
     props.onSideChange(next);
-  };
-
-  const handleCounter = (picked: TokenInfo) => {
-    setPctSelected(null);
-    props.onTouch();
-    props.onCounterPick(picked);
   };
 
   const counterPicker = (compact: boolean) => (
@@ -119,7 +102,10 @@ export function BuyBox(props: BuyBoxProps) {
       marketByMint={marketByMint}
       disabled={locked}
       compact={compact}
-      onPick={handleCounter}
+      onPick={(picked) => {
+        props.onTouch();
+        props.onCounterPick(picked);
+      }}
     />
   );
 
@@ -131,12 +117,12 @@ export function BuyBox(props: BuyBoxProps) {
     >
       <div className={styles["head"]}>
         <h2 id="buybox-heading" className={styles["title"]}>
-          Spot
+          {isSpot ? "Spot" : `Perp · ${leverage}x`}
         </h2>
         <button
           type="button"
           className={styles["infoBtn"]}
-          aria-label={`About spot swaps for ${token.symbol}`}
+          aria-label={`About ${isSpot ? "spot swaps" : "perpetual futures"} for ${token.symbol}`}
           aria-describedby="buybox-spot-tip"
         >
           <svg
@@ -153,134 +139,126 @@ export function BuyBox(props: BuyBoxProps) {
             <path d="M12 11v5M12 8h.01" />
           </svg>
           <span id="buybox-spot-tip" role="tooltip" className={styles["infoTip"]}>
-            Spot: buy or sell {token.symbol} directly across Solana liquidity providers with
-            on-chain minimum output protection and no standing token approvals.
+            {isSpot
+              ? `Spot: buy or sell ${token.symbol} directly across Solana liquidity providers with on-chain minimum output protection and no standing token approvals.`
+              : `Perp (${leverage}x): compare leveraged ${perp?.perpSymbol ?? token.symbol} positions across Pacifica, Phoenix Perps, and Jupiter Perps.`}
           </span>
         </button>
       </div>
 
-      <fieldset className={cx(styles["segSide"], side === "sell" && styles["segSideSell"])}>
-        <legend className={styles["srOnly"]}>Order side</legend>
-        <button
-          type="button"
-          className={styles["segBuy"]}
-          aria-pressed={side === "buy"}
-          disabled={locked}
-          onClick={() => handleSide("buy")}
-        >
-          Buy
-        </button>
-        <button
-          type="button"
-          className={styles["segSell"]}
-          aria-pressed={side === "sell"}
-          disabled={locked}
-          onClick={() => handleSide("sell")}
-        >
-          Sell
-        </button>
-      </fieldset>
+      <div className={styles["sideRow"]}>
+        <fieldset className={cx(styles["segSide"], side === "sell" && styles["segSideSell"])}>
+          <legend className={styles["srOnly"]}>Order side</legend>
+          <button
+            type="button"
+            className={styles["segBuy"]}
+            aria-pressed={side === "buy"}
+            disabled={locked}
+            onClick={() => handleSide("buy")}
+          >
+            Buy/Long
+          </button>
+          <button
+            type="button"
+            className={styles["segSell"]}
+            aria-pressed={side === "sell"}
+            disabled={locked}
+            onClick={() => handleSide("sell")}
+          >
+            Sell/Short
+          </button>
+        </fieldset>
 
-      <div className={cx(styles["amount"], knowsBalance && styles["amountPcts"])}>
-        <div className={styles["amountTop"]}>
-          <span className={styles["usdEst"]} aria-live="polite">
-            {sellRaw === null ? "" : sellUsdEst !== null ? `≈ ${formatUsd(sellUsdEst)}` : "—"}
-          </span>
-          <span className={styles["amountAvail"]}>
-            {sellBalance !== null ? (
-              <span className={styles["amountBalance"]}>
-                {formatAmount(sellBalance, payToken.decimals)} {payToken.symbol} available
-              </span>
-            ) : null}
-            {knowsBalance ? (
-              <fieldset className={styles["pctRow"]}>
-                <legend className={styles["srOnly"]}>Amount as a share of balance</legend>
-                {PCT_SHORTCUTS.map(({ pct, label }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className={cx(styles["pctChip"], pctSelected === pct && styles["pctChipOn"])}
-                    disabled={locked || !canPct}
-                    aria-label={pct === 100n ? "Max" : `${label} of balance`}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => applyPct(pct)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </fieldset>
-            ) : null}
-          </span>
-        </div>
-
-        <div className={styles["amountMain"]}>
-          <div className={styles["amountInputWrap"]}>
-            <AmountInput
-              label={`Sell amount in ${payToken.symbol}`}
-              value={inputs.amount}
-              decimals={payToken.decimals}
-              disabled={locked}
-              onChange={(next) => {
-                setPctSelected(null);
-                props.onTouch();
-                props.onAmountChange(next);
-              }}
-            />
-          </div>
-          <div className={styles["amountSide"]}>
-            {side === "buy" ? (
-              counterPicker(false)
-            ) : (
-              <span className={styles["staticToken"]}>
-                <TokenLogo
-                  url={payToken.logoUrl}
-                  mint={payToken.mint}
-                  symbol={payToken.symbol}
-                  size={22}
-                />
-                <span>{payToken.symbol}</span>
-              </span>
-            )}
-          </div>
-        </div>
+        <LeverageButton
+          value={leverage}
+          max={maxLeverage}
+          open={levOpen}
+          disabled={locked}
+          controlsId={levPanelId}
+          onToggle={() => setLevOpen((open) => !open)}
+          onChange={(next) => perp?.setLeverage(next)}
+          onClose={() => setLevOpen(false)}
+        />
       </div>
 
-      <BuyBoxDetails
-        side={side}
-        sellToken={inputs.sell ?? payToken}
-        buyToken={inputs.buy ?? getToken}
-        offer={offer}
-        rankedBy={props.rankedBy}
-        loading={props.loading}
-        locked={locked}
-        slippageBps={inputs.slippageBps}
-        meta={props.meta}
-        receivePicker={counterPicker(true)}
-        onSlippageChange={(bps) => {
-          props.onTouch();
-          props.onSlippageChange(bps);
-        }}
-      />
-
-      {offer !== null && props.quoteKey !== null ? (
-        <RiskTick
-          offer={offer}
-          quoteKey={props.quoteKey}
-          tick={props.tick}
-          disabled={locked}
-          onChange={props.onTickChange}
+      {levOpen && perp !== undefined ? (
+        <LeveragePanel
+          id={levPanelId}
+          value={leverage}
+          max={maxLeverage}
+          onChange={perp.setLeverage}
+          onClose={() => setLevOpen(false)}
         />
       ) : null}
 
-      <SwapButton state={props.cta} onAction={props.onAction} />
+      {isSpot ? (
+        <>
+          <SpotAmountWell
+            side={side}
+            payToken={payToken}
+            amount={inputs.amount}
+            locked={locked}
+            connected={connected}
+            balances={balances}
+            marketByMint={marketByMint}
+            counterPicker={counterPicker(false)}
+            onAmountChange={props.onAmountChange}
+            onTouch={props.onTouch}
+          />
 
-      {props.pickerOpen ? (
-        <WalletPicker
-          wallets={props.wallets}
-          connecting={props.walletConnecting}
-          error={props.walletError}
-          onPick={props.onWalletPick}
-          onCancel={props.onWalletCancel}
+          <BuyBoxDetails
+            side={side}
+            sellToken={inputs.sell ?? payToken}
+            buyToken={inputs.buy ?? getToken}
+            offer={offer}
+            rankedBy={props.rankedBy}
+            loading={props.loading}
+            locked={locked}
+            slippageBps={inputs.slippageBps}
+            meta={props.meta}
+            receivePicker={counterPicker(true)}
+            onSlippageChange={(bps) => {
+              props.onTouch();
+              props.onSlippageChange(bps);
+            }}
+          />
+
+          {offer !== null && props.quoteKey !== null ? (
+            <RiskTick
+              offer={offer}
+              quoteKey={props.quoteKey}
+              tick={props.tick}
+              disabled={locked}
+              onChange={props.onTickChange}
+            />
+          ) : null}
+
+          <SwapButton state={props.cta} onAction={props.onAction} />
+
+          {props.pickerOpen ? (
+            <WalletPicker
+              wallets={props.wallets}
+              connecting={props.walletConnecting}
+              error={props.walletError}
+              onPick={props.onWalletPick}
+              onCancel={props.onWalletCancel}
+            />
+          ) : null}
+        </>
+      ) : perp !== undefined ? (
+        <PerpTradeBox
+          symbol={perp.perpSymbol}
+          side={side}
+          leverage={leverage}
+          collateralUsd={perp.collateralUsd}
+          previews={perp.previews}
+          selectedVenue={perp.selectedVenue}
+          guardrails={perp.guardrails}
+          loading={perp.loading}
+          error={perp.error}
+          positions={perp.positions}
+          onCollateralChange={perp.setCollateralUsd}
+          onSelectVenue={perp.setSelectedVenue}
         />
       ) : null}
     </aside>

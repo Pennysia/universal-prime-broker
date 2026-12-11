@@ -9,9 +9,18 @@ import { DASH, formatAge, formatBps, formatScaled } from "@upb/core/format";
 import { type CentiBps, isAddress, type UnixMs } from "@upb/core/model/amount";
 import type { ProviderId } from "@upb/core/model/offer";
 
-export type ChartRange = "1H" | "1D" | "1W" | "1M" | "1Y";
+export type ChartRange = "1H" | "1D" | "1W" | "1M" | "1Y" | "ALL";
 
-export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y"];
+export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y", "ALL"];
+
+export type ChartMetric = "price" | "mcap";
+
+export type ChartMode = "dots" | "candles";
+
+export interface SeriesPoint {
+  readonly t: number;
+  readonly v: number;
+}
 
 export interface CandlePoint {
   readonly t: number;
@@ -27,8 +36,30 @@ export interface TokenChartResponse {
   readonly range: ChartRange;
   readonly poolAddress: string | null;
   readonly candles: readonly CandlePoint[];
-  readonly source: "geckoterminal" | null;
+  readonly marketCapSeries?: readonly SeriesPoint[];
+  readonly source: "geckoterminal" | "coingecko" | null;
   readonly observedAt: UnixMs | null;
+  readonly reason: string | null;
+}
+
+export interface OrderbookLevel {
+  readonly price: number;
+  readonly size: number;
+  readonly total: number;
+}
+
+export interface OrderbookResponse {
+  readonly mint?: string;
+  readonly symbol: string | null;
+  readonly mode: "l2" | "depth";
+  readonly venue: string | null;
+  readonly venues?: readonly string[];
+  readonly bids: readonly OrderbookLevel[];
+  readonly asks: readonly OrderbookLevel[];
+  readonly midPrice: number | null;
+  readonly spreadBps: number | null;
+  readonly observedAt: UnixMs | null;
+  readonly source: string | null;
   readonly reason: string | null;
 }
 
@@ -215,8 +246,25 @@ export function formatCandleTime(tsMs: number, range: ChartRange): string {
   const hh = pad2(d.getUTCHours());
   const mm = pad2(d.getUTCMinutes());
   if (range === "1H" || range === "1D") return `${mon} ${day}, ${hh}:${mm} UTC`;
-  if (range === "1Y") return `${mon} ${day}, ${d.getUTCFullYear()}`;
+  if (range === "1Y" || range === "ALL") return `${mon} ${day}, ${d.getUTCFullYear()}`;
   return `${mon} ${day}, ${hh}:00 UTC`;
+}
+
+/** Compact X-axis tick label matching the active range (`09:55`, `May 12`, `2025`). */
+export function formatAxisTime(tsMs: number, range: ChartRange): string {
+  if (!Number.isFinite(tsMs)) return "";
+  const d = new Date(tsMs);
+  const mon = MONTHS_SHORT[d.getUTCMonth()] ?? "";
+  const day = d.getUTCDate();
+  if (range === "1H" || range === "1D") {
+    const h24 = d.getUTCHours();
+    const suffix = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${pad2(d.getUTCMinutes())} ${suffix}`;
+  }
+  if (range === "ALL") return `${mon} '${String(d.getUTCFullYear()).slice(-2)}`;
+  if (range === "1Y") return `${mon} ${day}`;
+  return `${mon} ${day}`;
 }
 
 /** SolanaFM explorer link for a validated Solana address. */

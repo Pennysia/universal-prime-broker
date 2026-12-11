@@ -1,70 +1,161 @@
 "use client";
 
 import type { TokenInfo } from "@upb/core/model/amount";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import { poolUrl, tokenUrl } from "../../lib/ui/links";
+import { isSafeHref, poolUrl, tokenUrl } from "../../lib/ui/links";
 import { CopyAddress } from "../ui/CopyAddress";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { categoryMetaFor } from "./amount-math";
+import { solanafmUrl } from "./depth/types";
 import styles from "./TokenHeader.module.css";
 
-export interface TokenBreadcrumbBarProps {
+export interface TokenHeaderProps {
   readonly token: TokenInfo;
+  readonly market: TokenMarketData | null;
   readonly bookmarked: boolean;
   readonly onToggleBookmark: () => void;
 }
 
-/** Top breadcrumb row (`Store / Category / Symbol`) with icon links and bookmark toggle. */
-export function TokenBreadcrumbBar({
-  token,
-  bookmarked,
-  onToggleBookmark,
-}: TokenBreadcrumbBarProps) {
-  const category = categoryMetaFor(token.symbol);
-  const solscanHref = tokenUrl(token.mint);
-  const geckoPoolHref = token.referencePool === null ? null : poolUrl(token.referencePool);
+function solanaExplorerUrl(mint: string): string {
+  return `https://explorer.solana.com/address/${encodeURIComponent(mint)}`;
+}
+
+/**
+ * Unified top-card header for `/t/[symbol]`:
+ * - Left: 40px logo, name, symbol, verified badge tooltip, bookmark toggle, copyable mint
+ * - Middle: inline horizontal stats strip (Price, 1D change, Market cap, Volume 24H, 24H range)
+ * - Right: outbound tracker icon links + Explorer dropdown (Solscan, SolanaFM, Solana Explorer)
+ */
+export function TokenHeader({ token, market, bookmarked, onToggleBookmark }: TokenHeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
   const coingeckoHref =
     token.coingeckoId === null
       ? null
       : `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`;
-  const hasLinks = solscanHref !== null || coingeckoHref !== null || geckoPoolHref !== null;
+  const geckoPoolHref = token.referencePool === null ? null : poolUrl(token.referencePool);
+  const explorers = [
+    { id: "solscan", label: "Solscan", href: tokenUrl(token.mint) },
+    { id: "solanafm", label: "SolanaFM", href: solanafmUrl(token.mint) },
+    { id: "solana", label: "Solana Explorer", href: solanaExplorerUrl(token.mint) },
+    ...(geckoPoolHref !== null
+      ? [{ id: "gecko-pool", label: "GeckoTerminal Pool", href: geckoPoolHref }]
+      : []),
+  ].filter(
+    (item): item is { id: string; label: string; href: string } =>
+      item.href !== null && isSafeHref(item.href),
+  );
+
+  const rangeText =
+    market?.low24hUsd != null && market?.high24hUsd != null
+      ? `${formatUsd(market.low24hUsd)} – ${formatUsd(market.high24hUsd)}`
+      : "—";
 
   return (
-    <div className={styles["crumbsRow"]}>
-      <nav aria-label="Breadcrumb" className={styles["crumbs"]}>
-        <Link href="/">Store</Link>
-        <span aria-hidden="true">/</span>
-        <Link href={`/category/${category.slug}`}>{category.label}</Link>
-        <span aria-hidden="true">/</span>
-        <span className={styles["crumbCurrent"]} aria-current="page">
-          {token.symbol}
-        </span>
-      </nav>
+    <header className={styles["head"]}>
+      <div className={styles["identity"]}>
+        <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={40} />
+        <div className={styles["idText"]}>
+          <div className={styles["nameRow"]}>
+            <h1 className={styles["title"]}>
+              {token.name} <span className={styles["sym"]}>{token.symbol}</span>
+            </h1>
+            <button
+              type="button"
+              className={styles["verifiedBtn"]}
+              aria-describedby="verified-token-tip"
+            >
+              {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+              <img
+                src="/brand/verified-badge.png"
+                width={16}
+                height={16}
+                alt="Verified"
+                className={styles["verified"]}
+              />
+              <span id="verified-token-tip" role="tooltip" className={styles["tip"]}>
+                Verified in Pennysia's reviewed Solana token list.
+              </span>
+            </button>
+            <button
+              type="button"
+              className={cx(styles["bookmarkBtn"], bookmarked && styles["bookmarkOn"])}
+              aria-pressed={bookmarked}
+              aria-label={
+                bookmarked
+                  ? `Remove ${token.symbol} from watchlist`
+                  : `Bookmark ${token.symbol} to watchlist`
+              }
+              title={bookmarked ? "Saved to watchlist" : "Save to watchlist"}
+              onClick={onToggleBookmark}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill={bookmarked ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+              </svg>
+            </button>
+          </div>
+          <CopyAddress address={token.mint} />
+        </div>
+      </div>
 
-      <div className={styles["extLinks"]}>
-        {solscanHref === null ? null : (
-          <a
-            href={solscanHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles["linkIcon"]}
-            aria-label="Solscan (opens in a new tab)"
-            title="Solscan"
-          >
-            {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-            <img
-              src="/brand/sites/solscan.png"
-              width={18}
-              height={18}
-              alt=""
-              className={styles["siteIcon"]}
-            />
-          </a>
-        )}
-        {coingeckoHref === null ? null : (
+      <dl className={styles["stats"]} aria-label="Live market stats">
+        <div className={cx(styles["stat"], styles["statPrice"])}>
+          <dt className={styles["statLabel"]}>Price</dt>
+          <dd className={styles["priceValue"]}>
+            <data value={market?.priceUsd ?? ""}>{formatUsd(market?.priceUsd ?? null)}</data>
+          </dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt className={styles["statLabel"]}>1D change</dt>
+          <dd className={styles["statValue"]}>
+            <ChangeBadge value={market?.change24hPct ?? null} variant="arrow" />
+          </dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt className={styles["statLabel"]}>Market cap</dt>
+          <dd className={styles["statValue"]}>{formatCompact(market?.marketCapUsd ?? null)}</dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt className={styles["statLabel"]}>Volume 24H</dt>
+          <dd className={styles["statValue"]}>{formatCompact(market?.volume24hUsd ?? null)}</dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt className={styles["statLabel"]}>24H range</dt>
+          <dd className={styles["statValue"]}>{rangeText}</dd>
+        </div>
+      </dl>
+
+      <div className={styles["actions"]}>
+        {coingeckoHref !== null ? (
           <a
             href={coingeckoHref}
             target="_blank"
@@ -82,8 +173,8 @@ export function TokenBreadcrumbBar({
               className={styles["siteIcon"]}
             />
           </a>
-        )}
-        {geckoPoolHref === null ? null : (
+        ) : null}
+        {geckoPoolHref !== null ? (
           <a
             href={geckoPoolHref}
             target="_blank"
@@ -108,102 +199,74 @@ export function TokenBreadcrumbBar({
             </svg>
             <span className={styles["srOnly"]}>GeckoTerminal Pool</span>
           </a>
-        )}
-        {hasLinks ? <span className={styles["vDivider"]} aria-hidden="true" /> : null}
-        <button
-          type="button"
-          className={cx(styles["bookmarkBtn"], bookmarked && styles["bookmarkOn"])}
-          aria-pressed={bookmarked}
-          aria-label={
-            bookmarked
-              ? `Remove ${token.symbol} from watchlist`
-              : `Bookmark ${token.symbol} to watchlist`
-          }
-          onClick={onToggleBookmark}
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill={bookmarked ? "currentColor" : "none"}
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-          <span>{bookmarked ? "Saved" : "Save"}</span>
-        </button>
-      </div>
-    </div>
-  );
-}
+        ) : null}
 
-export interface TokenIdentityHeaderProps {
-  readonly token: TokenInfo;
-  readonly market: TokenMarketData | null;
-}
-
-/** Token identity (44px logo, name, symbol, verified badge tooltip, copy address) + live market stats row. */
-export function TokenIdentityHeader({ token, market }: TokenIdentityHeaderProps) {
-  const stats = [
-    { key: "price", label: "Price", value: formatUsd(market?.priceUsd ?? null) },
-    {
-      key: "change24h",
-      label: "Change 24h",
-      value: <ChangeBadge value={market?.change24hPct ?? null} variant="pill" />,
-    },
-    { key: "cap", label: "Market cap", value: formatCompact(market?.marketCapUsd ?? null) },
-    { key: "vol", label: "Volume 24h", value: formatCompact(market?.volume24hUsd ?? null) },
-    { key: "high", label: "24h High", value: formatUsd(market?.high24hUsd ?? null) },
-    { key: "low", label: "24h Low", value: formatUsd(market?.low24hUsd ?? null) },
-  ] as const;
-
-  return (
-    <header className={styles["head"]}>
-      <div className={styles["identity"]}>
-        <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={44} />
-        <div className={styles["idText"]}>
-          <div className={styles["nameRow"]}>
-            <h1 className={styles["title"]}>
-              {token.name} <span className={styles["sym"]}>{token.symbol}</span>
-            </h1>
+        {explorers.length > 0 ? (
+          <div ref={menuRef} className={styles["explorerWrap"]}>
             <button
               type="button"
-              className={styles["verifiedBtn"]}
-              aria-describedby="verified-token-tip"
+              className={styles["explorerBtn"]}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
             >
-              {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-              <img
-                src="/brand/verified-badge.png"
-                width={18}
-                height={18}
-                alt="Verified"
-                className={styles["verified"]}
-              />
-              <span id="verified-token-tip" role="tooltip" className={styles["tip"]}>
-                Verified: this mint is in Pennysia's reviewed Solana token list.
-              </span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+              </svg>
+              <span>Explorer</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={cx(styles["caret"], menuOpen && styles["caretOpen"])}
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
+            {menuOpen ? (
+              <div
+                className={styles["explorerMenu"]}
+                role="menu"
+                aria-label={`${token.symbol} explorers`}
+              >
+                {explorers.map((item) => (
+                  <a
+                    key={item.id}
+                    role="menuitem"
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles["explorerItem"]}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>{item.label}</span>
+                    <span className={styles["explorerExt"]} aria-hidden="true">
+                      ↗
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
           </div>
-          <CopyAddress address={token.mint} />
-        </div>
+        ) : null}
       </div>
-
-      <dl
-        className={styles["stats"]}
-        aria-label="Live market stats"
-        title="Market stats refresh from live market feeds."
-      >
-        {stats.map((stat) => (
-          <div key={stat.key} className={styles["stat"]}>
-            <dt className={styles["statLabel"]}>{stat.label}</dt>
-            <dd className={styles["statValue"]}>{stat.value}</dd>
-          </div>
-        ))}
-      </dl>
     </header>
   );
 }

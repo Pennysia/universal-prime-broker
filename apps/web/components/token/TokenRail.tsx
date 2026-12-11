@@ -116,11 +116,14 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
   return (
     <nav
       className={styles["rail"]}
-      aria-label="Tokens"
+      aria-labelledby="related-tokens-heading"
       onPointerDown={() => {
         pressInRail.current = true;
       }}
     >
+      <h2 id="related-tokens-heading" className={styles["railTitle"]}>
+        Related tokens
+      </h2>
       <div className={styles["head"]} data-search={searching ? "on" : "off"}>
         <button
           ref={searchBtn}

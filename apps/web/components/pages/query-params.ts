@@ -3,7 +3,7 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 export const DEFAULT_COMPARE_SYMBOLS = ["SOL", "JUP", "RAY", "mSOL"] as const;
 export const COMPARE_MAX = 4;
 
-export type PortfolioTab = "holdings" | "watchlist";
+export type PortfolioTab = "holdings" | "positions" | "watchlist";
 
 /** Resolves a `?tokens=SOL,JUP` query param to 1..4 canonical reviewed token symbols. */
 export function parseCompareSymbols(raw: string | string[] | undefined): string[] {
@@ -25,5 +25,7 @@ export function parseCompareSymbols(raw: string | string[] | undefined): string[
 }
 
 export function parsePortfolioTab(raw: string | undefined): PortfolioTab {
-  return raw === "watchlist" ? "watchlist" : "holdings";
+  if (raw === "watchlist") return "watchlist";
+  if (raw === "positions") return "positions";
+  return "holdings";
 }

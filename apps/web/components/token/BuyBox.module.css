@@ -83,6 +83,18 @@
   min-width: 0;
 }
 
+.sideRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sideRow > .segSide {
+  flex: 1;
+  min-width: 0;
+}
+
 .segSide::before {
   content: "";
   position: absolute;
@@ -408,6 +420,164 @@
 .muted {
   color: var(--text-muted);
   font-weight: var(--weight-regular);
+}
+
+.perpStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.perpInput {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-regular);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.perpInput::placeholder {
+  color: var(--text-faint);
+}
+
+.presetRow {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  min-width: 0;
+}
+
+.presetChip {
+  flex: 1;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--well);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.presetChip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.presetChipOn {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.venueBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.venueChip {
+  flex: 1;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.venueChipOn {
+  border-color: var(--primary);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.perpEdge {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+}
+
+.perpError {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--negative);
+  border-radius: var(--radius-sm);
+  background: var(--negative-soft);
+  color: var(--negative);
+  font-size: var(--text-xs);
+}
+
+.perpNote {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+  padding: var(--space-2) 0;
+}
+
+.perpGuard {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.posBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.posTitle {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+
+.posList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.posItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .srOnly {

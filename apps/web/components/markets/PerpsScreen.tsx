@@ -3,35 +3,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Markets.module.css";
-import { venueLabel } from "./markets-model";
+import { sortPerpsSymbols, venueLabel } from "./markets-model";
 import { PerpsMarketTable } from "./PerpsMarketTable";
+import { PerpsOrderbookPanel } from "./PerpsOrderbookPanel";
 import { PerpsPreviewPanel } from "./PerpsPreviewPanel";
 import type {
   ApiErrorEnvelope,
   PerpsMarket,
   PerpsMarketsResponse,
+  PerpsOrderbookResponse,
   PerpsPreviewError,
   PerpsPreviewResponse,
 } from "./types";
 
-const PRIORITY_SYMBOLS = ["SOL", "BTC", "ETH"] as const;
-
-function sortSymbols(symbols: readonly string[]): string[] {
-  return [...symbols].sort((a, b) => {
-    const ia = PRIORITY_SYMBOLS.indexOf(a as (typeof PRIORITY_SYMBOLS)[number]);
-    const ib = PRIORITY_SYMBOLS.indexOf(b as (typeof PRIORITY_SYMBOLS)[number]);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  });
-}
+const INITIAL_VISIBLE = 12;
 
 export interface PerpsScreenProps {
   readonly initialMarkets?: PerpsMarketsResponse | null;
   readonly initialMarketsError?: string | null;
   readonly initialPreview?: PerpsPreviewResponse | null;
   readonly initialPreviewError?: PerpsPreviewError | null;
+  readonly initialOrderbook?: PerpsOrderbookResponse | null;
 }
 
 export function PerpsScreen({
@@ -39,21 +31,25 @@ export function PerpsScreen({
   initialMarketsError = null,
   initialPreview = null,
   initialPreviewError = null,
+  initialOrderbook,
 }: PerpsScreenProps) {
   const [data, setData] = useState<PerpsMarketsResponse | null>(initialMarkets);
   const [error, setError] = useState<string | null>(initialMarketsError);
   const [loading, setLoading] = useState(initialMarkets === null && initialMarketsError === null);
   const [filterSymbol, setFilterSymbol] = useState<string>("ALL");
+  const [searchText, setSearchText] = useState("");
+  const [showAllMarkets, setShowAllMarkets] = useState(false);
   const [previewSymbol, setPreviewSymbol] = useState<string>("SOL");
 
   const loadMarkets = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/v1/perps/markets", {
-        headers: { accept: "application/json" },
-        ...(signal !== undefined ? { signal } : {}),
-      });
+      const init: RequestInit =
+        signal === undefined
+          ? { headers: { accept: "application/json" } }
+          : { headers: { accept: "application/json" }, signal };
+      const response = await fetch("/api/v1/perps/markets", init);
       const body = (await response.json().catch(() => null)) as
         | PerpsMarketsResponse
         | ApiErrorEnvelope
@@ -84,20 +80,32 @@ export function PerpsScreen({
   }, [initialMarkets, initialMarketsError, loadMarkets]);
 
   const symbols = useMemo(
-    () => (data !== null ? sortSymbols(Object.keys(data.marketsBySymbol)) : []),
+    () =>
+      data !== null
+        ? sortPerpsSymbols(Object.keys(data.marketsBySymbol), data.marketsBySymbol)
+        : [],
     [data],
   );
-
   const activePreviewSymbol =
     symbols.length === 0 || symbols.includes(previewSymbol) ? previewSymbol : (symbols[0] ?? "SOL");
 
-  const visibleSymbols =
-    filterSymbol === "ALL" ? symbols : symbols.filter((sym) => sym === filterSymbol);
+  const filteredSymbols = useMemo(() => {
+    const query = searchText.trim().toUpperCase();
+    return symbols.filter(
+      (sym) =>
+        (filterSymbol === "ALL" || sym === filterSymbol) &&
+        (query === "" || sym.toUpperCase().includes(query)),
+    );
+  }, [symbols, filterSymbol, searchText]);
 
+  const visibleSymbols =
+    showAllMarkets || searchText.trim() !== "" || filterSymbol !== "ALL"
+      ? filteredSymbols
+      : filteredSymbols.slice(0, INITIAL_VISIBLE);
+  const chipSymbols = symbols.slice(0, 12);
   const selectedMarkets: readonly PerpsMarket[] = data?.marketsBySymbol[activePreviewSymbol] ?? [];
   const maxLeverageForSelected =
     selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
-
   const onlineVenues = data ? data.venues.filter((v) => v.ok).length : 0;
   const totalVenues = data ? data.venues.length : 3;
 
@@ -112,8 +120,8 @@ export function PerpsScreen({
             </span>
           </div>
           <p className={styles["lede"]}>
-            Compare live mark prices, index prices, hourly funding rates, open interest, and max
-            leverage across Pacifica, Phoenix Perps, and Jupiter Perps.
+            Compare live mark prices, index prices, hourly funding rates, open interest, L2 depth,
+            and max leverage across Pacifica, Phoenix Perps, and Jupiter Perps.
           </p>
         </div>
         <div className={styles["headerActions"]}>
@@ -173,30 +181,40 @@ export function PerpsScreen({
       <div className={styles["perpsGrid"]}>
         <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">
           {symbols.length > 0 ? (
-            <section className={styles["chipList"]} aria-label="Filter by symbol">
-              <button
-                type="button"
-                className={cx(styles["chip"], filterSymbol === "ALL" && styles["chipActive"])}
-                aria-pressed={filterSymbol === "ALL"}
-                onClick={() => setFilterSymbol("ALL")}
-              >
-                All markets
-              </button>
-              {symbols.map((sym) => (
+            <div className={styles["filterBar"]}>
+              <input
+                type="search"
+                className={styles["searchInput"]}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Filter symbol (SOL, BTC, NVDA…)"
+                aria-label="Filter perpetual markets"
+              />
+              <section className={styles["chipList"]} aria-label="Filter by symbol">
                 <button
-                  key={sym}
                   type="button"
-                  className={cx(styles["chip"], filterSymbol === sym && styles["chipActive"])}
-                  aria-pressed={filterSymbol === sym}
-                  onClick={() => {
-                    setFilterSymbol(sym);
-                    setPreviewSymbol(sym);
-                  }}
+                  className={cx(styles["chip"], filterSymbol === "ALL" && styles["chipActive"])}
+                  aria-pressed={filterSymbol === "ALL"}
+                  onClick={() => setFilterSymbol("ALL")}
                 >
-                  {sym}
+                  All markets
                 </button>
-              ))}
-            </section>
+                {chipSymbols.map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    className={cx(styles["chip"], filterSymbol === sym && styles["chipActive"])}
+                    aria-pressed={filterSymbol === sym}
+                    onClick={() => {
+                      setFilterSymbol(sym);
+                      setPreviewSymbol(sym);
+                    }}
+                  >
+                    {sym}
+                  </button>
+                ))}
+              </section>
+            </div>
           ) : null}
 
           {error !== null ? (
@@ -222,34 +240,49 @@ export function PerpsScreen({
             <div className={styles["emptyPanel"]}>
               <h2 className={styles["emptyTitle"]}>No live perps markets reported</h2>
               <p className={styles["emptyBody"]}>
-                None of the configured Solana perpetual venues returned active markets right now.
+                None of the configured Solana perpetual venues returned active markets matching this
+                filter right now.
               </p>
             </div>
           ) : (
-            visibleSymbols.map((sym) => (
-              <PerpsMarketTable
-                key={sym}
-                symbol={sym}
-                rows={data?.marketsBySymbol[sym] ?? []}
-                onPreview={setPreviewSymbol}
-              />
-            ))
+            <>
+              {visibleSymbols.map((sym) => (
+                <PerpsMarketTable
+                  key={sym}
+                  symbol={sym}
+                  rows={data?.marketsBySymbol[sym] ?? []}
+                  onPreview={setPreviewSymbol}
+                />
+              ))}
+              {filteredSymbols.length > visibleSymbols.length ? (
+                <button
+                  type="button"
+                  className={styles["ghostBtn"]}
+                  onClick={() => setShowAllMarkets(true)}
+                >
+                  Show all {filteredSymbols.length} markets
+                </button>
+              ) : null}
+            </>
           )}
         </section>
 
-        <PerpsPreviewPanel
-          symbols={symbols}
-          selectedSymbol={activePreviewSymbol}
-          onSelectSymbol={setPreviewSymbol}
-          maxLeverage={maxLeverageForSelected}
-          initialPreview={initialPreview}
-          initialError={initialPreviewError}
-        />
+        <aside className={styles["sideColumn"]} aria-label="Orderbook and preview">
+          <PerpsPreviewPanel
+            symbols={symbols}
+            selectedSymbol={activePreviewSymbol}
+            onSelectSymbol={setPreviewSymbol}
+            maxLeverage={maxLeverageForSelected}
+            initialPreview={initialPreview}
+            initialError={initialPreviewError}
+          />
+          <PerpsOrderbookPanel symbol={activePreviewSymbol} initialBook={initialOrderbook} />
+        </aside>
       </div>
 
       <p className={styles["footNote"]}>
-        Previews are read-only estimates checked against server-side leverage, notional, and
-        freshness guardrails. Missing venue metrics appear as — and are never synthesized.
+        Previews and L2 orderbooks use live venue feeds checked against server-side leverage,
+        notional, and freshness guardrails. Missing metrics appear as — and are never synthesized.
       </p>
     </article>
   );

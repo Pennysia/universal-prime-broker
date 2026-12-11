@@ -519,6 +519,40 @@
   color: var(--text-muted);
 }
 
+.venuePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venuePill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.venuePillName {
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.venuePillMeta {
+  color: var(--text-muted);
+}
+
+.venuePillWarn {
+  color: var(--warn);
+}
+
 @media (max-width: 760px) {
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

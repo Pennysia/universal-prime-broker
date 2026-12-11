@@ -2,20 +2,26 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
-import { bundleLinkFor, categoryMetaFor } from "./amount-math";
+import errorStyles from "../../app/error.module.css";
+import { orderPath } from "../../lib/trade/order-page";
+import { errorCopy } from "../../lib/ui/errors";
+import { OrderProgress } from "../trade/OrderProgress";
+import { Receipt } from "../trade/Receipt";
 import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
 import { TokenDepthCard } from "./depth/TokenDepthCard";
 import { TokenHoldersCard } from "./depth/TokenHoldersCard";
 import { TokenPoolsTable } from "./depth/TokenPoolsTable";
 import { TokenTradesTable } from "./depth/TokenTradesTable";
-import { MobileBuyBar, PriceAlertButton } from "./depth/TokenUtilityBar";
+import { MobileBuyBar } from "./depth/TokenUtilityBar";
+import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
-import { TokenBreadcrumbBar, TokenIdentityHeader } from "./TokenHeader";
+import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { TokenOffersPanel } from "./TokenOffersPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenRail } from "./TokenRail";
+import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
 
 export interface TokenProductProps {
@@ -30,79 +36,149 @@ function focusTradePanel(): void {
 }
 
 /**
- * Pennysia's two-column token product frame: breadcrumb bar, identity + live stats header,
- * full-bleed multi-range chart, reference ProductTabs (About default), sticky BuyBox + PriceAlert
- * + bundle CTA + terms + collapsible-search TokenRail.
+ * Pennysia unified Spot & Perp token product terminal:
+ * - Left: Unified top card (header + dot-matrix/candlestick chart + toggleable live orderbook),
+ *   visible `Available offers` live venue comparison, and `ProductTabs` (`About`, `Pools`,
+ *   `Trades`, `Safety checks`, `My orders`).
+ * - Right: Sticky unified Spot/Perp `BuyBox` + `Related tokens` (`TokenRail`).
  */
 export function TokenProduct({ token }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
-  const category = categoryMetaFor(token.symbol);
-  const categoryCount = vm.allTokens.filter(
-    (item) => categoryMetaFor(item.symbol).id === category.id,
-  ).length;
-  const bundleLink = bundleLinkFor(token.symbol, category, categoryCount);
-  const hasAmount = vm.state.inputs.amount.trim() !== "";
+  const perp = usePerpTrade(token.symbol, side, wallet.address);
+  const isPerp = perp.leverage > LEVERAGE_MIN;
+
+  const myOrdersPanel = (
+    <div className={styles["ordersPanel"]}>
+      {vm.event !== null ? (
+        <OrderProgress
+          event={vm.event}
+          tokens={vm.lookup}
+          onRebuild={() => {
+            runner.dismiss();
+            vm.rebuild();
+          }}
+          onDismiss={() => runner.dismiss()}
+        />
+      ) : null}
+      {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
+        <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
+      ) : null}
+      {vm.event === null ? (
+        <p className={styles["ordersEmpty"]}>
+          No active {token.symbol} order in this session.{" "}
+          <Link href="/portfolio" className={styles["ordersLink"]}>
+            View order history & positions →
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className={styles["shell"]}>
       <div className={styles["product"]}>
-        <div className={styles["crumbsArea"]}>
-          <TokenBreadcrumbBar
+        <section className={styles["topCard"]} aria-label={`${token.name} market overview`}>
+          <TokenHeader
             token={token}
+            market={vm.tokenMarket}
             bookmarked={vm.bookmarks.has(token.mint)}
             onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
           />
-        </div>
-
-        <div className={styles["headArea"]}>
-          <TokenIdentityHeader token={token} market={vm.tokenMarket} />
-        </div>
-
-        <div className={styles["chartArea"]}>
           <MultiRangeChart
             mint={token.mint}
             symbol={token.symbol}
             currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
           />
+        </section>
+
+        <div className={styles["offersArea"]}>
+          {vm.bootError !== null ? (
+            <div className={errorStyles["retryRow"]} role="alert">
+              <p className={styles["error"]}>
+                {vm.bootErrorPrefix}
+                {errorCopy(vm.bootError, "read").line}
+              </p>
+              <button type="button" className={errorStyles["secondary"]} onClick={vm.retryBoot}>
+                Retry
+              </button>
+            </div>
+          ) : null}
+
+          {vm.event === null && vm.recoveredOrderId !== null ? (
+            <div className={errorStyles["retryRow"]} role="status">
+              <p className={errorStyles["message"]}>
+                An order was still in progress before this page reloaded.
+              </p>
+              <div className={errorStyles["actions"]}>
+                <Link
+                  href={orderPath(vm.recoveredOrderId)}
+                  className={errorStyles["primary"]}
+                  onClick={vm.dismissRecovered}
+                >
+                  Check order
+                </Link>
+                <button
+                  type="button"
+                  className={errorStyles["secondary"]}
+                  onClick={vm.dismissRecovered}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {vm.event !== null ? (
+            <OrderProgress
+              event={vm.event}
+              tokens={vm.lookup}
+              onRebuild={() => {
+                runner.dismiss();
+                vm.rebuild();
+              }}
+              onDismiss={() => runner.dismiss()}
+            />
+          ) : null}
+
+          {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
+            <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
+          ) : null}
+
+          <TokenOffersPanel
+            mode={isPerp ? "perp" : "spot"}
+            symbol={token.symbol}
+            book={vm.book}
+            tokens={vm.lookup}
+            selectedOfferId={vm.offer?.id ?? null}
+            expandedOfferId={vm.expandedOfferId}
+            locked={vm.locked}
+            loading={vm.state.loading}
+            quoteError={vm.quoteError}
+            attribution={vm.meta?.attribution ?? null}
+            onRefresh={() => {
+              store.touch();
+              vm.refreshQuotes();
+            }}
+            onSelectOffer={(id) => {
+              store.touch();
+              store.select(id);
+            }}
+            onToggleOffer={(id) => {
+              store.touch();
+              vm.setExpandedOfferId((open) => (open === id ? null : id));
+            }}
+            perpPreviews={perp.previews}
+            perpLoading={perp.loading}
+            perpError={perp.error}
+            selectedPerpVenue={perp.selectedVenue}
+            onSelectPerpVenue={perp.setSelectedVenue}
+            onRefreshPerp={perp.refreshPreview}
+          />
         </div>
 
         <div className={styles["tabsArea"]}>
           <ProductTabs
-            offerCount={vm.book?.offers.length ?? 0}
-            hasAmount={hasAmount}
-            offers={
-              <TokenOffersPanel
-                bootError={vm.bootError}
-                bootErrorPrefix={vm.bootErrorPrefix}
-                onRetryBoot={vm.retryBoot}
-                recoveredOrderId={vm.recoveredOrderId}
-                onDismissRecovered={vm.dismissRecovered}
-                event={vm.event}
-                startedMarketOut={vm.startedMarketOut}
-                onRebuild={() => {
-                  runner.dismiss();
-                  vm.rebuild();
-                }}
-                onDismissOrder={() => runner.dismiss()}
-                book={vm.book}
-                tokens={vm.lookup}
-                selectedOfferId={vm.offer?.id ?? null}
-                expandedOfferId={vm.expandedOfferId}
-                locked={vm.locked}
-                loading={vm.state.loading}
-                quoteError={vm.quoteError}
-                attribution={vm.meta?.attribution ?? null}
-                onSelectOffer={(id) => {
-                  store.touch();
-                  store.select(id);
-                }}
-                onToggleOffer={(id) => {
-                  store.touch();
-                  vm.setExpandedOfferId((open) => (open === id ? null : id));
-                }}
-              />
-            }
             about={
               <TokenAboutPanel
                 token={token}
@@ -118,10 +194,11 @@ export function TokenProduct({ token }: TokenProductProps) {
                 }
               />
             }
-            markets={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
+            pools={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
+            trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
             safety={<TokenSafetyPanel token={token} />}
             safetyExtra={<TokenHoldersCard mint={token.mint} symbol={token.symbol} />}
-            trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
+            orders={myOrdersPanel}
           />
         </div>
 
@@ -152,6 +229,7 @@ export function TokenProduct({ token }: TokenProductProps) {
             wallets={wallets}
             walletConnecting={wallet.status === "connecting" ? wallet.name : null}
             walletError={wallet.error}
+            perp={perp}
             onSideChange={(next) =>
               store.setInputs(
                 next === "sell"
@@ -178,30 +256,6 @@ export function TokenProduct({ token }: TokenProductProps) {
             onWalletCancel={() => walletStore.cancelConnect()}
             onTouch={() => store.touch()}
           />
-
-          <PriceAlertButton
-            mint={token.mint}
-            symbol={token.symbol}
-            currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
-            variant="block"
-          />
-
-          {bundleLink !== null ? (
-            <p className={styles["bundleLink"]}>
-              <Link href={bundleLink.href} className={styles["bundleCta"]}>
-                {bundleLink.label}
-              </Link>{" "}
-              <span className={styles["bundleNote"]}>{bundleLink.note}</span>
-            </p>
-          ) : null}
-
-          <p className={styles["tradeTerms"]}>
-            By shopping, you agree to the{" "}
-            <Link href="/terms" className={styles["termsLink"]}>
-              Terms of Use
-            </Link>
-            .
-          </p>
 
           <TokenRail
             tokens={vm.allTokens}

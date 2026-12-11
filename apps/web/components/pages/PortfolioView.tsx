@@ -2,44 +2,58 @@
 
 import type { WalletBalances } from "@upb/core/contract/balances";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
-import { enrichTokens, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
+import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
 import { useWallet } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
 import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
+import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
+import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
-import { PortfolioSide } from "./PortfolioSide";
+import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
 import styles from "./pages.module.css";
 import { buildPortfolioSummary } from "./portfolio-math";
 import { type PortfolioTab, parsePortfolioTab } from "./query-params";
 
 export { type PortfolioTab, parsePortfolioTab };
 
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+
 export interface PortfolioViewProps {
   readonly initialTab?: PortfolioTab;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialBalances?: WalletBalances;
+  readonly initialPerpsAccount?: PerpsAccountWire | null;
   readonly initialBookmarks?: ReadonlySet<string>;
   readonly walletOverride?: WalletState;
+  readonly fetchFn?: typeof fetch;
 }
 
 export function PortfolioView({
   initialTab = "holdings",
   initialMarket,
   initialBalances,
+  initialPerpsAccount,
   initialBookmarks,
   walletOverride,
+  fetchFn = defaultFetch,
 }: PortfolioViewProps) {
   const [tab, setTab] = useState<PortfolioTab>(initialTab);
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [perpsAccount, setPerpsAccount] = useState<PerpsAccountWire | null>(
+    initialPerpsAccount ?? null,
+  );
+  const [perpsLoading, setPerpsLoading] = useState(false);
+  const [perpsError, setPerpsError] = useState<string | null>(null);
+
   const liveWallet = useWallet();
   const wallet = walletOverride ?? liveWallet;
   const connectedAddress = wallet.status === "connected" ? wallet.address : null;
@@ -55,12 +69,33 @@ export function PortfolioView({
     },
   );
 
+  const fetchPerps = useCallback(
+    async (address: string, signal?: AbortSignal) => {
+      setPerpsLoading(true);
+      setPerpsError(null);
+      const result = await loadPerpsAccount(address, fetchFn, signal);
+      if (signal?.aborted) return;
+      if (result.ok) {
+        setPerpsAccount(result.data);
+      } else if (result.message !== "aborted") {
+        setPerpsError(result.message);
+      }
+      setPerpsLoading(false);
+    },
+    [fetchFn],
+  );
+
+  useEffect(() => {
+    if (connectedAddress === null || initialPerpsAccount !== undefined) return;
+    const ctrl = new AbortController();
+    void fetchPerps(connectedAddress, ctrl.signal);
+    return () => ctrl.abort();
+  }, [connectedAddress, initialPerpsAccount, fetchPerps]);
+
   const liveBookmarks = useBookmarks();
   const bookmarkIds = initialBookmarks ?? liveBookmarks.ids;
-
   const marketRows = market.data?.tokens ?? initialMarket;
   const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
-
   const savedTokens = useMemo(
     () => enriched.filter((token) => bookmarkIds.has(token.mint)),
     [enriched, bookmarkIds],
@@ -71,6 +106,7 @@ export function PortfolioView({
     () => (activeBalances ? buildPortfolioSummary(activeBalances, enriched) : null),
     [activeBalances, enriched],
   );
+  const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
 
   const switchTab = (next: PortfolioTab) => {
     setTab(next);
@@ -103,49 +139,25 @@ export function PortfolioView({
               </button>
             </p>
           ) : (
-            <p className={styles["lede"]}>Your reviewed Solana holdings and local watchlist.</p>
+            <p className={styles["lede"]}>
+              Unified Solana spot holdings, perpetual positions, and browser watchlist.
+            </p>
           )}
         </div>
       </header>
 
       {connectedAddress !== null ? (
-        <section className={styles["pfSummaryArea"]} aria-label="Portfolio summary">
-          <div className={styles["pfTotalBlock"]}>
-            <span className={styles["pfTotalLabel"]}>Total reviewed value</span>
-            <p className={styles["pfTotalValue"]}>
-              {summary === null ? "—" : formatUsd(summary.totalReviewedUsd)}
-            </p>
-          </div>
-          <dl className={styles["stats3"]}>
-            <div className={styles["stat"]}>
-              <dt>Cash (USDC)</dt>
-              <dd className={styles["statValue"]}>
-                {summary === null ? "—" : summary.cashUsdcText}
-              </dd>
-              <dd className={styles["statNote"]}>Available for spot swaps</dd>
-            </div>
-            <div className={styles["stat"]}>
-              <dt>SOL balance</dt>
-              <dd className={styles["statValue"]}>
-                {summary === null ? "—" : summary.solBalanceText}
-              </dd>
-              <dd className={styles["statNote"]}>Native + wrapped SOL</dd>
-            </div>
-            <div className={styles["stat"]}>
-              <dt>Holdings</dt>
-              <dd className={styles["statValue"]}>
-                {summary === null ? "—" : String(summary.holdings.length)}
-              </dd>
-              <dd className={styles["statNote"]}>Non-zero reviewed tokens</dd>
-            </div>
-          </dl>
-        </section>
+        <UnifiedSummaryStrip
+          summary={summary}
+          perpsAccount={perpsAccount}
+          perpsLoading={perpsLoading}
+        />
       ) : null}
 
       <PortfolioSide
         connectedAddress={connectedAddress}
         summary={summary}
-        watchlistCount={savedTokens.length}
+        perpPositionsCount={perpPositionsCount}
         onDeposit={() => setDepositOpen(true)}
         onWithdraw={() => setWithdrawOpen(true)}
       />
@@ -164,6 +176,20 @@ export function PortfolioView({
             Holdings
             {summary !== null ? (
               <span className={styles["tabCount"]}>{summary.holdings.length}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            id="portfolio-tab-positions"
+            role="tab"
+            aria-selected={tab === "positions"}
+            aria-controls="portfolio-panel-positions"
+            className={cx(styles["tab"], tab === "positions" && styles["tabActive"])}
+            onClick={() => switchTab("positions")}
+          >
+            Perp positions
+            {perpPositionsCount !== null ? (
+              <span className={styles["tabCount"]}>{perpPositionsCount}</span>
             ) : null}
           </button>
           <button
@@ -189,6 +215,16 @@ export function PortfolioView({
             />
             {connectedAddress !== null ? <PortfolioOrdersTable wallet={connectedAddress} /> : null}
           </div>
+        ) : tab === "positions" ? (
+          <PortfolioPerpsSection
+            connected={connectedAddress !== null}
+            account={perpsAccount}
+            loading={perpsLoading}
+            error={perpsError}
+            onRetry={
+              connectedAddress !== null ? () => void fetchPerps(connectedAddress) : undefined
+            }
+          />
         ) : (
           <WatchlistTabPanel
             savedTokens={savedTokens}

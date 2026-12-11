@@ -1,78 +1,54 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./ProductTabs.module.css";
 
-export type ProductTabId = "offers" | "about" | "markets" | "safety" | "trades";
+export type ProductTabId = "about" | "pools" | "trades" | "safety" | "orders";
 
-const LAZY_TABS: ReadonlySet<ProductTabId> = new Set(["markets", "trades"]);
+const LAZY_TABS: ReadonlySet<ProductTabId> = new Set(["pools", "trades"]);
 
 export interface ProductTabsProps {
-  readonly offerCount: number;
-  readonly hasAmount?: boolean;
-  readonly offers: ReactNode;
   readonly about: ReactNode;
-  readonly markets?: ReactNode;
+  readonly pools?: ReactNode;
+  readonly trades?: ReactNode;
   readonly safety: ReactNode;
   readonly safetyExtra?: ReactNode;
-  readonly trades?: ReactNode;
+  readonly orders?: ReactNode;
   readonly defaultTab?: ProductTabId;
 }
 
 /**
- * Product detail tabs under the price chart: Offers, About, Markets, Safety checks, Transactions.
- * - Without an amount, Offers is disabled (with a hover tooltip explaining why) and About is open.
- * - Entering an amount auto-switches to Offers; clearing it returns from Offers to About.
- * - Markets, Transactions, and `safetyExtra` mount lazily on first visit; core panels stay SSR-mounted.
+ * Token detail tabs beneath `Available offers`: About (default), Pools, Trades, Safety checks,
+ * and My orders. `pools`, `trades`, and `safetyExtra` mount lazily on first visit while core
+ * panels stay SSR-mounted with `hidden`.
  */
 export function ProductTabs({
-  offerCount,
-  hasAmount = true,
-  offers,
   about,
-  markets,
+  pools,
+  trades,
   safety,
   safetyExtra,
-  trades,
-  defaultTab,
+  orders,
+  defaultTab = "about",
 }: ProductTabsProps) {
-  const initialTab: ProductTabId = defaultTab ?? (hasAmount ? "offers" : "about");
-  const [tab, setTab] = useState<ProductTabId>(initialTab);
-  const [visited, setVisited] = useState<ReadonlySet<ProductTabId>>(() => new Set([initialTab]));
-  const prevHasAmount = useRef(hasAmount);
+  const [tab, setTab] = useState<ProductTabId>(defaultTab);
+  const [visited, setVisited] = useState<ReadonlySet<ProductTabId>>(() => new Set([defaultTab]));
   const refs = useRef<Partial<Record<ProductTabId, HTMLButtonElement | null>>>({});
-
-  useEffect(() => {
-    if (hasAmount && !prevHasAmount.current) {
-      setTab("offers");
-      setVisited((prev) => (prev.has("offers") ? prev : new Set([...prev, "offers"])));
-    }
-    if (!hasAmount && prevHasAmount.current) {
-      setTab((current) => (current === "offers" ? "about" : current));
-    }
-    prevHasAmount.current = hasAmount;
-  }, [hasAmount]);
 
   const panels: readonly {
     readonly id: ProductTabId;
     readonly label: string;
     readonly body: ReactNode;
   }[] = [
-    { id: "offers" as const, label: "Offers", body: offers },
     { id: "about" as const, label: "About", body: about },
-    ...(markets !== undefined ? [{ id: "markets" as const, label: "Markets", body: markets }] : []),
+    ...(pools !== undefined ? [{ id: "pools" as const, label: "Pools", body: pools }] : []),
+    ...(trades !== undefined ? [{ id: "trades" as const, label: "Trades", body: trades }] : []),
     { id: "safety" as const, label: "Safety checks", body: safety },
-    ...(trades !== undefined
-      ? [{ id: "trades" as const, label: "Transactions", body: trades }]
-      : []),
+    ...(orders !== undefined ? [{ id: "orders" as const, label: "My orders", body: orders }] : []),
   ];
 
-  const isOff = (id: ProductTabId) => id === "offers" && !hasAmount;
-  const usable = panels.filter((panel) => !isOff(panel.id));
-
   const activate = (next: ProductTabId) => {
-    if (isOff(next)) return;
     setTab(next);
     setVisited((prev) => {
       if (prev.has(next)) return prev;
@@ -85,19 +61,19 @@ export function ProductTabs({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const idx = Math.max(
       0,
-      usable.findIndex((item) => item.id === tab),
+      panels.findIndex((item) => item.id === tab),
     );
-    const total = usable.length;
+    const total = panels.length;
     if (total === 0) return;
     const next =
       event.key === "ArrowRight"
-        ? usable[(idx + 1) % total]?.id
+        ? panels[(idx + 1) % total]?.id
         : event.key === "ArrowLeft"
-          ? usable[(idx - 1 + total) % total]?.id
+          ? panels[(idx - 1 + total) % total]?.id
           : event.key === "Home"
-            ? usable[0]?.id
+            ? panels[0]?.id
             : event.key === "End"
-              ? usable[total - 1]?.id
+              ? panels[total - 1]?.id
               : undefined;
     if (next === undefined) return;
     event.preventDefault();
@@ -116,7 +92,6 @@ export function ProductTabs({
         >
           {panels.map(({ id, label }) => {
             const active = tab === id;
-            const disabled = isOff(id);
             return (
               <button
                 key={id}
@@ -128,29 +103,15 @@ export function ProductTabs({
                 role="tab"
                 aria-selected={active}
                 aria-controls={`pd-panel-${id}`}
-                aria-disabled={disabled || undefined}
-                aria-describedby={disabled ? "pd-offers-hint" : undefined}
                 tabIndex={active ? 0 : -1}
-                className={cx(
-                  styles["tab"],
-                  active && styles["tabOn"],
-                  disabled && styles["tabOff"],
-                )}
+                className={cx(styles["tab"], active && styles["tabOn"])}
                 onClick={() => activate(id)}
               >
                 <span>{label}</span>
-                {id === "offers" && offerCount > 0 ? (
-                  <span className={styles["count"]}>{offerCount}</span>
-                ) : null}
               </button>
             );
           })}
         </div>
-        {!hasAmount ? (
-          <span id="pd-offers-hint" role="tooltip" className={styles["offersTip"]}>
-            Choose a token and enter an amount to see offers.
-          </span>
-        ) : null}
       </div>
 
       {panels.map(({ id, body }) => {

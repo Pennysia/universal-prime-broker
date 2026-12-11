@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Markets.module.css";
 import {
@@ -7,6 +8,7 @@ import {
   formatDecimalUsd,
   formatFundingBps,
   formatTakerFeeBps,
+  perpTokenTradeTarget,
   venueLabel,
 } from "./markets-model";
 import type { PerpsMarket } from "./types";
@@ -23,6 +25,8 @@ export interface PerpsMarketTableProps {
 }
 
 export function PerpsMarketTable({ symbol, rows, onPreview }: PerpsMarketTableProps) {
+  const tradeTarget = perpTokenTradeTarget(symbol, 5);
+
   return (
     <div className={styles["symbolSection"]}>
       <div className={styles["symbolSectionHead"]}>
@@ -32,9 +36,20 @@ export function PerpsMarketTable({ symbol, rows, onPreview }: PerpsMarketTablePr
             {rows.length} {rows.length === 1 ? "venue" : "venues"}
           </span>
         </h2>
-        <button type="button" className={styles["symbolAction"]} onClick={() => onPreview(symbol)}>
-          Preview {symbol}
-        </button>
+        <div className={styles["symbolActions"]}>
+          {tradeTarget !== null ? (
+            <Link href={tradeTarget.href} className={styles["symbolActionLink"]}>
+              Trade on /t/{tradeTarget.tokenSymbol} →
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            className={styles["symbolAction"]}
+            onClick={() => onPreview(symbol)}
+          >
+            Preview {symbol}
+          </button>
+        </div>
       </div>
       <div className={styles["tableWrap"]}>
         <table className={styles["table"]}>
