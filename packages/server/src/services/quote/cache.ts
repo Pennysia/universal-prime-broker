@@ -100,15 +100,17 @@ export function createQuoteCache(deps: { clock: Clock; maxEntries?: number }): Q
       const found = flights.get(key);
       if (found !== undefined) {
         if (found.until > now) {
-          touch(flights, key, found);
-          if (found.quoteId !== null) {
-            const stored = byId.get(found.quoteId);
-            if (stored !== undefined) {
-              if (stored.book.expiresAt <= now) byId.delete(found.quoteId);
-              else touch(byId, found.quoteId, stored);
-            }
+          if (found.quoteId === null) {
+            touch(flights, key, found);
+            return found.promise;
           }
-          return found.promise;
+          const stored = byId.get(found.quoteId);
+          if (stored !== undefined && stored.book.expiresAt > now) {
+            touch(flights, key, found);
+            touch(byId, found.quoteId, stored);
+            return found.promise;
+          }
+          if (stored !== undefined) byId.delete(found.quoteId);
         }
         flights.delete(key);
       }

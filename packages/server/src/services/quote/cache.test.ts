@@ -279,6 +279,59 @@ describe("createQuoteCache", () => {
     expect(cache.size().quotes).toBe(0);
     expect(() => createQuoteCache({ clock, maxEntries: 0 })).toThrow(RangeError);
   });
+
+  it("reloads instead of returning a resolved flight whose quote was evicted from byId", async () => {
+    const clock = fixedClock();
+    const cache = createQuoteCache({ clock, maxEntries: 2 });
+    let releaseK1: (e: QuoteEntry) => void = () => undefined;
+    const k1 = cache.get(
+      "k1",
+      () =>
+        new Promise<QuoteEntry>((resolve) => {
+          releaseK1 = resolve;
+        }),
+    );
+    await cache.get("k2", async () => entry(clock.now(), 10_000, "q_2000000000000000"));
+    await cache.get("k3", async () => entry(clock.now(), 10_000, "q_3000000000000000"));
+    // Promote q2 so q3 is oldest in byId while k3 -> q3 stays in flights alongside in-flight k1.
+    expect(cache.loadQuotedOffer("q_2000000000000000", "jupiter:r1", clock.now())).not.toBeNull();
+    releaseK1(entry(clock.now(), 10_000, "q_1000000000000000"));
+    await k1;
+    expect(cache.loadQuotedOffer("q_3000000000000000", "jupiter:r1", clock.now())).toBeNull();
+
+    // Re-requesting k3 must drop the stale flight and reload a buildable quote.
+    let reloads = 0;
+    const fresh = await cache.get("k3", async () => {
+      reloads++;
+      return entry(clock.now(), 10_000, "q_3fresh0000000000");
+    });
+    expect(reloads).toBe(1);
+    expect(fresh.book.quoteId).toBe("q_3fresh0000000000");
+    expect(cache.loadQuotedOffer(fresh.book.quoteId, "jupiter:r1", clock.now())).not.toBeNull();
+  });
+
+  it("reloads when short-TTL quotes evict a cached flight or a stored quote expires", async () => {
+    const clock = fixedClock();
+    const cache = createQuoteCache({ clock, maxEntries: 2 });
+    await cache.get("k1", async () => entry(clock.now(), 10_000, "q_1000000000000000"));
+    // Quotes with bookTtl <= 0 enter byId without entering flights and evict q1 from byId.
+    await cache.get("short1", async () => entry(clock.now(), 500, "q_s100000000000000"));
+    await cache.get("short2", async () => entry(clock.now(), 500, "q_s200000000000000"));
+    const reloaded = await cache.get("k1", async () =>
+      entry(clock.now(), 10_000, "q_1reloaded0000000"),
+    );
+    expect(reloaded.book.quoteId).toBe("q_1reloaded0000000");
+    expect(cache.loadQuotedOffer(reloaded.book.quoteId, "jupiter:r1", clock.now())).not.toBeNull();
+
+    // If byId holds an expired quote for a flight's quoteId, get() drops it and reloads.
+    await cache.get("shared", async () => entry(clock.now(), 10_000, "q_dup0000000000000"));
+    await cache.get("shorter", async () => entry(clock.now(), 2_000, "q_dup0000000000000"));
+    clock.advance(2_000);
+    const refreshed = await cache.get("shared", async () =>
+      entry(clock.now(), 10_000, "q_fresh00000000000"),
+    );
+    expect(refreshed.book.quoteId).toBe("q_fresh00000000000");
+  });
 });
 
 describe("quote route limits", () => {
