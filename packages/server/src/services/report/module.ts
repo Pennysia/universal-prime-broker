@@ -11,14 +11,13 @@
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { TimerHandle } from "@upb/core/model/runtime";
-import type { ReportApi } from "../../apis";
 import type { AppModule, ModuleContext } from "../../module";
 import { createAdmission } from "./admission";
 import { upfrontEstimate } from "./estimate";
 import { type RunningJob, startJob } from "./job";
 import { createPendingRepricer, createRepriceLimiter, type PendingRepricer } from "./pending";
 import { limitsFor, reportWindow, resolvedProfile } from "./request";
-import { reportRoutes } from "./routes";
+import { type ReportRouteApi, reportRoutes } from "./routes";
 import { type MemoryReportStore, REUSE_MS, SWEEP_EVERY_MS } from "./store";
 import { queuedView } from "./view";
 
@@ -35,7 +34,7 @@ export function newReportId(random: ModuleContext["random"]): string {
 }
 
 export function createReportService(ctx: ModuleContext): {
-  api: ReportApi;
+  api: ReportRouteApi;
   start(): void;
   stop(): Promise<void>;
 } {

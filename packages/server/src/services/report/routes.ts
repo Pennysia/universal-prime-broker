@@ -15,6 +15,7 @@ import {
   ReportViewSchema,
 } from "@upb/core/contract/report";
 import { IdSchema } from "@upb/core/contract/values";
+import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { ReportApi } from "../../apis";
 import { errorOf } from "../../http/respond";
@@ -24,6 +25,15 @@ export const CREATE_PATH = "/api/v1/reports";
 export const VIEW_PATH = "/api/v1/reports/:id";
 const MAX_BODY_BYTES = 1024;
 
+/** ReportApi extended with the optional HTTP client identity for per-client hourly admission. */
+export interface ReportRouteApi extends ReportApi {
+  start(
+    wallet: Wallet,
+    now: UnixMs,
+    client?: string,
+  ): Promise<{ reportId: string; estimateCalls: number }>;
+}
+
 function encoded<T>(schema: WireSchema<T>, value: T): Response {
   return new Response(encode(schema, value), {
     status: 200,
@@ -31,7 +41,7 @@ function encoded<T>(schema: WireSchema<T>, value: T): Response {
   });
 }
 
-export function reportRoutes(api: ReportApi): AnyRoute[] {
+export function reportRoutes(api: ReportRouteApi): AnyRoute[] {
   const create: Route<unknown, CreateReportRequest, Response> = {
     method: "POST",
     path: CREATE_PATH,
@@ -42,7 +52,7 @@ export function reportRoutes(api: ReportApi): AnyRoute[] {
     deadlineMs: 2_000,
     async handler(ctx) {
       try {
-        const started = await api.start(ctx.body.wallet, ctx.now);
+        const started = await api.start(ctx.body.wallet, ctx.now, ctx.client);
         return encoded(CreateReportResponseSchema, {
           reportId: started.reportId,
           estimate: { calls: started.estimateCalls },

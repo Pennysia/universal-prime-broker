@@ -11,9 +11,10 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { errorCode, jsonPost, TEST_ORIGIN } from "../../http/testing";
+import { CLIENT_REPORTS_PER_HOUR } from "./admission";
 import { reportModule } from "./module";
 import { createMemoryReportStore } from "./store";
-import { testRpc, USDC, WALLET } from "./testing";
+import { addressOf, testRpc, USDC, WALLET } from "./testing";
 import { type CandleFailure, NOON, scenarioCoinGecko, scenarioRpc } from "./testing-job";
 
 const PEER = { peer: "198.51.100.30" };
@@ -39,13 +40,14 @@ async function setup(
     coingecko.counters = () => counters().map((c) => ({ ...c, dayRemaining }));
   }
   const chain = fakeRpc(scenarioRpc());
+  let nextId = 7;
   const app = await createApp(
     parseConfig({ NODE_ENV: "test" }),
     {
       clock,
       fetch: fixtureFetch({}).fetch,
       log,
-      random: (n) => new Uint8Array(n).fill(7),
+      random: (n) => new Uint8Array(n).fill(nextId++),
       timers,
     },
     {
@@ -56,7 +58,8 @@ async function setup(
     },
   );
   await app.start();
-  const create = async () => app.fetch(jsonPost("/api/v1/reports", { wallet: WALLET }), PEER);
+  const create = async (wallet: string = WALLET, peer: string = PEER.peer) =>
+    app.fetch(jsonPost("/api/v1/reports", { wallet }), { peer });
   const view = async (id: string): Promise<ReportView> => {
     const response = await app.fetch(new Request(`${TEST_ORIGIN}/api/v1/reports/${id}`), PEER);
     const decoded = decode(ReportViewSchema, await response.text());
@@ -149,6 +152,32 @@ describe("reportModule", () => {
       PEER,
     );
     expect(response.status).toBe(404);
+    await app.stop();
+  });
+
+  it("enforces per-client hourly admission over HTTP without blocking other clients", async () => {
+    const { create, view, settle, clock, app } = await setup();
+    const clientA = "198.51.100.31";
+    const clientB = "198.51.100.32";
+    for (let i = 0; i < CLIENT_REPORTS_PER_HOUR.keyless; i += 1) {
+      const response = await create(addressOf(10 + i), clientA);
+      expect(response.status).toBe(200);
+      const { reportId } = (await response.json()) as { reportId: string };
+      await settle(async () => (await view(reportId)).state === "done");
+      // Space requests across minutes so the 3/min router limit does not fire first.
+      clock.advance(60_000);
+    }
+    const refused = await create(addressOf(50), clientA);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "rate_limited", detail: { scope: "client_hourly" } },
+    });
+    // Another client still has its own hourly allowance.
+    const other = await create(addressOf(51), clientB);
+    expect(other.status).toBe(200);
+    const { reportId } = (await other.json()) as { reportId: string };
+    await settle(async () => (await view(reportId)).state === "done");
     await app.stop();
   });
 });
