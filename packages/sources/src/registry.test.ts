@@ -1,10 +1,15 @@
 import { address } from "@solana/kit";
+import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
+import { BINANCE_RULES } from "./binance/rules";
+import { BITGET_RULES } from "./bitget/rules";
+import { DFLOW_RULES } from "./dflow/rules";
 import { HASHFLOW_RULES } from "./hashflow/rules";
 import { JUPITER_RULES } from "./jupiter/rules";
+import { LIQUIDMESH_RULES } from "./liquidmesh/rules";
 import { OKX_RULES } from "./okx/rules";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { RAYDIUM_RULES } from "./raydium/rules";
@@ -58,7 +63,14 @@ function fake(id: Provider["id"], rules: readonly SwapProgramRule[] = [RULE]): P
   };
 }
 
+// RFC 8032 Section 7.1 Test Vector 1 seed (public test vector for LiquidMesh Ed25519 signing).
+const TEST_ED25519_SEED = Buffer.from(
+  "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "hex",
+).toString("base64url");
+
 const keyed: ProviderEntry = { id: "dflow", key: "required", create: () => fake("dflow") };
+const keylessEntries = PROVIDER_ENTRIES.filter((e) => e.key !== "required");
 
 describe("createProviderRegistry", () => {
   it("serves Jupiter, Raptor and Raydium keyless, in provider order, with their rules", () => {
@@ -82,7 +94,8 @@ describe("createProviderRegistry", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists keyless entries enabled and keyed entries as needsKey without credentials", () => {
+  it("lists all 11 providers: keyless enabled and keyed as needsKey without credentials", () => {
+    expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
       { id: "raptor", enabled: true, needsKey: false },
@@ -90,28 +103,28 @@ describe("createProviderRegistry", () => {
       { id: "zerox", enabled: false, needsKey: true },
       { id: "titan", enabled: false, needsKey: true },
       { id: "okx", enabled: false, needsKey: true },
+      { id: "dflow", enabled: false, needsKey: true },
+      { id: "bitget", enabled: false, needsKey: true },
+      { id: "binance", enabled: false, needsKey: true },
       { id: "hashflow", enabled: false, needsKey: true },
+      { id: "liquidmesh", enabled: false, needsKey: true },
     ]);
   });
 
-  it("enables wired keyed providers in PROVIDER_ORDER when their credentials are complete", () => {
+  it("enables all 11 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
       titan: credential("ti"),
       okx: { ...credential("ok"), secret: secret("s"), passphrase: secret("p") },
+      dflow: credential("df"),
+      bitget: { ...credential("bg"), secret: secret("s") },
+      binance: { ...credential("bn"), secret: secret("s") },
       hashflow: { ...credential("hf"), project: "upb" },
+      liquidmesh: { ...credential("lm"), secret: secret(TEST_ED25519_SEED) },
     };
     const registry = createProviderRegistry(keys, deps);
-    expect(registry.list().map((p) => p.id)).toEqual([
-      "jupiter",
-      "raptor",
-      "raydium",
-      "zerox",
-      "titan",
-      "okx",
-      "hashflow",
-    ]);
+    expect(registry.list().map((p) => p.id)).toEqual(PROVIDER_ORDER);
     expect(registry.rules()).toEqual([
       ...JUPITER_RULES,
       ...RAPTOR_RULES,
@@ -119,14 +132,18 @@ describe("createProviderRegistry", () => {
       ...ZEROX_RULES,
       ...TITAN_RULES,
       ...OKX_RULES,
+      ...DFLOW_RULES,
+      ...BITGET_RULES,
+      ...BINANCE_RULES,
       ...HASHFLOW_RULES,
+      ...LIQUIDMESH_RULES,
     ]);
   });
 });
 
 describe("buildRegistry", () => {
   it("leaves a keyed provider without its key off and says it needs one", () => {
-    const entries = [...PROVIDER_ENTRIES, keyed];
+    const entries = [...keylessEntries, keyed];
     expect(providerAvailability(keyless, entries).find((a) => a.id === "dflow")).toEqual({
       id: "dflow",
       enabled: false,
@@ -138,7 +155,7 @@ describe("buildRegistry", () => {
   });
 
   it("turns a keyed provider on when its key is set and adds its rules", () => {
-    const entries = [keyed, ...PROVIDER_ENTRIES];
+    const entries = [keyed, ...keylessEntries];
     const keys = { jupiter: null, dflow: credential("k") };
     const registry = buildRegistry(keys, deps, entries);
     expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "dflow"]);

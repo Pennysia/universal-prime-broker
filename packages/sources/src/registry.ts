@@ -8,9 +8,13 @@
 import { PROVIDER_ORDER, type ProviderId } from "@upb/core/model/offer";
 import type { Clock, ProviderCredential, Timers } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
+import { BINANCE_ENTRY } from "./binance/entry";
+import { BITGET_ENTRY } from "./bitget/entry";
+import { DFLOW_ENTRY } from "./dflow/entry";
 import { HASHFLOW_ENTRY } from "./hashflow/entry";
 import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
+import { LIQUIDMESH_ENTRY } from "./liquidmesh/entry";
 import { OKX_ENTRY } from "./okx/entry";
 import { createRaptorProvider } from "./raptor/provider";
 import { RAPTOR_RULES } from "./raptor/rules";
@@ -72,7 +76,11 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
   ZEROX_ENTRY,
   TITAN_ENTRY,
   OKX_ENTRY,
+  DFLOW_ENTRY,
+  BITGET_ENTRY,
+  BINANCE_ENTRY,
   HASHFLOW_ENTRY,
+  LIQUIDMESH_ENTRY,
 ]);
 
 export interface ProviderAvailability {
