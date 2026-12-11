@@ -165,7 +165,7 @@ export function resultOf(response: JsonExact | undefined, method: string): JsonE
 }
 
 /** Reads `response` up to `maxBytes`; cancels the body and returns null on overflow. */
-async function readCappedBody(response: Response, maxBytes: number): Promise<string | null> {
+async function readCappedBody(response: Response, maxBytes: number): Promise<Uint8Array | null> {
   const declared = response.headers.get("content-length");
   if (declared !== null) {
     const length = Number.parseInt(declared, 10);
@@ -174,7 +174,7 @@ async function readCappedBody(response: Response, maxBytes: number): Promise<str
       return null;
     }
   }
-  if (response.body === null) return "";
+  if (response.body === null) return new Uint8Array(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -194,13 +194,19 @@ async function readCappedBody(response: Response, maxBytes: number): Promise<str
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return bytes;
 }
 
 export function createTransport(options: TransportOptions): Transport {
   const { url, fetch, clock, timers, log } = options;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBodyBytes = options.maxBodyBytes ?? MAX_RPC_BODY_BYTES;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError(`transport: timeoutMs ${timeoutMs} must be > 0`);
+  }
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1) {
+    throw new RangeError(`transport: maxBodyBytes ${maxBodyBytes} must be a positive integer`);
+  }
   const origin = url.origin;
   const done = (label: string, start: number, status: number | null, outcome: string) => {
     log.debug("upstream.call", {
@@ -230,7 +236,7 @@ export function createTransport(options: TransportOptions): Transport {
         abort.abort();
       }, timeoutMs);
       let response: Response;
-      let text: string | null;
+      let bytes: Uint8Array | null;
       try {
         response = await fetch(url.reveal(), {
           method: "POST",
@@ -254,7 +260,7 @@ export function createTransport(options: TransportOptions): Transport {
             response.status,
           );
         }
-        text = await readCappedBody(response, maxBodyBytes);
+        bytes = await readCappedBody(response, maxBodyBytes);
       } catch (error) {
         if (error instanceof RpcError) throw error;
         const kind = timedOut ? "timeout" : signal?.aborted ? "aborted" : "unreachable";
@@ -266,11 +272,12 @@ export function createTransport(options: TransportOptions): Transport {
         timers.clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
       }
-      if (text === null) {
+      if (bytes === null) {
         done(label, start, response.status, "bad_response");
         throw new RpcError("bad_response", `${label}: response too large`, null, response.status);
       }
       try {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
         const parsed = parseJsonExact(text);
         done(label, start, response.status, "ok");
         return parsed;

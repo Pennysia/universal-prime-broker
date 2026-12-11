@@ -181,6 +181,37 @@ describe("createTransport", () => {
     expect(streamCancelled).toBe(true);
   });
 
+  it("classifies HTTP 200 invalid UTF-8 as bad_response with status 200", async () => {
+    const { transport, log } = setup(
+      () => new Response(new Uint8Array([0xff, 0xfe]), { status: 200 }),
+    );
+    const err = await failure(transport.post(REQ, "getSlot"));
+    expect([err.kind, err.status]).toEqual(["bad_response", 200]);
+    expect(log.entries[0]?.fields).toMatchObject({
+      host: "https://rpc.test",
+      endpoint: "getSlot",
+      status: 200,
+      outcome: "bad_response",
+    });
+  });
+
+  it("rejects invalid maxBodyBytes and timeoutMs fail-closed with RangeError", () => {
+    const clock = fixedClock();
+    const base = {
+      url: testUrl(),
+      fetch: fixtureFetch({}).fetch,
+      clock,
+      timers: fakeTimers(clock),
+      log: captureLog(),
+    };
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5]) {
+      expect(() => createTransport({ ...base, maxBodyBytes: bad })).toThrow(RangeError);
+    }
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1]) {
+      expect(() => createTransport({ ...base, timeoutMs: bad })).toThrow(RangeError);
+    }
+  });
+
   it("times out on the injected timers", async () => {
     const { transport, timers } = setup(
       (request) =>
