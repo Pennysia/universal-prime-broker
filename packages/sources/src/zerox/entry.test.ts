@@ -62,8 +62,7 @@ describe("ZEROX_ENTRY", () => {
   });
 
   it("slots in PROVIDER_ORDER alongside the built-in entries", () => {
-    const entries = [...PROVIDER_ENTRIES, ZEROX_ENTRY];
-    const registry = buildRegistry({ jupiter: null, zerox: credential }, deps, entries);
+    const registry = buildRegistry({ jupiter: null, zerox: credential }, deps, PROVIDER_ENTRIES);
     expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "zerox"]);
     expect(registry.rules().at(-1)).toEqual(ZEROX_RULES[0]);
   });

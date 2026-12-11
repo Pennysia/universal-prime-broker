@@ -3,7 +3,9 @@ import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
+import { HASHFLOW_RULES } from "./hashflow/rules";
 import { JUPITER_RULES } from "./jupiter/rules";
+import { OKX_RULES } from "./okx/rules";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { RAYDIUM_RULES } from "./raydium/rules";
 import {
@@ -14,7 +16,9 @@ import {
   providerAvailability,
   type RegistryDeps,
 } from "./registry";
+import { TITAN_RULES } from "./titan/rules";
 import type { Provider } from "./types";
+import { ZEROX_RULES } from "./zerox/rules";
 
 /** Providers never read the chain at construction; any call here is a test failure. */
 const rpc = new Proxy({} as Rpc, {
@@ -54,7 +58,7 @@ function fake(id: Provider["id"], rules: readonly SwapProgramRule[] = [RULE]): P
   };
 }
 
-const keyed: ProviderEntry = { id: "zerox", key: "required", create: () => fake("zerox") };
+const keyed: ProviderEntry = { id: "dflow", key: "required", create: () => fake("dflow") };
 
 describe("createProviderRegistry", () => {
   it("serves Jupiter, Raptor and Raydium keyless, in provider order, with their rules", () => {
@@ -78,45 +82,77 @@ describe("createProviderRegistry", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists every built-in entry as keyless or optionally keyed", () => {
+  it("lists keyless entries enabled and keyed entries as needsKey without credentials", () => {
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
       { id: "raptor", enabled: true, needsKey: false },
       { id: "raydium", enabled: true, needsKey: false },
+      { id: "zerox", enabled: false, needsKey: true },
+      { id: "titan", enabled: false, needsKey: true },
+      { id: "okx", enabled: false, needsKey: true },
+      { id: "hashflow", enabled: false, needsKey: true },
     ]);
-    expect(PROVIDER_ENTRIES.every((e) => e.key !== "required")).toBe(true);
+  });
+
+  it("enables wired keyed providers in PROVIDER_ORDER when their credentials are complete", () => {
+    const keys = {
+      jupiter: null,
+      zerox: credential("0x"),
+      titan: credential("ti"),
+      okx: { ...credential("ok"), secret: secret("s"), passphrase: secret("p") },
+      hashflow: { ...credential("hf"), project: "upb" },
+    };
+    const registry = createProviderRegistry(keys, deps);
+    expect(registry.list().map((p) => p.id)).toEqual([
+      "jupiter",
+      "raptor",
+      "raydium",
+      "zerox",
+      "titan",
+      "okx",
+      "hashflow",
+    ]);
+    expect(registry.rules()).toEqual([
+      ...JUPITER_RULES,
+      ...RAPTOR_RULES,
+      ...RAYDIUM_RULES,
+      ...ZEROX_RULES,
+      ...TITAN_RULES,
+      ...OKX_RULES,
+      ...HASHFLOW_RULES,
+    ]);
   });
 });
 
 describe("buildRegistry", () => {
   it("leaves a keyed provider without its key off and says it needs one", () => {
     const entries = [...PROVIDER_ENTRIES, keyed];
-    expect(providerAvailability(keyless, entries).at(-1)).toEqual({
-      id: "zerox",
+    expect(providerAvailability(keyless, entries).find((a) => a.id === "dflow")).toEqual({
+      id: "dflow",
       enabled: false,
       needsKey: true,
     });
     const registry = buildRegistry(keyless, deps, entries);
-    expect(registry.get("zerox")).toBeNull();
+    expect(registry.get("dflow")).toBeNull();
     expect(registry.rules()).not.toContain(RULE);
   });
 
   it("turns a keyed provider on when its key is set and adds its rules", () => {
     const entries = [keyed, ...PROVIDER_ENTRIES];
-    const keys = { jupiter: null, zerox: credential("k") };
+    const keys = { jupiter: null, dflow: credential("k") };
     const registry = buildRegistry(keys, deps, entries);
-    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "zerox"]);
+    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "dflow"]);
     expect(registry.rules().at(-1)).toBe(RULE);
   });
 
   it("keeps a provider off until every part its key needs is set", () => {
     const signed: ProviderEntry = { ...keyed, parts: ["secret"] };
-    const half = { zerox: credential("k") };
+    const half = { dflow: credential("k") };
     expect(providerAvailability(half, [signed])).toEqual([
-      { id: "zerox", enabled: false, needsKey: true },
+      { id: "dflow", enabled: false, needsKey: true },
     ]);
-    const whole = { zerox: { ...credential("k"), secret: secret("s") } };
-    expect(buildRegistry(whole, deps, [signed]).get("zerox")?.id).toBe("zerox");
+    const whole = { dflow: { ...credential("k"), secret: secret("s") } };
+    expect(buildRegistry(whole, deps, [signed]).get("dflow")?.id).toBe("dflow");
   });
 
   it("refuses a provider without rules, a mismatched id and a duplicate entry", () => {

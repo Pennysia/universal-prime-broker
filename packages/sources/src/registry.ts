@@ -8,13 +8,17 @@
 import { PROVIDER_ORDER, type ProviderId } from "@upb/core/model/offer";
 import type { Clock, ProviderCredential, Timers } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
+import { HASHFLOW_ENTRY } from "./hashflow/entry";
 import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
+import { OKX_ENTRY } from "./okx/entry";
 import { createRaptorProvider } from "./raptor/provider";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { createRaydiumProvider } from "./raydium/provider";
 import { RAYDIUM_RULES } from "./raydium/rules";
+import { TITAN_ENTRY } from "./titan/entry";
 import type { Provider, ProviderKeys, ProviderRegistry } from "./types";
+import { ZEROX_ENTRY } from "./zerox/entry";
 
 /** What providers need from the composition root; quote and build calls bring the rest. */
 export interface RegistryDeps {
@@ -65,6 +69,10 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
         rules: RAYDIUM_RULES,
       }),
   },
+  ZEROX_ENTRY,
+  TITAN_ENTRY,
+  OKX_ENTRY,
+  HASHFLOW_ENTRY,
 ]);
 
 export interface ProviderAvailability {
