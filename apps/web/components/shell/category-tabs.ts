@@ -26,7 +26,7 @@ const pickBadges = (symbols: readonly string[]) =>
 export const DISCOVER_TABS = [
   { href: "/", label: "Trending", badges: pickBadges(["SOL", "USDC", "JUP"]) },
   { href: "/category/trending", label: "Hot", badges: pickBadges(["BONK", "WIF", "PYTH"]) },
-  { href: "/new-tokens", label: "New", badges: [] },
+  { href: "/new-tokens", label: "New", badges: pickBadges(["PUMP", "ORE", "PENGU"]) },
 ] as const;
 
 export const TYPE_TABS = TOKEN_CATEGORIES.map((category) => ({

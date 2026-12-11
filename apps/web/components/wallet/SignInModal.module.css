@@ -289,43 +289,37 @@
   opacity: 0.55;
 }
 
-.passkeyRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: 2px;
-}
-
-.passkeyBtn {
-  height: 40px;
-  padding: 0 var(--space-3);
+.passkeyPrompt {
+  margin: 0;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease),
-    opacity var(--dur-1) var(--ease);
-}
-
-.passkeyBtn:hover:not(:disabled) {
   background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--text);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  text-align: center;
 }
 
-.passkeyBtn:disabled {
-  opacity: 0.55;
+.passkeyCreateBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: var(--weight-bold);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.passkeyCreateBtn:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+
+.passkeyCreateBtn:disabled {
+  opacity: 0.5;
 }
 
 .icon {
@@ -379,9 +373,5 @@
 @media (max-width: 480px) {
   .card {
     padding: 28px 20px 20px;
-  }
-
-  .passkeyRow {
-    grid-template-columns: 1fr;
   }
 }

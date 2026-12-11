@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import styles from "./SignInModal.module.css";
 
-export type SignInMethod = "google" | "apple" | "wallet" | "passkey-login" | "passkey-signup";
+export type SignInMethod = "google" | "apple" | "passkey" | "passkey-signup" | "wallet";
 export type SignInBusy = "email" | "verify" | Exclude<SignInMethod, "wallet"> | null;
 
 export interface SignInModalViewProps {
@@ -14,6 +14,7 @@ export interface SignInModalViewProps {
   readonly code: string;
   readonly busy: SignInBusy;
   readonly error: string | null;
+  readonly passkeyFallback?: boolean;
   readonly onEmailChange: (value: string) => void;
   readonly onCodeChange: (value: string) => void;
   readonly onSubmitEmail: () => void;
@@ -50,7 +51,7 @@ function StrokeIcon({ size, children }: { size: number; children: ReactNode }) {
 }
 
 const METHOD_ROWS: readonly {
-  readonly id: "google" | "apple" | "wallet";
+  readonly id: "google" | "apple" | "passkey" | "wallet";
   readonly idle: string;
   readonly active?: string;
   readonly icon: ReactNode;
@@ -88,6 +89,16 @@ const METHOD_ROWS: readonly {
       <svg className={styles["icon"]} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
         <path d={APPLE_PATH} fill="currentColor" />
       </svg>
+    ),
+  },
+  {
+    id: "passkey",
+    idle: "Continue with passkey",
+    active: "Checking passkey…",
+    icon: (
+      <StrokeIcon size={18}>
+        <path d="M12 10a2 2 0 0 0-2 2c0 1.6-.2 3.3-.8 4.8M14 13.1c0 2.4-.2 4.6-1 6.7M17.3 21c.4-1.3.7-2.8.7-4.5V12a6 6 0 0 0-10-4.5M6.2 10.8A6 6 0 0 0 6 12v1c0 1.5-.3 3-.8 4.4M2.6 14.6A10 10 0 0 1 2 12a10 10 0 0 1 18-6M21.8 10a10 10 0 0 1-.8 7.5" />
+      </StrokeIcon>
     ),
   },
   {
@@ -254,28 +265,19 @@ export function SignInModalView(p: SignInModalViewProps) {
               {p.busy === m.id && m.active ? m.active : m.idle}
             </button>
           ))}
-          <div className={styles["passkeyRow"]}>
-            <button
-              type="button"
-              className={styles["passkeyBtn"]}
-              disabled={off}
-              onClick={() => p.onMethod("passkey-login")}
-            >
-              <StrokeIcon size={15}>
-                <circle cx="8" cy="14" r="4" />
-                <path d="M11 11l9-9M17 5l3 3M14 8l2.5 2.5" />
-              </StrokeIcon>
-              {p.busy === "passkey-login" ? "Signing in…" : "I have a passkey"}
-            </button>
-            <button
-              type="button"
-              className={styles["passkeyBtn"]}
-              disabled={off}
-              onClick={() => p.onMethod("passkey-signup")}
-            >
-              {p.busy === "passkey-signup" ? "Creating…" : "Create passkey"}
-            </button>
-          </div>
+          {p.passkeyFallback ? (
+            <p className={styles["passkeyPrompt"]} role="status">
+              No passkey found on this device —{" "}
+              <button
+                type="button"
+                className={styles["passkeyCreateBtn"]}
+                disabled={off}
+                onClick={() => p.onMethod("passkey-signup")}
+              >
+                {p.busy === "passkey-signup" ? "Creating passkey…" : "Create a new passkey"}
+              </button>
+            </p>
+          ) : null}
         </div>
 
         <div className={styles["footer"]}>

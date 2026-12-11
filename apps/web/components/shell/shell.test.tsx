@@ -100,6 +100,7 @@ describe("CategoryBar and RootLayout shell", () => {
       expect(html).not.toContain(movedHref);
     }
     expect(html).toContain('aria-current="page"');
+    expect(html).toContain(">New<span");
     expect(html).not.toMatch(/ style\s*=/);
   });
 
