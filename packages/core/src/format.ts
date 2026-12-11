@@ -123,3 +123,18 @@ export function formatAge(ageMs: number | null, bound: "exact" | "upper" = "exac
 export function toPlotNumber(value: CentiBps): number {
   return Number(value) / 100;
 }
+
+/**
+ * Display-edge USD valuation of a raw bigint token amount against a live USD spot price.
+ * Never used for order math; missing or non-finite inputs stay null.
+ */
+export function rawToUsd(raw: bigint, decimals: number, priceUsd: number | null): number | null {
+  if (priceUsd === null || !Number.isFinite(priceUsd) || raw < 0n) return null;
+  if (raw === 0n) return 0;
+  const divisor = 10n ** BigInt(decimals);
+  const whole = raw / divisor;
+  const frac = raw % divisor;
+  const ui = Number(whole) + Number(frac) / Number(divisor);
+  const usd = ui * priceUsd;
+  return Number.isFinite(usd) ? usd : null;
+}
