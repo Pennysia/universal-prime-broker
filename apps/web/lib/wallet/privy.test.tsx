@@ -4,7 +4,12 @@ import { Avatar } from "../../components/wallet/Avatar";
 import { PrivyWalletButtonView, WalletButton } from "../../components/wallet/WalletButton";
 import { markup, structure } from "../ui/testing";
 import type { PrivySnapshot } from "./privy-bridge";
-import { isInAppBrowser, parsePrivyAppId } from "./privy-config";
+import {
+  isInAppBrowser,
+  PRIVY_IN_APP_LOGIN_METHODS,
+  PRIVY_LOGIN_METHODS,
+  parsePrivyAppId,
+} from "./privy-config";
 import { PrivyWalletProvider, toWalletState } from "./privy-lazy";
 import type { WalletState } from "./store";
 import type { WalletAuth } from "./WalletProvider";
@@ -66,6 +71,15 @@ describe("isInAppBrowser", () => {
     );
     expect(isInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/604.1")).toBe(false);
     expect(isInAppBrowser("")).toBe(false);
+  });
+});
+
+describe("Privy login methods", () => {
+  it("enables biometric passkeys in both standard and in-app browser login flows", () => {
+    expect(PRIVY_LOGIN_METHODS).toContain("passkey");
+    expect(PRIVY_LOGIN_METHODS).toContain("google");
+    expect(PRIVY_IN_APP_LOGIN_METHODS).toContain("passkey");
+    expect(PRIVY_IN_APP_LOGIN_METHODS).not.toContain("google");
   });
 });
 

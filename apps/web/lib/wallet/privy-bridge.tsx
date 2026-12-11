@@ -12,7 +12,7 @@ import { isOnCurve } from "@upb/core/contract/on-curve";
 import { type UnixMs, type Wallet, wallet as walletAddress } from "@upb/core/model/amount";
 import { base58Decode } from "@upb/core/model/base58";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isInAppBrowser } from "./privy-config";
+import { isInAppBrowser, PRIVY_IN_APP_LOGIN_METHODS, PRIVY_LOGIN_METHODS } from "./privy-config";
 import { isUserRejection, sameMessage, WalletError } from "./store";
 
 /**
@@ -59,7 +59,7 @@ export function PrivySignIn({ appId, nonce, onSnapshot }: PrivySignInProps) {
   const config = useMemo<PrivyClientConfig>(
     () => ({
       ...(nonce ? { scriptNonce: nonce } : {}),
-      loginMethods: ["email", "google", "apple", "wallet"],
+      loginMethods: [...PRIVY_LOGIN_METHODS],
       appearance: {
         walletChainType: "solana-only",
         showWalletLoginFirst: false,
@@ -125,7 +125,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const openSignIn = useCallback(() => {
     setAuthError(null);
     const inApp = typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent);
-    latest.current.login(inApp ? { loginMethods: ["email", "apple", "wallet"] } : undefined);
+    latest.current.login(inApp ? { loginMethods: [...PRIVY_IN_APP_LOGIN_METHODS] } : undefined);
     if (inApp) {
       setAuthError("For Google sign-in, open this page in Safari or Chrome.");
     }
