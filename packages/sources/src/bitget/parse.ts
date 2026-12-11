@@ -26,6 +26,7 @@ import {
   JUP_ROUTE_DATA,
   JUP_SHARED_DATA,
 } from "./program";
+import { checkBitgetQuoteRoute, checkBitgetSwapRoute } from "./route-check";
 
 const MARKET_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_INSTRUCTIONS = 64;
@@ -227,15 +228,15 @@ export function parseBitgetQuote(json: unknown, request: QuoteRequest): BitgetQu
   if (feeErr !== null) return bad(feeErr);
   const out = rawAmountOf(data["toAmount"]);
   if (out === null) return bad("amounts");
-  if (out <= 0n) return { ok: false, status: "no_route", reason: "zero_out" };
   const market = parseMarket(data["market"]);
   if (market === null) return bad("market");
-  const providerMin = floorAfterSlippage(out, request.slippageBps);
+  const checked = checkBitgetQuoteRoute(data, request, out);
+  if (!checked.ok) return checked;
   return {
     ok: true,
     quote: {
       out,
-      providerMin,
+      providerMin: floorAfterSlippage(out, request.slippageBps),
       market,
       route: buildRoute(market, request),
       providerImpactPct: null,
@@ -254,30 +255,32 @@ export function parseBitgetSwap(
   const data = envelopeData(json);
   if (data === null) return bad("envelope");
   if (data["amountUnit"] !== "wei") return bad("amount_unit");
-  const version = data["version"];
-  if (version !== undefined && version !== "v0") return bad("transaction_version");
+  if (data["version"] !== undefined && data["version"] !== "v0") return bad("transaction_version");
   const market = parseMarket(data["market"]);
   if (market === null || market !== expectedMarket) return bad("market_mismatch");
   const feeErr = checkNoFeeFields(data);
   if (feeErr !== null) return bad(feeErr);
   const sponsorErr = checkNoSponsorFields(data, accounts.taker);
   if (sponsorErr !== null) return bad(sponsorErr);
-
   const out = rawAmountOf(data["toAmount"]);
   const providerMin = rawAmountOf(data["minToAmount"]);
   if (out === null || providerMin === null) return bad("amounts");
-  if (out <= 0n) return { ok: false, status: "no_route", reason: "zero_out" };
-  if (providerMin <= 0n || providerMin > out) return bad("min_above_out");
-
   const extracted = extractSwap(data["instructionLists"], accounts.taker);
   if (!extracted.ok) return bad(extracted.reason);
-
+  const checked = checkBitgetSwapRoute(
+    data,
+    extracted.swap,
+    extracted.spec,
+    request,
+    accounts,
+    out,
+    providerMin,
+  );
+  if (!checked.ok) return checked;
   const lookupTables = parseLookupTables(data["addressLookupTableAccount"]);
   if (lookupTables === null) return bad("lookup_tables");
-
   const cuHint = parseCuHint(data["computeUnits"]);
   if (cuHint === "invalid") return bad("compute_units");
-
   return {
     ok: true,
     build: {
