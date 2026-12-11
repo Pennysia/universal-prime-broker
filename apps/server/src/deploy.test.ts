@@ -29,3 +29,40 @@ describe("deploy/Caddyfile", () => {
     expect(Number(intervalMatch?.[1]) * 1000).toBeLessThan(SHUTDOWN_DRAIN_MS);
   });
 });
+
+const PINNED_IMAGE = /^[a-z0-9./-]+:\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?@sha256:[a-f0-9]{64}$/;
+
+function externalFromImages(dockerfile: string): string[] {
+  const stages = new Set<string>();
+  const images: string[] = [];
+  for (const line of dockerfile.split("\n")) {
+    const match = /^FROM\s+(\S+)(?:\s+AS\s+(\S+))?/i.exec(line.trim());
+    if (match === null) continue;
+    const [, ref, alias] = match;
+    if (ref !== undefined && !stages.has(ref)) images.push(ref);
+    if (alias !== undefined) stages.add(alias);
+  }
+  return images;
+}
+
+describe("Docker image pinning", () => {
+  it.each(["Dockerfile.server", "Dockerfile.web"])(
+    "%s pins every external base image to an exact version and sha256 digest",
+    (file) => {
+      const images = externalFromImages(rootFile(file));
+      expect(images.length).toBeGreaterThan(0);
+      for (const image of images) {
+        expect(image, `${file}: ${image}`).toMatch(PINNED_IMAGE);
+      }
+    },
+  );
+
+  it("docker-compose.prod.yml pins every image to an exact version and sha256 digest", () => {
+    const compose = rootFile("docker-compose.prod.yml");
+    const images = [...compose.matchAll(/^\s*image:\s*(\S+)\s*$/gm)].map((m) => m[1] ?? "");
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image).toMatch(PINNED_IMAGE);
+    }
+  });
+});
