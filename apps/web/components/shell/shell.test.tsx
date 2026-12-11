@@ -70,28 +70,47 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders core navigation sections, categories, quick token chips, and Watchlist with zero inline styles", () => {
+  it("renders Discover, Type, and Watchlist groups without unbookmarked tokens or app-page links", () => {
     const html = markup(<CategoryBar pathname="/" />);
     for (const href of [
       'href="/"',
-      'href="/category/hot"',
+      'href="/category/trending"',
       'href="/new-tokens"',
+      'href="/category/tokens"',
+      'href="/category/stablecoins"',
+      'href="/category/memes"',
+      'href="/category/lsts"',
+      'href="/#explore"',
+    ]) {
+      expect(html).toContain(href);
+    }
+    for (const movedHref of [
       'href="/swap"',
       'href="/perps"',
       'href="/compare"',
       'href="/providers"',
       'href="/report"',
-      'href="/category/tokens"',
-      'href="/category/stables"',
-      'href="/category/memes"',
-      'href="/category/lsts"',
       'href="/t/SOL"',
-      'href="/bookmarks"',
     ]) {
-      expect(html).toContain(href);
+      expect(html).not.toContain(movedHref);
     }
     expect(html).toContain('aria-current="page"');
     expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("includes Home, Swap, Perps, Fill Report, Compare, and Providers in BrandMenu Explore column", () => {
+    const brandSource = readFileSync(join(import.meta.dirname, "BrandMenu.tsx"), "utf8");
+    for (const href of [
+      'href="/"',
+      'href="/swap"',
+      'href="/perps"',
+      'href="/report"',
+      'href="/compare"',
+      'href="/providers"',
+    ]) {
+      expect(brandSource).toContain(href);
+    }
+    expect(brandSource).toContain("Help and community");
   });
 
   it("renders no announcement banner above the navbar in RootLayout", () => {

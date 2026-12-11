@@ -58,7 +58,7 @@ function RichLink({
 }
 
 /**
- * The Pennysia logo as a multi-column navigation menu: Explore, Learn, Data, and Help & Legal,
+ * The Pennysia logo as a four-column navigation menu: Explore, Learn, Data, and Help and community,
  * with the platform promise bar along the bottom.
  */
 export function BrandMenu() {
@@ -114,8 +114,8 @@ export function BrandMenu() {
                 <legend className={styles["groupLabel"]}>Explore</legend>
                 <RichLink
                   href="/"
-                  label="Store"
-                  hint="Browse Solana markets and tokens"
+                  label="Home"
+                  hint="Trending tokens and today's market"
                   icon={<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />}
                   onSelect={close}
                 />
@@ -127,33 +127,43 @@ export function BrandMenu() {
                   onSelect={close}
                 />
                 <RichLink
-                  href="/compare"
-                  label="Compare"
-                  hint="Side-by-side quote comparison"
-                  icon={<path d="M9 4v16M15 4v16M4 9h16M4 15h16" />}
+                  href="/perps"
+                  label="Perps"
+                  hint="Perpetual futures markets"
+                  icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
                   onSelect={close}
                 />
                 <RichLink
                   href="/report"
                   label="Fill Report"
                   hint="Audit past swap execution"
-                  icon={<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />}
+                  icon={
+                    <>
+                      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+                      <path d="M9 8h6M9 12h6" />
+                    </>
+                  }
                   onSelect={close}
                 />
                 <RichLink
-                  href="/portfolio"
-                  label="Portfolio"
-                  hint="Wallet balances and watchlists"
-                  icon={
-                    <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm11 5h5" />
-                  }
+                  href="/compare"
+                  label="Compare"
+                  hint="Up to four tokens side by side"
+                  icon={<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />}
                   onSelect={close}
                 />
                 <RichLink
                   href="/providers"
                   label="Providers"
-                  hint="All 11 liquidity sources"
-                  icon={<path d="M3 4h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" />}
+                  hint="Every exchange and aggregator we ask"
+                  icon={
+                    <>
+                      <rect x="3" y="4" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="4" width="7" height="7" rx="1.5" />
+                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </>
+                  }
                   onSelect={close}
                 />
               </fieldset>
@@ -179,6 +189,25 @@ export function BrandMenu() {
                   </span>
                 </button>
                 <RichLink
+                  href="/how-it-works#safety"
+                  label="Safety"
+                  hint="What's checked before you sign"
+                  icon={<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" />}
+                  onSelect={close}
+                />
+                <RichLink
+                  href="/how-it-works#fees"
+                  label="Fees"
+                  hint="What an order costs you"
+                  icon={
+                    <>
+                      <path d="M20 12l-8 8-8-8V4h8z" />
+                      <circle cx="8" cy="8" r="1.2" />
+                    </>
+                  }
+                  onSelect={close}
+                />
+                <RichLink
                   href="/how-it-works"
                   label="How it works"
                   hint="Quotes, ranking, and settlement"
@@ -190,25 +219,6 @@ export function BrandMenu() {
                   }
                   onSelect={close}
                 />
-                <RichLink
-                  href="/how-it-works#safety"
-                  label="Safety"
-                  hint="What is checked before you sign"
-                  icon={<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" />}
-                  onSelect={close}
-                />
-                <RichLink
-                  href="/how-it-works#fees"
-                  label="Fees"
-                  hint="What a swap costs you"
-                  icon={
-                    <>
-                      <path d="M20 12l-8 8-8-8V4h8z" />
-                      <circle cx="8" cy="8" r="1.2" />
-                    </>
-                  }
-                  onSelect={close}
-                />
               </fieldset>
             </div>
             <div className={styles["col"]}>
@@ -216,8 +226,8 @@ export function BrandMenu() {
                 <legend className={styles["groupLabel"]}>Data</legend>
                 <RichLink
                   href="/methodology"
-                  label="Methodology"
-                  hint="Where every figure comes from"
+                  label="Data and methodology"
+                  hint="Where every number comes from"
                   icon={
                     <>
                       <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
@@ -229,7 +239,7 @@ export function BrandMenu() {
                 <RichLink
                   href="/status"
                   label="Data status"
-                  hint="Live providers and CoinGecko plan"
+                  hint="How fresh each data feed is"
                   icon={<path d="M3 12h4l3-7 4 14 3-7h4" />}
                   onSelect={close}
                 />
@@ -237,11 +247,11 @@ export function BrandMenu() {
             </div>
             <div className={styles["col"]}>
               <fieldset className={styles["group"]}>
-                <legend className={styles["groupLabel"]}>Help & Legal</legend>
+                <legend className={styles["groupLabel"]}>Help and community</legend>
                 <RichLink
                   href="/help"
-                  label="Help & FAQ"
-                  hint="Troubleshooting and answers"
+                  label="Help and contact"
+                  hint="Answers, and how to reach us"
                   icon={
                     <>
                       <circle cx="12" cy="12" r="9" />
@@ -278,7 +288,7 @@ export function BrandMenu() {
             </div>
           </div>
           <div className={styles["foot"]}>
-            <span>No Pennysia fee. Rankings are never for sale.</span>
+            <span>No Pennysia fee. Rankings aren&apos;t for sale.</span>
             <Link href="/how-it-works" className={styles["footLink"]} onClick={close}>
               How offers are ranked
             </Link>
