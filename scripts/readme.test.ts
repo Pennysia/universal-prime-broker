@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PLAN_PROFILES } from "../packages/coingecko/src/plan";
+import { PLAN_PROFILES, reportShare } from "../packages/coingecko/src/plan";
 import { INDEX_LAG_MS, MAX_AGE_MS } from "../packages/core/src/model/observed";
 import {
   BAND_FLOOR_CENTI_BPS,
@@ -10,9 +10,14 @@ import {
   MAX_BAND_CENTI_BPS,
   MIN_REFERENCE_RESERVE_USD,
 } from "../packages/core/src/report-math";
+import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
+import { REPORT_LIMITS } from "../packages/server/src/services/report/request";
+import { MAX_BATCH } from "../packages/solana/src/rpc/batch";
+import { PUBLIC_MAINNET_LIMITS, PUBLIC_RPC_LIMITS } from "../packages/solana/src/rpc/pace";
 import { REPO_ROOT } from "./repo";
 
 const README = readFileSync(`${REPO_ROOT}README.md`, "utf8");
+const ENV_EXAMPLE = readFileSync(`${REPO_ROOT}.env.example`, "utf8");
 
 /** The README's `## <title>` section, up to the next one. */
 function section(title: string): string {
@@ -81,5 +86,46 @@ describe("README Assumptions table", () => {
 
   it("lists nothing the code does not define", () => {
     expect(values.size).toBe(12);
+  });
+});
+
+/** Prose may wrap anywhere: compare with every run of whitespace made one space. */
+const flat = (text: string) => text.replace(/\s+/g, " ");
+const thousands = (n: number) => n.toLocaleString("en-US");
+
+describe("README and .env.example timing claims", () => {
+  const runIt = flat(section("Run it"));
+  const spacingMs = PUBLIC_MAINNET_LIMITS.spacingMs?.["getTransaction"] ?? 0;
+  const perSecond = PUBLIC_RPC_LIMITS.perMethod / (PUBLIC_RPC_LIMITS.windowMs / 1000);
+
+  it("claims no report duration the default RPC cannot meet", () => {
+    for (const text of [README, ENV_EXAMPLE]) expect(flat(text)).not.toMatch(/about 30 s/);
+  });
+
+  it("states the public endpoint's getTransaction spacing", () => {
+    expect(spacingMs).toBe(1300);
+    expect(runIt).toContain(`one call at a time, ${spacingMs / 1000} s apart`);
+    expect(flat(ENV_EXAMPLE)).toContain(`one every ${spacingMs / 1000} s`);
+  });
+
+  it("states the scan caps and the read time they give", () => {
+    const { keyless, demo, analyst } = REPORT_LIMITS;
+    expect(demo.scanCap).toBe(keyless.scanCap);
+    expect(runIt).toContain(`reads up to ${keyless.scanCap} of the wallet's transactions`);
+    expect(runIt).toContain(`scans up to ${thousands(analyst.scanCap)}`);
+    const seconds = (keyless.scanCap * spacingMs) / 1000;
+    expect(runIt).toContain(`about ${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds`);
+  });
+
+  it("states the report's GeckoTerminal share and the calls a swap is planned at", () => {
+    expect(runIt).toContain(
+      `at most ${reportShare(PLAN_PROFILES.keyless.budget.perMinute)} a minute`,
+    );
+    expect(runIt).toContain(`at ${PLANNED_CALLS_PER_SWAP} calls a swap`);
+  });
+
+  it("states how other RPC URLs read: batches, per-method rate", () => {
+    expect(runIt).toContain(`in batches of ${MAX_BATCH}, up to ${perSecond} a second`);
+    expect(flat(ENV_EXAMPLE)).toContain(`in batches of ${MAX_BATCH} (${perSecond} a second)`);
   });
 });

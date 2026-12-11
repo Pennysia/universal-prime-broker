@@ -43,18 +43,30 @@ One optional key changes the most: `COINGECKO_API_KEY`. Keyless works; a free
 [Demo key](https://www.coingecko.com/en/api/pricing) raises the call budget and the size of a
 report. The plan is resolved once at start and shown as a badge on the report.
 
-| | Keyless | Demo (free key) | Analyst (paid key) |
+| | Keyless | Demo (free key) | Paid key (Analyst profile) |
 |---|---|---|---|
 | CoinGecko hosts | `api.coingecko.com`, `api.geckoterminal.com` | `api.coingecko.com` + `x-cg-demo-api-key` | `pro-api.coingecko.com` + `x-cg-pro-api-key` |
 | Our call budget | 4 per minute per host | 80 per minute, 300 per day | 400 per minute, 15,000 per day |
 | Report reference | minute candles | minute candles | 1-second candles, minute fallback |
-| Report size | 10 swaps, last 2 days | 50 swaps, last 7 days | 200 swaps, last 30 days |
+| Report size | 10 swaps, last 2 days | up to 50 swaps, last 7 days | up to 200 swaps, last 30 days |
 | Signatures scanned | 200 | 200 | 1,000 |
 | Badge | Keyless · minute candles | Demo · minute candles | Analyst · 1-second candles |
 
 `COINGECKO_PLAN=auto` (the default) finds the key's host at start: the pro host's `/key` first,
 then the demo host's `/ping`, so at most two calls. A key on the wrong host, or a rejected key,
-stops the start with a message naming the fix.
+stops the start with a message naming the fix. Any key the pro host accepts gets the Analyst
+profile and its budget, whatever the paid tier. A plan with a day cap prices at most what is left
+of the day's budget at 4 calls a swap, so a second Demo report on the same UTC day may cover
+fewer swaps.
+
+**How long a report takes.** Reading the chain sets the pace. On the default public RPC,
+`getTransaction` goes one call at a time, 1.3 s apart, and a report reads up to 200 of the
+wallet's transactions in its window: up to about 4 minutes 20 seconds, keyless or Demo (an
+Analyst key scans up to 1,000, so pair it with your own RPC). Rows then appear as they are
+priced. Keyless, pricing shares GeckoTerminal's free limit (about 5 calls a minute per IP; a
+report uses at most 3 a minute), so a keyless 10-swap report takes a few minutes. A Demo or
+Analyst key raises the pricing budget, not the chain reads. Any other `SOLANA_RPC_URL` reads
+transactions in batches of 10, up to 3 a second, so the same 200 take about a minute.
 
 Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` type-checks and
 builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
