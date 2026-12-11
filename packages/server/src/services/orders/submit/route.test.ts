@@ -398,4 +398,95 @@ describe("POST /api/v1/orders/:id/submit", () => {
     );
     expect(freeWallet.status).toBe(409);
   });
+
+  it("refcounts concurrent submits for the same order so a fast-failing duplicate does not bypass the wallet cap", async () => {
+    const clock = fixedClock();
+    const log = captureLog();
+    const first = await builtOrder(KEYS, clock);
+    const { store } = first;
+    const orders = [first];
+    for (let i = 1; i <= MAX_IN_FLIGHT_PER_WALLET; i += 1) {
+      clock.advance(1);
+      orders.push(await builtOrder(KEYS, clock, { store }));
+    }
+    const byId = new Map(orders.map((b) => [b.order.id, b]));
+    const sender = fakeSender();
+    const o1 = orders[MAX_IN_FLIGHT_PER_WALLET - 1];
+    const o2 = orders[MAX_IN_FLIGHT_PER_WALLET];
+    if (o1 === undefined || o2 === undefined) throw new Error("missing orders");
+
+    let releaseFirstO1!: () => void;
+    let firstO1Entered!: () => void;
+    const firstO1Started = new Promise<void>((resolve) => {
+      firstO1Entered = resolve;
+    });
+    let o1Calls = 0;
+
+    const route = submitRoute(
+      async (id, signed, now, signal) => {
+        const entry = byId.get(id);
+        if (entry === undefined) throw new Error("missing order");
+        if (id === o1.order.id) {
+          o1Calls += 1;
+          // Request 1 pauses before claimSubmit (order stays state="built").
+          if (o1Calls === 1) {
+            firstO1Entered();
+            await new Promise<void>((resolve) => {
+              releaseFirstO1 = resolve;
+            });
+          }
+        }
+        return viewOf(
+          await submitOrder(
+            {
+              store,
+              contexts: entry.contexts,
+              rpc: entry.chain,
+              sender,
+              clock,
+              log,
+              onSent: () => {},
+            },
+            id,
+            signed,
+            signal,
+          ),
+          now,
+        );
+      },
+      { store },
+    );
+    const app = routeHarness(route, { clock, log, timers: fakeTimers(clock) });
+    const post = (id: string, bytes: Uint8Array, peer: string) =>
+      app.fetch(
+        jsonPost(`/api/v1/orders/${id}/submit`, { signedTransaction: encodeBase64(bytes) }),
+        peer,
+      );
+
+    // Fill 2 of 3 in-flight slots.
+    for (let i = 0; i < MAX_IN_FLIGHT_PER_WALLET - 1; i += 1) {
+      const target = orders[i];
+      if (target === undefined) throw new Error("missing");
+      expect((await post(target.order.id, target.signed, `198.51.100.${i + 1}`)).status).toBe(200);
+    }
+
+    // Request 1 for o1 enters and pauses before claimSubmit.
+    const req1 = post(o1.order.id, o1.signed, "198.51.100.10");
+    await firstO1Started;
+
+    // Request 2 for o1 posts invalid signature bytes and fails fast.
+    const req2 = await post(o1.order.id, flip(o1.signed, 10), "198.51.100.11");
+    expect(req2.status).toBe(400);
+    expect(await errorCode(req2)).toBe("signature_invalid");
+
+    // While Request 1 is still pending, o2 must still see 3 active slots and be refused.
+    const req3 = await post(o2.order.id, o2.signed, "198.51.100.12");
+    expect(req3.status).toBe(429);
+    expect(await errorCode(req3)).toBe("rate_limited");
+
+    // Releasing Request 1 completes o1 (3 total in-flight, never 4).
+    releaseFirstO1();
+    expect((await req1).status).toBe(200);
+    expect(store.inFlight()).toHaveLength(MAX_IN_FLIGHT_PER_WALLET);
+  });
 });

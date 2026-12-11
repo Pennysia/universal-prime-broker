@@ -110,7 +110,7 @@ export function submitRoute(
   options?: WalletLimitOptions,
 ): Route<unknown, SubmitRequest, Response> {
   const limit = Math.max(1, options?.maxInFlightPerWallet ?? MAX_IN_FLIGHT_PER_WALLET);
-  const activeSubmits = new Map<string, Set<string>>();
+  const activeSubmits = new Map<string, Map<string, number>>();
   return {
     method: "POST",
     path: SUBMIT_PATH,
@@ -134,10 +134,10 @@ export function submitRoute(
             .map((o) => o.id) ?? [],
         );
         const pending = activeSubmits.get(wallet);
-        if (pending !== undefined) for (const pendingId of pending) ids.add(pendingId);
+        if (pending !== undefined) for (const pendingId of pending.keys()) ids.add(pendingId);
         if (!ids.has(id) && ids.size >= limit) throw walletBusy(limit);
-        const next = pending ?? new Set<string>();
-        next.add(id);
+        const next = pending ?? new Map<string, number>();
+        next.set(id, (next.get(id) ?? 0) + 1);
         activeSubmits.set(wallet, next);
         gatedWallet = wallet;
       }
@@ -147,8 +147,12 @@ export function submitRoute(
       } finally {
         if (gatedWallet !== null) {
           const pending = activeSubmits.get(gatedWallet);
-          pending?.delete(id);
-          if (pending?.size === 0) activeSubmits.delete(gatedWallet);
+          if (pending !== undefined) {
+            const left = (pending.get(id) ?? 1) - 1;
+            if (left <= 0) pending.delete(id);
+            else pending.set(id, left);
+            if (pending.size === 0) activeSubmits.delete(gatedWallet);
+          }
         }
       }
     },
