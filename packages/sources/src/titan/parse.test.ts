@@ -426,6 +426,24 @@ describe("parseTitanSwap", () => {
     });
   });
 
+  it("accepts multi-hop SwapRouteV3 instructions with > 64 repeated metas and refuses > 256", async () => {
+    const mine = await accounts();
+    const multiHop = parsedFixture();
+    const extra = { p: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE", s: false, w: false };
+    while (swapOf(multiHop).a.length < 84) swapOf(multiHop).a.push({ ...extra });
+    const parsed = parseTitanSwap(multiHop, request, mine);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.build.swap.accounts).toHaveLength(84);
+
+    const huge = parsedFixture();
+    while (swapOf(huge).a.length < 257) swapOf(huge).a.push({ ...extra });
+    expect(parseTitanSwap(huge, request, mine)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_instruction",
+    });
+  });
+
   it("accepts SwapRouteV3 outOrMin equal to providerMin", async () => {
     const json = parsedFixture();
     swapOf(json).d = encodeSwapData(request.amount, 100_278_049n, request.slippageBps);

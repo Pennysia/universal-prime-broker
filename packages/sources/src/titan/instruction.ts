@@ -20,7 +20,6 @@ import {
   asAddress,
   asRecord,
   decodeBase64,
-  MAX_IX_ACCOUNTS,
   onlyTakerSigns,
   readU16,
   readU64,
@@ -35,6 +34,12 @@ import {
 } from "./program";
 
 const MAX_INSTRUCTIONS = 32;
+/**
+ * SwapRouteV3 consolidates multi-hop and split routes into one instruction that repeats shared
+ * accounts across hops (mainnet txs regularly have 75-92 metas for ~50 unique tx keys). Bound
+ * metas to 256 (matching Solana's v0 key-index space); compileV0 enforces the 1,232-byte limit.
+ */
+export const MAX_TITAN_IX_ACCOUNTS = 256;
 const DISCARDABLE = new Set<Address>([
   SYSTEM_PROGRAM,
   TOKEN_PROGRAM,
@@ -52,7 +57,7 @@ export function parseTitanIx(value: unknown): Ix | null {
   const data = decodeBase64(ix["d"]);
   const metas = ix["a"];
   if (programAddress === null || data === null || !Array.isArray(metas)) return null;
-  if (metas.length > MAX_IX_ACCOUNTS) return null;
+  if (metas.length > MAX_TITAN_IX_ACCOUNTS) return null;
   const accounts: Ix["accounts"] = [];
   for (const item of metas) {
     const meta = asRecord(item);
