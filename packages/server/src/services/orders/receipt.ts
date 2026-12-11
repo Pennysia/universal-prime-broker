@@ -2,14 +2,17 @@
  * The receipt of a landed order (design 3.6): read the landed transaction, take what it
  * delivered with the one delivery function, price the fill with the one priceFill, and build
  * the row with the one buildFillRow and the order's stages, so the receipt and the order's
- * report row are the same function on the same inputs. The inputs are the report's too:
+ * report row are the same function. Its pricing inputs are the report's:
  *
  * - the fill carries its slot (the prior-trade method uses only earlier slots) and the same
  *   candidate pool keys a report's discovery keeps;
  * - the wallet's own swaps before the fill, read from the chain and parsed by the same reader
- *   as a report's discovery, so the reference steps back before them as the report row does;
- * - when neither leg is SOL, SOL in USD at the fill (the closed, final minute USD candle of
- *   SOL's pinned pool), so SOL fees convert and the net is known as on the report row.
+ *   as a report's discovery, so the reference steps back before them as the report row does.
+ *
+ * One input differs: when neither leg is SOL, the receipt converts SOL fees at SOL in USD at
+ * the fill (the closed, final minute USD candle of SOL's pinned pool), while a report row
+ * uses the nearest SOL in USD its other rows observed. Only the net and the fees in USD can
+ * then differ (the receipt's known, the report's unknown, or other last digits).
  *
  * A reference (or that SOL candle) not final yet (index lag) leaves the row `pending` (or its
  * net unknown), and one the CoinGecko budget refused leaves it `budget`; both come with the
