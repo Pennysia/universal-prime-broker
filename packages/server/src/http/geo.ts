@@ -38,7 +38,10 @@ function blockedSet(codes: readonly string[]): Set<string> {
   const out = new Set<string>();
   for (const raw of codes) {
     const code = normalizeCountryCode(raw);
-    if (code !== null) out.add(code);
+    if (code === null) {
+      throw new RangeError("blockedCountries must contain only ISO 3166-1 alpha-2 country codes");
+    }
+    out.add(code);
   }
   return out;
 }
@@ -77,7 +80,7 @@ function inspectCountryHeaders(headers: Headers, blocked: ReadonlySet<string>): 
 export function checkGeo(peer: string, headers: Headers, config: GeoConfig): GeoResult {
   const blocked = blockedSet(config.blockedCountries);
   if (blocked.size === 0) return { ok: true, country: null };
-  if (config.trustedProxyHops <= 0 || !isTrustedProxy(peer, config.trustedProxyCidrs)) {
+  if (!(config.trustedProxyHops > 0) || !isTrustedProxy(peer, config.trustedProxyCidrs)) {
     return { ok: true, country: null };
   }
   return inspectCountryHeaders(headers, blocked);
@@ -86,7 +89,7 @@ export function checkGeo(peer: string, headers: Headers, config: GeoConfig): Geo
 /** Pre-compiles blocked country codes and trusted proxy CIDRs for per-request checks. */
 export function createGeoChecker(config: GeoConfig): (peer: string, headers: Headers) => GeoResult {
   const blocked = blockedSet(config.blockedCountries);
-  if (blocked.size === 0 || config.trustedProxyHops <= 0) {
+  if (blocked.size === 0 || !(config.trustedProxyHops > 0)) {
     return () => ({ ok: true, country: null });
   }
   const isTrusted = createTrustedProxyMatcher(config.trustedProxyCidrs);

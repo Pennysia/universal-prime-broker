@@ -112,10 +112,13 @@ describe("checkGeo", () => {
     expect(checkGeo("2001:db8::1", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
     expect(checkGeo("not-an-ip", spoofed, BASE_CONFIG)).toEqual({ ok: true, country: null });
 
-    // Even loopback and configured CIDRs ignore headers when trustedProxyHops === 0.
+    // Even loopback and configured CIDRs ignore headers when trustedProxyHops <= 0 or NaN.
     const noHops: GeoConfig = { ...BASE_CONFIG, trustedProxyHops: 0 };
     expect(checkGeo("127.0.0.1", spoofed, noHops)).toEqual({ ok: true, country: null });
     expect(checkGeo("10.1.2.3", spoofed, noHops)).toEqual({ ok: true, country: null });
+    expect(
+      checkGeo("127.0.0.1", spoofed, { ...BASE_CONFIG, trustedProxyHops: Number.NaN }),
+    ).toEqual({ ok: true, country: null });
   });
 
   it("is case-insensitive for both header values and blockedCountries config", () => {
@@ -176,6 +179,26 @@ describe("checkGeo", () => {
       checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "T1", "x-country": "DE" }), BASE_CONFIG),
     ).toEqual({ ok: true, country: "DE" });
   });
+
+  it.each([[["USA"]], [["CU,IR"]], [[""]], [["  "]], [["T1"]], [["12"]], [["CU", "USA"]]])(
+    "throws RangeError on malformed blockedCountries %j",
+    (blockedCountries) => {
+      expect(() =>
+        checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "KP" }), {
+          ...BASE_CONFIG,
+          blockedCountries,
+        }),
+      ).toThrow(RangeError);
+      // Fails closed even when trustedProxyHops is 0 or peer is untrusted.
+      expect(() =>
+        checkGeo("203.0.113.5", hdrs({ "cf-ipcountry": "KP" }), {
+          ...BASE_CONFIG,
+          blockedCountries,
+          trustedProxyHops: 0,
+        }),
+      ).toThrow(RangeError);
+    },
+  );
 });
 
 describe("createGeoChecker", () => {
@@ -207,6 +230,24 @@ describe("createGeoChecker", () => {
       ok: true,
       country: null,
     });
+
+    const nanHops = createGeoChecker({ ...BASE_CONFIG, trustedProxyHops: Number.NaN });
+    expect(nanHops("127.0.0.1", hdrs({ "cf-ipcountry": "KP" }))).toEqual({
+      ok: true,
+      country: null,
+    });
+  });
+
+  it("throws RangeError eagerly on malformed blockedCountries", () => {
+    expect(() => createGeoChecker({ ...BASE_CONFIG, blockedCountries: ["USA"] })).toThrow(
+      RangeError,
+    );
+    expect(() => createGeoChecker({ ...BASE_CONFIG, blockedCountries: ["CU,IR"] })).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      createGeoChecker({ ...BASE_CONFIG, blockedCountries: ["CU", "T1"], trustedProxyHops: 0 }),
+    ).toThrow(RangeError);
   });
 });
 
