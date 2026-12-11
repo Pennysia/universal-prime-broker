@@ -1,0 +1,23 @@
+{
+  "_provenance": "Built from Hashflow Taker API v3 docs (POST /taker/v3/rfq, https://docs.hashflow.com/hashflow/taker/getting-started-api-v3.md, read 2026-12-11) using a real mainnet Hashflow pool address; not a live capture.",
+  "status": "success",
+  "rfqId": "rfq-sol-usdc-001",
+  "quotes": [
+    {
+      "quoteData": {
+        "baseChain": { "chainType": "solana", "chainId": 1000001 },
+        "quoteChain": { "chainType": "solana", "chainId": 1000001 },
+        "baseToken": "So11111111111111111111111111111111111111112",
+        "baseTokenAmount": "1000000000",
+        "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "quoteTokenAmount": "150250000",
+        "trader": "GKTjXZ6FdiWBdQdqBrwNNxq7GbskqzMRoGikXtSXBNjd",
+        "txid": "0x15000006400064000000174592dae0ffffffffffffff00327969d2e5b30f0000",
+        "pool": "7H3iKEPe6dj5dBpAxYdsR8nYW3o5fUPPYECEdwFqu3y7",
+        "quoteExpiry": 1796956860,
+        "nonce": 1
+      },
+      "signature": "0x1c455183b6d68fa9d6f1829a7d7fe6af90d1f2dceaec0d0821ecffca76947f300c4cc21b0e623f494d463e51769e44b5cc56a38420d019111948865ba52b63d101"
+    }
+  ]
+}

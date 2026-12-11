@@ -1,0 +1,4 @@
+{
+  "_provenance": "Built from Hashflow Taker API v3 docs (GET /taker/v3/market-makers, https://docs.hashflow.com/hashflow/taker/getting-started-api-v3.md, read 2026-12-11); not a live capture.",
+  "marketMakers": ["mm-alpha", "mm-beta"]
+}

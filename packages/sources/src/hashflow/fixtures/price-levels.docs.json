@@ -1,0 +1,46 @@
+{
+  "_provenance": "Built from Hashflow Taker API v3 docs (GET /taker/v3/price-levels, https://docs.hashflow.com/hashflow/taker/getting-started-api-v3.md, read 2026-12-11); not a live capture.",
+  "status": "success",
+  "baseChain": { "chainType": "solana", "chainId": 1000001 },
+  "levels": {
+    "mm-alpha": [
+      {
+        "pair": {
+          "baseToken": "So11111111111111111111111111111111111111112",
+          "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "baseTokenName": "SOL",
+          "quoteTokenName": "USDC"
+        },
+        "levels": [
+          { "q": "0.5", "p": "150" },
+          { "q": "1.5", "p": "150" },
+          { "q": "5", "p": "149.5" }
+        ]
+      },
+      {
+        "pair": {
+          "baseToken": "So11111111111111111111111111111111111111112",
+          "quoteToken": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+          "baseTokenName": "SOL",
+          "quoteTokenName": "USDT"
+        },
+        "levels": [{ "q": "0", "p": "149.9" }, { "q": "10", "p": "149.9" }]
+      }
+    ],
+    "mm-beta": [
+      {
+        "pair": {
+          "baseToken": "So11111111111111111111111111111111111111112",
+          "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "baseTokenName": "SOL",
+          "quoteTokenName": "USDC"
+        },
+        "levels": [
+          { "q": "0", "p": "150.25" },
+          { "q": "2", "p": "150.25" },
+          { "q": "5", "p": "149.8" }
+        ]
+      }
+    ]
+  }
+}
