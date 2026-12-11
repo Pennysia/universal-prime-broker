@@ -6,10 +6,11 @@
 #                               --(other)---> web:3000
 #                               --(/internal/*)---> 404 (blocked from public internet)
 #
-# Caddy is the sole public entrypoint (TRUSTED_PROXY_HOPS=1). It replaces any client-supplied
-# X-Forwarded-For with {remote_host} so rate limiting keys on the real client IP. If you place
-# an additional CDN (such as Cloudflare) in front of Caddy, configure global `trusted_proxies`
-# and raise TRUSTED_PROXY_HOPS accordingly.
+# Caddy is the sole public entrypoint (TRUSTED_PROXY_HOPS=1). By default Caddy v2 reverse_proxy
+# strips untrusted client-supplied X-Forwarded-For and forwards only {remote_host} so rate
+# limiting keys on the real client IP. If you place an additional CDN (such as Cloudflare) in
+# front of Caddy, configure global `servers { trusted_proxies ... }` so Caddy preserves the
+# trusted chain and appends {remote_host}, and raise TRUSTED_PROXY_HOPS accordingly.
 
 {
 	# Uncomment to receive ACME certificate expiry notices:
@@ -29,11 +30,12 @@
 		respond 404
 	}
 
-	# Route API traffic directly to the API server with the real client IP in X-Forwarded-For.
-	# Keepalive (55s) stays below the API's 65s keepAliveTimeout to avoid idle-socket races.
+	# Route API traffic directly to the API server; Caddy manages X-Forwarded-For automatically
+	# (stripping untrusted headers by default, or appending to trusted_proxies when configured).
+	# Keepalive (55s) stays below the API's 65s keepAliveTimeout to avoid idle-socket races, and
+	# health_interval (3s) stays below the API's 5s shutdown drain window so /readyz 503 is seen.
 	handle /api/* {
 		reverse_proxy server:4020 {
-			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Proto {scheme}
 			header_up X-Forwarded-Host {host}
 			health_uri /readyz
