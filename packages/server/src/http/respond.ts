@@ -45,6 +45,9 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "cross-origin-resource-policy": "same-origin",
 };
 
+/** Sent on every response in production so browsers stick to HTTPS. */
+export const HSTS_HEADER = "max-age=31536000; includeSubDomains";
+
 /** Longest detail string we pass through; anything longer is cut, never echoed whole. */
 export const MAX_DETAIL_CHARS = 160;
 
@@ -58,9 +61,12 @@ export function cacheControl(cache: CachePolicy): string {
 }
 
 /** Adds the security headers a response lacks (a handler's own Response keeps its values). */
-export function withSecurityHeaders(headers: Headers): Headers {
+export function withSecurityHeaders(headers: Headers, options?: { production?: boolean }): Headers {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(name)) headers.set(name, value);
+  }
+  if (options?.production === true && !headers.has("strict-transport-security")) {
+    headers.set("strict-transport-security", HSTS_HEADER);
   }
   return headers;
 }

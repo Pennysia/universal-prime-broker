@@ -6,10 +6,15 @@
  */
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, LogFields, Logger, Secret, Timers } from "@upb/core/model/runtime";
-import { clientKey } from "../infra/client-ip";
+import { clientKey, createTrustedProxyMatcher } from "../infra/client-ip";
 import { createGlobalLimiter, type GlobalLimiter, withAdmission } from "../infra/global-limit";
 import { crashFields } from "../infra/log";
-import { createRateLimiter, type RateLimiter, rateLimitHeaders } from "../infra/rate-limit";
+import {
+  type BucketLimit,
+  createRateLimiter,
+  type RateLimiter,
+  rateLimitHeaders,
+} from "../infra/rate-limit";
 import { internalAuth } from "./auth";
 import { isJsonContentType } from "./body";
 import { runWithDeadline } from "./deadline";
@@ -26,6 +31,12 @@ export interface RouterOptions {
   random: (n: number) => Uint8Array;
   internalToken: Secret | null;
   trustedProxyHops: number;
+  /** Extra reverse-proxy CIDRs allowed to supply X-Forwarded-For alongside loopback. */
+  trustedProxyCidrs?: readonly string[];
+  /** When true, responses carry Strict-Transport-Security. */
+  production?: boolean;
+  /** Early per-client pre-parse throttle (defaults to PRE_PARSE_LIMIT). */
+  preLimit?: BucketLimit;
   /** Shared state; created here when not given (tests pass their own to inspect it). */
   limiter?: RateLimiter;
   global?: GlobalLimiter;
@@ -84,8 +95,21 @@ function finish(response: Response): Response {
 /** The only routes that may run with no rate limit (design 2.6: "null only for health"). */
 export const UNLIMITED_PATHS: ReadonlySet<string> = new Set(["/healthz", "/readyz"]);
 
+/** Early per-IP pre-parse throttle so 404/400/401 floods are stopped before auth or parsing. */
+export const PRE_PARSE_LIMIT: BucketLimit = { perMinute: 300, burst: 60 };
+
+const PRE_PARSE_PARTITION = "__pre_parse__";
+
+function isPublicCache(response: Response): boolean {
+  const cc = response.headers.get("cache-control");
+  return cc !== null && /\bpublic\b/i.test(cc);
+}
+
 export function createRouter(options: RouterOptions): Router {
   const { clock, log, random, timers, trustedProxyHops } = options;
+  const trustedProxy = createTrustedProxyMatcher(options.trustedProxyCidrs);
+  const production = options.production ?? false;
+  const preLimit = options.preLimit ?? PRE_PARSE_LIMIT;
   for (const route of options.routes) {
     if (route.limit === null && !UNLIMITED_PATHS.has(route.path)) {
       throw new RangeError(`route ${route.method} ${route.path}: limit null is only for health`);
@@ -98,13 +122,22 @@ export function createRouter(options: RouterOptions): Router {
 
   async function pipeline(request: Request, conn: Conn, url: URL, meta: Meta): Promise<Response> {
     const found = table.match(request.method, url.pathname);
+    const client = clientKey(conn.peer, request.headers, trustedProxyHops, trustedProxy);
+    const isHealth = found.kind === "found" && UNLIMITED_PATHS.has(found.route.path);
+    if (found.kind === "found") meta.route = found.route.path;
+    if (!isHealth) {
+      const pre = limiter.take(client, preLimit, PRE_PARSE_PARTITION);
+      if (!pre.ok) {
+        Object.assign(meta.extra, rateLimitHeaders(pre));
+        return errorOf("rate_limited", { scope: "client" });
+      }
+    }
     if (found.kind === "bad_path") return errorOf("bad_request", { reason: "path" });
     if (found.kind === "not_found") return errorOf("not_found");
     if (found.kind === "method_not_allowed") {
       return errorOf("method_not_allowed", undefined, { allow: found.allow.join(", ") });
     }
     const { route, params } = found;
-    meta.route = route.path;
 
     if (request.method === "POST") {
       if (request.headers.get("sec-fetch-site") === "cross-site") return errorOf("cross_site");
@@ -121,14 +154,14 @@ export function createRouter(options: RouterOptions): Router {
     const parsed = await parseRequest(route, request, url);
     if (!parsed.ok) return error(parsed.error);
 
-    const client = clientKey(conn.peer, request.headers, trustedProxyHops);
     let admission: { release(): void } = { release: () => undefined };
     if (route.limit !== null) {
-      const taken = limiter.take(`${route.method} ${route.path}\n${client}`, route.limit.perClient);
+      const routeKey = `${route.method} ${route.path}`;
+      const taken = limiter.take(client, route.limit.perClient, routeKey);
       Object.assign(meta.extra, rateLimitHeaders(taken));
       if (!taken.ok) return errorOf("rate_limited", { scope: "client" });
       if (route.limit.global !== undefined) {
-        const admitted = global.admit(`${route.method} ${route.path}`, route.limit.global);
+        const admitted = global.admit(routeKey, route.limit.global);
         if (!admitted.ok) {
           meta.extra["retry-after"] = String(admitted.retryAfterS);
           return errorOf("rate_limited", { scope: admitted.reason });
@@ -178,7 +211,12 @@ export function createRouter(options: RouterOptions): Router {
           response = errorOf("internal");
         }
       }
-      for (const [name, value] of Object.entries(meta.extra)) response.headers.set(name, value);
+      if (production) withSecurityHeaders(response.headers, { production: true });
+      const publicCache = isPublicCache(response);
+      for (const [name, value] of Object.entries(meta.extra)) {
+        if (publicCache && name.startsWith("ratelimit-")) continue;
+        response.headers.set(name, value);
+      }
       response.headers.set("x-request-id", meta.requestId);
       log.info("http.request", {
         route: meta.route,

@@ -5,6 +5,7 @@ import {
   ERROR_MESSAGES,
   error,
   errorOf,
+  HSTS_HEADER,
   json,
   MAX_DETAIL_CHARS,
   SECURITY_HEADERS,
@@ -45,6 +46,18 @@ describe("json", () => {
     const headers = withSecurityHeaders(new Headers({ "x-frame-options": "SAMEORIGIN" }));
     expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(headers.get("x-content-type-options")).toBe("nosniff");
+    expect(headers.get("strict-transport-security")).toBeNull();
+  });
+
+  it("adds Strict-Transport-Security only in production and keeps an existing value", () => {
+    const prod = withSecurityHeaders(new Headers(), { production: true });
+    expect(prod.get("strict-transport-security")).toBe(HSTS_HEADER);
+    const dev = withSecurityHeaders(new Headers(), { production: false });
+    expect(dev.get("strict-transport-security")).toBeNull();
+    const custom = withSecurityHeaders(new Headers({ "strict-transport-security": "max-age=60" }), {
+      production: true,
+    });
+    expect(custom.get("strict-transport-security")).toBe("max-age=60");
   });
 });
 

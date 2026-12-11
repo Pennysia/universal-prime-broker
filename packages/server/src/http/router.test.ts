@@ -6,7 +6,9 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { createGlobalLimiter } from "../infra/global-limit";
 import { crashFields } from "../infra/log";
-import { createRouter, MAX_OVERRUN_MS, type RouterOptions } from "./router";
+import { createRateLimiter } from "../infra/rate-limit";
+import { HSTS_HEADER } from "./respond";
+import { createRouter, MAX_OVERRUN_MS, PRE_PARSE_LIMIT, type RouterOptions } from "./router";
 import type { AnyRoute, Schema } from "./types";
 
 const TOKEN = "k".repeat(40);
@@ -317,5 +319,173 @@ describe("crashFields", () => {
       errorClass: "Error",
       errorCode: -32005,
     });
+  });
+});
+
+describe("hardening", () => {
+  it("throttles 404/400/401 floods before auth or parsing, while exempting health routes", async () => {
+    let parsed = 0;
+    const countingBody: Schema<{ n: string }> = {
+      parse: (input) => {
+        parsed++;
+        return body.parse(input);
+      },
+    };
+    const health = echo({
+      method: "GET",
+      path: "/healthz",
+      access: "public",
+      limit: null,
+      body: undefined as never,
+      handler: async () => ({ ok: true }),
+    });
+    const ready = echo({
+      method: "GET",
+      path: "/readyz",
+      access: "public",
+      limit: null,
+      body: undefined as never,
+      handler: async () => ({ ok: true }),
+    });
+    const { send } = setup([echo({ body: { schema: countingBody, maxBytes: 64 } }), health, ready]);
+
+    // Spend the default pre-parse burst across 404, 401, and 400 requests.
+    for (let i = 0; i < PRE_PARSE_LIMIT.burst; i++) {
+      const mod = i % 3;
+      const req =
+        mod === 0
+          ? new Request("http://api.test/missing")
+          : mod === 1
+            ? post("/internal/echo", '{"n":"x"}')
+            : post("/internal/echo", '{"n":"x"}', AUTH);
+      const res = await send(req);
+      expect(res.status).toBe(mod === 0 ? 404 : mod === 1 ? 401 : 400);
+    }
+    const parsedBefore = parsed;
+
+    // Next flood request is stopped with 429 + Retry-After before auth or body parsing.
+    const blocked404 = await send(new Request("http://api.test/missing"));
+    expect(blocked404.status).toBe(429);
+    expect(Number(blocked404.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    const blockedAuth = await send(post("/internal/echo", '{"n":"1"}'));
+    expect(blockedAuth.status).toBe(429);
+    const blockedParse = await send(post("/internal/echo", '{"n":"x"}', AUTH));
+    expect(blockedParse.status).toBe(429);
+    expect(parsed).toBe(parsedBefore);
+
+    // Health checks remain exempt even for the throttled peer, and other peers are unaffected.
+    expect((await send(new Request("http://api.test/healthz"))).status).toBe(200);
+    expect((await send(new Request("http://api.test/readyz"))).status).toBe(200);
+    expect((await send(new Request("http://api.test/missing"), "198.51.100.77")).status).toBe(404);
+  });
+
+  it("omits per-client RateLimit-* headers on Cache-Control: public responses", async () => {
+    const pub = echo({
+      method: "GET",
+      path: "/api/v1/meta",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 1 } },
+      body: undefined as never,
+      cache: { maxAgeS: 10, swrS: 50 },
+      handler: async () => ({ ok: true }),
+    });
+    const { send } = setup([pub]);
+    const ok = await send(new Request("http://api.test/api/v1/meta"));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("cache-control")).toContain("public");
+    expect(ok.headers.get("ratelimit-limit")).toBeNull();
+    expect(ok.headers.get("ratelimit-remaining")).toBeNull();
+    expect(ok.headers.get("ratelimit-reset")).toBeNull();
+
+    // A 429 on that same route is no-store and still emits Retry-After and RateLimit-*.
+    const limited = await send(new Request("http://api.test/api/v1/meta"));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("cache-control")).toBe("no-store");
+    expect(limited.headers.get("retry-after")).toBe("1");
+    expect(limited.headers.get("ratelimit-limit")).toBe("1");
+  });
+
+  it("trusts X-Forwarded-For from configured proxy CIDRs only", async () => {
+    const pub = echo({
+      method: "GET",
+      path: "/api/v1/whoami",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 10 } },
+      body: undefined as never,
+      handler: async (ctx) => ({ client: ctx.client }),
+    });
+    let cidrReads = 0;
+    const cidrs = new Proxy(["10.0.0.0/8", "fd00::/8"], {
+      get: (target, prop, recv) => {
+        if (prop === "0" || prop === "1") cidrReads++;
+        return Reflect.get(target, prop, recv);
+      },
+    });
+    const { send } = setup([pub], { trustedProxyHops: 1, trustedProxyCidrs: cidrs });
+    expect(cidrReads).toBe(2);
+    const req = () =>
+      new Request("http://api.test/api/v1/whoami", {
+        headers: { "x-forwarded-for": "6.6.6.6, 198.51.100.42" },
+      });
+    expect(await (await send(req(), "10.1.2.3")).json()).toEqual({ client: "ip4:198.51.100.42" });
+    expect(await (await send(req(), "fd12::1")).json()).toEqual({ client: "ip4:198.51.100.42" });
+    expect(await (await send(req(), "203.0.113.5")).json()).toEqual({ client: "ip4:203.0.113.5" });
+    expect(cidrReads).toBe(2);
+  });
+
+  it("isolates route rate-limit maps when a cheap route saturates maxKeys", async () => {
+    const cheap = echo({
+      method: "GET",
+      path: "/api/v1/tokens",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 20 } },
+      body: undefined as never,
+      handler: async () => ({ ok: true }),
+    });
+    const expensive = echo({
+      method: "POST",
+      path: "/api/v1/orders",
+      access: "public",
+      limit: { perClient: { perMinute: 1, burst: 1 } },
+      handler: async () => ({ ok: true }),
+    });
+    const limiter = createRateLimiter({ clock: fixedClock(0), maxKeys: 2 });
+    const { send } = setup([cheap, expensive], { limiter });
+    expect((await send(post("/api/v1/orders", '{"n":"1"}'), "198.51.100.1")).status).toBe(200);
+    for (let i = 0; i < 10; i++) {
+      expect(
+        (await send(new Request("http://api.test/api/v1/tokens"), `203.0.113.${i}`)).status,
+      ).toBe(200);
+    }
+    expect((await send(post("/api/v1/orders", '{"n":"1"}'), "198.51.100.1")).status).toBe(429);
+  });
+
+  it("sends Strict-Transport-Security on all responses only when production is true", async () => {
+    const okRoute = echo({
+      method: "GET",
+      path: "/api/v1/ok",
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 10 } },
+      body: undefined as never,
+      handler: async () => ({ ok: true }),
+    });
+    const prod = setup([okRoute], { production: true });
+    expect(
+      (await prod.send(new Request("http://api.test/api/v1/ok"))).headers.get(
+        "strict-transport-security",
+      ),
+    ).toBe(HSTS_HEADER);
+    expect(
+      (await prod.send(new Request("http://api.test/missing"))).headers.get(
+        "strict-transport-security",
+      ),
+    ).toBe(HSTS_HEADER);
+
+    const dev = setup([okRoute], { production: false });
+    expect(
+      (await dev.send(new Request("http://api.test/api/v1/ok"))).headers.get(
+        "strict-transport-security",
+      ),
+    ).toBeNull();
   });
 });
