@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { parseConfig } from "@upb/config/parse";
 import type { AppModule } from "@upb/server/module";
+import { fixedClock } from "@upb/testkit/clock";
+import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { type ProcessErrorEvent, startServer } from "./main";
+import { SHUTDOWN_DRAIN_MS } from "./shutdown";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   scripts: Record<string, string>;
@@ -240,5 +243,36 @@ describe("startServer", () => {
       }),
     ]);
     expect(lines.join("\n")).not.toContain("raw secret string value");
+  });
+
+  it("answers /readyz with 503 during the pre-close drain window before closing", async () => {
+    const clock = fixedClock(0);
+    const timers = fakeTimers(clock);
+    const exits: number[] = [];
+    const running = await startServer({
+      config: parseConfig({ NODE_ENV: "test" }),
+      port: 0,
+      fetch: async () => {
+        throw new Error("no network in tests");
+      },
+      onSignal: () => undefined,
+      exit: (code) => exits.push(code),
+      write: () => undefined,
+      drainMs: SHUTDOWN_DRAIN_MS,
+      timers,
+    });
+
+    const stopping = running.shutdown("SIGTERM");
+    // Socket stays open for drainMs so external /readyz probes see 503 instead of ECONNREFUSED.
+    const ready = await fetch(`http://127.0.0.1:${running.port}/readyz`);
+    expect(ready.status).toBe(503);
+    expect(await ready.json()).toMatchObject({
+      error: { code: "unavailable", detail: { reason: "draining" } },
+    });
+    expect(exits).toEqual([]);
+
+    timers.tick(SHUTDOWN_DRAIN_MS);
+    await stopping;
+    expect(exits).toEqual([0]);
   });
 });

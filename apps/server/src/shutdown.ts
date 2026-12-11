@@ -32,9 +32,13 @@ export interface ShutdownDeps {
   now: () => number;
   exit: (code: number) => void;
   graceMs: number;
+  /** Time to keep the listener open after app.drain() so /readyz probes see 503 before close. */
+  drainMs?: number;
 }
 
 export const SHUTDOWN_GRACE_MS = 20_000;
+/** Pre-close drain window in production: above Caddy's 3 s /readyz poll, leaving 15 s to drain. */
+export const SHUTDOWN_DRAIN_MS = 5_000;
 
 function markConnectionClose(res: ClosableResponse): void {
   if (res.headersSent) return;
@@ -108,6 +112,7 @@ export function createShutdown(
 ): (signal: string, failed?: boolean) => Promise<void> {
   const tracker = trackConnections(deps.server);
   let pending: Promise<void> | null = null;
+  let cancelDrain: (() => void) | null = null;
   let code = 0;
   let exited = false;
   const exit = (exitCode: number) => {
@@ -115,6 +120,20 @@ export function createShutdown(
     exited = true;
     deps.exit(exitCode);
   };
+
+  const waitDrain = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        cancelDrain = null;
+        deps.timers.clearTimeout(handle);
+        resolve();
+      };
+      const handle = deps.timers.setTimeout(done, ms);
+      cancelDrain = done;
+    });
 
   const run = async (signal: string): Promise<void> => {
     const started = deps.now();
@@ -125,6 +144,7 @@ export function createShutdown(
         errorClass: null,
         errorCode: null,
       });
+      cancelDrain?.();
       tracker.detach();
       deps.server.closeAllConnections?.();
       exit(1);
@@ -136,11 +156,17 @@ export function createShutdown(
       code = 1;
       deps.log.error("boot.failed", { stage: "app drain", ...crashFields(thrown) });
     }
-    try {
-      await closeServer(deps.server, tracker);
-    } catch (thrown) {
-      code = 1;
-      deps.log.error("boot.failed", { stage: "server close", ...crashFields(thrown) });
+    const drainMs = Math.max(0, deps.drainMs ?? 0);
+    if (deps.app.drain !== undefined && drainMs > 0 && code === 0 && !exited) {
+      await waitDrain(drainMs);
+    }
+    if (!exited) {
+      try {
+        await closeServer(deps.server, tracker);
+      } catch (thrown) {
+        code = 1;
+        deps.log.error("boot.failed", { stage: "server close", ...crashFields(thrown) });
+      }
     }
     if (!exited) {
       try {
@@ -157,7 +183,10 @@ export function createShutdown(
   };
 
   return (signal, failed = false) => {
-    if (failed) code = 1;
+    if (failed) {
+      code = 1;
+      cancelDrain?.();
+    }
     if (pending !== null) return pending;
     pending = run(signal);
     return pending;

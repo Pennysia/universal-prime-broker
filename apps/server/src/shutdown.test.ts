@@ -4,7 +4,7 @@ import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createShutdown, SHUTDOWN_GRACE_MS } from "./shutdown";
+import { createShutdown, SHUTDOWN_DRAIN_MS, SHUTDOWN_GRACE_MS } from "./shutdown";
 
 /** A server whose close() completes only when the test says so. */
 function fakeServer(steps: string[]) {
@@ -27,6 +27,7 @@ interface SetupOptions {
   withDrain?: boolean;
   drain?: () => void;
   stop?: () => Promise<void>;
+  drainMs?: number;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -58,6 +59,7 @@ function setup(options: SetupOptions = {}) {
     now: () => clock.now(),
     exit: (code) => steps.push(`exit ${code}`),
     graceMs: SHUTDOWN_GRACE_MS,
+    ...(options.drainMs !== undefined ? { drainMs: options.drainMs } : {}),
   });
   return { steps, clock, timers, log, shutdown, finishClose };
 }
@@ -386,5 +388,43 @@ describe("createShutdown", () => {
       errorClass: "RangeError",
     });
     expect(JSON.stringify(log.entries)).not.toContain("settler stuck");
+  });
+
+  it("holds the listener open for drainMs after app.drain() before calling server.close()", async () => {
+    expect(SHUTDOWN_DRAIN_MS).toBe(5_000);
+    const { steps, shutdown, timers, finishClose } = setup({ drainMs: SHUTDOWN_DRAIN_MS });
+    const done = shutdown("SIGTERM");
+    await settle();
+    expect(steps).toEqual(["app.drain"]);
+
+    timers.tick(SHUTDOWN_DRAIN_MS - 1);
+    await settle();
+    expect(steps).toEqual(["app.drain"]);
+
+    timers.tick(1);
+    await settle();
+    expect(steps).toEqual(["app.drain", "server.close"]);
+
+    finishClose();
+    await done;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 0"]);
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("cuts the drain wait short and exits 1 if a crash arrives mid-drain", async () => {
+    const { steps, shutdown, timers, finishClose } = setup({ drainMs: SHUTDOWN_DRAIN_MS });
+    const first = shutdown("SIGTERM");
+    await settle();
+    expect(steps).toEqual(["app.drain"]);
+
+    const second = shutdown("uncaughtException", true);
+    expect(second).toBe(first);
+    await settle();
+    expect(steps).toEqual(["app.drain", "server.close"]);
+
+    finishClose();
+    await first;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
+    expect(timers.pending()).toBe(0);
   });
 });
