@@ -6,7 +6,7 @@
  */
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, LogFields, Logger, Secret, Timers } from "@upb/core/model/runtime";
-import { clientKey } from "../infra/client-ip";
+import { clientKey, createTrustedProxyMatcher } from "../infra/client-ip";
 import { createGlobalLimiter, type GlobalLimiter, withAdmission } from "../infra/global-limit";
 import { crashFields } from "../infra/log";
 import {
@@ -107,7 +107,7 @@ function isPublicCache(response: Response): boolean {
 
 export function createRouter(options: RouterOptions): Router {
   const { clock, log, random, timers, trustedProxyHops } = options;
-  const trustedProxyCidrs = options.trustedProxyCidrs ?? [];
+  const trustedProxy = createTrustedProxyMatcher(options.trustedProxyCidrs);
   const production = options.production ?? false;
   const preLimit = options.preLimit ?? PRE_PARSE_LIMIT;
   for (const route of options.routes) {
@@ -122,7 +122,7 @@ export function createRouter(options: RouterOptions): Router {
 
   async function pipeline(request: Request, conn: Conn, url: URL, meta: Meta): Promise<Response> {
     const found = table.match(request.method, url.pathname);
-    const client = clientKey(conn.peer, request.headers, trustedProxyHops, trustedProxyCidrs);
+    const client = clientKey(conn.peer, request.headers, trustedProxyHops, trustedProxy);
     const isHealth = found.kind === "found" && UNLIMITED_PATHS.has(found.route.path);
     if (found.kind === "found") meta.route = found.route.path;
     if (!isHealth) {

@@ -414,10 +414,15 @@ describe("hardening", () => {
       body: undefined as never,
       handler: async (ctx) => ({ client: ctx.client }),
     });
-    const { send } = setup([pub], {
-      trustedProxyHops: 1,
-      trustedProxyCidrs: ["10.0.0.0/8", "fd00::/8"],
+    let cidrReads = 0;
+    const cidrs = new Proxy(["10.0.0.0/8", "fd00::/8"], {
+      get: (target, prop, recv) => {
+        if (prop === "0" || prop === "1") cidrReads++;
+        return Reflect.get(target, prop, recv);
+      },
     });
+    const { send } = setup([pub], { trustedProxyHops: 1, trustedProxyCidrs: cidrs });
+    expect(cidrReads).toBe(2);
     const req = () =>
       new Request("http://api.test/api/v1/whoami", {
         headers: { "x-forwarded-for": "6.6.6.6, 198.51.100.42" },
@@ -425,6 +430,7 @@ describe("hardening", () => {
     expect(await (await send(req(), "10.1.2.3")).json()).toEqual({ client: "ip4:198.51.100.42" });
     expect(await (await send(req(), "fd12::1")).json()).toEqual({ client: "ip4:198.51.100.42" });
     expect(await (await send(req(), "203.0.113.5")).json()).toEqual({ client: "ip4:203.0.113.5" });
+    expect(cidrReads).toBe(2);
   });
 
   it("isolates route rate-limit maps when a cheap route saturates maxKeys", async () => {

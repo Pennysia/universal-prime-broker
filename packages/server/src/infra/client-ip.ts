@@ -130,10 +130,35 @@ function parseCidr(input: string): Cidr | null {
   return { v: 6, network: ipv6ToBigInt(groups) & mask, mask };
 }
 
-function matchesCidr(ip: Ip, cidr: Cidr): boolean {
-  if (ip.v !== cidr.v) return false;
-  const value = ip.v === 4 ? ipv4ToBigInt(ip.octets) : ipv6ToBigInt(ip.groups);
-  return (value & cidr.mask) === cidr.network;
+type CompiledCidr = { network: bigint; mask: bigint };
+
+/** Pre-compiled trusted-proxy predicate returned by `createTrustedProxyMatcher`. */
+export type TrustedProxyMatcher = (peerIp: Ip | string) => boolean;
+
+/**
+ * Pre-compiles trusted proxy CIDRs once so per-request checks avoid re-parsing CIDR strings.
+ * Loopback (127.0.0.0/8, ::1, ::ffff:127.0.0.0/8) is always trusted; malformed CIDRs fail closed.
+ */
+export function createTrustedProxyMatcher(cidrs: readonly string[] = []): TrustedProxyMatcher {
+  const v4: CompiledCidr[] = [];
+  const v6: CompiledCidr[] = [];
+  for (const raw of cidrs) {
+    const cidr = parseCidr(raw);
+    if (cidr === null) continue;
+    (cidr.v === 4 ? v4 : v6).push({ network: cidr.network, mask: cidr.mask });
+  }
+  return (peerIp) => {
+    const ip = typeof peerIp === "string" ? parseIp(peerIp) : peerIp;
+    if (ip === null) return false;
+    if (isLoopback(ip)) return true;
+    const list = ip.v === 4 ? v4 : v6;
+    if (list.length === 0) return false;
+    const value = ip.v === 4 ? ipv4ToBigInt(ip.octets) : ipv6ToBigInt(ip.groups);
+    for (const cidr of list) {
+      if ((value & cidr.mask) === cidr.network) return true;
+    }
+    return false;
+  };
 }
 
 /**
@@ -144,11 +169,7 @@ export function isTrustedProxy(peerIp: Ip | string, cidrs: readonly string[] = [
   const ip = typeof peerIp === "string" ? parseIp(peerIp) : peerIp;
   if (ip === null) return false;
   if (isLoopback(ip)) return true;
-  for (const raw of cidrs) {
-    const cidr = parseCidr(raw);
-    if (cidr !== null && matchesCidr(ip, cidr)) return true;
-  }
-  return false;
+  return createTrustedProxyMatcher(cidrs)(ip);
 }
 
 /** "ip4:1.2.3.4" or "ip6:2001:db8:0:1::/64". */
@@ -177,13 +198,19 @@ export function clientKey(
   peer: string,
   headers: Headers,
   trustedProxyHops: number,
-  trustedProxyCidrs: readonly string[] = [],
+  trustedProxy: readonly string[] | TrustedProxyMatcher = [],
 ): string {
   const peerIp = parseIp(peer);
   if (peerIp === null) return UNKNOWN_CLIENT;
-  if (trustedProxyHops > 0 && isTrustedProxy(peerIp, trustedProxyCidrs)) {
-    const forwarded = forwardedHop(headers.get("x-forwarded-for"), trustedProxyHops);
-    if (forwarded !== null) return ipKey(forwarded);
+  if (trustedProxyHops > 0) {
+    const trusted =
+      typeof trustedProxy === "function"
+        ? trustedProxy(peerIp)
+        : isTrustedProxy(peerIp, trustedProxy);
+    if (trusted) {
+      const forwarded = forwardedHop(headers.get("x-forwarded-for"), trustedProxyHops);
+      if (forwarded !== null) return ipKey(forwarded);
+    }
   }
   return ipKey(peerIp);
 }

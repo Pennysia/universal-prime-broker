@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clientKey,
+  createTrustedProxyMatcher,
   isLoopback,
   isTrustedProxy,
   parseIp,
@@ -209,5 +210,31 @@ describe("isTrustedProxy", () => {
     ];
     expect(isTrustedProxy("10.0.0.1", badCidrs)).toBe(false);
     expect(isTrustedProxy("2001:db8::1", badCidrs)).toBe(false);
+  });
+});
+
+describe("createTrustedProxyMatcher", () => {
+  it("compiles CIDRs once and reuses them across checks without re-reading the input", () => {
+    let reads = 0;
+    const raw = ["10.0.0.0/8", "fd00::/8", "bad/24"];
+    const cidrs = new Proxy(raw, {
+      get: (target, prop, recv) => {
+        if (prop === "0" || prop === "1" || prop === "2") reads++;
+        return Reflect.get(target, prop, recv);
+      },
+    });
+    const matcher = createTrustedProxyMatcher(cidrs);
+    expect(reads).toBe(3);
+
+    expect(matcher("10.1.2.3")).toBe(true);
+    expect(matcher("::ffff:10.1.2.3")).toBe(true);
+    expect(matcher("fd12::1")).toBe(true);
+    expect(matcher("127.0.0.1")).toBe(true);
+    expect(matcher("203.0.113.5")).toBe(false);
+    expect(matcher("fe00::1")).toBe(false);
+    expect(matcher("not-an-ip")).toBe(false);
+    expect(clientKey("10.1.2.3", xff("198.51.100.9"), 1, matcher)).toBe("ip4:198.51.100.9");
+    expect(clientKey("203.0.113.5", xff("198.51.100.9"), 1, matcher)).toBe("ip4:203.0.113.5");
+    expect(reads).toBe(3);
   });
 });
