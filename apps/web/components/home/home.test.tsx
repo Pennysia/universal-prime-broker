@@ -173,7 +173,7 @@ describe("HomePage", () => {
     expect(html).toContain("Biggest moves");
     expect(html).toContain("Featured token");
     expect(html).toContain("Fill-Quality Audit");
-    expect(html).toContain("11 Liquidity Sources");
+    expect(html).toContain("15 Liquidity Sources");
     expect(html).toContain("Trade SOL →");
     expect(html).toContain("Audit a wallet →");
 

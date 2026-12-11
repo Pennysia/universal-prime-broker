@@ -1,0 +1,256 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { cx } from "../../lib/ui/cx";
+import styles from "./Markets.module.css";
+import { venueLabel } from "./markets-model";
+import { PerpsMarketTable } from "./PerpsMarketTable";
+import { PerpsPreviewPanel } from "./PerpsPreviewPanel";
+import type {
+  ApiErrorEnvelope,
+  PerpsMarket,
+  PerpsMarketsResponse,
+  PerpsPreviewError,
+  PerpsPreviewResponse,
+} from "./types";
+
+const PRIORITY_SYMBOLS = ["SOL", "BTC", "ETH"] as const;
+
+function sortSymbols(symbols: readonly string[]): string[] {
+  return [...symbols].sort((a, b) => {
+    const ia = PRIORITY_SYMBOLS.indexOf(a as (typeof PRIORITY_SYMBOLS)[number]);
+    const ib = PRIORITY_SYMBOLS.indexOf(b as (typeof PRIORITY_SYMBOLS)[number]);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+}
+
+export interface PerpsScreenProps {
+  readonly initialMarkets?: PerpsMarketsResponse | null;
+  readonly initialMarketsError?: string | null;
+  readonly initialPreview?: PerpsPreviewResponse | null;
+  readonly initialPreviewError?: PerpsPreviewError | null;
+}
+
+export function PerpsScreen({
+  initialMarkets = null,
+  initialMarketsError = null,
+  initialPreview = null,
+  initialPreviewError = null,
+}: PerpsScreenProps) {
+  const [data, setData] = useState<PerpsMarketsResponse | null>(initialMarkets);
+  const [error, setError] = useState<string | null>(initialMarketsError);
+  const [loading, setLoading] = useState(initialMarkets === null && initialMarketsError === null);
+  const [filterSymbol, setFilterSymbol] = useState<string>("ALL");
+  const [previewSymbol, setPreviewSymbol] = useState<string>("SOL");
+
+  const loadMarkets = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/v1/perps/markets", {
+        headers: { accept: "application/json" },
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | PerpsMarketsResponse
+        | ApiErrorEnvelope
+        | null;
+      if (!response.ok || body === null || !("marketsBySymbol" in body)) {
+        const msg =
+          (body as ApiErrorEnvelope | null)?.error?.message ??
+          "Unable to load live Solana perps markets right now.";
+        setData(null);
+        setError(msg);
+        return;
+      }
+      setData(body);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setData(null);
+      setError("Unable to reach the Solana perps market feed.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialMarkets !== null || initialMarketsError !== null) return;
+    const controller = new AbortController();
+    void loadMarkets(controller.signal);
+    return () => controller.abort();
+  }, [initialMarkets, initialMarketsError, loadMarkets]);
+
+  const symbols = useMemo(
+    () => (data !== null ? sortSymbols(Object.keys(data.marketsBySymbol)) : []),
+    [data],
+  );
+
+  const activePreviewSymbol =
+    symbols.length === 0 || symbols.includes(previewSymbol) ? previewSymbol : (symbols[0] ?? "SOL");
+
+  const visibleSymbols =
+    filterSymbol === "ALL" ? symbols : symbols.filter((sym) => sym === filterSymbol);
+
+  const selectedMarkets: readonly PerpsMarket[] = data?.marketsBySymbol[activePreviewSymbol] ?? [];
+  const maxLeverageForSelected =
+    selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
+
+  const onlineVenues = data ? data.venues.filter((v) => v.ok).length : 0;
+  const totalVenues = data ? data.venues.length : 3;
+
+  return (
+    <article className={styles["page"]}>
+      <header className={styles["header"]}>
+        <div className={styles["headerText"]}>
+          <div className={styles["titleRow"]}>
+            <h1>Solana Perps</h1>
+            <span className={styles["countPill"]}>
+              {symbols.length} {symbols.length === 1 ? "market" : "markets"}
+            </span>
+          </div>
+          <p className={styles["lede"]}>
+            Compare live mark prices, index prices, hourly funding rates, open interest, and max
+            leverage across Pacifica, Phoenix Perps, and Jupiter Perps.
+          </p>
+        </div>
+        <div className={styles["headerActions"]}>
+          <button
+            type="button"
+            className={styles["ghostBtn"]}
+            onClick={() => void loadMarkets()}
+            disabled={loading}
+          >
+            {loading ? "Refreshing…" : "Refresh markets"}
+          </button>
+        </div>
+      </header>
+
+      {data !== null && data.venues.length > 0 ? (
+        <ul className={styles["statusRow"]} aria-label="Perps venue connectivity">
+          {data.venues.map((v) => (
+            <li key={v.venue} className={styles["statusPill"]}>
+              <span
+                className={cx(
+                  styles["statusDot"],
+                  v.ok ? styles["statusDotOk"] : styles["statusDotOff"],
+                )}
+                aria-hidden="true"
+              />
+              <span>{venueLabel(v.venue)}</span>
+              <span className={styles["muted"]}>{v.ok ? `${v.count} live` : "offline"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <dl className={styles["stats"]}>
+        <div className={styles["stat"]}>
+          <dt>Venues online</dt>
+          <dd className={styles["statValue"]}>
+            {onlineVenues} / {totalVenues}
+          </dd>
+          <dd className={styles["statNote"]}>Pacifica · Phoenix · Jupiter Perps</dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Tracked symbols</dt>
+          <dd className={styles["statValue"]}>{symbols.length}</dd>
+          <dd className={styles["statNote"]}>Grouped side by side per asset</dd>
+        </div>
+        <div className={styles["stat"]}>
+          <dt>Preview market</dt>
+          <dd className={styles["statValue"]}>{activePreviewSymbol}-PERP</dd>
+          <dd className={styles["statNote"]}>
+            {maxLeverageForSelected !== null
+              ? `Up to ${maxLeverageForSelected}x venue leverage`
+              : "Select a market to preview"}
+          </dd>
+        </div>
+      </dl>
+
+      <div className={styles["perpsGrid"]}>
+        <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">
+          {symbols.length > 0 ? (
+            <section className={styles["chipList"]} aria-label="Filter by symbol">
+              <button
+                type="button"
+                className={cx(styles["chip"], filterSymbol === "ALL" && styles["chipActive"])}
+                aria-pressed={filterSymbol === "ALL"}
+                onClick={() => setFilterSymbol("ALL")}
+              >
+                All markets
+              </button>
+              {symbols.map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  className={cx(styles["chip"], filterSymbol === sym && styles["chipActive"])}
+                  aria-pressed={filterSymbol === sym}
+                  onClick={() => {
+                    setFilterSymbol(sym);
+                    setPreviewSymbol(sym);
+                  }}
+                >
+                  {sym}
+                </button>
+              ))}
+            </section>
+          ) : null}
+
+          {error !== null ? (
+            <div className={styles["emptyPanel"]} role="alert">
+              <h2 className={styles["emptyTitle"]}>Perps markets unavailable</h2>
+              <p className={styles["emptyBody"]}>{error}</p>
+              <button
+                type="button"
+                className={styles["ghostBtn"]}
+                onClick={() => void loadMarkets()}
+              >
+                Retry feed
+              </button>
+            </div>
+          ) : loading && data === null ? (
+            <div className={styles["emptyPanel"]}>
+              <h2 className={styles["emptyTitle"]}>Loading live perps markets…</h2>
+              <p className={styles["emptyBody"]}>
+                Fetching mark prices, funding rates, and open interest across Solana venues.
+              </p>
+            </div>
+          ) : visibleSymbols.length === 0 ? (
+            <div className={styles["emptyPanel"]}>
+              <h2 className={styles["emptyTitle"]}>No live perps markets reported</h2>
+              <p className={styles["emptyBody"]}>
+                None of the configured Solana perpetual venues returned active markets right now.
+              </p>
+            </div>
+          ) : (
+            visibleSymbols.map((sym) => (
+              <PerpsMarketTable
+                key={sym}
+                symbol={sym}
+                rows={data?.marketsBySymbol[sym] ?? []}
+                onPreview={setPreviewSymbol}
+              />
+            ))
+          )}
+        </section>
+
+        <PerpsPreviewPanel
+          symbols={symbols}
+          selectedSymbol={activePreviewSymbol}
+          onSelectSymbol={setPreviewSymbol}
+          maxLeverage={maxLeverageForSelected}
+          initialPreview={initialPreview}
+          initialError={initialPreviewError}
+        />
+      </div>
+
+      <p className={styles["footNote"]}>
+        Previews are read-only estimates checked against server-side leverage, notional, and
+        freshness guardrails. Missing venue metrics appear as — and are never synthesized.
+      </p>
+    </article>
+  );
+}

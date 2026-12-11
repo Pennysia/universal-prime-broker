@@ -12,6 +12,8 @@ import { isCurrent } from "./NavLinks";
 const FEED_TABS = [
   { href: "/", label: "Store" },
   { href: "/swap", label: "Swap" },
+  { href: "/perps", label: "Perps" },
+  { href: "/new-tokens", label: "New Tokens" },
   { href: "/report", label: "Fill Report" },
   { href: "/compare", label: "Compare" },
   { href: "/providers", label: "Providers" },

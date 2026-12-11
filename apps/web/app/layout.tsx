@@ -9,9 +9,9 @@ import { AppHeader } from "../components/shell/AppHeader";
 import headerStyles from "../components/shell/AppHeader.module.css";
 import { CategoryBar } from "../components/shell/CategoryBar";
 import { IntroButton } from "../components/shell/IntroButton";
-import { NavSearch } from "../components/shell/NavSearch";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
+import { GlobalSearch } from "../components/shell/search/GlobalSearch";
 import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
 import { parseTheme, THEME_COOKIE } from "../lib/ui/theme";
@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </a>
       {showAnnounce ? <Announcement /> : null}
       <AppHeader
-        search={<NavSearch />}
+        search={<GlobalSearch />}
         actions={
           <>
             <IntroButton />

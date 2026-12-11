@@ -1,0 +1,236 @@
+import type { UnixMs } from "@upb/core/model/amount";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { describe, expect, it } from "vitest";
+import manifest from "../../../app/manifest";
+import robots from "../../../app/robots";
+import sitemap from "../../../app/sitemap";
+import { enrichTokens, type TokenMarketData } from "../../../lib/market/catalog";
+import { PROVIDER_PROFILES } from "../../../lib/providers/catalog";
+import { markup } from "../../../lib/ui/testing";
+import { AnnouncementBar } from "./AnnouncementBar";
+import { BundleCards, buildBundles, bundleCompareHref } from "./BundleCards";
+import { CardRail } from "./CardRail";
+import { computeSectorIndices, SectorIndexStrip } from "./SectorIndexStrip";
+
+const UP_SPARK = Array.from({ length: 30 }, (_, i) => 100 + i * 0.6);
+const DOWN_SPARK = Array.from({ length: 30 }, (_, i) => 120 - i * 0.5);
+
+function sampleMarketRows(): TokenMarketData[] {
+  const bySymbol = new Map(REVIEWED_TOKENS.map((token) => [token.symbol, token]));
+  const observedAt = 1_740_000_000_000 as UnixMs;
+  const rows: TokenMarketData[] = [];
+
+  const add = (
+    symbol: string,
+    priceUsd: number,
+    change24hPct: number,
+    sparkline7d: readonly number[],
+  ) => {
+    const token = bySymbol.get(symbol);
+    if (!token) return;
+    rows.push({
+      mint: token.mint,
+      priceUsd,
+      change1hPct: 0,
+      change24hPct,
+      change7dPct: change24hPct * 2,
+      marketCapUsd: 1_000_000_000,
+      volume24hUsd: 100_000_000,
+      high24hUsd: priceUsd * 1.05,
+      low24hUsd: priceUsd * 0.95,
+      sparkline7d,
+      observedAt,
+    });
+  };
+
+  add("SOL", 180, 4.0, UP_SPARK);
+  add("USDC", 1.0, 0.0, UP_SPARK);
+  add("USDT", 1.0, 0.02, UP_SPARK);
+  add("mSOL", 220, 4.4, UP_SPARK);
+  add("JUP", 0.95, 8.0, UP_SPARK);
+  add("RAY", 3.5, 4.0, UP_SPARK);
+  add("JTO", 2.8, 2.0, UP_SPARK);
+  add("PYTH", 0.42, -2.0, DOWN_SPARK);
+  add("BONK", 0.000024, -6.0, DOWN_SPARK);
+  add("WIF", 1.4, -2.0, DOWN_SPARK);
+
+  return rows;
+}
+
+describe("AnnouncementBar", () => {
+  it("highlights live liquidity sources, links to /report, and has zero inline styles", () => {
+    const html = markup(<AnnouncementBar />);
+
+    expect(html).toContain(`${PROVIDER_PROFILES.length} live Solana liquidity sources`);
+    expect(html).toContain("fill-quality audit");
+    expect(html).toContain('href="/report"');
+    expect(html).toContain('aria-label="Dismiss announcement"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("SectorIndexStrip", () => {
+  it("computes equal-weighted 24h performance per Solana sector", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
+    const sectors = computeSectorIndices(tokens);
+
+    expect(sectors.map((s) => s.label)).toEqual([
+      "Core L1",
+      "Stablecoins",
+      "DeFi",
+      "Liquid Staking",
+      "Memecoins",
+    ]);
+
+    const byId = new Map(sectors.map((s) => [s.id, s]));
+    expect(byId.get("core-l1")?.change24hPct).toBeCloseTo(4.0, 5);
+    expect(byId.get("stablecoins")?.change24hPct).toBeCloseTo(0.01, 5);
+    // DeFi equal-weighted: (8 + 4 + 2 - 2) / 4 = 3.0%
+    expect(byId.get("defi")?.change24hPct).toBeCloseTo(3.0, 5);
+    expect(byId.get("liquid-staking")?.change24hPct).toBeCloseTo(4.4, 5);
+    // Memecoins equal-weighted: (-6 + -2) / 2 = -4.0%
+    expect(byId.get("memecoins")?.change24hPct).toBeCloseTo(-4.0, 5);
+  });
+
+  it("fails closed to null when market changes are missing", () => {
+    const unpriced = enrichTokens(REVIEWED_TOKENS);
+    const sectors = computeSectorIndices(unpriced);
+
+    for (const sector of sectors) {
+      expect(sector.change24hPct).toBeNull();
+      expect(sector.pricedCount).toBe(0);
+    }
+
+    const html = markup(<SectorIndexStrip tokens={unpriced} />);
+    expect(html).toContain("Solana Sectors");
+    expect(html).toContain("Core L1");
+    expect(html).toContain("Liquid Staking");
+    expect(html).toContain('href="/category/tokens"');
+    expect(html).toContain('href="/category/stables"');
+    expect(html).toContain('href="/category/lsts"');
+    expect(html).toContain('href="/category/memes"');
+    expect(html).toContain("—");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("CardRail", () => {
+  it("renders accessible Previous/Next EdgeArrows, labeled rail list, and zero inline styles", () => {
+    const html = markup(
+      <CardRail
+        id="test-rail"
+        title="Featured."
+        lead="Scroll horizontally."
+        noun="cards"
+        foot="Note"
+      >
+        <li>Card one</li>
+        <li>Card two</li>
+      </CardRail>,
+    );
+
+    expect(html).toContain('id="test-rail"');
+    expect(html).toContain("Featured.");
+    expect(html).toContain("Scroll horizontally.");
+    expect(html).toContain('aria-label="Previous cards"');
+    expect(html).toContain('aria-label="Next cards"');
+    expect(html).toContain('aria-label="Featured. horizontal list"');
+    expect(html).toContain("Card one");
+    expect(html).toContain("Note");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("supports edge-placed arrows without inline styles", () => {
+    const html = markup(
+      <CardRail id="edge-rail" title="Baskets" noun="baskets" arrows="edges">
+        <li>Item</li>
+      </CardRail>,
+    );
+
+    expect(html).toContain('aria-label="Previous baskets"');
+    expect(html).toContain('aria-label="Next baskets"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("BundleCards", () => {
+  it("builds curated Solana bundles with weighted 24h returns and deep links", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
+    const bundles = buildBundles(tokens);
+
+    expect(bundles.map((b) => b.title)).toEqual(["Solana Core", "DeFi Stack", "Ecosystem Movers"]);
+
+    // Solana Core: 50%*4.0 + 25%*0.0 + 25%*4.4 = 3.1%
+    expect(bundles[0]?.change24hPct).toBeCloseTo(3.1, 5);
+    expect(bundles[0]?.compareHref).toBe("/compare?tokens=SOL,USDC,mSOL");
+    expect(bundles[0]?.swapHref).toBe("/swap");
+    expect(bundles[0]?.spark24h).not.toBeNull();
+
+    // DeFi Stack: 30%*8 + 25%*4 + 25%*2 + 20%*(-2) = 3.5%
+    expect(bundles[1]?.change24hPct).toBeCloseTo(3.5, 5);
+    expect(bundles[1]?.compareHref).toBe("/compare?tokens=JUP,RAY,JTO,PYTH");
+
+    // Ecosystem Movers: 50%*(-6) + 50%*(-2) = -4.0%
+    expect(bundles[2]?.change24hPct).toBeCloseTo(-4.0, 5);
+    expect(bundles[2]?.compareHref).toBe("/compare?tokens=BONK,WIF");
+
+    expect(bundleCompareHref(["SOL", "USDC"])).toBe("/compare?tokens=SOL,USDC");
+  });
+
+  it("renders bundle cards inside CardRail with allocations, Compare, and Swap links", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
+    const html = markup(<BundleCards tokens={tokens} />);
+
+    expect(html).toContain("Curated Bundles.");
+    expect(html).toContain("Solana Core");
+    expect(html).toContain("DeFi Stack");
+    expect(html).toContain("Ecosystem Movers");
+    expect(html).toContain('href="/compare?tokens=SOL,USDC,mSOL"');
+    expect(html).toContain('href="/compare?tokens=JUP,RAY,JTO,PYTH"');
+    expect(html).toContain('href="/compare?tokens=BONK,WIF"');
+    expect(html).toContain('href="/swap"');
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).toContain("50%");
+    expect(html).toContain('aria-label="Next bundles"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("PWA manifest, robots, and sitemap", () => {
+  it("generates a standalone Pennysia manifest with the SVG icon", () => {
+    const data = manifest();
+    expect(data.short_name).toBe("Pennysia");
+    expect(data.start_url).toBe("/");
+    expect(data.display).toBe("standalone");
+    expect(data.icons).toEqual([{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }]);
+  });
+
+  it("allows public pages and disallows /api/ and /internal/ in robots.txt", () => {
+    const data = robots();
+    const rules = Array.isArray(data.rules) ? data.rules : [data.rules];
+    expect(rules[0]?.allow).toBe("/");
+    expect(rules[0]?.disallow).toEqual(["/api/", "/internal/"]);
+    expect(data.sitemap).toContain("/sitemap.xml");
+  });
+
+  it("lists static routes, reviewed tokens, categories, and providers in sitemap.xml", () => {
+    const entries = sitemap();
+    const urls = new Set(entries.map((entry) => entry.url));
+
+    expect(urls.has("https://pennysia.com/")).toBe(true);
+    expect(urls.has("https://pennysia.com/swap")).toBe(true);
+    expect(urls.has("https://pennysia.com/report")).toBe(true);
+    expect(urls.has("https://pennysia.com/compare")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/tokens")).toBe(true);
+    expect(urls.has("https://pennysia.com/category/stables")).toBe(true);
+
+    for (const token of REVIEWED_TOKENS) {
+      expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);
+    }
+    for (const provider of PROVIDER_PROFILES) {
+      expect(urls.has(`https://pennysia.com/providers/${encodeURIComponent(provider.id)}`)).toBe(
+        true,
+      );
+    }
+  });
+});

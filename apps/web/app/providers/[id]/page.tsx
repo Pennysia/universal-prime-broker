@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { DeliveryRecordCard } from "../../../components/account/DeliveryRecordCard";
 import { ProviderDetail } from "../../../components/providers/ProviderDetail";
 import { providerProfile } from "../../../lib/providers/catalog";
 
@@ -22,6 +23,7 @@ export default async function ProviderDetailPage({ params }: Props) {
   return (
     <main id="main" tabIndex={-1}>
       <ProviderDetail profile={profile} />
+      <DeliveryRecordCard provider={profile.id} />
     </main>
   );
 }

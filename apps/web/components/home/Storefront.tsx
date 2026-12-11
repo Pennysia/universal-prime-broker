@@ -9,6 +9,8 @@ import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catal
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { CategoryCards } from "./CategoryCards";
 import { Explore } from "./Explore";
+import { BundleCards } from "./extras/BundleCards";
+import { SectorIndexStrip } from "./extras/SectorIndexStrip";
 import { FeaturedTokenCard } from "./FeaturedTokenCard";
 import {
   BiggestMovesCard,
@@ -77,7 +79,7 @@ export function StorefrontView({ market, meta }: StorefrontViewProps) {
       card: <FillAuditCard />,
     },
     {
-      label: "11 Liquidity Sources",
+      label: `${PROVIDER_PROFILES.length} Liquidity Sources`,
       promo: {
         tone: "amber" as const,
         lead: `${PROVIDER_PROFILES.length} Liquidity Sources`,
@@ -108,7 +110,9 @@ export function StorefrontView({ market, meta }: StorefrontViewProps) {
         </HeroCarousel>
       </section>
 
+      <SectorIndexStrip tokens={tokens} />
       <CategoryCards tokens={tokens} />
+      <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
     </div>

@@ -1,0 +1,154 @@
+/**
+ * Wire types for Solana perpetual futures market comparison, order previews,
+ * and launchpad new-token safety-gate responses.
+ */
+
+export type PerpsVenueId = "pacifica" | "phoenix" | "jupiter_perps";
+export type PerpsSide = "long" | "short";
+
+export interface PerpsSourceRef {
+  readonly venue: PerpsVenueId;
+  readonly endpoint: string;
+}
+
+export interface PerpsMarket {
+  readonly symbol: string;
+  readonly venue: PerpsVenueId;
+  readonly markPriceUsd: string;
+  readonly indexPriceUsd: string;
+  readonly fundingRateHourlyBps: number | null;
+  readonly openInterestUsd: string | null;
+  readonly maxLeverage: number;
+  readonly minNotionalUsd: string;
+  readonly takerFeeBps: number | null;
+  readonly maintenanceMarginBps: number;
+  readonly observedAt: number;
+  readonly source: PerpsSourceRef;
+}
+
+export type PerpsVenueStatus =
+  | { readonly venue: PerpsVenueId; readonly ok: true; readonly count: number }
+  | { readonly venue: PerpsVenueId; readonly ok: false; readonly reason: string };
+
+export interface PerpsMarketsResponse {
+  readonly marketsBySymbol: Readonly<Record<string, readonly PerpsMarket[]>>;
+  readonly venues: readonly PerpsVenueStatus[];
+  readonly observedAt: number;
+}
+
+export interface PerpsOrderPreview {
+  readonly venue: PerpsVenueId;
+  readonly symbol: string;
+  readonly side: PerpsSide;
+  readonly sizeUsd: string;
+  readonly collateralUsd: string;
+  readonly leverage: number;
+  readonly entryPriceUsd: string;
+  readonly estLiquidationPriceUsd: string;
+  readonly estFeeUsd: string;
+  readonly priceImpactBps: number;
+  readonly fundingRateHourlyBps: number | null;
+  readonly observedAt: number;
+  readonly source: PerpsSourceRef;
+}
+
+export interface PerpsVenueRefusal {
+  readonly venue: PerpsVenueId;
+  readonly code: string;
+  readonly reason: string;
+}
+
+export interface PerpsPreviewResponse {
+  readonly previews: readonly PerpsOrderPreview[];
+  readonly refusals: readonly PerpsVenueRefusal[];
+  readonly observedAt: number;
+}
+
+export interface PerpsPreviewError {
+  readonly kind: "disabled" | "guardrail" | "unavailable" | "invalid";
+  readonly code: string;
+  readonly title: string;
+  readonly message: string;
+}
+
+export type GateFlag =
+  | "mint_authority_active"
+  | "mint_authority_unknown"
+  | "freeze_authority_active"
+  | "freeze_authority_unknown"
+  | "token2022_transfer_hook"
+  | "token2022_permanent_delegate"
+  | "token2022_pausable"
+  | "token2022_high_transfer_fee"
+  | "token2022_extensions_unknown"
+  | "low_liquidity"
+  | "liquidity_unknown"
+  | "high_holder_concentration"
+  | "holder_concentration_unknown"
+  | "advisory_blocked"
+  | "advisory_caution";
+
+export type TokenGateGrade = "pass" | "caution" | "reject";
+export type AdvisoryStatus = "none" | "caution" | "compromised" | "blocked";
+export type NewTokensFilter = "all" | "passed";
+export type GateCheckStatus = "pass" | "caution" | "reject";
+
+export interface Token2022ExtensionInfo {
+  readonly transferHook: boolean;
+  readonly permanentDelegate: boolean;
+  readonly pausable: boolean;
+  readonly transferFeeBps: number | null;
+}
+
+export interface TokenGateEvaluation {
+  readonly passed: boolean;
+  readonly grade: TokenGateGrade;
+  readonly flags: readonly GateFlag[];
+  readonly reasons: readonly string[];
+}
+
+export interface LaunchpadToken {
+  readonly mint: string;
+  readonly symbol: string;
+  readonly name: string;
+  readonly poolAddress: string;
+  readonly dex: string | null;
+  readonly program: "spl-token" | "token-2022" | "unknown";
+  readonly priceUsd: string | null;
+  readonly liquidityUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly fdvUsd: number | null;
+  readonly top10HoldersPct: number | null;
+  readonly mintAuthority: string | null | undefined;
+  readonly freezeAuthority: string | null | undefined;
+  readonly extensions: Token2022ExtensionInfo | null | undefined;
+  readonly advisoryStatus: AdvisoryStatus | null;
+  readonly createdAt: number | null;
+  readonly observedAt: number;
+  readonly fetchedAt: number;
+  readonly source: { readonly id: string; readonly endpoint: string };
+  readonly gates: TokenGateEvaluation;
+}
+
+export interface NewTokensResponse {
+  readonly tokens: readonly LaunchpadToken[];
+  readonly total: number;
+  readonly filter: NewTokensFilter;
+  readonly observedAt: number;
+  readonly source: { readonly id: string; readonly endpoint: string };
+}
+
+export interface ApiErrorEnvelope {
+  readonly error?: {
+    readonly code?: string;
+    readonly message?: string;
+    readonly detail?: Readonly<Record<string, string | number | boolean | null>>;
+  };
+}
+
+export interface SafetyGateCheckItem {
+  readonly id: string;
+  readonly label: string;
+  readonly status: GateCheckStatus;
+  readonly detail: string;
+}

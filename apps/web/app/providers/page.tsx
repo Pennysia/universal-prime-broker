@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DeliveryRecordCard } from "../../components/account/DeliveryRecordCard";
 import { ProvidersDirectory } from "../../components/providers/ProvidersDirectory";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export default function ProvidersPage() {
   return (
     <main id="main" tabIndex={-1}>
       <ProvidersDirectory />
+      <DeliveryRecordCard />
     </main>
   );
 }

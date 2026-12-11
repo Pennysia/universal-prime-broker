@@ -1,8 +1,10 @@
 "use client";
 
 import type { TokenInfo } from "@upb/core/model/amount";
-import { PriceChart } from "../visuals/PriceChart";
 import { BuyBox } from "./BuyBox";
+import { MultiRangeChart } from "./depth/MultiRangeChart";
+import { TokenDepthTabs } from "./depth/TokenDepthTabs";
+import { TokenUtilityBar } from "./depth/TokenUtilityBar";
 import { ProductTabs } from "./ProductTabs";
 import { TokenBreadcrumbBar, TokenIdentityHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
@@ -35,12 +37,19 @@ export function TokenProduct({ token }: TokenProductProps) {
         <div className={styles["leftCol"]}>
           <TokenIdentityHeader token={token} market={vm.tokenMarket} />
 
-          <PriceChart
+          <TokenUtilityBar
+            mint={token.mint}
             symbol={token.symbol}
-            sparkline7d={vm.tokenMarket?.sparkline7d}
+            referencePool={token.referencePool}
             currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
-            change24hPct={vm.tokenMarket?.change24hPct ?? null}
-            change7dPct={vm.tokenMarket?.change7dPct ?? null}
+            onBuy={() => store.setInputs({ sell: activeCounter, buy: token, amount: "" })}
+            onSell={() => store.setInputs({ sell: token, buy: activeCounter, amount: "" })}
+          />
+
+          <MultiRangeChart
+            mint={token.mint}
+            symbol={token.symbol}
+            currentPriceUsd={vm.tokenMarket?.priceUsd ?? null}
           />
 
           <ProductTabs
@@ -80,6 +89,8 @@ export function TokenProduct({ token }: TokenProductProps) {
             about={<TokenAboutPanel token={token} />}
             safety={<TokenSafetyPanel token={token} />}
           />
+
+          <TokenDepthTabs mint={token.mint} symbol={token.symbol} decimals={token.decimals} />
         </div>
 
         <div className={styles["rightCol"]}>

@@ -1,7 +1,8 @@
 import { type UnixMs, wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { Avatar } from "../../components/wallet/Avatar";
-import { PrivyWalletButtonView, WalletButton } from "../../components/wallet/WalletButton";
+import { PrivyWalletButtonView } from "../../components/wallet/PrivyWalletButtonView";
+import { WalletButton } from "../../components/wallet/WalletButton";
 import { markup, structure } from "../ui/testing";
 import type { PrivySnapshot } from "./privy-bridge";
 import {
