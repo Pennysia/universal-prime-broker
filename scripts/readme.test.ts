@@ -419,4 +419,19 @@ describe("Operations runbook drift checks", () => {
     expect(documented.length).toBeGreaterThan(0);
     expect(documented).toEqual(registered);
   });
+
+  it("does not claim active server-side enforcement for options not wired in app.ts", () => {
+    const appSrc = readFileSync(`${REPO_ROOT}packages/server/src/app.ts`, "utf8");
+    const providersDoc = readFileSync(`${REPO_ROOT}docs/operations/providers.md`, "utf8");
+    if (!appSrc.includes("geoBlockedCountries")) {
+      expect(flat(runbook)).toContain("Server-side geoblocking enforcement is not yet active");
+      expect(flat(providersDoc)).toContain("server-side enforcement is not yet active");
+    }
+    if (!appSrc.includes("trustedProxyCidrs")) {
+      expect(flat(runbook)).toContain("does not yet wire `config.server.trustedProxyCidrs`");
+    }
+    if (!appSrc.includes("rpcRps")) {
+      expect(flat(runbook)).toContain("does not yet wire `config.solana.rpcRps`");
+    }
+  });
 });

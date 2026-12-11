@@ -184,8 +184,9 @@ All 11 providers in `PROVIDER_ORDER`:
     collection account; UPB verifies `expectOut >= toTokenAmount` and enforces the user's floor.
   - **Regional compliance:** Binance strictly blocks prohibited jurisdictions on both server and
     client IPs (`40301`/`40302`, including US and territories, GB, CA, NL, IR, CU, KP, and
-    UA-Crimea/DPR/LPR; JP conditional). Deploy only from eligible regions and configure
-    `GEO_BLOCKED_COUNTRIES` as appropriate; never proxy around regional restrictions.
+    UA-Crimea/DPR/LPR; JP conditional). Deploy only from eligible regions and enforce regional
+    blocking at your reverse proxy or CDN edge (`GEO_BLOCKED_COUNTRIES` is parsed at boot, but
+    server-side enforcement is not yet active on `main`); never proxy around regional restrictions.
   - See [packages/sources/src/binance/NOTES.md](../../packages/sources/src/binance/NOTES.md).
 
 ### Hashflow RFQ (`hashflow`)

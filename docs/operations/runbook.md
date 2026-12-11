@@ -53,22 +53,24 @@ socket peer by default, folding IPv4-mapped IPv6 to IPv4 and grouping IPv6 clien
 | Variable | Default (config / Compose) | Operational behavior |
 |---|---|---|
 | `TRUSTED_PROXY_HOPS` | `0` / `1` | Number of hops (`0`–`5`) to count from the right of `X-Forwarded-For`. Ignored unless the socket peer is trusted. Set to `1` behind Caddy alone; raise to `2` if a CDN (e.g. Cloudflare) sits in front of Caddy, and configure Caddy's global `servers { trusted_proxies ... }` so Caddy preserves the upstream header. |
-| `TRUSTED_PROXY_CIDRS` | unset (loopback only) / `172.16.0.0/12,10.0.0.0/8` | Up to 32 comma-separated IPv4/IPv6 CIDRs allowed to supply `X-Forwarded-For` and edge country headers alongside loopback (`127.0.0.0/8`, `::1`). Malformed CIDRs stop boot. Always restrict this to your actual reverse-proxy subnet(s). |
-| `GEO_BLOCKED_COUNTRIES` | unset (off) | Up to 64 comma-separated ISO 3166-1 alpha-2 country codes (e.g. `CU,IR,KP`). When configured, trade and order routes refuse requests whose trusted edge proxy sets `CF-IPCountry` or `X-Country` to a listed code. Untrusted peers cannot spoof these headers. Note that some keyed providers (Binance Wallet, LiquidMesh) also enforce their own server-IP and client-jurisdiction restrictions; see [providers.md](providers.md). |
+| `TRUSTED_PROXY_CIDRS` | unset (loopback only) / `172.16.0.0/12,10.0.0.0/8` | Up to 32 comma-separated IPv4/IPv6 CIDRs parsed and validated at boot (malformed CIDRs stop boot). `createRouter()` supports `trustedProxyCidrs`, **but `createApp()` in `packages/server/src/app.ts` does not yet wire `config.server.trustedProxyCidrs` into `createRouter()` on `main`**, so at runtime only loopback peers (`127.0.0.0/8`, `::1`) are trusted for `X-Forwarded-For`. Enforce per-IP rate limiting at Caddy or your CDN until `app.ts` wires this option. |
+| `GEO_BLOCKED_COUNTRIES` | unset (off) | Up to 64 comma-separated ISO 3166-1 alpha-2 country codes (e.g. `CU,IR,KP`) parsed and validated at boot and logged as a count in `boot.config`. **Server-side geoblocking enforcement is not yet active on `main`** — requests carrying `CF-IPCountry` or `X-Country` are not rejected by `packages/server/` yet. Enforce regional restrictions at your reverse proxy or CDN edge until server-side enforcement lands. Some keyed providers (Binance Wallet, LiquidMesh) also enforce their own server-IP and client-jurisdiction restrictions; see [providers.md](providers.md). |
 
 ### Paid Solana RPC throughput (`SOLANA_RPC_RPS`)
 
-- When `SOLANA_RPC_RPS` is **unset**, the RPC pacer (`packages/solana/src/rpc/pace.ts`) enforces
-  the conservative public profile over a `10 s` sliding window: `80` items overall (`8 req/s`) and
-  `30` per method (`3 req/s`), plus single-call `1.3 s` spacing on `getTransaction` when using the
-  default `https://api.mainnet-beta.solana.com`.
+- The RPC pacer (`packages/solana/src/rpc/pace.ts`) enforces the conservative public profile over
+  a `10 s` sliding window: `80` items overall (`8 req/s`) and `30` per method (`3 req/s`), while
+  keeping `25%` (`INTERACTIVE_RESERVE_SHARE`) reserved for interactive swap, simulation, and
+  settler calls so background report scans never starve live trading, plus single-call `1.3 s`
+  spacing on `getTransaction` when using the default `https://api.mainnet-beta.solana.com`.
 - Set `SOLANA_RPC_URL` to a dedicated HTTPS RPC (such as Helius) for production. Any non-default
   URL unlocks 10-item `getTransaction` batches for reports.
-- Set `SOLANA_RPC_RPS` (`1`–`500`) to match your paid tier's safe ceiling (leave ~20% headroom
-  below your provider's hard limit). The pacer sets `overall = SOLANA_RPC_RPS * 10` per `10 s`
-  window and `perMethod = floor(overall * 0.5)`, while keeping `25%` (`INTERACTIVE_RESERVE_SHARE`)
-  reserved for interactive swap, simulation, and settler calls so background report scans never
-  starve live trading.
+- `SOLANA_RPC_RPS` (`1`–`500`) is parsed and validated at boot (`packages/config/src/parse.ts`),
+  and `createRpc()`/`limitsFor()` support scaling to `overall = SOLANA_RPC_RPS * 10` per `10 s`
+  and `perMethod = floor(overall * 0.5)`. **However, `createApp()` in `packages/server/src/app.ts`
+  does not yet wire `config.solana.rpcRps` into `createRpc()` on `main`**, so the server
+  currently always runs with the default `80` / `30` per `10 s` pacer limits regardless of
+  `SOLANA_RPC_RPS`.
 
 ## 2. Secret management, rotation, and zero-secret logging
 
@@ -250,7 +252,7 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
    `SENDER_URL=off` and restart `server` to route exclusively through `SOLANA_RPC_URL` (this also
    removes the Sender tip from composed transactions).
 3. If the primary RPC endpoint is down, switch `SOLANA_RPC_URL` to a standby HTTPS Solana RPC
-   endpoint, set an appropriate `SOLANA_RPC_RPS`, and restart `server`.
+   endpoint and restart `server`.
 4. Remind affected users that already-broadcast transactions can be verified on chain by signature
    even if the server restarted during the outage.
 
@@ -282,11 +284,13 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 2. If you are on a paid RPC, check your vendor dashboard for your plan's actual RPS / CU-per-second
    ceiling (remember `getTransactions` and `simulateTransaction` often cost higher CU weights than
    simple reads).
-3. Lower `SOLANA_RPC_RPS` in `.env` (for example from `50` to `25`) and restart `server` so the
-   local pacer stays below the provider's burst threshold.
-4. Check for abusive client traffic flooding report creation (`POST /api/v1/reports`) by verifying
-   `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` are configured correctly so per-IP rate limiting
-   is not collapsing all users into one shared bucket (or failing to key on real client IPs).
+3. Note that `createApp()` on `main` does not yet wire `SOLANA_RPC_RPS` into `createRpc()` (so the
+   server currently uses the default `8 req/s` overall / `3 req/s` per-method pacer). If you still
+   see `429` responses on a paid tier, verify CU-weighted rate limits or upgrade your RPC plan.
+4. Check for abusive client traffic flooding report creation (`POST /api/v1/reports`). Because
+   `createApp()` on `main` does not yet wire `TRUSTED_PROXY_CIDRS` into `createRouter()`, requests
+   from a non-loopback proxy (such as the Docker `caddy` container) currently fall into one shared
+   peer bucket; apply per-client-IP rate limiting at Caddy or your CDN edge if needed.
 
 ---
 

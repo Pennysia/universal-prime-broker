@@ -469,7 +469,7 @@ stops the start with a message naming the variable, never its value.
 | `COINGECKO_API_KEY` | unset (keyless) | A Demo or paid CoinGecko key |
 | `COINGECKO_PLAN` | `auto` | Which host the key belongs to: `auto`, `demo` or `pro` (`demo` and `pro` need a key) |
 | `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC (https, or http on localhost); may carry a key, never logged |
-| `SOLANA_RPC_RPS` | unset (default safe profile) | Optional paid Solana RPC ceiling in requests per second (`1`–`500`) |
+| `SOLANA_RPC_RPS` | unset (default safe profile) | Optional paid Solana RPC ceiling (`1`–`500` req/s); parsed at boot, not yet wired into `createRpc()` in `app.ts` on `main` |
 | `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
 | `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |
 | `ZEROX_API_KEY` | unset (off) | Optional 0x Solana Swap API key (`0x-api-key`) |
@@ -490,8 +490,8 @@ stops the start with a message naming the variable, never its value.
 | `API_HOST` | `127.0.0.1` | Address the API binds to |
 | `API_PORT` | `4020` | Port the API listens on (`1`–`65535`) |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (`0`–`5`) |
-| `TRUSTED_PROXY_CIDRS` | unset (loopback only) | Comma-separated IPv4/IPv6 CIDRs of reverse proxies allowed to supply `X-Forwarded-For` and edge country headers |
-| `GEO_BLOCKED_COUNTRIES` | unset (off) | Comma-separated ISO 3166-1 alpha-2 country codes blocked on trade/order routes behind a trusted proxy (`CF-IPCountry` or `X-Country`) |
+| `TRUSTED_PROXY_CIDRS` | unset (loopback only) | Comma-separated IPv4/IPv6 CIDRs of trusted reverse proxies; parsed at boot, not yet wired into `createRouter()` in `app.ts` on `main` (loopback only until wired) |
+| `GEO_BLOCKED_COUNTRIES` | unset (off) | Comma-separated ISO 3166-1 alpha-2 country codes; parsed at boot, server-side geoblocking enforcement is not yet active on `main` |
 | `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
