@@ -183,7 +183,9 @@ resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=o
 and drops the tip from both the composer and the checks.
 
 **Reading swaps for the report.** `getSignaturesForAddress` for the window, then
-`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) in batches of 10. Amounts
+`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) for each signature: in
+batches of 10, except on the default public endpoint, where it goes one call at a time (below).
+Amounts
 are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
 wallet signed it and it succeeded; balances are summed per account the wallet owns, with wSOL
 merged into SOL; the network fee counts only when the wallet paid it; rent comes from the
@@ -193,8 +195,16 @@ Token-2022 mints with an extension that changes amounts, their meaning or who co
 (transfer fee, interest-bearing, transfer hook, permanent delegate, scaled amount, pausable,
 confidential transfer fee, or any extension not reviewed) are shown as unsupported (`packages/solana/src/read/`).
 
-The RPC client paces itself under the public endpoint's limits (8 requests per second
-overall, 3 per method) and never retries into a 429.
+**Pacing.** The RPC client paces every URL below the public endpoint's published limits (about
+100 requests per 10 s per IP, 40 per method). It counts items, not requests (a batch of 10
+counts 10), over a 10 s window: at most 80 overall and 30 per method, so 8 a second and 3 a
+second per method (`packages/solana/src/rpc/pace.ts`). The default endpoint,
+`api.mainnet-beta.solana.com`, is stricter than published: on 2026-12-10 one batch of 10
+`getTransaction` calls made it refuse that method for about 17 s, while single calls 1.3 s apart
+all passed. So on that endpoint `getTransaction` goes one call at a time, at least 1.3 s apart;
+this spacing is what sets a report's duration ([Run it](#run-it)). A call that would wait more
+than 15 s for its turn fails at once as paced instead of queueing, and after a 429 every call
+fails at once for 5 s: the client never retries into a 429.
 
 ## How the numbers are computed
 

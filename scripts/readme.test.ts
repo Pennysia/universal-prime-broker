@@ -13,7 +13,11 @@ import {
 import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
 import { REPORT_LIMITS } from "../packages/server/src/services/report/request";
 import { MAX_BATCH } from "../packages/solana/src/rpc/batch";
-import { PUBLIC_MAINNET_LIMITS, PUBLIC_RPC_LIMITS } from "../packages/solana/src/rpc/pace";
+import {
+  PUBLIC_MAINNET_LIMITS,
+  PUBLIC_MAINNET_ORIGIN,
+  PUBLIC_RPC_LIMITS,
+} from "../packages/solana/src/rpc/pace";
 import { REPO_ROOT } from "./repo";
 
 const README = readFileSync(`${REPO_ROOT}README.md`, "utf8");
@@ -127,5 +131,35 @@ describe("README and .env.example timing claims", () => {
   it("states how other RPC URLs read: batches, per-method rate", () => {
     expect(runIt).toContain(`in batches of ${MAX_BATCH}, up to ${perSecond} a second`);
     expect(flat(ENV_EXAMPLE)).toContain(`in batches of ${MAX_BATCH} (${perSecond} a second)`);
+  });
+});
+
+describe("README: how Solana is used", () => {
+  const solana = flat(section("How Solana is used"));
+  const architecture = flat(readFileSync(`${REPO_ROOT}ARCHITECTURE.md`, "utf8"));
+  const limits = PUBLIC_RPC_LIMITS;
+  const windowS = limits.windowMs / 1000;
+  const spacingMs = PUBLIC_MAINNET_LIMITS.spacingMs?.["getTransaction"] ?? 0;
+
+  it("states the pacer's window and limits", () => {
+    expect(solana).toContain(`over a ${windowS} s window`);
+    expect(solana).toContain(
+      `at most ${limits.overall} overall and ${limits.perMethod} per method`,
+    );
+    expect(solana).toContain(
+      `so ${limits.overall / windowS} a second and ${limits.perMethod / windowS} a second per method`,
+    );
+    expect(solana).toContain(`wait more than ${limits.maxWaitMs / 1000} s`);
+    expect(solana).toContain(`fails at once for ${limits.backOffMs / 1000} s`);
+  });
+
+  it("states that only the default endpoint spaces getTransaction", () => {
+    expect(PUBLIC_MAINNET_LIMITS.spacingMs).toEqual({ getTransaction: spacingMs });
+    expect(PUBLIC_RPC_LIMITS.spacingMs).toBeUndefined();
+    expect(solana).toContain(`\`${new URL(PUBLIC_MAINNET_ORIGIN).host}\``);
+    expect(solana).toContain(`at least ${spacingMs / 1000} s apart`);
+    expect(solana).toContain(`in batches of ${MAX_BATCH}, except on the default public endpoint`);
+    expect(solana).not.toMatch(/`\) in batches of 10\. /);
+    expect(architecture).toContain(`one at a time, ${spacingMs / 1000} s apart`);
   });
 });
