@@ -1,0 +1,58 @@
+# Universal Prime Broker production TLS reverse proxy (Caddy v2).
+# Set DOMAIN in the environment (e.g. DOMAIN=swap.example.com) for automatic Let's Encrypt TLS.
+#
+# Topology:
+#   Internet --(HTTPS)--> caddy --(/api/*)--> server:{$API_PORT:4020}
+#                               --(other)---> web:3000
+#                               --(/internal/*)---> 404 (blocked from public internet)
+#
+# Caddy is the sole public entrypoint (TRUSTED_PROXY_HOPS=1). By default Caddy v2 reverse_proxy
+# strips untrusted client-supplied X-Forwarded-For and forwards only {remote_host} so rate
+# limiting keys on the real client IP. If you place an additional CDN (such as Cloudflare) in
+# front of Caddy, configure global `servers { trusted_proxies ... }` so Caddy preserves the
+# trusted chain and appends {remote_host}, and raise TRUSTED_PROXY_HOPS accordingly.
+
+{
+	# Uncomment to receive ACME certificate expiry notices:
+	# email ops@example.com
+	admin off
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	# Block internal operator routes (/internal/*) from the public internet.
+	# To expose them to a private management CIDR or VPN, replace `respond 404` with a
+	# `remote_ip` allowlist forwarding to server:{$API_PORT:4020} (bearer auth still applies).
+	@internal path /internal /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	# Route API traffic directly to the API server; Caddy manages X-Forwarded-For automatically
+	# (stripping untrusted headers by default, or appending to trusted_proxies when configured).
+	# Keepalive (55s) stays below the API's 65s keepAliveTimeout to avoid idle-socket races, and
+	# health_interval (3s) stays below the API's 5s shutdown drain window so /readyz 503 is seen.
+	handle /api/* {
+		reverse_proxy server:{$API_PORT:4020} {
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+			health_uri /readyz
+			health_interval 3s
+			health_timeout 3s
+			fail_duration 10s
+			transport http {
+				keepalive 55s
+			}
+		}
+	}
+
+	# Route all web UI pages and assets to Next.js (which sets its own per-request nonce CSP).
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+}

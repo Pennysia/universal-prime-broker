@@ -1,9 +1,10 @@
 /**
  * The API process: parse the config once, build the app, serve it with @hono/node-server on
- * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT stops the app, closes the server
- * and exits (exit 1 if that does not finish within the grace period). A boot that fails at
- * create, listen or start logs boot.failed with that stage and exits 1. The only file allowed
- * to call serve() and process.on().
+ * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT drains the app, closes the server,
+ * stops the app and exits (exit 1 if that does not finish within the grace period). Unhandled
+ * rejections and uncaught exceptions log boot.failed via crashFields and trigger the same
+ * shutdown with exit 1. A boot that fails at create, listen or start logs boot.failed with
+ * that stage and exits 1. The only file allowed to call serve() and process.on().
  */
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
@@ -14,8 +15,9 @@ import { loadConfig } from "@upb/config/load";
 import { ConfigError } from "@upb/config/parse";
 import type { Config } from "@upb/config/schema";
 import { type App, type AppDeps, type AppOverrides, createApp } from "@upb/server/app";
+import { errorOf } from "@upb/server/http/respond";
 import { crashFields, createLogger } from "@upb/server/infra/log";
-import { createShutdown, SHUTDOWN_GRACE_MS } from "./shutdown";
+import { createShutdown, SHUTDOWN_DRAIN_MS, SHUTDOWN_GRACE_MS } from "./shutdown";
 
 /**
  * Node HTTP timeouts. keepAliveTimeout 65 s: Next's rewrite proxy keeps idle sockets with no
@@ -31,6 +33,8 @@ export const SERVER_OPTIONS = {
 
 type Clock = AppDeps["clock"];
 
+export type ProcessErrorEvent = "unhandledRejection" | "uncaughtException";
+
 export interface StartOptions {
   config: Config;
   /** Overrides the configured port (tests pass 0 for a free one). */
@@ -39,8 +43,14 @@ export interface StartOptions {
   overrides?: AppOverrides;
   /** Signal registration; tests pass a recorder instead of the process. */
   onSignal?: (signal: "SIGTERM" | "SIGINT", handler: () => void) => void;
+  /** Crash-event registration; tests pass a recorder instead of the process. */
+  onProcessError?: (event: ProcessErrorEvent, handler: (thrown: unknown) => void) => void;
   exit?: (code: number) => void;
   write?: (line: string) => void;
+  /** Optional pre-close readiness drain delay; defaults to SHUTDOWN_DRAIN_MS in production. */
+  drainMs?: number;
+  /** Optional timers override (tests pass fakeTimers to exercise shutdown windows without sleeping). */
+  timers?: AppDeps["timers"];
 }
 
 export interface Running {
@@ -57,7 +67,7 @@ function processDeps(options: StartOptions): AppDeps {
     fetch: options.fetch ?? globalThis.fetch,
     log: createLogger({ level: options.config.logLevel, write, now: () => clock.now() }),
     random: (n) => new Uint8Array(randomBytes(n)),
-    timers: {
+    timers: options.timers ?? {
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
       setInterval: (fn, ms) => setInterval(fn, ms).unref(),
@@ -66,12 +76,25 @@ function processDeps(options: StartOptions): AppDeps {
   };
 }
 
-function listen(app: App, host: string, port: number): Promise<ReturnType<typeof serve>> {
+function isReadyz(request: Request): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+  return pathname === "/readyz";
+}
+
+function listen(
+  app: App,
+  host: string,
+  port: number,
+  isDraining: () => boolean,
+): Promise<ReturnType<typeof serve>> {
   return new Promise((resolve, reject) => {
     const listening = serve(
       {
         fetch: (request, env) =>
-          app.fetch(request, { peer: env.incoming.socket.remoteAddress ?? "" }),
+          isDraining() && isReadyz(request)
+            ? errorOf("unavailable", { reason: "draining" })
+            : app.fetch(request, { peer: env.incoming.socket.remoteAddress ?? "" }),
         hostname: host,
         port,
         serverOptions: SERVER_OPTIONS,
@@ -97,27 +120,51 @@ export async function startServer(options: StartOptions): Promise<Running> {
     throw failed("create", thrown);
   }
   const host = config.server.host;
+  let draining = false;
   let server: ReturnType<typeof serve>;
   try {
-    server = await listen(app, host, options.port ?? config.server.port);
+    server = await listen(app, host, options.port ?? config.server.port, () => draining);
   } catch (thrown) {
     throw failed("listen", thrown);
   }
   const port = (server.address() as AddressInfo).port;
   deps.log.info("boot.listening", { host, port });
 
+  const drainable = app as App & { drain?: () => void };
   const shutdown = createShutdown({
-    app,
+    app: {
+      drain: () => {
+        draining = true;
+        drainable.drain?.();
+      },
+      stop: () => app.stop(),
+    },
     server,
     log: deps.log,
     timers: deps.timers,
     now: () => deps.clock.now(),
     exit: options.exit ?? ((code) => process.exit(code)),
     graceMs: SHUTDOWN_GRACE_MS,
+    drainMs: options.drainMs ?? (config.production ? SHUTDOWN_DRAIN_MS : 0),
   });
   const onSignal = options.onSignal ?? ((signal, handler) => process.on(signal, handler));
   onSignal("SIGTERM", () => void shutdown("SIGTERM"));
   onSignal("SIGINT", () => void shutdown("SIGINT"));
+
+  const onProcessError =
+    options.onProcessError ??
+    (options.onSignal === undefined
+      ? (event: ProcessErrorEvent, handler: (thrown: unknown) => void) => {
+          if (event === "unhandledRejection") process.on("unhandledRejection", handler);
+          else process.on("uncaughtException", handler);
+        }
+      : undefined);
+  const handleCrash = (stage: ProcessErrorEvent) => (thrown: unknown) => {
+    deps.log.error("boot.failed", { stage, ...crashFields(thrown) });
+    void shutdown(stage, true);
+  };
+  onProcessError?.("unhandledRejection", handleCrash("unhandledRejection"));
+  onProcessError?.("uncaughtException", handleCrash("uncaughtException"));
 
   try {
     await app.start();
