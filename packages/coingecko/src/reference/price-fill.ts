@@ -6,6 +6,9 @@
  * `token=` and timeframe, so the same evidence gives the same result, and a budget refusal
  * stays a budget refusal instead of drifting to a different pool. The reserve guard of
  * decision 0006 still applies: a stored pool that is no longer deep enough is `thin_pool`.
+ * A `buyUsd` derived from the sold token's candle (usd-value.ts) is not reproduced: the evidence
+ * does not record that pool, so re-pricing gives the same reference with `buyUsd` null, never a
+ * value from another pool.
  */
 import type { Mint } from "@upb/core/model/amount";
 import type { ReferenceEvidence } from "@upb/core/model/report";
