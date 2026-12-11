@@ -61,6 +61,7 @@ Parameters we intentionally omit:
 Sources:
 - https://titan-exchange.gitbook.io/titan/developer-doc/developers-portal/reference/quote-swap.md (2026-12-11)
 - https://titan-exchange.gitbook.io/titan/developer-doc/swap-api/guides/swap-v2-vs-v3.md (2026-12-11)
+- https://titan-exchange.gitbook.io/titan/developer-doc/dart-swap-api/how-to-use.md (2026-12-11)
 
 ## Response fields we read
 
@@ -71,20 +72,23 @@ Sources:
   - `inAmount`, `outAmount` (JSON u64 numbers, read as exact `bigint` from JSON source text
     via `@upb/solana/json` `parseJsonExact`, never via lossy `Number`).
   - `slippageBps` (u16; must equal `request.slippageBps`).
-  - `platformFee` (must be absent, `null`, or zero; any non-zero or malformed `platformFee` is
+  - `platformFee` (must be absent or `null`; any non-null `platformFee`, including zero, is
     refused).
   - `transaction` (must be absent or `null`; prebuilt transactions are refused).
   - `steps[]`: non-empty `RoutePlanStep` list (`ammKey`, `label`, `inputMint`, `outputMint`,
     `inAmount`, `outAmount`, `allocPpb` in `1..1_000_000_000`). Must form a connected flow from
     `request.sell` to `request.buy` with input-leg amounts summing to `request.amount`.
   - `instructions[]`: short-name objects `{ p: programId, a: [{ p, s, w }], d: base64 }`.
-    Must contain **exactly one** Titan router swap instruction (`T1TAN...`). Only
-    `SetComputeUnitLimit` / `SetComputeUnitPrice` compute-budget instructions and System /
-    Token / Token-2022 / ATA setup/cleanup instructions may accompany it and are discarded;
-    `RequestHeapFrame` or any other program is refused.
+    Must contain **exactly one** Titan router swap instruction (`T1TAN...`), bounded to at most
+    256 per-instruction metas (`MAX_TITAN_IX_ACCOUNTS`) so multi-hop/split routes repeating
+    shared accounts across hops (75-92 metas observed on mainnet for ~50 unique keys) pass while
+    parser work stays bounded. Only `SetComputeUnitLimit` / `SetComputeUnitPrice` compute-budget
+    instructions and System / Token / Token-2022 / ATA setup/cleanup instructions may accompany
+    it and are discarded; `RequestHeapFrame` or any other program is refused.
   - `addressLookupTables[]`: pubkey addresses (at most 16); contents resolved from chain.
   - `computeUnitsSafe` / `computeUnits`: optional u64 compute-unit hint for our composer.
-  - `expiresAtMs`: optional u64 unix millisecond expiry.
+  - `expiresAtMs`: optional u64 unix millisecond expiry; already-expired values
+    (`<= clock.now()` or `< startedAt`) are refused on both `quote()` and `build()`.
 - **No minimum-out field and no price impact field**: Titan returns `outAmount` (expected
   before slippage) and `slippageBps`, with no `otherAmountThreshold` / `minAmountOut` and no
   `priceImpactPct`. We derive `providerMin = floorAfterSlippage(outAmount, slippageBps)` in
@@ -113,18 +117,29 @@ Sources:
     (e.g. `5vfNB9HDAWnLpW3LWYHnAdXpJmkvtkfCC4pZx5Tz47AkvRQc8KGYVnrLDRzQRBKCHh8iZUzqXdNejfMYsJjQ3p66`,
     `5t2fcavMq4ekFAc5Ji5w5tsWn98baiZBNLBLDa7425DfDVbB88rruVqhy1LxhrXqrvAtmTh6FZNA7bnycwe4iZ94`,
     `5nNSFD1FMRT3LvFbdHna1hsfyBCxp8K33wUQ4MBPHKuTsQkswMEpxdGcmEbEgQX999LjzW4c3AvT3wLHfoRg252Z`).
-- Account layout observed on mainnet `SwapRouteV3` transactions (2026-12-11):
+- Account layout observed on mainnet `SwapRouteV3` transactions (2026-12-11; at least 12 leading
+  accounts required):
   - `[0]` payer (`ws`, must be taker)
   - `[1]` user (`ws`, must be taker)
   - `[2]` router authority PDA (`D5YqVMoSxnqeZAKAUUE1Dm3bmjtdxQ5DCF356ozqN9cM`)
   - `[3]` user source token account (`w`, must be taker's input ATA — wSOL ATA when selling SOL)
   - `[4]` user destination token account (`w`, must be taker's output ATA — wSOL ATA when buying SOL with `outputWsol=true`)
-- Data prefix observed on `quote-swap.md` and mainnet `SwapRouteV3` transactions (2026-12-11):
+  - `[5]` `TOKEN_PROGRAM` (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`)
+  - `[6]` `TOKEN_2022_PROGRAM` (`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`)
+  - `[7]` `SYSTEM_PROGRAM` (`11111111111111111111111111111111`)
+  - `[8]` `ATA_PROGRAM` (`ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`)
+  - `[9]` `TITAN_PROGRAM` sentinel (`T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT`)
+  - `[10]` client fee recipient (`TITAN_PROGRAM` sentinel when absent; any other address refused)
+  - `[11]` `positiveSlippageFeeReceiver` (`TITAN_PROGRAM` sentinel when absent; any other address refused)
+- Data prefix observed on `quote-swap.md` and mainnet `SwapRouteV3` transactions (2026-12-11;
+  at least 23 bytes required):
   - byte `0`: discriminator `0x2a`
-  - byte `1`: mode/flags (`0x00` or `0x02` observed)
+  - byte `1`: mode/flags (`0x00` or `0x02` observed; enforced `=== 0x02` SPL-input mode)
   - bytes `2..10`: `inAmount` (u64 LE; checked equal to `request.amount`)
-  - bytes `10..18`: output/min amount (u64 LE)
+  - bytes `10..18`: `outOrMin` / quoted output baseline (u64 LE; checked `>= providerMin`)
   - bytes `18..20`: `slippageBps` (u16 LE; checked equal to `request.slippageBps`)
+  - byte `20`: fee-mode / step header byte
+  - bytes `21..23`: `clientFeeRate` (u16 LE in centi-bps; checked equal to `0`)
 
 ## Plans, rate limits, and fees
 
@@ -143,8 +158,9 @@ Sources:
   client fees require passing `feeAccount` + `feeBps`, which we never send.
   Source: https://titan-exchange.gitbook.io/titan/developer-doc/swap-api/guides/fee-collection.md (2026-12-11).
   Note: `fee-collection.md` also states "If [feeBps is] not specified, the default fee for your
-  account is used" when `feeAccount` is set; since we pass neither and refuse any non-zero
-  `platformFee`, no fee is accepted.
+  account is used" when `feeAccount` is set, and JSON `platformFee` never reports client fees or
+  positive-slippage skims. We omit all fee query parameters, refuse any non-null `platformFee`,
+  and check SwapRouteV3 directly (`accounts[10..11] === TITAN_PROGRAM` and `u16@21 === 0`).
 
 ## Errors
 
@@ -194,10 +210,12 @@ Titan on in production:
 4. **Transaction size tuning (`sizeConstraint=880`)**: confirm that composed v0 transactions
    (compute budget + ATA setup + 2x Lighthouse guards + `SwapRouteV3` + tidy + tip) fit within
    1,232 bytes across multi-hop routes, and tune `sizeConstraint` if needed.
-5. **`SwapRouteV3` instruction bytes & accounts**: confirm `accounts[0..4]`, `u64@2`
-   (`inAmount`), and `u16@18` (`slippageBps`) hold across live Portal responses for SPL->SPL,
-   SOL->SPL, and SPL->SOL swaps, and whether any other swap discriminator is ever returned for
-   `titanSwapVersion=3`.
+5. **`SwapRouteV3` instruction bytes & accounts**: confirm `accounts[0..11]` (including `[5..9]`
+   canonical program slots and `[10..11]` `TITAN_PROGRAM` fee sentinels), `u64@2` (`inAmount`),
+   `u64@10` (`outOrMin` — verify whether it always equals JSON `outAmount` exactly or has any
+   tolerance), `u16@18` (`slippageBps`), and `u16@21` (`clientFeeRate === 0`) hold across live
+   Portal responses for SPL->SPL, SOL->SPL, and SPL->SOL swaps, and whether any other swap
+   discriminator is ever returned for `titanSwapVersion=3`.
 6. **Stand-in quoting with `simulate=false`**: confirm Portal accepts our reviewed stand-in
    addresses with `simulate=false` on `quote` and with default `simulate=true` on `build`.
 7. **Portal Terms of Service**: review the terms presented at https://developer.titan.exchange/
