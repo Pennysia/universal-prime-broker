@@ -55,9 +55,32 @@ export function createReportService(ctx: ModuleContext): {
   };
   const deps = { rpc, coingecko, store, clock, timers, log, orders };
 
+  const canDelete = (id: string, entry: Entry) =>
+    entries.get(id) === entry && entry.finished && !entry.repricer.active();
+
+  const evict = (id: string, entry: Entry) => {
+    void entry.repricer.stop();
+    if (!entry.finished) {
+      entry.job.stop();
+      void entry.job.done.then(() => {
+        if (canDelete(id, entry)) entries.delete(id);
+      });
+      return;
+    }
+    if (entry.repricer.active()) {
+      void entry.repricer.stop().then(() => {
+        if (canDelete(id, entry)) entries.delete(id);
+      });
+      return;
+    }
+    entries.delete(id);
+  };
+
   const prune = () => {
     for (const [id, entry] of entries) {
-      if (entry.finished && (store.get(id) === null || entry.job.state() === null)) {
+      if (store.get(id) === null) {
+        evict(id, entry);
+      } else if (entry.finished && entry.job.state() === null && !entry.repricer.active()) {
         entries.delete(id);
       }
     }
@@ -106,6 +129,7 @@ export function createReportService(ctx: ModuleContext): {
       estimateCalls: estimate.calls,
     };
     store.put({ view: queuedView(spec, now), plan: profile.id, finishedAt: null });
+    prune();
     log.info("report.started", { plan: profile.id, maxSwaps: estimate.swaps });
     const job = startJob(deps, spec);
     const entry: Entry = {
@@ -117,7 +141,12 @@ export function createReportService(ctx: ModuleContext): {
     entries.set(spec.reportId, entry);
     void job.done.then(() => {
       entry.finished = true;
-      if (job.state() === null) entries.delete(spec.reportId);
+      if (
+        (job.state() === null || store.get(spec.reportId) === null) &&
+        canDelete(spec.reportId, entry)
+      ) {
+        entries.delete(spec.reportId);
+      }
     });
     return { reportId: spec.reportId, estimateCalls: estimate.calls };
   }
@@ -127,18 +156,24 @@ export function createReportService(ctx: ModuleContext): {
       get(reportId) {
         const stored = store.get(reportId);
         if (stored === null) {
-          entries.delete(reportId);
+          const entry = entries.get(reportId);
+          if (entry !== undefined) evict(reportId, entry);
           return null;
         }
         const entry = entries.get(reportId);
         if (entry !== undefined) {
-          if (entry.finished && entry.job.state() === null) {
+          if (entry.finished && entry.job.state() === null && !entry.repricer.active()) {
             entries.delete(reportId);
           } else {
             const flight = entry.repricer.poke();
             if (flight !== null) {
               void flight.finally(() => {
-                if (entry.finished && entry.job.state() === null) entries.delete(reportId);
+                if (
+                  canDelete(reportId, entry) &&
+                  (entry.job.state() === null || store.get(reportId) === null)
+                ) {
+                  entries.delete(reportId);
+                }
               });
             }
           }

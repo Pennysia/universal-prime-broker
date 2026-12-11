@@ -1,7 +1,8 @@
 import { parseConfig } from "@upb/config/parse";
 import { decode } from "@upb/core/contract/codec";
 import { CreateReportResponseSchema, ReportViewSchema } from "@upb/core/contract/report";
-import { unixMs } from "@upb/core/model/amount";
+import { wallet as asWallet, unixMs } from "@upb/core/model/amount";
+import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import type { ReportView } from "@upb/core/model/report";
 import { fixedClock } from "@upb/testkit/clock";
 import { fixtureFetch } from "@upb/testkit/fetch";
@@ -12,9 +13,9 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { errorCode, jsonPost, TEST_ORIGIN } from "../../http/testing";
 import { CLIENT_REPORTS_PER_HOUR } from "./admission";
-import { reportModule } from "./module";
-import { createMemoryReportStore } from "./store";
-import { addressOf, testRpc, USDC, WALLET } from "./testing";
+import { createReportService, reportModule } from "./module";
+import { createMemoryReportStore, SWEEP_EVERY_MS } from "./store";
+import { addressOf, SOL, testRpc, USDC, WALLET } from "./testing";
 import { type CandleFailure, NOON, scenarioCoinGecko, scenarioRpc } from "./testing-job";
 
 const PEER = { peer: "198.51.100.30" };
@@ -25,6 +26,8 @@ async function setup(
     unresolved?: boolean;
     plan?: "keyless" | "demo";
     dayRemaining?: number;
+    ttlMs?: number;
+    swaps?: Parameters<typeof scenarioRpc>[0];
   } = {},
 ) {
   const clock = fixedClock(NOON + 60 * 60_000);
@@ -39,7 +42,7 @@ async function setup(
     const counters = coingecko.counters;
     coingecko.counters = () => counters().map((c) => ({ ...c, dayRemaining }));
   }
-  const chain = fakeRpc(scenarioRpc());
+  const chain = fakeRpc(scenarioRpc(options.swaps));
   let nextId = 7;
   const app = await createApp(
     parseConfig({ NODE_ENV: "test" }),
@@ -53,7 +56,10 @@ async function setup(
     {
       rpc: testRpc(chain.fetch, { clock, log, timers }),
       coingecko,
-      reportStore: createMemoryReportStore({ clock }),
+      reportStore: createMemoryReportStore({
+        clock,
+        ...(options.ttlMs === undefined ? {} : { ttlMs: options.ttlMs }),
+      }),
       modules: [reportModule],
     },
   );
@@ -72,7 +78,7 @@ async function setup(
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
-  return { app, clock, timers, coingecko, chain, create, view, settle };
+  return { app, clock, timers, log, coingecko, chain, create, view, settle };
 }
 
 describe("reportModule", () => {
@@ -179,5 +185,100 @@ describe("reportModule", () => {
     const { reportId } = (await other.json()) as { reportId: string };
     await settle(async () => (await view(reportId)).state === "done");
     await app.stop();
+  });
+
+  it("stops an evicted running job and keeps its concurrency slot until it settles", async () => {
+    const clock = fixedClock(NOON + 60 * 60_000);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const fail: CandleFailure = (q) =>
+      q.currency === "token" && q.token === USDC
+        ? { reason: "budget", retryAt: unixMs(clock.now() + 60_000) }
+        : null;
+    const coingecko = scenarioCoinGecko(clock, fail);
+    const store = createMemoryReportStore({ clock, ttlMs: 30_000 });
+    let nextId = 20;
+    const service = createReportService({
+      config: parseConfig({ NODE_ENV: "test" }),
+      clock,
+      timers,
+      log,
+      random: (n) => new Uint8Array(n).fill(nextId++),
+      rpc: testRpc(fakeRpc(scenarioRpc()).fetch, { clock, log, timers }),
+      coingecko,
+      providers: undefined as never,
+      cache: undefined as never,
+      stores: { orders: undefined as never, reports: store },
+      services: {
+        get() {
+          throw new Error("unused");
+        },
+      },
+    });
+    service.start();
+    const { reportId } = await service.api.start(asWallet(WALLET), unixMs(clock.now()), "client-a");
+    for (let i = 0; i < 100 && service.api.get(reportId)?.progress.nextPriceAt === null; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(service.api.get(reportId)?.progress.nextPriceAt).not.toBeNull();
+
+    // Expire the report from the store while the job is paused; polling must not drop
+    // concurrency before the aborted job settles, and stop() must clear all job timers.
+    clock.advance(30_000);
+    expect(service.api.get(reportId)).toBeNull();
+    await expect(
+      service.api.start(asWallet(addressOf(60)), unixMs(clock.now()), "client-b"),
+    ).rejects.toMatchObject({ code: "rate_limited", detail: { scope: "concurrency" } });
+
+    await service.stop();
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("aborts an in-flight PendingRepricer when its finished report is evicted", async () => {
+    const now = NOON + 60 * 60_000;
+    const recentSwap = {
+      n: 1,
+      at: now - 30_000,
+      sell: { mint: SOL, raw: 10n ** 9n },
+      buy: { mint: USDC, raw: 150n * 10n ** 6n },
+    };
+    const ttlMs = INDEX_LAG_MS + 120_000;
+    const { create, view, settle, clock, timers, log, coingecko, app } = await setup({
+      swaps: [recentSwap],
+      ttlMs,
+    });
+    const origCandles = coingecko.candles;
+    let blockReprice = false;
+    let repriceStarted = false;
+    let releaseReprice: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseReprice = resolve;
+    });
+    coingecko.candles = async (q, p) => {
+      if (blockReprice) {
+        repriceStarted = true;
+        await gate;
+      }
+      return origCandles(q, p);
+    };
+    const { reportId } = (await (await create()).json()) as { reportId: string };
+    await settle(async () => (await view(reportId)).state === "done");
+
+    blockReprice = true;
+    clock.advance(INDEX_LAG_MS + 60_000);
+    await view(reportId);
+    await settle(async () => repriceStarted);
+    expect(repriceStarted).toBe(true);
+
+    // Expire the report mid-reprice and trigger sweep/prune before the candle call settles.
+    clock.advance(60_000);
+    timers.tick(SWEEP_EVERY_MS);
+    const gone = await app.fetch(new Request(`${TEST_ORIGIN}/api/v1/reports/${reportId}`), PEER);
+    expect(gone.status).toBe(404);
+    await app.stop();
+    releaseReprice();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(log.entries.some((e) => e.event === "report.repriced")).toBe(false);
+    expect(timers.pending()).toBe(0);
   });
 });

@@ -53,6 +53,8 @@ export interface PendingSource {
 export interface PendingRepricer {
   /** Starts a re-price when one is due and a slot is free; returns it, or null. */
   poke(): Promise<void> | null;
+  /** True while a re-price pass is currently in flight. */
+  active(): boolean;
   /** Aborts any active re-price pass and waits for it to settle. */
   stop(): Promise<void>;
 }
@@ -153,6 +155,7 @@ export function createPendingRepricer(
         });
       return flight;
     },
+    active: () => flight !== null,
     async stop() {
       stopped = true;
       control.abort();
