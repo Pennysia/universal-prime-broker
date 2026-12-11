@@ -17,30 +17,11 @@ import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { CompareChart } from "../visuals/CompareChart";
 import styles from "./pages.module.css";
+import { COMPARE_MAX, DEFAULT_COMPARE_SYMBOLS, parseCompareSymbols } from "./query-params";
 
-export const DEFAULT_COMPARE_SYMBOLS = ["SOL", "JUP", "RAY", "mSOL"] as const;
-export const COMPARE_MAX = 4;
+export { COMPARE_MAX, DEFAULT_COMPARE_SYMBOLS, parseCompareSymbols };
 
 const DOT_CLASSES = ["dot0", "dot1", "dot2", "dot3"] as const;
-
-/** Resolves a `?tokens=SOL,JUP` query param to 1..4 canonical reviewed token symbols. */
-export function parseCompareSymbols(raw: string | string[] | undefined): string[] {
-  const joined = Array.isArray(raw) ? raw.join(",") : (raw ?? "");
-  const parts = joined
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter((s) => s !== "");
-
-  const picked: string[] = [];
-  for (const part of parts) {
-    const match = REVIEWED_TOKENS.find((t) => t.symbol.toLowerCase() === part);
-    if (match && !picked.includes(match.symbol)) {
-      picked.push(match.symbol);
-      if (picked.length >= COMPARE_MAX) break;
-    }
-  }
-  return picked.length > 0 ? picked : [...DEFAULT_COMPARE_SYMBOLS];
-}
 
 function formatHighLow(high: number | null, low: number | null): string {
   if (high === null && low === null) return "—";

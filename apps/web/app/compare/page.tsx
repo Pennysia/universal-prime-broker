@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CompareView, parseCompareSymbols } from "../../components/pages/CompareView";
+import { CompareView } from "../../components/pages/CompareView";
+import { parseCompareSymbols } from "../../components/pages/query-params";
 
 export const metadata: Metadata = {
   title: "Compare tokens · Pennysia",

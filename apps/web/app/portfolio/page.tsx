@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PortfolioView, parsePortfolioTab } from "../../components/pages/PortfolioView";
+import { PortfolioView } from "../../components/pages/PortfolioView";
+import { parsePortfolioTab } from "../../components/pages/query-params";
 
 export const metadata: Metadata = {
   title: "Portfolio · Pennysia",

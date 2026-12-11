@@ -14,12 +14,9 @@ import { useWallet } from "../../lib/wallet/WalletProvider";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import styles from "./pages.module.css";
 import { buildPortfolioSummary } from "./portfolio-math";
+import { type PortfolioTab, parsePortfolioTab } from "./query-params";
 
-export type PortfolioTab = "holdings" | "watchlist";
-
-export function parsePortfolioTab(raw: string | undefined): PortfolioTab {
-  return raw === "watchlist" ? "watchlist" : "holdings";
-}
+export { type PortfolioTab, parsePortfolioTab };
 
 export interface PortfolioViewProps {
   readonly initialTab?: PortfolioTab;
