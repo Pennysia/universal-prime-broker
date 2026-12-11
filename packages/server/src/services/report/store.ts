@@ -60,7 +60,7 @@ export function reportExpiresAt(report: StoredReport, ttlMs: number): number {
   const base = report.view.createdAt + ttlMs;
   const fetched = earliestFetchedAt(report.view);
   if (fetched === null) return base;
-  return Math.min(base, fetched + Math.min(ttlMs, REPORT_TTL_MS));
+  return Math.min(base, fetched + REPORT_TTL_MS);
 }
 
 export function createMemoryReportStore(options: MemoryStoreOptions): MemoryReportStore {

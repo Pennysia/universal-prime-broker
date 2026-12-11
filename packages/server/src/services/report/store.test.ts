@@ -116,4 +116,37 @@ describe("createMemoryReportStore", () => {
     expect(store.get("report-0000000001")).toBeNull();
     expect(store.get("report-0000000002")).toBeNull();
   });
+
+  it("keeps reports alive for ttlMs when a cached candle is older than ttlMs but under 24 h", () => {
+    const clock = fixedClock();
+    const fetchedAt = clock.now();
+    // Candle fetched 5 minutes earlier, then used in a store with a 2-minute report TTL.
+    clock.advance(5 * 60_000);
+    const store = createMemoryReportStore({ clock, ttlMs: 120_000 });
+    store.put(storedReport("report-0000000001", clock.now()));
+    const updated = store.update("report-0000000001", (r) => ({
+      ...r,
+      view: { ...r.view, rows: [rowWithFetchedAt(fetchedAt)] },
+    }));
+    expect(updated).not.toBeNull();
+    clock.advance(120_000 - 1);
+    expect(store.get("report-0000000001")).not.toBeNull();
+    clock.advance(1);
+    expect(store.get("report-0000000001")).toBeNull();
+  });
+
+  it("still enforces the 24 h fetchedAt ceiling when ttlMs is shorter than 24 h", () => {
+    const clock = fixedClock();
+    const fetchedAt = clock.now();
+    // Candle fetched 23 h 59 m earlier: only 1 minute left before the 24 h CoinGecko cap.
+    clock.advance(REPORT_TTL_MS - 60_000);
+    const store = createMemoryReportStore({ clock, ttlMs: 120_000 });
+    const report = storedReport("report-0000000001", clock.now());
+    report.view.rows = [rowWithFetchedAt(fetchedAt)];
+    store.put(report);
+    clock.advance(60_000 - 1);
+    expect(store.get("report-0000000001")).not.toBeNull();
+    clock.advance(1);
+    expect(store.get("report-0000000001")).toBeNull();
+  });
 });
