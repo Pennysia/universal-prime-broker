@@ -49,7 +49,16 @@ importers:
     dependencies:
       '@privy-io/react-auth':
         specifier: 3.52.2
-        version: 3.52.2(@solana-program/system@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/token@0.16.1(@solana/kit@8.6.0(typescript@6.0.3)))(@solana/kit@8.6.0(typescript@6.0.3))(@stripe/stripe-js@1.54.2)(@types/react@19.3.0)(debug@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+        version: 3.52.2(@solana-program/memo@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/system@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/token@0.18.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana/kit@8.6.0(typescript@6.0.3))(@stripe/stripe-js@1.54.2)(@types/react@19.3.0)(debug@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
+      '@solana-program/memo':
+        specifier: 0.16.0
+        version: 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
+      '@solana-program/system':
+        specifier: 0.16.0
+        version: 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
+      '@solana-program/token':
+        specifier: 0.18.0
+        version: 0.18.0(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana/kit':
         specifier: 8.6.0
         version: 8.6.0(typescript@6.0.3)
@@ -1061,6 +1070,11 @@ packages:
   '@simplewebauthn/browser@13.3.0':
     resolution: {integrity: sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ==}
 
+  '@solana-program/memo@0.16.0':
+    resolution: {integrity: sha512-6lFy3qfJ/kWfvnc3rI5goHDLdQdWp1BSdK3Dyi00RnEqvkGGtxr2fHYqU70wwdU6EhMjViFwh5YNqHIFmKD/3w==}
+    peerDependencies:
+      '@solana/kit': ^8.5.0
+
   '@solana-program/system@0.14.1':
     resolution: {integrity: sha512-K6ZiIrAKoJAfcwfUdsoFvfSAxeRJaRrV7BPFTJvUVRS4m3zszN+nLcdaNMMe2F1/zTriZqC+xh+Kgw6ziGUqpQ==}
     peerDependencies:
@@ -1075,6 +1089,11 @@ packages:
     resolution: {integrity: sha512-X9dsvbh+VDq4SuCfvxn95P1DCvtBYHJOBiVmgBJMfW8l/lp8uSwEhy9IurpcdltnGi5kNIkCm4sk4YOXKAMiCw==}
     peerDependencies:
       '@solana/kit': ^8.0.0
+
+  '@solana-program/token@0.18.0':
+    resolution: {integrity: sha512-YNN13I4BxBnGPGk0NzP/LLQMCmJVdunbtgqjl7/Gfp1fDXQrKXh9df8xu+2ayNdvjGJYC4c9D5vZpVetHdyJaQ==}
+    peerDependencies:
+      '@solana/kit': ^8.5.0
 
   '@solana/accounts@8.6.0':
     resolution: {integrity: sha512-yIcrKjbUXzs1K6KkcRJfAHFOsn8Jpp9AeczcHOHQoBv11AxHM5KmdCTv8rnv7OObq696sd3gpbamVxtqnL0meQ==}
@@ -3456,7 +3475,7 @@ snapshots:
 
   '@privy-io/popup@0.0.6': {}
 
-  '@privy-io/react-auth@3.52.2(@solana-program/system@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/token@0.16.1(@solana/kit@8.6.0(typescript@6.0.3)))(@solana/kit@8.6.0(typescript@6.0.3))(@stripe/stripe-js@1.54.2)(@types/react@19.3.0)(debug@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)':
+  '@privy-io/react-auth@3.52.2(@solana-program/memo@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/system@0.16.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana-program/token@0.18.0(@solana/kit@8.6.0(typescript@6.0.3)))(@solana/kit@8.6.0(typescript@6.0.3))(@stripe/stripe-js@1.54.2)(@types/react@19.3.0)(debug@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@base-org/account': 1.1.1(@types/react@19.3.0)(react@19.3.1)(typescript@6.0.3)(use-sync-external-store@1.7.0(react@19.3.1))(zod@4.6.7)
       '@base-ui/react': 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3504,8 +3523,9 @@ snapshots:
       viem: 2.57.17(typescript@6.0.3)(zod@4.6.7)
       zustand: 5.1.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     optionalDependencies:
+      '@solana-program/memo': 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana-program/system': 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
-      '@solana-program/token': 0.16.1(@solana/kit@8.6.0(typescript@6.0.3))
+      '@solana-program/token': 0.18.0(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana/kit': 8.6.0(typescript@6.0.3)
     transitivePeerDependencies:
       - '@azure/app-configuration'
@@ -3990,6 +4010,10 @@ snapshots:
 
   '@simplewebauthn/browser@13.3.0': {}
 
+  '@solana-program/memo@0.16.0(@solana/kit@8.6.0(typescript@6.0.3))':
+    dependencies:
+      '@solana/kit': 8.6.0(typescript@6.0.3)
+
   '@solana-program/system@0.14.1(@solana/kit@8.6.0(typescript@6.0.3))':
     dependencies:
       '@solana/kit': 8.6.0(typescript@6.0.3)
@@ -3998,13 +4022,17 @@ snapshots:
   '@solana-program/system@0.16.0(@solana/kit@8.6.0(typescript@6.0.3))':
     dependencies:
       '@solana/kit': 8.6.0(typescript@6.0.3)
-    optional: true
 
   '@solana-program/token@0.16.1(@solana/kit@8.6.0(typescript@6.0.3))':
     dependencies:
       '@solana-program/system': 0.14.1(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana/kit': 8.6.0(typescript@6.0.3)
     optional: true
+
+  '@solana-program/token@0.18.0(@solana/kit@8.6.0(typescript@6.0.3))':
+    dependencies:
+      '@solana-program/system': 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
+      '@solana/kit': 8.6.0(typescript@6.0.3)
 
   '@solana/accounts@8.6.0(typescript@6.0.3)':
     dependencies:
