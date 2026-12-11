@@ -157,13 +157,18 @@ describe("createApiClient", () => {
     });
   });
 
-  it("an error status without an envelope is invalid_response for non-proxy statuses", async () => {
-    const fake = fixtureFetch({ [`GET ${BASE}/api/v1/meta`]: { status: 500, body: "<html>" } });
-    await expect(createApiClient(fake.fetch, BASE).meta()).rejects.toMatchObject({
-      code: "invalid_response",
-      status: 500,
-    });
-  });
+  it.each([400, 401, 403, 404, 500])(
+    "an error status without an envelope is non-retryable invalid_response for HTTP %i",
+    async (status) => {
+      const fake = fixtureFetch({ [`GET ${BASE}/api/v1/meta`]: { status, body: "<html>" } });
+      await expect(createApiClient(fake.fetch, BASE).meta()).rejects.toMatchObject({
+        name: "ClientError",
+        code: "invalid_response",
+        status,
+        retryable: false,
+      });
+    },
+  );
 
   it.each([
     [
@@ -223,18 +228,48 @@ describe("createApiClient", () => {
       detail: { retryAfter: date },
     });
 
-    const blank = fixtureFetch({
+    for (const bad of ["   ", "-5", "garbage", "<script>x</script>", "1".repeat(129)]) {
+      const rejected = fixtureFetch({
+        [`GET ${BASE}/api/v1/meta`]: {
+          status: 503,
+          body: "maintenance",
+          headers: { "retry-after": bad },
+        },
+      });
+      const third = await createApiClient(rejected.fetch, BASE)
+        .meta()
+        .catch((e: unknown) => e);
+      expect(third).toBeInstanceOf(ApiError);
+      expect(third, bad).toMatchObject({ code: "unavailable", detail: undefined });
+    }
+  });
+
+  it("maps plain-text numeric proxy body to retryable ApiError, but rejects JSON primitives", async () => {
+    const plain = fixtureFetch({
       [`GET ${BASE}/api/v1/meta`]: {
         status: 503,
-        body: "maintenance",
-        headers: { "retry-after": "   " },
+        body: "503",
+        headers: { "content-type": "text/plain" },
       },
     });
-    const third = await createApiClient(blank.fetch, BASE)
+    const error = await createApiClient(plain.fetch, BASE)
       .meta()
       .catch((e: unknown) => e);
-    expect(third).toBeInstanceOf(ApiError);
-    expect(third).toMatchObject({ code: "unavailable", detail: undefined });
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "unavailable", retryable: true });
+
+    const jsonPrimitive = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 503,
+        body: "503",
+        headers: { "content-type": "application/json" },
+      },
+    });
+    await expect(createApiClient(jsonPrimitive.fetch, BASE).meta()).rejects.toMatchObject({
+      name: "ClientError",
+      code: "invalid_response",
+      status: 503,
+    });
   });
 
   it("keeps invalid_response when 429/502/503/504 carries non-envelope JSON", async () => {

@@ -63,30 +63,40 @@ const PROXY_ERROR_CODES: Readonly<Record<number, ErrorCode>> = {
   504: "deadline_exceeded",
 };
 
-function isJsonText(text: string): boolean {
+function isJsonResponse(response: Response, text: string): boolean {
+  let parsed: unknown;
   try {
-    JSON.parse(text);
-    return true;
+    parsed = JSON.parse(text);
   } catch {
     return false;
   }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (/\bjson\b/i.test(contentType)) return true;
+  return typeof parsed === "object" && parsed !== null;
 }
+
+const DELAY_SECONDS = /^\d{1,10}$/;
+const HTTP_DATE_CHARS = /^[A-Za-z0-9 ,:-]+$/;
 
 function cleanRetryAfter(headers: Headers): string | null {
   const value = headers.get("retry-after");
   if (value === null) return null;
   const trimmed = value.trim();
   if (trimmed.length === 0 || trimmed.length > 128) return null;
-  for (let i = 0; i < trimmed.length; i += 1) {
-    const code = trimmed.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return null;
+  if (DELAY_SECONDS.test(trimmed)) return trimmed;
+  if (
+    HTTP_DATE_CHARS.test(trimmed) &&
+    /[A-Za-z]/.test(trimmed) &&
+    Number.isFinite(Date.parse(trimmed))
+  ) {
+    return trimmed;
   }
-  return trimmed;
+  return null;
 }
 
 function proxyError(response: Response, text: string): ApiError | null {
   const code = PROXY_ERROR_CODES[response.status];
-  if (code === undefined || isJsonText(text)) return null;
+  if (code === undefined || isJsonResponse(response, text)) return null;
   const retryAfter = cleanRetryAfter(response.headers);
   const detail: ErrorDetail | undefined = retryAfter === null ? undefined : { retryAfter };
   return new ApiError(code, publicMessage(code), detail);
