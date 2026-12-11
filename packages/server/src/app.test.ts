@@ -222,7 +222,13 @@ describe("createApp", () => {
     app.drain();
     const drained = await app.fetch(new Request("http://api.test/readyz"), PEER);
     expect(drained.status).toBe(503);
-    expect(await drained.json()).toEqual({ ready: false, reason: "draining" });
+    expect(await drained.json()).toEqual({
+      error: {
+        code: "unavailable",
+        message: "The service is not available right now.",
+        detail: { reason: "draining" },
+      },
+    });
   });
 
   it("wires production HSTS, trustedProxyCidrs and SOLANA_RPC_RPS from config", async () => {

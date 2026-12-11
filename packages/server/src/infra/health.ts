@@ -2,14 +2,14 @@
  * Liveness, readiness and internal observability routes. /healthz says the process answers.
  * /readyz says the config parsed (it did, or the process would not be up), the process is not
  * draining, and the CoinGecko plan is resolved: unresolved is 503 unavailable, a rejected key
- * 503 plan_error, draining 503 draining. Neither calls an upstream. /internal/status and
- * /internal/metrics (bearer only) expose process, budget, upstream and cache stats.
+ * 503 plan_error, draining 503 unavailable (reason: draining). Neither calls an upstream.
+ * /internal/status and /internal/metrics (bearer only) expose process, budget, upstream and cache
+ * stats.
  */
 import type { CgCounters, CoinGecko, PlanState } from "@upb/coingecko/types";
 import type { UnixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Rpc, UpstreamCounters } from "@upb/solana/types";
-import { json } from "../http/respond";
 import type { AnyRoute, Route } from "../http/types";
 import type { CacheStats } from "./cache";
 import { formatPrometheusMetrics, type MemoryStats, PROMETHEUS_CONTENT_TYPE } from "./metrics";
@@ -19,7 +19,7 @@ export interface HealthDeps {
   coingecko: Pick<CoinGecko, "plan" | "counters">;
   rpc: Pick<Rpc, "counters">;
   caches: () => CacheStats[];
-  /** When true, /readyz immediately answers 503 draining. */
+  /** When true, /readyz immediately answers 503 unavailable (reason: draining). */
   draining?: () => boolean;
   /** Number of enabled quote providers (for /internal/status and /internal/metrics). */
   providers?: () => number;
@@ -86,7 +86,7 @@ export function healthRoutes(deps: HealthDeps): AnyRoute[] {
     deadlineMs: HEALTH_DEADLINE_MS,
     handler: async () => {
       if (deps.draining?.() === true) {
-        return json({ ready: false, reason: "draining" }, 503, "no-store");
+        throw new ApiError("unavailable", "draining", { reason: "draining" });
       }
       const plan = planSummary(deps.coingecko.plan());
       if (plan.state === "error") {

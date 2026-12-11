@@ -107,7 +107,7 @@ describe("/readyz", () => {
     expect(text).not.toContain("bad key xyz");
   });
 
-  it("flips to 503 draining once draining becomes true, even with a resolved plan", async () => {
+  it("flips to 503 unavailable (reason: draining) once draining becomes true, even with a resolved plan", async () => {
     let draining = false;
     const { app } = setup(RESOLVED, TOKEN, () => draining);
     expect((await app.fetch("/readyz")).status).toBe(200);
@@ -115,7 +115,13 @@ describe("/readyz", () => {
     const response = await app.fetch("/readyz");
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ ready: false, reason: "draining" });
+    expect(await response.json()).toEqual({
+      error: {
+        code: "unavailable",
+        message: "The service is not available right now.",
+        detail: { reason: "draining" },
+      },
+    });
   });
 });
 
