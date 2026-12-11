@@ -12,7 +12,9 @@ import {
 } from "@upb/core/contract/order";
 import type { WireSchema } from "@upb/core/contract/primitives";
 import type { UnixMs } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
 import type { BuildTicket, OrderView } from "@upb/core/model/order";
+import type { OrderStore } from "../../apis";
 import { errorOf } from "../../http/respond";
 import type { Route } from "../../http/types";
 import {
@@ -34,6 +36,22 @@ export const ORDER_WRITE_LIMIT = {
   global: { concurrency: 4 },
 } as const;
 export const ORDER_WRITE_DEADLINE_MS = 8_000;
+/** Default maximum concurrent in-flight orders per wallet. */
+export const MAX_IN_FLIGHT_PER_WALLET = 3;
+
+export interface WalletLimitOptions {
+  /** When provided, counts in-flight orders in the store for the taker wallet. */
+  store?: Pick<OrderStore, "inFlight" | "get">;
+  /** Maximum concurrent in-flight orders per wallet (default MAX_IN_FLIGHT_PER_WALLET). */
+  maxInFlightPerWallet?: number;
+}
+
+function walletBusy(limit: number): ApiError {
+  return new ApiError("rate_limited", "Too many orders in flight for this wallet", {
+    scope: "wallet",
+    limit,
+  });
+}
 
 export function encoded<T>(schema: WireSchema<T>, value: T): Response {
   return new Response(encode(schema, value), {
@@ -48,7 +66,12 @@ export type BuildFn = (
   now: UnixMs,
 ) => Promise<BuildTicket>;
 
-export function buildRoute(build: BuildFn): Route<unknown, BuildRequest, Response> {
+export function buildRoute(
+  build: BuildFn,
+  options?: WalletLimitOptions,
+): Route<unknown, BuildRequest, Response> {
+  const limit = Math.max(1, options?.maxInFlightPerWallet ?? MAX_IN_FLIGHT_PER_WALLET);
+  const activeBuilds = new Map<string, number>();
   return {
     method: "POST",
     path: BUILD_PATH,
@@ -57,14 +80,37 @@ export function buildRoute(build: BuildFn): Route<unknown, BuildRequest, Respons
     body: { schema: BUILD_BODY, maxBytes: BUILD_MAX_BYTES },
     cache: "no-store",
     deadlineMs: ORDER_WRITE_DEADLINE_MS,
-    handler: async (ctx) => encoded(BuildTicketSchema, await build(ctx.body, ctx.signal, ctx.now)),
+    async handler(ctx) {
+      const wallet = ctx.body.taker;
+      const inFlight = options?.store?.inFlight().filter((o) => o.taker === wallet).length ?? 0;
+      const active = activeBuilds.get(wallet) ?? 0;
+      if (inFlight + active >= limit) throw walletBusy(limit);
+      activeBuilds.set(wallet, active + 1);
+      try {
+        return encoded(BuildTicketSchema, await build(ctx.body, ctx.signal, ctx.now));
+      } finally {
+        const left = (activeBuilds.get(wallet) ?? 1) - 1;
+        if (left <= 0) activeBuilds.delete(wallet);
+        else activeBuilds.set(wallet, left);
+      }
+    },
   };
 }
 
-export type SubmitFn = (orderId: string, signed: Uint8Array, now: UnixMs) => Promise<OrderView>;
+export type SubmitFn = (
+  orderId: string,
+  signed: Uint8Array,
+  now: UnixMs,
+  signal: AbortSignal,
+) => Promise<OrderView>;
 
 /** An unknown or malformed id is 404, like a missing order. */
-export function submitRoute(submit: SubmitFn): Route<unknown, SubmitRequest, Response> {
+export function submitRoute(
+  submit: SubmitFn,
+  options?: WalletLimitOptions,
+): Route<unknown, SubmitRequest, Response> {
+  const limit = Math.max(1, options?.maxInFlightPerWallet ?? MAX_IN_FLIGHT_PER_WALLET);
+  const activeSubmits = new Map<string, Set<string>>();
   return {
     method: "POST",
     path: SUBMIT_PATH,
@@ -76,8 +122,35 @@ export function submitRoute(submit: SubmitFn): Route<unknown, SubmitRequest, Res
     async handler(ctx) {
       const id = orderIdOf(ctx.params["id"]);
       if (id === null) return errorOf("not_found");
-      const view = await submit(id, signedBytesOf(ctx.body), ctx.now);
-      return encoded(OrderViewSchema, view);
+      const order = options?.store?.get(id) ?? null;
+      let gatedWallet: string | null = null;
+      // Only gate new submissions (state === "built"); idempotent repeats always pass.
+      if (order !== null && order.state === "built") {
+        const wallet = order.taker;
+        const ids = new Set(
+          options?.store
+            ?.inFlight()
+            .filter((o) => o.taker === wallet)
+            .map((o) => o.id) ?? [],
+        );
+        const pending = activeSubmits.get(wallet);
+        if (pending !== undefined) for (const pendingId of pending) ids.add(pendingId);
+        if (!ids.has(id) && ids.size >= limit) throw walletBusy(limit);
+        const next = pending ?? new Set<string>();
+        next.add(id);
+        activeSubmits.set(wallet, next);
+        gatedWallet = wallet;
+      }
+      try {
+        const view = await submit(id, signedBytesOf(ctx.body), ctx.now, ctx.signal);
+        return encoded(OrderViewSchema, view);
+      } finally {
+        if (gatedWallet !== null) {
+          const pending = activeSubmits.get(gatedWallet);
+          pending?.delete(id);
+          if (pending?.size === 0) activeSubmits.delete(gatedWallet);
+        }
+      }
     },
   };
 }

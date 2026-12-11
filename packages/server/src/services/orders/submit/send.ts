@@ -21,9 +21,30 @@ export interface SendDeps {
 
 export type SendOutcome = "sent" | "refused";
 
-/** A node answered with an error: it looked at the bytes and refused them. */
+/** Solana JSON-RPC NodeUnhealthy (-32005): transient node lag, not a byte refusal. */
+export const NODE_UNHEALTHY_CODE = -32005;
+
+const ALREADY_PROCESSED = /already\s*processed|already been processed/i;
+
+function isAlreadyProcessed(error: ApiError): boolean {
+  if (ALREADY_PROCESSED.test(error.message)) return true;
+  if (error.detail === undefined) return false;
+  for (const value of Object.values(error.detail)) {
+    if (typeof value === "string" && ALREADY_PROCESSED.test(value)) return true;
+  }
+  return false;
+}
+
+/**
+ * A node answered with a terminal error: it looked at the bytes and refused them.
+ * AlreadyProcessed and transient -32005 (NodeUnhealthy / node behind) are ambiguous and
+ * left to the settler rather than failing terminally.
+ */
 function refusedByNode(error: ApiError): boolean {
-  return error.detail?.["reason"] === "rpc_error";
+  if (error.detail?.["reason"] !== "rpc_error") return false;
+  if (error.detail?.["code"] === NODE_UNHEALTHY_CODE) return false;
+  if (isAlreadyProcessed(error)) return false;
+  return true;
 }
 
 /** "refused" only when every path that was tried answered with a node error. */

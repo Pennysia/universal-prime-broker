@@ -11,6 +11,7 @@
  * settler may already have settled a `submitting` order from the chain by the time the send
  * returns; that state is kept.
  */
+import { ApiError } from "@upb/core/model/errors";
 import type { Logger } from "@upb/core/model/runtime";
 import type { StoredOrder } from "../../../apis";
 import { applyEvent } from "../transition";
@@ -29,14 +30,38 @@ export interface SubmitDeps {
   onSent(): void;
 }
 
+function cancelledBeforeSend(): ApiError {
+  return new ApiError("deadline_exceeded", "The submit request was cancelled; nothing was sent", {
+    sent: false,
+  });
+}
+
+function abortClaimed(deps: SubmitDeps, orderId: string): StoredOrder {
+  const next = deps.store.update(orderId, (current) =>
+    current.state === "submitting"
+      ? applyEvent(current, { kind: "refused_before_send" }, deps.clock.now())
+      : current,
+  );
+  // Settled from the chain while we were aborting: keep the chain's decision.
+  if (next !== null && next.failure !== "refused_before_send") {
+    deps.log.info("order.on_chain", { state: next.state });
+    deps.onSent();
+    return next;
+  }
+  throw cancelledBeforeSend();
+}
+
 export async function submitOrder(
   deps: SubmitDeps,
   orderId: string,
   signed: Uint8Array,
+  signal?: AbortSignal,
 ): Promise<StoredOrder> {
+  if (signal?.aborted) throw cancelledBeforeSend();
   const verified = await verifyAndClaim(deps, orderId, signed);
   if (verified.kind === "repeat") return verified.order;
   const claimed = verified.order;
+  if (signal?.aborted) return abortClaimed(deps, orderId);
   const checked = await recheckSigned(deps, claimed, verified.wire);
   if (checked.kind === "on_chain") {
     const current = deps.store.get(orderId) ?? claimed;
@@ -44,7 +69,16 @@ export async function submitOrder(
     deps.onSent();
     return current;
   }
-  const { outcome, broadcast } = await sendOwn(deps, claimed);
+  if (signal?.aborted) return abortClaimed(deps, orderId);
+  // Re-check state after recheckSigned so we never broadcast after settlement or eviction.
+  const latest = deps.store.get(orderId);
+  if (latest === null) {
+    throw new ApiError("order_expired", "The order is no longer active; nothing was sent", {
+      sent: false,
+    });
+  }
+  if (latest.state !== "submitting") return latest;
+  const { outcome, broadcast } = await sendOwn(deps, latest);
   const event =
     outcome === "sent" ? ({ kind: "sent" } as const) : ({ kind: "send_refused" } as const);
   const next = deps.store.update(orderId, (current) =>
@@ -56,5 +90,5 @@ export async function submitOrder(
     sender: broadcast.sender === null ? null : broadcast.sender.ok,
   });
   if (outcome === "sent") deps.onSent();
-  return next ?? claimed;
+  return next ?? latest;
 }
