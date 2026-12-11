@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRADES_TTL_MS } from "../packages/coingecko/src/endpoints/trades";
 import { PLAN_PROFILES, reportShare } from "../packages/coingecko/src/plan";
@@ -15,6 +15,7 @@ import {
   MIN_REFERENCE_RESERVE_USD,
 } from "../packages/core/src/report-math";
 import { REVIEWED_TOKENS } from "../packages/core/src/tokens/reviewed";
+import { DECLARED_EVENTS } from "../packages/server/src/infra/log";
 import { ORDER_TTL_MS } from "../packages/server/src/services/orders/store";
 import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
 import { REPORT_LIMITS } from "../packages/server/src/services/report/request";
@@ -383,5 +384,94 @@ describe("README prerequisites", () => {
     expect(section("Run it")).toContain(
       "```bash\ncorepack enable\npnpm install && cp .env.example .env && pnpm dev\n```",
     );
+  });
+});
+
+describe("README Configuration table", () => {
+  const envKeys = [...ENV_EXAMPLE.matchAll(/^([A-Z0-9_]+)=/gm)].map((m) => m[1] ?? "");
+  const tableRows = section("Configuration")
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("|---"))
+    .slice(1)
+    .map((line) => line.split("|")[1]?.trim() ?? "");
+
+  it("mentions every environment variable listed in .env.example", () => {
+    expect(envKeys.length).toBeGreaterThan(0);
+    const listed = tableRows.map((cell) => /^`([A-Z0-9_]+)`$/.exec(cell)?.[1] ?? "");
+    expect(listed.every((key) => key !== "")).toBe(true);
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const key of envKeys) {
+      expect(listed, key).toContain(key);
+    }
+    expect([...listed].sort()).toEqual([...envKeys].sort());
+  });
+});
+
+describe("Operations runbook drift checks", () => {
+  const runbook = readFileSync(`${REPO_ROOT}docs/operations/runbook.md`, "utf8");
+
+  it("lists only health/internal endpoints actually registered in health.ts", () => {
+    const healthSrc = readFileSync(`${REPO_ROOT}packages/server/src/infra/health.ts`, "utf8");
+    const registered = [...healthSrc.matchAll(/path:\s*"(\/[^"]+)"/g)].map((m) => m[1] ?? "");
+    const start = runbook.indexOf("\n### Endpoints\n");
+    const end = runbook.indexOf("\n### ", start + 1);
+    const table = runbook.slice(start, end);
+    const documented = [...table.matchAll(/^\| `GET (\/[^`]+)` \|/gm)].map((m) => m[1] ?? "");
+    expect(documented.length).toBeGreaterThan(0);
+    expect(documented).toEqual(registered);
+  });
+
+  it("does not claim active server-side enforcement for options not wired in app.ts", () => {
+    const appSrc = readFileSync(`${REPO_ROOT}packages/server/src/app.ts`, "utf8");
+    const providersDoc = readFileSync(`${REPO_ROOT}docs/operations/providers.md`, "utf8");
+    if (!appSrc.includes("geoBlockedCountries")) {
+      expect(flat(runbook)).toContain("Server-side geoblocking enforcement is not yet active");
+      expect(flat(providersDoc)).toContain("server-side enforcement is not yet active");
+    }
+    if (!appSrc.includes("trustedProxyCidrs")) {
+      expect(flat(runbook)).toContain("does not yet wire `config.server.trustedProxyCidrs`");
+    }
+    if (!appSrc.includes("rpcRps")) {
+      expect(flat(runbook)).toContain("does not yet wire `config.solana.rpcRps`");
+    }
+  });
+
+  it("filters upstream.call logs by a declared field (host, not provider)", () => {
+    const fields: readonly string[] = DECLARED_EVENTS["upstream.call"];
+    expect(fields).toContain("host");
+    expect(fields).not.toContain("provider");
+    expect(flat(runbook)).toContain("`upstream.call` logs filtered by `host`");
+    expect(flat(runbook)).not.toContain("`upstream.call` logs filtered by `provider`");
+  });
+
+  it("has no broken internal heading anchor links", () => {
+    const slug = (heading: string) =>
+      heading
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-");
+    const headings = new Set(
+      [...runbook.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slug(m[1] ?? "")),
+    );
+    const anchors = [...runbook.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1] ?? "");
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const anchor of anchors) {
+      expect(headings.has(anchor), `#${anchor}`).toBe(true);
+    }
+  });
+
+  it("documents both keyed and keyless provider live test paths", () => {
+    expect(existsSync(`${REPO_ROOT}packages/sources/src/providers.live.test.ts`)).toBe(true);
+    expect(flat(runbook)).toContain("packages/sources/src/<id>/<id>.live.test.ts");
+    expect(flat(runbook)).toContain("packages/sources/src/providers.live.test.ts");
+  });
+
+  it("uses the compose API_PORT fallback in the /internal/status exec snippet", () => {
+    const compose = readFileSync(`${REPO_ROOT}docker-compose.prod.yml`, "utf8");
+    const portExpr = /\([^()]*API_PORT \|\| 4020\)/.exec(compose)?.[0];
+    expect(portExpr).toBeDefined();
+    expect(runbook).toContain(`'http://127.0.0.1:' + ${portExpr} + '/internal/status'`);
+    expect(runbook).not.toContain("http://127.0.0.1:4020/internal/status");
   });
 });

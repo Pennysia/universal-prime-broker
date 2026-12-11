@@ -186,10 +186,13 @@ and lists every one that supports `solana:mainnet`, `standard:connect` and
 `solana:signTransaction` for version 0 transactions. The web asks the wallet only to sign;
 there is no send path in the web at all.
 
-**Quotes cost no RPC call.** One order is quoted by the keyless providers at once (Jupiter
-`/swap/v2/build`, Raptor `/quote`, Raydium Trade API `/compute/swap-base-in`), each from the
-endpoint we later build from, so the price shown is the price built. A provider that fails
-returns a typed error, never a made-up offer.
+**Quotes cost no RPC call.** One order is quoted across all enabled providers at once — three
+keyless providers out of the box (Jupiter `/swap/v2/build`, Raptor `/quote`, Raydium Trade API
+`/compute/swap-base-in`) plus up to eight optional keyed providers when configured (0x, Titan,
+OKX DEX, DFlow, Bitget Wallet, Binance Wallet, Hashflow RFQ and LiquidMesh; see
+[docs/operations/providers.md](docs/operations/providers.md)) — each from the endpoint we later
+build from, so the price shown is the price built. A provider that fails returns a typed error,
+never a made-up offer.
 
 **The server builds every transaction.** For the chosen offer it asks the provider again for
 the real wallet, keeps only the provider's one swap instruction (its setup, cleanup and compute
@@ -428,14 +431,16 @@ There is no external audit, so the rules are enforced by code and tests
 Two processes, one repository: the API (`apps/server`, `@upb/server`) holds every key and
 talks to Solana, the quote providers and CoinGecko; the web (`apps/web`, Next.js) holds no
 secrets and reaches the API through same-origin `/api/*`. Details, layering rules and the
-request, order and report paths: [ARCHITECTURE.md](ARCHITECTURE.md).
+request, order and report paths: [ARCHITECTURE.md](ARCHITECTURE.md). Production deployment,
+monitoring and incident playbooks: [docs/operations/runbook.md](docs/operations/runbook.md).
+Per-provider setup and allowlists: [docs/operations/providers.md](docs/operations/providers.md).
 
 ```mermaid
 flowchart LR
   W[Wallet<br/>Wallet Standard] -- signs only --> B[Browser]
   B -- "/api/*" --> N[Next.js web<br/>nonce CSP, no secrets]
   N -- rewrite --> A[API server<br/>router, rate limits]
-  A --> Q[Quote providers<br/>Jupiter, Raptor, Raydium]
+  A --> Q[Quote providers<br/>3 keyless + 8 optional keyed]
   A --> C[CoinGecko API<br/>and GeckoTerminal]
   A --> T[Transaction checks<br/>grammar, guards, simulation]
   T --> R[Solana RPC]
@@ -464,17 +469,38 @@ stops the start with a message naming the variable, never its value.
 | `COINGECKO_API_KEY` | unset (keyless) | A Demo or paid CoinGecko key |
 | `COINGECKO_PLAN` | `auto` | Which host the key belongs to: `auto`, `demo` or `pro` (`demo` and `pro` need a key) |
 | `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC (https, or http on localhost); may carry a key, never logged |
+| `SOLANA_RPC_RPS` | unset (default safe profile) | Optional paid Solana RPC ceiling (`1`–`500` req/s); parsed at boot, not yet wired into `createRpc()` in `app.ts` on `main` |
 | `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
 | `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |
+| `ZEROX_API_KEY` | unset (off) | Optional 0x Solana Swap API key (`0x-api-key`) |
+| `TITAN_API_KEY` | unset (off) | Optional Titan Developers Portal API key (`x-api-key`) |
+| `OKX_API_KEY` | unset (off) | Optional OKX DEX API key (requires `OKX_API_SECRET` and `OKX_API_PASSPHRASE`) |
+| `OKX_API_SECRET` | unset (off) | OKX DEX API secret for HMAC-SHA256 signing (needs `OKX_API_KEY`) |
+| `OKX_API_PASSPHRASE` | unset (off) | OKX DEX API passphrase chosen when the key was created (needs `OKX_API_KEY`) |
+| `OKX_PROJECT_ID` | unset (optional) | Optional OKX project ID sent in `OK-ACCESS-PROJECT`; not secret (needs `OKX_API_KEY`) |
+| `DFLOW_API_KEY` | unset (off) | Optional DFlow production API key (`x-api-key`) |
+| `BITGET_API_KEY` | unset (off) | Optional Bitget Wallet swap API key (requires `BITGET_API_SECRET`) |
+| `BITGET_API_SECRET` | unset (off) | Bitget Wallet API secret for HMAC-SHA256 signing (needs `BITGET_API_KEY`) |
+| `BINANCE_API_KEY` | unset (off) | Optional Binance Wallet Web3 Trading API key (requires `BINANCE_API_SECRET`) |
+| `BINANCE_API_SECRET` | unset (off) | Binance Wallet Web3 API secret for HMAC-SHA256 signing (needs `BINANCE_API_KEY`) |
+| `HASHFLOW_API_KEY` | unset (off) | Optional Hashflow RFQ API key (requires `HASHFLOW_SOURCE`) |
+| `HASHFLOW_SOURCE` | unset (off) | Public source name assigned by Hashflow with the key; not secret (needs `HASHFLOW_API_KEY`) |
+| `LIQUIDMESH_API_KEY` | unset (off) | Optional LiquidMesh API key (requires `LIQUIDMESH_PRIVATE_KEY`) |
+| `LIQUIDMESH_PRIVATE_KEY` | unset (off) | Ed25519 private key bound to `LIQUIDMESH_API_KEY` for JWT signing (needs `LIQUIDMESH_API_KEY`) |
 | `API_HOST` | `127.0.0.1` | Address the API binds to |
-| `API_PORT` | `4020` | Port the API listens on |
-| `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (0-5) |
+| `API_PORT` | `4020` | Port the API listens on (`1`–`65535`) |
+| `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (`0`–`5`) |
+| `TRUSTED_PROXY_CIDRS` | unset (loopback only) | Comma-separated IPv4/IPv6 CIDRs of trusted reverse proxies; parsed at boot, not yet wired into `createRouter()` in `app.ts` on `main` (loopback only until wired) |
+| `GEO_BLOCKED_COUNTRIES` | unset (off) | Comma-separated ISO 3166-1 alpha-2 country codes; parsed at boot, server-side geoblocking enforcement is not yet active on `main` |
 | `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
 | `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
 
-`.env.example` is checked against the config schema by a test, so the two cannot drift.
+`.env.example` is checked against the config schema and this table by tests, so they cannot drift.
+For production deployment and per-provider setup details, see
+[docs/operations/runbook.md](docs/operations/runbook.md) and
+[docs/operations/providers.md](docs/operations/providers.md).
 
 ## Tests
 
@@ -513,6 +539,8 @@ the first two read "[Data provided by CoinGecko](https://www.coingecko.com/en/ap
 logos are loaded from CoinGecko's image host. This project is not affiliated with or endorsed
 by CoinGecko.
 
-Quotes come from the public APIs of Jupiter, Raptor (Solana Tracker) and Raydium; on-chain
-guards use the Lighthouse program; transactions land through Helius Sender and Solana RPC.
-Names and marks belong to their owners.
+Quotes come from the public APIs of Jupiter, Raptor (Solana Tracker) and Raydium, plus optional
+keyed integrations for 0x, Titan, OKX DEX, DFlow, Bitget Wallet, Binance Wallet, Hashflow RFQ and
+LiquidMesh ([provider guide](docs/operations/providers.md)); on-chain guards use the Lighthouse
+program; transactions land through Helius Sender and Solana RPC. Names and marks belong to their
+owners.
