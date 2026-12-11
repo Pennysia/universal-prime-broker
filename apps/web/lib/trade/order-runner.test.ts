@@ -14,10 +14,10 @@ import {
   RECEIPT_POLL,
   receiptOutstanding,
 } from "./order-runner";
-import { decodeOrder, decodeTicket } from "./testing";
+import { chosenOfferOf, decodeOrder, decodeTicket, signableTicket } from "./testing";
 
 const TAKER = wallet("11111111111111111111111111111111");
-const TICKET = decodeTicket(BUILD_TICKET_EXAMPLE);
+const TICKET = signableTicket(decodeTicket(BUILD_TICKET_EXAMPLE), TAKER);
 const SUBMITTED = decodeOrder(ORDER_VIEW_EXAMPLE);
 const ROW = decodeRow(FILL_ROW_EXAMPLE);
 const PENDING_ROW: FillRow = { ...ROW, reference: null, unpricedReason: "pending" };
@@ -55,7 +55,12 @@ function setup(reads: OrderView[]) {
       },
     },
   });
-  const intent = { quoteId: "q", offerId: TICKET.offerId, taker: TAKER };
+  const intent = {
+    quoteId: "q",
+    offerId: TICKET.offerId,
+    taker: TAKER,
+    offer: chosenOfferOf(TICKET),
+  };
   /** Runs timers and promises until nothing is due within `ms`. */
   const advance = async (ms: number) => {
     for (let t = 0; t < ms; t += 1_000) {
