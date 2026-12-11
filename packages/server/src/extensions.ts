@@ -6,6 +6,7 @@
  * - New-token launchpad scanner & safety gates
  * - Solana perps multi-venue comparison & order guardrails
  */
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Config } from "@upb/config/schema";
 import { toDecimalString } from "@upb/core/decimal";
@@ -26,6 +27,7 @@ import { AlertStore } from "./services/alerts/store";
 import { loadVapidConfig } from "./services/alerts/vapid";
 import { NewTokenFeed } from "./services/launchpad/feed";
 import { createLaunchpadRoutes } from "./services/launchpad/routes";
+import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { viewOf } from "./services/orders/view";
 import { createPerpsAccountLoader } from "./services/perps/account";
@@ -170,6 +172,26 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     pacificaApiKey: ext.perps.pacificaApiKey,
   });
 
+  const marketProRoutes = createMarketProRoutes({
+    coingecko: coingecko as CoinGecko & Partial<CoinGeckoExtras>,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+    async getPerpVenues(signal) {
+      const results = await perpsVenues.listAll(signal ?? new AbortController().signal);
+      const map = new Map<string, string[]>();
+      for (const r of results) {
+        if (!r.ok) continue;
+        for (const m of r.markets) {
+          const list = map.get(m.symbol) ?? [];
+          if (!list.includes(r.venue)) list.push(r.venue);
+          map.set(m.symbol, list);
+        }
+      }
+      return map;
+    },
+  });
+
   const market = createMarketIntelligenceService({
     coingecko,
     coingeckoKey: config.coingecko.key,
@@ -255,6 +277,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
 
   return {
     routes: [
+      ...marketProRoutes,
       ...market.routes,
       ...accountRoutes,
       ...alertRoutes,

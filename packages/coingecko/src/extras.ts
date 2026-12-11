@@ -1,11 +1,24 @@
 /**
  * What the CoinGecko client offers beyond the lead-owned `CoinGecko` interface (types.ts),
- * until a contract change moves it there: pool trades for the prior-trade fallback, and the
- * wallet's trades for Analyst discovery. The server
- * takes these members as optional, so a stand-in without them simply skips the method.
+ * until a contract change moves it there: pool trades for the prior-trade fallback, wallet
+ * trades for Analyst discovery, market stats, historical market charts, intelligence feeds,
+ * coin fundamentals/sentiment, and Solana ecosystem universe indexers.
  */
+import type { CoinProfileLoader } from "./endpoints/coin-profile";
+import type {
+  DefiLoader,
+  GlobalLoader,
+  TopMoversLoader,
+  TrendingLoader,
+} from "./endpoints/intelligence";
+import type {
+  CategoriesLoader,
+  NewsLoader,
+  TrendingPoolsLoader,
+} from "./endpoints/intelligence-feed";
 import type { MarketChartLoader } from "./endpoints/market-chart";
 import type { MarketsLoader } from "./endpoints/markets";
+import type { SolanaEcosystemLoader, SolanaPlatformIndexLoader } from "./endpoints/solana-universe";
 import type { TradesLoader } from "./endpoints/trades";
 import type { WalletTradesLoader } from "./endpoints/wallet-trades";
 
@@ -15,4 +28,14 @@ export interface CoinGeckoExtras {
   walletTrades: WalletTradesLoader;
   coinMarkets?: MarketsLoader;
   marketChart?: MarketChartLoader;
+  globalMarket?: GlobalLoader;
+  defiMarket?: DefiLoader;
+  trending?: TrendingLoader;
+  topMovers?: TopMoversLoader;
+  categories?: CategoriesLoader;
+  news?: NewsLoader;
+  trendingSolanaPools?: TrendingPoolsLoader;
+  coinProfile?: CoinProfileLoader;
+  solanaPlatformIndex?: SolanaPlatformIndexLoader;
+  solanaEcosystem?: SolanaEcosystemLoader;
 }

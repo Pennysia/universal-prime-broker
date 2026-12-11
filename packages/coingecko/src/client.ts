@@ -4,18 +4,35 @@
  * interface. Counters per host (calls, 429s, errors, minute and day remaining) feed
  * /internal/status and are logged every 60 s.
  */
+import { unixMs } from "@upb/core/model/amount";
 import type { PlanId } from "@upb/core/model/report";
 import type { Clock, FetchFn, Logger, Secret, TimerHandle, Timers } from "@upb/core/model/runtime";
 import { attributionFor } from "./attribution";
 import { type Budget, createBudget } from "./budget";
-import { type CgCallResult, createCall } from "./call";
+import { type CgCall, type CgCallResult, createCall } from "./call";
+import { createCoinProfileLoader } from "./endpoints/coin-profile";
+import {
+  createDefiLoader,
+  createGlobalLoader,
+  createTopMoversLoader,
+  createTrendingLoader,
+} from "./endpoints/intelligence";
+import {
+  createCategoriesLoader,
+  createNewsLoader,
+  createTrendingPoolsLoader,
+} from "./endpoints/intelligence-feed";
 import { createMarketChartLoader } from "./endpoints/market-chart";
 import { createMarketsLoader } from "./endpoints/markets";
 import { createPoolsLoader } from "./endpoints/pools";
+import {
+  createSolanaEcosystemLoader,
+  createSolanaPlatformIndexLoader,
+} from "./endpoints/solana-universe";
 import { createTradesLoader } from "./endpoints/trades";
 import { createWalletTradesLoader } from "./endpoints/wallet-trades";
 import type { CoinGeckoExtras } from "./extras";
-import { bucketOf, withoutSecondCandles } from "./plan";
+import { bucketOf, cgUrl, withoutSecondCandles } from "./plan";
 import { createPriceService } from "./price-service";
 import { createCandleLoader } from "./reference/finality";
 import { priceFill } from "./reference/price-fill";
@@ -119,6 +136,75 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const walletTrades = createWalletTradesLoader(call);
   const markets = createMarketsLoader(call, clock);
   const marketChart = createMarketChartLoader(call, clock);
+  const globalMarket = createGlobalLoader(call, clock);
+  const defiMarket = createDefiLoader(call, clock);
+  const trending = createTrendingLoader(call, clock);
+  const topMovers = createTopMoversLoader(call, clock);
+  const categories = createCategoriesLoader(call, clock);
+  const news = createNewsLoader(call, clock);
+  const trendingSolanaPools = createTrendingPoolsLoader(call, clock);
+  const coinProfile = createCoinProfileLoader(call, clock);
+  // `/coins/list?include_platform=true` is ~3.6 MiB (exceeds http.ts's 2 MiB default cap).
+  const largeCall: CgCall = async (req, priority) => {
+    const p = profile();
+    if (p === null) return { ok: false, reason: "unreachable", retryAt: null, errorCode: null };
+    const slot = await anyBudget.acquire(bucketOf(p, req.host), priority);
+    if (!slot.ok) return { ok: false, reason: "budget", retryAt: slot.retryAt, errorCode: null };
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (p.keyHeader !== null) {
+      if (options.key === null)
+        return { ok: false, reason: "plan_error", retryAt: null, errorCode: null };
+      headers[p.keyHeader] = options.key.reveal();
+    }
+    const url = cgUrl(p, req.host, req.path, req.query);
+    const controller = new AbortController();
+    const timer = timers.setTimeout(() => controller.abort(), 12_000);
+    try {
+      const res = await options.fetch(url, {
+        method: "GET",
+        headers,
+        redirect: "error",
+        signal: controller.signal,
+      });
+      if (res.status === 429) {
+        anyBudget.record(
+          bucketOf(p, req.host),
+          { kind: "rate_limited", retryAfterMs: null },
+          slot.probeId,
+        );
+        return {
+          ok: false,
+          reason: "rate_limited",
+          retryAt: unixMs(clock.now() + 60_000),
+          errorCode: null,
+        };
+      }
+      if (!res.ok) {
+        anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
+        return {
+          ok: false,
+          reason: res.status === 401 || res.status === 403 ? "plan_error" : "unreachable",
+          retryAt: null,
+          errorCode: null,
+        };
+      }
+      const text = await res.text();
+      if (text.length > 10 * 1024 * 1024) {
+        anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
+        return { ok: false, reason: "bad_response", retryAt: null, errorCode: null };
+      }
+      const json: unknown = JSON.parse(text);
+      anyBudget.record(bucketOf(p, req.host), { kind: "ok" }, slot.probeId);
+      return { ok: true, json, fetchedAt: clock.now() };
+    } catch {
+      anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
+      return { ok: false, reason: "unreachable", retryAt: null, errorCode: null };
+    } finally {
+      timers.clearTimeout(timer);
+    }
+  };
+  const solanaPlatformIndex = createSolanaPlatformIndexLoader(largeCall, clock);
+  const solanaEcosystem = createSolanaEcosystemLoader(call, clock);
   const prices = createPriceService({ call, clock, log, profile });
 
   const counters = (): CgCounters[] => {
@@ -150,6 +236,16 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
         : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
     coinMarkets: (ids, priority) => markets(ids, priority),
     marketChart: (id, days, priority) => marketChart(id, days, priority),
+    globalMarket: (priority) => globalMarket(priority),
+    defiMarket: (priority) => defiMarket(priority),
+    trending: (priority) => trending(priority),
+    topMovers: (priority) => topMovers(priority),
+    categories: (priority) => categories(priority),
+    news: (priority) => news(priority),
+    trendingSolanaPools: (priority) => trendingSolanaPools(priority),
+    coinProfile: (id, priority) => coinProfile(id, priority),
+    solanaPlatformIndex: (priority) => solanaPlatformIndex(priority),
+    solanaEcosystem: (priority) => solanaEcosystem(priority),
     async priceFill(input) {
       const p = profile();
       // Report routes answer 503 until the plan resolves; this guards a race only.
