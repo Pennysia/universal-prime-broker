@@ -21,12 +21,15 @@ export interface SendDeps {
 
 export type SendOutcome = "sent" | "refused";
 
+/** Solana JSON-RPC SendTransactionPreflightFailure (-32002): also used for AlreadyProcessed. */
+export const SEND_TX_FAILURE_CODE = -32002;
 /** Solana JSON-RPC NodeUnhealthy (-32005): transient node lag, not a byte refusal. */
 export const NODE_UNHEALTHY_CODE = -32005;
 
 const ALREADY_PROCESSED = /already\s*processed|already been processed/i;
 
 function isAlreadyProcessed(error: ApiError): boolean {
+  if (error.detail?.["alreadyProcessed"] === true) return true;
   if (ALREADY_PROCESSED.test(error.message)) return true;
   if (error.detail === undefined) return false;
   for (const value of Object.values(error.detail)) {
@@ -37,13 +40,17 @@ function isAlreadyProcessed(error: ApiError): boolean {
 
 /**
  * A node answered with a terminal error: it looked at the bytes and refused them.
- * AlreadyProcessed and transient -32005 (NodeUnhealthy / node behind) are ambiguous and
- * left to the settler rather than failing terminally.
+ * AlreadyProcessed, transient -32005 (NodeUnhealthy / node behind), and bare -32002 (which
+ * Solana nodes also return for AlreadyProcessed while the RPC transport strips node messages
+ * unless `detail.alreadyProcessed === false`) are ambiguous and left to the settler rather
+ * than failing terminally.
  */
 function refusedByNode(error: ApiError): boolean {
   if (error.detail?.["reason"] !== "rpc_error") return false;
-  if (error.detail?.["code"] === NODE_UNHEALTHY_CODE) return false;
+  const code = error.detail?.["code"];
+  if (code === NODE_UNHEALTHY_CODE) return false;
   if (isAlreadyProcessed(error)) return false;
+  if (code === SEND_TX_FAILURE_CODE && error.detail?.["alreadyProcessed"] !== false) return false;
   return true;
 }
 

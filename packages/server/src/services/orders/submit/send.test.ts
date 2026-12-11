@@ -14,7 +14,7 @@ import { fakeRpc } from "@upb/testkit/rpc";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { builtOrder } from "../testing-order";
-import { sendOutcome, sendOwn } from "./send";
+import { NODE_UNHEALTHY_CODE, SEND_TX_FAILURE_CODE, sendOutcome, sendOwn } from "./send";
 import { verifyAndClaim } from "./verify";
 
 const KEYS = testKeypair();
@@ -79,6 +79,24 @@ describe("sendOwn", () => {
     expect((await sendOwn({ rpc, sender }, order)).outcome).toBe("refused");
   });
 
+  it("treats real RPC and Sender -32002 AlreadyProcessed and -32005 NodeUnhealthy as sent", async () => {
+    const first = await claimedOrder();
+    const already = sinks(first.clock, () => {
+      throw { code: SEND_TX_FAILURE_CODE, message: "This transaction has already been processed" };
+    });
+    expect((await sendOwn({ rpc: already.rpc, sender: already.sender }, first.order)).outcome).toBe(
+      "sent",
+    );
+
+    const second = await claimedOrder();
+    const unhealthy = sinks(second.clock, () => {
+      throw { code: NODE_UNHEALTHY_CODE, message: "Node is behind by 42 slots" };
+    });
+    expect(
+      (await sendOwn({ rpc: unhealthy.rpc, sender: unhealthy.sender }, second.order)).outcome,
+    ).toBe("sent");
+  });
+
   it("refuses to send an order that was never claimed", async () => {
     const clock = fixedClock();
     const { order } = await builtOrder(KEYS, clock);
@@ -90,7 +108,24 @@ describe("sendOwn", () => {
 describe("sendOutcome (ambiguous is not failed)", () => {
   const nodeError = new ApiError("upstream_unavailable", "x", {
     reason: "rpc_error",
-    code: -32002,
+    code: -32003,
+  });
+  const strippedAlready = new ApiError("upstream_unavailable", "Solana RPC is unavailable", {
+    method: "sendTransaction",
+    reason: "rpc_error",
+    code: SEND_TX_FAILURE_CODE,
+  });
+  const boolAlready = new ApiError("upstream_unavailable", "Solana RPC is unavailable", {
+    method: "sendTransaction",
+    reason: "rpc_error",
+    code: -32003,
+    alreadyProcessed: true,
+  });
+  const confirmedNotAlready = new ApiError("upstream_unavailable", "Solana RPC is unavailable", {
+    method: "sendTransaction",
+    reason: "rpc_error",
+    code: SEND_TX_FAILURE_CODE,
+    alreadyProcessed: false,
   });
   const timeout = new ApiError("upstream_unavailable", "x", { reason: "timeout" });
   const paced = new ApiError("budget_exhausted", "x", { reason: "paced" });
@@ -110,6 +145,21 @@ describe("sendOutcome (ambiguous is not failed)", () => {
       "refused",
     ],
     ["the RPC refused, Sender off", result({ ok: false, error: nodeError }, null), "refused"],
+    [
+      "both returned stripped -32002",
+      result({ ok: false, error: strippedAlready }, { ok: false, error: strippedAlready }),
+      "sent",
+    ],
+    [
+      "boolean detail.alreadyProcessed: true",
+      result({ ok: false, error: boolAlready }, { ok: false, error: boolAlready }),
+      "sent",
+    ],
+    [
+      "-32002 explicitly marked alreadyProcessed: false",
+      result({ ok: false, error: confirmedNotAlready }, { ok: false, error: confirmedNotAlready }),
+      "refused",
+    ],
     [
       "a refusal and a timeout",
       result({ ok: false, error: nodeError }, { ok: false, error: timeout }),
