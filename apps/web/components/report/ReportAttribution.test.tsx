@@ -39,7 +39,7 @@ describe("report attribution", () => {
 
   it("renders the lines linked, opening a new tab safely", () => {
     expect(structure(<ReportAttribution links={reportAttribution(META_LINES, [priced])} />)).toBe(
-      '<p><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data provided by CoinGecko</a></p>',
+      '<link rel="preload" as="image" href="/brand/coingecko-api.svg"/><p><span><span>Data powered by</span><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" title="Data provided by CoinGecko"><img src="/brand/coingecko-api.svg" alt="CoinGecko API" width="1000" height="182"/></a></span></p>',
     );
   });
 

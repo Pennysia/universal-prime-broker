@@ -8,7 +8,7 @@ import { ageAtQuote, referenceSources, tradeAttribution } from "../../lib/trade/
 import { sourceLine, sourceName } from "../../lib/ui/source-note";
 import { Age } from "../ui/Age";
 import { Amount } from "../ui/Amount";
-import { ExternalLink } from "../ui/ExternalLink";
+import { AttributionMark } from "../ui/AttributionMark";
 import { Unknown } from "../ui/Unknown";
 import styles from "./ReferenceLine.module.css";
 
@@ -78,9 +78,7 @@ export function ReferenceLine({ book, tokens, attribution }: ReferenceLineProps)
       {lines.length > 0 ? (
         <span className={styles["attribution"]}>
           {lines.map((line) => (
-            <ExternalLink key={`${line.text} ${line.href}`} href={line.href}>
-              {line.text}
-            </ExternalLink>
+            <AttributionMark key={`${line.text} ${line.href}`} line={line} />
           ))}
         </span>
       ) : null}

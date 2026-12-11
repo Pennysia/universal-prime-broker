@@ -17,7 +17,7 @@ describe("Footer", () => {
   it("renders only the footer lines from meta, linked, opening a new tab safely", () => {
     const html = structure(<Footer lines={constructedMeta().attribution} />);
     expect(html).toBe(
-      '<footer><div><a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a></div></footer>',
+      '<link rel="preload" as="image" href="/brand/coingecko-api.svg"/><footer><div><span><span>Data powered by</span><a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener noreferrer" title="Powered by CoinGecko API"><img src="/brand/coingecko-api.svg" alt="CoinGecko API" width="1000" height="182"/></a></span></div></footer>',
     );
     expect(html).not.toContain("GeckoTerminal");
   });

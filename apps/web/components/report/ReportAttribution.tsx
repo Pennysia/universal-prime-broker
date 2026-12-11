@@ -1,5 +1,5 @@
 import type { AttributionLine } from "@upb/core/contract/meta";
-import { ExternalLink } from "../ui/ExternalLink";
+import { AttributionMark } from "../ui/AttributionMark";
 import styles from "./ReportAttribution.module.css";
 
 /** The attribution line under the cards and under the table. */
@@ -8,9 +8,7 @@ export function ReportAttribution({ links }: { links: readonly AttributionLine[]
   return (
     <p className={styles["line"]}>
       {links.map((link) => (
-        <ExternalLink key={link.text} href={link.href}>
-          {link.text}
-        </ExternalLink>
+        <AttributionMark key={link.text} line={link} />
       ))}
     </p>
   );
