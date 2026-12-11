@@ -13,9 +13,18 @@ import styles from "./NavSearch.module.css";
 const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 const QUICK_PAGES = [
-  { href: "/", label: "Trade", hint: "Compare quotes and swap" },
+  { href: "/", label: "Store", hint: "Browse Solana markets and tokens" },
+  { href: "/swap", label: "Swap", hint: "Compare quotes and trade spot" },
   { href: "/report", label: "Fill Report", hint: "Audit a wallet's past swaps" },
+  { href: "/compare", label: "Compare", hint: "Side-by-side provider quotes" },
+  { href: "/portfolio", label: "Portfolio", hint: "Connected wallet balances and holdings" },
+  { href: "/bookmarks", label: "Watchlist", hint: "Saved and bookmarked tokens" },
   { href: "/providers", label: "Providers", hint: "All 11 liquidity sources" },
+  { href: "/category/trending", label: "Trending", hint: "Top moving Solana tokens" },
+  { href: "/category/tokens", label: "Tokens", hint: "All reviewed Solana tokens" },
+  { href: "/category/stables", label: "Stablecoins", hint: "USDC, USDT, and dollar pegs" },
+  { href: "/category/memes", label: "Memes", hint: "BONK, WIF, and meme coins" },
+  { href: "/category/lsts", label: "LSTs", hint: "Liquid staking tokens like mSOL" },
   { href: "/how-it-works", label: "How it works", hint: "Safety, fees, and ranking" },
   { href: "/methodology", label: "Methodology", hint: "Reference prices and guards" },
   { href: "/status", label: "Data status", hint: "Live providers and CoinGecko plan" },

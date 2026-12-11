@@ -114,9 +114,23 @@ export function BrandMenu() {
                 <legend className={styles["groupLabel"]}>Explore</legend>
                 <RichLink
                   href="/"
-                  label="Trade"
-                  hint="Best-price Solana spot swaps"
+                  label="Store"
+                  hint="Browse Solana markets and tokens"
                   icon={<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />}
+                  onSelect={close}
+                />
+                <RichLink
+                  href="/swap"
+                  label="Swap"
+                  hint="Best-price Solana spot swaps"
+                  icon={<path d="M7 7h11l-3-3M17 17H6l3 3" />}
+                  onSelect={close}
+                />
+                <RichLink
+                  href="/compare"
+                  label="Compare"
+                  hint="Side-by-side quote comparison"
+                  icon={<path d="M9 4v16M15 4v16M4 9h16M4 15h16" />}
                   onSelect={close}
                 />
                 <RichLink
@@ -127,17 +141,19 @@ export function BrandMenu() {
                   onSelect={close}
                 />
                 <RichLink
+                  href="/portfolio"
+                  label="Portfolio"
+                  hint="Wallet balances and watchlists"
+                  icon={
+                    <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm11 5h5" />
+                  }
+                  onSelect={close}
+                />
+                <RichLink
                   href="/providers"
                   label="Providers"
                   hint="All 11 liquidity sources"
-                  icon={
-                    <>
-                      <rect x="3" y="4" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="4" width="7" height="7" rx="1.5" />
-                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                    </>
-                  }
+                  icon={<path d="M3 4h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" />}
                   onSelect={close}
                 />
               </fieldset>

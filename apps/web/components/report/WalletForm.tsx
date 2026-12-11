@@ -3,11 +3,14 @@
 import type { Wallet } from "@upb/core/model/amount";
 import { type FormEvent, useId, useState } from "react";
 import { validateWallet, walletErrorLine } from "../../lib/report/wallet-input";
+import { shortAddress } from "../../lib/ui/links";
 import styles from "./WalletForm.module.css";
 
 export interface WalletFormProps {
   /** Prefill: a connected wallet or the ?wallet= of the page. */
   initial?: string;
+  /** Currently connected wallet address, if any, offered as a one-click fill shortcut. */
+  connectedWallet?: Wallet | null;
   busy?: boolean;
   /** One line from the last attempt (e.g. the server refused). */
   error?: string | null;
@@ -17,6 +20,7 @@ export interface WalletFormProps {
 /** The wallet address and Run. Validation runs on submit; nothing is sent for a bad address. */
 export function WalletForm({
   initial = "",
+  connectedWallet = null,
   busy = false,
   error = null,
   onSubmit,
@@ -37,11 +41,26 @@ export function WalletForm({
   };
 
   const line = invalid ?? error;
+  const showShortcut = connectedWallet !== null && text.trim() !== connectedWallet;
   return (
     <form className={styles["form"]} onSubmit={submit} noValidate>
-      <label className={styles["label"]} htmlFor={id}>
-        Wallet
-      </label>
+      <div className={styles["labelRow"]}>
+        <label className={styles["label"]} htmlFor={id}>
+          Wallet
+        </label>
+        {showShortcut ? (
+          <button
+            type="button"
+            className={styles["chip"]}
+            onClick={() => {
+              setText(connectedWallet);
+              setInvalid(null);
+            }}
+          >
+            Use connected wallet ({shortAddress(connectedWallet)})
+          </button>
+        ) : null}
+      </div>
       <div className={styles["row"]}>
         <input
           id={id}

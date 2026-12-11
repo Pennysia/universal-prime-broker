@@ -57,18 +57,18 @@ export function SiteMenu() {
           <div className={cx(styles["cols"], styles["cols2"])}>
             <div className={styles["col"]}>
               <fieldset className={styles["group"]}>
-                <legend className={styles["groupLabel"]}>Pages</legend>
-                <Link role="menuitem" href="/" className={styles["item"]} onClick={close}>
-                  Trade
+                <legend className={styles["groupLabel"]}>You</legend>
+                <Link role="menuitem" href="/portfolio" className={styles["item"]} onClick={close}>
+                  Portfolio
                 </Link>
                 <Link role="menuitem" href="/report" className={styles["item"]} onClick={close}>
                   Fill Report
                 </Link>
-                <Link role="menuitem" href="/providers" className={styles["item"]} onClick={close}>
-                  Providers
+                <Link role="menuitem" href="/bookmarks" className={styles["item"]} onClick={close}>
+                  Watchlist
                 </Link>
-                <Link role="menuitem" href="/status" className={styles["item"]} onClick={close}>
-                  Data status
+                <Link role="menuitem" href="/swap" className={styles["item"]} onClick={close}>
+                  Swap
                 </Link>
               </fieldset>
             </div>
@@ -91,6 +91,9 @@ export function SiteMenu() {
                   Language
                   <span className={styles["rowValue"]}>English</span>
                 </p>
+                <Link role="menuitem" href="/status" className={styles["item"]} onClick={close}>
+                  Data status
+                </Link>
               </fieldset>
             </div>
           </div>

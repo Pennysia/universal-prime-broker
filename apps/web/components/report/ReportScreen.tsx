@@ -62,8 +62,15 @@ function ReportScreenBody({
   const pollError = state.error === null ? null : errorCopy(state.error, "read").line;
   if (view === null) {
     return (
-      <main>
-        <h1>Report</h1>
+      <main id="main" tabIndex={-1}>
+        <header className={styles["pageHeader"]}>
+          <nav className={styles["crumbs"]} aria-label="Breadcrumb">
+            <Link href="/">Store</Link>
+            <span aria-hidden="true">/</span>
+            <Link href="/report">Fill Report</Link>
+          </nav>
+          <h1>Fill-quality report</h1>
+        </header>
         {pollError === null ? null : (
           <div className={errorStyles["retryRow"]} role="alert">
             <p className={styles["error"]}>{pollError}</p>
@@ -86,16 +93,27 @@ function ReportScreenBody({
   const links = reportAttribution(meta.data?.attribution ?? null, view.rows);
   const row = open === null ? null : (view.rows.find((r) => r.signature === open) ?? null);
   return (
-    <main>
-      <header className={styles["head"]}>
-        <h1>Report</h1>
-        <PlanBadge plan={view.plan} precision={reportPrecision(view, meta.data?.plan ?? null)} />
-        <span className={styles["wallet"]}>
-          <ExternalLink href={accountUrl(view.wallet)} title={view.wallet}>
+    <main id="main" tabIndex={-1}>
+      <div className={styles["pageHeader"]}>
+        <nav className={styles["crumbs"]} aria-label="Breadcrumb">
+          <Link href="/">Store</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/report">Fill Report</Link>
+          <span aria-hidden="true">/</span>
+          <span className={styles["crumbCurrent"]} aria-current="page">
             {shortAddress(view.wallet)}
-          </ExternalLink>
-        </span>
-      </header>
+          </span>
+        </nav>
+        <header className={styles["head"]}>
+          <h1>Fill-quality report</h1>
+          <PlanBadge plan={view.plan} precision={reportPrecision(view, meta.data?.plan ?? null)} />
+          <span className={styles["wallet"]}>
+            <ExternalLink href={accountUrl(view.wallet)} title={view.wallet}>
+              {shortAddress(view.wallet)}
+            </ExternalLink>
+          </span>
+        </header>
+      </div>
       <ReportProgress view={view} now={now} />
       <ReportNotice view={view} />
       {pollError === null ? null : (

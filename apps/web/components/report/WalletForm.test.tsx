@@ -1,9 +1,10 @@
+import type { Wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { validateWallet, walletErrorLine } from "../../lib/report/wallet-input";
 import { markup } from "../../lib/ui/testing";
 import { WalletForm } from "./WalletForm";
 
-const WALLET = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
+const WALLET = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj" as Wallet;
 
 describe("validateWallet", () => {
   it.each([
@@ -47,5 +48,14 @@ describe("WalletForm", () => {
     const html = markup(<WalletForm busy error="Service unavailable." onSubmit={() => {}} />);
     expect(html).toContain('role="alert">Service unavailable.</p>');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Starting<\/button>/);
+  });
+
+  it("offers a connected-wallet shortcut chip when connected and not yet filled", () => {
+    const emptyHtml = markup(<WalletForm connectedWallet={WALLET} onSubmit={() => {}} />);
+    expect(emptyHtml).toContain("Use connected wallet (8sLb…Lwxj)");
+    const filledHtml = markup(
+      <WalletForm initial={WALLET} connectedWallet={WALLET} onSubmit={() => {}} />,
+    );
+    expect(filledHtml).not.toContain("Use connected wallet");
   });
 });

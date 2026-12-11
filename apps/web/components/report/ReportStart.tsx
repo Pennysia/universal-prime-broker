@@ -7,12 +7,15 @@ import { useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/api/ApiProvider";
 import { reportPath } from "../../lib/report/ids";
 import { errorCopy } from "../../lib/ui/errors";
+import { useWallet } from "../../lib/wallet/WalletProvider";
 import { WalletForm } from "./WalletForm";
 
 /** The wallet form that starts a report and opens its page. */
 export function ReportStart({ initial }: { initial: string }) {
   const api = useApi();
   const router = useRouter();
+  const walletState = useWallet();
+  const connectedWallet = walletState.status === "connected" ? walletState.address : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
@@ -43,5 +46,13 @@ export function ReportStart({ initial }: { initial: string }) {
     }
   };
 
-  return <WalletForm initial={initial} busy={busy} error={error} onSubmit={start} />;
+  return (
+    <WalletForm
+      initial={initial}
+      connectedWallet={connectedWallet}
+      busy={busy}
+      error={error}
+      onSubmit={start}
+    />
+  );
 }

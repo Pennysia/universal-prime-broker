@@ -1,13 +1,24 @@
 .open {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 0;
   border: none;
   background: none;
   color: var(--text);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition:
+    color var(--dur-1) var(--ease),
+    text-decoration-color var(--dur-1) var(--ease);
 }
 
 .open:hover {
   color: var(--accent);
+  text-decoration-color: var(--border-strong);
 }

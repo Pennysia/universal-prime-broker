@@ -2,17 +2,24 @@
 .warn,
 .negative {
   margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   font-size: var(--text-sm);
+  line-height: 1.45;
 }
 
 .neutral {
-  color: var(--text-muted);
+  background: var(--surface);
+  color: var(--ink-2);
 }
 
 .warn {
+  background: var(--warn-soft);
   color: var(--warn);
 }
 
 .negative {
+  background: var(--negative-soft);
   color: var(--negative);
 }
