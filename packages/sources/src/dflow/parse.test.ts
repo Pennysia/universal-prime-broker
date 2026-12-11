@@ -139,12 +139,28 @@ describe("parseDflowQuote", () => {
       reason: "transfer_fee",
     });
 
-    const jito = { ...loadSolUsdcJson(), forJitoBundle: true };
-    expect(parseDflowQuote(jito, solUsdcRequest)).toEqual({
-      ok: false,
-      status: "invalid_response",
-      reason: "for_jito_bundle",
-    });
+    for (const jitoVal of [true, "true", "false", 1, {}]) {
+      expect(
+        parseDflowQuote({ ...loadSolUsdcJson(), forJitoBundle: jitoVal }, solUsdcRequest),
+      ).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "for_jito_bundle",
+      });
+    }
+    for (const okJito of [false, null, undefined]) {
+      const copy = loadSolUsdcJson();
+      if (okJito === undefined) delete copy["forJitoBundle"];
+      else copy["forJitoBundle"] = okJito;
+      expect(parseDflowQuote(copy, solUsdcRequest).ok).toBe(true);
+    }
+
+    const hugeImpact = parseDflowQuote(
+      { ...loadSolUsdcJson(), priceImpactPct: "1e308" },
+      solUsdcRequest,
+    );
+    expect(hugeImpact.ok).toBe(true);
+    if (hugeImpact.ok) expect(hugeImpact.quote.providerImpactPct).toBeNull();
 
     const mismatchMin = { ...loadSolUsdcJson(), minOutAmount: "18407499" };
     expect(parseDflowQuote(mismatchMin, solUsdcRequest)).toEqual({

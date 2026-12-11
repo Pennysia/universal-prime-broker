@@ -92,7 +92,8 @@ export function parseDflowQuote(json: unknown, request: QuoteRequest): DflowQuot
   const body = asRecord(json);
   if (body === null) return bad("not_an_object");
   if (hasUnsafeInt(body)) return bad("amount_unsafe");
-  if (body["forJitoBundle"] === true) return bad("for_jito_bundle");
+  const jito = body["forJitoBundle"];
+  if (jito !== undefined && jito !== null && jito !== false) return bad("for_jito_bundle");
   if (!isZeroFee(body["platformFee"])) return bad("platform_fee");
   const transferFee = body["outTransferFee"];
   if (transferFee !== undefined && transferFee !== null && rawOf(transferFee) !== 0n) {
@@ -119,13 +120,15 @@ export function parseDflowQuote(json: unknown, request: QuoteRequest): DflowQuot
   const route = checkDflowRoute(body["routePlan"], request, out, threshold);
   if (!route.ok) return bad(route.reason);
   const impact = finiteOrNull(body["priceImpactPct"]);
+  const scaledImpact = impact === null ? null : impact * 100;
   return {
     ok: true,
     quote: {
       out,
       providerMin: threshold,
       route: route.hops,
-      providerImpactPct: impact === null ? null : impact * 100,
+      providerImpactPct:
+        scaledImpact !== null && Number.isFinite(scaledImpact) ? scaledImpact : null,
       routeHash: route.routeHash,
       quoteResponse: body,
     },
