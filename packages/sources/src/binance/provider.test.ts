@@ -14,6 +14,7 @@ import {
   BINANCE_QUOTE_PATH,
   BINANCE_QUOTE_TTL_MS,
   BINANCE_ROUTER_PROGRAM,
+  BINANCE_SWAP_DATA,
   BINANCE_SWAP_INSTRUCTION_PATH,
   SWAP_WITH_POSITIVE_SLIPPAGE_V4,
 } from "./program";
@@ -182,14 +183,16 @@ describe("Binance provider (quote and build)", () => {
 
   it("refuses vendor switch or output downgrade between build re-quote and swap-instruction", async () => {
     const clock = fixedClock(Date.parse("2026-12-11T12:00:00.000Z"));
+    const timers = fakeTimers(clock);
     const log = captureLog();
     const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
     const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
       data: {
         routerResult: Record<string, unknown>;
-        instructionLists: { accounts: { pubkey: string }[] }[];
+        instructionLists: { accounts: { pubkey: string }[]; data: string }[];
       };
     };
+
     const switchedVendor = structuredClone(swapFixture);
     switchedVendor.data.routerResult["vendorName"] = "LiquidMesh";
     const swapAccounts = switchedVendor.data.instructionLists[4]?.accounts[0];
@@ -197,15 +200,26 @@ describe("Binance provider (quote and build)", () => {
       swapAccounts.pubkey = BINANCE_INNER_PROGRAMS["LiquidMesh"];
     }
 
+    const downgradedOut = structuredClone(swapFixture);
+    downgradedOut.data.routerResult["toTokenAmount"] = "15234566";
+    const swapIx = downgradedOut.data.instructionLists[4];
+    if (swapIx) {
+      const bytes = new Uint8Array(Buffer.from(swapIx.data, "base64"));
+      new DataView(bytes.buffer).setBigUint64(BINANCE_SWAP_DATA.expectOut, 15_234_566n, true);
+      swapIx.data = Buffer.from(bytes).toString("base64");
+    }
+
     const { fetch } = scriptedFetch([
       () => jsonResponse(quoteFixture),
       () => jsonResponse(quoteFixture),
       () => jsonResponse(switchedVendor),
+      () => jsonResponse(quoteFixture),
+      () => jsonResponse(downgradedOut),
     ]);
     const provider = createBinanceProvider({
       credentials: CREDS,
       clock,
-      timers: null,
+      timers,
       rules: BINANCE_RULES,
     });
     const ctx = (): ProviderContext => ({
@@ -217,40 +231,39 @@ describe("Binance provider (quote and build)", () => {
 
     const quoted = await provider.quote(REQ, ctx());
     if (!quoted.ok) throw new Error("expected quote");
-    clock.advance(BINANCE_PACE.intervalMs);
 
-    // Build without timers needs 200ms between calls; use pace intervalMs: 1 or fakeTimers.
-    const timers = fakeTimers(clock);
-    const provider2 = createBinanceProvider({
-      credentials: CREDS,
-      clock,
-      timers,
-      rules: BINANCE_RULES,
-    });
-    const { fetch: fetch2 } = scriptedFetch([
-      () => jsonResponse(quoteFixture),
-      () => jsonResponse(switchedVendor),
-    ]);
-    const buildRes = await drain(
-      provider2.build(quoted.quote, TAKER, {
-        fetch: fetch2,
-        clock,
-        log,
-        signal: new AbortController().signal,
-      }),
+    const vendorBuild = await drain(
+      provider.build(quoted.quote, TAKER, ctx()),
       timers,
       BINANCE_PACE.intervalMs,
     );
-    expect(buildRes).toEqual({ ok: false, status: "invalid_response" });
+    expect(vendorBuild).toEqual({ ok: false, status: "invalid_response" });
+    expect(log.entries.at(-1)).toMatchObject({
+      event: "order.refused",
+      fields: { provider: "binance", reason: "vendor_changed" },
+    });
+
+    const downgradeBuild = await drain(
+      provider.build(quoted.quote, TAKER, ctx()),
+      timers,
+      BINANCE_PACE.intervalMs,
+    );
+    expect(downgradeBuild).toEqual({ ok: false, status: "invalid_response" });
+    expect(log.entries.at(-1)).toMatchObject({
+      event: "order.refused",
+      fields: { provider: "binance", reason: "out_downgraded" },
+    });
   });
 
-  it("enforces BINANCE_PACE (5 req/s) and feeds 429 Retry-After into the pace gate", async () => {
+  it("enforces BINANCE_PACE (5 req/s) and feeds HTTP 429 and HTTP 200 code-42900 Retry-After into the pace gate", async () => {
     const clock = fixedClock(Date.parse("2026-12-11T12:00:00.000Z"));
     const log = captureLog();
     const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
     const { fetch, calls } = scriptedFetch([
       () => jsonResponse(quoteFixture),
       () => jsonResponse({ code: 42900, msg: "rate limit" }, 429, { "retry-after": "5" }),
+      () => jsonResponse(quoteFixture),
+      () => jsonResponse({ code: 42900, msg: "rate limit" }, 200, { "retry-after": "4" }),
       () => jsonResponse(quoteFixture),
     ]);
     const provider = createBinanceProvider({
@@ -271,7 +284,7 @@ describe("Binance provider (quote and build)", () => {
     expect(await provider.quote(REQ, ctx())).toEqual({ ok: false, status: "paced" });
     expect(calls).toHaveLength(1);
 
-    // At +200 ms -> 429 with Retry-After: 5 s.
+    // At +200 ms -> HTTP 429 with Retry-After: 5 s.
     clock.advance(BINANCE_PACE.intervalMs);
     expect(await provider.quote(REQ, ctx())).toEqual({ ok: false, status: "rate_limited" });
     expect(calls).toHaveLength(2);
@@ -285,6 +298,19 @@ describe("Binance provider (quote and build)", () => {
     clock.advance(1);
     expect((await provider.quote(REQ, ctx())).ok).toBe(true);
     expect(calls).toHaveLength(3);
+
+    // HTTP 200 envelope code 42900 with Retry-After: 4 s also feeds the pace gate.
+    clock.advance(BINANCE_PACE.intervalMs);
+    expect(await provider.quote(REQ, ctx())).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toHaveLength(4);
+
+    clock.advance(3_999);
+    expect(await provider.quote(REQ, ctx())).toEqual({ ok: false, status: "rate_limited" });
+    expect(calls).toHaveLength(4);
+
+    clock.advance(1);
+    expect((await provider.quote(REQ, ctx())).ok).toBe(true);
+    expect(calls).toHaveLength(5);
   });
 
   it("maps no-route, auth failure, invalid slippage, unreviewed mints, and >2^53 JSON integers", async () => {

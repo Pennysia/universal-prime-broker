@@ -268,6 +268,15 @@ describe("Binance quote and swap-instruction parser", () => {
       reason: "tx_from",
     });
 
+    // Non-Binance tx.to router program.
+    const wrongTo = clone(base);
+    wrongTo.data.tx["to"] = OTHER;
+    expect(parseBinanceSwapInstruction(wrongTo, REQ, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "tx_to",
+    });
+
     // Extra co-signer on swap instruction.
     const coSigner = clone(base);
     const swapIx = coSigner.data.instructionLists[4];
