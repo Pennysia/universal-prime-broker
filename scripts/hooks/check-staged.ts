@@ -10,8 +10,20 @@ import { existsSync, readFileSync } from "node:fs";
 
 /** .env values that may be secret: keys, tokens, and URLs that can carry an api-key. */
 const SECRET_NAME = /KEY|TOKEN|SECRET|PASSWORD|_URL$/;
-const SECRET_SHAPE =
-  /CG-[A-Za-z0-9]{20,}|api-key=[A-Za-z0-9-]{16,}|x_cg_(pro|demo)_api_key=[A-Za-z0-9-]{8,}/;
+export const SECRET_SHAPE = new RegExp(
+  [
+    "CG-[A-Za-z0-9]{20,}",
+    "api-key=[A-Za-z0-9-]{16,}",
+    "x_cg_(?:pro|demo)_api_key=[A-Za-z0-9-]{8,}",
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.alchemy\.com\/v\d+\/[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.quiknode\.pro\/[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.helius-rpc\.com(?:\/[^\s"'\x60?#);}\]>]*)?\?(?:[^\s"'\x60#);}\]>]*&)?(?:api[-_]?key|token|key)=[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.helius-rpc\.com\/(?:[^/\s"'\x60?#),;}\]>]+\/)*[A-Za-z0-9_-]{16,}(?=[/?#\s"'\x60),;}\]>]|$)`,
+    String.raw`\b(?:sk_live_|pk_live_)[A-Za-z0-9_]{16,}`,
+    String.raw`\bghp_[A-Za-z0-9]{20,}`,
+    String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  ].join("|"),
+);
 
 export function envFile(path: string): boolean {
   const name = path.split("/").pop() ?? "";
@@ -27,10 +39,17 @@ export function secretValues(envText: string): string[] {
     const [, name = "", raw = ""] = match;
     const value = raw.replace(/^["']|["']$/g, "");
     if (!SECRET_NAME.test(name) || value.length < 8) continue;
-    // A URL is secret only for its query (Helius puts the key there); the host is public.
+    // A URL's host is public; extract query strings, embedded path keys, and userinfo passwords.
     if (name.endsWith("_URL")) {
       const query = value.split("?")[1];
       if (query !== undefined && query.length >= 8) values.push(query);
+      if (URL.canParse(value)) {
+        const parsed = new URL(value);
+        if (parsed.password.length >= 8) values.push(parsed.password);
+        for (const seg of parsed.pathname.split("/")) {
+          if (/^[A-Za-z0-9_-]{16,}$/.test(seg)) values.push(seg);
+        }
+      }
       continue;
     }
     values.push(value);
