@@ -68,7 +68,12 @@ describe("checkZeroxRoute", () => {
         amount_out: "14850000",
       }),
     ];
-    expect(checkZeroxRoute(multiHop, request, OUT, FLOOR).ok).toBe(true);
+    const multiRes = checkZeroxRoute(multiHop, request, OUT, FLOOR);
+    if (!multiRes.ok) throw new Error(multiRes.reason);
+    expect(multiRes.hops).toEqual([
+      { venue: "Orca Whirlpools", inMint: SOL, outMint: USDT, shareBps: 10_000 },
+      { venue: "Raydium CLMM", inMint: USDT, outMint: USDC, shareBps: 10_000 },
+    ]);
 
     const split = [
       leg({ amount_in: "60000001", amount_out: "8910000", ppb: 600_000_000 }),
@@ -81,7 +86,28 @@ describe("checkZeroxRoute", () => {
         ppb: 1_000_000_000,
       }),
     ];
-    expect(checkZeroxRoute(split, request, OUT, FLOOR).ok).toBe(true);
+    const splitRes = checkZeroxRoute(split, request, OUT, FLOOR);
+    if (!splitRes.ok) throw new Error(splitRes.reason);
+    expect(splitRes.hops).toEqual([
+      { venue: "Orca Whirlpools", inMint: SOL, outMint: USDC, shareBps: 6_000 },
+      { venue: "Raydium CLMM", inMint: SOL, outMint: USDC, shareBps: 4_000 },
+    ]);
+
+    const threeWay = [
+      leg({ amount_in: "50000000", amount_out: "7425000", ppb: 500_000_000 }),
+      leg({
+        dex_address: POOL_B,
+        dex_program_id: RAYDIUM_CLMM,
+        dex_label: "Raydium CLMM",
+        amount_in: "30000000",
+        amount_out: "4455000",
+        ppb: 600_000_000,
+      }),
+      leg({ amount_in: "20000000", amount_out: "2970000", ppb: 1_000_000_000 }),
+    ];
+    const threeWayRes = checkZeroxRoute(threeWay, request, OUT, FLOOR);
+    if (!threeWayRes.ok) throw new Error(threeWayRes.reason);
+    expect(threeWayRes.hops.map((h) => h.shareBps)).toEqual([5_000, 3_000, 2_000]);
   });
 
   it("refuses a minimum looser than our slippage floor by even 1 raw unit", () => {

@@ -21,7 +21,9 @@ import { ZEROX_NATIVE_SOL } from "./program";
 const PPB_MAX = 1_000_000_000;
 
 interface ParsedLeg {
-  hop: RouteHop;
+  venue: string;
+  inMint: Mint;
+  outMint: Mint;
   key: string;
   amountIn: Raw;
   amountOut: Raw;
@@ -70,10 +72,11 @@ function parseLegs(
     ) {
       return { ok: false, reason: "route_plan" };
     }
-    const share = Math.min(10_000, Math.max(1, Math.round(ppb / 100_000)));
     const venue = venueLabel({ program, label, pool });
     legs.push({
-      hop: { venue, inMint, outMint, shareBps: share },
+      venue,
+      inMint,
+      outMint,
       key: `${pool}:${inMint}:${outMint}:${ppb}`,
       amountIn,
       amountOut,
@@ -97,27 +100,29 @@ export function checkZeroxRoute(
 
   const first = legs[0];
   const last = legs[legs.length - 1];
-  if (first === undefined || first.hop.inMint !== request.sell) {
+  if (first === undefined || first.inMint !== request.sell) {
     return { ok: false, reason: "route_sell_mint" };
   }
-  if (last === undefined || last.hop.outMint !== request.buy) {
+  if (last === undefined || last.outMint !== request.buy) {
     return { ok: false, reason: "route_buy_mint" };
   }
 
   const produced = new Set<Mint>();
+  const totalInByMint = new Map<Mint, bigint>();
   let spent = 0n;
   let firstLegs = 0n;
   let routedOut = 0n;
   for (const leg of legs) {
-    if (leg.hop.inMint !== request.sell && !produced.has(leg.hop.inMint)) {
+    if (leg.inMint !== request.sell && !produced.has(leg.inMint)) {
       return { ok: false, reason: "route_disconnected" };
     }
-    produced.add(leg.hop.outMint);
-    if (leg.hop.inMint === request.sell) {
+    produced.add(leg.outMint);
+    totalInByMint.set(leg.inMint, (totalInByMint.get(leg.inMint) ?? 0n) + leg.amountIn);
+    if (leg.inMint === request.sell) {
       spent += leg.amountIn;
       firstLegs += 1n;
     }
-    if (leg.hop.outMint === request.buy) {
+    if (leg.outMint === request.buy) {
       routedOut += leg.amountOut;
     }
   }
@@ -130,9 +135,20 @@ export function checkZeroxRoute(
     return { ok: false, reason: "output_above_route" };
   }
 
+  const hops: RouteHop[] = legs.map((leg) => {
+    const total = totalInByMint.get(leg.inMint) ?? leg.amountIn;
+    const rounded = Number((leg.amountIn * 10_000n + total / 2n) / total);
+    return {
+      venue: leg.venue,
+      inMint: leg.inMint,
+      outMint: leg.outMint,
+      shareBps: Math.min(10_000, Math.max(1, rounded)),
+    };
+  });
+
   return {
     ok: true,
-    hops: legs.map((l) => l.hop),
+    hops,
     routeHash: routeHash(
       "zerox",
       legs.map((l) => l.key),
