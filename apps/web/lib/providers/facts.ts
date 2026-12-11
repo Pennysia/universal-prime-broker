@@ -1,0 +1,155 @@
+import type { ProviderId } from "@upb/core/model/offer";
+
+export interface ProviderFact {
+  readonly label: string;
+  readonly text: string;
+}
+
+/** Provider-specific differences displayed on each `/providers/[id]` detail page. */
+export const PROVIDER_FACTS: Readonly<Record<ProviderId, readonly ProviderFact[]>> = {
+  jupiter: [
+    {
+      label: "Access",
+      text: "Works without an API key; an optional key raises rate limits.",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero platform fee requested; pool fees are already inside the quoted output.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia extracts the swap instruction, checks the allowlist, and appends its own minimum check.",
+    },
+  ],
+  raydium: [
+    {
+      label: "Access",
+      text: "Keyless public swap API with direct pool routing across Raydium markets.",
+    },
+    {
+      label: "Fee handling",
+      text: "Pool swap fees are embedded in the quote; Pennysia adds no extra fee.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Only the verified Raydium swap instruction is kept inside Pennysia's guarded transaction.",
+    },
+  ],
+  raptor: [
+    {
+      label: "Access",
+      text: "Keyless integration with broad coverage across long-tail and major Solana pools.",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero partner fee requested; ranked net of estimated priority fees and rent.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Single swap instruction extracted, checked against the allowlist, and guarded on-chain.",
+    },
+  ],
+  zerox: [
+    { label: "Access", text: "Requires a 0x API key on the server (ZEROX_API_KEY)." },
+    {
+      label: "Fee handling",
+      text: "Platform fees are refused; quotes are ranked strictly by net output to your wallet.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia parses the returned route, rejects unknown programs or foreign signers, and enforces your floor.",
+    },
+  ],
+  titan: [
+    { label: "Access", text: "Requires a Titan API key on the server (TITAN_API_KEY)." },
+    {
+      label: "Routing",
+      text: "Queries multiple underlying routers per quote and surfaces the strongest route.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Swap instruction is decoded, checked for mints and exact input amount, and wrapped in Pennysia's guard.",
+    },
+  ],
+  okx: [
+    {
+      label: "Access",
+      text: "Requires signed OKX API credentials (OKX_API_KEY, secret, and passphrase).",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero commission requested; routes with extra fee accounts are rejected.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia rebuilds the outer transaction, simulates it, and enforces the minimum output on-chain.",
+    },
+  ],
+  dflow: [
+    { label: "Access", text: "Requires a DFlow API key on the server (DFLOW_API_KEY)." },
+    {
+      label: "Instruction check",
+      text: "Forward-decodes every action in the swap payload to refuse hidden fee transfers or sponsors.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Composed inside Pennysia's guarded transaction and simulated before you sign.",
+    },
+  ],
+  bitget: [
+    {
+      label: "Access",
+      text: "Requires Bitget Wallet API credentials (BITGET_API_KEY and secret).",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero-fee routes only; any route adding third-party fee transfers is rejected.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Single-step routes verified on-chain with Pennysia's minimum-output assertion.",
+    },
+  ],
+  binance: [
+    {
+      label: "Access",
+      text: "Requires signed Binance Wallet credentials (BINANCE_API_KEY and secret).",
+    },
+    {
+      label: "Fee handling",
+      text: "Routes that attempt to open third-party fee accounts at your expense are refused.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia verifies the exact swap instruction and appends an on-chain minimum-output check.",
+    },
+  ],
+  hashflow: [
+    {
+      label: "Access",
+      text: "Requires Hashflow RFQ credentials (HASHFLOW_API_KEY and HASHFLOW_SOURCE).",
+    },
+    {
+      label: "Firm quotes",
+      text: "Quotes are signed by a market maker for an exact output amount before expiry.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Verified against the Hashflow program allowlist and simulated with Pennysia's minimum check.",
+    },
+  ],
+  liquidmesh: [
+    {
+      label: "Access",
+      text: "Requires signed LiquidMesh API credentials (LIQUIDMESH_API_KEY and private key).",
+    },
+    {
+      label: "Fee handling",
+      text: "Ranked net of network fees and any new-account rent, with zero Pennysia fee.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Swap instruction checked against the allowlist and wrapped in Pennysia's on-chain guard.",
+    },
+  ],
+};

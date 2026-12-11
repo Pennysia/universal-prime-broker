@@ -3,11 +3,16 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { AppHeader } from "../components/shell/AppHeader";
-import { Nav } from "../components/shell/Nav";
+import headerStyles from "../components/shell/AppHeader.module.css";
+import { CategoryBar } from "../components/shell/CategoryBar";
+import { IntroButton } from "../components/shell/IntroButton";
+import { NavSearch } from "../components/shell/NavSearch";
 import { SiteFooter } from "../components/shell/SiteFooter";
-import { ThemeToggle } from "../components/shell/ThemeToggle";
+import { SiteMenu } from "../components/shell/SiteMenu";
+import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
 import { parseTheme, THEME_COOKIE } from "../lib/ui/theme";
+import { WalletProvider } from "../lib/wallet/WalletProvider";
 import "../styles/tokens.css";
 import "./globals.css";
 
@@ -25,9 +30,25 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" data-theme={theme ?? undefined}>
       <body>
         <ApiProvider>
-          <AppHeader nav={<Nav />} actions={<ThemeToggle />} />
-          {children}
-          <SiteFooter />
+          <WalletProvider>
+            <a href="#main" className={headerStyles["skip"]}>
+              Skip to content
+            </a>
+            <AppHeader
+              search={<NavSearch />}
+              actions={
+                <>
+                  <IntroButton />
+                  <span className={headerStyles["sep"]} aria-hidden="true" />
+                  <WalletButton />
+                  <SiteMenu />
+                </>
+              }
+              nav={<CategoryBar />}
+            />
+            {children}
+            <SiteFooter />
+          </WalletProvider>
         </ApiProvider>
       </body>
     </html>

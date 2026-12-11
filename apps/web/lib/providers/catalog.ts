@@ -1,0 +1,175 @@
+import { PROVIDER_ORDER, type ProviderId } from "@upb/core/model/offer";
+import { PROVIDER_FACTS, type ProviderFact } from "./facts";
+
+export type ProviderCategoryId = "aggregator" | "rfq" | "amm";
+
+export interface ProviderCategory {
+  readonly id: ProviderCategoryId;
+  readonly label: string;
+  readonly about: string;
+}
+
+export interface ProviderProfile {
+  readonly id: ProviderId;
+  readonly name: string;
+  readonly category: ProviderCategoryId;
+  readonly kindLabel: string;
+  readonly keyed: boolean;
+  readonly summary: string;
+  readonly site: string;
+  readonly x?: string;
+  readonly docs?: string;
+  readonly differences: readonly ProviderFact[];
+}
+
+export const PROVIDER_CATEGORIES: readonly ProviderCategory[] = [
+  {
+    id: "aggregator",
+    label: "Aggregators",
+    about: "Route each swap across Solana exchanges and market makers, returning one swap route.",
+  },
+  {
+    id: "rfq",
+    label: "Market makers (RFQ)",
+    about: "Professional market makers quoting firm, signed prices with no AMM slippage.",
+  },
+  {
+    id: "amm",
+    label: "AMM pools",
+    about: "Liquidity pool protocols quoted directly through their own swap APIs.",
+  },
+];
+
+type BaseProfile = Omit<ProviderProfile, "id" | "differences">;
+
+const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
+  jupiter: {
+    name: "Jupiter",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: false,
+    summary: "Solana swap aggregator routing across major DEX pools and market makers.",
+    site: "https://jup.ag",
+    x: "JupiterExchange",
+    docs: "https://dev.jup.ag/",
+  },
+  raydium: {
+    name: "Raydium",
+    category: "amm",
+    kindLabel: "Exchange (AMM & CLMM)",
+    keyed: false,
+    summary:
+      "One of Solana's primary DEX protocols (AMM v4, CPMM, and CLMM pools), quoted directly.",
+    site: "https://raydium.io",
+    x: "Raydium",
+    docs: "https://docs.raydium.io/",
+  },
+  raptor: {
+    name: "Raptor",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: false,
+    summary: "Solana Tracker's swap aggregator routing across dozens of Solana pools and venues.",
+    site: "https://www.solanatracker.io/raptor",
+    x: "solanatrackr",
+    docs: "https://docs.solanatracker.io",
+  },
+  zerox: {
+    name: "0x",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Multi-chain swap aggregator with Solana routing via its Swap API.",
+    site: "https://0x.org",
+    x: "0xProject",
+    docs: "https://0x.org/docs",
+  },
+  titan: {
+    name: "Titan",
+    category: "aggregator",
+    kindLabel: "Meta-aggregator",
+    keyed: true,
+    summary: "Meta-aggregator comparing routes across multiple Solana routers including its own.",
+    site: "https://titan.exchange",
+    x: "Titan_Exchange",
+  },
+  okx: {
+    name: "OKX DEX",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "OKX's on-chain Solana swap aggregator routing across liquidity pools.",
+    site: "https://web3.okx.com",
+    x: "wallet",
+  },
+  dflow: {
+    name: "DFlow",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Solana order-flow and swap routing API connecting AMMs and liquidity venues.",
+    site: "https://dflow.net",
+    x: "dflow",
+  },
+  bitget: {
+    name: "Bitget Wallet",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Bitget Wallet's Solana swap aggregator routing across on-chain exchanges.",
+    site: "https://web3.bitget.com",
+    x: "BitgetWallet",
+    docs: "https://web3.bitget.com/docs",
+  },
+  binance: {
+    name: "Binance Wallet",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Binance Wallet's Solana swap router comparing multiple liquidity venues.",
+    site: "https://web3.binance.com",
+  },
+  hashflow: {
+    name: "Hashflow",
+    category: "rfq",
+    kindLabel: "Market makers (RFQ)",
+    keyed: true,
+    summary: "Professional market makers quoting firm, signed RFQ prices with zero AMM slippage.",
+    site: "https://www.hashflow.com",
+    x: "hashflow",
+    docs: "https://docs.hashflow.com/hashflow",
+  },
+  liquidmesh: {
+    name: "LiquidMesh",
+    category: "aggregator",
+    kindLabel: "Swap aggregator",
+    keyed: true,
+    summary: "Solana swap aggregator routing across AMM pools and market-maker liquidity.",
+    site: "https://liquidmesh.io",
+    docs: "https://docs.liquidmesh.io",
+  },
+};
+
+export const PROVIDER_PROFILES: readonly ProviderProfile[] = PROVIDER_ORDER.map((id) => ({
+  id,
+  ...BASE[id],
+  differences: PROVIDER_FACTS[id],
+}));
+
+export function providerProfile(id: string): ProviderProfile | null {
+  return Object.hasOwn(BASE, id)
+    ? {
+        id: id as ProviderId,
+        ...BASE[id as ProviderId],
+        differences: PROVIDER_FACTS[id as ProviderId],
+      }
+    : null;
+}
+
+export function providerPath(id: string): string {
+  return `/providers/${encodeURIComponent(id)}`;
+}
+
+export function tokenPath(symbol: string): string {
+  return `/t/${encodeURIComponent(symbol)}`;
+}

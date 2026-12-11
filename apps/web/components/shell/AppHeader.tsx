@@ -1,43 +1,33 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "./AppHeader.module.css";
+import { BrandMenu } from "./BrandMenu";
 
 export interface AppHeaderProps {
-  nav: ReactNode;
-  /** Right side: theme toggle and auxiliary actions. */
+  /** Middle column (e.g. NavSearch). */
+  search?: ReactNode;
+  /** Second header row (e.g. CategoryBar or NavLinks). */
+  nav?: ReactNode;
+  /** Right side of the topbar: Intro, wallet, and site menu. */
   actions?: ReactNode;
 }
 
-/** Framed sticky topbar: Pennysia mark, product label, pill navigation, and actions. */
-export function AppHeader({ nav, actions }: AppHeaderProps) {
+/**
+ * Sticky Pennysia topbar: BrandMenu on the left, search in the middle, actions on the right,
+ * and the category/token bar directly beneath on the bottom hairline.
+ */
+export function AppHeader({ search, nav, actions }: AppHeaderProps) {
   return (
     <header className={styles["header"]}>
       <div className={styles["wrap"]}>
-        <div className={styles["bar"]}>
-          <Link href="/" className={styles["brand"]}>
-            {/* Plain <img>: next/image emits inline styles blocked by our strict nonce CSP. */}
-            {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-            <img
-              className={styles["logoLight"]}
-              src="/brand/logo-on-light.svg"
-              alt=""
-              width={108}
-              height={26}
-            />
-            {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-            <img
-              className={styles["logoDark"]}
-              src="/brand/logo-on-dark.svg"
-              alt=""
-              width={108}
-              height={26}
-            />
-            <span className={styles["divider"]} aria-hidden="true" />
-            <span className={styles["wordmark"]}>Universal Prime Broker</span>
-          </Link>
-          <div className={styles["navSlot"]}>{nav}</div>
+        <div className={styles["main"]}>
+          <div className={styles["brand"]}>
+            <BrandMenu />
+            <span className={styles["srOnly"]}>Universal Prime Broker</span>
+          </div>
+          <div className={styles["find"]}>{search}</div>
           <div className={styles["actions"]}>{actions}</div>
         </div>
+        {nav !== undefined ? <div className={styles["subnav"]}>{nav}</div> : null}
       </div>
     </header>
   );
