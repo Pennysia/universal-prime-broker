@@ -33,18 +33,27 @@ function clone<T>(value: T): T {
 }
 
 describe("Binance quote and swap-instruction parser", () => {
-  it("converts slippage bps <-> percent strictly within Solana's [0, 99.9]% range", () => {
+  it("converts slippage bps <-> percent strictly within 0..MAX_SLIPPAGE_BPS (1000 bps)", () => {
     expect(bpsToPercent(0)).toBe("0");
     expect(bpsToPercent(50)).toBe("0.5");
     expect(bpsToPercent(125)).toBe("1.25");
-    expect(bpsToPercent(9_990)).toBe("99.9");
-    expect(bpsToPercent(9_991)).toBeNull();
+    expect(bpsToPercent(1_000)).toBe("10");
+    expect(bpsToPercent(1_001)).toBeNull();
+    expect(bpsToPercent(1_500)).toBeNull();
     expect(bpsToPercent(-1)).toBeNull();
 
     expect(percentToBps("0.5")).toBe(50);
     expect(percentToBps("100")).toBe(10_000);
     expect(percentToBps("0.005")).toBeNull();
     expect(percentToBps("not-a-pct")).toBeNull();
+
+    // Direct parser call with slippage > MAX_SLIPPAGE_BPS fails closed instead of throwing.
+    const json = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
+    expect(parseBinanceQuote(json, { ...REQ, slippageBps: 1_500 })).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "invalid_slippage",
+    });
   });
 
   it("picks the highest SWAP route from /quote and ignores RFQ entries", () => {

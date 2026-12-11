@@ -335,11 +335,13 @@ describe("Binance provider (quote and build)", () => {
       signal: new AbortController().signal,
     });
 
-    // Invalid slippage fails fast without calling fetch.
-    expect(await provider.quote({ ...REQ, slippageBps: 9_995 }, ctx())).toEqual({
-      ok: false,
-      status: "invalid_response",
-    });
+    // Invalid slippage (> MAX_SLIPPAGE_BPS, e.g. 1500 or 9995) fails fast without fetching.
+    for (const slippageBps of [1_001, 1_500, 9_995]) {
+      expect(await provider.quote({ ...REQ, slippageBps }, ctx())).toEqual({
+        ok: false,
+        status: "invalid_response",
+      });
+    }
     expect(calls).toHaveLength(0);
 
     // 40421 -> no_route.
@@ -362,6 +364,18 @@ describe("Binance provider (quote and build)", () => {
     expect(quoted.ok).toBe(true);
     if (!quoted.ok) return;
     expect(quoted.quote.out).toBe(9_007_199_254_741_111n);
+
+    // Slippage > MAX_SLIPPAGE_BPS at build fails closed without fetching.
+    const callsBeforeBuildSlippage = calls.length;
+    const highSlippagePayload = {
+      ...quoted.quote,
+      payload: { provider: "binance", request: { ...largeReq, slippageBps: 1_500 } },
+    };
+    expect(await provider.build(highSlippagePayload, TAKER, ctx())).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+    expect(calls).toHaveLength(callsBeforeBuildSlippage);
 
     // Unreviewed mint at build fails closed as unavailable without fetching.
     const unreviewedPayload = {

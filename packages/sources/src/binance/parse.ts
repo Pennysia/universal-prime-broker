@@ -7,7 +7,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
-import { type Raw, raw } from "@upb/core/model/amount";
+import { MAX_SLIPPAGE_BPS, type Raw, raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { isUnsafeInteger, parseJsonExact } from "@upb/solana/json";
 import type { Ix } from "@upb/solana/types";
@@ -89,9 +89,9 @@ export function percentToBps(value: unknown): number | null {
   return bps >= 0 && bps <= 10_000 ? bps : null;
 }
 
-/** Slippage in bps (0..9990, matching Solana's `[0, 99.9]`%) → percent string, or null. */
+/** Slippage in bps (0..MAX_SLIPPAGE_BPS, within Solana's [0, 99.9]%) → percent string, or null. */
 export function bpsToPercent(bps: number): string | null {
-  if (!Number.isInteger(bps) || bps < 0 || bps > 9_990) return null;
+  if (!Number.isInteger(bps) || bps < 0 || bps > MAX_SLIPPAGE_BPS) return null;
   const whole = Math.floor(bps / 100);
   const frac = String(bps % 100)
     .padStart(2, "0")
@@ -172,6 +172,7 @@ function parseRouteObject(
   if (typeof vendorName !== "string" || innerProgramForVendor(vendorName) === null) {
     return bad("unknown_vendor");
   }
+  if (bpsToPercent(request.slippageBps) === null) return bad("invalid_slippage");
   const providerMin = stated?.providerMin ?? floorAfterSlippage(out, request.slippageBps);
   const echo = checkEcho(request, {
     inMint: fromMint,
