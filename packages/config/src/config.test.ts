@@ -143,3 +143,27 @@ describe("secrets", () => {
     expect(() => secretUrl("https://user:pass@rpc.example.com")).toThrow(RangeError);
   });
 });
+
+describe("provider credentials", () => {
+  it("reads every part of a provider's key and keeps keyless providers null", () => {
+    const config = parseConfig({
+      OKX_API_KEY: "k1",
+      OKX_API_SECRET: "s1",
+      OKX_API_PASSPHRASE: "p1",
+      HASHFLOW_API_KEY: "k2",
+      HASHFLOW_SOURCE: "upb",
+    });
+    expect(config.providers.okx?.secret?.reveal()).toBe("s1");
+    expect(config.providers.okx?.project).toBeNull();
+    expect(config.providers.hashflow?.project).toBe("upb");
+    expect(config.providers.zerox).toBeNull();
+    expect(printConfig(config)["providerKeys"]).toBe("okx,hashflow");
+  });
+
+  it("stops the boot for a part set without its key, naming the part", () => {
+    expect(() => parseConfig({ BITGET_API_SECRET: "s" })).toThrow(/^BITGET_API_SECRET: needs/);
+    expect(() => parseConfig({ HASHFLOW_API_KEY: "k", HASHFLOW_SOURCE: "a b" })).toThrow(
+      /HASHFLOW_SOURCE/,
+    );
+  });
+});

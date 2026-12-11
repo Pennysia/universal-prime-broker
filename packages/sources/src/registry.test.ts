@@ -1,5 +1,5 @@
 import { address } from "@solana/kit";
-import type { Secret } from "@upb/core/model/runtime";
+import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
@@ -24,6 +24,12 @@ const rpc = new Proxy({} as Rpc, {
 });
 const deps: RegistryDeps = { clock: fixedClock(), timers: null, rpc };
 const keyless = { jupiter: null };
+const credential = (key: string): ProviderCredential => ({
+  key: secret(key),
+  secret: null,
+  passphrase: null,
+  project: null,
+});
 const secret = (value: string): Secret => ({
   reveal: () => value,
   toString: () => "***",
@@ -64,7 +70,7 @@ describe("createProviderRegistry", () => {
   });
 
   it("takes an optional Jupiter key without changing what is enabled", () => {
-    const registry = createProviderRegistry({ jupiter: secret("k") }, deps);
+    const registry = createProviderRegistry({ jupiter: credential("k") }, deps);
     expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium"]);
   });
 
@@ -97,10 +103,20 @@ describe("buildRegistry", () => {
 
   it("turns a keyed provider on when its key is set and adds its rules", () => {
     const entries = [keyed, ...PROVIDER_ENTRIES];
-    const keys = { jupiter: null, zerox: secret("k") };
+    const keys = { jupiter: null, zerox: credential("k") };
     const registry = buildRegistry(keys, deps, entries);
     expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "zerox"]);
     expect(registry.rules().at(-1)).toBe(RULE);
+  });
+
+  it("keeps a provider off until every part its key needs is set", () => {
+    const signed: ProviderEntry = { ...keyed, parts: ["secret"] };
+    const half = { zerox: credential("k") };
+    expect(providerAvailability(half, [signed])).toEqual([
+      { id: "zerox", enabled: false, needsKey: true },
+    ]);
+    const whole = { zerox: { ...credential("k"), secret: secret("s") } };
+    expect(buildRegistry(whole, deps, [signed]).get("zerox")?.id).toBe("zerox");
   });
 
   it("refuses a provider without rules, a mismatched id and a duplicate entry", () => {

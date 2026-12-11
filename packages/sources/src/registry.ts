@@ -6,7 +6,7 @@
  * Every enabled provider must bring at least one rule, or the boot fails (fail closed).
  */
 import { PROVIDER_ORDER, type ProviderId } from "@upb/core/model/offer";
-import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
+import type { Clock, ProviderCredential, Timers } from "@upb/core/model/runtime";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
@@ -31,15 +31,22 @@ export interface ProviderEntry {
   id: ProviderId;
   /** none: keyless; optional: keyless with a keyed tier; required: off without a key. */
   key: KeyNeed;
-  create(key: Secret | null, deps: RegistryDeps): Provider;
+  /** Credential parts a required key also needs (a provider is off without any of them). */
+  parts?: readonly ("secret" | "passphrase" | "project")[];
+  create(credential: ProviderCredential | null, deps: RegistryDeps): Provider;
 }
 
 export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
   {
     id: "jupiter",
     key: "optional",
-    create: (key, deps) =>
-      createJupiterProvider({ key, clock: deps.clock, timers: deps.timers, rules: JUPITER_RULES }),
+    create: (credential, deps) =>
+      createJupiterProvider({
+        key: credential?.key ?? null,
+        clock: deps.clock,
+        timers: deps.timers,
+        rules: JUPITER_RULES,
+      }),
   },
   {
     id: "raptor",
@@ -67,9 +74,13 @@ export interface ProviderAvailability {
   needsKey: boolean;
 }
 
-function keyOf(id: ProviderId, keys: ProviderKeys): Secret | null {
-  const all: Partial<Record<ProviderId, Secret | null>> = keys;
-  return all[id] ?? null;
+function credentialOf(id: ProviderId, keys: ProviderKeys): ProviderCredential | null {
+  return keys[id] ?? null;
+}
+
+function complete(entry: ProviderEntry, credential: ProviderCredential | null): boolean {
+  if (credential === null) return false;
+  return (entry.parts ?? []).every((part) => credential[part] !== null);
 }
 
 const orderOf = (id: ProviderId) => PROVIDER_ORDER.indexOf(id);
@@ -89,7 +100,7 @@ export function providerAvailability(
   entries: readonly ProviderEntry[] = PROVIDER_ENTRIES,
 ): ProviderAvailability[] {
   return sorted(entries).map((entry) => {
-    const missing = entry.key === "required" && keyOf(entry.id, keys) === null;
+    const missing = entry.key === "required" && !complete(entry, credentialOf(entry.id, keys));
     return { id: entry.id, enabled: !missing, needsKey: missing };
   });
 }
@@ -108,7 +119,7 @@ export function buildRegistry(
     sorted(entries)
       .filter((entry) => enabled.has(entry.id))
       .map((entry) => {
-        const provider = entry.create(keyOf(entry.id, keys), deps);
+        const provider = entry.create(credentialOf(entry.id, keys), deps);
         if (provider.id !== entry.id) throw new Error(`providers: ${entry.id} made ${provider.id}`);
         if (provider.rules.length === 0) throw new Error(`providers: ${entry.id} has no rules`);
         return provider;

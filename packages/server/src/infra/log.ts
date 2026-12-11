@@ -23,7 +23,7 @@ export const DECLARED_EVENTS = {
     "coingeckoPlan",
     "solanaRpc",
     "sender",
-    "jupiterKey",
+    "providerKeys",
     "apiHost",
     "apiPort",
     "trustedProxyHops",

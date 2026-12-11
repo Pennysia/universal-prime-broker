@@ -2,7 +2,8 @@
  * The single list of environment variables (design 2.5). Only this package reads process.env.
  * `.env.example` must list exactly CONFIG_KEYS + WEB_ENV_KEYS + TEST_ENV_KEYS (tested).
  */
-import type { LogLevel, Secret, SecretUrl } from "@upb/core/model/runtime";
+import type { ProviderId } from "@upb/core/model/offer";
+import type { LogLevel, ProviderCredential, Secret, SecretUrl } from "@upb/core/model/runtime";
 
 export const CONFIG_KEYS = [
   "COINGECKO_API_KEY",
@@ -10,6 +11,21 @@ export const CONFIG_KEYS = [
   "SOLANA_RPC_URL",
   "SENDER_URL",
   "JUPITER_API_KEY",
+  "ZEROX_API_KEY",
+  "TITAN_API_KEY",
+  "OKX_API_KEY",
+  "OKX_API_SECRET",
+  "OKX_API_PASSPHRASE",
+  "OKX_PROJECT_ID",
+  "DFLOW_API_KEY",
+  "BITGET_API_KEY",
+  "BITGET_API_SECRET",
+  "BINANCE_API_KEY",
+  "BINANCE_API_SECRET",
+  "HASHFLOW_API_KEY",
+  "HASHFLOW_SOURCE",
+  "LIQUIDMESH_API_KEY",
+  "LIQUIDMESH_PRIVATE_KEY",
   "API_HOST",
   "API_PORT",
   "TRUSTED_PROXY_HOPS",
@@ -24,6 +40,33 @@ export const TEST_ENV_KEYS = ["UPB_LIVE"] as const;
 
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
+interface CredentialVars {
+  key: ConfigKey;
+  secret?: ConfigKey;
+  passphrase?: ConfigKey;
+  project?: ConfigKey;
+}
+
+/** Which variables hold each keyed provider's credentials. */
+export const PROVIDER_VARS = {
+  jupiter: { key: "JUPITER_API_KEY" },
+  zerox: { key: "ZEROX_API_KEY" },
+  titan: { key: "TITAN_API_KEY" },
+  okx: {
+    key: "OKX_API_KEY",
+    secret: "OKX_API_SECRET",
+    passphrase: "OKX_API_PASSPHRASE",
+    project: "OKX_PROJECT_ID",
+  },
+  dflow: { key: "DFLOW_API_KEY" },
+  bitget: { key: "BITGET_API_KEY", secret: "BITGET_API_SECRET" },
+  binance: { key: "BINANCE_API_KEY", secret: "BINANCE_API_SECRET" },
+  hashflow: { key: "HASHFLOW_API_KEY", project: "HASHFLOW_SOURCE" },
+  liquidmesh: { key: "LIQUIDMESH_API_KEY", secret: "LIQUIDMESH_PRIVATE_KEY" },
+} as const satisfies Partial<Record<ProviderId, CredentialVars>>;
+
+export type KeyedProvider = keyof typeof PROVIDER_VARS;
+
 /** Defaults as text; unset means "no value" (keyless or off). */
 export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   COINGECKO_API_KEY: null,
@@ -31,6 +74,21 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   SOLANA_RPC_URL: "https://api.mainnet-beta.solana.com",
   SENDER_URL: "https://sender.helius-rpc.com/fast?swqos_only=true",
   JUPITER_API_KEY: null,
+  ZEROX_API_KEY: null,
+  TITAN_API_KEY: null,
+  OKX_API_KEY: null,
+  OKX_API_SECRET: null,
+  OKX_API_PASSPHRASE: null,
+  OKX_PROJECT_ID: null,
+  DFLOW_API_KEY: null,
+  BITGET_API_KEY: null,
+  BITGET_API_SECRET: null,
+  BINANCE_API_KEY: null,
+  BINANCE_API_SECRET: null,
+  HASHFLOW_API_KEY: null,
+  HASHFLOW_SOURCE: null,
+  LIQUIDMESH_API_KEY: null,
+  LIQUIDMESH_PRIVATE_KEY: null,
   API_HOST: "127.0.0.1",
   API_PORT: "4020",
   TRUSTED_PROXY_HOPS: "0",
@@ -50,7 +108,8 @@ export interface Config {
   production: boolean;
   coingecko: { key: Secret | null; plan: CoinGeckoPlanSetting };
   solana: { rpcUrl: SecretUrl; senderUrl: SecretUrl | null };
-  providers: { jupiterKey: Secret | null };
+  /** null: the provider's key is unset. */
+  providers: Readonly<Record<KeyedProvider, ProviderCredential | null>>;
   server: { host: string; port: number; trustedProxyHops: number; internalToken: Secret | null };
   logLevel: LogLevel;
 }

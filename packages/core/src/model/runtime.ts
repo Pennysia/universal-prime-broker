@@ -43,6 +43,15 @@ export interface Secret {
   toJSON(): string;
 }
 
+/** One provider's credentials from config; parts the provider does not take are null. */
+export interface ProviderCredential {
+  key: Secret;
+  secret: Secret | null;
+  passphrase: Secret | null;
+  /** A public id the key is bound to (OKX project, Hashflow source name). */
+  project: string | null;
+}
+
 /** A URL that may carry a key: only its origin is ever printed or logged. */
 export interface SecretUrl {
   reveal(): URL;

@@ -11,7 +11,7 @@ import type {
   QuoteRequest,
   RouteHop,
 } from "@upb/core/model/offer";
-import type { Clock, FetchFn, Logger, Secret } from "@upb/core/model/runtime";
+import type { Clock, FetchFn, Logger, ProviderCredential } from "@upb/core/model/runtime";
 import type { SwapParts, SwapProgramRule } from "@upb/solana/types";
 
 export interface ProviderContext {
@@ -70,6 +70,5 @@ export interface ProviderRegistry {
   rules(): readonly SwapProgramRule[];
 }
 
-export interface ProviderKeys {
-  jupiter: Secret | null;
-}
+/** Credentials per provider that takes them (config); a provider left out has none. */
+export type ProviderKeys = Readonly<Partial<Record<ProviderId, ProviderCredential | null>>>;

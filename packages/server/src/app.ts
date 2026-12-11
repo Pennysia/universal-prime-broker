@@ -125,8 +125,7 @@ export async function createApp(
     wire(
       log,
       "providers",
-      () =>
-        createProviderRegistry({ jupiter: config.providers.jupiterKey }, { clock, timers, rpc }),
+      () => createProviderRegistry(config.providers, { clock, timers, rpc }),
       unwiredProviders,
     );
   // In memory: orders and reports expire after 24 h (a restart forgets them; the chain does not).

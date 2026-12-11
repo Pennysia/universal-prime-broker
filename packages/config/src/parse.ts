@@ -2,14 +2,16 @@
  * Parses the environment once into a frozen Config. Values are trimmed; empty means unset; a
  * bad value stops the boot with an error naming the variable and the reason, never the value.
  */
-import type { LogLevel, Secret, SecretUrl } from "@upb/core/model/runtime";
+import type { LogLevel, ProviderCredential, Secret, SecretUrl } from "@upb/core/model/runtime";
 import {
   type CoinGeckoPlanSetting,
   type Config,
   type ConfigKey,
   DEFAULTS,
+  type KeyedProvider,
   MAX_TRUSTED_PROXY_HOPS,
   MIN_INTERNAL_TOKEN_LENGTH,
+  PROVIDER_VARS,
 } from "./schema";
 import { secret, secretUrl } from "./secret";
 
@@ -58,6 +60,41 @@ function key(name: ConfigKey, value: string | null): Secret | null {
   return secret(value);
 }
 
+/** A public id (OKX project, Hashflow source): letters, digits and . _ - only. */
+function publicId(name: ConfigKey, value: string | null): string | null {
+  if (value === null) return null;
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(value)) throw new ConfigError(name, "not a valid id");
+  return value;
+}
+
+/** Each keyed provider's credentials; a part set without its key stops the boot. */
+function providerCredentials(env: Env): Record<KeyedProvider, ProviderCredential | null> {
+  const out = {} as Record<KeyedProvider, ProviderCredential | null>;
+  for (const [id, vars] of Object.entries(PROVIDER_VARS) as [
+    KeyedProvider,
+    { key: ConfigKey; secret?: ConfigKey; passphrase?: ConfigKey; project?: ConfigKey },
+  ][]) {
+    const main = key(vars.key, read(env, vars.key));
+    const secretPart = vars.secret === undefined ? null : key(vars.secret, read(env, vars.secret));
+    const passphrase =
+      vars.passphrase === undefined ? null : key(vars.passphrase, read(env, vars.passphrase));
+    const project =
+      vars.project === undefined ? null : publicId(vars.project, read(env, vars.project));
+    if (main === null) {
+      const orphan = [
+        [vars.secret, secretPart],
+        [vars.passphrase, passphrase],
+        [vars.project, project],
+      ].find(([, part]) => part !== null);
+      if (orphan !== undefined) throw new ConfigError(String(orphan[0]), `needs ${vars.key}`);
+      out[id] = null;
+      continue;
+    }
+    out[id] = { key: main, secret: secretPart, passphrase, project };
+  }
+  return out;
+}
+
 export function isProduction(nodeEnv: string | undefined): boolean {
   const value = nodeEnv?.trim();
   return value !== "development" && value !== "test";
@@ -89,7 +126,7 @@ export function parseConfig(env: Env): Config {
       rpcUrl: url("SOLANA_RPC_URL", read(env, "SOLANA_RPC_URL") ?? ""),
       senderUrl: sender === "off" ? null : url("SENDER_URL", sender),
     },
-    providers: { jupiterKey: key("JUPITER_API_KEY", read(env, "JUPITER_API_KEY")) },
+    providers: providerCredentials(env),
     server: {
       host,
       port: integer("API_PORT", read(env, "API_PORT") ?? "", 1, 65535),
@@ -126,7 +163,9 @@ export function printConfig(config: Config): Readonly<Record<string, string | nu
     coingeckoPlan: config.coingecko.plan,
     solanaRpc: config.solana.rpcUrl.toString(),
     sender: config.solana.senderUrl?.toString() ?? "off",
-    jupiterKey: config.providers.jupiterKey === null ? "unset" : "set",
+    providerKeys: (Object.keys(config.providers) as KeyedProvider[])
+      .filter((id) => config.providers[id] !== null)
+      .join(","),
     apiHost: config.server.host,
     apiPort: config.server.port,
     trustedProxyHops: config.server.trustedProxyHops,
