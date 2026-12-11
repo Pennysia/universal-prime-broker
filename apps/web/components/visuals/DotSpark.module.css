@@ -1,0 +1,25 @@
+.spark {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.empty {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px dashed var(--border);
+}
+
+.card {
+  height: 124px;
+}
+
+.mini {
+  height: 36px;
+}
+
+.hero {
+  height: 160px;
+}
