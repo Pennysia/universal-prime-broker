@@ -17,6 +17,7 @@ export interface CardRailProps {
   readonly title: string;
   readonly lead?: string;
   readonly noun: string;
+  readonly listLabel?: string;
   readonly foot?: ReactNode;
   readonly arrows?: "head" | "edges" | "foot";
   readonly className?: string;
@@ -32,6 +33,7 @@ export function CardRail({
   title,
   lead,
   noun,
+  listLabel,
   foot,
   arrows = "head",
   className,
@@ -70,7 +72,7 @@ export function CardRail({
         <ul
           ref={rowRef}
           className={styles["railTrack"]}
-          aria-label={`${title} horizontal list`}
+          aria-label={listLabel ?? `${title} horizontal list`}
           data-more-left={more.left ? "true" : undefined}
           data-more-right={more.right ? "true" : undefined}
           onKeyDown={onTrackKeyDown}

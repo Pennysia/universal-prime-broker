@@ -7,11 +7,11 @@ import sitemap from "../../../app/sitemap";
 import { enrichTokens, type TokenMarketData } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../../lib/providers/catalog";
 import { markup } from "../../../lib/ui/testing";
-import { CategoryCards } from "../CategoryCards";
+import { CategoryCards, planColumns } from "../CategoryCards";
 import { TokenCard } from "../TokenCard";
 import { TrustSection } from "../TrustSection";
 import { AnnouncementBar } from "./AnnouncementBar";
-import { BundleCards, buildBundles, bundleCompareHref } from "./BundleCards";
+import { BundleCards, buildBundles, bundleCompareHref, logoSize } from "./BundleCards";
 import { CardRail } from "./CardRail";
 import { computeSectorIndices, SectorIndexStrip } from "./SectorIndexStrip";
 
@@ -165,11 +165,26 @@ describe("CardRail", () => {
 });
 
 describe("CategoryCards, TokenCard, and TrustSection", () => {
-  it("renders CategoryCards market panels with stats, movers, and zero inline styles", () => {
+  it("alternates full-height market cards and half-height tile pairs in planColumns", () => {
+    const cols = planColumns(["a", "b", "c", "d", "e", "f", "g", "h"]);
+    expect(cols).toEqual([
+      { big: "a" },
+      { pair: ["d", "e"] },
+      { big: "b" },
+      { pair: ["f", "g"] },
+      { big: "c" },
+      { big: "h" },
+    ]);
+  });
+
+  it("renders CategoryCards rail with mixed layouts, stats, movers, and zero inline styles", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
     const html = markup(<CategoryCards tokens={tokens} />);
 
+    expect(html).toContain('id="rail-types"');
     expect(html).toContain("Shop by category.");
+    expect(html).toContain("Every kind of token, one tap away.");
+    expect(html).toContain('aria-label="Next types"');
     expect(html).toContain("Market cap");
     expect(html).toContain("Volume 24h");
     expect(html).toContain("Best");
@@ -210,11 +225,20 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
 });
 
 describe("BundleCards", () => {
+  it("scales constituent logos largest in the center and tapers toward edges", () => {
+    expect([0, 1, 2, 3, 4].map((i) => logoSize(i, 5))).toEqual([35, 47, 60, 47, 35]);
+    expect([0, 1, 2].map((i) => logoSize(i, 3))).toEqual([47, 60, 47]);
+  });
+
   it("builds curated Solana bundles with weighted 24h returns and deep links", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
     const bundles = buildBundles(tokens);
 
-    expect(bundles.map((b) => b.title)).toEqual(["Solana Core", "DeFi Stack", "Ecosystem Movers"]);
+    expect(bundles.slice(0, 3).map((b) => b.title)).toEqual([
+      "Solana Core",
+      "DeFi Stack",
+      "Ecosystem Movers",
+    ]);
 
     // Solana Core: 50%*4.0 + 25%*0.0 + 25%*4.4 = 3.1%
     expect(bundles[0]?.change24hPct).toBeCloseTo(3.1, 5);
@@ -233,20 +257,23 @@ describe("BundleCards", () => {
     expect(bundleCompareHref(["SOL", "USDC"])).toBe("/compare?tokens=SOL,USDC");
   });
 
-  it("renders bundle cards inside CardRail with allocations, Compare, and Swap links", () => {
+  it("renders single-link logos-only bundle cards inside CardRail with See bundle footer", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
     const html = markup(<BundleCards tokens={tokens} />);
 
-    expect(html).toContain("Curated Bundles.");
+    expect(html).toContain('id="rail-bundles"');
+    expect(html).toContain("Bundles.");
+    expect(html).toContain("A whole basket in one checkout.");
     expect(html).toContain("Solana Core");
     expect(html).toContain("DeFi Stack");
     expect(html).toContain("Ecosystem Movers");
+    expect(html).toContain("3 tokens");
+    expect(html).toContain("See bundle ›");
     expect(html).toContain('href="/compare?tokens=SOL,USDC,mSOL"');
     expect(html).toContain('href="/compare?tokens=JUP,RAY,JTO,PYTH"');
     expect(html).toContain('href="/compare?tokens=BONK,WIF"');
-    expect(html).toContain('href="/swap"');
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain("50%");
+    expect(html).not.toContain('href="/t/SOL"');
+    expect(html).not.toContain("Compare basket");
     expect(html).toContain('aria-label="Next bundles"');
     expect(html).not.toMatch(/ style\s*=/);
   });
