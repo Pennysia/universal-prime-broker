@@ -1,4 +1,6 @@
+import type { PlanProfile } from "@upb/coingecko/types";
 import { parseConfig } from "@upb/config/parse";
+import { unixMs } from "@upb/core/model/amount";
 import { fixedClock } from "@upb/testkit/clock";
 import { fixtureFetch } from "@upb/testkit/fetch";
 import { captureLog } from "@upb/testkit/log";
@@ -14,6 +16,22 @@ import {
   unwiredRpc,
 } from "./infra/unwired";
 import type { AppModule } from "./module";
+
+const RESOLVED_PROFILE: PlanProfile = {
+  id: "keyless",
+  baseUrls: {
+    coins: "https://api.coingecko.com/api/v3",
+    onchain: "https://api.geckoterminal.com/api/v2",
+  },
+  onchainPrefix: "",
+  keyHeader: null,
+  budget: { perMinute: 5, perDay: null },
+  maxAddressesPerPriceCall: 1,
+  reportMethods: [],
+  secondCandles: false,
+  report: { maxSwaps: 10, days: 2 },
+  badge: "Keyless · minute candles",
+};
 
 const PEER = { peer: "198.51.100.20" };
 
@@ -185,6 +203,66 @@ describe("createApp", () => {
     expect(unwired).not.toContain("providers");
     expect(unwired).not.toContain("report store");
     expect(unwired).not.toContain("order store");
+  });
+
+  it("flips /readyz from 200 to 503 draining when app.drain() is called", async () => {
+    const { overrides } = recorder();
+    const d = deps();
+    const coingecko = {
+      ...overrides.coingecko,
+      plan: () => ({
+        state: "resolved" as const,
+        profile: RESOLVED_PROFILE,
+        resolvedAt: unixMs(0),
+      }),
+    };
+    const app = await createApp(config, d, { ...overrides, coingecko });
+    expect((await app.fetch(new Request("http://api.test/readyz"), PEER)).status).toBe(200);
+    app.drain();
+    const drained = await app.fetch(new Request("http://api.test/readyz"), PEER);
+    expect(drained.status).toBe(503);
+    expect(await drained.json()).toEqual({ ready: false, reason: "draining" });
+  });
+
+  it("wires production HSTS, trustedProxyCidrs and SOLANA_RPC_RPS from config", async () => {
+    const prodConfig = parseConfig({
+      NODE_ENV: "production",
+      SOLANA_RPC_URL: "https://rpc.example.com",
+      SOLANA_RPC_RPS: "25",
+      TRUSTED_PROXY_HOPS: "1",
+      TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
+    });
+    const limited: AppModule<"meta"> = {
+      id: "meta",
+      create: () => ({
+        routes: [
+          {
+            method: "GET",
+            path: "/api/v1/ping",
+            access: "public",
+            limit: { perClient: { perMinute: 1, burst: 1 } },
+            cache: "no-store",
+            deadlineMs: 1000,
+            handler: async (ctx) => ({ client: ctx.client }),
+          },
+        ],
+        api: {
+          meta: () => {
+            throw new Error("unused");
+          },
+        },
+      }),
+    };
+    const app = await createApp(prodConfig, deps(), { modules: [limited] });
+    const req = new Request("http://api.test/api/v1/ping", {
+      headers: { "x-forwarded-for": "203.0.113.10" },
+    });
+    const res = await app.fetch(req, { peer: "10.1.2.3" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("strict-transport-security")).toContain("max-age=");
+    expect(await res.json()).toEqual({ client: "ip4:203.0.113.10" });
+    const untrusted = await app.fetch(req, { peer: "198.51.100.1" });
+    expect(await untrusted.json()).toEqual({ client: "ip4:198.51.100.1" });
   });
 });
 

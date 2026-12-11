@@ -26,7 +26,7 @@ const KEYLESS: PlanProfile = {
   badge: "Keyless · minute candles",
 };
 
-function setup(plan: PlanState, token: string | null = TOKEN) {
+function setup(plan: PlanState, token: string | null = TOKEN, isDraining = () => false) {
   const clock = fixedClock(START);
   const routes = healthRoutes({
     startedAt: unixMs(START),
@@ -47,6 +47,7 @@ function setup(plan: PlanState, token: string | null = TOKEN) {
     caches: () => [
       { name: "prices", entries: 2, hits: 5, staleHits: 1, misses: 2, loads: 2, failures: 0 },
     ],
+    draining: isDraining,
   });
   const options = { clock, log: captureLog(), timers: fakeTimers(clock) };
   const app = routeHarness(routes, token === null ? options : { ...options, internalToken: token });
@@ -102,6 +103,17 @@ describe("/readyz", () => {
     expect(text).toContain("plan_error");
     expect(text).toContain("key_rejected");
     expect(text).not.toContain("bad key xyz");
+  });
+
+  it("flips to 503 draining once draining becomes true, even with a resolved plan", async () => {
+    let draining = false;
+    const { app } = setup(RESOLVED, TOKEN, () => draining);
+    expect((await app.fetch("/readyz")).status).toBe(200);
+    draining = true;
+    const response = await app.fetch("/readyz");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ ready: false, reason: "draining" });
   });
 });
 

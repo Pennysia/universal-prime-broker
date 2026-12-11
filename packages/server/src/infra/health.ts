@@ -9,6 +9,7 @@ import type { CgCounters, CoinGecko, PlanState } from "@upb/coingecko/types";
 import type { UnixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Rpc, UpstreamCounters } from "@upb/solana/types";
+import { json } from "../http/respond";
 import type { AnyRoute, Route } from "../http/types";
 import type { CacheStats } from "./cache";
 
@@ -17,6 +18,8 @@ export interface HealthDeps {
   coingecko: Pick<CoinGecko, "plan" | "counters">;
   rpc: Pick<Rpc, "counters">;
   caches: () => CacheStats[];
+  /** When true, /readyz immediately answers 503 draining. */
+  draining?: () => boolean;
 }
 
 export type PlanSummary =
@@ -69,6 +72,9 @@ export function healthRoutes(deps: HealthDeps): AnyRoute[] {
     cache: "no-store",
     deadlineMs: HEALTH_DEADLINE_MS,
     handler: async () => {
+      if (deps.draining?.() === true) {
+        return json({ ready: false, reason: "draining" }, 503, "no-store");
+      }
       const plan = planSummary(deps.coingecko.plan());
       if (plan.state === "error") {
         throw new ApiError("plan_error", "plan error", { plan: "error", reason: plan.reason });

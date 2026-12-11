@@ -54,6 +54,8 @@ export interface AppOverrides {
 
 export interface App {
   fetch(request: Request, conn: Conn): Promise<Response>;
+  /** Marks the app draining so /readyz immediately answers 503 before connections close. */
+  drain(): void;
   start(): Promise<void>;
   stop(): Promise<void>;
   readonly routes: readonly AnyRoute[];
@@ -111,7 +113,12 @@ export async function createApp(
 
   const rpc =
     overrides.rpc ??
-    wire(log, "rpc", () => createRpc({ ...base, url: config.solana.rpcUrl }), unwiredRpc);
+    wire(
+      log,
+      "rpc",
+      () => createRpc({ ...base, url: config.solana.rpcUrl, rpcRps: config.solana.rpcRps }),
+      unwiredRpc,
+    );
   const coingecko =
     overrides.coingecko ??
     wire(
@@ -156,12 +163,14 @@ export async function createApp(
   }
   seal();
 
+  let draining = false;
   const routes: AnyRoute[] = [
     ...healthRoutes({
       startedAt: clock.now(),
       coingecko,
       rpc,
       caches: () => caches.stats(),
+      draining: () => draining,
     }),
     ...[...instances.values()].flatMap((instance) => instance.routes),
   ];
@@ -173,6 +182,8 @@ export async function createApp(
     random,
     internalToken: config.server.internalToken,
     trustedProxyHops: config.server.trustedProxyHops,
+    trustedProxyCidrs: config.server.trustedProxyCidrs,
+    production: config.production,
   });
 
   const parts: Part[] = [
@@ -190,6 +201,9 @@ export async function createApp(
   return {
     routes: router.routes,
     fetch: (request, conn) => router.fetch(request, conn),
+    drain() {
+      draining = true;
+    },
     async start() {
       for (const part of parts) {
         if (started.includes(part)) continue;
