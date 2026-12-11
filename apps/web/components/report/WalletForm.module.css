@@ -51,3 +51,18 @@
   font-size: var(--text-sm);
   color: var(--negative);
 }
+
+@media (max-width: 640px) {
+  .row {
+    flex-direction: column;
+  }
+
+  .input,
+  .button {
+    min-height: 44px;
+  }
+
+  .button {
+    width: 100%;
+  }
+}
