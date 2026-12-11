@@ -31,7 +31,7 @@ export const OKX_ROUTER_PROGRAM: Address = address("proVF4pMXVaYqmy4NjniPh4pqKNf
 /** On-chain Anchor IDL account for OKX_ROUTER_PROGRAM (read 2026-12-11). */
 export const OKX_IDL_ACCOUNT: Address = address("8wXL8gQduvMr6pmzhJnbUqsnnegJnmnPiZVPzehLjoeT");
 
-export type OkxFeeKind = "none" | "tob" | "tob_enhanced" | "tob_v2" | "tob_v3";
+export type OkxFeeKind = "none" | "tob" | "tob_enhanced" | "tob_v3";
 
 export interface OkxSwapSpec {
   readonly name: string;
@@ -43,8 +43,9 @@ export interface OkxSwapSpec {
 }
 
 /**
- * The six direct exact-in swap instructions we allow from OKX_ROUTER_PROGRAM.
- * Excluded on purpose: claim*, create_*, *_token_ledger*, *_with_receiver*, wrap_unwrap*, swap_toc*.
+ * The five direct exact-in swap instructions we allow from OKX_ROUTER_PROGRAM.
+ * Excluded on purpose: claim*, create_*, *_token_ledger*, *_with_receiver*, wrap_unwrap*,
+ * swap_tob_v2 (non-optional writable commission accounts), swap_toc*.
  */
 export const OKX_ALLOWED_SWAPS: readonly OkxSwapSpec[] = Object.freeze([
   {
@@ -76,13 +77,6 @@ export const OKX_ALLOWED_SWAPS: readonly OkxSwapSpec[] = Object.freeze([
     feeAccountIndices: [5, 6],
   },
   {
-    name: "swap_tob_v2",
-    bytes: hexBytes("4801d7f2084b36d8"),
-    feeKind: "tob_v2",
-    minAccounts: 17,
-    feeAccountIndices: [5, 6, 7],
-  },
-  {
     name: "swap_tob_v3",
     bytes: hexBytes("0ebf2cf68ee1e09d"),
     feeKind: "tob_v3",
@@ -91,7 +85,7 @@ export const OKX_ALLOWED_SWAPS: readonly OkxSwapSpec[] = Object.freeze([
   },
 ]);
 
-/** Common account indices 0..4 across all six allowed swap instructions (IDL order). */
+/** Common account indices 0..4 across all five allowed swap instructions (IDL order). */
 export const OKX_SWAP_ACCOUNTS = {
   payer: 0,
   sourceTokenAccount: 1,

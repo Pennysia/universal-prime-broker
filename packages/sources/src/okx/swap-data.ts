@@ -49,15 +49,6 @@ export function checkOkxSwapFees(swap: Ix, spec: OkxSwapSpec): string | null {
         readU16(swap.data, len - 2) === 0;
       return ok ? null : "platform_fee";
     }
-    case "tob_v2": {
-      // Trailing: total_commission_info u32 + parent_commission_rate u32 + platform_fee_rate u16 + trim_rate u8.
-      if (len < OKX_SWAP_DATA.minLength + 11) return "swap_instruction";
-      const ok =
-        readU32(swap.data, len - 11) === 0 &&
-        readU32(swap.data, len - 7) === 0 &&
-        readU16(swap.data, len - 3) === 0;
-      return ok ? null : "platform_fee";
-    }
     case "tob_v3": {
       // Trailing: MultiCommissionConfig { flags u8, rates Vec<u32> } + Option<TrimConfig { trim_rate u16, charge_rate u16 }>.
       if (len >= OKX_SWAP_DATA.minLength + 6 && swap.data[len - 1] === 0) {

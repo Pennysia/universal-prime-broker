@@ -92,7 +92,7 @@ vendor page changes, and update this file in the same commit.
 - On-chain Anchor IDL: account `8wXL8gQduvMr6pmzhJnbUqsnnegJnmnPiZVPzehLjoeT` (derived via
   `anchor:idl` seed from `proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u`, read on Solana mainnet
   2026-12-11, metadata `OKX: DEX Router` v0.1.0).
-- Allowed direct exact-in swap discriminators in `rules.ts` (all 6 share accounts `0: payer (signer)`,
+- Allowed direct exact-in swap discriminators in `rules.ts` (all 5 share accounts `0: payer (signer)`,
   `1: source_token_account (w)`, `2: destination_token_account (w)`, `3: source_mint`,
   `4: destination_mint`, and leading `SwapArgs`: `order_id u64`, `amount_in u64`,
   `expect_amount_out u64`, `slippage u16`, `routes Vec<Route>`):
@@ -104,10 +104,6 @@ vendor page changes, and update this file in the same commit.
     (Anchor `Option::None` sentinel) and `commission_info === 0`, `platform_fee_rate === 0`.
   - `swap_tob_enhanced` (`be9ca9b0959aa16c`) — ToB swap with `charge_rate u16`; parser also
     requires `charge_rate === 0`.
-  - `swap_tob_v2` (`4801d7f2084b36d8`) — ToB v2 swap; accounts `5..7` (`parent_commission`,
-    `child_commission`, `platform_fee`) must all equal the router program, and trailing
-    `total_commission_info u32`, `parent_commission_rate u32`, `platform_fee_rate u16` must all
-    be `0`.
   - `swap_tob_v3` (`0ebf2cf68ee1e09d`) — ToB v3 swap; trailing `MultiCommissionConfig { flags u8,
     rates Vec<u32> }` and `Option<TrimConfig { trim_rate u16, charge_rate u16 }>`; parser requires
     zero commission flags/rates and zero `charge_rate`.
@@ -120,6 +116,9 @@ vendor page changes, and update this file in the same commit.
     `set_token_ledger` setup which our composer discards.
   - Receiver-override swap variants (`swap_tob_with_receiver`, `swap_tob_with_receiver_v3`):
     divert SOL to a third-party `sol_receiver`.
+  - Two-tier commission swap (`swap_tob_v2`, `4801d7f2084b36d8`): declares
+    `parent_commission_account` and `child_commission_account` (accounts `5` and `6`) as
+    non-optional writable accounts in the on-chain IDL.
   - Consumer wallet instructions (`swap_toc`, `swap_toc_v2`, `swap_toc_v3`): carry consumer
     platform fees.
 
@@ -169,7 +168,7 @@ passphrase:
 
 1. Exact discriminator(s) emitted by live `/api/v6/dex/aggregator/swap-instruction` for a
    no-fee Trial or Start-Up key (`swap`, `proxy_swap`, `swap_tob`, `swap_tob_enhanced`,
-   `swap_tob_v2`, or `swap_tob_v3`), and whether `trim_rate` / `trim_config` is non-zero on a
+   or `swap_tob_v3`), and whether `trim_rate` / `trim_config` is non-zero on a
    Trial key.
 2. Whether requesting wSOL (`So11111111111111111111111111111111111111112`) in `/quote` and
    `/swap-instruction` echoes `So111...112` in `routerResult.fromToken` / `toToken` and uses the

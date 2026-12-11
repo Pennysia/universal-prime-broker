@@ -47,6 +47,7 @@ const REFUSED_INSTRUCTIONS = [
   "swap_tob_with_token_ledger_v3",
   "swap_tob_with_receiver",
   "swap_tob_with_receiver_v3",
+  "swap_tob_v2",
   "swap_toc",
   "swap_toc_v2",
   "swap_toc_v3",
@@ -106,7 +107,7 @@ async function runPolicyWithSwap(mutateSwap?: (swap: Ix) => Ix) {
 }
 
 describe("OKX_RULES", () => {
-  it("declares OKX_ROUTER_PROGRAM with six Anchor swap discriminators and dated provenance", () => {
+  it("declares OKX_ROUTER_PROGRAM with five Anchor swap discriminators and dated provenance", () => {
     expect(OKX_RULES).toHaveLength(1);
     const [rule] = OKX_RULES;
     expect(rule?.program).toBe(OKX_ROUTER_PROGRAM);
@@ -115,7 +116,6 @@ describe("OKX_RULES", () => {
       "proxy_swap",
       "swap_tob",
       "swap_tob_enhanced",
-      "swap_tob_v2",
       "swap_tob_v3",
     ]);
     for (const disc of rule?.discriminators ?? []) {

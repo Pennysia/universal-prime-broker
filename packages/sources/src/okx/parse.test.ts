@@ -168,6 +168,7 @@ describe("parseOkxSwapInstruction", () => {
       "e455b9704e4f4d02", // set_token_ledger
       "245c93db1ab09f5a", // swap_tob_with_token_ledger
       "dfaad8eacc06f119", // swap_tob_with_receiver
+      "4801d7f2084b36d8", // swap_tob_v2
       "bbc9d433109bec3c", // swap_toc
     ]) {
       const f = buildFixture();

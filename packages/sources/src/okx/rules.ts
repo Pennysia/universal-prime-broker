@@ -1,8 +1,9 @@
 /**
  * The swap program and discriminators OKX may put in the swap slot (design 3.5, H12):
- * OKX's Solana DEX router with its six direct exact-in swap instructions only.
+ * OKX's Solana DEX router with its five direct exact-in swap instructions only.
  * Non-swap instructions (claim*, create_*, *_token_ledger, wrap_unwrap*), token-ledger swaps,
- * receiver-override swaps, and consumer swap_toc* instructions are absent on purpose.
+ * receiver-override swaps, swap_tob_v2 (non-optional writable commission accounts), and
+ * consumer swap_toc* instructions are absent on purpose.
  */
 import type { SwapProgramRule } from "@upb/solana/types";
 import { OKX_ALLOWED_SWAPS, OKX_IDL_ACCOUNT, OKX_ROUTER_PROGRAM } from "./program";
