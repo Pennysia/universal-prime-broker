@@ -59,8 +59,10 @@ From the OpenAPI 3.1 `SwapInstructionsResponse` schema (2026-12-11):
   is_signer: bool, is_writable: bool}], data: int[]}`): flat ordered instruction list (setup,
   one Settler swap, cleanup; no compute budget instructions). We validate every instruction,
   refuse if any instruction has a signer other than `taker`, require **exact count = 1** Settler
-  instruction, and **discard all other instructions** (including any idempotent ATA create for a
-  third-party wallet such as 0x's own wallet).
+  instruction, and only discard expected setup/cleanup instructions (ComputeBudget, ATA
+  `Create`/`CreateIdempotent` including foreign-wallet ATA creates, and SPL Token / Token-2022
+  `CloseAccount`); any other program or instruction (such as a `SystemProgram.Transfer` wrap or
+  a second DEX program) is refused immediately at parse time.
 - `address_lookup_tables` (required, array of base58 strings): lookup tables for v0 compilation,
   capped at `MAX_LOOKUP_TABLES` (16).
 - `route_plan` (required, array of `SwapInstructionsRoutePlanStep`): each leg has `amount_in`
@@ -154,8 +156,9 @@ The following can only be confirmed by running `zerox.live.test.ts` with a real 
    the 29-byte header `[0x00, zid(12), amount_in(u64 LE), min_amount_out(u64 LE)]`, lists the
    taker as the sole signer, and places the taker's writable source ATA at `accounts[0]` and
    writable destination ATA at `accounts[1]`.
-4. That dropping any extraneous setup/cleanup instructions (including an idempotent ATA create
-   for 0x's own wallet) still passes full transaction simulation and `checkEffects` on mainnet.
+4. That dropping expected setup/cleanup instructions (ComputeBudget, ATA Create/CreateIdempotent
+   including foreign-wallet ATA creates, SPL Token / Token-2022 CloseAccount) matches what the
+   live API returns and still passes full transaction simulation and `checkEffects` on mainnet.
 5. That `min_amount_out` from the live API always satisfies
    `min_amount_out >= floorAfterSlippage(amount_out, slippage_bps)` without off-by-one shortfall.
 6. The exact `code` / `error` strings returned on 400 for no-route / illiquid pairs, and the

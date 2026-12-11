@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { address, getAddressEncoder } from "@solana/kit";
 import { mint, raw, wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
+import {
+  COMPUTE_BUDGET_PROGRAM,
+  SYSTEM_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  TOKEN_PROGRAM,
+} from "@upb/solana/constants";
 import { describe, expect, it } from "vitest";
 import { type TakerAccounts, takerAccounts } from "../accounts";
 import { parseZeroxIx, parseZeroxResponse, parseZeroxText } from "./parse";
@@ -257,6 +263,42 @@ describe("parseZeroxText & parseZeroxResponse", () => {
       "instruction_malformed",
     ],
     [
+      "a SystemProgram.Transfer wrap instruction outside Settler",
+      (o) => {
+        o.instructions.unshift({
+          program_id: keyBytes(SYSTEM_PROGRAM),
+          accounts: [{ pubkey: keyBytes(TAKER), is_signer: true, is_writable: true }],
+          data: [2, 0, 0, 0, 0, 225, 245, 5, 0, 0, 0, 0],
+        });
+        return o;
+      },
+      "unexpected_instruction",
+    ],
+    [
+      "a second DEX swap instruction outside Settler",
+      (o) => {
+        o.instructions.push({
+          program_id: keyBytes("whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"),
+          accounts: [],
+          data: [0xf8, 0xc6, 0x9e, 0x91],
+        });
+        return o;
+      },
+      "unexpected_instruction",
+    ],
+    [
+      "an SPL Token Transfer instruction outside Settler",
+      (o) => {
+        o.instructions.push({
+          program_id: keyBytes(TOKEN_PROGRAM),
+          accounts: [],
+          data: [3, 1, 0, 0, 0, 0, 0, 0, 0],
+        });
+        return o;
+      },
+      "unexpected_instruction",
+    ],
+    [
       "an invalid lookup table address",
       (o) => ({ ...o, address_lookup_tables: ["not-a-pubkey"] }),
       "lookup_tables",
@@ -290,5 +332,23 @@ describe("parseZeroxText & parseZeroxResponse", () => {
       reason: "not_an_object",
     });
     expect(parseZeroxIx({ program_id: [1], accounts: [], data: [] })).toBeNull();
+  });
+
+  it("discards ComputeBudget and Token-2022 CloseAccount setup/cleanup instructions", async () => {
+    const mine = await accounts();
+    const obj = fixtureObj();
+    obj.instructions.unshift({
+      program_id: keyBytes(COMPUTE_BUDGET_PROGRAM),
+      accounts: [],
+      data: [2, 0, 0, 0, 0],
+    });
+    obj.instructions.push({
+      program_id: keyBytes(TOKEN_2022_PROGRAM),
+      accounts: [],
+      data: [9],
+    });
+    const parsed = parseZeroxResponse(obj, request, mine);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.build.swap.programAddress).toBe(ZEROX_SETTLER_PROGRAM);
   });
 });

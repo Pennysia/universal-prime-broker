@@ -9,6 +9,12 @@
 import { type Address, getAddressDecoder } from "@solana/kit";
 import { type Raw, raw, U64_MAX } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
+import {
+  ATA_PROGRAM,
+  COMPUTE_BUDGET_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  TOKEN_PROGRAM,
+} from "@upb/solana/constants";
 import { AmountUnsafeError, exactInt, type ParseOptions, parseJsonExact } from "@upb/solana/json";
 import type { AccountRole, Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
@@ -151,6 +157,20 @@ function bytesEqualAt(data: Uint8Array, offset: number, expected: Uint8Array): b
   return true;
 }
 
+/** Setup/cleanup instructions we discard (the composer writes its own); anything else fails closed. */
+function discardableZeroxIx(ix: Ix): boolean {
+  const { programAddress, data } = ix;
+  if (programAddress === COMPUTE_BUDGET_PROGRAM) return true;
+  if (programAddress === ATA_PROGRAM) {
+    return data.length === 0 || (data.length === 1 && (data[0] ?? 2) <= 1);
+  }
+  if (programAddress === TOKEN_PROGRAM || programAddress === TOKEN_2022_PROGRAM) {
+    // SPL Token / Token-2022 CloseAccount (tag 9) cleanup instruction.
+    return data.length === 1 && data[0] === 9;
+  }
+  return false;
+}
+
 function extractSwap(
   value: unknown,
   request: QuoteRequest,
@@ -166,7 +186,11 @@ function extractSwap(
     const ix = parseZeroxIx(item);
     if (ix === null) return { ok: false, reason: "instruction_malformed" };
     if (!onlyTakerSigns(ix, accounts.taker)) return { ok: false, reason: "foreign_signer" };
-    if (ix.programAddress === ZEROX_SETTLER_PROGRAM) settlers.push(ix);
+    if (ix.programAddress === ZEROX_SETTLER_PROGRAM) {
+      settlers.push(ix);
+    } else if (!discardableZeroxIx(ix)) {
+      return { ok: false, reason: "unexpected_instruction" };
+    }
   }
   if (settlers.length !== 1) return { ok: false, reason: "swap_instruction_count" };
   const swap = settlers[0];
