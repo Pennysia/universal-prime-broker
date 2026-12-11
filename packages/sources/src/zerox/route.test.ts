@@ -173,6 +173,113 @@ describe("checkZeroxRoute", () => {
     });
   });
 
+  it("refuses self-loops, buy/sell cycles, intermediate cycles, and unconsumed dead-end branches", () => {
+    // Double-counted routedOut via buy -> intermediate -> buy cycle.
+    const doubleCounted = [
+      leg({ token_in: SOL, token_out: USDC, amount_in: "100000000", amount_out: "14850000" }),
+      leg({ token_in: USDC, token_out: USDT, amount_in: "14850000", amount_out: "14850000" }),
+      leg({ token_in: USDT, token_out: USDC, amount_in: "14850000", amount_out: "14850000" }),
+    ];
+    const doubledOut = raw(29_700_000n);
+    expect(
+      checkZeroxRoute(doubleCounted, request, doubledOut, floorAfterSlippage(doubledOut, 50)),
+    ).toEqual({ ok: false, reason: "route_cycle" });
+
+    // Self-loop inflating gross spend.
+    const selfLoop = [
+      leg({ token_in: SOL, token_out: SOL, amount_in: "50000000", amount_out: "50000000" }),
+      leg({ token_in: SOL, token_out: USDC, amount_in: "50000000", amount_out: "7400000" }),
+    ];
+    expect(
+      checkZeroxRoute(selfLoop, request, raw(7_400_000n), floorAfterSlippage(raw(7_400_000n), 50)),
+    ).toEqual({ ok: false, reason: "route_cycle" });
+
+    // Cycle back into request.sell.
+    const sellCycle = [
+      leg({ token_in: SOL, token_out: USDT, amount_in: "50000000", amount_out: "7500000" }),
+      leg({ token_in: USDT, token_out: SOL, amount_in: "7500000", amount_out: "50000000" }),
+      leg({ token_in: SOL, token_out: USDC, amount_in: "50000000", amount_out: "7400000" }),
+    ];
+    expect(
+      checkZeroxRoute(sellCycle, request, raw(7_400_000n), floorAfterSlippage(raw(7_400_000n), 50)),
+    ).toEqual({ ok: false, reason: "route_cycle" });
+
+    // Cycle between two intermediate mints.
+    const midCycle = [
+      leg({ token_in: SOL, token_out: USDT, amount_in: "100000000", amount_out: "15000000" }),
+      leg({ token_in: USDT, token_out: JUP, amount_in: "15000000", amount_out: "15000000" }),
+      leg({ token_in: JUP, token_out: USDT, amount_in: "15000000", amount_out: "15000000" }),
+      leg({ token_in: USDT, token_out: USDC, amount_in: "15000000", amount_out: "14850000" }),
+    ];
+    expect(checkZeroxRoute(midCycle, request, OUT, FLOOR)).toEqual({
+      ok: false,
+      reason: "route_cycle",
+    });
+
+    // Unconsumed dead-end branch (90% of input stuck in USDT).
+    const deadEnd = [
+      leg({ token_in: SOL, token_out: USDT, amount_in: "90000000", amount_out: "13000000" }),
+      leg({ token_in: SOL, token_out: USDC, amount_in: "10000000", amount_out: "1485000" }),
+    ];
+    const smallOut = raw(1_485_000n);
+    expect(checkZeroxRoute(deadEnd, request, smallOut, floorAfterSlippage(smallOut, 50))).toEqual({
+      ok: false,
+      reason: "route_unconsumed",
+    });
+
+    // Partially consumed intermediate mint.
+    const partial = [
+      leg({ token_in: SOL, token_out: USDT, amount_in: "90000000", amount_out: "13000000" }),
+      leg({ token_in: USDT, token_out: USDC, amount_in: "1000000", amount_out: "1000000" }),
+      leg({ token_in: SOL, token_out: USDC, amount_in: "10000000", amount_out: "1485000" }),
+    ];
+    expect(checkZeroxRoute(partial, request, smallOut, floorAfterSlippage(smallOut, 50))).toEqual({
+      ok: false,
+      reason: "route_unconsumed",
+    });
+
+    // Depth-first split through a shared intermediate mint remains valid.
+    const depthFirst = [
+      leg({
+        token_in: SOL,
+        token_out: USDT,
+        amount_in: "60000000",
+        amount_out: "9000000",
+        ppb: 600_000_000,
+      }),
+      leg({
+        dex_address: POOL_B,
+        dex_program_id: RAYDIUM_CLMM,
+        dex_label: "Raydium CLMM",
+        token_in: USDT,
+        token_out: USDC,
+        amount_in: "9000000",
+        amount_out: "8910000",
+        ppb: 1_000_000_000,
+      }),
+      leg({
+        token_in: SOL,
+        token_out: USDT,
+        amount_in: "40000000",
+        amount_out: "6000000",
+        ppb: 1_000_000_000,
+      }),
+      leg({
+        dex_address: POOL_B,
+        dex_program_id: RAYDIUM_CLMM,
+        dex_label: "Raydium CLMM",
+        token_in: USDT,
+        token_out: USDC,
+        amount_in: "6000000",
+        amount_out: "5940000",
+        ppb: 1_000_000_000,
+      }),
+    ];
+    const df = checkZeroxRoute(depthFirst, request, OUT, FLOOR);
+    if (!df.ok) throw new Error(df.reason);
+    expect(df.hops.map((h) => h.shareBps)).toEqual([6_000, 6_000, 4_000, 4_000]);
+  });
+
   it("wires route and slippage refusals into parseZeroxResponse", async () => {
     const mine = await takerAccounts(TAKER, SOL, USDC);
     if (mine === null) throw new Error("reviewed mints");

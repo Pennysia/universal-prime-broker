@@ -69,9 +69,12 @@ From the OpenAPI 3.1 `SwapInstructionsResponse` schema (2026-12-11):
   (string), `amount_out` (string), `dex_address`, `dex_label`, `dex_program_id`, `ppb` (parts per
   billion of remaining amount), `token_in`, `token_out`, and optional `alternatives`. Because the
   response does not echo request mints, input amount, or slippage, `route.ts` verifies that legs
-  connect `request.sell` to `request.buy`, never substitute native SOL (`...111`), spend
-  `request.amount` within ±1 raw unit per leg leaving `request.sell` (split-route rounding), and
-  produce at least `amount_out`.
+  form an acyclic flow from `request.sell` to `request.buy` (no self-loops, sell/buy cycles, or
+  unconsumed intermediate mints), never substitute native SOL (`...111`), spend `request.amount`
+  within ±1 raw unit per leg leaving `request.sell` (and consume every intermediate mint within
+  ±1 raw unit per consuming leg), and produce at least `amount_out`. `shareBps` is derived from
+  each leg's `amount_in` share of total routed input for its `token_in` (since `ppb` is a share
+  of the remaining amount, not the total).
 - `zid` (required, string): 12-byte hex request identifier.
 - `sponsor` (optional, string): only present when sponsorship was requested; **refused** if
   present and non-null.
