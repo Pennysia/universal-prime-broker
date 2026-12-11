@@ -12,7 +12,7 @@ import { editToken } from "@upb/solana/tx/testing-sim";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
-import { BUDGET_RETRY_MS, OWN_SWAP_LOOKBACK_MS, readReceipt } from "./receipt";
+import { BUDGET_RETRY_MS, OWN_SWAP_LOOKBACK_MS, OWN_SWAP_SCAN_CAP, readReceipt } from "./receipt";
 import { FLOOR, SOL, USDC, USDC_LEG } from "./testing";
 import { landedOrder } from "./testing-order";
 import {
@@ -286,6 +286,63 @@ describe("readReceipt", () => {
     ]);
     const pages = chain.calls.filter((c) => c.method === "getSignaturesForAddress");
     expect(pages[0]?.args[1]).toMatchObject({ before: tx.signature });
+  });
+
+  it("reads the receipt again when the scan stops before the window's start", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const tx = chain.landed.get(order.signature ?? "");
+    if (tx === undefined || tx.blockTime === null) throw new Error("no tx");
+    const at = tx.blockTime;
+    // A busy wallet: as many signatures in the window as the scan keeps, then an own swap.
+    const busy = Array.from({ length: OWN_SWAP_SCAN_CAP }, (_, i) => ({
+      signature: `busy-${i}`,
+      slot: tx.slot - BigInt(i + 1),
+      blockTime: unixMs(at - 1_000 - i * 1_000),
+      failed: false,
+    }));
+    chain.history = [
+      { signature: tx.signature, slot: tx.slot, blockTime: at, failed: false },
+      ...busy,
+      {
+        signature: "earlier-own-swap",
+        slot: tx.slot - 900n,
+        blockTime: unixMs(at - 400_000),
+        failed: false,
+      },
+    ];
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(outcome).toEqual({ kind: "retry" });
+    expect(cg.asked).toEqual([]);
+  });
+
+  it("reads the receipt again when failed transactions use up the scan's pages", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const tx = chain.landed.get(order.signature ?? "");
+    if (tx === undefined || tx.blockTime === null) throw new Error("no tx");
+    const at = tx.blockTime;
+    const failed = Array.from({ length: OWN_SWAP_SCAN_CAP * 5 }, (_, i) => ({
+      signature: `failed-${i}`,
+      slot: tx.slot - BigInt(i + 1),
+      blockTime: unixMs(at - 1_000),
+      failed: true,
+    }));
+    chain.history = [
+      { signature: tx.signature, slot: tx.slot, blockTime: at, failed: false },
+      ...failed,
+      {
+        signature: "earlier-own-swap",
+        slot: tx.slot - 9_000n,
+        blockTime: unixMs(at - 400_000),
+        failed: false,
+      },
+    ];
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(outcome).toEqual({ kind: "retry" });
+    expect(cg.asked).toEqual([]);
   });
 
   it("reads the receipt again when the wallet's own swaps cannot be listed", async () => {

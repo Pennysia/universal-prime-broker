@@ -64,11 +64,17 @@ export const BUDGET_RETRY_MS = 60_000;
 export const OWN_SWAP_LOOKBACK_MS =
   MAX_AGE_MS.reportTrade + TRADE_BAND_WINDOW_MS * TRADE_WIDEN_FACTOR;
 
-/** Most of the wallet's signatures read for that window (a person makes few swaps in it). */
-export const OWN_SWAP_SCAN_CAP = 20;
+/**
+ * Most of the wallet's successful signatures read in that window (a person makes few swaps in
+ * it; a busy bot may not, and then its own swaps are unknown).
+ */
+export const OWN_SWAP_SCAN_CAP = 100;
 
 export type ReceiptOutcome =
-  /** The node has no readable transaction yet: read again later. */
+  /**
+   * The node has no readable transaction yet, or the wallet's own swaps before it could not
+   * all be listed: read again later.
+   */
   | { kind: "retry" }
   /** `repriceAt`: when a `pending` or `budget` row can be priced again; else null. */
   | { kind: "done"; receipt: Receipt; repriceAt: UnixMs | null }
@@ -146,19 +152,21 @@ function fromFill(rpc: ReceiptDeps["rpc"], fill: string): ReceiptDeps["rpc"] {
 /**
  * The wallet's own dated swaps in the window before the fill, as a report's discovery lists
  * them (same reader, same parser). The scan starts at the fill, so only the window is read.
- * The fill's own second is left out: a swap in it can never step the reference back. A failed
- * read throws, so the receipt is read again later.
+ * The fill's own second is left out: a swap in it can never step the reference back. A scan
+ * cut short by its cap or page limit before the window's start leaves them unknown (null),
+ * never "none"; a failed read throws. Either way the receipt is read again later.
  */
 export async function ownSwapsBefore(
   rpc: ReceiptDeps["rpc"],
   swap: ParsedSwap,
-): Promise<PriceFillInput["ownSwaps"]> {
+): Promise<PriceFillInput["ownSwaps"] | null> {
   const found = await discoverSwaps(fromFill(rpc, swap.signature), {
     wallet: swap.wallet as string as Address,
     cap: OWN_SWAP_SCAN_CAP,
     from: unixMs(swap.blockTime - OWN_SWAP_LOOKBACK_MS),
     to: unixMs(swap.blockTime - 1),
   });
+  if (!found.complete) return null;
   return found.swaps.flatMap(({ swap: s }) =>
     s.blockTime === null || s.signature === swap.signature
       ? []
@@ -277,6 +285,7 @@ export async function readReceipt(deps: ReceiptDeps, order: StoredOrder): Promis
     return swap === "no_block_time" ? { kind: "retry" } : { kind: "unreadable", reason: swap };
   }
   const ownSwaps = await ownSwapsBefore(deps.rpc, swap);
+  if (ownSwaps === null) return { kind: "retry" };
   const result = await price(deps, swap, tx, ownSwaps);
   const solUsd = await solUsdAt(deps, swap, result);
   const priced: PricedFill =
