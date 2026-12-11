@@ -214,14 +214,14 @@ export function createZeroxProvider(options: ZeroxOptions): Provider {
   ): Promise<Called> {
     const accounts = await takerAccounts(taker, request.sell, request.buy);
     if (accounts === null) return { ok: false, status: "unavailable" };
-    const outcome = await gate.acquire(ctx.signal, maxWaitMs);
-    if (outcome !== "go") return { ok: false, status: outcome === "aborted" ? "timeout" : outcome };
     let body: string;
     try {
       body = zeroxRequestBody(request, accounts.taker);
     } catch {
       return { ok: false, status: "invalid_response" };
     }
+    const outcome = await gate.acquire(ctx.signal, maxWaitMs);
+    if (outcome !== "go") return { ok: false, status: outcome === "aborted" ? "timeout" : outcome };
     const answer = await postZerox(url, body, headers, ctx, options.timers);
     if (!answer.ok) {
       if (answer.httpStatus === 429) gate.rateLimited(zeroxBackOffMs(answer, ctx.clock.now()));

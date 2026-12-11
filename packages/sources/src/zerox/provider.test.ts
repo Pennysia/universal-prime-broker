@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { address, getAddressEncoder } from "@solana/kit";
-import { mint, raw, type Wallet, wallet } from "@upb/core/model/amount";
+import { mint, type Raw, raw, U64_MAX, type Wallet, wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Secret } from "@upb/core/model/runtime";
 import { fixedClock } from "@upb/testkit/clock";
@@ -9,6 +9,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
+import { MAX_PROVIDER_BODY_BYTES, PROVIDER_TIMEOUT_MS } from "../http-source";
 import { standInsFor } from "../standins/standins";
 import type { ProviderContext } from "../types";
 import { ZEROX_NATIVE_SOL, ZEROX_RESERVE_BYTES, ZEROX_SETTLER_PROGRAM } from "./program";
@@ -227,6 +228,167 @@ describe("createZeroxProvider", () => {
       payload: { provider: "jupiter" },
     };
     expect(await authFail.provider.build(fakeQuote, REAL_TAKER, authFail.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+  });
+
+  it("validates request.amount before acquiring a pace slot", async () => {
+    const body = await fixtureTextFor(FIXTURE_TAKER);
+    const { provider, ctx, calls } = setup(
+      { [ENDPOINT]: { body, headers: { "content-type": "application/json" } } },
+      "k",
+      false,
+    );
+    expect(
+      await provider.quote({ ...request, amount: raw(0n), taker: FIXTURE_TAKER }, ctx),
+    ).toEqual({ ok: false, status: "invalid_response" });
+    expect(
+      await provider.quote(
+        { ...request, amount: (U64_MAX + 1n) as Raw, taker: FIXTURE_TAKER },
+        ctx,
+      ),
+    ).toEqual({ ok: false, status: "invalid_response" });
+    expect(calls).toHaveLength(0);
+    // Neither invalid call consumed a pace slot, so an immediate valid quote goes through.
+    expect((await provider.quote({ ...request, taker: FIXTURE_TAKER }, ctx)).ok).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("waits on fakeTimers during pacing until ZEROX_PACE.intervalMs elapses", async () => {
+    const body = await fixtureTextFor(FIXTURE_TAKER);
+    const clock = fixedClock();
+    const inner = fakeTimers(clock);
+    let wakeOnTimer: (() => void) | null = null;
+    const timers = {
+      ...inner,
+      setTimeout(fn: () => void, ms: number) {
+        const handle = inner.setTimeout(fn, ms);
+        const wake = wakeOnTimer;
+        wakeOnTimer = null;
+        wake?.();
+        return handle;
+      },
+    };
+    const nextTimer = () =>
+      new Promise<void>((resolve) => {
+        if (inner.pending() > 0) return resolve();
+        wakeOnTimer = resolve;
+      });
+    const log = captureLog();
+    const { fetch, calls } = fixtureFetch({
+      [ENDPOINT]: { body, headers: { "content-type": "application/json" } },
+    });
+    const provider = createZeroxProvider({
+      key: secret("k"),
+      clock,
+      timers,
+      rules: ZEROX_RULES,
+    });
+    const ctx: ProviderContext = { fetch, clock, log, signal: new AbortController().signal };
+
+    expect((await provider.quote({ ...request, taker: FIXTURE_TAKER }, ctx)).ok).toBe(true);
+    expect(calls).toHaveLength(1);
+
+    let settled = false;
+    const waitTimer = nextTimer();
+    const second = provider.quote({ ...request, taker: FIXTURE_TAKER }, ctx).then((r) => {
+      settled = true;
+      return r;
+    });
+    await waitTimer;
+    expect(settled).toBe(false);
+    expect(inner.pending()).toBe(1);
+
+    inner.tick(ZEROX_PACE.intervalMs - 1);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    inner.tick(1);
+    expect((await second).ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(inner.pending()).toBe(0);
+  });
+
+  it("enforces PROVIDER_TIMEOUT_MS, caller AbortSignal, network errors, and MAX_PROVIDER_BODY_BYTES", async () => {
+    // Timeout via fakeTimers: tick fires inside the hanging fetch once postZerox installs its timer.
+    let timedTimers: ReturnType<typeof fakeTimers> | null = null;
+    const timed = setup({
+      [ENDPOINT]: (req) =>
+        new Promise<Response>((_, reject) => {
+          req.signal.addEventListener("abort", () => reject(new DOMException("aborted")), {
+            once: true,
+          });
+          expect(timedTimers?.pending()).toBe(1);
+          timedTimers?.tick(PROVIDER_TIMEOUT_MS);
+        }),
+    });
+    timedTimers = timed.timers;
+    expect(await timed.provider.quote({ ...request, taker: FIXTURE_TAKER }, timed.ctx)).toEqual({
+      ok: false,
+      status: "timeout",
+    });
+    expect(timed.timers?.pending()).toBe(0);
+    expect(timed.log.entries.at(-1)?.fields["outcome"]).toBe("timeout");
+
+    // Pre-aborted caller signal never calls fetch.
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const pre = setup({ [ENDPOINT]: { status: 200, body: "{}" } });
+    expect(
+      await pre.provider.quote(
+        { ...request, taker: FIXTURE_TAKER },
+        { ...pre.ctx, signal: preAborted.signal },
+      ),
+    ).toEqual({ ok: false, status: "timeout" });
+    expect(pre.calls).toHaveLength(0);
+    expect(pre.timers?.pending()).toBe(0);
+
+    // Mid-flight caller abort cancels fetch and clears the timeout timer.
+    const midAbort = new AbortController();
+    const mid = setup({
+      [ENDPOINT]: (req) =>
+        new Promise<Response>((_, reject) => {
+          req.signal.addEventListener("abort", () => reject(new DOMException("aborted")), {
+            once: true,
+          });
+          midAbort.abort();
+        }),
+    });
+    expect(
+      await mid.provider.quote(
+        { ...request, taker: FIXTURE_TAKER },
+        { ...mid.ctx, signal: midAbort.signal },
+      ),
+    ).toEqual({ ok: false, status: "timeout" });
+    expect(mid.timers?.pending()).toBe(0);
+
+    // Network rejection maps to unavailable.
+    const offline = setup({
+      [ENDPOINT]: () => Promise.reject(new TypeError("fetch failed")),
+    });
+    expect(await offline.provider.quote({ ...request, taker: FIXTURE_TAKER }, offline.ctx)).toEqual(
+      { ok: false, status: "unavailable" },
+    );
+    expect(offline.timers?.pending()).toBe(0);
+
+    // Body exceeding MAX_PROVIDER_BODY_BYTES (streamed without content-length) or empty 200 -> invalid_response.
+    const huge = setup({
+      [ENDPOINT]: () =>
+        new Response("x".repeat(MAX_PROVIDER_BODY_BYTES + 1), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    });
+    expect(await huge.provider.quote({ ...request, taker: FIXTURE_TAKER }, huge.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+
+    const empty = setup({
+      [ENDPOINT]: { status: 200, body: "" },
+    });
+    expect(await empty.provider.quote({ ...request, taker: FIXTURE_TAKER }, empty.ctx)).toEqual({
       ok: false,
       status: "invalid_response",
     });
