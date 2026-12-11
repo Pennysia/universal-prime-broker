@@ -9,14 +9,19 @@ import { ChangeBadge } from "../../visuals/Change";
 import styles from "./Search.module.css";
 import type { SearchResultItem } from "./search-index";
 
+/** Abbreviates a Solana mint address as `xxxx…xxxx` for compact row metadata. */
+export function shortMint(mint: string): string {
+  return `${mint.slice(0, 4)}…${mint.slice(-4)}`;
+}
+
 export interface SearchResultRowProps {
   readonly item: SearchResultItem;
   readonly active: boolean;
-  readonly onSelect: () => void;
+  readonly onSelect: (item: SearchResultItem) => void;
   readonly onHover: (id: string) => void;
 }
 
-/** Single selectable option row inside the GlobalSearch listbox. */
+/** Single selectable option row inside the search results listbox. */
 export function SearchResultRow({ item, active, onSelect, onHover }: SearchResultRowProps) {
   return (
     <Link
@@ -24,10 +29,11 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
       href={item.href}
       role="option"
       aria-selected={active}
-      className={cx(styles["row"], active && styles["rowActive"])}
+      className={cx(styles["opt"], active && styles["optOn"])}
       prefetch={false}
+      onMouseDown={(event) => event.preventDefault()}
       onMouseEnter={() => onHover(item.id)}
-      onClick={onSelect}
+      onClick={() => onSelect(item)}
     >
       {item.token ? (
         <TokenLogo
@@ -40,18 +46,26 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
         <ProviderLogo provider={item.provider.id} label={item.provider.name} size={32} />
       ) : null}
 
-      <span className={styles["rowBody"]}>
-        <span className={styles["primary"]}>{item.label}</span>
-        <span className={item.kind === "wallet" ? styles["mono"] : styles["secondary"]}>
-          {item.sublabel}
-        </span>
+      <span className={styles["rowId"]}>
+        <span className={styles["optName"]}>{item.label}</span>
+        {item.token ? (
+          <span className={styles["rowSub"]}>
+            {item.token.symbol} <span className={styles["mono"]}>{shortMint(item.token.mint)}</span>
+          </span>
+        ) : (
+          <span className={item.kind === "wallet" ? styles["mono"] : styles["rowSub"]}>
+            {item.sublabel}
+          </span>
+        )}
       </span>
 
-      <span className={styles["rightMeta"]}>
-        {item.token && typeof item.token.priceUsd === "number" ? (
+      <span className={styles["rowPx"]}>
+        {item.token ? (
           <>
-            <span className={styles["price"]}>{formatUsd(item.token.priceUsd)}</span>
-            <ChangeBadge value={item.token.change24hPct} variant="arrow" />
+            <span className={styles["price"]}>{formatUsd(item.token.priceUsd ?? null)}</span>
+            <span className={styles["changeSub"]}>
+              <ChangeBadge value={item.token.change24hPct ?? null} variant="arrow" />
+            </span>
           </>
         ) : (
           <span className={styles["tag"]}>{item.badge}</span>
@@ -64,32 +78,34 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
 export interface TokenSuggestionsProps {
   readonly items: readonly SearchResultItem[];
   readonly activeId: string | null;
-  readonly onSelect: () => void;
+  readonly onSelect: (item: SearchResultItem) => void;
   readonly onHover: (id: string) => void;
   readonly heading?: string;
 }
 
-/** Instant token suggestions group shown when the search field is focused or matching tokens. */
+/** Token matches group inside the search results dropdown. */
 export function TokenSuggestions({
   items,
   activeId,
   onSelect,
   onHover,
-  heading = "Popular tokens",
+  heading = "Tokens",
 }: TokenSuggestionsProps) {
   if (items.length === 0) return null;
   return (
-    <div className={styles["group"]}>
-      <div className={styles["groupLabel"]}>{heading}</div>
-      {items.map((item) => (
-        <SearchResultRow
-          key={item.id}
-          item={item}
-          active={item.id === activeId}
-          onSelect={onSelect}
-          onHover={onHover}
-        />
-      ))}
+    <div className={styles["sec"]}>
+      <p className={styles["secTitle"]}>{heading}</p>
+      <div className={styles["list"]}>
+        {items.map((item) => (
+          <SearchResultRow
+            key={item.id}
+            item={item}
+            active={item.id === activeId}
+            onSelect={onSelect}
+            onHover={onHover}
+          />
+        ))}
+      </div>
     </div>
   );
 }

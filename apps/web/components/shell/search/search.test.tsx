@@ -4,6 +4,7 @@ import { enrichTokens } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../../lib/providers/catalog";
 import { markup } from "../../../lib/ui/testing";
 import { GlobalSearchView } from "./GlobalSearch";
+import { MAX_RECENT, parseRecent, withFirst } from "./recent";
 import { isCommandK, SearchShortcut } from "./SearchShortcut";
 import { searchCatalog } from "./search-index";
 import { TokenSuggestions } from "./TokenSuggestions";
@@ -70,6 +71,27 @@ describe("searchCatalog", () => {
   });
 });
 
+describe("recent token history helpers", () => {
+  const solMint = REVIEWED_TOKENS[0]?.mint ?? "So11111111111111111111111111111111111111112";
+  const usdcMint = REVIEWED_TOKENS[1]?.mint ?? "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+  it("parses valid unique mints and rejects malformed input", () => {
+    expect(parseRecent(null)).toEqual([]);
+    expect(parseRecent("not-json")).toEqual([]);
+    expect(parseRecent(JSON.stringify(["bad", solMint, solMint, usdcMint]))).toEqual([
+      solMint,
+      usdcMint,
+    ]);
+  });
+
+  it("moves a mint to the front and caps the list at MAX_RECENT", () => {
+    const allMints = REVIEWED_TOKENS.map((t) => t.mint);
+    const initial = allMints.slice(0, MAX_RECENT);
+    expect(withFirst(initial, usdcMint)[0]).toBe(usdcMint);
+    expect(withFirst(initial, usdcMint)).toHaveLength(MAX_RECENT);
+  });
+});
+
 describe("isCommandK", () => {
   it("recognizes Cmd+K and Ctrl+K while rejecting modified combos", () => {
     expect(
@@ -99,24 +121,33 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders instant TokenSuggestions when open with an empty query", () => {
+  it("renders the Browse dropdown with Hot/Trending TokenCards, recents, and SearchKeys when open & empty", () => {
     const enriched = enrichTokens(REVIEWED_TOKENS);
     const html = markup(<GlobalSearchView tokens={enriched} initialOpen />);
 
-    expect(html).toContain('role="listbox"');
-    expect(html).toContain("Popular tokens");
-    expect(html).toContain("Quick jump");
+    expect(html).toContain("Hot");
+    expect(html).toContain("Trending");
+    expect(html).toContain('aria-label="Scroll left"');
+    expect(html).toContain('aria-label="Scroll right"');
     expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain('href="/swap"');
+    expect(html).toContain("Recently searched");
+    expect(html).toContain("No recent searches");
+    expect(html).toContain("Recently viewed");
+    expect(html).toContain("No tokens viewed yet");
+    expect(html).toContain("to search");
+    expect(html).toContain("to close");
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders grouped token, provider, and empty-state search results with zero inline styles", () => {
+  it("renders typed Results dropdown with Tokens (N), providers, See all results, and empty state", () => {
     const matchHtml = markup(<GlobalSearchView initialOpen initialQuery="jup" />);
-    expect(matchHtml).toContain("Tokens");
+    expect(matchHtml).toContain('role="listbox"');
+    expect(matchHtml).toContain("Tokens (1)");
     expect(matchHtml).toContain("Providers");
     expect(matchHtml).toContain('href="/t/JUP"');
     expect(matchHtml).toContain('href="/providers/jupiter"');
+    expect(matchHtml).toContain("See all results for");
+    expect(matchHtml).toContain("to search");
     expect(matchHtml).not.toMatch(/ style\s*=/);
 
     const emptyHtml = markup(<GlobalSearchView initialOpen initialQuery="zzzznotfound" />);
