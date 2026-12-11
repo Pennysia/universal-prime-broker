@@ -60,6 +60,22 @@ function withRoute(
   return json;
 }
 
+function patchRoute(json: TitanDocJson, patch: Record<string, unknown>): TitanDocJson {
+  Object.assign(json.quotes.Titan, patch);
+  return json;
+}
+
+function readOnlyAccount(json: TitanDocJson, i: number): TitanDocJson {
+  const meta = swapOf(json).a[i];
+  if (meta !== undefined) meta.w = false;
+  return json;
+}
+
+function setAccount(json: TitanDocJson, i: number, meta: TitanIxJson["a"][number]): TitanDocJson {
+  swapOf(json).a[i] = meta;
+  return json;
+}
+
 function patchSwapData(json: TitanDocJson, at: number, bytes: number[]): TitanDocJson {
   const ix = swapOf(json);
   const buf = Buffer.from(ix.d, "base64");
@@ -150,45 +166,22 @@ describe("parseTitanSwap", () => {
   const refusals: [string, (json: TitanDocJson) => unknown, string][] = [
     ["a non-object body", () => [], "not_an_object"],
     ["ExactOut swapMode", (j) => ({ ...j, swapMode: "ExactOut" }), "swap_mode"],
-    [
-      "a float outAmount",
-      (j) =>
-        withRoute(j, (r) => {
-          r["outAmount"] = 100.5;
-        }),
-      "amounts",
-    ],
+    ["a float outAmount", (j) => patchRoute(j, { outAmount: 100.5 }), "amounts"],
     ["a string amount", (j) => ({ ...j, amount: "1000000000" }), "amounts"],
-    [
-      "a negative amount",
-      (j) =>
-        withRoute(j, (r) => {
-          r["inAmount"] = -1;
-        }),
-      "amounts",
-    ],
+    ["a negative amount", (j) => patchRoute(j, { inAmount: -1 }), "amounts"],
     [
       "a platformFee object",
-      (j) =>
-        withRoute(j, (r) => {
-          r["platformFee"] = { amount: 100, fee_bps: 10 };
-        }),
+      (j) => patchRoute(j, { platformFee: { amount: 100, fee_bps: 10 } }),
       "platform_fee",
     ],
     [
       "a zero-valued platformFee object",
-      (j) =>
-        withRoute(j, (r) => {
-          r["platformFee"] = { amount: 0, fee_bps: 0 };
-        }),
+      (j) => patchRoute(j, { platformFee: { amount: 0, fee_bps: 0 } }),
       "platform_fee",
     ],
     [
       "a prebuilt transaction",
-      (j) =>
-        withRoute(j, (r) => {
-          r["transaction"] = "AQAAAA==";
-        }),
+      (j) => patchRoute(j, { transaction: "AQAAAA==" }),
       "prebuilt_transaction",
     ],
     [
@@ -240,18 +233,22 @@ describe("parseTitanSwap", () => {
     ["an unknown SwapRouteV3 flags byte (0x03)", (j) => patchSwapData(j, 1, [0x03]), "swap_flags"],
     [
       "a separate fee payer / sponsor at accounts[0]",
-      (j) => {
-        swapOf(j).a[0] = { p: OTHER, s: false, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 0, { p: OTHER, s: false, w: true }),
       "swap_payer",
     ],
     [
       "a sponsor co-signer at accounts[0]",
-      (j) => {
-        swapOf(j).a[0] = { p: OTHER, s: true, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 0, { p: OTHER, s: true, w: true }),
+      "swap_signer",
+    ],
+    [
+      "a non-taker user at accounts[1]",
+      (j) => setAccount(j, 1, { p: OTHER, s: false, w: true }),
+      "swap_signer",
+    ],
+    [
+      "a non-signing taker at accounts[1]",
+      (j) => setAccount(j, 1, { p: TAKER, s: false, w: true }),
       "swap_signer",
     ],
     [
@@ -268,29 +265,16 @@ describe("parseTitanSwap", () => {
     ],
     [
       "a source account that is not our input ATA",
-      (j) => {
-        swapOf(j).a[3] = { p: OTHER, s: false, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 3, { p: OTHER, s: false, w: true }),
       "swap_source",
     ],
-    [
-      "a read-only source account",
-      (j) => {
-        const meta = swapOf(j).a[3];
-        if (meta !== undefined) meta.w = false;
-        return j;
-      },
-      "swap_source",
-    ],
+    ["a read-only source account", (j) => readOnlyAccount(j, 3), "swap_source"],
     [
       "a destination account that is the wallet instead of output ATA",
-      (j) => {
-        swapOf(j).a[4] = { p: TAKER, s: false, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 4, { p: TAKER, s: false, w: true }),
       "swap_destination",
     ],
+    ["a read-only destination account", (j) => readOnlyAccount(j, 4), "swap_destination"],
     ["a mismatched amount in SwapRouteV3 data", (j) => patchSwapData(j, 2, [1]), "swap_amount"],
     [
       "a SwapRouteV3 outOrMin (u64@10) set to 1n",
@@ -315,18 +299,12 @@ describe("parseTitanSwap", () => {
     ],
     [
       "a non-sentinel client fee account at accounts[10]",
-      (j) => {
-        swapOf(j).a[10] = { p: OTHER, s: false, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 10, { p: OTHER, s: false, w: true }),
       "swap_fee_account",
     ],
     [
       "a non-sentinel positive-slippage fee receiver at accounts[11]",
-      (j) => {
-        swapOf(j).a[11] = { p: OTHER, s: false, w: true };
-        return j;
-      },
+      (j) => setAccount(j, 11, { p: OTHER, s: false, w: true }),
       "swap_positive_slippage_fee",
     ],
     [
@@ -468,6 +446,21 @@ describe("parseTitanSwap", () => {
         status: "invalid_response",
         reason: "expires_at",
       });
+    }
+  });
+
+  it("falls back to computeUnits, returns null when absent, and caps cuHint at 1_400_000", async () => {
+    const mine = await accounts();
+    const cases: [Record<string, unknown>, number | null][] = [
+      [{ computeUnitsSafe: null, computeUnits: 85_743 }, 85_743],
+      [{ computeUnitsSafe: undefined, computeUnits: undefined }, null],
+      [{ computeUnitsSafe: 2_500_000 }, 1_400_000],
+    ];
+    for (const [patch, expected] of cases) {
+      const json = withRoute(parsedFixture(), (r) => Object.assign(r, patch));
+      const parsed = parseTitanSwap(json, request, mine);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      expect(parsed.build.cuHint).toBe(expected);
     }
   });
 
