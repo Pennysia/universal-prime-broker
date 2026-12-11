@@ -104,7 +104,7 @@
   "computeUnitLimit": 200000,
   "loadedAccountsDataSizeLimit": 67108864,
   "blockhashWithMetadata": {
-    "blockhash": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "blockhash": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
     "lastValidBlockHeight": 310000150
   }
 }

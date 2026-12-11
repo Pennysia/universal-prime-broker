@@ -93,7 +93,8 @@ Source: `openapi.json` (`QuoteResponse`, `RoutePlanLeg`, 2026-12-11).
 - `platformFee` (optional, `PlatformFee | null`): refused unless absent/null or zero
   (`feeBps === 0 && amount === "0"`).
 - `outTransferFee` (optional, string): refused unless absent/null or `"0"`.
-- `forJitoBundle` (optional, boolean): refused if `true`.
+- `forJitoBundle` (optional, boolean): must be absent, `null`, or `false` (any other value is
+  refused).
 - Parsed with `parseJsonExact` (`@upb/solana/json`) so no JSON integer can silently lose precision.
 
 ### `SwapInstructionsResponse` (`POST /swap-instructions`)
@@ -102,19 +103,30 @@ Source: `openapi.json` (`SwapInstructionsResponse`, 2026-12-11).
 - `swapInstruction` (required, `InstructionResponse`): `{ programId, accounts: [{ pubkey,
   isSigner, isWritable }], data (base64) }`. Must target `DFLOW_PROGRAM`, use an allowlisted
   discriminator (`swap` or `swap2`), have `accounts.taker` as `user_token_authority` (index 3,
-  signer) and the sole signer, include `accounts.source` and `accounts.destination` as writable
-  accounts in the remaining accounts, and carry tail args matching `quote.out`,
-  `request.slippageBps`, `platform_fee_bps === 0`, and (for `swap2`)
-  `positive_slippage_fee_limit_pct === 0`.
-- `setupInstructions`, `cleanupInstructions`, `computeBudgetInstructions`: discarded by the
-  composer, but validated at parse time so any malformed instruction, extra signer (sponsor), or
-  DFlow fee/sponsor instruction (`transfer_fee`, `transfer_to_sponsor`,
-  `create_referral_token_account_idempotent`, `withdraw_fees`) is refused.
+  signer) and the sole signer, and include `accounts.source` and `accounts.destination` as writable
+  accounts in the remaining accounts. `SwapParams` / `Swap2Params` are forward-decoded in full
+  (`swap-data.ts`): `actions: Vec<Action>` must contain at least one allowlisted spot swap action
+  (plus only vetted non-value-transfer metadata/guard actions; `TransferFee*`, `WrapSol`,
+  `UnwrapSol`, `SetSponsor*`, `InitAtaIdempotent`, `OpenPredictionsOrder`,
+  `WorldPredictionMarketSwap`, `IncludeAccount`, `C`, `TransferHookAccounts`, and unknown variants
+  are refused), input amounts are validated against `request.amount`, tail args are read at the
+  exact post-`actions` offset (`quoted_out_amount === quote.out`,
+  `slippage_bps === request.slippageBps`, `platform_fee_bps === 0`, and for `swap2`
+  `positive_slippage_fee_limit_pct === 0`), and every byte must be consumed (`offset === data.length`).
+- `computeBudgetInstructions`, `setupInstructions`, `cleanupInstructions` (required arrays):
+  validated against a strict allowlist and discarded so our composer writes its own budget and ATA
+  setup. Only ComputeBudget limit/price/loaded-accounts-size directives are accepted in
+  `computeBudgetInstructions`, only ATA `CreateIdempotent` for the taker's own `source` or
+  `destination` ATA is accepted in `setupInstructions`, and `cleanupInstructions` must be empty.
+  Extra signers, stray swaps (including destination swaps), DFlow aux instructions, token/SOL
+  transfers, and unknown programs are refused.
 - `otherInstructions`: must be absent, null, or empty `[]` (discarding a required side instruction
   would break or hide execution).
 - `addressLookupTableAddresses` (required, `string[]`): deduplicated valid base58 addresses,
   capped at `MAX_LOOKUP_TABLES` (16).
 - `transactionVersion` (required, `"v0" | "v1"`): must be `"v0"`.
+- `blockhashWithMetadata`: `{ blockhash: string (base58), lastValidBlockHeight: number }` per
+  OpenAPI 3.1 `BlockhashWithMetadata` (ignored by us; our composer fetches its own blockhash).
 - `computeUnitLimit` / `prioritizationFeeLamports`: ignored (`cuHint: null`); our composer computes
   its own compute budget.
 
@@ -123,14 +135,15 @@ Source: `openapi.json` (`SwapInstructionsResponse`, 2026-12-11).
 - **Program ID:** `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH` (DFlow Aggregator v4,
   `swap_orchestrator` v0.1.0).
 - **On-chain Anchor IDL:** published in account `Cp2dCjxCWdktak2JiSrh87X6sz31EnDVKoTGtsHJvhYq`
-  (read directly from Solana mainnet RPC on **2026-12-11**, 13,606 bytes compressed).
+  (read directly from Solana mainnet RPC on **2026-12-11**: 6,101-byte zlib-compressed IDL payload
+  at offset 40 inside the 13,606-byte zero-padded account).
 - **Allowed swap discriminators** (`rules.ts`, `program.ts`):
   - `swap` = `sha256("global:swap")[0..8]` = `f8c69e91e17587c8` (`SwapParams`: `actions: Vec<Action>`,
-    `quoted_out_amount: u64` at `len - 12`, `slippage_bps: u16` at `len - 4`,
-    `platform_fee_bps: u16` at `len - 2`).
+    then 12-byte tail `quoted_out_amount: u64`, `slippage_bps: u16`, `platform_fee_bps: u16`;
+    minimum 34 bytes with >= 1 spot swap action).
   - `swap2` = `sha256("global:swap2")[0..8]` = `414b3f4ceb5b5b88` (`Swap2Params`: `actions: Vec<Action>`,
-    `quoted_out_amount: u64` at `len - 13`, `slippage_bps: u16` at `len - 5`,
-    `platform_fee_bps: u16` at `len - 3`, `positive_slippage_fee_limit_pct: u8` at `len - 1`).
+    then 13-byte tail `quoted_out_amount: u64`, `slippage_bps: u16`, `platform_fee_bps: u16`,
+    `positive_slippage_fee_limit_pct: u8`; minimum 35 bytes with >= 1 spot swap action).
   - Confirmed bit-for-bit on finalized Solana mainnet transaction
     `4NkWv5gVVXN1NmKX1M1U5VEKwLCRgrzL5bNwBkhga1xGtiCW9ypQXFWNnvbgfQhDDkPyy5bGBGos45PBdZKuM7aF`
     (read 2026-12-11): `swap2` (`414b3f4ceb5b5b88`) with fixed accounts `[0]` SPL Token, `[1]` ATA

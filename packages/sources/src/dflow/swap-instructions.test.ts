@@ -117,6 +117,10 @@ describe("parseDflowSwapInstructions", () => {
 
   it("extracts the single swap2 instruction and lookup tables, discarding setup", async () => {
     const { accounts, quote } = await quoteAndAccounts();
+    const rawJson = loadSwapIxJson();
+    const bh = (rawJson["blockhashWithMetadata"] as { blockhash?: unknown } | undefined)?.blockhash;
+    expect(typeof bh === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(bh)).toBe(true);
+
     const parsed = parseDflowSwapInstructionsText(
       readFixture("swap-instructions-sol-usdc.constructed.json"),
       solUsdcRequest,
