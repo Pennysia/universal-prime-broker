@@ -76,6 +76,60 @@ describe("createRateLimiter", () => {
     const limiter = createRateLimiter({ clock: fixedClock(0) });
     expect(() => limiter.take("a", { perMinute: 0, burst: 1 })).toThrow(RangeError);
     expect(() => limiter.take("a", { perMinute: 1, burst: 0.5 })).toThrow(RangeError);
+    expect(() => createRateLimiter({ clock: fixedClock(0), maxKeys: 0 })).toThrow(RangeError);
+    expect(() => createRateLimiter({ clock: fixedClock(0), maxPartitions: 0 })).toThrow(RangeError);
+  });
+
+  it("isolates route partitions so cheap-route floods cannot evict expensive-route buckets", () => {
+    const limiter = createRateLimiter({ clock: fixedClock(0), maxKeys: 3 });
+    const strict = { perMinute: 1, burst: 1 };
+    const cheap = { perMinute: 60, burst: 20 };
+
+    // Exhaust active clients on expensive routes.
+    expect(limiter.take("ip4:198.51.100.1", strict, "GET /api/v1/quote").ok).toBe(true);
+    expect(limiter.take("ip4:198.51.100.1", strict, "POST /api/v1/orders").ok).toBe(true);
+    expect(limiter.take("ip4:198.51.100.1", strict, "POST /api/v1/reports").ok).toBe(true);
+
+    // Saturate cheap public read routes with many unique client IPs.
+    for (let i = 0; i < 50; i++) {
+      limiter.take(`ip4:203.0.113.${i}`, cheap, "GET /api/v1/meta");
+      limiter.take(`ip4:203.0.113.${i}`, cheap, "GET /api/v1/tokens");
+    }
+
+    expect(limiter.size("GET /api/v1/meta")).toBe(3);
+    expect(limiter.size("GET /api/v1/tokens")).toBe(3);
+    expect(limiter.size("GET /api/v1/quote")).toBe(1);
+    expect(limiter.size("POST /api/v1/orders")).toBe(1);
+    expect(limiter.size("POST /api/v1/reports")).toBe(1);
+    expect(limiter.size()).toBe(9);
+    expect(limiter.size("GET /api/v1/nonexistent")).toBe(0);
+
+    // Expensive-route buckets were never evicted and still refuse the client.
+    expect(limiter.take("ip4:198.51.100.1", strict, "GET /api/v1/quote").ok).toBe(false);
+    expect(limiter.take("ip4:198.51.100.1", strict, "POST /api/v1/orders").ok).toBe(false);
+    expect(limiter.take("ip4:198.51.100.1", strict, "POST /api/v1/reports").ok).toBe(false);
+  });
+
+  it("keeps the same client's quota independent across routes", () => {
+    const limiter = createRateLimiter({ clock: fixedClock(0) });
+    const one = { perMinute: 1, burst: 1 };
+    expect(limiter.take("ip4:198.51.100.5", one, "GET /api/v1/quote").ok).toBe(true);
+    expect(limiter.take("ip4:198.51.100.5", one, "GET /api/v1/quote").ok).toBe(false);
+    expect(limiter.take("ip4:198.51.100.5", one, "POST /api/v1/orders").ok).toBe(true);
+  });
+
+  it("bounds the number of partitions using LRU", () => {
+    const limiter = createRateLimiter({ clock: fixedClock(0), maxKeys: 5, maxPartitions: 2 });
+    const one = { perMinute: 1, burst: 1 };
+    limiter.take("a", one, "r1");
+    limiter.take("a", one, "r2");
+    limiter.take("a", one, "r1"); // r1 is now MRU
+    limiter.take("a", one, "r3"); // evicts r2
+    expect(limiter.size("r1")).toBe(1);
+    expect(limiter.size("r2")).toBe(0);
+    expect(limiter.size("r3")).toBe(1);
+    expect(limiter.take("a", one, "r1").ok).toBe(false);
+    expect(limiter.take("a", one, "r2").ok).toBe(true);
   });
 });
 
