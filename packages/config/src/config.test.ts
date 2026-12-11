@@ -50,11 +50,14 @@ describe("parseConfig", () => {
     const config = parseConfig({});
     expect(config.coingecko).toEqual({ key: null, plan: "auto" });
     expect(config.solana.rpcUrl.origin).toBe("https://api.mainnet-beta.solana.com");
+    expect(config.solana.rpcRps).toBeNull();
     expect(config.solana.senderUrl?.origin).toBe("https://sender.helius-rpc.com");
     expect(config.server).toEqual({
       host: "127.0.0.1",
       port: 4020,
       trustedProxyHops: 0,
+      trustedProxyCidrs: [],
+      geoBlockedCountries: [],
       internalToken: null,
     });
     expect(config.logLevel).toBe("info");
@@ -102,6 +105,11 @@ describe("parseConfig", () => {
     [{ INTERNAL_TOKEN: "short" }, "INTERNAL_TOKEN"],
     [{ JUPITER_API_KEY: "a b" }, "JUPITER_API_KEY"],
     [{ API_HOST: "bad host" }, "API_HOST"],
+    [{ SOLANA_RPC_RPS: "0" }, "SOLANA_RPC_RPS"],
+    [{ SOLANA_RPC_RPS: "501" }, "SOLANA_RPC_RPS"],
+    [{ TRUSTED_PROXY_CIDRS: "10.0.0.1" }, "TRUSTED_PROXY_CIDRS"],
+    [{ TRUSTED_PROXY_CIDRS: "10.0.0.0/33" }, "TRUSTED_PROXY_CIDRS"],
+    [{ GEO_BLOCKED_COUNTRIES: "USA" }, "GEO_BLOCKED_COUNTRIES"],
   ])("refuses %o naming %s and never the value", (env, variable) => {
     const error = failure(env);
     expect(error.variable).toBe(variable);
@@ -114,6 +122,17 @@ describe("parseConfig", () => {
   it("allows http only on localhost", () => {
     const config = parseConfig({ SOLANA_RPC_URL: "http://127.0.0.1:8899" });
     expect(config.solana.rpcUrl.origin).toBe("http://127.0.0.1:8899");
+  });
+
+  it("parses paid RPC RPS, trusted proxy CIDRs and geo-blocked countries", () => {
+    const config = parseConfig({
+      SOLANA_RPC_RPS: "50",
+      TRUSTED_PROXY_CIDRS: "10.0.0.0/8, fd00::/8",
+      GEO_BLOCKED_COUNTRIES: "cu, ir, cu",
+    });
+    expect(config.solana.rpcRps).toBe(50);
+    expect(config.server.trustedProxyCidrs).toEqual(["10.0.0.0/8", "fd00::/8"]);
+    expect(config.server.geoBlockedCountries).toEqual(["CU", "IR"]);
   });
 });
 
