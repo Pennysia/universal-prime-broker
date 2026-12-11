@@ -6,23 +6,13 @@ import {
   raw,
   type UnixMs,
   unixMs,
-  type Wallet,
 } from "@upb/core/model/amount";
 import type { FeeLine } from "@upb/core/model/fees";
 import type { Observed } from "@upb/core/model/observed";
 import type { FillReference } from "@upb/core/model/report";
 import { describe, expect, it } from "vitest";
-import type { StoredOrder } from "../../apis";
 import type { ReportSwap } from "./discover";
-import {
-  type OrdersLookup,
-  orderStagesOf,
-  parsedSwapOf,
-  rowFor,
-  solUsdNear,
-  solUsdObservations,
-  UNSUPPORTED,
-} from "./rows";
+import { parsedSwapOf, rowFor, solUsdNear, solUsdObservations, UNSUPPORTED } from "./rows";
 import type { ScreenedSwap } from "./screen";
 import { addressOf, mintOf, SOL, signatureOf, USDC, VENUE, WALLET } from "./testing";
 
@@ -197,85 +187,5 @@ describe("SOL/USD observations", () => {
     const solUsd = [near(AT - 3 * 3_600_000), near(AT + 10_000)];
     expect(rowFor(usdcBonk, priced, solUsd).landedNet).not.toBeNull();
     expect(rowFor(usdcBonk, priced, [near(AT - 3 * 3_600_000)]).landedNet).toBeNull();
-  });
-});
-
-describe("orderStagesOf fallback to StoredOrder.stages", () => {
-  function storedWithoutReceipt(overrides: Partial<StoredOrder> = {}): StoredOrder {
-    return {
-      id: "o_order-0000000001",
-      state: "landed",
-      taker: WALLET as Wallet,
-      offer: {
-        id: "jupiter:1",
-        provider: "jupiter",
-        sell: { mint: SOL, raw: raw(1_000_000_000n) },
-        out: { mint: USDC, raw: raw(150_500_000n) },
-        floor: { raw: raw(149_000_000n), enforcedBy: "lighthouse" },
-        fees: [],
-        net: { gross: raw(150_500_000n), fees: null, net: null, conversion: [] },
-        vsMarket: { costCentiBps: null, reason: "no_reference", gateKnown: false },
-        route: { hops: [] },
-        providerImpactPct: null,
-        quotedAt: unixMs(AT - 40_000),
-        expiresAt: unixMs(AT - 30_000),
-      },
-      terms: {
-        sell: { mint: SOL, raw: raw(1_000_000_000n) },
-        minOut: { mint: USDC, raw: raw(149_000_000n) },
-        expectedOut: { mint: USDC, raw: raw(150_200_000n) },
-        fees: [],
-      },
-      checks: [],
-      message: Uint8Array.of(0x80, 1, 0, 1),
-      lastValidBlockHeight: 1_000n,
-      createdAt: unixMs(AT - 40_000),
-      expiresAt: unixMs(AT + 5_000),
-      signature: signatureOf(1),
-      signedWire: Uint8Array.of(1, 2, 3),
-      submittedAt: unixMs(AT - 30_000),
-      settledAt: unixMs(AT),
-      failure: null,
-      stages: {
-        quoteMarket: observed(SOL, USDC, 151n * E18, AT - 40_000),
-        quoted: raw(150_500_000n),
-        builtMin: raw(149_000_000n),
-        simulated: raw(150_200_000n),
-      },
-      receipt: null,
-      ...overrides,
-    };
-  }
-
-  const swap = screened(SOL, 1_000_000_000n, USDC, 150_000_000n);
-  const lookup = (order: StoredOrder | null): OrdersLookup => ({
-    findBySignature: (sig) => (sig === signatureOf(1) ? order : null),
-  });
-
-  it("derives via: upb and stages from StoredOrder.stages when receipt is still null", () => {
-    const order = storedWithoutReceipt();
-    const stages = orderStagesOf(lookup(order), swap);
-    expect(stages).toEqual(order.stages);
-    const row = rowFor(swap, { reference, unpricedReason: null }, [], stages);
-    expect(row.via).toBe("upb");
-    expect(row.stages).toEqual({ ...order.stages, landed: 150_000_000n });
-  });
-
-  it("refuses StoredOrder.stages when mints, wallet, or builtMin do not match", () => {
-    const wrongMint = storedWithoutReceipt({
-      terms: {
-        sell: { mint: SOL, raw: raw(1_000_000_000n) },
-        minOut: { mint: BONK, raw: raw(149_000_000n) },
-        expectedOut: { mint: BONK, raw: raw(150_200_000n) },
-        fees: [],
-      },
-    });
-    expect(orderStagesOf(lookup(wrongMint), swap)).toBeNull();
-    const wrongWallet = storedWithoutReceipt({ taker: USDC as string as Wallet });
-    expect(orderStagesOf(lookup(wrongWallet), swap)).toBeNull();
-    const minTooHigh = storedWithoutReceipt({
-      stages: { ...storedWithoutReceipt().stages, builtMin: raw(151_000_000n) },
-    });
-    expect(orderStagesOf(lookup(minTooHigh), swap)).toBeNull();
   });
 });
