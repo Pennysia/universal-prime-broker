@@ -101,9 +101,16 @@ function ReportScreenBody({
       {pollError === null ? null : (
         <div className={errorStyles["retryRow"]} role="alert">
           <p className={styles["error"]}>{pollError}</p>
-          <button type="button" className={errorStyles["secondary"]} onClick={onRetry}>
-            Retry
-          </button>
+          <div className={errorStyles["actions"]}>
+            <button type="button" className={errorStyles["secondary"]} onClick={onRetry}>
+              Retry
+            </button>
+            {state.error === "not_found" ? (
+              <Link href="/report" className={errorStyles["primary"]}>
+                New report
+              </Link>
+            ) : null}
+          </div>
         </div>
       )}
       {view.summary === null ? null : (

@@ -3,29 +3,9 @@
 import { unixMs } from "@upb/core/model/amount";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useApi } from "../api/ApiProvider";
-import { isOrderId } from "./order-page";
+import { activeOrderIdForEvent, readActiveOrderId, writeActiveOrderId } from "./active-order";
 import { createOrderRunner, type OrderRunner } from "./order-runner";
 import type { OrderEvent } from "./run-order";
-
-const ACTIVE_ORDER_KEY = "upb.activeOrderId";
-
-function readActiveOrderId(): string | null {
-  try {
-    const stored = window.sessionStorage.getItem(ACTIVE_ORDER_KEY);
-    return stored !== null && isOrderId(stored) ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeActiveOrderId(orderId: string | null): void {
-  try {
-    if (orderId === null) window.sessionStorage.removeItem(ACTIVE_ORDER_KEY);
-    else window.sessionStorage.setItem(ACTIVE_ORDER_KEY, orderId);
-  } catch {
-    // Storage refused (private mode or sandbox): continue without persistence.
-  }
-}
 
 const deps = {
   clock: { now: () => unixMs(Date.now()) },
@@ -64,13 +44,8 @@ export function useOrder(): UseOrderResult {
     }
     hadEvent.current = true;
     setRecoveredOrderId(null);
-    if (event.phase === "submitting" || event.phase === "confirming") {
-      writeActiveOrderId(event.ticket.orderId);
-      return;
-    }
-    if (event.phase === "done" || event.phase === "failed") {
-      writeActiveOrderId(null);
-    }
+    const next = activeOrderIdForEvent(event);
+    if (next !== undefined) writeActiveOrderId(next);
   }, [event]);
 
   const inFlight = event?.phase === "submitting" || event?.phase === "confirming";

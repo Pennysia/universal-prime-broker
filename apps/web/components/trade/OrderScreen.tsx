@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import errorStyles from "../../app/error.module.css";
 import { useApi } from "../../lib/api/ApiProvider";
 import { useResource } from "../../lib/api/useResource";
+import { clearActiveOrderIdIf } from "../../lib/trade/active-order";
 import { tokenLookup } from "../../lib/trade/offers";
 import { nextOrderRead } from "../../lib/trade/order-page";
 import { RECEIPT_POLL } from "../../lib/trade/order-runner";
@@ -40,6 +41,9 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           if (controller.signal.aborted) return;
           setOrder(view);
           setErrorCode(null);
+          if (view.state === "landed" || view.state === "failed" || view.state === "expired") {
+            clearActiveOrderIdIf(orderId);
+          }
           const wait = nextOrderRead(view);
           if (wait !== null && reads < RECEIPT_POLL.maxReads) timer = window.setTimeout(read, wait);
         },
@@ -47,6 +51,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           if (controller.signal.aborted) return;
           const code = errorCodeOf(failure) ?? "internal";
           setErrorCode(code);
+          if (code === "not_found") clearActiveOrderIdIf(orderId);
           if (errorCopy(code, "read").retryable && reads < RECEIPT_POLL.maxReads) {
             timer = window.setTimeout(read, RECEIPT_POLL.pendingMs);
           }
@@ -65,6 +70,8 @@ export function OrderScreen({ orderId }: { orderId: string }) {
     setAttempt((n) => n + 1);
     if (tokens.error !== null) setTokensAttempt((n) => n + 1);
   };
+
+  const visibleOrder = order !== null && order.orderId === orderId ? order : null;
 
   return (
     <div className={styles["column"]}>
@@ -92,8 +99,10 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           </button>
         </div>
       ) : null}
-      {order !== null ? <OrderSummary order={order} tokens={lookup} /> : null}
-      {order !== null && order.receipt !== null ? <Receipt row={order.receipt.row} /> : null}
+      {visibleOrder !== null ? <OrderSummary order={visibleOrder} tokens={lookup} /> : null}
+      {visibleOrder !== null && visibleOrder.receipt !== null ? (
+        <Receipt row={visibleOrder.receipt.row} />
+      ) : null}
     </div>
   );
 }

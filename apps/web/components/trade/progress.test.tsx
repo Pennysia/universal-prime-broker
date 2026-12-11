@@ -82,9 +82,22 @@ describe("OrderProgress", () => {
     expect(html).not.toContain("Rebuild");
   });
 
-  it("links the transaction once there is a signature", () => {
+  it("links the transaction and order page once confirming", () => {
     const html = render({ phase: "confirming", ticket: TICKET, order: ORDER });
     expect(html).toContain(`href="https://solscan.io/tx/${ORDER.signature}"`);
+    expect(html).toContain(`href="/order/${ORDER.orderId}"`);
+    expect(html).toContain(">View order<");
+  });
+
+  it("links to the order page when failure has unknown sent status, and not when sent is no", () => {
+    const unknown = render(
+      failed({ step: "confirm", kind: "api", code: "unreachable" }, "unknown"),
+    );
+    expect(unknown).toContain(`href="/order/${TICKET.orderId}"`);
+    expect(unknown).toContain(">Check order status<");
+
+    const notSent = render(failed({ step: "sign", kind: "wallet", code: "rejected" }, "no"));
+    expect(notSent).not.toContain("Check order status");
   });
 });
 
