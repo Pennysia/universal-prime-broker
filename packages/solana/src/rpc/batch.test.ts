@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { createCaller } from "./batch";
 import { createPacer, PUBLIC_RPC_LIMITS } from "./pace";
 import { testUrl } from "./test-helpers";
-import { createTransport } from "./transport";
+import { createTransport, isAlreadyProcessed } from "./transport";
 
 function caller(fetch: FetchFn) {
   const clock = fixedClock();
@@ -117,6 +117,50 @@ describe("createCaller", () => {
     await expect(caller(rpc.fetch).caller.call("getSlot", [])).rejects.toMatchObject({
       code: "upstream_unavailable",
       message: "Solana RPC is unavailable",
+    });
+  });
+
+  it("preserves alreadyProcessed on ApiError.detail without leaking node error text", async () => {
+    const rpc = fakeRpc({
+      sendTransaction: () => {
+        throw {
+          code: -32002,
+          message: "This transaction has already been processed",
+          data: { err: "AlreadyProcessed" },
+        };
+      },
+    });
+    const error = await caller(rpc.fetch)
+      .caller.call("sendTransaction", ["wire"])
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      code: "upstream_unavailable",
+      message: "Solana RPC is unavailable",
+      detail: {
+        method: "sendTransaction",
+        reason: "rpc_error",
+        code: -32002,
+        alreadyProcessed: true,
+      },
+    });
+    expect(isAlreadyProcessed(error)).toBe(true);
+    expect((error as ApiError).message).not.toContain("processed");
+
+    const other = fakeRpc({
+      sendTransaction: () => {
+        throw { code: -32002, message: "Blockhash not found" };
+      },
+    });
+    const otherErr = await caller(other.fetch)
+      .caller.call("sendTransaction", ["wire"])
+      .catch((e: unknown) => e);
+    expect(otherErr).toBeInstanceOf(ApiError);
+    expect(isAlreadyProcessed(otherErr)).toBe(false);
+    expect((otherErr as ApiError).detail).toEqual({
+      method: "sendTransaction",
+      reason: "rpc_error",
+      code: -32002,
     });
   });
 });

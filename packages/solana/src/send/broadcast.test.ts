@@ -6,6 +6,7 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { sendTransaction } from "../rpc/send";
 import { testCaller, testUrl } from "../rpc/test-helpers";
+import { isAlreadyProcessed } from "../rpc/transport";
 import { broadcast } from "./broadcast";
 import { createSender } from "./sender";
 
@@ -111,5 +112,28 @@ describe("broadcast", () => {
     expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
     clock.advance(20);
     expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+  });
+
+  it("propagates alreadyProcessed from RPC and Sender through broadcast()", async () => {
+    const dup: Answer = {
+      json: {
+        jsonrpc: "2.0",
+        id: 1,
+        error: {
+          code: -32002,
+          message: "This transaction has already been processed",
+          data: { err: "AlreadyProcessed" },
+        },
+      },
+    };
+    const { sender, rpc } = setup(dup, dup);
+    const result = await broadcast({ rpc, sender }, WIRE);
+    expect(result.accepted).toBe(false);
+    expect(result.rpc.ok).toBe(false);
+    expect(result.sender?.ok).toBe(false);
+    if (!result.rpc.ok) expect(isAlreadyProcessed(result.rpc.error)).toBe(true);
+    if (result.sender !== null && !result.sender.ok) {
+      expect(isAlreadyProcessed(result.sender.error)).toBe(true);
+    }
   });
 });
