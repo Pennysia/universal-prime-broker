@@ -28,6 +28,16 @@ export const ZEROX_NATIVE_SOL = "So11111111111111111111111111111111111111111";
 export const SETTLER_SWAP_TAG = Uint8Array.of(0x00);
 
 /**
+ * Fixed account positions observed on finalized Solana mainnet Settler `0x00` swaps (2026-12-11):
+ * `accounts[0]` is the taker's writable source ATA and `accounts[1]` is the taker's writable
+ * destination ATA (native-SOL-input swaps put the wallet at `accounts[0]` instead).
+ */
+export const SETTLER_SWAP_ACCOUNTS = {
+  source: 0,
+  destination: 1,
+} as const;
+
+/**
  * Bytes reserved in v0 for our composer's instructions (compute budget, ATA setup, wSOL wrap,
  * Lighthouse write/assert/close, wSOL unwrap, and landing tip).
  */

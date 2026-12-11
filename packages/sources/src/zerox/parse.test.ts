@@ -65,10 +65,8 @@ describe("parseZeroxText & parseZeroxResponse", () => {
     expect(build.swap.programAddress).toBe(ZEROX_SETTLER_PROGRAM);
     // Foreign ATA create (index 0) and cleanup (index 2) were discarded: only Settler remains.
     expect(build.swap.accounts.some((a) => a.address === OTHER_SIGNER)).toBe(false);
-    expect(build.swap.accounts.some((a) => a.address === mine.source && a.role === "w")).toBe(true);
-    expect(build.swap.accounts.some((a) => a.address === mine.destination && a.role === "w")).toBe(
-      true,
-    );
+    expect(build.swap.accounts[0]).toEqual({ address: mine.source, role: "w" });
+    expect(build.swap.accounts[1]).toEqual({ address: mine.destination, role: "w" });
     const signers = build.swap.accounts.filter((a) => a.role.endsWith("s"));
     expect(signers.map((a) => a.address)).toEqual([mine.taker]);
   });
@@ -180,10 +178,34 @@ describe("parseZeroxText & parseZeroxResponse", () => {
       "swap_source",
     ],
     [
+      "a native-SOL-mode Settler swap putting taker at accounts[0] with wSOL ATA later",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        const wsol = swap.accounts[0];
+        if (!wsol) return o;
+        swap.accounts[0] = { pubkey: keyBytes(TAKER), is_signer: true, is_writable: true };
+        swap.accounts.push({ ...wsol });
+        return o;
+      },
+      "swap_source",
+    ],
+    [
       "a Settler swap missing the taker's writable destination ATA",
       (o) => {
         const swap = o.instructions[1] as RawIx;
         if (swap.accounts[1]) swap.accounts[1].pubkey = keyBytes(OTHER_SIGNER);
+        return o;
+      },
+      "swap_destination",
+    ],
+    [
+      "a Settler swap putting another account at accounts[1] with destination ATA appended later",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        const dest = swap.accounts[1];
+        if (!dest) return o;
+        swap.accounts[1] = { pubkey: keyBytes(OTHER_SIGNER), is_signer: false, is_writable: true };
+        swap.accounts.push({ ...dest });
         return o;
       },
       "swap_destination",

@@ -22,7 +22,7 @@ import {
   startsWith,
 } from "../instruction";
 import { MAX_LOOKUP_TABLES } from "../route";
-import { SETTLER_SWAP_TAG, ZEROX_SETTLER_PROGRAM } from "./program";
+import { SETTLER_SWAP_ACCOUNTS, SETTLER_SWAP_TAG, ZEROX_SETTLER_PROGRAM } from "./program";
 import { checkZeroxRoute } from "./route";
 
 export const MAX_ZEROX_INSTRUCTIONS = 32;
@@ -158,10 +158,14 @@ function extractSwap(
   if (!takerSigns || !onlyTakerSigns(swap, accounts.taker)) {
     return { ok: false, reason: "swap_signer" };
   }
-  const hasWritable = (target: Address) =>
-    swap.accounts.some((a) => a.address === target && a.role.startsWith("w"));
-  if (!hasWritable(accounts.source)) return { ok: false, reason: "swap_source" };
-  if (!hasWritable(accounts.destination)) return { ok: false, reason: "swap_destination" };
+  const source = swap.accounts[SETTLER_SWAP_ACCOUNTS.source];
+  if (source?.address !== accounts.source || source.role !== "w") {
+    return { ok: false, reason: "swap_source" };
+  }
+  const destination = swap.accounts[SETTLER_SWAP_ACCOUNTS.destination];
+  if (destination?.address !== accounts.destination || destination.role !== "w") {
+    return { ok: false, reason: "swap_destination" };
+  }
   return { ok: true, swap };
 }
 
