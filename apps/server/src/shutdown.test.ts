@@ -113,16 +113,57 @@ describe("createShutdown", () => {
     expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
   });
 
-  it("ignores a second signal while stopping", async () => {
+  it("returns the in-flight promise on a second signal without running teardown twice", async () => {
     const { steps, shutdown, finishClose } = setup();
     const first = shutdown("SIGTERM");
-    await shutdown("SIGINT");
+    const second = shutdown("SIGINT");
+    expect(second).toBe(first);
     await settle();
     finishClose();
-    await first;
+    await Promise.all([first, second]);
     expect(steps.filter((step) => step === "app.drain")).toHaveLength(1);
     expect(steps.filter((step) => step === "app.stop")).toHaveLength(1);
     expect(steps.filter((step) => step.startsWith("exit"))).toEqual(["exit 0"]);
+  });
+
+  it("escalates exit code to 1 and awaits teardown when a failure arrives mid-shutdown", async () => {
+    const stopGate = deferred();
+    const { steps, shutdown, finishClose } = setup({ stop: () => stopGate.promise });
+    const first = shutdown("SIGTERM");
+    await settle();
+
+    let secondResolved = false;
+    const second = shutdown("uncaughtException", true).then(() => {
+      secondResolved = true;
+    });
+    await settle();
+    expect(secondResolved).toBe(false);
+
+    finishClose();
+    await settle();
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop"]);
+    expect(secondResolved).toBe(false);
+
+    stopGate.resolve();
+    await Promise.all([first, second]);
+    expect(secondResolved).toBe(true);
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
+  });
+
+  it("escalates exit code to 1 when a failure arrives while app.stop() is running", async () => {
+    const stopGate = deferred();
+    const { steps, shutdown, finishClose } = setup({ stop: () => stopGate.promise });
+    const first = shutdown("SIGTERM");
+    await settle();
+    finishClose();
+    await settle();
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop"]);
+
+    const second = shutdown("unhandledRejection", true);
+    expect(second).toBe(first);
+    stopGate.resolve();
+    await second;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
   });
 
   it("closes an in-flight HTTP/1.1 keep-alive connection cleanly before app.stop() runs", async () => {

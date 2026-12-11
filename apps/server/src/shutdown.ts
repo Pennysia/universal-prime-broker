@@ -4,7 +4,7 @@
  * close the HTTP server to stop accepting new connections and wait for active requests to
  * finish, and only then stop the app (settler, jobs, caches, plan timers). If that takes
  * longer than the grace period, open connections are cut and the process exits 1. Later
- * signals are ignored.
+ * calls return the in-flight shutdown promise and escalate `failed = true` to exit 1.
  */
 import type { AppDeps } from "@upb/server/app";
 import { crashFields } from "@upb/server/infra/log";
@@ -99,23 +99,24 @@ function closeServer(server: ClosableServer, tracker: ConnectionTracker): Promis
 /**
  * Returns the signal handler. Its promise settles when the process has been told to exit. A
  * shutdown that follows a failure (a boot that did not start or an uncaught error) passes
- * `failed`, so the process exits 1 even when draining and stopping succeed.
+ * `failed`, so the process exits 1 even when draining and stopping succeed. Re-entrant calls
+ * while a shutdown is already in progress escalate `failed` to exit 1 and return the same
+ * in-flight promise so callers wait for teardown instead of exiting mid-drain.
  */
 export function createShutdown(
   deps: ShutdownDeps,
 ): (signal: string, failed?: boolean) => Promise<void> {
   const tracker = trackConnections(deps.server);
-  let stopping = false;
+  let pending: Promise<void> | null = null;
+  let code = 0;
   let exited = false;
-  const exit = (code: number) => {
+  const exit = (exitCode: number) => {
     if (exited) return;
     exited = true;
-    deps.exit(code);
+    deps.exit(exitCode);
   };
 
-  return async (signal, failed = false) => {
-    if (stopping) return;
-    stopping = true;
+  const run = async (signal: string): Promise<void> => {
     const started = deps.now();
     deps.log.info("boot.stopping", { signal: signal.slice(0, 32) });
     const force = deps.timers.setTimeout(() => {
@@ -129,7 +130,6 @@ export function createShutdown(
       exit(1);
     }, deps.graceMs);
 
-    let code = failed ? 1 : 0;
     try {
       deps.app.drain?.();
     } catch (thrown) {
@@ -154,5 +154,12 @@ export function createShutdown(
     if (exited) return;
     deps.log.info("boot.stopped", { ms: Math.max(0, deps.now() - started) });
     exit(code);
+  };
+
+  return (signal, failed = false) => {
+    if (failed) code = 1;
+    if (pending !== null) return pending;
+    pending = run(signal);
+    return pending;
   };
 }
