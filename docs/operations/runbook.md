@@ -138,7 +138,7 @@ VPN/CIDR allowlist in Caddy, or via SSH tunnel:
 ```bash
 # From the host running Docker Compose:
 docker compose -f docker-compose.prod.yml exec server \
-  node -e "fetch('http://127.0.0.1:4020/internal/status', { headers: { authorization: 'Bearer ' + process.env.INTERNAL_TOKEN } }).then(r => r.text()).then(console.log)"
+  node -e "fetch('http://127.0.0.1:' + (process.env.API_PORT || 4020) + '/internal/status', { headers: { authorization: 'Bearer ' + process.env.INTERNAL_TOKEN } }).then(r => r.text()).then(console.log)"
 ```
 
 ### Recommended alerts

@@ -466,4 +466,12 @@ describe("Operations runbook drift checks", () => {
     expect(flat(runbook)).toContain("packages/sources/src/<id>/<id>.live.test.ts");
     expect(flat(runbook)).toContain("packages/sources/src/providers.live.test.ts");
   });
+
+  it("uses the compose API_PORT fallback in the /internal/status exec snippet", () => {
+    const compose = readFileSync(`${REPO_ROOT}docker-compose.prod.yml`, "utf8");
+    const portExpr = /\([^()]*API_PORT \|\| 4020\)/.exec(compose)?.[0];
+    expect(portExpr).toBeDefined();
+    expect(runbook).toContain(`'http://127.0.0.1:' + ${portExpr} + '/internal/status'`);
+    expect(runbook).not.toContain("http://127.0.0.1:4020/internal/status");
+  });
 });
