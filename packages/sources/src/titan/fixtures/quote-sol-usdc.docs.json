@@ -1,0 +1,97 @@
+{
+  "id": "swap:docs-example-sol-usdc:0",
+  "inputMint": "So11111111111111111111111111111111111111112",
+  "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "amount": 1000000000,
+  "quotes": {
+    "Titan": {
+      "inAmount": 1000000000,
+      "outAmount": 100781959,
+      "slippageBps": 50,
+      "steps": [
+        {
+          "ammKey": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+          "label": "Whirlpool",
+          "inputMint": "So11111111111111111111111111111111111111112",
+          "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "inAmount": 1000000000,
+          "outAmount": 100781959,
+          "allocPpb": 1000000000,
+          "contextSlot": 447800832
+        }
+      ],
+      "instructions": [
+        {
+          "p": "ComputeBudget111111111111111111111111111111",
+          "a": [],
+          "d": "At6dAgA="
+        },
+        {
+          "p": "T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT",
+          "a": [
+            {
+              "p": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+              "s": true,
+              "w": true
+            },
+            {
+              "p": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+              "s": true,
+              "w": true
+            },
+            {
+              "p": "D5YqVMoSxnqeZAKAUUE1Dm3bmjtdxQ5DCF356ozqN9cM",
+              "s": false,
+              "w": true
+            },
+            {
+              "p": "8LjUgMjzZuHj8VdyxzkmLLQVmW4C3gd56md1nLd76TNW",
+              "s": false,
+              "w": true
+            },
+            {
+              "p": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+              "s": false,
+              "w": true
+            },
+            {
+              "p": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "s": false,
+              "w": false
+            },
+            {
+              "p": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+              "s": false,
+              "w": false
+            },
+            {
+              "p": "11111111111111111111111111111111",
+              "s": false,
+              "w": false
+            },
+            {
+              "p": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+              "s": false,
+              "w": false
+            },
+            {
+              "p": "T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT",
+              "s": false,
+              "w": false
+            }
+          ],
+          "d": "KgIAypo7AAAAAIfPAQYAAAAAMgABAA=="
+        }
+      ],
+      "addressLookupTables": ["9Re4PV8SstkAFveSuVckncTJakQVS8aT3z8uZvWRY4QA"],
+      "contextSlot": 447800832,
+      "computeUnits": 85743,
+      "computeUnitsSafe": 171486
+    }
+  },
+  "metadata": {
+    "ExpectedWinner": "Titan",
+    "inputMintDecimals": 9,
+    "outputMintDecimals": 6
+  }
+}

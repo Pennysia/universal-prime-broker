@@ -1,0 +1,355 @@
+import { readFileSync } from "node:fs";
+import { address } from "@solana/kit";
+import { floorAfterSlippage } from "@upb/core/bps";
+import { mint, raw, wallet } from "@upb/core/model/amount";
+import type { QuoteRequest } from "@upb/core/model/offer";
+import { describe, expect, it } from "vitest";
+import { type TakerAccounts, takerAccounts } from "../accounts";
+import { parseTitanJson, parseTitanSwap, parseTitanSwapText } from "./parse";
+
+const FIXTURE_URL = new URL("./fixtures/quote-sol-usdc.docs.json", import.meta.url);
+const TAKER = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
+const OTHER = wallet("8AdYBZcRixYVacvhGG2PBNruyoWfmagR6aiBUq6qE1nf");
+const SOL = mint("So11111111111111111111111111111111111111112");
+const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+
+const request: QuoteRequest = {
+  sell: SOL,
+  buy: USDC,
+  amount: raw(1_000_000_000n),
+  slippageBps: 50,
+  taker: TAKER,
+};
+
+interface TitanIxJson {
+  p: string;
+  a: { p: string; s: boolean; w: boolean }[];
+  d: string;
+}
+
+interface TitanDocJson {
+  [key: string]: unknown;
+  quotes: {
+    Titan: Record<string, unknown> & {
+      instructions: TitanIxJson[];
+      steps: Record<string, unknown>[];
+    };
+  };
+}
+
+const rawFixture = () => readFileSync(FIXTURE_URL, "utf8");
+const parsedFixture = () => parseTitanJson(rawFixture()) as unknown as TitanDocJson;
+
+async function accounts(): Promise<TakerAccounts> {
+  const found = await takerAccounts(TAKER, SOL, USDC);
+  if (found === null) throw new Error("reviewed mints");
+  return found;
+}
+
+function swapOf(json: TitanDocJson): TitanIxJson {
+  const ix = json.quotes.Titan.instructions[1];
+  if (ix === undefined) throw new Error("missing swap ix");
+  return ix;
+}
+
+function withRoute(
+  json: TitanDocJson,
+  edit: (route: TitanDocJson["quotes"]["Titan"]) => void,
+): TitanDocJson {
+  edit(json.quotes.Titan);
+  return json;
+}
+
+function patchSwapData(json: TitanDocJson, at: number, bytes: number[]): TitanDocJson {
+  const ix = swapOf(json);
+  const buf = Buffer.from(ix.d, "base64");
+  buf.set(bytes, at);
+  ix.d = buf.toString("base64");
+  return json;
+}
+
+function encodeSwapData(inAmount: bigint, outOrMin: bigint, slippageBps: number): string {
+  const buf = Buffer.alloc(22);
+  buf.writeUInt8(0x2a, 0);
+  buf.writeUInt8(0x02, 1);
+  buf.writeBigUInt64LE(inAmount, 2);
+  buf.writeBigUInt64LE(outOrMin, 10);
+  buf.writeUInt16LE(slippageBps, 18);
+  buf.writeUInt8(1, 20);
+  buf.writeUInt8(0, 21);
+  return buf.toString("base64");
+}
+
+describe("parseTitanSwap", () => {
+  it("parses the documented-schema fixture and discards compute budget", async () => {
+    const mine = await accounts();
+    const parsed = parseTitanSwapText(rawFixture(), request, mine);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const { build } = parsed;
+    expect(build.out).toBe(100_781_959n);
+    expect(build.providerMin).toBe(floorAfterSlippage(raw(100_781_959n), 50));
+    expect(build.providerMin).toBe(100_278_049n);
+    expect(build.route).toEqual([
+      { venue: "Orca Whirlpools", inMint: SOL, outMint: USDC, shareBps: 10_000 },
+    ]);
+    expect(build.routeHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(build.lookupTables).toEqual([address("9Re4PV8SstkAFveSuVckncTJakQVS8aT3z8uZvWRY4QA")]);
+    expect(build.cuHint).toBe(171_486);
+    expect(build.expiresAt).toBeNull();
+    expect(build.swap.programAddress).toBe("T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT");
+    expect(build.swap.accounts[0]).toEqual({ address: TAKER, role: "ws" });
+    expect(build.swap.accounts[3]).toEqual({ address: mine.source, role: "w" });
+    expect(build.swap.accounts[4]).toEqual({ address: mine.destination, role: "w" });
+  });
+
+  it("reads u64 amounts above 2^53 as exact bigints from JSON source text", async () => {
+    const mine = await accounts();
+    const bigIn = 9_007_199_254_740_993n;
+    const bigOut = 18_446_744_073_709_551_615n;
+    const text = rawFixture()
+      .replaceAll('"amount": 1000000000', `"amount": ${bigIn}`)
+      .replaceAll('"inAmount": 1000000000', `"inAmount": ${bigIn}`)
+      .replaceAll('"outAmount": 100781959', `"outAmount": ${bigOut}`)
+      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAA==", encodeSwapData(bigIn, bigOut, 50));
+    const parsed = parseTitanSwapText(text, { ...request, amount: raw(bigIn) }, mine);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    expect(parsed.build.out).toBe(bigOut);
+    expect(parsed.build.providerMin).toBe(floorAfterSlippage(raw(bigOut), 50));
+
+    const unsafe = parseTitanSwapText(text, { ...request, amount: raw(bigIn) }, mine, {
+      source: false,
+    });
+    expect(unsafe).toEqual({ ok: false, status: "invalid_response", reason: "amount_unsafe" });
+  });
+
+  it("discards allowed compute-budget and System/Token/ATA setup instructions", async () => {
+    const json = withRoute(parsedFixture(), (r) => {
+      r.instructions.unshift(
+        { p: "ComputeBudget111111111111111111111111111111", a: [], d: "A+gDAAAAAAAA" },
+        {
+          p: "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+          a: [{ p: TAKER, s: true, w: true }],
+          d: "AQ==",
+        },
+      );
+      r.instructions.push({
+        p: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        a: [{ p: TAKER, s: true, w: false }],
+        d: "CQ==",
+      });
+    });
+    const parsed = parseTitanSwap(json, request, await accounts());
+    expect(parsed.ok).toBe(true);
+  });
+
+  const refusals: [string, (json: TitanDocJson) => unknown, string][] = [
+    ["a non-object body", () => [], "not_an_object"],
+    ["ExactOut swapMode", (j) => ({ ...j, swapMode: "ExactOut" }), "swap_mode"],
+    [
+      "a float outAmount",
+      (j) =>
+        withRoute(j, (r) => {
+          r["outAmount"] = 100.5;
+        }),
+      "amounts",
+    ],
+    ["a string amount", (j) => ({ ...j, amount: "1000000000" }), "amounts"],
+    [
+      "a negative amount",
+      (j) =>
+        withRoute(j, (r) => {
+          r["inAmount"] = -1;
+        }),
+      "amounts",
+    ],
+    [
+      "a platformFee object",
+      (j) =>
+        withRoute(j, (r) => {
+          r["platformFee"] = { amount: 100, fee_bps: 10 };
+        }),
+      "platform_fee",
+    ],
+    [
+      "a zero-valued platformFee object",
+      (j) =>
+        withRoute(j, (r) => {
+          r["platformFee"] = { amount: 0, fee_bps: 0 };
+        }),
+      "platform_fee",
+    ],
+    [
+      "a prebuilt transaction",
+      (j) =>
+        withRoute(j, (r) => {
+          r["transaction"] = "AQAAAA==";
+        }),
+      "prebuilt_transaction",
+    ],
+    [
+      "no swap instruction",
+      (j) =>
+        withRoute(j, (r) => {
+          r.instructions = r.instructions.slice(0, 1);
+        }),
+      "missing_swap",
+    ],
+    [
+      "two swap instructions",
+      (j) =>
+        withRoute(j, (r) => {
+          r.instructions.push({ ...swapOf(j) });
+        }),
+      "multiple_swaps",
+    ],
+    [
+      "RequestHeapFrame compute-budget instruction",
+      (j) =>
+        withRoute(j, (r) => {
+          r.instructions.unshift({
+            p: "ComputeBudget111111111111111111111111111111",
+            a: [],
+            d: "AQAABAA=",
+          });
+        }),
+      "compute_budget",
+    ],
+    [
+      "an unexpected third-party program",
+      (j) =>
+        withRoute(j, (r) => {
+          r.instructions.push({
+            p: "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+            a: [],
+            d: "aGk=",
+          });
+        }),
+      "unexpected_program",
+    ],
+    ["a non-SwapRouteV3 discriminator", (j) => patchSwapData(j, 0, [0x29]), "swap_instruction"],
+    [
+      "a separate fee payer / sponsor at accounts[0]",
+      (j) => {
+        swapOf(j).a[0] = { p: OTHER, s: false, w: true };
+        return j;
+      },
+      "swap_payer",
+    ],
+    [
+      "a sponsor co-signer at accounts[0]",
+      (j) => {
+        swapOf(j).a[0] = { p: OTHER, s: true, w: true };
+        return j;
+      },
+      "swap_signer",
+    ],
+    [
+      "an extra signer in a setup instruction",
+      (j) =>
+        withRoute(j, (r) => {
+          r.instructions.unshift({
+            p: "11111111111111111111111111111111",
+            a: [{ p: OTHER, s: true, w: true }],
+            d: "AA==",
+          });
+        }),
+      "swap_signer",
+    ],
+    [
+      "a source account that is not our input ATA",
+      (j) => {
+        swapOf(j).a[3] = { p: OTHER, s: false, w: true };
+        return j;
+      },
+      "swap_source",
+    ],
+    [
+      "a read-only source account",
+      (j) => {
+        const meta = swapOf(j).a[3];
+        if (meta !== undefined) meta.w = false;
+        return j;
+      },
+      "swap_source",
+    ],
+    [
+      "a destination account that is the wallet instead of output ATA",
+      (j) => {
+        swapOf(j).a[4] = { p: TAKER, s: false, w: true };
+        return j;
+      },
+      "swap_destination",
+    ],
+    ["a mismatched amount in SwapRouteV3 data", (j) => patchSwapData(j, 2, [1]), "swap_amount"],
+    [
+      "a mismatched slippage in SwapRouteV3 data",
+      (j) => patchSwapData(j, 18, [100, 0]),
+      "swap_slippage",
+    ],
+    [
+      "an empty steps list (e.g. DART)",
+      (j) =>
+        withRoute(j, (r) => {
+          r.steps = [];
+        }),
+      "route_plan",
+    ],
+    [
+      "a malformed lookup table address",
+      (j) =>
+        withRoute(j, (r) => {
+          r["addressLookupTables"] = ["bad"];
+        }),
+      "lookup_tables",
+    ],
+    [
+      "a zero computeUnitsSafe",
+      (j) =>
+        withRoute(j, (r) => {
+          r["computeUnitsSafe"] = 0;
+        }),
+      "compute_units",
+    ],
+    [
+      "a negative expiresAtMs",
+      (j) =>
+        withRoute(j, (r) => {
+          r["expiresAtMs"] = -5;
+        }),
+      "expires_at",
+    ],
+  ];
+
+  it.each(refusals)("refuses %s", async (_label, mutate, reason) => {
+    const parsed = parseTitanSwap(mutate(parsedFixture()), request, await accounts());
+    expect(parsed).toEqual({ ok: false, status: "invalid_response", reason });
+  });
+
+  it("maps missing Titan quote and zero outAmount to no_route", async () => {
+    const mine = await accounts();
+    const empty = parsedFixture();
+    empty.quotes = {} as TitanDocJson["quotes"];
+    expect(parseTitanSwap(empty, request, mine)).toEqual({
+      ok: false,
+      status: "no_route",
+      reason: "no_titan_quote",
+    });
+
+    const zeroOut = withRoute(parsedFixture(), (r) => {
+      r["outAmount"] = 0;
+    });
+    expect(parseTitanSwap(zeroOut, request, mine)).toEqual({
+      ok: false,
+      status: "no_route",
+      reason: "zero_out",
+    });
+  });
+
+  it("refuses invalid JSON text", async () => {
+    expect(parseTitanSwapText("{not json", request, await accounts())).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "invalid_json",
+    });
+  });
+});
