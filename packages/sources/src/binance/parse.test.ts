@@ -75,6 +75,30 @@ describe("Binance quote and swap-instruction parser", () => {
     });
   });
 
+  it("fails closed as invalid_response on non-object entries or missing/unknown executionMode", () => {
+    expect(parseBinanceQuote({ code: 0, data: [null] }, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "route_entry",
+    });
+    const base = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
+      data: Record<string, unknown>[];
+    };
+    const missingMode = clone(base.data[2] as Record<string, unknown>);
+    delete missingMode["executionMode"];
+    expect(parseBinanceQuote({ code: 0, data: [missingMode] }, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "execution_mode",
+    });
+    const unknownMode = { ...missingMode, executionMode: "AMM" };
+    expect(parseBinanceQuote({ code: 0, data: [unknownMode] }, REQ)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "execution_mode",
+    });
+  });
+
   it("refuses unreviewed vendors in /quote and /swap-instruction", async () => {
     const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
       code: number;

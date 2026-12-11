@@ -221,7 +221,16 @@ export function parseBinanceQuote(json: unknown, request: QuoteRequest): Binance
   let firstError: { ok: false; status: ProviderFailure; reason: string } | null = null;
   for (const item of data) {
     const entry = asRecord(item);
-    if (entry === null || entry["executionMode"] !== "SWAP") continue;
+    if (entry === null) {
+      firstError ??= bad("route_entry");
+      continue;
+    }
+    const mode = entry["executionMode"];
+    if (mode === "RFQ") continue;
+    if (mode !== "SWAP") {
+      firstError ??= bad("execution_mode");
+      continue;
+    }
     const parsed = parseRouteObject(entry, request);
     if (!parsed.ok) {
       firstError ??= parsed;
