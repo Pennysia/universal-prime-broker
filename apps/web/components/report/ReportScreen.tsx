@@ -73,7 +73,7 @@ export function ReportScreen({ reportId }: { reportId: string }) {
       )}
       {view.summary === null ? null : (
         <>
-          <SummaryCards summary={view.summary} />
+          <SummaryCards summary={view.summary} rows={view.rows} />
           <ReportAttribution links={links} />
         </>
       )}

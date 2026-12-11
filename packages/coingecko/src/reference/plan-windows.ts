@@ -136,7 +136,8 @@ export interface CallEstimate {
 /**
  * The calls a report will make before it starts (design 4.3, M15), assuming the first pool
  * tried answers. Both candle methods make two OHLCV calls per fill (pair + buyUsd, or two USD
- * legs), so the count does not depend on which one wins; extra pools tried only add calls.
+ * legs), so the count does not depend on which one wins; extra pools tried, and the sold
+ * token's USD leg when the bought token's has no candle (usd-value.ts), only add calls.
  */
 export function estimateReportCalls(
   fills: readonly EstimateFill[],

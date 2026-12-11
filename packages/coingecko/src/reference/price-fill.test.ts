@@ -91,6 +91,38 @@ describe("priceFill", () => {
     expect(await repriceFromEvidence(input, evidence, other.deps)).toEqual(first);
   });
 
+  it("does not reproduce a derived dollar value: null, never another pool's", async () => {
+    // No USDC USD candle in the pair pool, so USDC's value is derived from SOL's in POOL_A.
+    const pools = { json: { data: [entry(POOL_A), entry(POOL_B)] } };
+    const make = () => {
+      const h = harness("demo", {
+        [routeOf("demo", poolsRequest(SOL))]: pools,
+        [routeOf("demo", poolsRequest(USDC))]: pools,
+        [ohlcv(POOL_B, "token", SOL)]: { json: body(SOL, USDC, 150) },
+        [ohlcv(POOL_A, "usd", SOL)]: { json: body(SOL, USDC, 150) },
+      });
+      h.clock.set(NOW);
+      const deps = {
+        profile: h.profile,
+        clock: h.clock,
+        pools: createPoolsLoader(h.call, h.clock),
+        candles: createCandleLoader(h.call, h.clock),
+      };
+      return { h, deps };
+    };
+    const first = await priceFill(input, make().deps);
+    const reference = first.reference ?? never();
+    expect(reference.buyUsd?.source.endpoint).toBe(
+      "GT pool OHLCV minute, derived from the sold token",
+    );
+    const again = make();
+    const re = await repriceFromEvidence(input, reference.evidence, again.deps);
+    expect(re).toEqual({ ...first, reference: { ...reference, buyUsd: null } });
+    expect(again.h.calls.some((c) => c.key.includes(POOL_A) && c.key.includes("/ohlcv/"))).toBe(
+      false,
+    );
+  });
+
   it("budget → unpriced budget, never a different pool", async () => {
     const { deps } = setup();
     const first = await priceFill(input, deps);

@@ -142,8 +142,17 @@ describe("prior_trade in the resolver", () => {
     expect(got.reference?.price.source.endpoint).toBe("GT pool trades");
     expect(got.reference?.ageUpperS).toBe(31);
     expect(got.reference?.bandCentiBps).toBe(5_000n);
-    // LONG's only pool is too quiet for a USD candle: no dollar value, never a guess.
-    expect(got.reference?.buyUsd).toBeNull();
+    // LONG's only pool is too quiet for a USD candle, so its dollar value is derived from SOL's
+    // ($150, from SOL/USDC after the quiet in-tx pool) divided by 2010 LONG per SOL.
+    expect(got.reference?.buyUsd).toEqual({
+      value: { value: (150n * 10n ** 36n) / (2010n * 10n ** 18n), base: LONG, quote: "usd" },
+      source: {
+        id: "geckoterminal",
+        endpoint: "GT pool OHLCV minute, derived from the sold token",
+      },
+      observedAt: NOON - MIN,
+      fetchedAt: NOW,
+    });
   });
 
   it("is skipped without a trades loader: the candle reason stands", async () => {
@@ -189,7 +198,7 @@ describe("prior_trade on Analyst: trades in a range around the fill", () => {
       priority: "report" as const,
       now,
     };
-    return { asked, outcome: priceByPriorTrade(ctx, trades, { pair, buy: [] }, true) };
+    return { asked, outcome: priceByPriorTrade(ctx, trades, { pair, buy: [], sell: [] }, true) };
   }
 
   it("asks /trades/range for the window around the fill and prices from it", async () => {
@@ -227,7 +236,7 @@ describe("prior_trade on Analyst: trades in a range around the fill", () => {
       now: NOW,
     };
     const buy = [{ address: USD_POOL, origin: "top" as const, pool: null }];
-    const got = await priceByPriorTrade(ctx, trades, { pair, buy }, true);
+    const got = await priceByPriorTrade(ctx, trades, { pair, buy, sell: [] }, true);
     expect(asked).toEqual([`${USD_POOL} usd ${LONG}`]);
     expect("reference" in got && got.reference.buyUsd).toEqual({
       value: { value: 75n * E15, base: LONG, quote: "usd" },
@@ -254,11 +263,16 @@ describe("prior_trade on Analyst: trades in a range around the fill", () => {
     };
     const thinPool = { address: THIN, origin: "in_tx" as const, pool: null };
     const both = [thinPool, ...pair];
-    const got = await priceByPriorTrade(ctx, trades, { pair: both, buy: [] }, true);
+    const got = await priceByPriorTrade(ctx, trades, { pair: both, buy: [], sell: [] }, true);
     expect("reference" in got && got.reference.evidence.pools).toEqual([LONG_SOL]);
     expect("reference" in got && got.reference.bandCentiBps).toBe(5_000n);
     // With only the thin pool, it is the fallback: shown, with no band.
-    const alone = await priceByPriorTrade(ctx, trades, { pair: [thinPool], buy: [] }, true);
+    const alone = await priceByPriorTrade(
+      ctx,
+      trades,
+      { pair: [thinPool], buy: [], sell: [] },
+      true,
+    );
     expect("reference" in alone && alone.reference.evidence.pools).toEqual([THIN]);
     expect("reference" in alone && alone.reference.bandCentiBps).toBeNull();
   });

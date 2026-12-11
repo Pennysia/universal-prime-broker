@@ -3,17 +3,18 @@
  * each pool's trades and picks the prior trade (prior-trade.ts). A picked trade with a band
  * wins at once; a thin one is kept as the fallback. Budget, plan errors and `pending` stop at
  * once, as for candles. The buy token's USD value, only to value the cost in dollars, comes
- * from a minute USD candle of the buy mint's first candidate pool (best effort: null when that
- * pool has no usable candle).
+ * from a minute USD candle of the buy mint's deep pools (pools against a reviewed token first),
+ * else from the sold token's (usd-value.ts); null when neither is usable.
  */
-import { type Mint, type Price, priceE18, type UnixMs, unixMs } from "@upb/core/model/amount";
-import { INDEX_LAG_MS, MAX_AGE_MS } from "@upb/core/model/observed";
+import { type Price, priceE18, type UnixMs, unixMs } from "@upb/core/model/amount";
+import { INDEX_LAG_MS, MAX_AGE_MS, type Observed } from "@upb/core/model/observed";
 import type { FillReference, UnpricedReason } from "@upb/core/model/report";
 import { rangeFor, type TradesLoader } from "../endpoints/trades";
 import type { PriceFillResult } from "../types";
 import type { Candidate } from "./candidates";
-import { type LegContext, legQuery, moreTelling, reasonOf, tryPool } from "./legs";
+import { type LegContext, moreTelling, reasonOf } from "./legs";
 import { selectPriorTrade, type TradePick } from "./prior-trade";
+import { buyUsdFor } from "./usd-value";
 
 type Unpriced = Extract<PriceFillResult, { reference: null }>;
 type Picked = Extract<TradePick, { ok: true }>;
@@ -33,6 +34,9 @@ export async function priceByPriorTrade(
   pools: {
     pair: readonly Candidate[];
     buy: readonly Candidate[];
+    sell: readonly Candidate[];
+    buyUsd?: readonly Candidate[];
+    sellUsd?: readonly Candidate[];
     refused?: { pair: boolean };
   },
   ranged: boolean,
@@ -70,39 +74,27 @@ export async function priceByPriorTrade(
   const chosen = found ?? thin;
   if (chosen === null) return { reason: reason ?? empty };
 
-  const buy: Mint = fill.buy.mint;
-  let buyUsd: FillReference["buyUsd"] = null;
-  const usdPool = pools.buy[0];
-  if (usdPool !== undefined) {
-    const query = legQuery(ctx, {
-      pool: usdPool.address,
-      timeframe: "minute",
-      currency: "usd",
-      token: buy,
-    });
-    const usd = await tryPool(ctx, query, "usd");
-    if (!usd.ok && usd.fatal && usd.reason !== "pending") return stop(usd.reason, usd.retryAt);
-    if (usd.ok) {
-      buyUsd = {
-        value: { value: usd.selection.candle.close, base: buy, quote: "usd" },
-        source: { id: "geckoterminal", endpoint: "GT pool OHLCV minute" },
-        observedAt: usd.selection.candle.start,
-        fetchedAt: usd.series.fetchedAt,
-      };
-    }
-  }
-
   const { pick } = chosen;
-  const price: Price = { value: priceE18(pick.price), base: fill.sell.mint, quote: buy };
+  const price: Observed<Price> = {
+    value: { value: priceE18(pick.price), base: fill.sell.mint, quote: fill.buy.mint },
+    source: { id: "geckoterminal", endpoint: "GT pool trades" },
+    observedAt: pick.trade.at,
+    fetchedAt: chosen.fetchedAt,
+  };
+  // Dollars from a minute USD candle of the buy mint's own pools, else derived from the sold
+  // token's (usd-value.ts). Pools against a reviewed token come first: a stablecoin's top
+  // listed pools can be quiet ones with only stale candles.
+  const usd = await buyUsdFor(ctx, {
+    timeframe: "minute",
+    reference: price,
+    buyPools: (pools.buyUsd ?? pools.buy).map((c) => c.address),
+    sellPools: pools.sellUsd ?? pools.sell,
+  });
+  if ("done" in usd) return usd;
   return {
     own: pick.ownTradeInWindow,
     reference: {
-      price: {
-        value: price,
-        source: { id: "geckoterminal", endpoint: "GT pool trades" },
-        observedAt: pick.trade.at,
-        fetchedAt: chosen.fetchedAt,
-      },
+      price,
       ageUpperS: pick.ageUpperS,
       bandCentiBps: pick.bandCentiBps,
       evidence: {
@@ -115,7 +107,7 @@ export async function priceByPriorTrade(
         distinctPrices: pick.distinctPrices,
         steppedBackFrom: pick.steppedBackFrom,
       },
-      buyUsd,
+      buyUsd: usd.usd,
     },
   };
 }

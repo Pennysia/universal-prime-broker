@@ -13,7 +13,7 @@ import {
   wallet,
 } from "./model/amount";
 import type { FillRow, ReferenceMethod, UnpricedReason } from "./model/report";
-import { contributes, type SummaryMeta, summarize, total } from "./summary";
+import { contributes, coverage, type SummaryMeta, summarize, total } from "./summary";
 
 const E18 = 10n ** 18n;
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -31,10 +31,12 @@ interface Spec {
   band: bigint | null;
   unpriced?: UnpricedReason;
   method?: ReferenceMethod;
+  /** False: the buy token has no USD price, so the row has no dollar cost. */
+  usd?: boolean;
 }
 
 /** A row selling 1 SOL for USDC against a 150 USDC/SOL reference, through the real builder. */
-function row({ sig, landed, band, unpriced, method = "pair_1m" }: Spec): FillRow {
+function row({ sig, landed, band, unpriced, method = "pair_1m", usd = true }: Spec): FillRow {
   const at = (T - 60_000) as UnixMs;
   const source = { id: "geckoterminal" as const, endpoint: "GT pool OHLCV minute" };
   const priced: PricedFill =
@@ -59,12 +61,14 @@ function row({ sig, landed, band, unpriced, method = "pair_1m" }: Spec): FillRow
               distinctPrices: 3,
               steppedBackFrom: null,
             },
-            buyUsd: {
-              value: { value: E18 as PriceE18, base: USDC, quote: "usd" },
-              source,
-              observedAt: at,
-              fetchedAt: T,
-            },
+            buyUsd: usd
+              ? {
+                  value: { value: E18 as PriceE18, base: USDC, quote: "usd" },
+                  source,
+                  observedAt: at,
+                  fetchedAt: T,
+                }
+              : null,
           },
           unpricedReason: null,
         }
@@ -219,6 +223,57 @@ describe("summarize", () => {
         );
       }),
     );
+  });
+});
+
+describe("coverage", () => {
+  it("counts every class as valued when all rows have dollars", () => {
+    const rows = [
+      row({ sig: "a", landed: 148_500_000n, band: 1_000n }),
+      row({ sig: "b", landed: 151_500_000n, band: 1_000n }),
+      row({ sig: "c", landed: 149_950_000n, band: 1_000n }),
+      row({ sig: "d", landed: 140_000_000n, band: null }), // thin: not counted
+    ];
+    expect(coverage(rows)).toEqual({
+      cost: { rows: 1, valued: 1, medianCentiBps: 10_000n },
+      improvement: { rows: 1, valued: 1, medianCentiBps: -10_000n },
+      noise: { rows: 1, valued: 1, medianCentiBps: 334n },
+      all: { rows: 3, valued: 3, medianCentiBps: 334n },
+    });
+  });
+
+  it("says how many rows of a class have dollars when some do not", () => {
+    const rows = [
+      row({ sig: "a", landed: 148_500_000n, band: 1_000n }),
+      row({ sig: "b", landed: 148_000_000n, band: 1_000n, usd: false }),
+      row({ sig: "c", landed: 149_950_000n, band: 1_000n }),
+    ];
+    const got = coverage(rows);
+    expect(got.cost).toEqual({ rows: 2, valued: 1, medianCentiBps: 11_667n });
+    expect(got.all).toEqual({ rows: 3, valued: 2, medianCentiBps: 10_000n });
+    // The total covers only the valued row; coverage says it is 1 of 2.
+    expect(summarize(rows, META).cost).toEqual({ value: 1_500_000_000_000_000_000n, rows: 1 });
+  });
+
+  it("keeps the count and median of a class when none has dollars", () => {
+    const rows = [
+      row({ sig: "a", landed: 148_500_000n, band: 1_000n, usd: false }),
+      row({ sig: "b", landed: 148_000_000n, band: 1_000n, usd: false }),
+      row({ sig: "c", landed: 149_950_000n, band: 1_000n }), // noise, valued
+    ];
+    const got = coverage(rows);
+    expect(got.cost).toEqual({ rows: 2, valued: 0, medianCentiBps: 11_667n });
+    const s = summarize(rows, META);
+    expect(s.cost).toBeNull();
+    // The summary's net alone comes from the noise row: the coverage shows it is not the whole.
+    expect(s.net).toEqual({ value: 50_000_000_000_000_000n, rows: 1 });
+    expect(got.all).toEqual({ rows: 3, valued: 1, medianCentiBps: 10_000n });
+  });
+
+  it("is empty over no counted rows", () => {
+    const none = { rows: 0, valued: 0, medianCentiBps: null };
+    const got = coverage([row({ sig: "x", landed: 1n, band: null, unpriced: "budget" })]);
+    expect(got).toEqual({ cost: none, improvement: none, noise: none, all: none });
   });
 });
 

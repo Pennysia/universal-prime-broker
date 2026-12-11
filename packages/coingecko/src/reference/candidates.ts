@@ -8,6 +8,7 @@
  */
 import type { Mint } from "@upb/core/model/amount";
 import { MIN_REFERENCE_RESERVE_USD } from "@upb/core/report-math";
+import { reviewedToken } from "@upb/core/tokens/reviewed";
 import { poolReserveUsd } from "../endpoints/pools";
 import type { PoolInfo, PriceFillInput } from "../types";
 
@@ -125,6 +126,48 @@ export interface MethodCandidates {
    * so an empty list reads thin_pool rather than no_pool for that list alone.
    */
   refused?: { pair: boolean; sell: boolean; buy: boolean };
+  /**
+   * Pools for the bought token's own USD candle in prior_trade (usd-value.ts); `buy` when
+   * absent.
+   */
+  buyUsd?: readonly Candidate[];
+  /**
+   * Pools for the sold token's USD candle when the bought token's dollar value is derived
+   * (usd-value.ts); `sell` when absent.
+   */
+  sellUsd?: readonly Candidate[];
+}
+
+/**
+ * Where to read a mint's USD candle for a row's dollar value (the bought token's own, or the
+ * sold token's for a derived one): first its deep listed pools that pair it with another
+ * reviewed token, in listing order (a real market that trades often), then the leg's
+ * candidates; at most TOP_POOLS. GeckoTerminal's listing can lead
+ * with pools whose reported reserve is inflated and that rarely trade: on 2026-12-11 the first
+ * ten pools listed for USDC had billions in reported reserve and no trades in 5 minutes, and the
+ * eleventh was SOL/USDC, so the top pools gave only stale candles.
+ */
+export function usdValuePools(
+  mint: Mint,
+  deepPools: readonly PoolInfo[],
+  legCandidates: readonly Candidate[],
+): Candidate[] {
+  const out: Candidate[] = [];
+  const seen = new Set<string>();
+  const add = (c: Candidate) => {
+    if (out.length >= TOP_POOLS || seen.has(c.address)) return;
+    seen.add(c.address);
+    out.push(c);
+  };
+  for (const pool of deepPools) {
+    if (!holds(pool, mint)) continue;
+    const other = pool.base === mint ? pool.quote : pool.base;
+    if (other !== mint && reviewedToken(other) !== null) {
+      add({ address: pool.address, origin: "top", pool });
+    }
+  }
+  for (const candidate of legCandidates) add(candidate);
+  return out;
 }
 
 /**
@@ -152,6 +195,8 @@ export function candidatesFor(
     pair: pair.kept,
     sell: sellLeg.kept,
     buy: buyLeg.kept,
+    buyUsd: usdValuePools(buy, deep.buy, buyLeg.kept),
+    sellUsd: usdValuePools(sell, deep.sell, sellLeg.kept),
     refused: {
       pair: pair.refused || thinListed((p) => holdsBoth(p, sell, buy)),
       sell: sellLeg.refused || thinListed((p) => holds(p, sell)),

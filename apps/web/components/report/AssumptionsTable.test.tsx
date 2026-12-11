@@ -34,6 +34,13 @@ describe("AssumptionsTable", () => {
     expect(html).toContain("10 × band");
   });
 
+  it("says how a row is valued in dollars, including the derived fallback", () => {
+    const html = structure(<AssumptionsTable assumptions={null} />);
+    expect(html).toContain(
+      "<td>The bought token&#x27;s USD candle; else the sold token&#x27;s, divided by the reference</td>",
+    );
+  });
+
   it("takes the band floors and the index lag from meta", () => {
     const html = structure(<AssumptionsTable assumptions={assumptions()} />);
     expect(html).toContain('<table aria-label="Assumptions">');
