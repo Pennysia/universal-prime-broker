@@ -342,6 +342,36 @@ describe("createApp", () => {
     expect(body).toContain("upb_draining 1\n");
     expect(body).toContain(`upb_providers_enabled ${status.providers}\n`);
   });
+
+  it("enforces GEO_BLOCKED_COUNTRIES on quote/order routes from trusted proxies only", async () => {
+    const cfg = parseConfig({
+      NODE_ENV: "test",
+      TRUSTED_PROXY_HOPS: "1",
+      TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
+      GEO_BLOCKED_COUNTRIES: "CU,IR",
+    });
+    const app = await createApp(cfg, deps());
+    const blockedReq = () =>
+      new Request("http://api.test/api/v1/quote", { headers: { "cf-ipcountry": "CU" } });
+
+    // Trusted proxy CIDR carrying a blocked country code returns 451 geo_blocked.
+    const blocked = await app.fetch(blockedReq(), { peer: "10.1.2.3" });
+    expect(blocked.status).toBe(451);
+    expect(await blocked.json()).toMatchObject({
+      error: { code: "unavailable", detail: { reason: "geo_blocked" } },
+    });
+
+    // Spoofed country header from an untrusted peer is ignored (proceeds to query validation 400).
+    const spoofed = await app.fetch(blockedReq(), { peer: "198.51.100.1" });
+    expect(spoofed.status).toBe(400);
+
+    // Non-trade routes such as /healthz remain accessible.
+    const health = await app.fetch(
+      new Request("http://api.test/healthz", { headers: { "cf-ipcountry": "CU" } }),
+      { peer: "10.1.2.3" },
+    );
+    expect(health.status).toBe(200);
+  });
 });
 
 describe("unwired stand-ins", () => {

@@ -18,6 +18,7 @@ import {
 import { internalAuth } from "./auth";
 import { isJsonContentType } from "./body";
 import { runWithDeadline } from "./deadline";
+import { createGeoChecker, geoBlockedResponse } from "./geo";
 import { routeTable } from "./match";
 import { parseRequest } from "./parse";
 import { error, errorCodeOf, errorOf, json, withSecurityHeaders } from "./respond";
@@ -33,6 +34,8 @@ export interface RouterOptions {
   trustedProxyHops: number;
   /** Extra reverse-proxy CIDRs allowed to supply X-Forwarded-For alongside loopback. */
   trustedProxyCidrs?: readonly string[];
+  /** ISO 3166-1 alpha-2 country codes blocked on quote/order routes behind trusted proxies. */
+  geoBlockedCountries?: readonly string[];
   /** When true, responses carry Strict-Transport-Security. */
   production?: boolean;
   /** Early per-client pre-parse throttle (defaults to PRE_PARSE_LIMIT). */
@@ -102,6 +105,13 @@ export const PRE_PARSE_LIMIT: BucketLimit = { perMinute: 300, burst: 60 };
 
 const PRE_PARSE_PARTITION = "__pre_parse__";
 
+/** Routes subject to configured country-header geoblocking (quote and order execution). */
+function isGeoGatedPath(path: string): boolean {
+  return (
+    path === "/api/v1/quote" || path === "/api/v1/orders" || path.startsWith("/api/v1/orders/")
+  );
+}
+
 function isPublicCache(response: Response): boolean {
   const cc = response.headers.get("cache-control");
   return cc !== null && /\bpublic\b/i.test(cc);
@@ -110,6 +120,11 @@ function isPublicCache(response: Response): boolean {
 export function createRouter(options: RouterOptions): Router {
   const { clock, log, random, timers, trustedProxyHops } = options;
   const trustedProxy = createTrustedProxyMatcher(options.trustedProxyCidrs);
+  const checkGeo = createGeoChecker({
+    blockedCountries: options.geoBlockedCountries ?? [],
+    trustedProxyHops,
+    trustedProxyCidrs: options.trustedProxyCidrs ?? [],
+  });
   const production = options.production ?? false;
   const preLimit = options.preLimit ?? PRE_PARSE_LIMIT;
   for (const route of options.routes) {
@@ -151,6 +166,10 @@ export function createRouter(options: RouterOptions): Router {
     if (route.access === "internal") {
       const denied = checkInternal(request);
       if (denied !== null) return error(denied);
+    }
+
+    if (isGeoGatedPath(route.path) && !checkGeo(conn.peer, request.headers).ok) {
+      return geoBlockedResponse();
     }
 
     const parsed = await parseRequest(route, request, url);

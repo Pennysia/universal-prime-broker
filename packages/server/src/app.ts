@@ -184,6 +184,7 @@ export async function createApp(
     internalToken: config.server.internalToken,
     trustedProxyHops: config.server.trustedProxyHops,
     trustedProxyCidrs: config.server.trustedProxyCidrs,
+    geoBlockedCountries: config.server.geoBlockedCountries,
     production: config.production,
   });
 
