@@ -1,6 +1,6 @@
 import { TOKENS_EXAMPLE } from "@upb/core/contract/examples/tokens";
 import { describe, expect, it } from "vitest";
-import TradePage from "../../app/page";
+import SwapPage from "../../app/swap/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { decodeTokens } from "../../lib/trade/testing";
 import { defaultPair } from "../../lib/trade/useTrade";
@@ -15,11 +15,11 @@ describe("defaultPair", () => {
   });
 });
 
-describe("TradePage", () => {
+describe("SwapPage", () => {
   it("renders the form, the wallet button and a disabled button before data arrives", () => {
     const html = markup(
       <ApiProvider>
-        <TradePage />
+        <SwapPage />
       </ApiProvider>,
     );
     expect(html).toContain("<h1>Trade</h1>");

@@ -1,0 +1,273 @@
+import type { MarketSnapshot } from "@upb/core/contract/market";
+import type { MetaView } from "@upb/core/contract/meta";
+import type { CentiBps, UnixMs } from "@upb/core/model/amount";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { describe, expect, it } from "vitest";
+import HomePage from "../../app/page";
+import { ApiProvider } from "../../lib/api/ApiProvider";
+import { enrichTokens } from "../../lib/market/catalog";
+import { markup } from "../../lib/ui/testing";
+import { Explore, filterAndSortTokens } from "./Explore";
+import { selectFeaturedTokens } from "./FeaturedTokenCard";
+import { StorefrontView } from "./Storefront";
+
+const SAMPLE_SPARK = Array.from({ length: 30 }, (_, i) => 100 + i * 0.8);
+const DOWN_SPARK = Array.from({ length: 30 }, (_, i) => 120 - i * 0.6);
+
+function sampleMarket(): MarketSnapshot {
+  const bySym = new Map(REVIEWED_TOKENS.map((t) => [t.symbol, t]));
+  const sol = bySym.get("SOL");
+  const jup = bySym.get("JUP");
+  const ray = bySym.get("RAY");
+  const usdc = bySym.get("USDC");
+  const bonk = bySym.get("BONK");
+  const observedAt = 1_740_000_000_000 as UnixMs;
+
+  return {
+    fetchedAt: observedAt,
+    source: "coingecko",
+    tokens: [
+      ...(sol
+        ? [
+            {
+              mint: sol.mint,
+              priceUsd: 184.5,
+              change1hPct: 0.4,
+              change24hPct: 4.25,
+              change7dPct: 9.1,
+              marketCapUsd: 88_000_000_000,
+              volume24hUsd: 4_200_000_000,
+              high24hUsd: 188,
+              low24hUsd: 175,
+              sparkline7d: SAMPLE_SPARK,
+              observedAt,
+            },
+          ]
+        : []),
+      ...(jup
+        ? [
+            {
+              mint: jup.mint,
+              priceUsd: 0.92,
+              change1hPct: 0.1,
+              change24hPct: 6.4,
+              change7dPct: 12.2,
+              marketCapUsd: 2_600_000_000,
+              volume24hUsd: 310_000_000,
+              high24hUsd: 0.95,
+              low24hUsd: 0.86,
+              sparkline7d: SAMPLE_SPARK,
+              observedAt,
+            },
+          ]
+        : []),
+      ...(ray
+        ? [
+            {
+              mint: ray.mint,
+              priceUsd: 3.45,
+              change1hPct: -0.3,
+              change24hPct: -2.15,
+              change7dPct: -5.4,
+              marketCapUsd: 1_000_000_000,
+              volume24hUsd: 180_000_000,
+              high24hUsd: 3.6,
+              low24hUsd: 3.38,
+              sparkline7d: DOWN_SPARK,
+              observedAt,
+            },
+          ]
+        : []),
+      ...(usdc
+        ? [
+            {
+              mint: usdc.mint,
+              priceUsd: 1.0,
+              change1hPct: 0,
+              change24hPct: 0.01,
+              change7dPct: 0.02,
+              marketCapUsd: 42_000_000_000,
+              volume24hUsd: 6_500_000_000,
+              high24hUsd: 1.001,
+              low24hUsd: 0.999,
+              sparkline7d: SAMPLE_SPARK,
+              observedAt,
+            },
+          ]
+        : []),
+      ...(bonk
+        ? [
+            {
+              mint: bonk.mint,
+              priceUsd: 0.000024,
+              change1hPct: -0.9,
+              change24hPct: -4.8,
+              change7dPct: -8.1,
+              marketCapUsd: 1_800_000_000,
+              volume24hUsd: 240_000_000,
+              high24hUsd: 0.000026,
+              low24hUsd: 0.000023,
+              sparkline7d: DOWN_SPARK,
+              observedAt,
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
+function sampleMeta(): MetaView {
+  return {
+    plan: {
+      plan: "keyless",
+      state: "resolved",
+      precision: "minute",
+      label: "Keyless · minute candles",
+      resolvedAt: 1_740_000_000_000 as UnixMs,
+    },
+    capabilities: { orders: true, sender: false, secondCandles: false },
+    providers: [
+      { id: "jupiter", enabled: true, needsKey: false },
+      { id: "raydium", enabled: true, needsKey: false },
+      { id: "raptor", enabled: true, needsKey: false },
+      { id: "zerox", enabled: true, needsKey: true },
+      { id: "titan", enabled: false, needsKey: true },
+      { id: "okx", enabled: false, needsKey: true },
+      { id: "dflow", enabled: false, needsKey: true },
+      { id: "bitget", enabled: false, needsKey: true },
+      { id: "binance", enabled: false, needsKey: true },
+      { id: "hashflow", enabled: false, needsKey: true },
+      { id: "liquidmesh", enabled: false, needsKey: true },
+    ],
+    attribution: [],
+    rent: { "spl-token": null, "token-2022": null },
+    assumptions: {
+      bandFloorCentiBps: { candles: 100n as CentiBps, priorTrade: 100n as CentiBps },
+      indexLagMs: 120_000,
+    },
+  };
+}
+
+describe("HomePage", () => {
+  it("renders the storefront fail-closed before market data arrives, with zero inline styles", () => {
+    const html = markup(
+      <ApiProvider>
+        <HomePage />
+      </ApiProvider>,
+    );
+
+    expect(html).toContain("Today&#x27;s Stats");
+    expect(html).toContain("tokens to swap");
+    expect(html).toContain("liquidity sources");
+    expect(html).toContain("24h volume");
+    expect(html).toContain("Pennysia fee");
+    expect(html).toContain("fill-quality audit");
+    expect(html).toContain('href="/category/tokens"');
+    expect(html).toContain('href="/providers"');
+    expect(html).toContain('href="/methodology"');
+    expect(html).toContain('href="/how-it-works#fees"');
+    expect(html).toContain('href="/report"');
+
+    // Hero carousel cards
+    expect(html).toContain("Market today");
+    expect(html).toContain("Biggest moves");
+    expect(html).toContain("Featured token");
+    expect(html).toContain("Fill-Quality Audit");
+    expect(html).toContain("11 Liquidity Sources");
+    expect(html).toContain("Trade SOL →");
+    expect(html).toContain("Audit a wallet →");
+
+    // Category cards
+    expect(html).toContain("Shop by category");
+    expect(html).toContain('href="/category/stablecoins"');
+    expect(html).toContain('href="/category/memes"');
+    expect(html).toContain('href="/category/liquid-staking"');
+
+    // Explore section
+    expect(html).toContain("Explore");
+    expect(html).toContain("Watchlist");
+    expect(html).toContain('aria-label="Search tokens"');
+    expect(html).toContain('aria-label="Sort tokens"');
+    expect(html).toContain('aria-label="Grid view"');
+    expect(html).toContain('aria-label="List view"');
+    expect(html).toContain('href="/t/SOL"');
+
+    // Trust section
+    expect(html).toContain("Built to be relied on");
+    expect(html).toContain("Every provider competes");
+    expect(html).toContain("Rankings aren&#x27;t for sale");
+    expect(html).toContain("Your wallet only signs");
+    expect(html).toContain("No Pennysia fee");
+
+    // Missing prices/volumes fail closed as em dashes
+    expect(html).toContain("—");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("StorefrontView", () => {
+  it("renders live market stats, movers, active providers, and DotSpark charts", () => {
+    const html = markup(<StorefrontView market={sampleMarket()} meta={sampleMeta()} />);
+
+    expect(html).toContain("$11.4B");
+    expect(html).toContain("$135B");
+    expect(html).toContain("$184.50");
+    expect(html).toContain("4/11");
+    expect(html).toContain("2 up");
+    expect(html).toContain("2 down");
+    expect(html).toContain("Top gainers");
+    expect(html).toContain("Top decliners");
+    expect(html).toContain('href="/compare"');
+    expect(html).toContain('role="img"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("Explore", () => {
+  it("renders the tabular list view with all columns and links to /t/[symbol]", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
+    const html = markup(<Explore tokens={tokens} initialView="list" />);
+
+    expect(html).toContain("<table");
+    expect(html).toContain(">Token<");
+    expect(html).toContain(">Price<");
+    expect(html).toContain(">24h<");
+    expect(html).toContain(">7d<");
+    expect(html).toContain(">24h Volume<");
+    expect(html).toContain(">Market Cap<");
+    expect(html).toContain(">7d Trend<");
+    expect(html).toContain(">Watchlist<");
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).toContain("$184.50");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("filters by category, search, and watchlist and sorts missing values last", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
+    const solMint = tokens.find((t) => t.symbol === "SOL")?.mint ?? "";
+
+    const byCap = filterAndSortTokens(tokens, "all", "", "mcap", new Set());
+    expect(byCap[0]?.symbol).toBe("SOL");
+    expect(byCap[1]?.symbol).toBe("USDC");
+    expect(byCap.at(-1)?.marketCapUsd).toBeNull();
+
+    const stables = filterAndSortTokens(tokens, "stable", "", "name", new Set());
+    expect(stables.map((t) => t.symbol)).toEqual(["USDT", "USDC"]);
+
+    const search = filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set());
+    expect(search.map((t) => t.symbol)).toEqual(["BONK"]);
+
+    const watched = filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint]));
+    expect(watched.map((t) => t.symbol)).toEqual(["SOL"]);
+  });
+});
+
+describe("selectFeaturedTokens", () => {
+  it("picks top 3 non-stables by 24h volume when available, else SOL, JUP, RAY", () => {
+    const empty = enrichTokens(REVIEWED_TOKENS);
+    expect(selectFeaturedTokens(empty).map((t) => t.symbol)).toEqual(["SOL", "JUP", "RAY"]);
+
+    const live = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
+    expect(selectFeaturedTokens(live).map((t) => t.symbol)).toEqual(["SOL", "JUP", "BONK"]);
+  });
+});
