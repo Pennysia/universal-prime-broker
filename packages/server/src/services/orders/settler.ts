@@ -1,20 +1,13 @@
 /**
- * The settler (design 3.5): ONE ticker for every order in flight, every 2 s, only while there
- * is work. Each tick makes one batched getSignatureStatuses (≤ 256 per call) and one
- * getBlockHeight for all orders, isolated so a getBlockHeight blip never blocks settling
- * confirmed orders, then per order (readStatus, transition.ts):
- * - confirmed → landed (receipt work runs on a decoupled background worker); a confirmed error
- *   → failed, classified;
- * - unseen and still valid → resend the SAME stored bytes (capped per tick, round-robin, at
- *   most one Sender call per tick so Sender's 1 req/s gate is not tripped; never re-sign; a
- *   `submitting` order is being sent by its submit request and is not resent);
- * - past lastValidBlockHeight → one more status read on the next tick, then expired (L8). Before
- *   expiring, the transaction is looked up in the ledger (getTransactions), with per-signature
- *   isolation if a batch fails; during prolonged RPC outages, a wall-clock max age past
- *   expiresAt prevents orders from staying stuck in flight forever.
- * Receipt work (SettlerWork) runs off the settling pass so slow receipt construction never
- * head-of-line blocks getSignatureStatuses polling or resends.
+ * The settler (design 3.5): one 2 s ticker while work remains. Each tick batches
+ * getSignatureStatuses (≤ 256) and reads getBlockHeight (isolated so height blips never block
+ * settling confirmed orders), then applies readStatus: confirmed → landed/failed; unseen and
+ * valid → capped round-robin resend (at most one Sender call per tick, never `submitting`);
+ * past lastValidBlockHeight → one final read, ledger lookup (per-signature isolation only on
+ * per-tx decode errors), then expired (with a wall-clock fallback past expiresAt on outages).
+ * Receipt work (SettlerWork) runs off the settling pass so it never head-of-line blocks ticks.
  */
+import { ApiError } from "@upb/core/model/errors";
 import type { Clock, Logger, TimerHandle, Timers } from "@upb/core/model/runtime";
 import { broadcast } from "@upb/solana/send/broadcast";
 import type { Sender } from "@upb/solana/send/sender";
@@ -22,6 +15,7 @@ import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
 import type { OrderStore, StoredOrder } from "../../apis";
 import { crashFields } from "../../infra/log";
 import { isInFlight } from "./store";
+import { NODE_UNHEALTHY_CODE } from "./submit/send";
 import { applyEvent, type OrderEvent, readStatus } from "./transition";
 
 export const SETTLE_INTERVAL_MS = 2_000;
@@ -29,6 +23,21 @@ export const SETTLE_INTERVAL_MS = 2_000;
 export const MAX_RESENDS_PER_TICK = 2;
 /** Wall-clock expiry fallback past expiresAt when RPC cannot confirm or read the ledger. */
 export const MAX_IN_FLIGHT_PAST_EXPIRY_MS = 5 * 60 * 1000;
+
+const PER_TX_LEDGER_REASONS = new Set([
+  "amount_unsafe",
+  "bad_response",
+  "unsupported_version",
+  "rpc_error",
+]);
+
+/** Only per-transaction parse/decode errors warrant single-signature isolation. */
+function isPerTxLedgerError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const reason = error.detail?.["reason"];
+  if (typeof reason !== "string" || !PER_TX_LEDGER_REASONS.has(reason)) return false;
+  return !(reason === "rpc_error" && error.detail?.["code"] === NODE_UNHEALTHY_CODE);
+}
 
 /** Other work the ticker keeps running for (receipts waiting for a price). */
 export interface SettlerWork {
@@ -116,7 +125,7 @@ export function createSettler(deps: SettlerDeps): Settler {
         ledger.set(d.order.id, found[i] ?? null);
       });
     } catch (thrown) {
-      if (expiring.length === 1) {
+      if (expiring.length === 1 || !isPerTxLedgerError(thrown)) {
         log.warn("settler.ledger_failed", crashFields(thrown));
       } else {
         for (const d of expiring) {
@@ -125,6 +134,7 @@ export function createSettler(deps: SettlerDeps): Settler {
             ledger.set(d.order.id, tx ?? null);
           } catch (singleThrown) {
             log.warn("settler.ledger_failed", crashFields(singleThrown));
+            if (!isPerTxLedgerError(singleThrown)) break;
           }
         }
       }
