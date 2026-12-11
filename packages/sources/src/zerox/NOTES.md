@@ -89,11 +89,13 @@ From the OpenAPI 3.1 `SwapInstructionsResponse` schema (2026-12-11):
     `4VQTkXqCcfKBBBDvWsKGoaEzjyquXiug9wBbY5oxLZ4RpGLaUbXXQ2qZq8HZTuNDioSJ6xkAN9ehoXV4a3YxJksw`,
     `m8UwdUrfWhFRopjzEnfGM4crFijDtb5cukBgDX8AMnwphrnfSXGhf5Y1iqeSez2pQzEm6ZqcnbbUH1KkHPppdiX`,
     `2mX7CEc9H2rp1pdUQ28pvVAgU5yTavvNtn2h36UwNw3bYkND9EkNzrNBvqaZv4MWKiuUgTCt7QuHSK5RXmQo6GJH`):
-    every Settler swap instruction begins with byte `0x00`, followed by 12 bytes (`zid`), u64 LE
-    input amount, u64 LE min output amount, and encoded hops, with the taker's writable source
-    account at `accounts[0]` and writable destination account at `accounts[1]` (native-SOL-input
-    swaps put the taker wallet at `accounts[0]` while listing the wSOL ATA later, which we
-    refuse by pinning `accounts[0]` and `accounts[1]` to the taker's source and destination ATAs).
+    every Settler swap instruction begins with a 29-byte header: tag `0x00` (1 B), `zid` (12 B),
+    `amount_in` (u64 LE, offset 13), and `min_amount_out` (u64 LE, offset 21), followed by
+    encoded hops, with the taker's writable source account at `accounts[0]` and writable
+    destination account at `accounts[1]` (native-SOL-input swaps put the taker wallet at
+    `accounts[0]` while listing the wSOL ATA later, which we refuse by pinning `accounts[0]` and
+    `accounts[1]` to the taker's source and destination ATAs). `parse.ts` verifies the full
+    29-byte header against `zid`, `request.amount`, and `min_amount_out`.
   - `rules.ts` allows only `Sett1erwx2eqT5A8uvu8GBxDFT2W5TNnhirL7hLmb8m` with tag `0x00`; every
     other discriminator of the same program is refused by policy.
 
@@ -148,7 +150,8 @@ The following can only be confirmed by running `zerox.live.test.ts` with a real 
    inside the Settler instruction.
 2. That `POST /solana/swap-instructions` quotes for our stand-in takers (which hold SOL/tokens
    on mainnet) and accepts `transaction_version: "v0"` with `reserve_transaction_bytes: 280`.
-3. That the Settler swap instruction returned by the live API always uses tag `0x00`, lists the
+3. That the Settler swap instruction returned by the live API always uses tag `0x00`, encodes
+   the 29-byte header `[0x00, zid(12), amount_in(u64 LE), min_amount_out(u64 LE)]`, lists the
    taker as the sole signer, and places the taker's writable source ATA at `accounts[0]` and
    writable destination ATA at `accounts[1]`.
 4. That dropping any extraneous setup/cleanup instructions (including an idempotent ATA create

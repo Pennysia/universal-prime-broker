@@ -107,6 +107,7 @@ describe("parseZeroxText & parseZeroxResponse", () => {
       "unexpected_fee",
     ],
     ["a missing zid", (o) => ({ ...o, zid: "" }), "zid"],
+    ["a non-12-byte hex zid", (o) => ({ ...o, zid: "not-a-12-byte-hex-zid!!!" }), "zid"],
     ["a string amount_out", (o) => ({ ...o, amount_out: "14850000" }), "amounts"],
     ["a float amount_out", (o) => ({ ...o, amount_out: 14850000.5 }), "amounts"],
     [
@@ -136,6 +137,42 @@ describe("parseZeroxText & parseZeroxResponse", () => {
         return o;
       },
       "swap_discriminator",
+    ],
+    [
+      "a truncated Settler data payload (< 29 bytes)",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        swap.data = swap.data.slice(0, 28);
+        return o;
+      },
+      "swap_data_length",
+    ],
+    [
+      "a Settler header zid mismatching the JSON zid",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        swap.data[1] = (swap.data[1] ?? 0) ^ 0xff;
+        return o;
+      },
+      "swap_zid",
+    ],
+    [
+      "a Settler header amount_in mismatching request.amount",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        swap.data[13] = (swap.data[13] ?? 0) + 1;
+        return o;
+      },
+      "swap_amount",
+    ],
+    [
+      "a Settler header min_amount_out looser than JSON min_amount_out",
+      (o) => {
+        const swap = o.instructions[1] as RawIx;
+        swap.data.splice(21, 8, 1, 0, 0, 0, 0, 0, 0, 0);
+        return o;
+      },
+      "swap_minimum",
     ],
     [
       "a foreign signer in the Settler swap",

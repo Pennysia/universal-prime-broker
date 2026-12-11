@@ -38,6 +38,18 @@ export const SETTLER_SWAP_ACCOUNTS = {
 } as const;
 
 /**
+ * Fixed header layout observed on finalized Solana mainnet Settler `0x00` swaps (2026-12-11):
+ * `[tag: u8 (0x00), zid: [u8; 12], amount_in: u64 LE, min_amount_out: u64 LE, ...hops]`.
+ */
+export const SETTLER_SWAP_DATA = {
+  zid: 1,
+  zidLength: 12,
+  amountIn: 13,
+  minAmountOut: 21,
+  minLength: 29,
+} as const;
+
+/**
  * Bytes reserved in v0 for our composer's instructions (compute budget, ATA setup, wSOL wrap,
  * Lighthouse write/assert/close, wSOL unwrap, and landing tip).
  */

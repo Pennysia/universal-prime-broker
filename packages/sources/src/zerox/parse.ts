@@ -16,13 +16,20 @@ import type { ProviderFailure } from "../http-source";
 import {
   asAddress,
   asRecord,
+  hexBytes,
   MAX_IX_ACCOUNTS,
   MAX_IX_DATA_BYTES,
   onlyTakerSigns,
+  readU64,
   startsWith,
 } from "../instruction";
 import { MAX_LOOKUP_TABLES } from "../route";
-import { SETTLER_SWAP_ACCOUNTS, SETTLER_SWAP_TAG, ZEROX_SETTLER_PROGRAM } from "./program";
+import {
+  SETTLER_SWAP_ACCOUNTS,
+  SETTLER_SWAP_DATA,
+  SETTLER_SWAP_TAG,
+  ZEROX_SETTLER_PROGRAM,
+} from "./program";
 import { checkZeroxRoute } from "./route";
 
 export const MAX_ZEROX_INSTRUCTIONS = 32;
@@ -134,9 +141,22 @@ function parseTables(value: unknown): Address[] | null {
   return out;
 }
 
+const ZID_HEX = /^[0-9a-f]{24}$/i;
+
+function bytesEqualAt(data: Uint8Array, offset: number, expected: Uint8Array): boolean {
+  if (offset < 0 || offset + expected.length > data.length) return false;
+  for (let i = 0; i < expected.length; i++) {
+    if (data[offset + i] !== expected[i]) return false;
+  }
+  return true;
+}
+
 function extractSwap(
   value: unknown,
+  request: QuoteRequest,
   accounts: TakerAccounts,
+  zidBytes: Uint8Array,
+  providerMin: Raw,
 ): { ok: true; swap: Ix } | { ok: false; reason: string } {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ZEROX_INSTRUCTIONS) {
     return { ok: false, reason: "instructions" };
@@ -152,6 +172,18 @@ function extractSwap(
   const swap = settlers[0];
   if (swap === undefined) return { ok: false, reason: "swap_instruction_count" };
   if (!startsWith(swap.data, SETTLER_SWAP_TAG)) return { ok: false, reason: "swap_discriminator" };
+  if (swap.data.length < SETTLER_SWAP_DATA.minLength) {
+    return { ok: false, reason: "swap_data_length" };
+  }
+  if (!bytesEqualAt(swap.data, SETTLER_SWAP_DATA.zid, zidBytes)) {
+    return { ok: false, reason: "swap_zid" };
+  }
+  if (readU64(swap.data, SETTLER_SWAP_DATA.amountIn) !== request.amount) {
+    return { ok: false, reason: "swap_amount" };
+  }
+  if (readU64(swap.data, SETTLER_SWAP_DATA.minAmountOut) !== providerMin) {
+    return { ok: false, reason: "swap_minimum" };
+  }
   const takerSigns = swap.accounts.some(
     (a) => a.address === accounts.taker && a.role.endsWith("s"),
   );
@@ -182,7 +214,8 @@ export function parseZeroxResponse(
   }
   if (hasUnexpectedFee(body)) return bad("unexpected_fee");
   const zid = body["zid"];
-  if (typeof zid !== "string" || zid.length === 0) return bad("zid");
+  if (typeof zid !== "string" || !ZID_HEX.test(zid)) return bad("zid");
+  const zidBytes = hexBytes(zid.toLowerCase());
 
   const outRes = readExactRaw(body["amount_out"]);
   if (!outRes.ok) return bad(outRes.reason);
@@ -196,7 +229,7 @@ export function parseZeroxResponse(
   const route = checkZeroxRoute(body["route_plan"], request, out, providerMin);
   if (!route.ok) return bad(route.reason);
 
-  const extracted = extractSwap(body["instructions"], accounts);
+  const extracted = extractSwap(body["instructions"], request, accounts, zidBytes, providerMin);
   if (!extracted.ok) return bad(extracted.reason);
 
   const lookupTables = parseTables(body["address_lookup_tables"]);
