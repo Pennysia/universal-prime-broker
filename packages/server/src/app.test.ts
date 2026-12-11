@@ -137,6 +137,7 @@ describe("createApp", () => {
       "GET /healthz",
       "GET /readyz",
       "GET /internal/status",
+      "GET /internal/metrics",
       "GET /api/v1/height",
     ]);
     const response = await app.fetch(new Request("http://api.test/api/v1/height"), PEER);
@@ -263,6 +264,39 @@ describe("createApp", () => {
     expect(await res.json()).toEqual({ client: "ip4:203.0.113.10" });
     const untrusted = await app.fetch(req, { peer: "198.51.100.1" });
     expect(await untrusted.json()).toEqual({ client: "ip4:198.51.100.1" });
+  });
+
+  it("exposes draining, memory, provider count and Prometheus metrics on internal routes", async () => {
+    const token = "t".repeat(32);
+    const cfg = parseConfig({ NODE_ENV: "test", INTERNAL_TOKEN: token });
+    const app = await createApp(cfg, deps());
+    const auth = { authorization: `Bearer ${token}` };
+    const statusRes = await app.fetch(
+      new Request("http://api.test/internal/status", { headers: auth }),
+      PEER,
+    );
+    expect(statusRes.status).toBe(200);
+    const status = (await statusRes.json()) as {
+      draining: boolean;
+      providers: number;
+      memory: { rss: number; heapUsed: number };
+    };
+    expect(status.draining).toBe(false);
+    expect(status.providers).toBeGreaterThan(0);
+    expect(status.memory.rss).toBeGreaterThan(0);
+    expect(status.memory.heapUsed).toBeGreaterThan(0);
+
+    app.drain();
+    const metricsRes = await app.fetch(
+      new Request("http://api.test/internal/metrics", { headers: auth }),
+      PEER,
+    );
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.headers.get("content-type")).toBe("text/plain; version=0.0.4; charset=utf-8");
+    const body = await metricsRes.text();
+    expect(body).toContain("upb_ready 0\n");
+    expect(body).toContain("upb_draining 1\n");
+    expect(body).toContain(`upb_providers_enabled ${status.providers}\n`);
   });
 });
 

@@ -171,6 +171,7 @@ export async function createApp(
       rpc,
       caches: () => caches.stats(),
       draining: () => draining,
+      providers: () => providers.list().length,
     }),
     ...[...instances.values()].flatMap((instance) => instance.routes),
   ];
