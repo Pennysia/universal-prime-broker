@@ -138,9 +138,14 @@ describe("createLiquidMeshProvider", () => {
     const clock = fixedClock(unixMs(1_797_000_000_000));
     const timers = fakeTimers(clock);
     const log = captureLog();
-    const quoteFixture = loadFixture(FIXTURES, "quote-wsol-usdc.constructed.json");
+    const quoteFixture = loadFixture(FIXTURES, "quote-wsol-usdc.constructed.json") as {
+      data: Record<string, unknown>;
+    };
+    const initialQuoteFixture = structuredClone(quoteFixture);
+    initialQuoteFixture.data["outputAmount"] = "14900000";
     const swapFixture = loadFixture(FIXTURES, "swap-v0-wsol-usdc.constructed.json");
     const seen: { url: URL; method: string; headers: Headers; body: string; at: number }[] = [];
+    let quoteCalls = 0;
 
     const fetchMock: typeof fetch = async (input, init) => {
       const url = input instanceof URL ? input : new URL(String(input));
@@ -149,7 +154,10 @@ describe("createLiquidMeshProvider", () => {
       const body = typeof init?.body === "string" ? init.body : "";
       seen.push({ url, method, headers, body, at: clock.now() });
       verifyRequestJwt({ url, method, headers, body });
-      if (url.pathname === "/v1/sol/quote") return jsonResponse(quoteFixture);
+      if (url.pathname === "/v1/sol/quote") {
+        quoteCalls += 1;
+        return jsonResponse(quoteCalls === 1 ? initialQuoteFixture : quoteFixture);
+      }
       if (url.pathname === "/v1/sol/swap") return jsonResponse(swapFixture);
       return jsonResponse({ code: 42102 }, 404);
     };
@@ -172,11 +180,13 @@ describe("createLiquidMeshProvider", () => {
     const quoted = await provider.quote(REQ, ctx());
     expect(quoted.ok).toBe(true);
     if (!quoted.ok) return;
-    expect(quoted.quote.out).toBe(14_820_000n);
-    expect(quoted.quote.providerMin).toBe(14_745_900n);
+    expect(quoted.quote.out).toBe(14_900_000n);
+    expect(quoted.quote.providerMin).toBe(14_825_500n);
+    expect(quoted.quote.quotedAt).toBe(unixMs(1_797_000_000_000));
+    expect(quoted.quote.expiresAt).toBeNull();
     expect(seen[0]?.url.searchParams.get("userAddress")).toBe(TAKER);
 
-    // Advance past the 1 RPS pace interval, then run build (which does re-quote + swap).
+    // Advance past the 1 RPS pace interval, then run build (which re-quotes at a moved price + swaps).
     clock.advance(1_000);
     const built = await drive(provider.build(quoted.quote, TAKER, ctx()), timers);
     expect(built.ok).toBe(true);
@@ -200,6 +210,7 @@ describe("createLiquidMeshProvider", () => {
     expect(swapReqBody["userAddress"]).toBe(TAKER);
     expect(swapReqBody["slippageBps"]).toBe(50);
     expect(swapReqBody["disableSimulate"]).toBe(true);
+    expect((swapReqBody["swapInfo"] as { outputAmount?: string }).outputAmount).toBe("14820000");
     expect(swapReqBody).not.toHaveProperty("commission");
     expect(swapReqBody).not.toHaveProperty("posSlippage");
 
