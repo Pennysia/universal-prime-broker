@@ -4,6 +4,7 @@ import { LIGHTHOUSE_PROGRAM } from "@upb/solana/constants";
 import { createRpc } from "@upb/solana/rpc/client";
 import { firstSignature } from "@upb/solana/rpc/send";
 import { testUrl } from "@upb/solana/rpc/test-helpers";
+import type { Sender } from "@upb/solana/send/sender";
 import type { ParsedTx } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
@@ -12,7 +13,13 @@ import { fakeRpc } from "@upb/testkit/rpc";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import type { StoredOrder } from "../../apis";
-import { createSettler, SETTLE_INTERVAL_MS } from "./settler";
+import {
+  createSettler,
+  MAX_IN_FLIGHT_PAST_EXPIRY_MS,
+  MAX_RESENDS_PER_TICK,
+  SETTLE_INTERVAL_MS,
+  type SettlerWork,
+} from "./settler";
 import { createMemoryOrderStore } from "./store";
 import { verifyAndClaim } from "./submit/verify";
 import { builtOrder } from "./testing-order";
@@ -44,7 +51,10 @@ function ledgerTx(signature: string, failed: boolean): ParsedTx {
   };
 }
 
-async function setup(count = 1, options: { submitted?: boolean } = {}) {
+async function setup(
+  count = 1,
+  options: { submitted?: boolean; sender?: Sender | null; work?: SettlerWork } = {},
+) {
   const clock = fixedClock();
   const timers = fakeTimers(clock);
   const log = captureLog();
@@ -69,15 +79,18 @@ async function setup(count = 1, options: { submitted?: boolean } = {}) {
     height: lvbh - 10n,
     statuses: new Map<string, Status>(),
     failHeight: false,
+    failStatuses: false,
     /** Runs while the status read is out (another path changing an order meanwhile). */
     duringRead: () => {},
     /** What the ledger (getTransactions) holds, by signature; null means unreadable. */
     ledger: new Map<string, ParsedTx>() as Map<string, ParsedTx> | null,
+    badLedgerSigs: new Set<string>(),
     ledgerReads: [] as string[][],
   };
   const node = fakeRpc({
     getSignatureStatuses: ([signatures]) => {
       chain.duringRead();
+      if (chain.failStatuses) throw { code: -32005, message: "node is behind" };
       return {
         context: { slot: 1 },
         value: (signatures as string[]).map((s) => {
@@ -106,17 +119,21 @@ async function setup(count = 1, options: { submitted?: boolean } = {}) {
     chain.ledgerReads.push([...signatures]);
     const { ledger } = chain;
     if (ledger === null) throw new ApiError("upstream_unavailable", "down");
+    if (signatures.some((sig) => chain.badLedgerSigs.has(sig))) {
+      throw new ApiError("upstream_unavailable", "malformed", { reason: "bad_response" });
+    }
     return signatures.map((sig) => ledger.get(sig) ?? null);
   };
   const settler = createSettler({
     store,
     rpc: { ...rpc, getTransactions },
-    sender: null,
+    sender: options.sender ?? null,
     programAt: (id) => contexts?.programAt(id) ?? (() => null),
     clock,
     timers,
     log,
     onLanded: (o) => landed.push(o),
+    ...(options.work === undefined ? {} : { work: options.work }),
   });
   const step = async () => {
     timers.tick(SETTLE_INTERVAL_MS);
@@ -316,5 +333,143 @@ describe("settler", () => {
     expect(s.settler.running()).toBe(false);
     s.settler.wake();
     expect(s.settler.running()).toBe(true);
+  });
+
+  it("never head-of-line blocks status polling while background receipt work is slow", async () => {
+    let release!: () => void;
+    let workPending = true;
+    let runs = 0;
+    const work: SettlerWork = {
+      pending: () => workPending,
+      run: () => {
+        runs += 1;
+        return new Promise<void>((resolve) => {
+          release = () => {
+            workPending = false;
+            resolve();
+          };
+        });
+      },
+    };
+    const s = await setup(2, { work });
+    const [first, second] = s.orders;
+    if (first?.signature == null || second?.signature == null) throw new Error("no orders");
+    s.chain.statuses.set(first.signature, { confirmationStatus: "confirmed", err: null });
+    s.settler.wake();
+    await s.step();
+    // First order landed and kicked off slow work; settle pass returned without blocking.
+    expect(s.store.get(first.id)?.state).toBe("landed");
+    expect(runs).toBe(1);
+    // While work is still blocked, the next tick polls and lands the second order.
+    s.chain.statuses.set(second.signature, { confirmationStatus: "confirmed", err: null });
+    await s.step();
+    expect(s.store.get(second.id)?.state).toBe("landed");
+    expect(runs).toBe(1);
+    expect(s.settler.running()).toBe(true);
+    release();
+    await s.settler.drainWork();
+    expect(s.settler.running()).toBe(false);
+  });
+
+  it("still settles confirmed orders when getBlockHeight fails", async () => {
+    const s = await setup(2);
+    const [confirmed, unseen] = s.orders;
+    if (confirmed?.signature == null || unseen?.signature == null) throw new Error("no orders");
+    s.chain.failHeight = true;
+    s.chain.statuses.set(confirmed.signature, { confirmationStatus: "confirmed", err: null });
+    s.settler.wake();
+    await s.step();
+    expect(s.store.get(confirmed.id)?.state).toBe("landed");
+    expect(s.store.get(unseen.id)?.state).toBe("submitted");
+    expect(s.methods()).not.toContain("sendTransaction");
+    await s.settler.stop();
+  });
+
+  it("isolates per-signature failures inside fromLedger so healthy expiries still settle", async () => {
+    const s = await setup(2);
+    const [bad, good] = s.orders;
+    if (bad?.signature == null || good?.signature == null) throw new Error("no orders");
+    s.chain.height = bad.lastValidBlockHeight + 1n;
+    s.chain.badLedgerSigs.add(bad.signature);
+    s.settler.wake();
+    await s.step();
+    await s.step();
+    expect(s.store.get(good.id)?.state).toBe("expired");
+    expect(s.store.get(bad.id)?.state).toBe("submitted");
+    await s.settler.stop();
+  });
+
+  it("caps resend bursts per tick, sends at most one to Sender, and rotates fairly", async () => {
+    const senderSent: string[] = [];
+    const sender: Sender = {
+      origin: "https://sender.test",
+      send: async (wire) => {
+        const sig = firstSignature(wire);
+        senderSent.push(sig);
+        return sig;
+      },
+      counters: () => ({ calls: senderSent.length, rateLimited: 0, errors: 0 }),
+    };
+    const s = await setup(4, { sender });
+    s.settler.wake();
+    await s.step();
+    const tick1Rpc = s.node.calls.filter((c) => c.method === "sendTransaction");
+    expect(tick1Rpc).toHaveLength(MAX_RESENDS_PER_TICK);
+    expect(senderSent).toHaveLength(1);
+    s.node.calls.length = 0;
+    await s.step();
+    const tick2Rpc = s.node.calls.filter((c) => c.method === "sendTransaction");
+    expect(tick2Rpc).toHaveLength(MAX_RESENDS_PER_TICK);
+    expect(senderSent).toHaveLength(2);
+    // Every order was resent across the two ticks; Sender rotated to a different signature.
+    expect(new Set(senderSent).size).toBe(2);
+    const allResent = [...tick1Rpc, ...tick2Rpc].map((c) =>
+      firstSignature(Buffer.from(c.params[0] as string, "base64")),
+    );
+    expect(new Set(allResent)).toEqual(new Set(s.orders.map((o) => o.signature)));
+    await s.settler.stop();
+  });
+
+  it("expires stuck orders via wall-clock fallback during prolonged RPC outages", async () => {
+    const s = await setup(1);
+    const [order] = s.orders;
+    if (order === undefined) throw new Error("no order");
+    s.chain.failStatuses = true;
+    s.chain.failHeight = true;
+    s.chain.ledger = null;
+    s.settler.wake();
+    await s.step();
+    expect(s.store.get(order.id)?.state).toBe("submitted");
+    s.clock.set(order.expiresAt + MAX_IN_FLIGHT_PAST_EXPIRY_MS);
+    await s.step();
+    expect(s.store.get(order.id)?.state).toBe("expired");
+    expect(s.settler.running()).toBe(false);
+  });
+
+  it("prunes finalReads whenever an order leaves inFlight", async () => {
+    const s = await setup(1);
+    const [order] = s.orders;
+    if (order?.signature == null) throw new Error("no order");
+    let visible = true;
+    const settler = createSettler({
+      store: { inFlight: () => (visible ? s.store.inFlight() : []), update: s.store.update },
+      rpc: {
+        getSignatureStatuses: async () => [null],
+        getBlockHeight: async () => order.lastValidBlockHeight + 1n,
+        sendTransaction: async () => order.signature ?? "",
+        getTransactions: async () => [null],
+      },
+      sender: null,
+      programAt: () => () => null,
+      clock: s.clock,
+      timers: s.timers,
+      log: captureLog(),
+    });
+    await settler.tick(); // records final_read
+    visible = false;
+    await settler.tick(); // order left inFlight -> pruned from finalReads
+    visible = true;
+    await settler.tick(); // must re-enter final_read instead of expiring immediately
+    expect(s.store.get(order.id)?.state).toBe("submitted");
   });
 });

@@ -1,11 +1,19 @@
 import type { PriceFillResult } from "@upb/coingecko/types";
 import { unixMs } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createReceiptQueue, MAX_READS, MAX_REPRICES } from "./receipts";
+import {
+  createReceiptQueue,
+  MAX_READS,
+  MAX_REPRICES,
+  READ_BACKOFF_BASE_MS,
+  READ_BACKOFF_MAX_MS,
+  readBackoffMs,
+} from "./receipts";
 import { createSettler, SETTLE_INTERVAL_MS } from "./settler";
 import { landedOrder } from "./testing-order";
 
@@ -71,14 +79,50 @@ describe("receipt queue", () => {
     expect(s.queue.pending()).toBe(false);
   });
 
-  it("reads a missing transaction again, at most MAX_READS times", async () => {
+  it("backs off exponentially on missing transactions and stops after MAX_READS", async () => {
     const s = await setup([noPool]);
     s.chain.landed.clear();
     s.queue.landed(s.order);
-    for (let i = 0; i < MAX_READS + 3; i += 1) await s.queue.run();
+    // First read runs immediately; running again before backoff elapses skips RPC.
+    await s.queue.run();
+    expect(s.chain.count("getTransactions")).toBe(1);
+    s.clock.advance(READ_BACKOFF_BASE_MS - 1);
+    await s.queue.run();
+    expect(s.chain.count("getTransactions")).toBe(1);
+    // Second read runs at +2 s; third waits +4 s (running at +2 s does nothing).
+    s.clock.advance(1);
+    await s.queue.run();
+    expect(s.chain.count("getTransactions")).toBe(2);
+    s.clock.advance(READ_BACKOFF_BASE_MS);
+    await s.queue.run();
+    expect(s.chain.count("getTransactions")).toBe(2);
+    // Drive the remaining reads using readBackoffMs.
+    for (let reads = 2; reads < MAX_READS + 2; reads += 1) {
+      s.clock.advance(readBackoffMs(reads));
+      await s.queue.run();
+    }
     expect(s.chain.count("getTransactions")).toBe(MAX_READS);
     expect(s.queue.pending()).toBe(false);
     expect(s.store.get(s.order.id)?.receipt).toBeNull();
+  });
+
+  it("backs off exponentially on RPC errors too, capped at READ_BACKOFF_MAX_MS", async () => {
+    const s = await setup([noPool]);
+    let calls = 0;
+    s.chain.getTransactions = async () => {
+      calls += 1;
+      throw new ApiError("upstream_unavailable", "rpc down");
+    };
+    s.queue.landed(s.order);
+    await s.queue.run();
+    expect(calls).toBe(1);
+    s.clock.advance(READ_BACKOFF_BASE_MS - 1);
+    await s.queue.run();
+    expect(calls).toBe(1);
+    s.clock.advance(1);
+    await s.queue.run();
+    expect(calls).toBe(2);
+    expect(readBackoffMs(10)).toBe(READ_BACKOFF_MAX_MS);
   });
 
   it("keeps the settler's ticker running until the receipt is written", async () => {
@@ -99,6 +143,7 @@ describe("receipt queue", () => {
     settler.wake();
     timers.tick(SETTLE_INTERVAL_MS);
     await settler.drain();
+    await settler.drainWork();
     expect(s.store.get(s.order.id)?.receipt).not.toBeNull();
     expect(settler.running()).toBe(false);
   });

@@ -57,9 +57,16 @@ describe("OrdersApi", () => {
     const { landed, other, api } = await setup();
     const view = api.findBySignature(landed.order.signature ?? "");
     if (view === null) throw new Error("not found");
+    expect("stages" in view).toBe(false);
+    expect("offer" in view).toBe(false);
     expect(orderStages(view)).toEqual(landed.order.stages);
     const built = api.get(other.order.id);
     expect(built === null ? "missing" : orderStages(built)).toBeNull();
+    // Before a receipt is written, OrderView exposes no stages (receipt stays null).
+    landed.store.update(landed.order.id, (o) => ({ ...o, receipt: null }));
+    const withoutReceipt = api.findBySignature(landed.order.signature ?? "");
+    expect(withoutReceipt?.receipt).toBeNull();
+    expect(withoutReceipt === null ? "missing" : orderStages(withoutReceipt)).toBeNull();
   });
 
   it("never writes and never calls the chain", async () => {

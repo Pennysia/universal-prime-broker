@@ -31,6 +31,19 @@ function sameBytes(a: Uint8Array | null, b: Uint8Array | null): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+/**
+ * Eviction priority when the store is at capacity (lower evicted first; null = never evict):
+ * 0: expired or failed orders, and built tickets already past expiresAt
+ * 1: active built orders whose ticket has not expired yet
+ * 2: unexpired landed orders (protects receipts and via-UPB attribution)
+ */
+function evictionTier(order: StoredOrder, now: number): number | null {
+  if (isInFlight(order)) return null;
+  if (order.state === "failed" || order.state === "expired") return 0;
+  if (order.state === "built") return now >= order.expiresAt ? 0 : 1;
+  return 2;
+}
+
 export function createMemoryOrderStore(options: MemoryOrderStoreOptions): OrderStore {
   const { clock } = options;
   const maxEntries = options.maxEntries ?? MAX_ORDERS;
@@ -66,14 +79,21 @@ export function createMemoryOrderStore(options: MemoryOrderStoreOptions): OrderS
     return order;
   };
 
-  /** Room for one more: drop the oldest order not in flight; refuse when all are in flight. */
-  const makeRoom = () => {
+  /**
+   * Room for one more: evict expired/failed orders first, then active built orders, then
+   * unexpired landed orders; never evict in-flight orders.
+   */
+  const makeRoom = (now: number) => {
     while (orders.size >= maxEntries) {
       let victim: string | null = null;
+      let victimTier = Number.POSITIVE_INFINITY;
       for (const [id, order] of orders) {
-        if (!isInFlight(order)) {
+        const tier = evictionTier(order, now);
+        if (tier === null) continue;
+        if (tier < victimTier) {
           victim = id;
-          break;
+          victimTier = tier;
+          if (tier === 0) break;
         }
       }
       if (victim === null) throw new ApiError("unavailable", "Order store is full");
@@ -83,7 +103,8 @@ export function createMemoryOrderStore(options: MemoryOrderStoreOptions): OrderS
 
   return {
     put(order) {
-      sweep(clock.now());
+      const now = clock.now();
+      sweep(now);
       const existing = orders.get(order.id);
       if (existing !== undefined) {
         throw new RangeError("order store: put may not replace an order; use update");
@@ -91,7 +112,7 @@ export function createMemoryOrderStore(options: MemoryOrderStoreOptions): OrderS
       if (order.signature !== null || order.signedWire !== null) {
         throw new RangeError("order store: only claimSubmit writes a signature");
       }
-      makeRoom();
+      makeRoom(now);
       orders.set(order.id, order);
     },
 

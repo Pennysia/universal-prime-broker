@@ -18,6 +18,8 @@ import { viewOf } from "./view";
 export interface OrdersModuleOptions {
   /** The fetch provider builds (and Sender) call through. */
   fetch: FetchFn;
+  /** Optional cap on retained build contexts (default MAX_CONTEXTS). */
+  maxContexts?: number;
 }
 
 /** Rent never changes in practice: read once per size, kept 6 h, served stale up to 18 h. */
@@ -34,7 +36,11 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
   return {
     id: "orders",
     create(ctx) {
-      const contexts = createContextBook({ clock: ctx.clock });
+      const contexts = createContextBook({
+        clock: ctx.clock,
+        store: ctx.stores.orders,
+        ...(options.maxContexts === undefined ? {} : { maxEntries: options.maxContexts }),
+      });
       const rent = rentReader(ctx);
       const senderUrl = ctx.config.solana.senderUrl;
       const sender =
@@ -47,24 +53,26 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               timers: ctx.timers,
               log: ctx.log,
             });
-      const build = buildRoute((body, signal, now) =>
-        buildOrder(
-          {
-            quote: () => ctx.services.get("quote"),
-            providers: ctx.providers,
-            rpc: ctx.rpc,
-            fetch: options.fetch,
-            clock: ctx.clock,
-            log: ctx.log,
-            random: ctx.random,
-            senderOn: sender !== null,
-            rent,
-            store: ctx.stores.orders,
-            contexts,
-          },
-          body,
-          { signal, now },
-        ),
+      const build = buildRoute(
+        (body, signal, now) =>
+          buildOrder(
+            {
+              quote: () => ctx.services.get("quote"),
+              providers: ctx.providers,
+              rpc: ctx.rpc,
+              fetch: options.fetch,
+              clock: ctx.clock,
+              log: ctx.log,
+              random: ctx.random,
+              senderOn: sender !== null,
+              rent,
+              store: ctx.stores.orders,
+              contexts,
+            },
+            body,
+            { signal, now },
+          ),
+        { store: ctx.stores.orders },
       );
       const receipts = createReceiptQueue({
         rpc: ctx.rpc,
@@ -84,22 +92,26 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         onLanded: (order) => receipts.landed(order),
         work: receipts,
       });
-      const submit = submitRoute(async (id, signed, now) => {
-        const order = await submitOrder(
-          {
-            store: ctx.stores.orders,
-            contexts,
-            rpc: ctx.rpc,
-            sender,
-            clock: ctx.clock,
-            log: ctx.log,
-            onSent: () => settler.wake(),
-          },
-          id,
-          signed,
-        );
-        return viewOf(order, now);
-      });
+      const submit = submitRoute(
+        async (id, signed, now, signal) => {
+          const order = await submitOrder(
+            {
+              store: ctx.stores.orders,
+              contexts,
+              rpc: ctx.rpc,
+              sender,
+              clock: ctx.clock,
+              log: ctx.log,
+              onSent: () => settler.wake(),
+            },
+            id,
+            signed,
+            signal,
+          );
+          return viewOf(order, now);
+        },
+        { store: ctx.stores.orders },
+      );
       const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
       const read = viewRoute((id) => api.get(id));
       return {
