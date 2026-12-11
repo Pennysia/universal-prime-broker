@@ -3,6 +3,7 @@
 import type { Raw } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import { useEffect, useMemo, useRef, useState } from "react";
+import errorStyles from "../../app/error.module.css";
 import { useResource } from "../../lib/api/useResource";
 import {
   assertCta,
@@ -36,10 +37,23 @@ import styles from "./TradeScreen.module.css";
 
 /** The trade screen: inputs, live offers against the market, and the one trade button. */
 export function TradeScreen() {
-  const tokensResource = useResource("tokens", (api, signal) => api.tokens({ signal }));
-  const metaResource = useResource("meta", (api, signal) => api.meta({ signal }));
+  const [tokensAttempt, setTokensAttempt] = useState(0);
+  const [metaAttempt, setMetaAttempt] = useState(0);
+  const tokensResource = useResource(
+    tokensAttempt === 0 ? "tokens" : `tokens:${tokensAttempt}`,
+    (api, signal) => api.tokens({ signal }),
+  );
+  const metaResource = useResource(
+    metaAttempt === 0 ? "meta" : `meta:${metaAttempt}`,
+    (api, signal) => api.meta({ signal }),
+  );
   const tokens = tokensResource.data?.tokens ?? null;
   const meta = metaResource.data;
+  const bootError = tokensResource.error ?? metaResource.error;
+  const retryBoot = () => {
+    if (tokensResource.error !== null) setTokensAttempt((n) => n + 1);
+    if (metaResource.error !== null) setMetaAttempt((n) => n + 1);
+  };
   const wallet = useWallet();
   const walletStore = useWalletStore();
   const wallets = useWallets();
@@ -186,6 +200,19 @@ export function TradeScreen() {
         ) : null}
       </Card>
       <div className={styles["column"]}>
+        {bootError !== null ? (
+          <div className={errorStyles["retryRow"]} role="alert">
+            <p className={styles["error"]}>
+              {tokensResource.error !== null
+                ? "Could not load token list: "
+                : "Could not load service info: "}
+              {errorCopy(bootError, "read").line}
+            </p>
+            <button type="button" className={errorStyles["secondary"]} onClick={retryBoot}>
+              Retry
+            </button>
+          </div>
+        ) : null}
         {event !== null ? (
           <OrderProgress
             event={event}

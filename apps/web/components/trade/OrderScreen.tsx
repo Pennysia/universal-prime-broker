@@ -1,8 +1,10 @@
 "use client";
 
-import { errorCodeOf } from "@upb/core/contract/errors";
+import { type AnyErrorCode, errorCodeOf } from "@upb/core/contract/errors";
 import type { OrderView } from "@upb/core/model/order";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import errorStyles from "../../app/error.module.css";
 import { useApi } from "../../lib/api/ApiProvider";
 import { useResource } from "../../lib/api/useResource";
 import { tokenLookup } from "../../lib/trade/offers";
@@ -16,12 +18,18 @@ import styles from "./TradeScreen.module.css";
 /** One order, read-only, read again while it is in flight or its receipt is still pending. */
 export function OrderScreen({ orderId }: { orderId: string }) {
   const api = useApi();
-  const tokens = useResource("tokens", (client, signal) => client.tokens({ signal }));
+  const [attempt, setAttempt] = useState(0);
+  const [tokensAttempt, setTokensAttempt] = useState(0);
+  const tokens = useResource(
+    tokensAttempt === 0 ? "tokens" : `tokens:${tokensAttempt}`,
+    (client, signal) => client.tokens({ signal }),
+  );
   const lookup = useMemo(() => tokenLookup(tokens.data?.tokens ?? []), [tokens.data]);
   const [order, setOrder] = useState<OrderView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<AnyErrorCode | null>(null);
 
   useEffect(() => {
+    if (attempt < 0) return;
     const controller = new AbortController();
     let timer: number | null = null;
     let reads = 0;
@@ -31,15 +39,15 @@ export function OrderScreen({ orderId }: { orderId: string }) {
         (view) => {
           if (controller.signal.aborted) return;
           setOrder(view);
-          setError(null);
+          setErrorCode(null);
           const wait = nextOrderRead(view);
           if (wait !== null && reads < RECEIPT_POLL.maxReads) timer = window.setTimeout(read, wait);
         },
         (failure: unknown) => {
           if (controller.signal.aborted) return;
-          const copy = errorCopy(errorCodeOf(failure) ?? "internal", "read");
-          setError(copy.line);
-          if (copy.retryable && reads < RECEIPT_POLL.maxReads) {
+          const code = errorCodeOf(failure) ?? "internal";
+          setErrorCode(code);
+          if (errorCopy(code, "read").retryable && reads < RECEIPT_POLL.maxReads) {
             timer = window.setTimeout(read, RECEIPT_POLL.pendingMs);
           }
         },
@@ -50,11 +58,40 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       controller.abort();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [api, orderId]);
+  }, [api, orderId, attempt]);
+
+  const retry = () => {
+    setErrorCode(null);
+    setAttempt((n) => n + 1);
+    if (tokens.error !== null) setTokensAttempt((n) => n + 1);
+  };
 
   return (
     <div className={styles["column"]}>
-      {error !== null ? <p className={styles["error"]}>{error}</p> : null}
+      {errorCode === "not_found" ? (
+        <div className={errorStyles["notice"]} role="alert">
+          <p className={styles["error"]}>Order not found.</p>
+          <p className={errorStyles["message"]}>
+            Orders expire after 24 hours or when the server restarts. If this swap landed on chain,
+            you can inspect it in your wallet report.
+          </p>
+          <div className={errorStyles["actions"]}>
+            <Link href="/report" className={errorStyles["primary"]}>
+              Go to Report
+            </Link>
+            <button type="button" className={errorStyles["secondary"]} onClick={retry}>
+              Retry
+            </button>
+          </div>
+        </div>
+      ) : errorCode !== null ? (
+        <div className={errorStyles["retryRow"]} role="alert">
+          <p className={styles["error"]}>{errorCopy(errorCode, "read").line}</p>
+          <button type="button" className={errorStyles["secondary"]} onClick={retry}>
+            Retry
+          </button>
+        </div>
+      ) : null}
       {order !== null ? <OrderSummary order={order} tokens={lookup} /> : null}
       {order !== null && order.receipt !== null ? <Receipt row={order.receipt.row} /> : null}
     </div>

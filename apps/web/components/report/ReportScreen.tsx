@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { ReportView } from "@upb/core/model/report";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import errorStyles from "../../app/error.module.css";
 import { useResource } from "../../lib/api/useResource";
 import { reportAttribution } from "../../lib/report/attribution";
 import { reportPrecision } from "../../lib/report/plan";
@@ -19,14 +22,33 @@ import { ReportProgress } from "./ReportProgress";
 import styles from "./ReportScreen.module.css";
 import { SummaryCards } from "./SummaryCards";
 
-/** The report page: badge, progress, cards, fills, drawer, assumptions, attribution. */
-export function ReportScreen({ reportId }: { reportId: string }) {
+interface ReportScreenBodyProps {
+  reportId: string;
+  attempt: number;
+  fallbackView: ReportView | null;
+  onView: (view: ReportView) => void;
+  onRetry: () => void;
+}
+
+function ReportScreenBody({
+  reportId,
+  attempt,
+  fallbackView,
+  onView,
+  onRetry,
+}: ReportScreenBodyProps) {
   const state = useReport(reportId);
-  const meta = useResource("meta", (api, signal) => api.meta({ signal }));
+  const meta = useResource(attempt === 0 ? "meta" : `meta:${attempt}`, (api, signal) =>
+    api.meta({ signal }),
+  );
   const [open, setOpen] = useState<string | null>(null);
-  const view = state.view;
+  const view = state.view ?? fallbackView;
   const waiting = view !== null && view.progress.nextPriceAt !== null && state.phase === "polling";
   const now = useNow(waiting);
+
+  useEffect(() => {
+    if (state.view !== null) onView(state.view);
+  }, [state.view, onView]);
 
   useEffect(() => {
     if (open === null) return;
@@ -43,9 +65,19 @@ export function ReportScreen({ reportId }: { reportId: string }) {
       <main>
         <h1>Report</h1>
         {pollError === null ? null : (
-          <p className={styles["error"]} role="alert">
-            {pollError}
-          </p>
+          <div className={errorStyles["retryRow"]} role="alert">
+            <p className={styles["error"]}>{pollError}</p>
+            <div className={errorStyles["actions"]}>
+              <button type="button" className={errorStyles["secondary"]} onClick={onRetry}>
+                Retry
+              </button>
+              {state.error === "not_found" ? (
+                <Link href="/report" className={errorStyles["primary"]}>
+                  New report
+                </Link>
+              ) : null}
+            </div>
+          </div>
         )}
       </main>
     );
@@ -67,9 +99,12 @@ export function ReportScreen({ reportId }: { reportId: string }) {
       <ReportProgress view={view} now={now} />
       <ReportNotice view={view} />
       {pollError === null ? null : (
-        <p className={styles["error"]} role="alert">
-          {pollError}
-        </p>
+        <div className={errorStyles["retryRow"]} role="alert">
+          <p className={styles["error"]}>{pollError}</p>
+          <button type="button" className={errorStyles["secondary"]} onClick={onRetry}>
+            Retry
+          </button>
+        </div>
       )}
       {view.summary === null ? null : (
         <>
@@ -89,5 +124,23 @@ export function ReportScreen({ reportId }: { reportId: string }) {
       </section>
       {row === null ? null : <FillDrawer row={row} onClose={() => setOpen(null)} />}
     </main>
+  );
+}
+
+/** The report page: badge, progress, cards, fills, drawer, assumptions, attribution. */
+export function ReportScreen({ reportId }: { reportId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [last, setLast] = useState<{ id: string; view: ReportView } | null>(null);
+  const onView = useCallback((view: ReportView) => setLast({ id: reportId, view }), [reportId]);
+  const fallbackView = last !== null && last.id === reportId ? last.view : null;
+  return (
+    <ReportScreenBody
+      key={`${reportId}:${attempt}`}
+      reportId={reportId}
+      attempt={attempt}
+      fallbackView={fallbackView}
+      onView={onView}
+      onRetry={() => setAttempt((n) => n + 1)}
+    />
   );
 }
