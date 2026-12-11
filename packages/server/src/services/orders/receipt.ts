@@ -152,9 +152,10 @@ function fromFill(rpc: ReceiptDeps["rpc"], fill: string): ReceiptDeps["rpc"] {
 /**
  * The wallet's own dated swaps in the window before the fill, as a report's discovery lists
  * them (same reader, same parser). The scan starts at the fill, so only the window is read.
- * The fill's own second is left out: a swap in it can never step the reference back. A scan
- * cut short by its cap or page limit before the window's start leaves them unknown (null),
- * never "none"; a failed read throws. Either way the receipt is read again later.
+ * The fill's own second is kept: an earlier swap in it can step a prior-trade reference back,
+ * as on the report row. A scan cut short by its cap or page limit before the window's start
+ * leaves them unknown (null), never "none"; a failed read throws. Either way the receipt is
+ * read again later.
  */
 export async function ownSwapsBefore(
   rpc: ReceiptDeps["rpc"],
@@ -164,7 +165,7 @@ export async function ownSwapsBefore(
     wallet: swap.wallet as string as Address,
     cap: OWN_SWAP_SCAN_CAP,
     from: unixMs(swap.blockTime - OWN_SWAP_LOOKBACK_MS),
-    to: unixMs(swap.blockTime - 1),
+    to: swap.blockTime,
   });
   if (!found.complete) return null;
   return found.swaps.flatMap(({ swap: s }) =>

@@ -254,6 +254,28 @@ describe("readReceipt", () => {
     expect(read.flat()).toEqual([tx.signature, "earlier-own-swap"]);
   });
 
+  it("keeps an own swap in the fill's second, at an earlier slot, as the report does", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const tx = chain.landed.get(order.signature ?? "");
+    if (tx === undefined || tx.blockTime === null) throw new Error("no tx");
+    const at = tx.blockTime;
+    chain.landed.set("same-second-swap", {
+      ...tx,
+      signature: "same-second-swap",
+      slot: tx.slot - 1n,
+    });
+    chain.history = [
+      { signature: tx.signature, slot: tx.slot, blockTime: at, failed: false },
+      { signature: "same-second-swap", slot: tx.slot - 1n, blockTime: at, failed: false },
+    ];
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(cg.asked[0]?.ownSwaps).toEqual([
+      { signature: "same-second-swap", blockTime: at, mints: [SOL, USDC] },
+    ]);
+  });
+
   it("scans from the fill, so later signatures never crowd out the window", async () => {
     const clock = fixedClock();
     const { order, chain } = await landedOrder(KEYS, clock);
