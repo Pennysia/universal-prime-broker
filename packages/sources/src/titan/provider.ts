@@ -207,6 +207,13 @@ export function createTitanProvider(options: TitanOptions): Provider {
       ctx.log.warn("quote.refused", { provider: "titan", reason: parsed.reason });
       return { ok: false, status: parsed.status };
     }
+    if (
+      parsed.build.expiresAt !== null &&
+      (parsed.build.expiresAt <= ctx.clock.now() || parsed.build.expiresAt < answer.startedAt)
+    ) {
+      ctx.log.warn("quote.refused", { provider: "titan", reason: "expired" });
+      return { ok: false, status: "invalid_response" };
+    }
     return { ok: true, build: parsed.build, startedAt: answer.startedAt, ...accounts };
   }
 

@@ -3,7 +3,7 @@ import { address } from "@solana/kit";
 import { mint, raw, type Wallet, wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import { fixedClock } from "@upb/testkit/clock";
-import { type FixtureResponse, fixtureFetch } from "@upb/testkit/fetch";
+import { fixtureFetch } from "@upb/testkit/fetch";
 import { loadFixture } from "@upb/testkit/fixtures";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
@@ -51,7 +51,11 @@ async function fixtureFor(taker: Wallet, sell = SOL, buy = USDC): Promise<string
   return text;
 }
 
-function setup(routes: Record<string, FixtureResponse>, key = "test-titan-key") {
+function setup(
+  routes: Parameters<typeof fixtureFetch>[0],
+  key = "test-titan-key",
+  signal = new AbortController().signal,
+) {
   const clock = fixedClock();
   const timers = fakeTimers(clock);
   const log = captureLog();
@@ -62,7 +66,7 @@ function setup(routes: Record<string, FixtureResponse>, key = "test-titan-key") 
     timers,
     rules: TITAN_RULES,
   });
-  const ctx: ProviderContext = { fetch, clock, log, signal: new AbortController().signal };
+  const ctx: ProviderContext = { fetch, clock, log, signal };
   return { provider, ctx, calls, clock, timers, log };
 }
 
@@ -232,6 +236,52 @@ describe("createTitanProvider", () => {
     expect(
       await provider.build({ ...first.quote, payload: { provider: "jupiter" } }, REAL_TAKER, ctx),
     ).toEqual({ ok: false, status: "invalid_response" });
+  });
+
+  it("forwards future expiresAtMs and rejects already-expired responses on quote and build", async () => {
+    const req: QuoteRequest = { ...solToUsdc, taker: REAL_TAKER };
+    const qUrl = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
+    const bUrl = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "build").toString();
+    const base = await fixtureFor(REAL_TAKER);
+    const withExpiry = (ms: number) =>
+      base.replace(
+        '"computeUnitsSafe": 171486',
+        `"computeUnitsSafe": 171486, "expiresAtMs": ${ms}`,
+      );
+
+    // Future expiresAtMs is preserved on quote; build refuses an already-expired rebuild.
+    const live = setup({
+      [`GET ${qUrl}`]: () => ({
+        body: withExpiry(live.clock.now() + 5_000),
+        headers: { "content-type": "application/json" },
+      }),
+      [`GET ${bUrl}`]: () => ({
+        body: withExpiry(live.clock.now()),
+        headers: { "content-type": "application/json" },
+      }),
+    });
+    const quoted = await live.provider.quote(req, live.ctx);
+    if (!quoted.ok) throw new Error(quoted.status);
+    expect(quoted.quote.expiresAt).toBe(live.clock.now() + 5_000);
+    live.clock.advance(1_000);
+    expect(await live.provider.build(quoted.quote, REAL_TAKER, live.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+
+    // Quote that expires in flight during round-trip latency is also refused.
+    const stale = setup({
+      [`GET ${qUrl}`]: () => {
+        const exp = stale.clock.now() + 200;
+        stale.clock.advance(250);
+        return { body: withExpiry(exp), headers: { "content-type": "application/json" } };
+      },
+    });
+    expect(await stale.provider.quote(req, stale.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+    expect(stale.log.entries.some((e) => e.fields["reason"] === "expired")).toBe(true);
   });
 
   it("answers needs_wallet without a stand-in and unavailable for an unreviewed mint", async () => {

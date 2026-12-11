@@ -450,6 +450,27 @@ describe("parseTitanSwap", () => {
     expect(parseTitanSwap(json, request, await accounts()).ok).toBe(true);
   });
 
+  it("accepts positive expiresAtMs and refuses zero or unsafe integers", async () => {
+    const mine = await accounts();
+    const valid = withRoute(parsedFixture(), (r) => {
+      r["expiresAtMs"] = 1_800_000_005_000;
+    });
+    const parsed = parseTitanSwap(valid, request, mine);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    expect(parsed.build.expiresAt).toBe(1_800_000_005_000);
+
+    for (const badExpiry of [0, 9_007_199_254_740_992n]) {
+      const bad = withRoute(parsedFixture(), (r) => {
+        r["expiresAtMs"] = badExpiry;
+      });
+      expect(parseTitanSwap(bad, request, mine)).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "expires_at",
+      });
+    }
+  });
+
   it("refuses invalid JSON text", async () => {
     expect(parseTitanSwapText("{not json", request, await accounts())).toEqual({
       ok: false,
