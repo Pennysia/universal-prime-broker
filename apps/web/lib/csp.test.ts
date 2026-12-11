@@ -60,6 +60,33 @@ describe("buildCsp", () => {
     );
     expect(csp).toContain("'nonce-");
   });
+
+  it.each([false, true])(
+    "keeps script-src strictly nonce-only when privy is enabled (dev=%s)",
+    (dev) => {
+      const csp = buildCsp(NONCE, dev, { privy: true });
+      const script = directive(csp, "script-src");
+      expect(script).toContain(`'nonce-${NONCE}'`);
+      expect(script).toContain("'strict-dynamic'");
+      expect(script).not.toContain("'unsafe-inline'");
+      expect(script.some((source) => source.startsWith("http") || source === "*")).toBe(false);
+    },
+  );
+
+  it("admits exact Privy Solana-only origins only when privy is enabled", () => {
+    const withoutPrivy = buildCsp(NONCE, false);
+    expect(withoutPrivy).not.toContain("auth.privy.io");
+    expect(withoutPrivy).not.toContain("frame-src");
+
+    const withPrivy = buildCsp(NONCE, false, { privy: true });
+    expect(directive(withPrivy, "frame-src")).toContain("https://auth.privy.io");
+    expect(directive(withPrivy, "child-src")).toContain("https://auth.privy.io");
+    expect(directive(withPrivy, "connect-src")).toContain("https://auth.privy.io");
+    expect(directive(withPrivy, "connect-src")).toContain("https://api.mainnet-beta.solana.com");
+    expect(directive(withPrivy, "connect-src")).toContain("wss://api.mainnet-beta.solana.com");
+    expect(directive(withPrivy, "style-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directive(withPrivy, "frame-ancestors")).toEqual(["'none'"]);
+  });
 });
 
 describe("forwarding headers", () => {

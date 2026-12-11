@@ -17,7 +17,7 @@ type SignInComponent = ComponentType<PrivySignInProps>;
 
 const LOAD_FAILED = "Sign-in could not load. Check your connection, then try again.";
 
-function toWalletState(snapshot: PrivySnapshot | null): WalletState {
+export function toWalletState(snapshot: PrivySnapshot | null): WalletState {
   if (snapshot === null) {
     return { status: "disconnected", name: null, address: null, error: null };
   }

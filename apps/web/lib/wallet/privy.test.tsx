@@ -1,0 +1,237 @@
+import { type UnixMs, wallet } from "@upb/core/model/amount";
+import { describe, expect, it } from "vitest";
+import { Avatar } from "../../components/wallet/Avatar";
+import { PrivyWalletButtonView, WalletButton } from "../../components/wallet/WalletButton";
+import { markup, structure } from "../ui/testing";
+import type { PrivySnapshot } from "./privy-bridge";
+import { isInAppBrowser, parsePrivyAppId } from "./privy-config";
+import { PrivyWalletProvider, toWalletState } from "./privy-lazy";
+import type { WalletState } from "./store";
+import type { WalletAuth } from "./WalletProvider";
+
+const noop = () => {};
+const asyncNoop = async () => {};
+const ADDR = wallet("11111111111111111111111111111111");
+
+const DISCONNECTED: WalletState = {
+  status: "disconnected",
+  name: null,
+  address: null,
+  error: null,
+};
+
+function makeSnapshot(patch: Partial<PrivySnapshot> = {}): PrivySnapshot {
+  return {
+    ready: true,
+    authenticated: false,
+    address: null,
+    walletName: null,
+    embedded: false,
+    authError: null,
+    openSignIn: noop,
+    signOut: asyncNoop,
+    signTransaction: async (_tx: Uint8Array, _expiresAt: UnixMs) => new Uint8Array(),
+    exportKey: null,
+    ...patch,
+  };
+}
+
+describe("parsePrivyAppId", () => {
+  it("returns null for unset, blank, whitespace-only, or malformed values", () => {
+    expect(parsePrivyAppId(undefined)).toBeNull();
+    expect(parsePrivyAppId("")).toBeNull();
+    expect(parsePrivyAppId("   \t\n ")).toBeNull();
+    expect(parsePrivyAppId("short")).toBeNull();
+    expect(parsePrivyAppId("bad id with spaces")).toBeNull();
+    expect(parsePrivyAppId("<script>alert(1)</script>")).toBeNull();
+  });
+
+  it("trims and returns a non-empty app id", () => {
+    expect(parsePrivyAppId("  clprivy12345  ")).toBe("clprivy12345");
+  });
+});
+
+describe("isInAppBrowser", () => {
+  it("detects common mobile in-app webviews that block Google OAuth", () => {
+    expect(isInAppBrowser("Mozilla/5.0 (iPhone) Instagram 312.0.0")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) FBAN/FBIOS")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 Line/14.1.0")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 MicroMessenger/8.0")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36")).toBe(true);
+  });
+
+  it("returns false for regular desktop and mobile browsers", () => {
+    expect(isInAppBrowser("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0.0.0")).toBe(
+      false,
+    );
+    expect(isInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/604.1")).toBe(false);
+    expect(isInAppBrowser("")).toBe(false);
+  });
+});
+
+describe("toWalletState", () => {
+  it("maps null and signed-out snapshots to disconnected", () => {
+    expect(toWalletState(null)).toEqual(DISCONNECTED);
+    expect(toWalletState(makeSnapshot({ authenticated: false }))).toEqual(DISCONNECTED);
+  });
+
+  it("maps authenticated without an address to connecting", () => {
+    expect(toWalletState(makeSnapshot({ authenticated: true, address: null }))).toEqual({
+      status: "connecting",
+      name: "Pennysia wallet",
+      address: null,
+      error: null,
+    });
+  });
+
+  it("maps authenticated with an address to connected", () => {
+    expect(
+      toWalletState(
+        makeSnapshot({
+          authenticated: true,
+          address: ADDR,
+          walletName: "Pennysia wallet",
+          embedded: true,
+        }),
+      ),
+    ).toEqual({
+      status: "connected",
+      name: "Pennysia wallet",
+      address: ADDR,
+      error: null,
+    });
+  });
+});
+
+describe("PrivyWalletProvider SSR", () => {
+  it("renders Log in and Sign up in loading state without invoking the lazy loader during SSR", () => {
+    let loaded = false;
+    const html = markup(
+      <PrivyWalletProvider
+        appId="cltestapp"
+        nonce="AAECAwQFBgcICQoLDA0ODw=="
+        load={async () => {
+          loaded = true;
+          return () => null;
+        }}
+      >
+        <WalletButton />
+      </PrivyWalletProvider>,
+    );
+    expect(loaded).toBe(false);
+    expect(html).toContain(">Log in<");
+    expect(html).toContain(">Loading…<");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("Avatar", () => {
+  it("renders a pure SVG gradient and person silhouette with zero inline styles", () => {
+    const html = markup(<Avatar address={ADDR} size={36} />);
+    expect(html).toContain("<svg ");
+    expect(html).toContain('width="36"');
+    expect(html).toContain('height="36"');
+    expect(html).toContain("<radialGradient ");
+    expect(html).toContain("<clipPath ");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("PrivyWalletButtonView", () => {
+  const baseAuth: WalletAuth = {
+    mode: "privy",
+    embedded: false,
+    signedIn: false,
+    loading: false,
+    authError: null,
+    openSignIn: noop,
+    exportKey: null,
+  };
+
+  const render = (state: WalletState, auth: WalletAuth, open: boolean, copied = false) =>
+    structure(
+      <PrivyWalletButtonView
+        state={state}
+        auth={auth}
+        open={open}
+        copied={copied}
+        onToggle={noop}
+        onClose={noop}
+        onSignIn={noop}
+        onCopy={noop}
+        onExportKey={noop}
+        onSignOut={noop}
+      />,
+    );
+
+  it("shows Log in and Sign up when signed out and ready", () => {
+    const html = render(DISCONNECTED, baseAuth, false);
+    expect(html).toContain(">Log in<");
+    expect(html).toContain(">Sign up<");
+    expect(html).not.toContain('disabled=""');
+  });
+
+  it("disables buttons and shows Loading… while Privy boots", () => {
+    const html = render(DISCONNECTED, { ...baseAuth, loading: true }, false);
+    expect(html).toContain(">Log in<");
+    expect(html).toContain(">Loading…<");
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it("surfaces auth errors with role=status", () => {
+    const html = render(
+      DISCONNECTED,
+      { ...baseAuth, authError: "For Google sign-in, open this page in Safari or Chrome." },
+      false,
+    );
+    expect(html).toContain(
+      '<p role="status">For Google sign-in, open this page in Safari or Chrome.</p>',
+    );
+  });
+
+  it("shows setup fallback when authenticated before a wallet is ready", () => {
+    const html = render(DISCONNECTED, { ...baseAuth, signedIn: true }, false);
+    expect(html).toContain("Setting up wallet… · Sign out");
+  });
+
+  it("shows Avatar and embedded wallet menu including Export wallet (private key)", () => {
+    const connected: WalletState = {
+      status: "connected",
+      name: "Pennysia wallet",
+      address: ADDR,
+      error: null,
+    };
+    const html = render(
+      connected,
+      { ...baseAuth, signedIn: true, embedded: true, exportKey: asyncNoop },
+      true,
+    );
+    expect(html).toContain("<svg ");
+    expect(html).toContain("1111…1111");
+    expect(html).toContain("Pennysia wallet");
+    expect(html).toContain("Copy address");
+    expect(html).toContain('href="/portfolio"');
+    expect(html).toContain('href="/report?wallet=11111111111111111111111111111111"');
+    expect(html).toContain("Export wallet (private key)");
+    expect(html).toContain("Sign out");
+  });
+
+  it("omits Export wallet (private key) for external Solana wallets connected through Privy", () => {
+    const connected: WalletState = {
+      status: "connected",
+      name: "Phantom",
+      address: ADDR,
+      error: null,
+    };
+    const html = render(
+      connected,
+      { ...baseAuth, signedIn: true, embedded: false, exportKey: null },
+      true,
+      true,
+    );
+    expect(html).toContain("Phantom");
+    expect(html).toContain("Address copied");
+    expect(html).not.toContain("Export wallet (private key)");
+    expect(html).toContain("Sign out");
+  });
+});

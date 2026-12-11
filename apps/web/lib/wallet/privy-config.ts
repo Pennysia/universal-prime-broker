@@ -18,7 +18,7 @@ export function privyAppId(env: NodeJS.ProcessEnv = process.env): string | null 
  * Used to omit Google from the Privy login modal and show a helpful tip.
  */
 const IN_APP_UA =
-  /FBAN|FBAV|Instagram|Line\/|Twitter|X\/|Telegram|WeChat|MicroMessenger|Snapchat|TikTok|Discord/i;
+  /FBAN|FBAV|Instagram|Line\/|Twitter|X\/|Telegram|WeChat|MicroMessenger|Snapchat|TikTok|Discord|;\s*wv\)/i;
 
 export function isInAppBrowser(userAgent: string): boolean {
   return IN_APP_UA.test(userAgent);
