@@ -131,7 +131,7 @@ without enumerating error codes (`https://docs.0x.org/openapi/solana-swap-apis.j
 
 | Answer | Status |
 |---|---|
-| `400` with no-route / insufficient-liquidity `code` or `error` text | `no_route` |
+| `400` / `422` with no-route / no-liquidity / insufficient-liquidity `code` or `error` text | `no_route` |
 | Other `400` / `422` | `invalid_response` |
 | `429` | `rate_limited` (`Retry-After`, else `x-ratelimit-reset`, capped at 60 s) |
 | `401`, `403`, `5xx` | `unavailable` |

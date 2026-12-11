@@ -41,6 +41,16 @@ describe("zeroxFailure", () => {
     expect(
       zeroxFailure(failed(400, { body: { code: "INVALID_INPUT", error: "Bad mint address" } })),
     ).toBe("invalid_response");
+    expect(
+      zeroxFailure(
+        failed(400, { body: { code: "INVALID_INPUT", error: "Unknown liquidity source" } }),
+      ),
+    ).toBe("invalid_response");
+    expect(
+      zeroxFailure(
+        failed(422, { body: { code: "BAD_REQUEST", error: "Liquidity router schema error" } }),
+      ),
+    ).toBe("invalid_response");
     expect(zeroxFailure(failed(400, { body: null }))).toBe("invalid_response");
     expect(zeroxFailure(failed(200, { status: "invalid_response" }))).toBe("invalid_response");
   });

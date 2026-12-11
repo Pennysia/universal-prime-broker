@@ -2,9 +2,9 @@
  * 0x Solana Swap API HTTP failures → `ProviderStatus` (zerox/NOTES.md).
  * OpenAPI documents 400 and 500 JSON `{code, error, zid?}` without enumerating codes, and Kong
  * answers 401 `{"message":"No API key found in request"}` when auth fails. We map clear
- * no-route / insufficient-liquidity 400s to `no_route`, auth failures (401/403) and 5xx to
- * `unavailable`, 429 to `rate_limited` with Retry-After / x-ratelimit-reset back-off fed into
- * the pace gate, and unknown 4xx / bad bodies to `invalid_response` (fail closed).
+ * no-route / no-liquidity / insufficient-liquidity 400/422 responses to `no_route`, auth failures
+ * (401/403) and 5xx to `unavailable`, 429 to `rate_limited` with Retry-After / x-ratelimit-reset
+ * back-off fed into the pace gate, and unknown 4xx / bad bodies to `invalid_response` (fail closed).
  */
 import type { HttpAnswer, ProviderFailure } from "../http-source";
 import { asRecord } from "../instruction";
@@ -12,7 +12,7 @@ import { MAX_BACKOFF_MS } from "../pace";
 
 export type ZeroxHttpFailure = Extract<HttpAnswer, { ok: false }>;
 
-const NO_ROUTE = /no[_ -]?route|no[_ -]?liquidity|insufficient[_ -]?liquidity|liquidity/i;
+const NO_ROUTE = /no[_ -]?route|no[_ -]?liquidity|insufficient[_ -]?liquidity/i;
 
 function errorFields(body: unknown): string {
   const record = asRecord(body);
