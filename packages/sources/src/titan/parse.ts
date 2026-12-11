@@ -19,10 +19,10 @@ import type { Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
-import { asAddress, asMint, asRecord } from "../instruction";
-import { venueLabel } from "../labels";
-import { MAX_LOOKUP_TABLES, MAX_ROUTE_HOPS, routeHash } from "../route";
+import { asAddress, asRecord } from "../instruction";
+import { MAX_LOOKUP_TABLES } from "../route";
 import { checkTitanSwap, extractTitanSwap } from "./instruction";
+import { parseTitanRoute } from "./route";
 
 export interface TitanBuild {
   out: Raw;
@@ -41,7 +41,6 @@ export type TitanParse =
 
 const bad = (reason: string): TitanParse => ({ ok: false, status: "invalid_response", reason });
 const MAX_CU = 1_400_000n;
-const PPB_TOTAL = 1_000_000_000;
 
 /** Parses JSON text preserving integers above 2^53 as exact bigints; null on syntax error. */
 export function parseTitanJson(text: string, options?: ParseOptions): JsonExact | null {
@@ -76,34 +75,6 @@ export function readRaw(value: unknown): { ok: true; value: Raw } | { ok: false;
   } catch {
     return { ok: false, reason: "amounts" };
   }
-}
-
-function parseSteps(value: unknown): { hops: RouteHop[]; keys: string[] } | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ROUTE_HOPS) return null;
-  const hops: RouteHop[] = [];
-  const keys: string[] = [];
-  for (const item of value) {
-    const step = asRecord(item);
-    const ammKey = asAddress(step?.["ammKey"]);
-    const inMint = asMint(step?.["inputMint"]);
-    const outMint = asMint(step?.["outputMint"]);
-    const label = step?.["label"];
-    const alloc = step?.["allocPpb"];
-    const inAmt = readRaw(step?.["inAmount"]);
-    const outAmt = readRaw(step?.["outAmount"]);
-    if (ammKey === null || inMint === null || outMint === null || typeof label !== "string") {
-      return null;
-    }
-    if (!inAmt.ok || !outAmt.ok || inAmt.value <= 0n || outAmt.value <= 0n) return null;
-    if (typeof alloc !== "number" || !Number.isInteger(alloc) || alloc < 1 || alloc > PPB_TOTAL) {
-      return null;
-    }
-    const share = Math.min(10_000, Math.max(1, Math.round(alloc / 100_000)));
-    const venue = venueLabel({ program: null, label, pool: ammKey });
-    hops.push({ venue, inMint, outMint, shareBps: share });
-    keys.push(`${ammKey}:${inMint}:${outMint}:${alloc}`);
-  }
-  return { hops, keys };
 }
 
 function parseTables(value: unknown): Address[] | null {
@@ -162,6 +133,10 @@ export function parseTitanSwap(
   if (!inAmount.ok) return bad(inAmount.reason);
   if (!outAmount.ok) return bad(outAmount.reason);
   if (inAmount.value !== topAmount.value) return bad("amount_mismatch");
+  const slippage = route["slippageBps"];
+  if (typeof slippage !== "number" || !Number.isInteger(slippage)) {
+    return bad("slippage_mismatch");
+  }
   const providerMin = floorAfterSlippage(outAmount.value, request.slippageBps);
   const echo = checkEcho(request, {
     inMint: body["inputMint"],
@@ -169,11 +144,11 @@ export function parseTitanSwap(
     amountIn: topAmount.value,
     out: outAmount.value,
     providerMin,
-    slippageBps: route["slippageBps"],
+    slippageBps: slippage,
   });
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
-  const steps = parseSteps(route["steps"]);
-  if (steps === null) return bad("route_plan");
+  const parsedRoute = parseTitanRoute(route["steps"], request, outAmount.value);
+  if (!parsedRoute.ok) return bad(parsedRoute.reason);
   const extracted = extractTitanSwap(route["instructions"], accounts);
   if (!extracted.ok) return bad(extracted.reason);
   const refused = checkTitanSwap(extracted.swap, request, accounts);
@@ -189,8 +164,8 @@ export function parseTitanSwap(
     build: {
       out: outAmount.value,
       providerMin,
-      route: steps.hops,
-      routeHash: routeHash("titan", steps.keys),
+      route: parsedRoute.hops,
+      routeHash: parsedRoute.routeHash,
       swap: extracted.swap,
       lookupTables,
       cuHint,
