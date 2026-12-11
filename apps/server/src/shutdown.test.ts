@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { Agent, createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
@@ -125,7 +125,7 @@ describe("createShutdown", () => {
     expect(steps.filter((step) => step.startsWith("exit"))).toEqual(["exit 0"]);
   });
 
-  it("lets an in-flight HTTP request complete before app.stop() runs", async () => {
+  it("closes an in-flight HTTP/1.1 keep-alive connection cleanly before app.stop() runs", async () => {
     const steps: string[] = [];
     const clock = fixedClock(0);
     const timers = fakeTimers(clock);
@@ -139,10 +139,11 @@ describe("createShutdown", () => {
       entered.resolve();
       void release.promise.then(() => {
         steps.push("request.end");
-        res.writeHead(200, { "content-type": "application/json", connection: "close" });
+        res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, appStopped }));
       });
     });
+    server.keepAliveTimeout = 65_000;
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
 
@@ -164,24 +165,118 @@ describe("createShutdown", () => {
       graceMs: SHUTDOWN_GRACE_MS,
     });
 
-    const responsePromise = fetch(`http://127.0.0.1:${port}/in-flight`, {
-      headers: { connection: "close" },
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    try {
+      const responsePromise = new Promise<{
+        status: number;
+        connection: string | undefined;
+        body: string;
+      }>((resolve, reject) => {
+        const req = httpRequest(
+          { hostname: "127.0.0.1", port, path: "/in-flight", agent },
+          (res) => {
+            let body = "";
+            res.setEncoding("utf8");
+            res.on("data", (chunk) => {
+              body += chunk;
+            });
+            res.on("end", () =>
+              resolve({
+                status: res.statusCode ?? 0,
+                connection: res.headers.connection,
+                body,
+              }),
+            );
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+      await entered.promise;
+
+      const done = shutdown("SIGTERM");
+      await settle();
+      expect(steps).toEqual(["request.start", "app.drain"]);
+      expect(appStopped).toBe(false);
+
+      release.resolve();
+      const response = await responsePromise;
+      await done;
+
+      expect(response.status).toBe(200);
+      expect(response.connection).toBe("close");
+      expect(JSON.parse(response.body)).toEqual({ ok: true, appStopped: false });
+      expect(steps).toEqual(["request.start", "app.drain", "request.end", "app.stop", "exit 0"]);
+      expect(timers.pending()).toBe(0);
+    } finally {
+      agent.destroy();
+    }
+  });
+
+  it("closes a keep-alive connection after a response whose headers were already sent", async () => {
+    const steps: string[] = [];
+    const clock = fixedClock(0);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const entered = deferred();
+    const release = deferred();
+
+    const server = createServer((_req, res) => {
+      steps.push("request.start");
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.write("part-1:");
+      entered.resolve();
+      void release.promise.then(() => {
+        steps.push("request.end");
+        res.end("part-2");
+      });
     });
-    await entered.promise;
+    server.keepAliveTimeout = 65_000;
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
 
-    const done = shutdown("SIGTERM");
-    await settle();
-    expect(steps).toEqual(["request.start", "app.drain"]);
-    expect(appStopped).toBe(false);
+    const shutdown = createShutdown({
+      app: {
+        stop: async () => {
+          steps.push("app.stop");
+        },
+      },
+      server,
+      log,
+      timers,
+      now: () => clock.now(),
+      exit: (code) => steps.push(`exit ${code}`),
+      graceMs: SHUTDOWN_GRACE_MS,
+    });
 
-    release.resolve();
-    const response = await responsePromise;
-    await done;
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    try {
+      const responsePromise = new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = httpRequest({ hostname: "127.0.0.1", port, path: "/stream", agent }, (res) => {
+          let body = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk) => {
+            body += chunk;
+          });
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+        });
+        req.on("error", reject);
+        req.end();
+      });
+      await entered.promise;
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, appStopped: false });
-    expect(steps).toEqual(["request.start", "app.drain", "request.end", "app.stop", "exit 0"]);
-    expect(timers.pending()).toBe(0);
+      const done = shutdown("SIGTERM");
+      await settle();
+      release.resolve();
+      const response = await responsePromise;
+      await done;
+
+      expect(response).toEqual({ status: 200, body: "part-1:part-2" });
+      expect(steps).toEqual(["request.start", "request.end", "app.stop", "exit 0"]);
+      expect(timers.pending()).toBe(0);
+    } finally {
+      agent.destroy();
+    }
   });
 
   it("cuts connections and exits 1 when the grace period runs out", async () => {

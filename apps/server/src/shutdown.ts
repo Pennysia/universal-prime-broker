@@ -9,9 +9,19 @@
 import type { AppDeps } from "@upb/server/app";
 import { crashFields } from "@upb/server/infra/log";
 
+export interface ClosableResponse {
+  readonly headersSent: boolean;
+  setHeader(name: string, value: string): unknown;
+  once(event: "finish" | "close", listener: () => void): unknown;
+  off?(event: "finish" | "close", listener: () => void): unknown;
+}
+
 export interface ClosableServer {
   close(callback: (error?: Error) => void): unknown;
+  closeIdleConnections?(): void;
   closeAllConnections?(): void;
+  on?(event: "request", listener: (req: unknown, res: ClosableResponse) => void): unknown;
+  off?(event: "request", listener: (req: unknown, res: ClosableResponse) => void): unknown;
 }
 
 export interface ShutdownDeps {
@@ -26,9 +36,63 @@ export interface ShutdownDeps {
 
 export const SHUTDOWN_GRACE_MS = 20_000;
 
-function closeServer(server: ClosableServer): Promise<void> {
+function markConnectionClose(res: ClosableResponse): void {
+  if (res.headersSent) return;
+  try {
+    res.setHeader("connection", "close");
+  } catch {
+    // Ignore if headers were flushed or HTTP/2 forbids the Connection header.
+  }
+}
+
+interface ConnectionTracker {
+  beginClose(): void;
+  detach(): void;
+}
+
+/**
+ * Tracks in-flight responses so keep-alive sockets close as soon as their active response ends.
+ * Node's server.close() only closes sockets that are already idle when close() is called; an
+ * in-flight HTTP/1.1 request already computed shouldKeepAlive = true and would otherwise keep
+ * its socket open until keepAliveTimeout (65 s), outliving SHUTDOWN_GRACE_MS.
+ */
+function trackConnections(server: ClosableServer): ConnectionTracker {
+  const inflight = new Set<ClosableResponse>();
+  let closing = false;
+  const onRequest = (_req: unknown, res: ClosableResponse) => {
+    inflight.add(res);
+    if (closing) markConnectionClose(res);
+    const done = () => {
+      if (!inflight.delete(res)) return;
+      res.off?.("finish", done);
+      res.off?.("close", done);
+      if (closing) server.closeIdleConnections?.();
+    };
+    res.once("finish", done);
+    res.once("close", done);
+  };
+  server.on?.("request", onRequest);
+  return {
+    beginClose() {
+      closing = true;
+      for (const res of inflight) markConnectionClose(res);
+      server.closeIdleConnections?.();
+    },
+    detach() {
+      server.off?.("request", onRequest);
+      inflight.clear();
+    },
+  };
+}
+
+function closeServer(server: ClosableServer, tracker: ConnectionTracker): Promise<void> {
   return new Promise((resolve, reject) => {
-    server.close((error) => (error === undefined ? resolve() : reject(error)));
+    server.close((error) => {
+      tracker.detach();
+      if (error === undefined) resolve();
+      else reject(error);
+    });
+    tracker.beginClose();
   });
 }
 
@@ -40,6 +104,7 @@ function closeServer(server: ClosableServer): Promise<void> {
 export function createShutdown(
   deps: ShutdownDeps,
 ): (signal: string, failed?: boolean) => Promise<void> {
+  const tracker = trackConnections(deps.server);
   let stopping = false;
   let exited = false;
   const exit = (code: number) => {
@@ -59,6 +124,7 @@ export function createShutdown(
         errorClass: null,
         errorCode: null,
       });
+      tracker.detach();
       deps.server.closeAllConnections?.();
       exit(1);
     }, deps.graceMs);
@@ -71,7 +137,7 @@ export function createShutdown(
       deps.log.error("boot.failed", { stage: "app drain", ...crashFields(thrown) });
     }
     try {
-      await closeServer(deps.server);
+      await closeServer(deps.server, tracker);
     } catch (thrown) {
       code = 1;
       deps.log.error("boot.failed", { stage: "server close", ...crashFields(thrown) });
