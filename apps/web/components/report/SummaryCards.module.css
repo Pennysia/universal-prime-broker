@@ -1,16 +1,22 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: var(--space-3);
 }
 
 .card {
   gap: var(--space-1);
+  transition: box-shadow var(--dur-1) var(--ease);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-2);
 }
 
 .value {
   font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
 }
 

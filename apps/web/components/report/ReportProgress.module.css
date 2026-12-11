@@ -3,6 +3,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
   font-size: var(--text-sm);
 }
 
@@ -24,5 +28,6 @@
 
 .figures dd {
   margin: 0;
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
