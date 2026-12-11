@@ -182,6 +182,13 @@ function parseCuHint(value: unknown): number | null | "invalid" {
   return value;
 }
 
+function parseDeadline(value: unknown): number | null {
+  if (isUnsafeInteger(value) || typeof value !== "number" || !Number.isInteger(value)) {
+    return null;
+  }
+  return value > 0 ? value : null;
+}
+
 function buildRoute(market: string, request: QuoteRequest): RouteHop[] {
   const venue = venueLabel({ program: null, label: market, pool: BITGET_AGGREGATOR_PROGRAM });
   return [{ venue, inMint: request.sell, outMint: request.buy, shareBps: 10_000 }];
@@ -226,6 +233,7 @@ export function parseBitgetSwap(
   if (data === null) return bad("envelope");
   if (data["amountUnit"] !== "wei") return bad("amount_unit");
   if (data["version"] !== undefined && data["version"] !== "v0") return bad("transaction_version");
+  if (parseDeadline(data["deadline"]) === null) return bad("deadline");
   const market = parseMarket(data["market"]);
   if (market === null || market !== expectedMarket) return bad("market_mismatch");
   const feeErr = checkNoFeeFields(data);

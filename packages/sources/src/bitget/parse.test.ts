@@ -140,6 +140,21 @@ describe("bitget parser", () => {
     });
   });
 
+  it("refuses missing, non-positive, non-integer, or unsafe deadline in /swap", async () => {
+    const acc = await accounts();
+    for (const badDeadline of [undefined, null, 0, -1, 1.5, "120", "bad", 9_007_199_254_740_993n]) {
+      const json = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
+        data: Record<string, unknown>;
+      };
+      json.data["deadline"] = badDeadline;
+      expect(parseBitgetSwap(json, REQ, acc, "bgwaggregator")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "deadline",
+      });
+    }
+  });
+
   it("refuses multiple router swap instructions or mixed routers", async () => {
     const acc = await accounts();
     const bgw = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {

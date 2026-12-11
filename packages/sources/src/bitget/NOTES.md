@@ -37,7 +37,7 @@ vendor page changes, and update this file in the same commit.
     - `market` (must echo the requested `market`)
     - `version` (when present, must be `"v0"`; `"v1"` is refused)
     - `toAmount` and `minToAmount` (raw decimal integer strings parsed to `bigint`, never via `Number`; `minToAmount` must satisfy `floorAfterSlippage(toAmount, slippageBps) <= minToAmount <= toAmount`)
-    - `deadline` (optional order timeout in seconds, validated if present)
+    - `deadline` (required positive integer order timeout in seconds; missing, zero, negative, or non-integer values are refused fail-closed)
     - `computeUnits` (optional integer hint, never trusted above composer caps)
     - `instructionLists[]`: `{ programId, accounts: [{ pubkey, isSigner, isWritable }], data }` (base64). Helper instructions (`ComputeBudget`, `System`, `SPL Token`, `Token-2022`, `ATA`) are discarded after checking `onlyTakerSigns`; we require **exactly one** allowlisted router swap instruction and refuse unknown programs, extra signers, or multiple router instructions.
     - `addressLookupTableAccount[]`: ALT addresses (deduplicated, capped at `MAX_LOOKUP_TABLES`).
