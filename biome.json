@@ -12,7 +12,8 @@
       "!pnpm-lock.yaml",
       "!**/fixtures/**/*.json",
       "!apps/web/next-env.d.ts",
-      "!**/*.md"
+      "!**/*.md",
+      "!apps/web/public/brand/**"
     ]
   },
   "formatter": {
