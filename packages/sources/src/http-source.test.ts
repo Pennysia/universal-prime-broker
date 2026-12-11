@@ -205,4 +205,22 @@ describe("providerCall", () => {
       { ok: true, json: [1] },
     );
   });
+
+  it("supports a custom JSON parser and exact rawBody strings", async () => {
+    const { deps, calls } = setup({
+      [`POST ${URL_A}`]: { body: '{"n":9007199254740993}' },
+    });
+    const rawBody = '{"a":1,"b":2}';
+    const answer = await providerCall(
+      {
+        ...call,
+        method: "POST",
+        rawBody,
+        parseJson: (text) => ({ raw: text }),
+      },
+      deps,
+    );
+    expect(answer).toMatchObject({ ok: true, json: { raw: '{"n":9007199254740993}' } });
+    expect(await calls[0]?.request.text()).toBe(rawBody);
+  });
 });

@@ -20,10 +20,14 @@ export interface HttpCall {
   endpoint: string;
   url: URL;
   method: "GET" | "POST";
-  /** Serialised as JSON for POST. */
+  /** Serialised as JSON for POST, unless `rawBody` is supplied (for signed exact JSON bytes). */
   body?: unknown;
+  /** Exact UTF-8 body string for POST (e.g. HMAC-signed compact JSON). */
+  rawBody?: string;
   headers?: Readonly<Record<string, string>>;
   timeoutMs?: number;
+  /** Optional custom JSON parser (e.g. `@upb/solana/json` `parseJsonExact`); defaults to `JSON.parse`. */
+  parseJson?: (text: string) => unknown;
 }
 
 export interface HttpDeps {
@@ -94,10 +98,13 @@ export async function readCapped(response: Response, max: number): Promise<strin
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-function parseJson(text: string | null): { ok: true; json: unknown } | { ok: false } {
+function parseJson(
+  text: string | null,
+  parse: (text: string) => unknown = JSON.parse,
+): { ok: true; json: unknown } | { ok: false } {
   if (text === null || text === "") return { ok: false };
   try {
-    return { ok: true, json: JSON.parse(text) };
+    return { ok: true, json: parse(text) };
   } catch {
     return { ok: false };
   }
@@ -172,7 +179,7 @@ export async function providerCall(call: HttpCall, deps: HttpDeps): Promise<Http
       redirect: "error",
       signal: controller.signal,
     };
-    if (call.method === "POST") init.body = JSON.stringify(call.body ?? null);
+    if (call.method === "POST") init.body = call.rawBody ?? JSON.stringify(call.body ?? null);
     response = await deps.fetch(call.url, init);
   } catch {
     // Network error, our timeout, the caller's abort, or a refused redirect.
@@ -184,7 +191,7 @@ export async function providerCall(call: HttpCall, deps: HttpDeps): Promise<Http
   } catch {
     return failure(controller.signal.aborted ? aborted() : "invalid_response", response.status);
   }
-  const body = parseJson(text);
+  const body = parseJson(text, call.parseJson);
   if (response.status !== 200) {
     const retryAfterMs =
       response.status === 429
