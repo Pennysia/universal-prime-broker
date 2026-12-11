@@ -2,6 +2,7 @@
   "name": "@upb/root",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Universal Prime Broker: best-price Solana spot trading and an honest receipt for every fill.",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
