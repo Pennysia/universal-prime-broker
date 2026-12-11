@@ -34,6 +34,14 @@ const SLEEP = ["setTime", "out(resolve, 50)"].join("");
 const NOW = ["Date", "now()"].join(".");
 const NUM = ["Num", "ber(x)"].join("");
 const CG_KEY = `CG-${"a1".repeat(12)}`;
+const ALCHEMY_URL = ["https://solana-mainnet.g.alchemy.com/v2/", "a1".repeat(12)].join("");
+const QUIKNODE_URL = ["https://ep.solana-mainnet.quiknode.pro/", "f0".repeat(16), "/"].join("");
+const HELIUS_PATH_URL = ["https://mainnet.helius-rpc.com/v0/", "b2".repeat(12)].join("");
+const HELIUS_TOKEN_URL = ["https://mainnet.helius-rpc.com/?token=", "c3".repeat(12)].join("");
+const STRIPE_SK = ["sk", "live", "d4".repeat(12)].join("_");
+const STRIPE_PK = ["pk", "live", "e5".repeat(12)].join("_");
+const GH_CLASSIC = ["ghp", "f6".repeat(16)].join("_");
+const GH_FINE = ["github", "pat", "11a2b3c4d5e6f7g8h9i0j1"].join("_");
 const USD_FIELD = ["price", "from", "in", "usd"].join("_");
 
 /** [rule id, a file that must violate it, a similar file that must not]. */
@@ -138,6 +146,46 @@ const SEEDS: [string, SourceFile, SourceFile][] = [
     "secret-shapes",
     f("packages/coingecko/src/fixtures/x.constructed.json", `{"key": "${CG_KEY}"}`),
     f("packages/coingecko/src/fixtures/x.constructed.json", '{"key": null}'),
+  ],
+  [
+    "secret-shapes",
+    f("docs/example.md", `RPC=${ALCHEMY_URL}`),
+    f("docs/example.md", "RPC=https://solana-mainnet.g.alchemy.com/v2/<your-key>"),
+  ],
+  [
+    "secret-shapes",
+    f("docs/example.md", `RPC=${QUIKNODE_URL}`),
+    f("docs/example.md", "RPC=https://ep.solana-mainnet.quiknode.pro/<your-key>/"),
+  ],
+  [
+    "secret-shapes",
+    f("docs/example.md", `RPC=${HELIUS_PATH_URL}`),
+    f("docs/example.md", "RPC=https://sender.helius-rpc.com/fast?swqos_only=true"),
+  ],
+  [
+    "secret-shapes",
+    f("docs/example.md", `RPC=${HELIUS_TOKEN_URL}`),
+    f("docs/example.md", "RPC=https://mainnet.helius-rpc.com/?api-key=<your Helius API key>"),
+  ],
+  [
+    "secret-shapes",
+    f("packages/server/src/x.ts", `const k = "${STRIPE_SK}";`),
+    f("packages/server/src/x.ts", 'const label = "sk_live_";'),
+  ],
+  [
+    "secret-shapes",
+    f("packages/server/src/x.ts", `const k = "${STRIPE_PK}";`),
+    f("packages/server/src/x.ts", 'const label = "pk_live_";'),
+  ],
+  [
+    "secret-shapes",
+    f("packages/server/src/x.ts", `const k = "${GH_CLASSIC}";`),
+    f("packages/server/src/x.ts", 'const label = "ghp_";'),
+  ],
+  [
+    "secret-shapes",
+    f("packages/server/src/x.ts", `const k = "${GH_FINE}";`),
+    f("packages/server/src/x.ts", 'const label = "github_pat_";'),
   ],
   [
     "file-length",

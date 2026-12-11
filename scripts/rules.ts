@@ -121,6 +121,21 @@ const ENV_ALLOWED = [
   /^packages\/testkit\/src\/live\.ts$/,
 ];
 
+export const SECRET_SHAPE = new RegExp(
+  [
+    "CG-[A-Za-z0-9]{20,}",
+    "api-key=[A-Za-z0-9-]{16,}",
+    "x_cg_(?:pro|demo)_api_key=[A-Za-z0-9-]{8,}",
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.alchemy\.com\/v\d+\/[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.quiknode\.pro\/[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.helius-rpc\.com\/[^\s"'\x60]*[?&](?:api[-_]?key|token|key)=[A-Za-z0-9_-]{16,}`,
+    String.raw`(?:https?|wss?):\/\/[A-Za-z0-9.-]+\.helius-rpc\.com\/(?:[^/\s"'\x60?#]+\/)*[A-Za-z0-9_-]{16,}(?=[/?#\s"'\x60]|$)`,
+    String.raw`\b(?:sk_live_|pk_live_)[A-Za-z0-9_]{16,}`,
+    String.raw`\bghp_[A-Za-z0-9]{20,}`,
+    String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  ].join("|"),
+);
+
 export const RULES: readonly Rule[] = [
   {
     id: "process-env",
@@ -250,14 +265,7 @@ export const RULES: readonly Rule[] = [
   },
   {
     id: "secret-shapes",
-    check: (f) =>
-      SELF.test(f.path)
-        ? []
-        : matching(
-            f,
-            /CG-[A-Za-z0-9]{20,}|api-key=[A-Za-z0-9-]{16,}|x_cg_(pro|demo)_api_key=[A-Za-z0-9-]{8,}/,
-            "looks like a secret",
-          ),
+    check: (f) => (SELF.test(f.path) ? [] : matching(f, SECRET_SHAPE, "looks like a secret")),
   },
   {
     id: "file-length",

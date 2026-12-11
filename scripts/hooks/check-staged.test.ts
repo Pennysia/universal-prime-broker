@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { envFile, problems, secretValues } from "./check-staged";
+import { SECRET_SHAPE as RULES_SECRET_SHAPE } from "../rules";
+import { envFile, problems, SECRET_SHAPE, secretValues } from "./check-staged";
 
 // Seeds are assembled at run time so this file holds no secret-shaped text itself.
 const HELIUS = ["api-key=", "0123abcd-4567-89ef-0123-456789abcdef"].join("");
 const CG = ["CG-", "a1".repeat(12)].join("");
+const ALCHEMY_KEY = ["alch", "Secret", "0123456789abcdef"].join("");
+const ALCHEMY_URL = ["https://solana-mainnet.g.alchemy.com/v2/", ALCHEMY_KEY].join("");
+const QUIKNODE_KEY = "f0".repeat(16);
+const QUIKNODE_URL = ["https://ep.solana-mainnet.quiknode.pro/", QUIKNODE_KEY, "/"].join("");
+const HELIUS_PATH_KEY = "b2".repeat(12);
+const HELIUS_PATH_URL = ["https://mainnet.helius-rpc.com/v0/", HELIUS_PATH_KEY].join("");
+const HELIUS_TOKEN_URL = ["https://mainnet.helius-rpc.com/?token=", "c3".repeat(12)].join("");
+const STRIPE_SK = ["sk", "live", "d4".repeat(12)].join("_");
+const STRIPE_PK = ["pk", "live", "e5".repeat(12)].join("_");
+const GH_CLASSIC = ["ghp", "f6".repeat(16)].join("_");
+const GH_FINE = ["github", "pat", "11a2b3c4d5e6f7g8h9i0j1"].join("_");
 
 describe("pre-commit secret check", () => {
   it("refuses env files but not the example", () => {
@@ -36,5 +48,56 @@ describe("pre-commit secret check", () => {
     ]);
     expect(problems("c.ts", "const ok = 1;", secrets)).toEqual([]);
     expect(problems(".env", "X=1", [])[0]).toContain("env files are never committed");
+  });
+
+  it("extracts RPC path keys from .env URLs while ignoring short public paths", () => {
+    const text = [
+      `SOLANA_RPC_URL=${ALCHEMY_URL}`,
+      `FALLBACK_RPC_URL=${QUIKNODE_URL}`,
+      `HELIUS_PATH_URL=${HELIUS_PATH_URL}`,
+      "SENDER_URL=https://sender.helius-rpc.com/fast?swqos_only=true",
+    ].join("\n");
+    expect(secretValues(text)).toEqual([
+      ALCHEMY_KEY,
+      QUIKNODE_KEY,
+      HELIUS_PATH_KEY,
+      "swqos_only=true",
+    ]);
+  });
+
+  it("catches RPC path/query keys and provider key prefixes without false positives", () => {
+    const bad = [
+      ALCHEMY_URL,
+      QUIKNODE_URL,
+      HELIUS_PATH_URL,
+      HELIUS_TOKEN_URL,
+      STRIPE_SK,
+      STRIPE_PK,
+      GH_CLASSIC,
+      GH_FINE,
+    ];
+    for (const seed of bad) {
+      expect(problems("leak.ts", `const x = "${seed}";`, [])).toEqual([
+        "leak.ts: contains something shaped like a key",
+      ]);
+    }
+
+    const safe = [
+      "https://solana-mainnet.g.alchemy.com/v2/<your-key>",
+      "https://ep.solana-mainnet.quiknode.pro/<your-key>/",
+      "https://sender.helius-rpc.com/fast?swqos_only=true",
+      "https://mainnet.helius-rpc.com/?api-key=<your Helius API key>",
+      "sk_live_ prefix docs",
+      "pk_live_ prefix docs",
+      "ghp_ prefix docs",
+      "github_pat_ prefix docs",
+    ];
+    for (const ok of safe) {
+      expect(problems("docs.md", ok, [])).toEqual([]);
+    }
+  });
+
+  it("keeps check-staged SECRET_SHAPE in sync with scripts/rules.ts", () => {
+    expect(SECRET_SHAPE.source).toBe(RULES_SECRET_SHAPE.source);
   });
 });
