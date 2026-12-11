@@ -26,6 +26,8 @@ export interface HarnessOptions {
   /** Plain text, at least 32 characters; unset means internal routes answer 503. */
   internalToken?: string;
   trustedProxyHops?: number;
+  trustedProxyCidrs?: readonly string[];
+  production?: boolean;
   peer?: string;
   random?: (n: number) => Uint8Array;
 }
@@ -58,6 +60,10 @@ export function routeHarness(
     random: options.random ?? counterRandom(),
     internalToken: options.internalToken === undefined ? null : secret(options.internalToken),
     trustedProxyHops: options.trustedProxyHops ?? 0,
+    ...(options.trustedProxyCidrs !== undefined
+      ? { trustedProxyCidrs: options.trustedProxyCidrs }
+      : {}),
+    ...(options.production !== undefined ? { production: options.production } : {}),
     limiter,
     global,
   });
