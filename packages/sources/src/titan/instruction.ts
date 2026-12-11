@@ -92,7 +92,7 @@ export function extractTitanSwap(
   return swap === null ? { ok: false, reason: "missing_swap" } : { ok: true, swap };
 }
 
-/** Verifies SwapRouteV3 discriminator, payer/user signers, ATAs, amount and slippage bytes. */
+/** Verifies SwapRouteV3 discriminator, signers, ATAs, zero fee slots/rate, amount and slippage. */
 export function checkTitanSwap(
   swap: Ix,
   request: QuoteRequest,
@@ -102,6 +102,7 @@ export function checkTitanSwap(
   if (!startsWith(swap.data, SWAP_ROUTE_V3) || swap.data.length < SWAP_ROUTE_V3_DATA.minLength) {
     return "swap_instruction";
   }
+  if (swap.accounts.length < SWAP_ROUTE_V3_ACCOUNTS.minLength) return "swap_instruction";
   const at = (i: number) => swap.accounts[i];
   const payer = at(SWAP_ROUTE_V3_ACCOUNTS.payer);
   if (payer?.address !== accounts.taker || !payer.role.endsWith("s")) return "swap_payer";
@@ -112,9 +113,14 @@ export function checkTitanSwap(
   if (src?.address !== accounts.source || src.role !== "w") return "swap_source";
   const dst = at(SWAP_ROUTE_V3_ACCOUNTS.userDestinationTokenAccount);
   if (dst?.address !== accounts.destination || dst.role !== "w") return "swap_destination";
+  if (at(SWAP_ROUTE_V3_ACCOUNTS.feeAccount)?.address !== TITAN_PROGRAM) return "swap_fee_account";
+  if (at(SWAP_ROUTE_V3_ACCOUNTS.positiveSlippageFeeReceiver)?.address !== TITAN_PROGRAM) {
+    return "swap_positive_slippage_fee";
+  }
   if (readU64(swap.data, SWAP_ROUTE_V3_DATA.inAmount) !== request.amount) return "swap_amount";
   if (readU16(swap.data, SWAP_ROUTE_V3_DATA.slippageBps) !== request.slippageBps) {
     return "swap_slippage";
   }
+  if (readU16(swap.data, SWAP_ROUTE_V3_DATA.clientFeeRate) !== 0) return "swap_fee_rate";
   return null;
 }

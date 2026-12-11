@@ -68,15 +68,20 @@ function patchSwapData(json: TitanDocJson, at: number, bytes: number[]): TitanDo
   return json;
 }
 
-function encodeSwapData(inAmount: bigint, outOrMin: bigint, slippageBps: number): string {
-  const buf = Buffer.alloc(22);
+function encodeSwapData(
+  inAmount: bigint,
+  outOrMin: bigint,
+  slippageBps: number,
+  clientFeeRate = 0,
+): string {
+  const buf = Buffer.alloc(23);
   buf.writeUInt8(0x2a, 0);
   buf.writeUInt8(0x02, 1);
   buf.writeBigUInt64LE(inAmount, 2);
   buf.writeBigUInt64LE(outOrMin, 10);
   buf.writeUInt16LE(slippageBps, 18);
   buf.writeUInt8(1, 20);
-  buf.writeUInt8(0, 21);
+  buf.writeUInt16LE(clientFeeRate, 21);
   return buf.toString("base64");
 }
 
@@ -110,7 +115,7 @@ describe("parseTitanSwap", () => {
       .replaceAll('"amount": 1000000000', `"amount": ${bigIn}`)
       .replaceAll('"inAmount": 1000000000', `"inAmount": ${bigIn}`)
       .replaceAll('"outAmount": 100781959', `"outAmount": ${bigOut}`)
-      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAA==", encodeSwapData(bigIn, bigOut, 50));
+      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAAA=", encodeSwapData(bigIn, bigOut, 50));
     const parsed = parseTitanSwapText(text, { ...request, amount: raw(bigIn) }, mine);
     if (!parsed.ok) throw new Error(parsed.reason);
     expect(parsed.build.out).toBe(bigOut);
@@ -285,6 +290,44 @@ describe("parseTitanSwap", () => {
       "a mismatched slippage in SwapRouteV3 data",
       (j) => patchSwapData(j, 18, [100, 0]),
       "swap_slippage",
+    ],
+    [
+      "a non-sentinel client fee account at accounts[10]",
+      (j) => {
+        swapOf(j).a[10] = { p: OTHER, s: false, w: true };
+        return j;
+      },
+      "swap_fee_account",
+    ],
+    [
+      "a non-sentinel positive-slippage fee receiver at accounts[11]",
+      (j) => {
+        swapOf(j).a[11] = { p: OTHER, s: false, w: true };
+        return j;
+      },
+      "swap_positive_slippage_fee",
+    ],
+    [
+      "fewer than 12 leading SwapRouteV3 accounts",
+      (j) => {
+        swapOf(j).a = swapOf(j).a.slice(0, 11);
+        return j;
+      },
+      "swap_instruction",
+    ],
+    [
+      "truncated SwapRouteV3 data shorter than 23 bytes",
+      (j) => {
+        const ix = swapOf(j);
+        ix.d = Buffer.from(ix.d, "base64").subarray(0, 22).toString("base64");
+        return j;
+      },
+      "swap_instruction",
+    ],
+    [
+      "a non-zero client fee rate at u16@21",
+      (j) => patchSwapData(j, 21, [0xa4, 0x1f]),
+      "swap_fee_rate",
     ],
     [
       "an empty steps list (e.g. DART)",

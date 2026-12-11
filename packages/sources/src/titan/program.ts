@@ -27,14 +27,24 @@ export const SWAP_ROUTE_V3_ACCOUNTS = {
   userSourceTokenAccount: 3,
   /** Taker's output token account (wSOL ATA when buying SOL with outputWsol=true). */
   userDestinationTokenAccount: 4,
+  /** Client fee recipient (`TITAN_PROGRAM` sentinel when absent). */
+  feeAccount: 10,
+  /** Positive-slippage fee receiver (`TITAN_PROGRAM` sentinel when absent). */
+  positiveSlippageFeeReceiver: 11,
+  /** Minimum leading account count required for SwapRouteV3 header validation. */
+  minLength: 12,
 } as const;
 
-/** SwapRouteV3 leading data offsets: tag u8, flags u8, inAmount u64, out/min u64, slippage u16. */
+/**
+ * SwapRouteV3 leading data offsets: tag u8, flags u8, inAmount u64, out/min u64,
+ * slippage u16, fee-mode/count u8, clientFeeRate u16 (centi-bps).
+ */
 export const SWAP_ROUTE_V3_DATA = {
   inAmount: 2,
   outOrMin: 10,
   slippageBps: 18,
-  minLength: 20,
+  clientFeeRate: 21,
+  minLength: 23,
 } as const;
 
 /**

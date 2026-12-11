@@ -150,17 +150,19 @@ describe("createTitanProvider", () => {
     const bigOut = 18_446_744_073_709_551_615n;
     const req: QuoteRequest = { ...solToUsdc, amount: raw(bigIn), taker: REAL_TAKER };
     const url = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
-    const buf = Buffer.alloc(22);
+    const buf = Buffer.alloc(23);
     buf.writeUInt8(0x2a, 0);
     buf.writeUInt8(0x02, 1);
     buf.writeBigUInt64LE(bigIn, 2);
     buf.writeBigUInt64LE(bigOut, 10);
     buf.writeUInt16LE(50, 18);
+    buf.writeUInt8(1, 20);
+    buf.writeUInt16LE(0, 21);
     const body = (await fixtureFor(REAL_TAKER))
       .replaceAll('"amount": 1000000000', `"amount": ${bigIn}`)
       .replaceAll('"inAmount": 1000000000', `"inAmount": ${bigIn}`)
       .replaceAll('"outAmount": 100781959', `"outAmount": ${bigOut}`)
-      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAA==", buf.toString("base64"));
+      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAAA=", buf.toString("base64"));
 
     const { provider, ctx } = setup({
       [`GET ${url}`]: { body, headers: { "content-type": "application/json" } },
