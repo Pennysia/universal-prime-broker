@@ -1,15 +1,17 @@
 /*
- * Pennysia design tokens: calm neutral surfaces in light and dark themes, hairline borders,
+ * Pennysia design tokens: quiet neutral surfaces in light and dark themes, hairline borders,
  * high-contrast ink actions, tabular figures, and soft floating elevation.
  * Components consume these through CSS Modules; no inline styles exist anywhere in apps/web.
  */
 :root {
   color-scheme: light dark;
+  --zoom: 1;
 
   /* Neutrals (light canvas). */
   --bg: #ffffff;
   --surface: #f6f6f5;
   --surface-raised: #ececeb;
+  --raised: #ffffff;
   --well: #ffffff;
   --selected: #ffffff;
   --border: #e8e8e6;
@@ -30,6 +32,8 @@
   --positive-soft: #eaf6f0;
   --negative: #c2362f;
   --negative-soft: #fcedec;
+  --safe: #0f6e66;
+  --safe-soft: #eaf5f3;
   --warn: #8a4b00;
   --warn-soft: #fdf3e1;
 
@@ -44,22 +48,25 @@
 
   /* Shape & controls. */
   --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius: 12px;
+  --radius-sm: 10px;
+  --radius: 14px;
   --radius-lg: 20px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
   --control-h: 44px;
   --control-h-sm: 36px;
 
   /* Elevation: hairlines first, soft shadows only for floating/selected elements. */
   --shadow-1: 0 1px 2px rgb(18 18 18 / 0.05);
-  --shadow-2: 0 1px 2px rgb(18 18 18 / 0.04), 0 8px 28px rgb(18 18 18 / 0.06);
-  --shadow-3: 0 4px 12px rgb(18 18 18 / 0.06), 0 24px 56px rgb(18 18 18 / 0.14);
+  --shadow-2: 0 1px 2px rgb(18 18 18 / 0.04), 0 8px 32px rgb(18 18 18 / 0.06);
+  --shadow-3: 0 4px 12px rgb(18 18 18 / 0.06), 0 24px 64px rgb(18 18 18 / 0.14);
 
   /* Motion. */
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --dur-1: 120ms;
   --dur-2: 200ms;
+  --dur-3: 320ms;
 
   /* Type scale. */
   --font-sans:
@@ -67,19 +74,34 @@
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
+  --text-md: 14px;
   --text-base: 15px;
   --text-lg: 17px;
   --text-xl: 20px;
   --text-2xl: 28px;
+  --text-3xl: 32px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 600;
   --tracking-tight: -0.015em;
-  --tracking-display: -0.028em;
+  --tracking-display: -0.025em;
+  --tracking-caps: 0.08em;
 
-  --content-width: 1200px;
+  /* Layout geometry. */
+  --content-width: 1440px;
+  --gutter: 24px;
+  --topbar-h: 48px;
+  --catbar-foot: 8px;
+  --catbar-h: 48px;
+  --header-h: 112px;
   --drawer-width: 440px;
   --focus-ring: 0 0 0 2px var(--primary);
+}
+
+@media (min-width: 761px) {
+  :root {
+    --zoom: 0.9;
+  }
 }
 
 :root[data-theme="light"] {
@@ -92,11 +114,12 @@
     --bg: #0c0c0d;
     --surface: #161618;
     --surface-raised: #222225;
+    --raised: #18181a;
     --well: #1f1f22;
-    --selected: #28282c;
+    --selected: #36363b;
     --border: #26262a;
     --border-strong: #37373c;
-    --overlay: rgb(0 0 0 / 0.62);
+    --overlay: rgb(0 0 0 / 0.6);
     --text: #f1f1f0;
     --ink-2: #cdcdcb;
     --text-muted: #9d9da1;
@@ -106,17 +129,19 @@
     --primary-hover: #d9d9d7;
     --on-primary: #0c0c0d;
     --accent: #f1f1f0;
-    --accent-soft: rgb(255 255 255 / 0.07);
+    --accent-soft: rgb(255 255 255 / 0.06);
     --positive: #3ec58b;
     --positive-soft: rgb(62 197 139 / 0.13);
     --negative: #f2685f;
     --negative-soft: rgb(242 104 95 / 0.13);
+    --safe: #55c2b5;
+    --safe-soft: rgb(85 194 181 / 0.12);
     --warn: #f0b45a;
     --warn-soft: rgb(240 180 90 / 0.12);
 
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px rgb(0 0 0 / 0.35);
-    --shadow-3: 0 4px 12px rgb(0 0 0 / 0.42), 0 24px 56px rgb(0 0 0 / 0.58);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);
+    --shadow-3: 0 4px 12px rgb(0 0 0 / 0.4), 0 24px 64px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -125,11 +150,12 @@
   --bg: #0c0c0d;
   --surface: #161618;
   --surface-raised: #222225;
+  --raised: #18181a;
   --well: #1f1f22;
-  --selected: #28282c;
+  --selected: #36363b;
   --border: #26262a;
   --border-strong: #37373c;
-  --overlay: rgb(0 0 0 / 0.62);
+  --overlay: rgb(0 0 0 / 0.6);
   --text: #f1f1f0;
   --ink-2: #cdcdcb;
   --text-muted: #9d9da1;
@@ -139,22 +165,25 @@
   --primary-hover: #d9d9d7;
   --on-primary: #0c0c0d;
   --accent: #f1f1f0;
-  --accent-soft: rgb(255 255 255 / 0.07);
+  --accent-soft: rgb(255 255 255 / 0.06);
   --positive: #3ec58b;
   --positive-soft: rgb(62 197 139 / 0.13);
   --negative: #f2685f;
   --negative-soft: rgb(242 104 95 / 0.13);
+  --safe: #55c2b5;
+  --safe-soft: rgb(85 194 181 / 0.12);
   --warn: #f0b45a;
   --warn-soft: rgb(240 180 90 / 0.12);
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px rgb(0 0 0 / 0.35);
-  --shadow-3: 0 4px 12px rgb(0 0 0 / 0.42), 0 24px 56px rgb(0 0 0 / 0.58);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 32px rgb(0 0 0 / 0.35);
+  --shadow-3: 0 4px 12px rgb(0 0 0 / 0.4), 0 24px 64px rgb(0 0 0 / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-1: 0ms;
     --dur-2: 0ms;
+    --dur-3: 0ms;
   }
 }

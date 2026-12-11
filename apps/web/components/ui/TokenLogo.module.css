@@ -21,9 +21,19 @@
   height: 16px;
 }
 
+.s18 {
+  width: 18px;
+  height: 18px;
+}
+
 .s20 {
   width: 20px;
   height: 20px;
+}
+
+.s22 {
+  width: 22px;
+  height: 22px;
 }
 
 .s24 {
@@ -34,4 +44,14 @@
 .s32 {
   width: 32px;
   height: 32px;
+}
+
+.s40 {
+  width: 40px;
+  height: 40px;
+}
+
+.s44 {
+  width: 44px;
+  height: 44px;
 }

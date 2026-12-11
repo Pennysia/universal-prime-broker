@@ -5,22 +5,29 @@
   box-sizing: border-box;
 }
 
+@media (min-width: 761px) {
+  html {
+    zoom: var(--zoom);
+  }
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
+  background: var(--bg);
+  color: var(--text);
 }
 
 body {
-  min-height: 100vh;
+  min-height: calc(100vh / var(--zoom));
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -29,10 +36,15 @@ main {
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-5) var(--space-7);
+  padding: var(--space-6) var(--gutter) var(--space-7);
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
+  scroll-margin-top: var(--header-h);
+}
+
+main:focus {
+  outline: none;
 }
 
 h1,
@@ -41,38 +53,54 @@ h3 {
   margin: 0;
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 h1 {
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
   letter-spacing: var(--tracking-display);
 }
 
 h2 {
+  font-size: var(--text-xl);
+}
+
+h3 {
   font-size: var(--text-lg);
 }
 
 a {
-  color: var(--text);
+  color: inherit;
   text-decoration: none;
   transition: color var(--dur-1) var(--ease);
 }
 
 a:hover {
   text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
 }
 
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-xs);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
 }
 
 /* Every number column and figure uses tabular numerals. */
@@ -88,8 +116,13 @@ body:has([role="dialog"][aria-modal="true"]) {
   overflow: hidden;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   main {
     padding: var(--space-4) var(--space-4) var(--space-6);
+    gap: var(--space-5);
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
   }
 }

@@ -52,8 +52,14 @@ const browserDeps = {
   memory: browserMemory,
 };
 
-/** One wallet store and one Wallet Standard discovery for the page. */
+/** One wallet store and one Wallet Standard discovery for the page; nested providers reuse the outer store. */
 export function WalletProvider({ children }: { children: ReactNode }) {
+  const outer = useContext(WalletContext);
+  if (outer !== null) return <>{children}</>;
+  return <WalletRoot>{children}</WalletRoot>;
+}
+
+function WalletRoot({ children }: { children: ReactNode }) {
   const [store] = useState(() => createWalletStore(browserDeps));
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
   const mounted = useRef(false);

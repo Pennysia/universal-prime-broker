@@ -1,5 +1,8 @@
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { IMAGE_HOSTS } from "../../lib/csp";
 import styles from "./TokenLogo.module.css";
+
+const LOCAL_TOKEN_LOGOS: ReadonlySet<string> = new Set(REVIEWED_TOKENS.map((t) => t.mint));
 
 /** True when `url` is an https image on a host the CSP allows (img-src). */
 export function isAllowedLogo(url: string | null): url is string {
@@ -19,12 +22,16 @@ export function isAllowedLogo(url: string | null): url is string {
 export interface TokenLogoProps {
   url: string | null;
   symbol: string | null;
-  size?: 16 | 20 | 24 | 32;
+  /** Optional mint address: serves the self-hosted PNG for reviewed tokens. */
+  mint?: string | null;
+  size?: 16 | 18 | 20 | 22 | 24 | 32 | 40 | 44;
 }
 
-/** A token's logo from an allowed host, or its initial in a circle; never another host. */
-export function TokenLogo({ url, symbol, size = 20 }: TokenLogoProps) {
-  if (!isAllowedLogo(url)) {
+/** A token's self-hosted logo or allowed-host logo, or its initial in a circle. */
+export function TokenLogo({ url, symbol, mint = null, size = 20 }: TokenLogoProps) {
+  const localSrc = mint !== null && LOCAL_TOKEN_LOGOS.has(mint) ? `/tokens/${mint}.png` : null;
+  const src = localSrc ?? (isAllowedLogo(url) ? url : null);
+  if (src === null) {
     return (
       <span className={`${styles["fallback"]} ${styles[`s${size}`]}`} aria-hidden="true">
         {(symbol ?? "?").charAt(0).toUpperCase()}
@@ -35,13 +42,13 @@ export function TokenLogo({ url, symbol, size = 20 }: TokenLogoProps) {
     // biome-ignore lint/performance/noImgElement: next/image sets inline styles, which the CSP and the rules forbid.
     <img
       className={styles["logo"]}
-      src={url}
+      src={src}
       alt=""
       width={size}
       height={size}
       loading="lazy"
       decoding="async"
-      referrerPolicy="no-referrer"
+      referrerPolicy={localSrc === null ? "no-referrer" : undefined}
     />
   );
 }
