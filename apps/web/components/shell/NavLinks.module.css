@@ -1,13 +1,23 @@
 .nav {
-  display: flex;
-  gap: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
 }
 
 .link,
 .current {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius);
+  padding: 5px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--text-muted);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .link:hover,
@@ -19,12 +29,13 @@
 .current {
   color: var(--text);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-1);
 }
 
 @media (max-width: 640px) {
   .link,
   .current {
-    padding: var(--space-2) var(--space-3);
+    padding: 6px var(--space-3);
     font-size: var(--text-sm);
   }
 }

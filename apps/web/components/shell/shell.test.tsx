@@ -6,6 +6,7 @@ import { structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
 import { Footer, footerLines } from "./Footer";
 import { isCurrent, NavLinks } from "./NavLinks";
+import { ThemeToggle } from "./ThemeToggle";
 
 function constructedMeta(): MetaView {
   const decoded = decode(MetaViewSchema, JSON.stringify(META_EXAMPLE));
@@ -55,15 +56,12 @@ describe("navigation", () => {
 });
 
 describe("AppHeader", () => {
-  it("renders the wordmark, the navigation and the actions slot", () => {
-    const html = structure(
-      <AppHeader
-        nav={<NavLinks pathname="/" />}
-        actions={<button type="button">Connect</button>}
-      />,
-    );
-    expect(html).toContain('<a href="/">Universal Prime Broker</a>');
+  it("renders the brand logo, wordmark, navigation, and actions slot", () => {
+    const html = structure(<AppHeader nav={<NavLinks pathname="/" />} actions={<ThemeToggle />} />);
+    expect(html).toContain("/brand/logo-on-light.svg");
+    expect(html).toContain("/brand/logo-on-dark.svg");
+    expect(html).toContain("Universal Prime Broker");
     expect(html).toContain('<a aria-current="page" href="/">Trade</a>');
-    expect(html).toContain('<button type="button">Connect</button>');
+    expect(html).toContain('aria-label="Toggle color theme"');
   });
 });
