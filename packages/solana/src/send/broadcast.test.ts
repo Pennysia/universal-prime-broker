@@ -94,4 +94,22 @@ describe("broadcast", () => {
     clock.advance(1_000);
     expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
   });
+
+  it("allows keyed Sender sends every 20 ms without blocking the RPC path", async () => {
+    const keyedUrl = "https://sender.test/fast?swqos_only=true&api-key=KEY-42";
+    const { fetch } = fixtureFetch({
+      [RPC_KEY]: reply(ok),
+      [`POST ${keyedUrl}`]: reply(ok),
+    });
+    const clock = fixedClock();
+    const deps = { clock, timers: fakeTimers(clock), log: captureLog() };
+    const caller = testCaller(fetch, deps);
+    const sender = createSender({ url: testUrl(keyedUrl), fetch, ...deps });
+    const rpc = { sendTransaction: (wire: Uint8Array) => sendTransaction(caller, wire) };
+
+    expect(sender.keyed).toBe(true);
+    expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+    clock.advance(20);
+    expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+  });
 });
