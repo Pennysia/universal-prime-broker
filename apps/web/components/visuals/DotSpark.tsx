@@ -113,11 +113,11 @@ export function dotField(
 export interface DotSparkProps {
   readonly values: readonly number[] | null | undefined;
   readonly change: number | null | undefined;
-  readonly size?: SparkSize;
-  readonly label?: string;
-  readonly grid?: DotGrid;
-  readonly range?: readonly [number, number];
-  readonly className?: string;
+  readonly size?: SparkSize | undefined;
+  readonly label?: string | undefined;
+  readonly grid?: DotGrid | undefined;
+  readonly range?: readonly [number, number] | undefined;
+  readonly className?: string | undefined;
   readonly children?: ReactNode;
 }
 

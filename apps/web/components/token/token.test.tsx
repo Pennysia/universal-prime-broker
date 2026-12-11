@@ -308,6 +308,9 @@ describe("ProductTabs and TokenRail", () => {
       <TokenRail tokens={REVIEWED_TOKENS} currentMint={SOL.mint} marketByMint={SAMPLE_MARKET} />,
     );
     expect(html).toContain("Reviewed tokens");
+    expect(html).toContain(">All<");
+    expect(html).toContain(">Tokens<");
+    expect(html).toContain(">Stablecoins<");
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("$162.45");
     for (const token of REVIEWED_TOKENS) {
@@ -325,12 +328,16 @@ describe("TokenProduct and /t/[symbol] page", () => {
     expect(html).toContain('href="/category/tokens"');
     expect(html).toContain("Solana");
     expect(html).toContain("/brand/verified-badge.png");
+    expect(html).toContain('id="verified-token-tip"');
     expect(html).toContain("Solscan");
     expect(html).toContain("CoinGecko");
     expect(html).toContain("Market cap");
     expect(html).toContain("Volume 24h");
     expect(html).toContain("24h High");
     expect(html).toContain("24h Low");
+    for (const tab of ["Offers", "Markets", "Trades", "Holders", "Depth", "About", "Safety"]) {
+      expect(html).toContain(`>${tab}<`);
+    }
     expect(html).toContain("Token details");
     expect(html).toContain("Safety &amp; execution checks");
     expect(html).toContain(">Spot<");

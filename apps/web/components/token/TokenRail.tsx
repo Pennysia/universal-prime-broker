@@ -8,6 +8,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
+import { categoryMetaFor } from "./amount-math";
 import styles from "./TokenRail.module.css";
 
 export interface TokenRailProps {
@@ -17,19 +18,33 @@ export interface TokenRailProps {
 }
 
 /**
- * Compact vertical rail of all reviewed tokens underneath the BuyBox: 24px logos, live USD prices,
- * 24h change badges, quick filter input, and active token highlight.
+ * Compact vertical rail of reviewed tokens underneath the BuyBox: category filter chips,
+ * quick filter input, 28px logos, live USD prices, compact 24h change pills, and active state.
  */
 export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps) {
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("all");
+
+  const categories = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const token of tokens) {
+      const meta = categoryMetaFor(token.symbol);
+      if (!seen.has(meta.slug)) seen.set(meta.slug, meta.label);
+    }
+    return [
+      { id: "all", label: "All" },
+      ...Array.from(seen, ([id, label]) => ({ id, label })),
+    ] as const;
+  }, [tokens]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (q === "") return tokens;
-    return tokens.filter(
-      (token) => token.symbol.toLowerCase().includes(q) || token.name.toLowerCase().includes(q),
-    );
-  }, [tokens, query]);
+    return tokens.filter((token) => {
+      if (category !== "all" && categoryMetaFor(token.symbol).slug !== category) return false;
+      if (q === "") return true;
+      return token.symbol.toLowerCase().includes(q) || token.name.toLowerCase().includes(q);
+    });
+  }, [tokens, query, category]);
 
   return (
     <aside className={styles["rail"]} aria-labelledby="token-rail-heading">
@@ -40,6 +55,22 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
           </h2>
           <span className={styles["count"]}>{tokens.length}</span>
         </div>
+
+        <fieldset className={styles["cats"]}>
+          <legend className={styles["srOnly"]}>Filter by category</legend>
+          {categories.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              className={cx(styles["cat"], category === chip.id && styles["catOn"])}
+              aria-pressed={category === chip.id}
+              onClick={() => setCategory(chip.id)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </fieldset>
+
         <label className={styles["search"]}>
           <svg
             width="14"
@@ -58,7 +89,7 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
           <input
             type="search"
             className={styles["searchInput"]}
-            placeholder="Filter tokens"
+            placeholder="Search tokens"
             value={query}
             onChange={(e) => setQuery(e.target.value.slice(0, 32))}
           />
@@ -88,7 +119,7 @@ export function TokenRail({ tokens, currentMint, marketByMint }: TokenRailProps)
                     <data className={styles["price"]} value={market?.priceUsd ?? ""}>
                       {formatUsd(market?.priceUsd ?? null)}
                     </data>
-                    <ChangeBadge value={market?.change24hPct ?? null} variant="arrow" />
+                    <ChangeBadge value={market?.change24hPct ?? null} variant="pill" />
                   </span>
                 </Link>
               </li>

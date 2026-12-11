@@ -4,61 +4,91 @@ import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./ProductTabs.module.css";
 
-export type ProductTabId = "offers" | "about" | "safety";
+export type ProductTabId =
+  | "offers"
+  | "markets"
+  | "trades"
+  | "holders"
+  | "depth"
+  | "about"
+  | "safety";
 
-const TAB_ORDER: readonly ProductTabId[] = ["offers", "about", "safety"];
+const LAZY_TABS: ReadonlySet<ProductTabId> = new Set(["markets", "trades", "holders", "depth"]);
 
 export interface ProductTabsProps {
   readonly offerCount: number;
   readonly offers: ReactNode;
+  readonly markets?: ReactNode;
+  readonly trades?: ReactNode;
+  readonly holders?: ReactNode;
+  readonly depth?: ReactNode;
   readonly about: ReactNode;
   readonly safety: ReactNode;
   readonly defaultTab?: ProductTabId;
 }
 
 /**
- * Product detail tabs under the price chart: Offers (with live count badge), About, and Safety.
- * Every tabpanel stays mounted with `hidden` when inactive so SSR markup includes all sections
- * and tab switching is instantaneous with zero layout shift.
+ * Product detail tabs under the price chart: Offers (with live count badge), optional live
+ * intelligence tabs (Markets, Trades, Holders, Depth), About, and Safety.
+ * Core tabs stay SSR-mounted with `hidden`; intelligence tabs mount lazily on first visit.
  */
 export function ProductTabs({
   offerCount,
   offers,
+  markets,
+  trades,
+  holders,
+  depth,
   about,
   safety,
   defaultTab = "offers",
 }: ProductTabsProps) {
   const [tab, setTab] = useState<ProductTabId>(defaultTab);
-  const refs = useRef<Record<ProductTabId, HTMLButtonElement | null>>({
-    offers: null,
-    about: null,
-    safety: null,
-  });
+  const [visited, setVisited] = useState<ReadonlySet<ProductTabId>>(() => new Set([defaultTab]));
+  const refs = useRef<Partial<Record<ProductTabId, HTMLButtonElement | null>>>({});
+
+  const panels: readonly {
+    readonly id: ProductTabId;
+    readonly label: string;
+    readonly body: ReactNode;
+  }[] = [
+    { id: "offers" as const, label: "Offers", body: offers },
+    ...(markets !== undefined ? [{ id: "markets" as const, label: "Markets", body: markets }] : []),
+    ...(trades !== undefined ? [{ id: "trades" as const, label: "Trades", body: trades }] : []),
+    ...(holders !== undefined ? [{ id: "holders" as const, label: "Holders", body: holders }] : []),
+    ...(depth !== undefined ? [{ id: "depth" as const, label: "Depth", body: depth }] : []),
+    { id: "about" as const, label: "About", body: about },
+    { id: "safety" as const, label: "Safety", body: safety },
+  ];
+
+  const activate = (next: ProductTabId) => {
+    setTab(next);
+    setVisited((prev) => {
+      if (prev.has(next)) return prev;
+      const updated = new Set(prev);
+      updated.add(next);
+      return updated;
+    });
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const idx = TAB_ORDER.indexOf(tab);
-    const total = TAB_ORDER.length;
+    const idx = panels.findIndex((item) => item.id === tab);
+    const total = panels.length;
     const next =
       event.key === "ArrowRight"
-        ? TAB_ORDER[(idx + 1) % total]
+        ? panels[(idx + 1) % total]?.id
         : event.key === "ArrowLeft"
-          ? TAB_ORDER[(idx - 1 + total) % total]
+          ? panels[(idx - 1 + total) % total]?.id
           : event.key === "Home"
-            ? TAB_ORDER[0]
+            ? panels[0]?.id
             : event.key === "End"
-              ? TAB_ORDER[total - 1]
+              ? panels[total - 1]?.id
               : undefined;
     if (next === undefined) return;
     event.preventDefault();
-    setTab(next);
+    activate(next);
     refs.current[next]?.focus();
   };
-
-  const panels: readonly { id: ProductTabId; label: string; body: ReactNode }[] = [
-    { id: "offers", label: "Offers", body: offers },
-    { id: "about", label: "About", body: about },
-    { id: "safety", label: "Safety", body: safety },
-  ];
 
   return (
     <div className={styles["wrap"]}>
@@ -83,7 +113,7 @@ export function ProductTabs({
               aria-controls={`pd-panel-${id}`}
               tabIndex={active ? 0 : -1}
               className={cx(styles["tab"], active && styles["tabOn"])}
-              onClick={() => setTab(id)}
+              onClick={() => activate(id)}
             >
               <span>{label}</span>
               {id === "offers" && offerCount > 0 ? (
@@ -94,18 +124,21 @@ export function ProductTabs({
         })}
       </div>
 
-      {panels.map(({ id, body }) => (
-        <section
-          key={id}
-          id={`pd-panel-${id}`}
-          role="tabpanel"
-          aria-labelledby={`pd-tab-${id}`}
-          className={styles["panel"]}
-          hidden={tab !== id}
-        >
-          {body}
-        </section>
-      ))}
+      {panels.map(({ id, body }) => {
+        const shouldMount = !LAZY_TABS.has(id) || visited.has(id);
+        return (
+          <section
+            key={id}
+            id={`pd-panel-${id}`}
+            role="tabpanel"
+            aria-labelledby={`pd-tab-${id}`}
+            className={styles["panel"]}
+            hidden={tab !== id}
+          >
+            {shouldMount ? body : null}
+          </section>
+        );
+      })}
     </div>
   );
 }

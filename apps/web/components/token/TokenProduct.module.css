@@ -1,32 +1,68 @@
 .shell {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
   min-width: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .product {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+  grid-template-areas:
+    "crumbs buy"
+    "head buy"
+    "utility buy"
+    "chart buy"
+    "tabs buy";
+  grid-template-rows: auto auto auto auto 1fr;
+  gap: var(--space-4) var(--space-6);
   align-items: start;
   min-width: 0;
 }
 
-.leftCol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.crumbsArea {
+  grid-area: crumbs;
   min-width: 0;
 }
 
+.headArea {
+  grid-area: head;
+  min-width: 0;
+}
+
+.utilityArea {
+  grid-area: utility;
+  min-width: 0;
+}
+
+.chartArea {
+  grid-area: chart;
+  min-width: 0;
+}
+
+.tabsArea {
+  grid-area: tabs;
+  min-width: 0;
+  padding-top: var(--space-2);
+}
+
 .rightCol {
+  grid-area: buy;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   position: sticky;
   top: calc(var(--header-h) + var(--space-4));
   min-width: 0;
+}
+
+.tradeTerms {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 
 .offersStack {
@@ -51,16 +87,30 @@
   padding: var(--space-5) var(--space-4);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--raised);
   color: var(--text-muted);
   font-size: var(--text-sm);
   text-align: center;
 }
 
 @media (max-width: 960px) {
+  .shell {
+    padding: 0 0 76px;
+    border-radius: 0;
+    background: transparent;
+  }
+
   .product {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    grid-template-areas:
+      "crumbs"
+      "head"
+      "utility"
+      "chart"
+      "buy"
+      "tabs";
+    grid-template-rows: none;
+    gap: var(--space-4);
   }
 
   .rightCol {

@@ -12,7 +12,6 @@
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
 }
 
@@ -24,24 +23,51 @@
 }
 
 .infoBtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color var(--dur-1) var(--ease),
-    background var(--dur-1) var(--ease);
+  cursor: help;
+  transition: color var(--dur-1) var(--ease);
 }
 
-.infoBtn:hover {
+.infoBtn:hover,
+.infoBtn:focus-visible {
   color: var(--text);
-  background: var(--surface);
+}
+
+.infoTip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 45;
+  width: max-content;
+  max-width: min(280px, calc((100vw / var(--zoom)) - 32px));
+  padding: 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  display: none;
+}
+
+.infoBtn:hover .infoTip,
+.infoBtn:focus-visible .infoTip {
+  display: block;
 }
 
 .segSide {
@@ -67,8 +93,8 @@
   border-radius: var(--radius-sm);
   background: var(--positive-soft);
   transition:
-    transform var(--dur-2) var(--ease-out),
-    background var(--dur-2) var(--ease-out);
+    transform 250ms var(--ease-out),
+    background 250ms var(--ease-out);
 }
 
 .segSideSell::before,
@@ -127,9 +153,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 24px;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -184,16 +210,16 @@
 
 .pctChip {
   min-height: 24px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: var(--well);
+  border-radius: 8px;
+  background: transparent;
   color: var(--text-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   cursor: pointer;
   opacity: 0;
-  transform: translateY(-6px) scale(0.95);
+  transform: translateY(-8px) scale(0.95);
   transition:
     opacity var(--dur-2) var(--ease-out),
     transform var(--dur-2) var(--ease-out),
@@ -205,6 +231,21 @@
 .amountPcts:focus-within .pctChip {
   opacity: 1;
   transform: none;
+}
+
+.amountPcts:hover .pctChip:nth-last-child(2),
+.amountPcts:focus-within .pctChip:nth-last-child(2) {
+  transition-delay: 40ms, 40ms, 0ms, 0ms;
+}
+
+.amountPcts:hover .pctChip:nth-last-child(3),
+.amountPcts:focus-within .pctChip:nth-last-child(3) {
+  transition-delay: 80ms, 80ms, 0ms, 0ms;
+}
+
+.amountPcts:hover .pctChip:nth-last-child(4),
+.amountPcts:focus-within .pctChip:nth-last-child(4) {
+  transition-delay: 120ms, 120ms, 0ms, 0ms;
 }
 
 .amountPcts:hover .pctChip:disabled,
@@ -273,7 +314,8 @@
 .discLabel {
   flex: none;
   font-size: var(--text-sm);
-  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
 }
 
 .discValue {

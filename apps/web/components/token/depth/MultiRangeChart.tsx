@@ -119,33 +119,33 @@ export function MultiRangeChart({
           <div className={styles["chartMeta"]}>
             <ChangeBadge value={periodReturnPct} variant="pill" period={range} />
             <span className={styles["chartTime"]}>{timeLabel}</span>
-          </div>
-          {activeIdx !== null && activeCandle !== null ? (
-            <div className={styles["ohlcRow"]}>
-              <span className={styles["ohlcItem"]}>
-                <span className={styles["ohlcKey"]}>O</span>
-                {formatUsd(activeCandle.o)}
-              </span>
-              <span className={styles["ohlcItem"]}>
-                <span className={styles["ohlcKey"]}>H</span>
-                {formatUsd(activeCandle.h)}
-              </span>
-              <span className={styles["ohlcItem"]}>
-                <span className={styles["ohlcKey"]}>L</span>
-                {formatUsd(activeCandle.l)}
-              </span>
-              <span className={styles["ohlcItem"]}>
-                <span className={styles["ohlcKey"]}>C</span>
-                {formatUsd(activeCandle.c)}
-              </span>
-              {activeCandle.v !== null ? (
+            {activeIdx !== null && activeCandle !== null ? (
+              <span className={styles["ohlcRow"]}>
                 <span className={styles["ohlcItem"]}>
-                  <span className={styles["ohlcKey"]}>V</span>
-                  {formatCompact(activeCandle.v)}
+                  <span className={styles["ohlcKey"]}>O</span>
+                  {formatUsd(activeCandle.o)}
                 </span>
-              ) : null}
-            </div>
-          ) : null}
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>H</span>
+                  {formatUsd(activeCandle.h)}
+                </span>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>L</span>
+                  {formatUsd(activeCandle.l)}
+                </span>
+                <span className={styles["ohlcItem"]}>
+                  <span className={styles["ohlcKey"]}>C</span>
+                  {formatUsd(activeCandle.c)}
+                </span>
+                {activeCandle.v !== null ? (
+                  <span className={styles["ohlcItem"]}>
+                    <span className={styles["ohlcKey"]}>V</span>
+                    {formatCompact(activeCandle.v)}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
         </div>
 
         <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">

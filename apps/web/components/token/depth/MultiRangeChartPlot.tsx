@@ -5,20 +5,21 @@
  * translucent area fill, volume bars, High/Low dashed bounds, and pointer scrubbing crosshair.
  */
 
-import type { PointerEvent } from "react";
+import { type PointerEvent, useId } from "react";
 import { formatUsd } from "../../../lib/market/catalog";
 import styles from "./Depth.module.css";
 import type { CandlePoint, ChartRange } from "./types";
 
 const SVG_W = 640;
 const SVG_H = 240;
-const PAD_TOP = 24;
-const PAD_BOTTOM = 26;
-const PAD_X = 8;
+const PAD_TOP = 22;
+const PAD_BOTTOM = 24;
+const PAD_X = 2;
 const PLOT_W = SVG_W - PAD_X * 2;
 const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
+const MID_Y = Math.round((PAD_TOP + PLOT_H / 2) * 10) / 10;
 const BASE_Y = PAD_TOP + PLOT_H;
-const VOL_H = 32;
+const VOL_H = 30;
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -98,6 +99,7 @@ export function MultiRangeChartPlot({
   activeIdx,
   onHoverIndex,
 }: MultiRangeChartPlotProps) {
+  const gradId = useId();
   const total = geometry.points.length;
   const activePoint =
     activeIdx !== null
@@ -124,7 +126,13 @@ export function MultiRangeChartPlot({
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onHoverIndex(null)}
       >
-        {[PAD_TOP, BASE_Y].map((y) => (
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={toneColor} stopOpacity={0.18} />
+            <stop offset="100%" stopColor={toneColor} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        {[PAD_TOP, MID_Y, BASE_Y].map((y) => (
           <line
             key={y}
             x1={PAD_X}
@@ -132,6 +140,7 @@ export function MultiRangeChartPlot({
             x2={SVG_W - PAD_X}
             y2={y}
             stroke="var(--border)"
+            strokeOpacity={0.85}
             strokeWidth={1}
             strokeDasharray="2 4"
             vectorEffect="non-scaling-stroke"
@@ -152,11 +161,11 @@ export function MultiRangeChartPlot({
               width={geometry.barW}
               height={pt.volH}
               fill="var(--border-strong)"
-              fillOpacity={0.45}
+              fillOpacity={0.4}
             />
           ) : null,
         )}
-        <path d={geometry.areaPath} fill={toneColor} fillOpacity={0.12} stroke="none" />
+        <path d={geometry.areaPath} fill={`url(#${gradId})`} stroke="none" />
         <path
           d={geometry.linePath}
           fill="none"

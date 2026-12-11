@@ -7,7 +7,7 @@
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: var(--well);
+  background: transparent;
   color: var(--text);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
@@ -19,7 +19,7 @@
 
 .trigger:hover:not(:disabled) {
   border-color: var(--text-muted);
-  background: var(--raised);
+  background: var(--well);
 }
 
 .trigger:disabled {
@@ -31,8 +31,13 @@
   min-height: 28px;
   padding: 0 var(--space-2);
   font-size: var(--text-sm);
-  background: var(--surface);
-  border-color: var(--border);
+  background: var(--surface-raised);
+  border-color: transparent;
+}
+
+.triggerCompact:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
 }
 
 .triggerLabel {
