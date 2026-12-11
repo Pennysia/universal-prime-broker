@@ -23,7 +23,12 @@ import { type ResumeFrom, resumeFrom, resumeOn } from "../../lib/trade/resume";
 import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store";
 import { useOrder } from "../../lib/trade/useOrder";
 import { useRenderAt, useTrade } from "../../lib/trade/useTrade";
-import { useWallet, useWalletStore, useWallets } from "../../lib/wallet/WalletProvider";
+import {
+  useWallet,
+  useWalletAuth,
+  useWalletStore,
+  useWallets,
+} from "../../lib/wallet/WalletProvider";
 import { amountProblem } from "../trade/AmountInput";
 import { counterTokenFor } from "./amount-math";
 import type { TradeSide } from "./BuyBox";
@@ -44,6 +49,7 @@ export function useTokenProductState(token: TokenInfo) {
   const marketRes = useResource("market", (api, signal) => api.market({ signal }));
 
   const wallet = useWallet();
+  const walletAuth = useWalletAuth();
   const walletStore = useWalletStore();
   const wallets = useWallets();
   const bookmarks = useBookmarks();
@@ -179,7 +185,10 @@ export function useTokenProductState(token: TokenInfo) {
     const fresh = ctaState(ctaInput(Date.now()));
     if (!fresh.enabled || fresh.action !== action) return;
     assertCta(fresh, action);
-    if (action === "connect") setPicking(true);
+    if (action === "connect") {
+      if (walletAuth.mode === "privy") walletAuth.openSignIn?.();
+      else setPicking(true);
+    }
     if (action === "requote") fetcher.fetch();
     if (action === "requote_swap") rebuild();
     if (action === "swap") startSwap(offer);

@@ -22,7 +22,12 @@ import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store"
 import { useOrder } from "../../lib/trade/useOrder";
 import { type InitialPair, useRenderAt, useTrade } from "../../lib/trade/useTrade";
 import { errorCopy } from "../../lib/ui/errors";
-import { useWallet, useWalletStore, useWallets } from "../../lib/wallet/WalletProvider";
+import {
+  useWallet,
+  useWalletAuth,
+  useWalletStore,
+  useWallets,
+} from "../../lib/wallet/WalletProvider";
 import { Card } from "../ui/Card";
 import { WalletButton } from "../wallet/WalletButton";
 import { WalletPicker } from "../wallet/WalletPicker";
@@ -57,6 +62,7 @@ export function TradeScreen({ initialPair }: { initialPair?: InitialPair } = {})
     if (metaResource.error !== null) setMetaAttempt((n) => n + 1);
   };
   const wallet = useWallet();
+  const walletAuth = useWalletAuth();
   const walletStore = useWalletStore();
   const wallets = useWallets();
   const { state, store, fetcher } = useTrade(tokens, wallet.address, initialPair);
@@ -131,7 +137,10 @@ export function TradeScreen({ initialPair }: { initialPair?: InitialPair } = {})
     const fresh = ctaState(ctaInput(Date.now()));
     if (!fresh.enabled || fresh.action !== action) return;
     assertCta(fresh, action);
-    if (action === "connect") setPicking(true);
+    if (action === "connect") {
+      if (walletAuth.mode === "privy") walletAuth.openSignIn?.();
+      else setPicking(true);
+    }
     if (action === "requote") fetcher.fetch();
     if (action === "requote_swap") rebuild();
     if (action === "swap") startSwap(offer);
