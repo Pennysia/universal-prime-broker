@@ -11,6 +11,7 @@ import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import type { Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
+import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
 import { asAddress, asMint, asRecord, onlyTakerSigns, parseIx, startsWith } from "../instruction";
 import { venueLabel } from "../labels";
@@ -30,6 +31,7 @@ import {
   OKX_SOLANA_CHAIN_INDEX,
   type OkxSwapSpec,
 } from "./program";
+import { checkOkxRouteGraph } from "./route-check";
 import { checkOkxSwapInstruction } from "./swap-data";
 
 export interface OkxQuote {
@@ -114,7 +116,11 @@ function parseHops(value: unknown): { hops: RouteHop[]; keys: string[] } | null 
   return { hops, keys };
 }
 
-function parseRouterResult(json: unknown, request: QuoteRequest): OkxQuoteParse {
+function parseRouterResult(
+  json: unknown,
+  request: QuoteRequest,
+  stated?: { providerMin: Raw; slippageBps: number | null },
+): OkxQuoteParse {
   const r = asRecord(json);
   if (r === null) return bad("router_result");
   if (r["chainIndex"] !== OKX_SOLANA_CHAIN_INDEX) return bad("chain_mismatch");
@@ -122,19 +128,28 @@ function parseRouterResult(json: unknown, request: QuoteRequest): OkxQuoteParse 
   if (isUnsafeToken(r["fromToken"]) || isUnsafeToken(r["toToken"])) return bad("unsafe_token");
   const fromMint = asMint(asRecord(r["fromToken"])?.["tokenContractAddress"]);
   const toMint = asMint(asRecord(r["toToken"])?.["tokenContractAddress"]);
-  if (fromMint !== request.sell || toMint !== request.buy) return bad("mint_mismatch");
   const amountIn = rawOf(r["fromTokenAmount"]);
   const out = rawOf(r["toTokenAmount"]);
   if (amountIn === null || out === null) return bad("amounts");
-  if (amountIn !== request.amount) return bad("amount_mismatch");
-  if (out <= 0n) return { ok: false, status: "no_route", reason: "zero_out" };
+  const providerMin = stated?.providerMin ?? floorAfterSlippage(out, request.slippageBps);
+  const echo = checkEcho(request, {
+    inMint: fromMint,
+    outMint: toMint,
+    amountIn,
+    out,
+    providerMin,
+    ...(stated === undefined ? {} : { slippageBps: stated.slippageBps }),
+  });
+  if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
   const hops = parseHops(r["dexRouterList"]);
   if (hops === null) return bad("route_plan");
+  const graphError = checkOkxRouteGraph(hops.hops, request.sell, request.buy);
+  if (graphError !== null) return bad(graphError);
   return {
     ok: true,
     quote: {
       out,
-      providerMin: floorAfterSlippage(out, request.slippageBps),
+      providerMin,
       route: hops.hops,
       providerImpactPct: finiteOrNull(r["priceImpactPercent"]),
       routeHash: routeHash("okx", hops.keys),
@@ -198,18 +213,17 @@ export function parseOkxSwapInstruction(
   if (body === null || body["code"] !== "0") return bad("envelope");
   const data = asRecord(body["data"]);
   if (data === null) return bad("missing_data");
-  const routed = parseRouterResult(data["routerResult"], request);
-  if (!routed.ok) return routed;
   const tx = asRecord(data["tx"]);
   if (tx === null) return bad("missing_tx");
   if (tx["from"] !== accounts.taker) return bad("tx_from");
   if (tx["to"] !== OKX_ROUTER_PROGRAM) return bad("tx_to");
-  if (percentToBps(tx["slippagePercent"]) !== request.slippageBps) return bad("slippage_mismatch");
   const providerMin = rawOf(tx["minReceiveAmount"]);
   if (providerMin === null) return bad("min_amount");
-  const floor = floorAfterSlippage(routed.quote.out, request.slippageBps);
-  if (providerMin > routed.quote.out) return bad("min_above_out");
-  if (providerMin < floor) return bad("min_below_floor");
+  const routed = parseRouterResult(data["routerResult"], request, {
+    providerMin,
+    slippageBps: percentToBps(tx["slippagePercent"]),
+  });
+  if (!routed.ok) return routed;
   const extracted = extractSwap(data["instructionLists"], accounts.taker);
   if (!extracted.ok) return bad(extracted.reason);
   const refused = checkOkxSwapInstruction(
