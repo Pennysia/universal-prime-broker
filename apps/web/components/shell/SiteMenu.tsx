@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { resolveTheme, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "../../lib/ui/theme";
@@ -20,7 +20,26 @@ function setTheme(next: Theme) {
   document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=${THEME_MAX_AGE}; samesite=lax${secure}`;
 }
 
-/** Two-column site menu (☰): quick navigation plus Dark mode switch and language. */
+function MenuIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      className={styles["menuIcon"]}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Two-column site menu (☰): personal navigation plus Dark mode switch and language. */
 export function SiteMenu() {
   const { open, setOpen, toggle, ref } = usePopover();
   const [dark, setDark] = useState(false);
@@ -59,15 +78,29 @@ export function SiteMenu() {
               <fieldset className={styles["group"]}>
                 <legend className={styles["groupLabel"]}>You</legend>
                 <Link role="menuitem" href="/portfolio" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <rect x="3" y="7" width="18" height="13" rx="2.5" />
+                    <path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 12.5h18" />
+                  </MenuIcon>
                   Portfolio
                 </Link>
                 <Link role="menuitem" href="/report" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+                    <path d="M9 8h6M9 12h6" />
+                  </MenuIcon>
                   Fill Report
                 </Link>
                 <Link role="menuitem" href="/bookmarks" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
+                  </MenuIcon>
                   Watchlist
                 </Link>
                 <Link role="menuitem" href="/swap" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <path d="M7 7h11l-3-3M17 17H6l3 3" />
+                  </MenuIcon>
                   Swap
                 </Link>
               </fieldset>
@@ -82,16 +115,26 @@ export function SiteMenu() {
                   className={styles["item"]}
                   onClick={toggleDark}
                 >
+                  <MenuIcon>
+                    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+                  </MenuIcon>
                   Dark mode
                   <span className={styles["switch"]} aria-hidden="true">
                     <span className={styles["switchKnob"]} />
                   </span>
                 </button>
                 <p className={styles["rowStatic"]}>
+                  <MenuIcon>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+                  </MenuIcon>
                   Language
                   <span className={styles["rowValue"]}>English</span>
                 </p>
                 <Link role="menuitem" href="/status" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <path d="M3 12h4l3-7 4 14 3-7h4" />
+                  </MenuIcon>
                   Data status
                 </Link>
               </fieldset>

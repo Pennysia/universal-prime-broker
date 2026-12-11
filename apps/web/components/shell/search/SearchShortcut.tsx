@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import styles from "./Search.module.css";
 
 function isTypingTarget(el: Element | null): boolean {
@@ -28,10 +28,18 @@ export interface SearchShortcutProps {
 }
 
 /**
- * Keyboard shortcut badge (`/`) and global listener focusing the search input on `/` (outside
- * text fields) or `Cmd/Ctrl+K`.
+ * Keyboard shortcut badges (`/` and `⌘K` / `Ctrl K`) and global listener focusing the search
+ * input on `/` (outside text fields) or `Cmd/Ctrl+K`.
  */
 export function SearchShortcut({ inputId, onActivate }: SearchShortcutProps) {
+  const [mod, setMod] = useState("⌘");
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && !/Mac|iPhone|iPad/.test(navigator.userAgent)) {
+      setMod("Ctrl ");
+    }
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -65,7 +73,7 @@ export function SearchShortcut({ inputId, onActivate }: SearchShortcutProps) {
     <span
       className={styles["shortcut"]}
       aria-hidden="true"
-      title="Press / to search"
+      title={`Press / or ${mod}K to search`}
       onMouseDown={(event) => {
         event.preventDefault();
         const input = document.getElementById(inputId);
@@ -77,6 +85,7 @@ export function SearchShortcut({ inputId, onActivate }: SearchShortcutProps) {
       }}
     >
       <kbd className={styles["kbd"]}>/</kbd>
+      <kbd className={styles["kbd"]}>{`${mod}K`}</kbd>
     </span>
   );
 }

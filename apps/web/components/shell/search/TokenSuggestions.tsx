@@ -34,10 +34,10 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
           url={item.token.logoUrl}
           mint={item.token.mint}
           symbol={item.token.symbol}
-          size={24}
+          size={32}
         />
       ) : item.provider ? (
-        <ProviderLogo provider={item.provider.id} label={item.provider.name} size={22} />
+        <ProviderLogo provider={item.provider.id} label={item.provider.name} size={32} />
       ) : null}
 
       <span className={styles["rowBody"]}>

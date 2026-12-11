@@ -11,8 +11,8 @@ export function CompassIcon({ className }: { className?: string | undefined }) {
   return (
     <svg
       className={className}
-      width="17"
-      height="17"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"

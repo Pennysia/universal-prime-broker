@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { ANNOUNCE_COOKIE, ANNOUNCE_ID, Announcement } from "../components/shell/Announcement";
 import { AppHeader } from "../components/shell/AppHeader";
 import headerStyles from "../components/shell/AppHeader.module.css";
 import { CategoryBar } from "../components/shell/CategoryBar";
@@ -31,7 +30,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   const [jar, reqHeaders] = await Promise.all([cookies(), headers()]);
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
-  const showAnnounce = jar.get(ANNOUNCE_COOKIE)?.value !== ANNOUNCE_ID;
   const appId = privyAppId();
   const nonce = reqHeaders.get("x-nonce") ?? undefined;
 
@@ -40,7 +38,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <a href="#main" className={headerStyles["skip"]}>
         Skip to content
       </a>
-      {showAnnounce ? <Announcement /> : null}
       <AppHeader
         search={<GlobalSearch />}
         actions={

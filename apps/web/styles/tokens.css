@@ -37,9 +37,11 @@
   --warn: #8a4b00;
   --warn-soft: #fdf3e1;
 
-  /* Announcement row & Apple-style promo shells. */
+  /* Announcement row, brand attribution pill & Apple-style promo shells. */
   --announce-bg: #18182b;
   --announce-ink: #ffffff;
+  --brand-badge-bg: #141416;
+  --brand-badge-hover: #242428;
   --promo-blue: #0071e3;
   --promo-green: #248a3d;
   --promo-violet: #5856d6;
@@ -111,14 +113,31 @@
   --tracking-caps: 0.08em;
 
   /* Layout geometry. */
-  --content-width: 1440px;
+  --content-width: 1680px;
   --gutter: 24px;
+  --card-gap: 6px;
+  --frame-pad: calc(var(--gutter) - var(--card-gap));
+  --search-gap: 6px;
   --topbar-h: 48px;
+  --catbar-gap: 4px;
   --catbar-foot: 8px;
-  --catbar-h: 48px;
-  --header-h: 112px;
+  --catbar-h: calc(40px + var(--catbar-foot));
+  --header-h: calc(
+    var(--card-gap) +
+    var(--search-gap) +
+    var(--topbar-h) +
+    var(--catbar-gap) +
+    var(--catbar-h)
+  );
   --drawer-width: 440px;
   --focus-ring: 0 0 0 2px var(--primary);
+}
+
+@media (max-width: 760px) {
+  :root {
+    --gutter: 16px;
+    --catbar-foot: 10px;
+  }
 }
 
 @media (min-width: 761px) {

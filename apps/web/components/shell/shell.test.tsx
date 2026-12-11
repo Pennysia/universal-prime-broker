@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { decode } from "@upb/core/contract/codec";
 import { META_EXAMPLE } from "@upb/core/contract/examples/meta";
 import { type MetaView, MetaViewSchema } from "@upb/core/contract/meta";
 import { describe, expect, it } from "vitest";
-import { structure } from "../../lib/ui/testing";
+import { markup, structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
+import { CategoryBar } from "./CategoryBar";
 import { Footer, footerLines } from "./Footer";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
@@ -63,5 +66,38 @@ describe("AppHeader", () => {
     expect(html).toContain("Universal Prime Broker");
     expect(html).toContain('<a aria-current="page" href="/">Trade</a>');
     expect(html).toContain('aria-label="Toggle color theme"');
+  });
+});
+
+describe("CategoryBar and RootLayout shell", () => {
+  it("renders core navigation sections, categories, quick token chips, and Watchlist with zero inline styles", () => {
+    const html = markup(<CategoryBar pathname="/" />);
+    for (const href of [
+      'href="/"',
+      'href="/category/hot"',
+      'href="/new-tokens"',
+      'href="/swap"',
+      'href="/perps"',
+      'href="/compare"',
+      'href="/providers"',
+      'href="/report"',
+      'href="/category/tokens"',
+      'href="/category/stables"',
+      'href="/category/memes"',
+      'href="/category/lsts"',
+      'href="/t/SOL"',
+      'href="/bookmarks"',
+    ]) {
+      expect(html).toContain(href);
+    }
+    expect(html).toContain('aria-current="page"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders no announcement banner above the navbar in RootLayout", () => {
+    const layoutSource = readFileSync(join(import.meta.dirname, "../../app/layout.tsx"), "utf8");
+    expect(layoutSource).not.toContain("Announcement");
+    expect(layoutSource).not.toContain("ANNOUNCE_COOKIE");
+    expect(layoutSource).toContain("await connection()");
   });
 });

@@ -29,7 +29,7 @@ export interface GlobalSearchViewProps extends GlobalSearchProps {
 export function GlobalSearchView({
   tokens = REVIEWED_TOKENS,
   providers = PROVIDER_PROFILES,
-  placeholder = "Search tokens, categories, providers, or routes…",
+  placeholder = "Search tokens",
   initialOpen = false,
   initialQuery = "",
   onNavigate,
@@ -103,8 +103,8 @@ export function GlobalSearchView({
       <label className={styles["pill"]} htmlFor={inputId}>
         <svg
           className={styles["icon"]}
-          width="16"
-          height="16"
+          width="18"
+          height="18"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -246,8 +246,15 @@ export function GlobalSearchView({
           ) : null}
 
           <div className={styles["foot"]} aria-hidden="true">
-            <span className={styles["footHints"]}>↑↓ navigate · ↵ open · esc close</span>
-            <span>{result.items.length} results</span>
+            <span className={styles["footHints"]}>
+              <span>
+                <kbd className={styles["footKbd"]}>↵</kbd> to open
+              </span>
+              <span>
+                <kbd className={styles["footKbd"]}>esc</kbd> to close
+              </span>
+            </span>
+            <span className={styles["footEnd"]}>{result.items.length} results</span>
           </div>
         </div>
       ) : null}
