@@ -25,14 +25,29 @@ function failed(overrides: Partial<Failed>): Failed {
 
 describe("statusForOkxCode", () => {
   it("maps no-route, rate-limit, auth, system, and bad-param codes", () => {
-    expect(statusForOkxCode("82000")).toBe("no_route");
-    expect(statusForOkxCode("82104")).toBe("no_route");
-    expect(statusForOkxCode("82112")).toBe("no_route");
+    for (const noRoute of ["82000", "82102", "82103", "82104", "82112"]) {
+      expect(statusForOkxCode(noRoute)).toBe("no_route");
+    }
     expect(statusForOkxCode("50011")).toBe("rate_limited");
-    for (const auth of ["50103", "50104", "50105", "50106", "50107", "50111", "50112", "50113"]) {
+    for (const auth of [
+      "50101",
+      "50102",
+      "50103",
+      "50104",
+      "50105",
+      "50106",
+      "50107",
+      "50111",
+      "50112",
+      "50113",
+      "50114",
+      "50119",
+      "50120",
+    ]) {
       expect(statusForOkxCode(auth)).toBe("unavailable");
     }
     expect(statusForOkxCode("50026")).toBe("unavailable");
+    expect(statusForOkxCode("82001")).toBe("unavailable");
     expect(statusForOkxCode("50014")).toBe("invalid_response");
     expect(statusForOkxCode("51000")).toBe("invalid_response");
     expect(statusForOkxCode("82116")).toBe("invalid_response");
@@ -114,13 +129,91 @@ describe("okxHttpFailure", () => {
     expect(await gate.acquire(ac.signal, 0)).toBe("go");
   });
 
-  it("preserves timeout and 5xx unavailable statuses", () => {
+  it("preserves timeout and 5xx/401/403 unavailable statuses even with uncatalogued OKX body codes", () => {
     expect(okxHttpFailure(failed({ status: "timeout", httpStatus: null }), NOW).status).toBe(
       "timeout",
     );
     expect(okxHttpFailure(failed({ status: "unavailable", httpStatus: 503 }), NOW).status).toBe(
       "unavailable",
     );
+    expect(
+      okxHttpFailure(
+        failed({
+          status: "unavailable",
+          httpStatus: 500,
+          body: {
+            code: "82001",
+            msg: "The commission service is not available during the upgrade",
+          },
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      status: "unavailable",
+      reason: "code_82001",
+      rateLimited: false,
+      retryAfterMs: null,
+    });
+    expect(
+      okxHttpFailure(
+        failed({
+          status: "unavailable",
+          httpStatus: 403,
+          body: { code: "50125", msg: "Restricted region" },
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      status: "unavailable",
+      reason: "code_50125",
+      rateLimited: false,
+      retryAfterMs: null,
+    });
+    expect(
+      okxHttpFailure(
+        failed({
+          status: "unavailable",
+          httpStatus: 502,
+          body: { code: "99999", msg: "Upstream gateway error" },
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      status: "unavailable",
+      reason: "code_99999",
+      rateLimited: false,
+      retryAfterMs: null,
+    });
+    expect(
+      okxHttpFailure(
+        failed({
+          status: "timeout",
+          httpStatus: 504,
+          body: { code: "50099", msg: "Gateway timeout" },
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      status: "timeout",
+      reason: "code_50099",
+      rateLimited: false,
+      retryAfterMs: null,
+    });
+    expect(
+      okxHttpFailure(
+        failed({
+          status: "unavailable",
+          httpStatus: 401,
+          body: { code: "50102", msg: "Timestamp request expired" },
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      status: "unavailable",
+      reason: "code_50102",
+      rateLimited: false,
+      retryAfterMs: null,
+    });
   });
 });
 
@@ -134,6 +227,15 @@ describe("okxEnvelopeFailure", () => {
         rateLimited: false,
         retryAfterMs: null,
       },
+    );
+    expect(
+      okxEnvelopeFailure({ code: "82102", msg: "Below minimum limit" }, null, NOW)?.status,
+    ).toBe("no_route");
+    expect(
+      okxEnvelopeFailure({ code: "82103", msg: "Above maximum limit" }, null, NOW)?.status,
+    ).toBe("no_route");
+    expect(okxEnvelopeFailure({ code: "82001", msg: "Service upgrading" }, null, NOW)?.status).toBe(
+      "unavailable",
     );
     expect(
       okxEnvelopeFailure(

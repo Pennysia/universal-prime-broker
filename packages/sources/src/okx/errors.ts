@@ -10,8 +10,10 @@ import { MAX_BACKOFF_MS } from "../pace";
 
 type FailedHttp = Extract<HttpAnswer, { ok: false }>;
 
-const NO_ROUTE_CODES = new Set(["82000", "82104", "82112"]);
+const NO_ROUTE_CODES = new Set(["82000", "82102", "82103", "82104", "82112"]);
 const AUTH_CODES = new Set([
+  "50101",
+  "50102",
   "50103",
   "50104",
   "50105",
@@ -20,8 +22,11 @@ const AUTH_CODES = new Set([
   "50111",
   "50112",
   "50113",
+  "50114",
+  "50119",
+  "50120",
 ]);
-const UNAVAILABLE_CODES = new Set(["50026"]);
+const UNAVAILABLE_CODES = new Set(["50026", "82001"]);
 
 export interface OkxErrorMapping {
   readonly status: ProviderFailure;
@@ -63,8 +68,10 @@ export function okxHttpFailure(answer: FailedHttp, now: number): OkxErrorMapping
     };
   }
   if (code !== null && code !== "0") {
+    const mapped = statusForOkxCode(code);
     return {
-      status: statusForOkxCode(code),
+      // Preserve HTTP 401/403/5xx ("unavailable") and 408/504 ("timeout") when a body code is uncatalogued.
+      status: mapped === "invalid_response" ? answer.status : mapped,
       reason: `code_${code}`,
       rateLimited: false,
       retryAfterMs: null,

@@ -157,13 +157,14 @@ Source: https://web3.okx.com/onchainos/dev-docs/trade/dex-error-code (2026-12-11
 | Condition | Status | Notes |
 |---|---|---|
 | `code === "82000"` (insufficient liquidity) | `no_route` | HTTP 200 |
+| `code` in `82102`, `82103` (below min / above max swap limit) | `no_route` | HTTP 200 |
 | `code === "82104"` (token not supported) | `no_route` | HTTP 200 |
 | `code === "82112"` (price impact > protection) | `no_route` | HTTP 200 |
 | HTTP `429` or `code === "50011"` (rate limit) | `rate_limited` | `Retry-After` passed to pace gate |
-| HTTP `401`/`403` or `code` in `50103`–`50107`, `50111`–`50113` | `unavailable` | Auth/header/timestamp/signature failure |
-| HTTP `408`/`504`, abort or 2.5 s timeout | `timeout` | |
-| HTTP `5xx` or `code === "50026"` (system error) | `unavailable` | |
-| `code` in `50014`, `51000`, `82116`, unknown code, or parse/echo refusal | `invalid_response` | |
+| HTTP `401`/`403` or `code` in `50101`–`50107`, `50111`–`50114`, `50119`, `50120` | `unavailable` | Auth/header/timestamp/signature failure |
+| HTTP `408`/`504`, abort or 2.5 s timeout | `timeout` | Preserved even when an uncatalogued body `code` is present |
+| HTTP `5xx` or `code` in `50026`, `82001` (system error / upgrade) | `unavailable` | Preserved even when an uncatalogued body `code` is present |
+| `code` in `50014`, `51000`, `82116`, unknown HTTP 200/400 code, or parse/echo refusal | `invalid_response` | |
 
 ## Unverified until a key
 
