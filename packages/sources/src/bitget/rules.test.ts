@@ -44,6 +44,7 @@ const REFUSED_BGW = [
 ] as const;
 
 const REFUSED_JUP = [
+  "route_v2",
   "create_token_account",
   "claim",
   "close_token",
@@ -122,10 +123,14 @@ describe("BITGET_RULES", () => {
     }
   });
 
-  it("accepts composed transactions for both bgwaggregator and jupiter-router fixtures", async () => {
+  it("accepts composed transactions for bgw v3, bgw v4, and jupiter-router fixtures", async () => {
     const bgw = await runPolicy("swap-bgw-sol-usdc.constructed.json", "bgwaggregator");
     expect(bgw.swap.program).toBe(BITGET_AGGREGATOR_PROGRAM);
     expect(bgw.swap.discriminator.name).toBe("swap_spl_spl_v3");
+
+    const bgwV4 = await runPolicy("swap-bgw-v4-sol-usdc.constructed.json", "bgwaggregator");
+    expect(bgwV4.swap.program).toBe(BITGET_AGGREGATOR_PROGRAM);
+    expect(bgwV4.swap.discriminator.name).toBe("swap_spl_white_v4");
 
     const jup = await runPolicy("swap-jup-sol-usdc.constructed.json", "jupiter");
     expect(jup.swap.program).toBe(BITGET_SWAP_PROGRAM);

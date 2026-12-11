@@ -45,6 +45,12 @@ function loadBgw(): SwapFixture {
   ) as SwapFixture;
 }
 
+function loadBgwV4(): SwapFixture {
+  return structuredClone(
+    loadFixture(FIXTURES, "swap-bgw-v4-sol-usdc.constructed.json"),
+  ) as SwapFixture;
+}
+
 function loadJup(): SwapFixture {
   return structuredClone(
     loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json"),
@@ -203,6 +209,69 @@ describe("bitget route and amount checks", () => {
       ok: false,
       status: "invalid_response",
       reason: "swap_destination",
+    });
+  });
+
+  it("enforces shifted mint, token-program, ATA and min-out indices on swap_spl_white_v4", async () => {
+    const a = await accs();
+    expect(parseBitgetSwap(loadBgwV4(), REQ, a, "bgwaggregator").ok).toBe(true);
+
+    // Mints sit at [6] and [7] on bgw_white_v4 (shifted by optional account [4])
+    for (const idx of [6, 7]) {
+      const json = loadBgwV4();
+      const acct = json.data.instructionLists[1]?.accounts[idx];
+      if (!acct) throw new Error("acct");
+      acct.pubkey = USDT;
+      expect(parseBitgetSwap(json, REQ, a, "bgwaggregator")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "mint_mismatch",
+      });
+    }
+
+    // Token programs sit at [8] and [9]
+    const badProg = loadBgwV4();
+    const progAcct = badProg.data.instructionLists[1]?.accounts[8];
+    if (!progAcct) throw new Error("prog");
+    progAcct.pubkey = TOKEN_2022_PROGRAM;
+    expect(parseBitgetSwap(badProg, REQ, a, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_token_program",
+    });
+
+    // Source and destination ATAs sit at [10] and [11]
+    const badSrc = loadBgwV4();
+    const src = badSrc.data.instructionLists[1]?.accounts[10];
+    if (!src) throw new Error("src");
+    src.pubkey = OTHER_ACCT;
+    expect(parseBitgetSwap(badSrc, REQ, a, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_source",
+    });
+
+    const badDst = loadBgwV4();
+    const dst = badDst.data.instructionLists[1]?.accounts[11];
+    if (!dst) throw new Error("dst");
+    dst.pubkey = OTHER_ACCT;
+    expect(parseBitgetSwap(badDst, REQ, a, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_destination",
+    });
+
+    // min_out mismatch at offset 25
+    const badMin = loadBgwV4();
+    const ix = badMin.data.instructionLists[1];
+    if (!ix) throw new Error("ix");
+    const buf = Buffer.from(ix.data, "base64");
+    buf.writeBigUInt64LE(18_357_751n, 25);
+    ix.data = buf.toString("base64");
+    expect(parseBitgetSwap(badMin, REQ, a, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "swap_min_out",
     });
   });
 

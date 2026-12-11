@@ -23,7 +23,6 @@ import {
   BITGET_DISCARDABLE_PROGRAMS,
   BITGET_SWAP_PROGRAM,
   type BitgetSwapSpec,
-  JUP_ROUTE_DATA,
   JUP_SHARED_DATA,
 } from "./program";
 import { checkBitgetQuoteRoute, checkBitgetSwapRoute } from "./route-check";
@@ -113,15 +112,14 @@ function checkSwapFeesAndSigners(swap: Ix, spec: BitgetSwapSpec, taker: Address)
     if (acct?.address !== taker || !acct.role.endsWith("s")) return "swap_signer";
   }
   if (
-    spec.optionalFeeAccountIndex !== null &&
-    swap.accounts[spec.optionalFeeAccountIndex]?.address !== spec.program
+    spec.optionalWhitelistAccountIndex !== null &&
+    swap.accounts[spec.optionalWhitelistAccountIndex]?.address !== spec.program
   ) {
     return "fee_recipient";
   }
-  if (spec.kind === "jup_shared_v2" || spec.kind === "jup_route_v2") {
-    const off = spec.kind === "jup_shared_v2" ? JUP_SHARED_DATA : JUP_ROUTE_DATA;
-    if (readU16(swap.data, off.platformFeeBps) !== 0) return "platform_fee";
-    if (readU16(swap.data, off.positiveSlippageBps) !== 0) return "platform_fee";
+  if (spec.kind === "jup_shared_v2") {
+    if (readU16(swap.data, JUP_SHARED_DATA.platformFeeBps) !== 0) return "platform_fee";
+    if (readU16(swap.data, JUP_SHARED_DATA.positiveSlippageBps) !== 0) return "platform_fee";
   } else {
     const bgwErr = checkBgwInstructionFees(swap.data, spec.kind);
     if (bgwErr !== null) return bgwErr;

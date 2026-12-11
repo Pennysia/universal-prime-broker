@@ -14,7 +14,7 @@ import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
 import { asMint, asRecord, readU16, readU64, sameKey } from "../instruction";
 import { MAX_ROUTE_HOPS, rawOf } from "../route";
-import { BGW_DATA, type BitgetSwapSpec, JUP_ROUTE_DATA, JUP_SHARED_DATA } from "./program";
+import { BGW_DATA, type BitgetSwapSpec, JUP_SHARED_DATA } from "./program";
 
 export type RouteCheckResult =
   | { readonly ok: true }
@@ -181,22 +181,12 @@ export function checkBitgetSwapRoute(
   if (destination?.address !== accounts.destination || destination.role !== "w") {
     return invalid("swap_destination");
   }
-  if (spec.optionalDestinationAccountIndex !== null) {
-    const optDest = swap.accounts[spec.optionalDestinationAccountIndex];
-    if (
-      optDest !== undefined &&
-      optDest.address !== spec.program &&
-      (optDest.address !== accounts.destination || optDest.role !== "w")
-    ) {
-      return invalid("swap_destination");
-    }
-  }
 
   if (readU64(swap.data, spec.quotedOutOffset) !== out) return invalid("swap_out");
-  if (spec.kind === "jup_shared_v2" || spec.kind === "jup_route_v2") {
-    const slipOff =
-      spec.kind === "jup_shared_v2" ? JUP_SHARED_DATA.slippageBps : JUP_ROUTE_DATA.slippageBps;
-    if (readU16(swap.data, slipOff) !== request.slippageBps) return invalid("swap_slippage");
+  if (spec.kind === "jup_shared_v2") {
+    if (readU16(swap.data, JUP_SHARED_DATA.slippageBps) !== request.slippageBps) {
+      return invalid("swap_slippage");
+    }
   } else if (readU64(swap.data, BGW_DATA.minOut) !== providerMin) {
     return invalid("swap_min_out");
   }

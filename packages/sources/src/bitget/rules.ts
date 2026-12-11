@@ -10,7 +10,6 @@ import type { SwapProgramRule } from "@upb/solana/types";
 import {
   BITGET_AGGREGATOR_PROGRAM,
   BITGET_SWAP_PROGRAM,
-  ROUTE_V2,
   SHARED_ACCOUNTS_ROUTE_V2,
   SWAP_SPL_SPL_V3,
   SWAP_SPL_WHITE_V4,
@@ -31,11 +30,6 @@ export const BITGET_RULES: readonly SwapProgramRule[] = Object.freeze([
         bytes: SHARED_ACCOUNTS_ROUTE_V2,
         name: "shared_accounts_route_v2",
         source: `${BITGET_SWAP_DOCS_SOURCE}; decoded from official example data 0ZhTk3z+2Ok... = sha256('global:shared_accounts_route_v2')[0..8]`,
-      },
-      {
-        bytes: ROUTE_V2,
-        name: "route_v2",
-        source: `${BITGET_SWAP_DOCS_SOURCE}; Jupiter v6 direct swap sha256('global:route_v2')[0..8]`,
       },
     ],
   },

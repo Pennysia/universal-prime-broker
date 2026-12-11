@@ -116,15 +116,22 @@ describe("bitget parser", () => {
     expect(parsed.build.cuHint).toBe(320_000);
   });
 
-  it("parses the jupiter-router /swap fixture (shared_accounts_route_v2)", async () => {
+  it("parses the jupiter-router /swap fixture (shared_accounts_route_v2) and swap_spl_white_v4 fixture", async () => {
     const acc = await accounts();
-    const json = loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json");
-    const parsed = parseBitgetSwap(json, REQ, acc, "jupiter");
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    expect(parsed.build.swap.programAddress).toBe(BITGET_SWAP_PROGRAM);
-    expect(parsed.build.spec.name).toBe("shared_accounts_route_v2");
-    expect(parsed.build.lookupTables).toHaveLength(3);
+    const jup = loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json");
+    const parsedJup = parseBitgetSwap(jup, REQ, acc, "jupiter");
+    expect(parsedJup.ok).toBe(true);
+    if (!parsedJup.ok) return;
+    expect(parsedJup.build.swap.programAddress).toBe(BITGET_SWAP_PROGRAM);
+    expect(parsedJup.build.spec.name).toBe("shared_accounts_route_v2");
+    expect(parsedJup.build.lookupTables).toHaveLength(3);
+
+    const v4 = loadFixture(FIXTURES, "swap-bgw-v4-sol-usdc.constructed.json");
+    const parsedV4 = parseBitgetSwap(v4, REQ, acc, "bgwaggregator");
+    expect(parsedV4.ok).toBe(true);
+    if (!parsedV4.ok) return;
+    expect(parsedV4.build.swap.programAddress).toBe(BITGET_AGGREGATOR_PROGRAM);
+    expect(parsedV4.build.spec.name).toBe("swap_spl_white_v4");
   });
 
   it("refuses v1 transactions", async () => {
@@ -196,6 +203,20 @@ describe("bitget parser", () => {
     createHash("sha256").update("global:swap_sol_spl_v3").digest().subarray(0, 8).copy(bytes, 0);
     swapIx.data = bytes.toString("base64");
     expect(parseBitgetSwap(badDisc, REQ, acc, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "disallowed_discriminator",
+    });
+
+    const badJupDisc = clone(loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json")) as {
+      data: { instructionLists: Array<{ data: string }> };
+    };
+    const jupIx = badJupDisc.data.instructionLists[1];
+    if (!jupIx) throw new Error("missing jup ix");
+    const jupBytes = Buffer.from(jupIx.data, "base64");
+    createHash("sha256").update("global:route_v2").digest().subarray(0, 8).copy(jupBytes, 0);
+    jupIx.data = jupBytes.toString("base64");
+    expect(parseBitgetSwap(badJupDisc, REQ, acc, "jupiter")).toEqual({
       ok: false,
       status: "invalid_response",
       reason: "disallowed_discriminator",
@@ -330,16 +351,48 @@ describe("bitget parser", () => {
     });
     expect(parseBitgetQuote(zeroFeeQuote, REQ).ok).toBe(true);
 
-    // 2. Non-zero platform_fee_bps in shared_accounts_route_v2 (matches Bitget docs example with 50 bps)
-    const jup = clone(loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json")) as {
+    // 2. Non-zero platform_fee_bps or positive_slippage_bps in shared_accounts_route_v2
+    for (const [offset, bps] of [
+      [27, 50],
+      [29, 25],
+    ] as const) {
+      const jup = clone(loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json")) as {
+        data: { instructionLists: Array<{ data: string }> };
+      };
+      const swapIx = jup.data.instructionLists[1];
+      if (!swapIx) throw new Error("missing swap ix");
+      const bytes = Buffer.from(swapIx.data, "base64");
+      bytes.writeUInt16LE(bps, offset);
+      swapIx.data = bytes.toString("base64");
+      expect(parseBitgetSwap(jup, REQ, acc, "jupiter")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "platform_fee",
+      });
+    }
+
+    // 2b. swap_spl_white_v4: non-None optional whitelist account [4] and trailing 50 bps fee
+    const v4Acct = clone(loadFixture(FIXTURES, "swap-bgw-v4-sol-usdc.constructed.json")) as {
+      data: { instructionLists: Array<{ accounts: Array<{ pubkey: string }>; data: string }> };
+    };
+    const v4Opt = v4Acct.data.instructionLists[1]?.accounts[4];
+    if (!v4Opt) throw new Error("missing v4 optional account");
+    v4Opt.pubkey = OTHER;
+    expect(parseBitgetSwap(v4Acct, REQ, acc, "bgwaggregator")).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "fee_recipient",
+    });
+
+    const v4Fee = clone(loadFixture(FIXTURES, "swap-bgw-v4-sol-usdc.constructed.json")) as {
       data: { instructionLists: Array<{ data: string }> };
     };
-    const swapIx = jup.data.instructionLists[1];
-    if (!swapIx) throw new Error("missing swap ix");
-    const bytes = Buffer.from(swapIx.data, "base64");
-    bytes.writeUInt16LE(50, 27);
-    swapIx.data = bytes.toString("base64");
-    expect(parseBitgetSwap(jup, REQ, acc, "jupiter")).toEqual({
+    const v4Ix = v4Fee.data.instructionLists[1];
+    if (!v4Ix) throw new Error("missing v4 ix");
+    const v4Bytes = Buffer.from(v4Ix.data, "base64");
+    v4Bytes.writeUInt16LE(50, 53); // +9 inside 25-byte fee block after 1*6B step
+    v4Ix.data = v4Bytes.toString("base64");
+    expect(parseBitgetSwap(v4Fee, REQ, acc, "bgwaggregator")).toEqual({
       ok: false,
       status: "invalid_response",
       reason: "platform_fee",
