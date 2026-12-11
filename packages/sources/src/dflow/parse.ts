@@ -14,15 +14,7 @@ import type { Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
-import {
-  asAddress,
-  asRecord,
-  onlyTakerSigns,
-  parseIx,
-  readU16,
-  readU64,
-  startsWith,
-} from "../instruction";
+import { asAddress, asRecord, onlyTakerSigns, parseIx, startsWith } from "../instruction";
 import { finiteOrNull, MAX_LOOKUP_TABLES, rawOf } from "../route";
 import {
   DFLOW_EVENT_AUTHORITY,
@@ -31,10 +23,9 @@ import {
   DFLOW_SWAP,
   DFLOW_SWAP_ACCOUNTS,
   DFLOW_SWAP2,
-  SWAP_DATA,
-  SWAP2_DATA,
 } from "./program";
 import { checkDflowRoute } from "./route";
+import { checkDflowSwapData } from "./swap-data";
 
 const MAX_AUX_INSTRUCTIONS = 32;
 
@@ -59,11 +50,6 @@ export type DflowQuoteParse = { ok: true; quote: DflowQuote } | BadParse;
 export type DflowInstructionsParse = { ok: true; instructions: DflowSwapInstructions } | BadParse;
 
 const bad = (reason: string): BadParse => ({ ok: false, status: "invalid_response", reason });
-
-function readU32(data: Uint8Array, at: number): number | null {
-  if (at < 0 || at + 4 > data.length) return null;
-  return new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(at, true);
-}
 
 function hasUnsafeInt(value: unknown, depth = 0): boolean {
   if (depth > 32) return true;
@@ -163,32 +149,14 @@ function checkAuxInstructions(value: unknown, taker: Address): string | null {
   return null;
 }
 
-function checkSwapData(data: Uint8Array, request: QuoteRequest, out: Raw): string | null {
-  const isV2 = startsWith(data, DFLOW_SWAP2);
-  if (!isV2 && !startsWith(data, DFLOW_SWAP)) return "swap_instruction";
-  const spec = isV2 ? SWAP2_DATA : SWAP_DATA;
-  if (data.length < spec.minLength) return "swap_data";
-  const len = readU32(data, spec.actionsLenOffset);
-  if (len === null || len < 1) return "swap_actions";
-  if (readU64(data, data.length - spec.tailQuotedOut) !== out) return "swap_out";
-  if (readU16(data, data.length - spec.tailSlippageBps) !== request.slippageBps) {
-    return "swap_slippage";
-  }
-  if (readU16(data, data.length - spec.tailPlatformFeeBps) !== 0) return "platform_fee";
-  if (isV2 && data[data.length - SWAP2_DATA.tailPositiveSlippagePct] !== 0) {
-    return "positive_slippage_fee";
-  }
-  return null;
-}
-
 function checkSwapInstruction(
   swap: Ix,
   request: QuoteRequest,
   accounts: TakerAccounts,
-  out: Raw,
+  quote: DflowQuote,
 ): string | null {
   if (swap.programAddress !== DFLOW_PROGRAM) return "swap_program";
-  const dataErr = checkSwapData(swap.data, request, out);
+  const dataErr = checkDflowSwapData(swap.data, request, quote.out, quote.route);
   if (dataErr !== null) return dataErr;
   if (swap.accounts.length < DFLOW_SWAP_ACCOUNTS.minLength) return "swap_accounts";
   if (FIXED_ACCOUNTS.some(([i, expected]) => swap.accounts[i]?.address !== expected)) {
@@ -238,7 +206,7 @@ export function parseDflowSwapInstructions(
   }
   const swap = parseIx(body["swapInstruction"]);
   if (swap === null) return bad("swap_instruction");
-  const swapErr = checkSwapInstruction(swap, request, accounts, quote.out);
+  const swapErr = checkSwapInstruction(swap, request, accounts, quote);
   if (swapErr !== null) return bad(swapErr);
   const lookupTables = parseLookupTables(body["addressLookupTableAddresses"]);
   if (lookupTables === null) return bad("lookup_tables");

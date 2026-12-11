@@ -47,15 +47,18 @@ function readFixture(name: string): string {
   return readFileSync(new URL(name, FIXTURES), "utf8");
 }
 
-function encodeSwap2(quotedOut: bigint, slippageBps: number): string {
-  const buf = Buffer.alloc(8 + 4 + 4 + 8 + 2 + 2 + 1);
+function encodeSwap2(quotedOut: bigint, slippageBps: number, amount = 100_000_000n): string {
+  const buf = Buffer.alloc(8 + 4 + 11 + 13);
   Buffer.from(DFLOW_SWAP2).copy(buf, 0);
   buf.writeUInt32LE(1, 8);
-  buf.writeUInt32LE(0x01020304, 12);
-  buf.writeBigUInt64LE(quotedOut, 16);
-  buf.writeUInt16LE(slippageBps, 24);
-  buf.writeUInt16LE(0, 26);
-  buf.writeUInt8(0, 28);
+  buf.writeUInt8(0, 12); // WhirlpoolsSwap
+  buf.writeBigUInt64LE(amount, 13);
+  buf.writeUInt8(1, 21); // a_to_b
+  buf.writeUInt8(1, 22); // orchestrator_flags
+  buf.writeBigUInt64LE(quotedOut, 23);
+  buf.writeUInt16LE(slippageBps, 31);
+  buf.writeUInt16LE(0, 33);
+  buf.writeUInt8(0, 35);
   return buf.toString("base64");
 }
 

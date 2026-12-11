@@ -57,26 +57,25 @@ export const DFLOW_SWAP_ACCOUNTS = {
 } as const;
 
 /**
- * `SwapParams` tail layout (`swap`): `actions: Vec<Action>`, then `quoted_out_amount: u64`,
- * `slippage_bps: u16`, `platform_fee_bps: u16`.
+ * `SwapParams` layout (`swap`): 8-byte discriminator, `actions: Vec<Action>` (>= 1 spot swap
+ * action; smallest fixed spot swap is 10 bytes), then 12-byte tail (`quoted_out_amount: u64`,
+ * `slippage_bps: u16`, `platform_fee_bps: u16`).
  */
 export const SWAP_DATA = {
   actionsLenOffset: 8,
-  minLength: 24,
-  tailQuotedOut: 12,
-  tailSlippageBps: 4,
-  tailPlatformFeeBps: 2,
+  actionsOffset: 12,
+  tailLength: 12,
+  minLength: 34,
 } as const;
 
 /**
- * `Swap2Params` tail layout (`swap2`): `actions: Vec<Action>`, then `quoted_out_amount: u64`,
- * `slippage_bps: u16`, `platform_fee_bps: u16`, `positive_slippage_fee_limit_pct: u8`.
+ * `Swap2Params` layout (`swap2`): 8-byte discriminator, `actions: Vec<Action>` (>= 1 spot swap
+ * action; smallest fixed spot swap is 10 bytes), then 13-byte tail (`quoted_out_amount: u64`,
+ * `slippage_bps: u16`, `platform_fee_bps: u16`, `positive_slippage_fee_limit_pct: u8`).
  */
 export const SWAP2_DATA = {
   actionsLenOffset: 8,
-  minLength: 25,
-  tailQuotedOut: 13,
-  tailSlippageBps: 5,
-  tailPlatformFeeBps: 3,
-  tailPositiveSlippagePct: 1,
+  actionsOffset: 12,
+  tailLength: 13,
+  minLength: 35,
 } as const;

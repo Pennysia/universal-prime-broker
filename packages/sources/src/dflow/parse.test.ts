@@ -48,14 +48,29 @@ function readFixture(name: string): string {
   return readFileSync(new URL(name, FIXTURES), "utf8");
 }
 
-function encodeSwap(quotedOut: bigint, slippageBps: number, platformFeeBps = 0): string {
-  const buf = Buffer.alloc(8 + 4 + 4 + 8 + 2 + 2);
+function encodeWhirlpoolAction(amount: bigint): Buffer {
+  const act = Buffer.alloc(11);
+  act.writeUInt8(0, 0); // WhirlpoolsSwap
+  act.writeBigUInt64LE(amount, 1);
+  act.writeUInt8(1, 9); // a_to_b
+  act.writeUInt8(1, 10); // orchestrator_flags
+  return act;
+}
+
+function encodeSwap(
+  quotedOut: bigint,
+  slippageBps: number,
+  platformFeeBps = 0,
+  amount = 100_000_000n,
+): string {
+  const act = encodeWhirlpoolAction(amount);
+  const buf = Buffer.alloc(8 + 4 + act.length + 12);
   Buffer.from(DFLOW_SWAP).copy(buf, 0);
   buf.writeUInt32LE(1, 8);
-  buf.writeUInt32LE(0x01020304, 12);
-  buf.writeBigUInt64LE(quotedOut, 16);
-  buf.writeUInt16LE(slippageBps, 24);
-  buf.writeUInt16LE(platformFeeBps, 26);
+  act.copy(buf, 12);
+  buf.writeBigUInt64LE(quotedOut, 12 + act.length);
+  buf.writeUInt16LE(slippageBps, 20 + act.length);
+  buf.writeUInt16LE(platformFeeBps, 22 + act.length);
   return buf.toString("base64");
 }
 
@@ -64,16 +79,17 @@ function encodeSwap2(
   slippageBps: number,
   platformFeeBps = 0,
   posSlipPct = 0,
-  actionsLen = 1,
+  amount = 100_000_000n,
 ): string {
-  const buf = Buffer.alloc(8 + 4 + 4 + 8 + 2 + 2 + 1);
+  const act = encodeWhirlpoolAction(amount);
+  const buf = Buffer.alloc(8 + 4 + act.length + 13);
   Buffer.from(DFLOW_SWAP2).copy(buf, 0);
-  buf.writeUInt32LE(actionsLen, 8);
-  buf.writeUInt32LE(0x01020304, 12);
-  buf.writeBigUInt64LE(quotedOut, 16);
-  buf.writeUInt16LE(slippageBps, 24);
-  buf.writeUInt16LE(platformFeeBps, 26);
-  buf.writeUInt8(posSlipPct, 28);
+  buf.writeUInt32LE(1, 8);
+  act.copy(buf, 12);
+  buf.writeBigUInt64LE(quotedOut, 12 + act.length);
+  buf.writeUInt16LE(slippageBps, 20 + act.length);
+  buf.writeUInt16LE(platformFeeBps, 22 + act.length);
+  buf.writeUInt8(posSlipPct, 24 + act.length);
   return buf.toString("base64");
 }
 
