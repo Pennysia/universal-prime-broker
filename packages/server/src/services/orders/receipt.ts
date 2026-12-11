@@ -25,11 +25,7 @@
  */
 import { INTERVAL_MS } from "@upb/coingecko/endpoints/ohlcv";
 import { fillQuery } from "@upb/coingecko/reference/plan-windows";
-import {
-  type FillWithSlot,
-  TRADE_BAND_WINDOW_MS,
-  TRADE_WIDEN_FACTOR,
-} from "@upb/coingecko/reference/prior-trade";
+import type { FillWithSlot } from "@upb/coingecko/reference/prior-trade";
 import { selectReference } from "@upb/coingecko/reference/select";
 import { usdSource } from "@upb/coingecko/reference/usd-value";
 import type { CoinGecko, PriceFillInput, PriceFillResult } from "@upb/coingecko/types";
@@ -37,18 +33,18 @@ import { buildFillRow, type ParsedSwap, type PricedFill } from "@upb/core/fill-r
 import { type Mint, type Price, type Raw, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { PriceLookup } from "@upb/core/model/fees";
-import { INDEX_LAG_MS, MAX_AGE_MS, type Observed } from "@upb/core/model/observed";
+import { INDEX_LAG_MS, type Observed } from "@upb/core/model/observed";
 import type { Receipt } from "@upb/core/model/order";
 import type { TokenLeg, UnpricedReason } from "@upb/core/model/report";
 import type { Clock } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS, reviewedToken } from "@upb/core/tokens/reviewed";
 import { deliveredBySwap } from "@upb/solana/balance/delivered";
 import { WSOL_MINT } from "@upb/solana/constants";
-import { discoverSwaps } from "@upb/solana/read/discover";
 import { candidateAccounts, venueOf } from "@upb/solana/read/labels";
 import { parseWalletSwap } from "@upb/solana/read/wallet-swap";
 import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
 import type { StoredOrder } from "../../apis";
+import { ownSwapsBefore } from "./own-swaps";
 
 export interface ReceiptDeps {
   rpc: Pick<Rpc, "getTransactions" | "getSignaturesForAddress">;
@@ -58,20 +54,6 @@ export interface ReceiptDeps {
 
 /** When the budget refused without a time: one budget minute later. */
 export const BUDGET_RETRY_MS = 60_000;
-
-/**
- * How far before the fill the wallet's own swaps can matter: the widest window any reference
- * looks at (the prior-trade maximum age plus its widened band window; candle windows are
- * narrower).
- */
-export const OWN_SWAP_LOOKBACK_MS =
-  MAX_AGE_MS.reportTrade + TRADE_BAND_WINDOW_MS * TRADE_WIDEN_FACTOR;
-
-/**
- * Most of the wallet's successful signatures read in that window (a person makes few swaps in
- * it; a busy bot may not, and then its own swaps are unknown).
- */
-export const OWN_SWAP_SCAN_CAP = 100;
 
 export type ReceiptOutcome =
   /**
@@ -135,47 +117,6 @@ function reasonOf(thrown: unknown): UnpricedReason {
   if (thrown instanceof ApiError && thrown.code === "plan_error") return "plan_error";
   if (thrown instanceof ApiError && thrown.code === "budget_exhausted") return "budget";
   return "bad_response";
-}
-
-/**
- * The wallet's signature pages starting at the fill (`before` = its signature), so the
- * wallet's transactions after the fill never use up the scan's pages.
- */
-function fromFill(rpc: ReceiptDeps["rpc"], fill: string): ReceiptDeps["rpc"] {
-  return {
-    getTransactions: (signatures) => rpc.getTransactions(signatures),
-    getSignaturesForAddress: (address, page) =>
-      rpc.getSignaturesForAddress(
-        address,
-        page.before === undefined ? { ...page, before: fill } : page,
-      ),
-  };
-}
-
-/**
- * The wallet's own dated swaps in the window before the fill, as a report's discovery lists
- * them (same reader, same parser). The scan starts at the fill, so only the window is read.
- * The fill's own second is kept: an earlier swap in it can step a prior-trade reference back,
- * as on the report row. A scan cut short by its cap or page limit before the window's start
- * leaves them unknown (null), never "none"; a failed read throws. Either way the receipt is
- * read again later.
- */
-export async function ownSwapsBefore(
-  rpc: ReceiptDeps["rpc"],
-  swap: ParsedSwap,
-): Promise<PriceFillInput["ownSwaps"] | null> {
-  const found = await discoverSwaps(fromFill(rpc, swap.signature), {
-    wallet: swap.wallet as string as Address,
-    cap: OWN_SWAP_SCAN_CAP,
-    from: unixMs(swap.blockTime - OWN_SWAP_LOOKBACK_MS),
-    to: swap.blockTime,
-  });
-  if (!found.complete) return null;
-  return found.swaps.flatMap(({ swap: s }) =>
-    s.blockTime === null || s.signature === swap.signature
-      ? []
-      : [{ signature: s.signature, blockTime: s.blockTime, mints: [s.sell.mint, s.buy.mint] }],
-  );
 }
 
 async function price(

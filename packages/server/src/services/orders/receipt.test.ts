@@ -12,7 +12,8 @@ import { editToken } from "@upb/solana/tx/testing-sim";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
-import { BUDGET_RETRY_MS, OWN_SWAP_LOOKBACK_MS, OWN_SWAP_SCAN_CAP, readReceipt } from "./receipt";
+import { OWN_SWAP_LOOKBACK_MS, OWN_SWAP_SCAN_CAP } from "./own-swaps";
+import { BUDGET_RETRY_MS, readReceipt } from "./receipt";
 import { FLOOR, SOL, USDC, USDC_LEG } from "./testing";
 import { landedOrder } from "./testing-order";
 import {
