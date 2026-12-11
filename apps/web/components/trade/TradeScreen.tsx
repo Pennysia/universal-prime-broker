@@ -20,7 +20,7 @@ import { orderPath } from "../../lib/trade/order-page";
 import { type ResumeFrom, resumeFrom, resumeOn } from "../../lib/trade/resume";
 import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store";
 import { useOrder } from "../../lib/trade/useOrder";
-import { useRenderAt, useTrade } from "../../lib/trade/useTrade";
+import { type InitialPair, useRenderAt, useTrade } from "../../lib/trade/useTrade";
 import { errorCopy } from "../../lib/ui/errors";
 import { useWallet, useWalletStore, useWallets } from "../../lib/wallet/WalletProvider";
 import { Card } from "../ui/Card";
@@ -38,7 +38,7 @@ import { TradeForm } from "./TradeForm";
 import styles from "./TradeScreen.module.css";
 
 /** The trade screen: inputs, live offers against the market, and the one trade button. */
-export function TradeScreen() {
+export function TradeScreen({ initialPair }: { initialPair?: InitialPair } = {}) {
   const [tokensAttempt, setTokensAttempt] = useState(0);
   const [metaAttempt, setMetaAttempt] = useState(0);
   const tokensResource = useResource(
@@ -59,7 +59,7 @@ export function TradeScreen() {
   const wallet = useWallet();
   const walletStore = useWalletStore();
   const wallets = useWallets();
-  const { state, store, fetcher } = useTrade(tokens, wallet.address);
+  const { state, store, fetcher } = useTrade(tokens, wallet.address, initialPair);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [tick, setTick] = useState<Tick | null>(null);
   const [picking, setPicking] = useState(false);

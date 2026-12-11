@@ -15,13 +15,21 @@ const timers = {
   clearTimeout: (handle: object | number) => window.clearTimeout(handle as number),
 };
 
-/** The pair the screen opens with: SOL → USDC when both are on the reviewed list. */
+export interface InitialPair {
+  readonly sellSymbol?: string;
+  readonly buySymbol?: string;
+}
+
+/** The pair the screen opens with: explicit symbols when given, else SOL → USDC, else first two. */
 export function defaultPair(
   tokens: readonly TokenInfo[],
+  preferred?: InitialPair,
 ): { sell: TokenInfo; buy: TokenInfo } | null {
-  const sell = tokens.find((token) => token.symbol === "SOL") ?? tokens[0];
+  const sellSym = preferred?.sellSymbol ?? "SOL";
+  const buySym = preferred?.buySymbol ?? "USDC";
+  const sell = tokens.find((token) => token.symbol === sellSym) ?? tokens[0];
   const buy =
-    tokens.find((token) => token.symbol === "USDC" && token !== sell) ??
+    tokens.find((token) => token.symbol === buySym && token !== sell) ??
     tokens.find((token) => token !== sell);
   return sell === undefined || buy === undefined ? null : { sell, buy };
 }
@@ -36,7 +44,11 @@ export interface Trade {
  * The trade screen's store, quote fetcher and refresh timer: quotes follow the inputs and the
  * refresh policy, pause while the tab is hidden, and resume on input or focus.
  */
-export function useTrade(tokens: readonly TokenInfo[] | null, taker: Wallet | null): Trade {
+export function useTrade(
+  tokens: readonly TokenInfo[] | null,
+  taker: Wallet | null,
+  initialPair?: InitialPair,
+): Trade {
   const { api, requests } = useApiContext();
   const [parts] = useState(() => {
     const store = createTradeStore({ clock });
@@ -86,13 +98,22 @@ export function useTrade(tokens: readonly TokenInfo[] | null, taker: Wallet | nu
     };
   }, [store, fetcher]);
 
+  const sellSymbol = initialPair?.sellSymbol;
+  const buySymbol = initialPair?.buySymbol;
   useEffect(() => {
     if (tokens === null) return;
     const { sell, buy } = store.get().inputs;
     if (sell !== null || buy !== null) return;
-    const pair = defaultPair(tokens);
+    const pref =
+      sellSymbol !== undefined || buySymbol !== undefined
+        ? {
+            ...(sellSymbol === undefined ? {} : { sellSymbol }),
+            ...(buySymbol === undefined ? {} : { buySymbol }),
+          }
+        : undefined;
+    const pair = defaultPair(tokens, pref);
     if (pair !== null) store.setInputs(pair);
-  }, [tokens, store]);
+  }, [tokens, store, sellSymbol, buySymbol]);
 
   useEffect(() => {
     store.setTaker(taker);

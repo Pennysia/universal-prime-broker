@@ -35,7 +35,7 @@ export function TokenSelectView(props: TokenSelectViewProps) {
           <span className={styles["placeholder"]}>Select</span>
         ) : (
           <>
-            <TokenLogo url={value.logoUrl} symbol={value.symbol} size={20} />
+            <TokenLogo url={value.logoUrl} mint={value.mint} symbol={value.symbol} size={22} />
             <span className={styles["symbol"]}>{value.symbol}</span>
           </>
         )}
@@ -51,7 +51,7 @@ export function TokenSelectView(props: TokenSelectViewProps) {
                 disabled={token.mint === other}
                 onClick={() => onPick(token)}
               >
-                <TokenLogo url={token.logoUrl} symbol={token.symbol} size={24} />
+                <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={24} />
                 <span className={styles["symbol"]}>{token.symbol}</span>
                 <span className={styles["name"]}>{token.name}</span>
               </button>

@@ -1,6 +1,9 @@
 import type { Offer } from "@upb/core/model/offer";
+import Link from "next/link";
+import { providerPath } from "../../lib/providers/catalog";
 import { feeLabel, feeNote, keyedFees } from "../../lib/report/ladder";
 import { hopLabel, keyedHops, mintUnit, type TokenLookup } from "../../lib/trade/offers";
+import { sourceName } from "../../lib/ui/source-note";
 import { Amount } from "../ui/Amount";
 import styles from "./OfferDetails.module.css";
 
@@ -90,6 +93,12 @@ export function OfferDetails({ offer, tokens }: OfferDetailsProps) {
               <span>{offer.providerImpactPct.toFixed(2)} %</span>
             </li>
           )}
+          <li className={styles["line"]}>
+            <span>Provider</span>
+            <Link href={providerPath(offer.provider)} className={styles["providerLink"]}>
+              {sourceName(offer.provider)} profile ↗
+            </Link>
+          </li>
         </ul>
       </section>
     </div>
