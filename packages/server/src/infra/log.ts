@@ -14,9 +14,9 @@ import type { EventName, LogFields, Logger, LogLevel } from "@upb/core/model/run
  * upstream messages: class and code only, as crashFields gives them).
  */
 export const DECLARED_EVENTS = {
-  "http.request": ["route", "method", "status", "ms", "requestId"],
-  "http.crash": ["route", "errorClass", "errorCode"],
-  "http.overrun": ["route"],
+  "http.request": ["route", "method", "status", "ms", "requestId", "errorCode"],
+  "http.crash": ["route", "errorClass", "errorCode", "requestId"],
+  "http.overrun": ["route", "requestId"],
   "boot.config": [
     "production",
     "coingeckoKey",
@@ -38,7 +38,7 @@ export const DECLARED_EVENTS = {
   "boot.stopping": ["signal"],
   "boot.stopped": ["ms"],
   "boot.failed": ["stage", "errorClass", "errorCode"],
-  "upstream.call": ["host", "endpoint", "status", "ms", "outcome"],
+  "upstream.call": ["host", "provider", "endpoint", "status", "ms", "outcome"],
   "upstream.cache_refresh_failed": ["cache", "errorClass", "errorCode"],
   "plan.resolved": ["plan"],
   "plan.unresolved": ["retryInMs"],

@@ -83,12 +83,55 @@ describe("createLogger", () => {
       status: 200,
       ms: 1,
       requestId: "ab",
+      errorCode: "rate_limited",
       wallet: "W",
     });
     expect(parsed()[0]).not.toHaveProperty("wallet");
     expect(Object.keys(parsed()[0] ?? {}).sort()).toEqual(
-      ["event", "level", "ms", "requestId", "route", "status", "time"].sort(),
+      ["errorCode", "event", "level", "ms", "requestId", "route", "status", "time"].sort(),
     );
+  });
+
+  it("keeps requestId on http.crash and http.overrun and provider on upstream.call", () => {
+    const { log, parsed } = sink();
+    log.error("http.crash", {
+      route: "/api/v1/quote",
+      errorClass: "TypeError",
+      errorCode: null,
+      requestId: "req-1",
+    });
+    log.warn("http.overrun", { route: "/api/v1/quote", requestId: "req-2" });
+    log.warn("upstream.call", {
+      host: "quote-api.jup.ag",
+      provider: "jupiter",
+      endpoint: "GET /quote",
+      status: 503,
+      ms: 42,
+      outcome: "http_error",
+    });
+    expect(parsed()).toEqual([
+      expect.objectContaining({
+        event: "http.crash",
+        route: "/api/v1/quote",
+        errorClass: "TypeError",
+        errorCode: null,
+        requestId: "req-1",
+      }),
+      expect.objectContaining({
+        event: "http.overrun",
+        route: "/api/v1/quote",
+        requestId: "req-2",
+      }),
+      expect.objectContaining({
+        event: "upstream.call",
+        host: "quote-api.jup.ag",
+        provider: "jupiter",
+        endpoint: "GET /quote",
+        status: 503,
+        ms: 42,
+        outcome: "http_error",
+      }),
+    ]);
   });
 
   it("declares no identity or credential field for any event", () => {
@@ -189,6 +232,38 @@ describe("access log through the router", () => {
     }
     expect(parsed()).toEqual([
       expect.objectContaining({ event: "http.request", route: "/api/v1/orders/:id", status: 200 }),
+    ]);
+  });
+
+  it("preserves requestId on http.crash and errorCode on error http.request lines", async () => {
+    const { log, parsed } = sink();
+    const clock = fixedClock(0);
+    const app = routeHarness(
+      {
+        method: "GET",
+        path: "/api/v1/boom",
+        access: "public",
+        limit: { perClient: { perMinute: 60, burst: 5 } },
+        cache: "no-store",
+        deadlineMs: 1000,
+        handler: async () => {
+          throw new TypeError("boom");
+        },
+      },
+      { clock, log, timers: fakeTimers(clock) },
+    );
+    const res = await app.fetch(new Request("http://api.test/api/v1/boom"));
+    expect(res.status).toBe(500);
+    const requestId = res.headers.get("x-request-id");
+    expect(parsed()).toEqual([
+      expect.objectContaining({ event: "http.crash", route: "/api/v1/boom", requestId }),
+      expect.objectContaining({
+        event: "http.request",
+        route: "/api/v1/boom",
+        status: 500,
+        requestId,
+        errorCode: "internal",
+      }),
     ]);
   });
 });

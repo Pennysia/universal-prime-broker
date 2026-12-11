@@ -4,7 +4,7 @@
  * (429) → deadline (504) → handler → JSON with security headers → access log. A crash is a 500 `internal`
  * whose log line names only the error's class and code, never its message.
  */
-import { ApiError } from "@upb/core/model/errors";
+import { ApiError, type ErrorCode } from "@upb/core/model/errors";
 import type { Clock, LogFields, Logger, Secret, Timers } from "@upb/core/model/runtime";
 import { clientKey, createTrustedProxyMatcher } from "../infra/client-ip";
 import { createGlobalLimiter, type GlobalLimiter, withAdmission } from "../infra/global-limit";
@@ -20,7 +20,7 @@ import { isJsonContentType } from "./body";
 import { runWithDeadline } from "./deadline";
 import { routeTable } from "./match";
 import { parseRequest } from "./parse";
-import { error, errorOf, json, withSecurityHeaders } from "./respond";
+import { error, errorCodeOf, errorOf, json, withSecurityHeaders } from "./respond";
 import type { AnyRoute, Ctx } from "./types";
 
 export interface RouterOptions {
@@ -55,6 +55,8 @@ export interface Router {
 interface Meta {
   route: string;
   requestId: string;
+  /** Error code captured from a handler's own error Response before finish() rebuilds it. */
+  errorCode?: ErrorCode;
   /** Headers every answer carries (rate-limit fields), errors included. */
   extra: Record<string, string>;
 }
@@ -189,10 +191,15 @@ export function createRouter(options: RouterOptions): Router {
       {
         timers,
         maxOverrunMs: MAX_OVERRUN_MS,
-        onOverrun: () => log.warn("http.overrun", { route: route.path }),
+        onOverrun: () => log.warn("http.overrun", { route: route.path, requestId: meta.requestId }),
       },
     );
-    return result instanceof Response ? finish(result) : json(result, 200, route.cache);
+    if (result instanceof Response) {
+      const code = errorCodeOf(result);
+      if (code !== null) meta.errorCode = code;
+      return finish(result);
+    }
+    return json(result, 200, route.cache);
   }
 
   return {
@@ -207,7 +214,11 @@ export function createRouter(options: RouterOptions): Router {
         if (thrown instanceof ApiError) {
           response = error(thrown);
         } else {
-          log.error("http.crash", { route: meta.route, ...crashFields(thrown) });
+          log.error("http.crash", {
+            route: meta.route,
+            requestId: meta.requestId,
+            ...crashFields(thrown),
+          });
           response = errorOf("internal");
         }
       }
@@ -218,12 +229,14 @@ export function createRouter(options: RouterOptions): Router {
         response.headers.set(name, value);
       }
       response.headers.set("x-request-id", meta.requestId);
+      const errCode = meta.errorCode ?? errorCodeOf(response);
       log.info("http.request", {
         route: meta.route,
         method: request.method.slice(0, 10),
         status: response.status,
         ms: Math.max(0, clock.now() - started),
         requestId: meta.requestId,
+        ...(errCode === null ? {} : { errorCode: errCode }),
       });
       return response;
     },

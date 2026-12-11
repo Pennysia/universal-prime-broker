@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { createGlobalLimiter } from "../infra/global-limit";
 import { crashFields } from "../infra/log";
 import { createRateLimiter } from "../infra/rate-limit";
-import { HSTS_HEADER } from "./respond";
+import { errorOf, HSTS_HEADER } from "./respond";
 import { createRouter, MAX_OVERRUN_MS, PRE_PARSE_LIMIT, type RouterOptions } from "./router";
 import type { AnyRoute, Schema } from "./types";
 
@@ -43,6 +43,17 @@ const echo = (overrides: Partial<AnyRoute>): AnyRoute => ({
   handler: async (ctx) => ({ echoed: ctx.body, client: ctx.client }),
   ...overrides,
 });
+
+const get = (path: AnyRoute["path"], overrides: Partial<AnyRoute> = {}): AnyRoute =>
+  echo({
+    method: "GET",
+    path,
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 10 } },
+    body: undefined as never,
+    handler: async () => ({ ok: true }),
+    ...overrides,
+  });
 
 function setup(routes: AnyRoute[], extra: Partial<RouterOptions> = {}) {
   const clock = fixedClock(1_000_000);
@@ -218,11 +229,14 @@ describe("concurrency", () => {
     const first = send(new Request("http://api.test/api/v1/stuck"));
     for (let i = 0; i < 10; i++) await Promise.resolve();
     timers.tick(1000);
-    expect((await first).status).toBe(504);
+    const timedOut = await first;
+    expect(timedOut.status).toBe(504);
     timers.tick(MAX_OVERRUN_MS);
     expect(global.inUse("GET /api/v1/stuck")).toBe(0);
     expect(log.entries.filter((entry) => entry.event === "http.overrun")).toEqual([
-      expect.objectContaining({ fields: { route: "/api/v1/stuck" } }),
+      expect.objectContaining({
+        fields: { route: "/api/v1/stuck", requestId: timedOut.headers.get("x-request-id") },
+      }),
     ]);
   });
 });
@@ -247,18 +261,22 @@ describe("handler results", () => {
     expect(response.headers.get("x-request-id")).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("maps a thrown ApiError to its envelope", async () => {
-    const { send } = setup([
-      route(async () => {
+  it("maps a thrown ApiError or returned errorOf() and logs errorCode", async () => {
+    const { send, log } = setup([
+      route(async (ctx) => {
+        if (ctx.req.url.endsWith("?ret")) return errorOf("not_found");
         throw new ApiError("no_offers", "jupiter: no route 0xdeadbeef");
       }),
     ]);
-    const response = await send(new Request("http://api.test/healthz"));
-    expect(response.status).toBe(422);
-    expect(await response.text()).not.toContain("deadbeef");
+    const thrown = await send(new Request("http://api.test/healthz"));
+    expect(thrown.status).toBe(422);
+    expect(await thrown.text()).not.toContain("deadbeef");
+    expect((await send(new Request("http://api.test/healthz?ret"))).status).toBe(404);
+    const reqs = log.entries.filter((e) => e.event === "http.request");
+    expect(reqs.map((e) => e.fields["errorCode"])).toEqual(["no_offers", "not_found"]);
   });
 
-  it("turns a crash into 500 internal and logs only class and code", async () => {
+  it("turns a crash into 500 internal and logs class, code and requestId", async () => {
     const { send, log } = setup([
       route(async () => {
         const failure = new TypeError("secret detail https://rpc.example/?key=abc");
@@ -272,9 +290,13 @@ describe("handler results", () => {
     const crash = log.entries.find((entry) => entry.event === "http.crash");
     expect(crash?.fields).toEqual({
       route: "/healthz",
+      requestId: response.headers.get("x-request-id"),
       errorClass: "TypeError",
       errorCode: "ERR_X",
     });
+    expect(log.entries.find((e) => e.event === "http.request")?.fields["errorCode"]).toBe(
+      "internal",
+    );
     expect(JSON.stringify(log.entries)).not.toContain("secret detail");
   });
 
@@ -303,7 +325,14 @@ describe("handler results", () => {
         ms: 42,
         requestId: expect.any(String),
       },
-      { route: "unmatched", method: "GET", status: 404, ms: 0, requestId: expect.any(String) },
+      {
+        route: "unmatched",
+        method: "GET",
+        status: 404,
+        ms: 0,
+        requestId: expect.any(String),
+        errorCode: "not_found",
+      },
     ]);
     const all = JSON.stringify(log.entries);
     for (const leak of ["SECRETWALLET", "abc123", PEER, "x=1"]) expect(all).not.toContain(leak);
@@ -331,22 +360,8 @@ describe("hardening", () => {
         return body.parse(input);
       },
     };
-    const health = echo({
-      method: "GET",
-      path: "/healthz",
-      access: "public",
-      limit: null,
-      body: undefined as never,
-      handler: async () => ({ ok: true }),
-    });
-    const ready = echo({
-      method: "GET",
-      path: "/readyz",
-      access: "public",
-      limit: null,
-      body: undefined as never,
-      handler: async () => ({ ok: true }),
-    });
+    const health = get("/healthz", { limit: null });
+    const ready = get("/readyz", { limit: null });
     const { send } = setup([echo({ body: { schema: countingBody, maxBytes: 64 } }), health, ready]);
 
     // Spend the default pre-parse burst across 404, 401, and 400 requests.
@@ -380,14 +395,9 @@ describe("hardening", () => {
   });
 
   it("omits per-client RateLimit-* headers on Cache-Control: public responses", async () => {
-    const pub = echo({
-      method: "GET",
-      path: "/api/v1/meta",
-      access: "public",
+    const pub = get("/api/v1/meta", {
       limit: { perClient: { perMinute: 60, burst: 1 } },
-      body: undefined as never,
       cache: { maxAgeS: 10, swrS: 50 },
-      handler: async () => ({ ok: true }),
     });
     const { send } = setup([pub]);
     const ok = await send(new Request("http://api.test/api/v1/meta"));
@@ -406,14 +416,7 @@ describe("hardening", () => {
   });
 
   it("trusts X-Forwarded-For from configured proxy CIDRs only", async () => {
-    const pub = echo({
-      method: "GET",
-      path: "/api/v1/whoami",
-      access: "public",
-      limit: { perClient: { perMinute: 60, burst: 10 } },
-      body: undefined as never,
-      handler: async (ctx) => ({ client: ctx.client }),
-    });
+    const pub = get("/api/v1/whoami", { handler: async (ctx) => ({ client: ctx.client }) });
     let cidrReads = 0;
     const cidrs = new Proxy(["10.0.0.0/8", "fd00::/8"], {
       get: (target, prop, recv) => {
@@ -434,14 +437,7 @@ describe("hardening", () => {
   });
 
   it("isolates route rate-limit maps when a cheap route saturates maxKeys", async () => {
-    const cheap = echo({
-      method: "GET",
-      path: "/api/v1/tokens",
-      access: "public",
-      limit: { perClient: { perMinute: 60, burst: 20 } },
-      body: undefined as never,
-      handler: async () => ({ ok: true }),
-    });
+    const cheap = get("/api/v1/tokens", { limit: { perClient: { perMinute: 60, burst: 20 } } });
     const expensive = echo({
       method: "POST",
       path: "/api/v1/orders",
@@ -461,14 +457,7 @@ describe("hardening", () => {
   });
 
   it("sends Strict-Transport-Security on all responses only when production is true", async () => {
-    const okRoute = echo({
-      method: "GET",
-      path: "/api/v1/ok",
-      access: "public",
-      limit: { perClient: { perMinute: 60, burst: 10 } },
-      body: undefined as never,
-      handler: async () => ({ ok: true }),
-    });
+    const okRoute = get("/api/v1/ok");
     const prod = setup([okRoute], { production: true });
     expect(
       (await prod.send(new Request("http://api.test/api/v1/ok"))).headers.get(
