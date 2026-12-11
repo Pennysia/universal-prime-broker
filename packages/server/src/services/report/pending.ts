@@ -100,7 +100,7 @@ export function createPendingRepricer(
       lastTry.set(i, clock.now());
       tried += 1;
       const outcome = await untilAborted(control.signal, () =>
-        source.pricer().price(fillOf(swap), ownSwapsOf(state)),
+        source.pricer().price(fillOf(swap), ownSwapsOf(state), control.signal),
       );
       if (control.signal.aborted) break;
       // The budget or the plan says not now: try again on a later view.

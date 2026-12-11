@@ -79,10 +79,12 @@ function stoppable(rpc: JobDeps["rpc"], signal: AbortSignal): JobDeps["rpc"] {
   };
 }
 
-function capCoinGecko(base: ReportCoinGecko, maxCalls: number) {
+function capCoinGecko(base: ReportCoinGecko, maxCalls: number, signal: AbortSignal) {
   let calls = 0;
   const meter = <T>(fn: () => Promise<CgResult<T>>): Promise<CgResult<T>> => {
-    if (calls >= maxCalls) return Promise.resolve({ ok: false, reason: "budget", retryAt: null });
+    if (signal.aborted || calls >= maxCalls) {
+      return Promise.resolve({ ok: false, reason: "budget", retryAt: null });
+    }
     calls += 1;
     return fn().then((res) => {
       if (!res.ok && res.reason === "budget") calls -= 1;
@@ -115,10 +117,8 @@ export function startJob(
   const abortError = (): ErrorCode => (timedOut ? "deadline_exceeded" : "unavailable");
 
   const rpc = stoppable(deps.rpc, signal);
-  const metered = capCoinGecko(
-    deps.coingecko,
-    deps.maxCgCalls ?? MAX_CG_CALLS_PER_REPORT[spec.profile.id],
-  );
+  const maxCalls = deps.maxCgCalls ?? MAX_CG_CALLS_PER_REPORT[spec.profile.id];
+  const metered = capCoinGecko(deps.coingecko, maxCalls, signal);
   const pricer = createLegPricer({ coingecko: metered.coingecko, profile: spec.profile, clock });
   let state: PricingState | null = null;
 
@@ -144,19 +144,18 @@ export function startJob(
     }
     for (let waits = 0; ; waits += 1) {
       if (signal.aborted) return "ok";
-      const outcome = await untilAborted(signal, () => pricer.price(fillOf(swap), ownSwapsOf(s)));
+      const outcome = await untilAborted(signal, () =>
+        pricer.price(fillOf(swap), ownSwapsOf(s), signal),
+      );
       if (outcome.kind === "plan_error") return "plan_error";
       if (outcome.kind === "priced") {
         const r = outcome.result;
+        const ref = r.reference;
         s.priced[i] =
-          r.reference === null
+          ref === null
             ? { reference: null, unpricedReason: r.unpricedReason }
-            : {
-                reference: r.reference,
-                unpricedReason: null,
-                ownTradeInWindow: r.ownTradeInWindow,
-              };
-        s.retryAt[i] = r.reference === null ? r.retryAt : null;
+            : { reference: ref, unpricedReason: null, ownTradeInWindow: r.ownTradeInWindow };
+        s.retryAt[i] = ref === null ? r.retryAt : null;
         return "ok";
       }
       if (waits >= MAX_WAITS_PER_FILL) {

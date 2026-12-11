@@ -170,6 +170,51 @@ describe("report job bounds and state release", () => {
     expect(job.state()).toBeNull();
     expect(timers.pending()).toBe(0);
   });
+
+  it("issues no follow-up CoinGecko calls when an in-flight call settles after job stop", async () => {
+    const clock = fixedClock(NOON + 60 * 60_000);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const coingecko = scenarioCoinGecko(clock);
+    const origPools = coingecko.tokenPools;
+    let poolCalls = 0;
+    let releaseFirst: () => void = () => {};
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    coingecko.tokenPools = async (mint, p) => {
+      poolCalls += 1;
+      if (poolCalls === 1) await firstGate;
+      return origPools(mint, p);
+    };
+    const store = createMemoryReportStore({ clock });
+    const spec = scenarioSpec(clock.now());
+    store.put({ view: queuedView(spec, clock.now()), plan: "keyless", finishedAt: null });
+    const job = startJob(
+      {
+        rpc: testRpc(fakeRpc(scenarioRpc()).fetch, { clock, log, timers }),
+        coingecko,
+        store,
+        clock,
+        timers,
+        log,
+      },
+      spec,
+    );
+    for (let i = 0; i < 50 && poolCalls === 0; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(poolCalls).toBe(1);
+    job.stop();
+    await job.done;
+
+    // Settling the abandoned tokenPools(sell) call must not trigger tokenPools(buy) or candles.
+    releaseFirst();
+    for (let i = 0; i < 10; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(poolCalls).toBe(1);
+    expect(coingecko.candleCalls).toHaveLength(0);
+    expect(timers.pending()).toBe(0);
+  });
 });
 
 describe("PendingRepricer bounded concurrency and stop()", () => {
@@ -296,5 +341,38 @@ describe("PendingRepricer bounded concurrency and stop()", () => {
     // stop() must abort the hung repricer immediately and clear all timers.
     await app.stop();
     expect(timers.pending()).toBe(0);
+  });
+
+  it("issues no follow-up CoinGecko calls when an in-flight reprice call settles after stop()", async () => {
+    const limiter = createRepriceLimiter(1);
+    const pending = await makePending("report-pending-000003", limiter);
+    pending.clock.set(pending.job.state()?.retryAt[0] ?? NOW + INDEX_LAG_MS);
+
+    const origPools = pending.coingecko.tokenPools;
+    let poolCalls = 0;
+    let releaseFirst: () => void = () => {};
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const candlesBefore = pending.coingecko.candleCalls.length;
+    pending.coingecko.tokenPools = async (mint, p) => {
+      poolCalls += 1;
+      if (poolCalls === 1) await firstGate;
+      return origPools(mint, p);
+    };
+
+    const flight = pending.repricer.poke();
+    expect(flight).not.toBeNull();
+    for (let i = 0; i < 20 && poolCalls === 0; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(poolCalls).toBe(1);
+
+    // Stopping only the repricer (without job.stop()) must still block follow-up calls.
+    await pending.repricer.stop();
+    releaseFirst();
+    for (let i = 0; i < 10; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(poolCalls).toBe(1);
+    expect(pending.coingecko.candleCalls.length).toBe(candlesBefore);
   });
 });

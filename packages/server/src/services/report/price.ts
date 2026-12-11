@@ -13,8 +13,9 @@
  */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import { withoutSecondCandles } from "@upb/coingecko/plan";
-import { type PriceFillDeps, priceFill } from "@upb/coingecko/reference/price-fill";
+import { priceFill } from "@upb/coingecko/reference/price-fill";
 import type {
+  CgResult,
   CoinGecko,
   FillToPrice,
   PlanProfile,
@@ -39,7 +40,7 @@ export type PriceOutcome =
 export type OwnSwaps = PriceFillInput["ownSwaps"];
 
 export interface LegPricer {
-  price(fill: FillToPrice, ownSwaps: OwnSwaps): Promise<PriceOutcome>;
+  price(fill: FillToPrice, ownSwaps: OwnSwaps, signal?: AbortSignal): Promise<PriceOutcome>;
   /** True once a second-candle plan error moved this job to minute candles. */
   downgraded(): boolean;
   /** The plan profile this job prices with now. */
@@ -92,15 +93,24 @@ export function createLegPricer(options: LegPricerOptions): LegPricer {
   const pools: typeof coingecko.tokenPools = (mint, priority) =>
     coingecko.tokenPools(mint, priority);
   const poolTrades = coingecko.poolTrades;
-  const trades: Pick<PriceFillDeps, "trades"> =
-    poolTrades === undefined ? {} : { trades: (query, priority) => poolTrades(query, priority) };
+  const aborted = { ok: false, reason: "budget", retryAt: null } as const;
 
   return {
     downgraded: () => downgraded,
     profile: () => profile,
-    async price(fill, ownSwaps) {
+    async price(fill, ownSwaps, signal) {
+      const guard = <T>(fn: () => Promise<CgResult<T>>): Promise<CgResult<T>> =>
+        signal?.aborted ? Promise.resolve(aborted) : fn();
       const input: PriceFillInput = { fill, ownSwaps, pinnedPools };
-      const result = await priceFill(input, { profile, clock, pools, candles, ...trades });
+      const result = await priceFill(input, {
+        profile,
+        clock,
+        pools: (mint, priority) => guard(() => pools(mint, priority)),
+        candles: (query, priority) => guard(() => candles(query, priority)),
+        ...(poolTrades === undefined
+          ? {}
+          : { trades: (query, priority) => guard(() => poolTrades(query, priority)) }),
+      });
       if (result.reference !== null) return { kind: "priced", result };
       if (result.unpricedReason === "plan_error") return { kind: "plan_error" };
       if (result.unpricedReason === "budget" && result.retryAt !== null) {
