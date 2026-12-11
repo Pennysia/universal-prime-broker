@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fixedClock } from "@upb/testkit/clock";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
@@ -21,19 +23,35 @@ function fakeServer(steps: string[]) {
   };
 }
 
-function setup(stop: () => Promise<void> = async () => undefined) {
+interface SetupOptions {
+  withDrain?: boolean;
+  drain?: () => void;
+  stop?: () => Promise<void>;
+}
+
+function setup(options: SetupOptions = {}) {
   const steps: string[] = [];
   const clock = fixedClock(0);
   const timers = fakeTimers(clock);
   const log = captureLog();
   const { server, finishClose } = fakeServer(steps);
-  const shutdown = createShutdown({
-    app: {
-      stop: async () => {
-        steps.push("app.stop");
-        await stop();
-      },
+  const withDrain = options.withDrain ?? true;
+  const app = {
+    ...(withDrain
+      ? {
+          drain: () => {
+            steps.push("app.drain");
+            options.drain?.();
+          },
+        }
+      : {}),
+    stop: async () => {
+      steps.push("app.stop");
+      await options.stop?.();
     },
+  };
+  const shutdown = createShutdown({
+    app,
     server,
     log,
     timers,
@@ -48,28 +66,51 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
 describe("createShutdown", () => {
-  it("exits 1 after a failure even when stopping succeeds", async () => {
+  it("uses a 20 s grace period above the submit deadline", () => {
+    expect(SHUTDOWN_GRACE_MS).toBe(20_000);
+  });
+
+  it("drains the app, waits for server.close, then stops the app and exits 0", async () => {
+    const { steps, shutdown, finishClose, clock, log, timers } = setup();
+    const done = shutdown("SIGTERM");
+    await settle();
+    expect(steps).toEqual(["app.drain", "server.close"]);
+    clock.advance(250);
+    finishClose();
+    await done;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 0"]);
+    expect(log.events()).toEqual(["boot.stopping", "boot.stopped"]);
+    expect(log.entries[0]?.fields).toEqual({ signal: "SIGTERM" });
+    expect(log.entries[1]?.fields).toEqual({ ms: 250 });
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("works when app.drain is omitted", async () => {
+    const { steps, shutdown, finishClose } = setup({ withDrain: false });
+    const done = shutdown("SIGTERM");
+    await settle();
+    expect(steps).toEqual(["server.close"]);
+    finishClose();
+    await done;
+    expect(steps).toEqual(["server.close", "app.stop", "exit 0"]);
+  });
+
+  it("exits 1 after a failure even when draining, closing and stopping succeed", async () => {
     const { steps, shutdown, finishClose } = setup();
     const done = shutdown("start_failed", true);
     await settle();
     finishClose();
     await done;
-    expect(steps).toEqual(["app.stop", "server.close", "exit 1"]);
-  });
-
-  it("stops the app, then closes the server, then exits 0", async () => {
-    const { steps, shutdown, finishClose, clock, log, timers } = setup();
-    const done = shutdown("SIGTERM");
-    await settle();
-    expect(steps).toEqual(["app.stop", "server.close"]);
-    clock.advance(250);
-    finishClose();
-    await done;
-    expect(steps).toEqual(["app.stop", "server.close", "exit 0"]);
-    expect(log.events()).toEqual(["boot.stopping", "boot.stopped"]);
-    expect(log.entries[1]?.fields).toEqual({ ms: 250 });
-    expect(timers.pending()).toBe(0);
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
   });
 
   it("ignores a second signal while stopping", async () => {
@@ -79,8 +120,68 @@ describe("createShutdown", () => {
     await settle();
     finishClose();
     await first;
+    expect(steps.filter((step) => step === "app.drain")).toHaveLength(1);
     expect(steps.filter((step) => step === "app.stop")).toHaveLength(1);
     expect(steps.filter((step) => step.startsWith("exit"))).toEqual(["exit 0"]);
+  });
+
+  it("lets an in-flight HTTP request complete before app.stop() runs", async () => {
+    const steps: string[] = [];
+    const clock = fixedClock(0);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const entered = deferred();
+    const release = deferred();
+    let appStopped = false;
+
+    const server = createServer((_req, res) => {
+      steps.push("request.start");
+      entered.resolve();
+      void release.promise.then(() => {
+        steps.push("request.end");
+        res.writeHead(200, { "content-type": "application/json", connection: "close" });
+        res.end(JSON.stringify({ ok: true, appStopped }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+
+    const shutdown = createShutdown({
+      app: {
+        drain: () => {
+          steps.push("app.drain");
+        },
+        stop: async () => {
+          appStopped = true;
+          steps.push("app.stop");
+        },
+      },
+      server,
+      log,
+      timers,
+      now: () => clock.now(),
+      exit: (code) => steps.push(`exit ${code}`),
+      graceMs: SHUTDOWN_GRACE_MS,
+    });
+
+    const responsePromise = fetch(`http://127.0.0.1:${port}/in-flight`, {
+      headers: { connection: "close" },
+    });
+    await entered.promise;
+
+    const done = shutdown("SIGTERM");
+    await settle();
+    expect(steps).toEqual(["request.start", "app.drain"]);
+    expect(appStopped).toBe(false);
+
+    release.resolve();
+    const response = await responsePromise;
+    await done;
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, appStopped: false });
+    expect(steps).toEqual(["request.start", "app.drain", "request.end", "app.stop", "exit 0"]);
+    expect(timers.pending()).toBe(0);
   });
 
   it("cuts connections and exits 1 when the grace period runs out", async () => {
@@ -88,27 +189,66 @@ describe("createShutdown", () => {
     const done = shutdown("SIGTERM");
     await settle();
     timers.tick(SHUTDOWN_GRACE_MS - 1);
-    expect(steps).toEqual(["app.stop", "server.close"]);
+    expect(steps).toEqual(["app.drain", "server.close"]);
     timers.tick(1);
-    expect(steps).toEqual(["app.stop", "server.close", "server.closeAllConnections", "exit 1"]);
+    expect(steps).toEqual(["app.drain", "server.close", "server.closeAllConnections", "exit 1"]);
     expect(log.entries.find((entry) => entry.event === "boot.failed")?.fields).toMatchObject({
       stage: "shutdown timeout",
     });
-    // The close finishing later does not exit a second time.
+    // The close finishing later does not stop the app or exit a second time.
     finishClose();
     await done;
+    expect(steps.filter((step) => step === "app.stop")).toEqual([]);
     expect(steps.filter((step) => step.startsWith("exit"))).toEqual(["exit 1"]);
   });
 
-  it("still closes the server when the app fails to stop, and exits 1", async () => {
-    const { steps, shutdown, finishClose, log } = setup(async () => {
-      throw new RangeError("settler stuck");
+  it("still stops the app and exits 1 when server.close fails", async () => {
+    const { steps, shutdown, finishClose, log } = setup();
+    const done = shutdown("SIGTERM");
+    await settle();
+    finishClose(new Error("socket secret error"));
+    await done;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
+    expect(log.entries.find((entry) => entry.event === "boot.failed")?.fields).toMatchObject({
+      stage: "server close",
+      errorClass: "Error",
+    });
+    expect(JSON.stringify(log.entries)).not.toContain("socket secret error");
+  });
+
+  it("still closes the server and stops the app when drain throws, and exits 1", async () => {
+    const { steps, shutdown, finishClose, log } = setup({
+      drain: () => {
+        throw new TypeError("drain secret detail");
+      },
     });
     const done = shutdown("SIGTERM");
     await settle();
     finishClose();
     await done;
-    expect(steps).toEqual(["app.stop", "server.close", "exit 1"]);
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
+    expect(log.entries.find((entry) => entry.event === "boot.failed")?.fields).toMatchObject({
+      stage: "app drain",
+      errorClass: "TypeError",
+    });
+    expect(JSON.stringify(log.entries)).not.toContain("drain secret detail");
+  });
+
+  it("logs boot.failed and exits 1 when the app fails to stop after closing", async () => {
+    const { steps, shutdown, finishClose, log } = setup({
+      stop: async () => {
+        throw new RangeError("settler stuck");
+      },
+    });
+    const done = shutdown("SIGTERM");
+    await settle();
+    finishClose();
+    await done;
+    expect(steps).toEqual(["app.drain", "server.close", "app.stop", "exit 1"]);
+    expect(log.entries.find((entry) => entry.event === "boot.failed")?.fields).toMatchObject({
+      stage: "app stop",
+      errorClass: "RangeError",
+    });
     expect(JSON.stringify(log.entries)).not.toContain("settler stuck");
   });
 });
