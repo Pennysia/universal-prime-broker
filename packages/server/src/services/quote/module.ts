@@ -2,11 +2,16 @@ import { encode } from "@upb/core/contract/codec";
 import { QuoteBookSchema } from "@upb/core/contract/quote";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { FetchFn } from "@upb/core/model/runtime";
+import { errorOf } from "../../http/respond";
 import type { Route } from "../../http/types";
+import { createRateLimiter } from "../../infra/rate-limit";
 import type { AppModule } from "../../module";
 import { createRentBook } from "./rent";
 import { QUOTE_QUERY } from "./request";
 import { createQuoteService } from "./service";
+
+export const QUOTE_GLOBAL_LIMIT = { perMinute: 120, concurrency: 12 } as const;
+export const QUOTE_WALLET_LIMIT = { perMinute: 30, burst: 10 } as const;
 
 export interface QuoteModuleOptions {
   /** The fetch providers call through. */
@@ -36,18 +41,33 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         rent,
         senderOn: ctx.config.solana.senderUrl !== null,
       });
+      const walletLimiter = createRateLimiter({ clock: ctx.clock });
 
       const quoteRoute: Route<QuoteRequest, unknown, unknown> = {
         method: "GET",
         path: "/api/v1/quote",
         access: "public",
-        limit: { perClient: { perMinute: 30, burst: 10 } },
+        limit: {
+          perClient: { perMinute: 30, burst: 10 },
+          global: QUOTE_GLOBAL_LIMIT,
+        },
         query: QUOTE_QUERY,
         cache: "no-store",
         deadlineMs: 3000,
         // Sent as the contract reads it: no field exists for provider payloads.
-        handler: async (c) =>
-          JSON.parse(encode(QuoteBookSchema, await service.quote(c.query, c.signal))),
+        handler: async (c) => {
+          if (c.query.taker !== null) {
+            const taken = walletLimiter.take(c.query.taker, QUOTE_WALLET_LIMIT, "quote:wallet");
+            if (!taken.ok) {
+              return errorOf(
+                "rate_limited",
+                { scope: "wallet" },
+                { "retry-after": String(taken.retryAfterS ?? 1) },
+              );
+            }
+          }
+          return JSON.parse(encode(QuoteBookSchema, await service.quote(c.query, c.signal)));
+        },
       };
 
       return {

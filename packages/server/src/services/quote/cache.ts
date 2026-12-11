@@ -32,6 +32,8 @@ interface Flight {
   promise: Promise<QuoteEntry>;
   /** Infinity while the load runs. */
   until: number;
+  /** Quote id once resolved, so cache hits also keep the quote hot in byId. */
+  quoteId: string | null;
 }
 
 export interface QuoteCache {
@@ -43,33 +45,80 @@ export interface QuoteCache {
   clear(): void;
 }
 
-function trim<V>(map: Map<string, V>, max: number): void {
-  while (map.size >= max) {
-    const oldest = map.keys().next().value;
-    if (oldest === undefined) return;
-    map.delete(oldest);
-  }
+function touch<V>(map: Map<string, V>, key: string, value: V): void {
+  map.delete(key);
+  map.set(key, value);
 }
 
 export function createQuoteCache(deps: { clock: Clock; maxEntries?: number }): QuoteCache {
   const { clock } = deps;
   const max = deps.maxEntries ?? MAX_ENTRIES;
+  if (!Number.isSafeInteger(max) || max < 1) {
+    throw new RangeError("quote cache: maxEntries must be an integer ≥ 1");
+  }
   const flights = new Map<string, Flight>();
   const byId = new Map<string, QuoteEntry>();
 
-  const sweep = (now: number) => {
+  const sweepFlights = (now: number) => {
     for (const [key, flight] of flights) if (flight.until <= now) flights.delete(key);
+  };
+
+  const sweepQuotes = (now: number) => {
     for (const [id, entry] of byId) if (entry.book.expiresAt <= now) byId.delete(id);
+  };
+
+  /** Drops expired flights first, then oldest resolved flights; in-flight entries go last. */
+  const evictFlights = (now: number) => {
+    sweepFlights(now);
+    while (flights.size >= max) {
+      let victim: string | undefined;
+      for (const [key, flight] of flights) {
+        if (flight.until < Infinity) {
+          victim = key;
+          break;
+        }
+      }
+      victim ??= flights.keys().next().value;
+      if (victim === undefined) return;
+      flights.delete(victim);
+    }
+  };
+
+  /** Always drops every expired quote before falling back to LRU eviction of active ones. */
+  const evictQuotes = (now: number) => {
+    sweepQuotes(now);
+    while (byId.size >= max) {
+      const oldest = byId.keys().next().value;
+      if (oldest === undefined) return;
+      byId.delete(oldest);
+    }
   };
 
   return {
     get(key, load) {
       const now = clock.now();
       const found = flights.get(key);
-      if (found !== undefined && found.until > now) return found.promise;
-      sweep(now);
-      trim(flights, max);
-      const flight: Flight = { promise: Promise.resolve() as Promise<never>, until: Infinity };
+      if (found !== undefined) {
+        if (found.until > now) {
+          touch(flights, key, found);
+          if (found.quoteId !== null) {
+            const stored = byId.get(found.quoteId);
+            if (stored !== undefined) {
+              if (stored.book.expiresAt <= now) byId.delete(found.quoteId);
+              else touch(byId, found.quoteId, stored);
+            }
+          }
+          return found.promise;
+        }
+        flights.delete(key);
+      }
+      evictFlights(now);
+      sweepQuotes(now);
+      const flight: Flight = {
+        promise: Promise.resolve() as Promise<never>,
+        until: Infinity,
+        quoteId: null,
+      };
       // Registered before the load starts, so even a load that throws at once is removed.
       flights.set(key, flight);
       flight.promise = (async () => {
@@ -78,11 +127,20 @@ export function createQuoteCache(deps: { clock: Clock; maxEntries?: number }): Q
           const at = clock.now();
           const ttl = bookTtl(entry.book, at);
           if (flights.get(key) === flight) {
-            if (ttl > 0) flight.until = at + ttl;
-            else flights.delete(key);
+            if (ttl > 0) {
+              flight.until = at + ttl;
+              flight.quoteId = entry.book.quoteId;
+              touch(flights, key, flight);
+            } else {
+              flights.delete(key);
+            }
           }
-          trim(byId, max);
-          byId.set(entry.book.quoteId, entry);
+          if (entry.book.expiresAt > at) {
+            evictQuotes(at);
+            byId.set(entry.book.quoteId, entry);
+          } else {
+            sweepQuotes(at);
+          }
           return entry;
         } catch (thrown) {
           if (flights.get(key) === flight) flights.delete(key);
@@ -95,10 +153,15 @@ export function createQuoteCache(deps: { clock: Clock; maxEntries?: number }): Q
     loadQuotedOffer(quoteId, offerId, now) {
       const entry = byId.get(quoteId);
       if (entry === undefined) return null;
+      if (now >= entry.book.expiresAt) {
+        byId.delete(quoteId);
+        return null;
+      }
       const offer = entry.book.offers.find((o) => o.id === offerId);
       const providerQuote = entry.quotes.get(offerId);
       if (offer === undefined || providerQuote === undefined) return null;
-      if (now >= offer.expiresAt || now >= entry.book.expiresAt) return null;
+      if (now >= offer.expiresAt) return null;
+      touch(byId, quoteId, entry);
       const { book } = entry;
       return {
         offer,
