@@ -3,7 +3,7 @@
  * each item counted against the pacer and the counters. Failures become ApiErrors from the
  * closed catalogue; the node's own text never leaves this module.
  */
-import { ApiError } from "@upb/core/model/errors";
+import { ApiError, type ErrorDetail } from "@upb/core/model/errors";
 import type { JsonExact } from "../json";
 import type { UpstreamCounters } from "../types";
 import type { Pacer } from "./pace";
@@ -28,7 +28,7 @@ export interface RpcCaller {
   counters(): Readonly<UpstreamCounters>;
 }
 
-/** The ApiError for an RPC failure (detail carries our kind and the node's code only). */
+/** The ApiError for an RPC failure (detail carries our kind, node code, and typed flags only). */
 export function apiErrorOf(error: unknown, method: string): ApiError {
   if (error instanceof ApiError) return error;
   if (!(error instanceof RpcError)) {
@@ -37,7 +37,9 @@ export function apiErrorOf(error: unknown, method: string): ApiError {
       reason: "internal",
     });
   }
-  const detail = { method, reason: error.kind, code: error.code };
+  const detail: ErrorDetail = error.alreadyProcessed
+    ? { method, reason: error.kind, code: error.code, alreadyProcessed: true }
+    : { method, reason: error.kind, code: error.code };
   if (error.kind === "paced") {
     return new ApiError("budget_exhausted", "Solana RPC budget is spent for now", detail);
   }

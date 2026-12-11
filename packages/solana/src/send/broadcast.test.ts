@@ -6,6 +6,7 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { sendTransaction } from "../rpc/send";
 import { testCaller, testUrl } from "../rpc/test-helpers";
+import { isAlreadyProcessed } from "../rpc/transport";
 import { broadcast } from "./broadcast";
 import { createSender } from "./sender";
 
@@ -93,5 +94,46 @@ describe("broadcast", () => {
     expect(again.sender).toMatchObject({ ok: false, error: { code: "budget_exhausted" } });
     clock.advance(1_000);
     expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+  });
+
+  it("allows keyed Sender sends every 20 ms without blocking the RPC path", async () => {
+    const keyedUrl = "https://sender.test/fast?swqos_only=true&api-key=KEY-42";
+    const { fetch } = fixtureFetch({
+      [RPC_KEY]: reply(ok),
+      [`POST ${keyedUrl}`]: reply(ok),
+    });
+    const clock = fixedClock();
+    const deps = { clock, timers: fakeTimers(clock), log: captureLog() };
+    const caller = testCaller(fetch, deps);
+    const sender = createSender({ url: testUrl(keyedUrl), fetch, ...deps });
+    const rpc = { sendTransaction: (wire: Uint8Array) => sendTransaction(caller, wire) };
+
+    expect(sender.keyed).toBe(true);
+    expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+    clock.advance(20);
+    expect((await broadcast({ rpc, sender }, WIRE)).sender).toEqual({ ok: true });
+  });
+
+  it("propagates alreadyProcessed from RPC and Sender through broadcast()", async () => {
+    const dup: Answer = {
+      json: {
+        jsonrpc: "2.0",
+        id: 1,
+        error: {
+          code: -32002,
+          message: "This transaction has already been processed",
+          data: { err: "AlreadyProcessed" },
+        },
+      },
+    };
+    const { sender, rpc } = setup(dup, dup);
+    const result = await broadcast({ rpc, sender }, WIRE);
+    expect(result.accepted).toBe(false);
+    expect(result.rpc.ok).toBe(false);
+    expect(result.sender?.ok).toBe(false);
+    if (!result.rpc.ok) expect(isAlreadyProcessed(result.rpc.error)).toBe(true);
+    if (result.sender !== null && !result.sender.ok) {
+      expect(isAlreadyProcessed(result.sender.error)).toBe(true);
+    }
   });
 });

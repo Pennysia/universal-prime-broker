@@ -1,7 +1,16 @@
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { createPaceGate, JUPITER_KEYLESS_PACE, MAX_BACKOFF_MS, type PaceOutcome } from "./pace";
+import {
+  createCircuitBreaker,
+  createPaceGate,
+  DEFAULT_CIRCUIT_COOLDOWN_MS,
+  DEFAULT_CIRCUIT_FAILURE_THRESHOLD,
+  isCircuitFailure,
+  JUPITER_KEYLESS_PACE,
+  MAX_BACKOFF_MS,
+  type PaceOutcome,
+} from "./pace";
 
 const limits = { intervalMs: 2_000, backOffMs: 10_000 };
 
@@ -139,5 +148,144 @@ describe("createPaceGate", () => {
     expect(() => createPaceGate({ intervalMs: 0, backOffMs: 1 }, { clock, timers: null })).toThrow(
       RangeError,
     );
+  });
+
+  it("lets a build acquire ahead of queued quotes and fails displaced quotes past deadline", async () => {
+    const { gate, timers } = setup();
+    const order: string[] = [];
+    // Quote 1 goes immediately at t = 0.
+    expect(await gate.acquire(live(), 0, "quote")).toBe("go");
+    // Quote 2 queues at t = 2 s (deadline 5 s); Quote 3 queues at t = 4 s (deadline 5 s).
+    const q2 = gate.acquire(live(), 5_000, "quote").then((o) => {
+      order.push(`q2:${o}`);
+      return o;
+    });
+    const q3 = gate.acquire(live(), 5_000, "quote").then((o) => {
+      order.push(`q3:${o}`);
+      return o;
+    });
+    // Build arrives at t = 0: preempts both quotes to take t = 2 s; q2 shifts to 4 s;
+    // q3 would move to 6 s (> 5 s deadline) so it fails as paced immediately.
+    const b1 = gate.acquire(live(), 4_000, "build").then((o) => {
+      order.push(`b1:${o}`);
+      return o;
+    });
+    expect(await q3).toBe("paced");
+    expect(timers.pending()).toBe(2);
+
+    timers.tick(2_000);
+    expect(await b1).toBe("go");
+    timers.tick(2_000);
+    expect(await q2).toBe("go");
+    expect(order).toEqual(["q3:paced", "b1:go", "q2:go"]);
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("runs multiple builds FIFO ahead of queued quotes and cleans up aborted builds", async () => {
+    const { gate, timers } = setup();
+    const order: string[] = [];
+    await gate.acquire(live(), 0); // t = 0
+    const quote = gate.acquire(live(), 6_000, "quote").then((o) => {
+      order.push(`q:${o}`);
+      return o;
+    });
+    const b1 = gate.acquire(live(), 4_000, "build").then((o) => {
+      order.push(`b1:${o}`);
+      return o;
+    });
+    const abortB2 = new AbortController();
+    const b2 = gate.acquire(abortB2.signal, 4_000, "build");
+    abortB2.abort();
+    expect(await b2).toBe("aborted");
+
+    timers.tick(2_000);
+    expect(await b1).toBe("go");
+    timers.tick(4_000);
+    expect(await quote).toBe("go");
+    expect(order).toEqual(["b1:go", "q:go"]);
+    expect(timers.pending()).toBe(0);
+  });
+});
+
+describe("createCircuitBreaker", () => {
+  it("stays closed below threshold and resets consecutive failures on success", () => {
+    const clock = fixedClock(1_000);
+    const breaker = createCircuitBreaker({ clock });
+    expect(DEFAULT_CIRCUIT_FAILURE_THRESHOLD).toBe(5);
+    expect(DEFAULT_CIRCUIT_COOLDOWN_MS).toBe(15_000);
+
+    for (let i = 0; i < 4; i++) {
+      expect(breaker.allow()).toBe(true);
+      breaker.recordFailure();
+    }
+    expect(breaker.state()).toBe("closed");
+    expect(breaker.failures()).toBe(4);
+    expect(breaker.openUntil()).toBeNull();
+
+    breaker.recordSuccess();
+    expect(breaker.failures()).toBe(0);
+    expect(breaker.state()).toBe("closed");
+  });
+
+  it("opens after 5 consecutive failures, cools down 15 s, and recovers via a single half-open probe", () => {
+    const clock = fixedClock(10_000);
+    const breaker = createCircuitBreaker({ clock });
+    for (let i = 0; i < 5; i++) breaker.recordFailure();
+
+    expect(breaker.state()).toBe("open");
+    expect(breaker.openUntil()).toBe(25_000);
+    expect(breaker.allow()).toBe(false);
+
+    clock.advance(14_999);
+    expect(breaker.state()).toBe("open");
+    expect(breaker.allow()).toBe(false);
+
+    clock.advance(1);
+    expect(breaker.state()).toBe("half_open");
+    expect(breaker.openUntil()).toBeNull();
+    // Only one half-open probe is allowed in flight at a time.
+    expect(breaker.allow()).toBe(true);
+    expect(breaker.allow()).toBe(false);
+
+    // An aborted probe releases the half-open slot without closing or re-opening.
+    breaker.releaseProbe();
+    expect(breaker.state()).toBe("half_open");
+    expect(breaker.allow()).toBe(true);
+
+    // A successful probe closes the circuit and resets failures.
+    breaker.recordSuccess();
+    expect(breaker.state()).toBe("closed");
+    expect(breaker.failures()).toBe(0);
+    expect(breaker.allow()).toBe(true);
+  });
+
+  it("re-opens immediately for another cool-down if the half-open probe fails", () => {
+    const clock = fixedClock(0);
+    const breaker = createCircuitBreaker({ clock, failureThreshold: 2, cooldownMs: 5_000 });
+    breaker.recordFailure();
+    breaker.recordFailure();
+    expect(breaker.state()).toBe("open");
+
+    clock.advance(5_000);
+    expect(breaker.state()).toBe("half_open");
+    expect(breaker.allow()).toBe(true);
+    breaker.recordFailure();
+    expect(breaker.state()).toBe("open");
+    expect(breaker.openUntil()).toBe(10_000);
+    expect(breaker.allow()).toBe(false);
+  });
+
+  it("classifies 5xx and timeout/unavailable as circuit failures and rejects invalid config", () => {
+    expect(isCircuitFailure(500)).toBe(true);
+    expect(isCircuitFailure(503)).toBe(true);
+    expect(isCircuitFailure(null, "timeout")).toBe(true);
+    expect(isCircuitFailure(null, "unavailable")).toBe(true);
+    expect(isCircuitFailure(200)).toBe(false);
+    expect(isCircuitFailure(400)).toBe(false);
+    expect(isCircuitFailure(429, "rate_limited")).toBe(false);
+
+    const clock = fixedClock();
+    expect(() => createCircuitBreaker({ clock, failureThreshold: 0 })).toThrow(RangeError);
+    expect(() => createCircuitBreaker({ clock, cooldownMs: 0 })).toThrow(RangeError);
   });
 });

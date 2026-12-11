@@ -7,7 +7,7 @@ import type { Clock, FetchFn, Logger, SecretUrl, Timers } from "@upb/core/model/
 import type { Rpc } from "../types";
 import { createCaller } from "./batch";
 import { getRecentPrioritizationFees } from "./fees";
-import { createPacer, limitsFor, type PaceLimits } from "./pace";
+import { createPacer, limitsFor, type PaceLimits, type Pacer, type RpcPriority } from "./pace";
 import { createReads } from "./reads";
 import { getSignatureStatuses, sendTransaction } from "./send";
 import { getSignaturesForAddress } from "./signatures";
@@ -21,8 +21,10 @@ export interface RpcOptions {
   clock: Clock;
   log: Logger;
   timers: Timers;
-  /** Default limitsFor(url.origin): the public mainnet endpoint's own, else PUBLIC_RPC_LIMITS. */
+  /** Default limitsFor(url.origin, rpcRps). */
   limits?: PaceLimits;
+  /** Optional paid-tier RPC ceiling in req/s (SOLANA_RPC_RPS) when `limits` is unset. */
+  rpcRps?: number | null;
   /** Per request; default 10 s. */
   timeoutMs?: number;
 }
@@ -30,6 +32,15 @@ export interface RpcOptions {
 /** The Rpc interface plus the reads only diagnostics need. */
 export interface RpcClient extends Rpc {
   getSlot(): Promise<bigint>;
+}
+
+/** A view of the shared pacer bound to one priority class and scoped 429 back-off. */
+function scopedPacer(pacer: Pacer, priority: RpcPriority): Pacer {
+  return {
+    maxCost: (method) => pacer.maxCost(method, priority),
+    acquire: (method, cost, options) => pacer.acquire(method, cost, { ...options, priority }),
+    rateLimited: (scope) => pacer.rateLimited(scope ?? { priority }),
+  };
 }
 
 export function createRpc(options: RpcOptions): RpcClient {
@@ -42,21 +53,31 @@ export function createRpc(options: RpcOptions): RpcClient {
     timers,
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
-  const pacer = createPacer({ clock, timers, limits: options.limits ?? limitsFor(url.origin) });
-  const caller = createCaller({ transport, pacer });
-  const reads = createReads(caller);
+  const limits = options.limits ?? limitsFor(url.origin, options.rpcRps);
+  const pacer = createPacer({ clock, timers, limits });
+  const interactive = createCaller({ transport, pacer: scopedPacer(pacer, "interactive") });
+  const background = createCaller({ transport, pacer: scopedPacer(pacer, "background") });
+  const reads = createReads(interactive);
   return {
     getLatestBlockhash: () => reads.getLatestBlockhash(),
     getBlockHeight: () => reads.getBlockHeight(),
     getSlot: () => reads.getSlot(),
     getMultipleAccounts: (addresses) => reads.getMultipleAccounts(addresses),
     getMinimumBalanceForRentExemption: (size) => reads.getMinimumBalanceForRentExemption(size),
-    getRecentPrioritizationFees: (addresses) => getRecentPrioritizationFees(caller, addresses),
-    simulateTransaction: (wire, accounts) => simulateTransaction(caller, wire, accounts),
-    sendTransaction: (wire) => sendTransaction(caller, wire),
-    getSignatureStatuses: (signatures) => getSignatureStatuses(caller, signatures),
-    getSignaturesForAddress: (address, page) => getSignaturesForAddress(caller, address, page),
-    getTransactions: (signatures) => getTransactions(caller, signatures),
-    counters: () => caller.counters(),
+    getRecentPrioritizationFees: (addresses) => getRecentPrioritizationFees(interactive, addresses),
+    simulateTransaction: (wire, accounts) => simulateTransaction(interactive, wire, accounts),
+    sendTransaction: (wire) => sendTransaction(interactive, wire),
+    getSignatureStatuses: (signatures) => getSignatureStatuses(interactive, signatures),
+    getSignaturesForAddress: (address, page) => getSignaturesForAddress(background, address, page),
+    getTransactions: (signatures) => getTransactions(background, signatures),
+    counters: () => {
+      const a = interactive.counters();
+      const b = background.counters();
+      return {
+        calls: a.calls + b.calls,
+        rateLimited: a.rateLimited + b.rateLimited,
+        errors: a.errors + b.errors,
+      };
+    },
   };
 }

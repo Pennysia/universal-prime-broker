@@ -31,7 +31,10 @@ const WIRE = Uint8Array.from([
   0,
 ]);
 
-function setup(extra: Parameters<typeof fakeRpc>[0] = {}) {
+function setup(
+  extra: Parameters<typeof fakeRpc>[0] = {},
+  options: { rpcRps?: number | null } = {},
+) {
   const rpc = fakeRpc({
     getLatestBlockhash: () => ({
       context: { slot: 5 },
@@ -69,14 +72,16 @@ function setup(extra: Parameters<typeof fakeRpc>[0] = {}) {
     ...extra,
   });
   const clock = fixedClock();
+  const timers = fakeTimers(clock);
   const client = createRpc({
     url: testUrl(),
     fetch: rpc.fetch,
     clock,
-    timers: fakeTimers(clock),
+    timers,
     log: captureLog(),
+    ...options,
   });
-  return { rpc, client };
+  return { rpc, client, clock, timers };
 }
 
 describe("createRpc", () => {
@@ -126,5 +131,41 @@ describe("createRpc", () => {
     await expect(client.getBlockHeight()).rejects.toMatchObject({ code: "upstream_unavailable" });
     await expect(client.getSlot()).rejects.toMatchObject({ detail: { reason: "rate_limited" } });
     expect(client.counters()).toEqual({ calls: 2, rateLimited: 1, errors: 2 });
+  });
+
+  it("isolates a background getTransactions 429 from interactive swap and settler calls", async () => {
+    const { client, clock } = setup({
+      getTransaction: () => {
+        throw { code: 429, message: "slow down" };
+      },
+    });
+    await expect(client.getTransactions([BUY_SIG])).rejects.toMatchObject({
+      detail: { reason: "rate_limited" },
+    });
+    // Subsequent background report reads back off immediately.
+    await expect(client.getTransactions([BUY_SIG])).rejects.toMatchObject({
+      detail: { reason: "backing_off" },
+    });
+    await expect(client.getSignaturesForAddress(addr(1), { limit: 10 })).rejects.toMatchObject({
+      detail: { reason: "backing_off" },
+    });
+    // Live interactive swap/settler calls are NOT blocked by the background 429.
+    expect((await client.getLatestBlockhash()).blockhash).toBe("abc");
+    expect((await client.simulateTransaction(WIRE, [])).balances.fee).toBe(5_000n);
+    expect(await client.sendTransaction(WIRE)).toBe(SIG);
+    expect(await client.getSignatureStatuses([SIG])).toEqual([null]);
+    // Background reads resume after the 5 s back-off window.
+    clock.advance(5_000);
+    expect(await client.getSignaturesForAddress(addr(1), { limit: 10 })).toEqual([]);
+  });
+
+  it("scales pacing capacity cleanly when rpcRps is configured", async () => {
+    // At rpcRps = 50, overall is 500/10s and perMethod is 250/10s (vs default 80/30).
+    const { client, timers } = setup({}, { rpcRps: 50 });
+    const calls = Array.from({ length: 40 }, () => client.getSlot());
+    const slots = await Promise.all(calls);
+    expect(slots).toHaveLength(40);
+    expect(timers.pending()).toBe(0);
+    expect(() => setup({}, { rpcRps: 0 })).toThrow(RangeError);
   });
 });
