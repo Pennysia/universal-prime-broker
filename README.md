@@ -87,9 +87,11 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
 
 1. The screen opens on SOL → USDC. Type `1` as the sell amount.
 2. Jupiter, Raptor and Raydium are asked at once; within 3 s the offers appear, ranked by
-   **You get (net)**. Each row shows **vs market (gross)** against CoinGecko's price, with the
-   price's age, the **Minimum** the transaction will enforce, the **Fees** in the output token
-   and a countdown. Open a row for gross, minimum and net output, each fee, and the route.
+   **You get (net)**. Each row shows **vs market (gross)** against CoinGecko's price, the
+   **Minimum** the transaction will enforce, the **Fees** in the output token and an
+   **Expires** countdown. The **Market** line under the table gives the market output and each
+   token's CoinGecko price with its age. Open a row for gross, minimum and net output, each fee,
+   and the route.
 3. **Connect** lists the Wallet Standard wallets in your browser. **Swap** has the server build,
    check and simulate the transaction, then asks the wallet only to sign it (Build, Sign,
    Submit, Confirm). A gap to the market of 5 % or more, an unknown gap, or one resting on a
@@ -284,8 +286,9 @@ report.
 prices for the two mints (one division, rounded down), compared with each offer's **gross**
 output, so fees are not counted twice. Positive means worse for the user; differences are
 computed in hundredths of a basis point and rounded toward worse, so a cost is never understated.
-The prices' ages are shown beside it. A difference of 5 % or more, or one that is unknown or
-rests on a price older than 60 s or of unknown age, needs an explicit tick before **Swap**.
+The prices' ages are shown on the Market line under the offers. A difference of 5 % or more, or
+one that is unknown or rests on a price older than 60 s or of unknown age, needs an explicit tick
+before **Swap**.
 
 **Each fill's reference: method, age, band** (`report-math.ts`, `packages/coingecko/src/reference/`,
 [decision 0003](docs/decisions/0003-reference-method.md)).

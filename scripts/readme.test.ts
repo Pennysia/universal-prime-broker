@@ -324,6 +324,28 @@ describe("README: Try it", () => {
     }
   });
 
+  it("puts the price age where the trade screen shows it", () => {
+    const trade = `${REPO_ROOT}apps/web/components/trade/`;
+    const table = readFileSync(`${trade}OfferTable.tsx`, "utf8");
+    const line = readFileSync(`${trade}ReferenceLine.tsx`, "utf8");
+    const screen = flat(readFileSync(`${trade}TradeScreen.tsx`, "utf8"));
+    // The offer rows have no age column; the Market line under the table carries each age.
+    const columns = /const COLUMNS = \[([^\]]+)\]/.exec(table)?.[1] ?? "";
+    expect(columns).toContain('"vs market (gross)"');
+    expect(columns).toContain('"Expires"');
+    expect(columns).not.toMatch(/age/i);
+    expect(line).toContain('<span className={styles["label"]}>Market</span>');
+    expect(line).toContain('title="Age at quote"');
+    expect(screen.indexOf("<ReferenceLine ")).toBeGreaterThan(screen.indexOf("<OfferTable "));
+    expect(tryIt).not.toContain("with the price's age");
+    expect(tryIt).toContain(
+      "The **Market** line under the table gives the market output and each token's CoinGecko price with its age.",
+    );
+    expect(flat(README)).toContain(
+      "The prices' ages are shown on the Market line under the offers.",
+    );
+  });
+
   it("names every label the report can show for an unscored row", () => {
     const start = reasons.indexOf("export function unpricedLabel(");
     const body = reasons.slice(start, reasons.indexOf("\n}\n", start));
