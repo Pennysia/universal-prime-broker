@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit that would put a secret into this public repository (scripts/hooks/check-staged.ts).
+# Turned on once per clone with: git config core.hooksPath scripts/hooks
+exec node --experimental-strip-types --disable-warning=ExperimentalWarning "$(git rev-parse --show-toplevel)/scripts/hooks/check-staged.ts"
