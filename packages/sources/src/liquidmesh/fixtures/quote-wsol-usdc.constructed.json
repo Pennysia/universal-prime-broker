@@ -1,0 +1,34 @@
+{
+  "code": 0,
+  "msg": "success",
+  "data": {
+    "chainId": "CT_501",
+    "inputToken": "So11111111111111111111111111111111111111112",
+    "inputAmount": "100000000",
+    "outputToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outputAmount": "14820000",
+    "priceImpactPct": "0.0005",
+    "midPrice": "148.2",
+    "blockNumber": 480183102,
+    "routePlans": [
+      {
+        "amount": "100000000",
+        "router": "So11111111111111111111111111111111111111112 - EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "subRouters": [
+          {
+            "fromToken": "So11111111111111111111111111111111111111112",
+            "toToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "dexes": [
+              {
+                "dex": "RaydiumClmmV2",
+                "poolAddress": "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
+                "weight": 100,
+                "extraInfo": "{}"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
