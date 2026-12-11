@@ -26,13 +26,19 @@ commit history is the record.
 
 ## Run it
 
-Prerequisites: Node.js 22.14 or later (checked on 22.14, 22.22 and 24.14; CI runs the latest 22
-and 24) and Corepack, which ships with Node and installs the pinned pnpm.
+Prerequisites: Node.js 22 (22.14 or later) or 24, checked on 22.14, 22.22 and 24.14; CI runs
+the latest 22 and 24. With nvm, `nvm install` reads `.nvmrc`. These versions include Corepack,
+which installs the pnpm pinned in `package.json` (11.25.0) and asks once to download it; answer
+yes. Earlier 22.x releases ship a Corepack that cannot verify pnpm's signature.
 
 ```bash
 corepack enable
 pnpm install && cp .env.example .env && pnpm dev
 ```
+
+If `corepack` is not found (Node 25 and later no longer include it), run
+`npm install -g corepack` first. If `corepack enable` fails with `EACCES`, Node was installed
+system-wide: run it with `sudo`, or use nvm.
 
 Open http://localhost:3000. The API listens on http://127.0.0.1:4020; the web forwards
 `/api/*` to it. Every value in `.env.example` is empty, which means "use the default", so the
@@ -43,22 +49,84 @@ One optional key changes the most: `COINGECKO_API_KEY`. Keyless works; a free
 [Demo key](https://www.coingecko.com/en/api/pricing) raises the call budget and the size of a
 report. The plan is resolved once at start and shown as a badge on the report.
 
-| | Keyless | Demo (free key) | Analyst (paid key) |
+| | Keyless | Demo (free key) | Paid key (Analyst profile) |
 |---|---|---|---|
 | CoinGecko hosts | `api.coingecko.com`, `api.geckoterminal.com` | `api.coingecko.com` + `x-cg-demo-api-key` | `pro-api.coingecko.com` + `x-cg-pro-api-key` |
 | Our call budget | 4 per minute per host | 80 per minute, 300 per day | 400 per minute, 15,000 per day |
 | Report reference | minute candles | minute candles | 1-second candles, minute fallback |
-| Report size | 10 swaps, last 2 days | 50 swaps, last 7 days | 200 swaps, last 30 days |
+| Report size | 10 swaps, last 2 days | up to 50 swaps, last 7 days | up to 200 swaps, last 30 days |
 | Signatures scanned | 200 | 200 | 1,000 |
 | Badge | Keyless · minute candles | Demo · minute candles | Analyst · 1-second candles |
 
 `COINGECKO_PLAN=auto` (the default) finds the key's host at start: the pro host's `/key` first,
 then the demo host's `/ping`, so at most two calls. A key on the wrong host, or a rejected key,
-stops the start with a message naming the fix.
+stops the start with a message naming the fix. Any key the pro host accepts gets the Analyst
+profile and its budget, whatever the paid tier. A plan with a day cap prices at most what is left
+of the day's budget at 4 calls a swap, so a second Demo report on the same UTC day may cover
+fewer swaps.
+
+**How long a report takes.** Reading the chain sets the pace. On the default public RPC,
+`getTransaction` goes one call at a time, 1.3 s apart, and a report reads up to 200 of the
+wallet's transactions in its window: up to about 4 minutes 20 seconds, keyless or Demo (an
+Analyst key scans up to 1,000, so pair it with your own RPC). Rows then appear as they are
+priced. Keyless, pricing shares GeckoTerminal's free limit (about 5 calls a minute per IP; a
+report uses at most 3 a minute), so a keyless 10-swap report takes a few minutes. A Demo or
+Analyst key raises the pricing budget, not the chain reads. Any other `SOLANA_RPC_URL` reads
+transactions in batches of 10, up to 3 a second, so the same 200 take about a minute.
 
 Other commands: `pnpm dev:server` and `pnpm dev:web` run one side; `pnpm build` type-checks and
 builds the web for production. If port 4020 is taken, set `API_PORT` and `API_ORIGIN` together
 in `.env` (for example `4021` and `http://127.0.0.1:4021`).
+
+Reports, orders and receipts are kept in memory for 24 hours. Restarting the API forgets them
+(`pnpm dev` restarts it when a server file changes); the chain does not.
+
+## Try it
+
+**Trade** (http://localhost:3000). No wallet is needed to see prices.
+
+1. The screen opens on SOL → USDC. Type `1` as the sell amount.
+2. Jupiter, Raptor and Raydium are asked at once; within 3 s the offers appear, ranked by
+   **You get (net)**. Each row shows **vs market (gross)** against CoinGecko's price, the
+   **Minimum** the transaction will enforce, the **Fees** in the output token and an
+   **Expires** countdown. The **Market** line under the table gives the market output and each
+   token's CoinGecko price with its age. Open a row for gross, minimum and net output, each fee,
+   and the route.
+3. **Connect** lists the Wallet Standard wallets in your browser. **Swap** has the server build,
+   check and simulate the transaction, then asks the wallet only to sign it (Build, Sign,
+   Submit, Confirm). A gap to the market of 5 % or more, an unknown gap, or one resting on a
+   price older than 60 s needs a tick first. Signing sends a real mainnet transaction; the
+   order page then shows its receipt: market, quoted, minimum, simulated and landed output.
+
+The Trade list is 10 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY and mSOL.
+Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
+chain, then reviewed and committed (`scripts/tokens/generate.ts`). The report reads any token,
+long tail included.
+
+**Report** (http://localhost:3000/report). Paste any Solana wallet address and press
+**Run report** (`/report?wallet=<address>` fills the form). Keyless, it covers the wallet's
+last 10 swaps in the past 2 days and takes a few minutes ([Run it](#run-it)); the progress line
+shows what was scanned, the swaps found, how many are priced and when the next price can run.
+Running the same wallet again within 10 minutes shows the same report.
+
+| Column | Meaning |
+|---|---|
+| Via | **UPB** for a swap placed here, **External** for any other |
+| Pair, Time, Landed | What was sold and bought, when, and the amount received |
+| vs market | Landed output against the market price just before the fill; positive is worse |
+| Band | How far that market price can be off: half its recent range, with a floor |
+| Class | **Cost** above the band, **Improvement** below minus the band, **Noise** within it, or the reason the row is not scored |
+
+Click a pair to open the fill drawer: the method, the pool with a link to GeckoTerminal, the
+age ("≤ N s"), the band, and every amount from gross to net. The cards above the table total
+the scored rows, Fees every row with a valued fee ([Summary cards](#how-the-numbers-are-computed)).
+
+A row is shown but not scored when its Class reads **Pending** (its candle is not final yet),
+**No pool**, **No candle**, **Stale**, **Pool too thin**, **Market moved too much**, **Too small
+to score**, **Not a plain swap**, **Budget reached**, **Plan error**, **Unsupported token** (a
+Token-2022 extension that changes amounts), **Precision**, **Bad response** or **Amount
+unsafe**. Hover a reason for its detail; the guard reasons are explained under
+[Guards](#how-the-numbers-are-computed).
 
 ## How CoinGecko API is used
 
@@ -67,14 +135,17 @@ from the quote providers are never mixed into it. With a key, every call goes to
 CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls go to
 `api.coingecko.com/api/v3` and the on-chain calls to `api.geckoterminal.com/api/v2`.
 
-| Endpoint | What it feeds on screen | Code |
-|---|---|---|
-| `/simple/token_price/solana?contract_addresses=…&vs_currencies=usd&include_last_updated_at=true` | Trade: **vs market** for each offer, and the price conversion of SOL fees into the output token for **You get (net)**. Priced by mint, so a bridged token is never priced as its underlying; the age is CoinGecko's `last_updated_at`. | `packages/coingecko/src/endpoints/simple-price.ts` |
-| `/onchain/simple/networks/solana/token_price/{mints}` | Trade: the same, for a token the aggregate does not price. The response carries no time, so the value shows "age unknown" and never counts as known for the risk check. | `endpoints/onchain-price.ts` |
-| `/onchain/networks/solana/tokens/{mint}/pools` | Report: the candidate pools for a fill: pools the swap touched first, then the token's pinned pool, then its top 3. A pool holding both tokens enables the pair method. | `endpoints/pools.ts`, `reference/candidates.ts` |
-| `/onchain/networks/solana/pools/{pool}/ohlcv/minute` and `/ohlcv/second` | Report and receipt: the market price just before each fill, its age and its band (method, age and band in each row and in the fill drawer). `token={mint}` is sent on every call, and a response whose base token is not that mint is refused, so a price is never read upside down. | `endpoints/ohlcv.ts`, `reference/` |
-| `/key` (pro host), `/ping` (demo host) | The plan badge. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
-| `/coins/{id}` | Nothing at run time: the offline token-list script reads each token's Solana address and logo, cross-checked against the chain, and the result is committed. | `scripts/tokens/generate.ts` |
+| Endpoint | Plans | What it feeds on screen | Code |
+|---|---|---|---|
+| `/simple/token_price/solana?contract_addresses=…&vs_currencies=usd&include_last_updated_at=true` | all | Trade: **vs market** for each offer, and the price conversion of SOL fees into the output token for **You get (net)**. Priced by mint, so a bridged token is never priced as its underlying; the age is CoinGecko's `last_updated_at`. | `packages/coingecko/src/endpoints/simple-price.ts` |
+| `/onchain/simple/networks/solana/token_price/{mints}` | all | Trade: the same, for a token the aggregate does not price. The response carries no time, so the value shows "age unknown" and never counts as known for the risk check. | `endpoints/onchain-price.ts` |
+| `/onchain/networks/solana/tokens/{mint}/pools` | all | Report: the candidate pools for a fill: pools the swap touched first, then the token's pinned pool, then its top 3. Each pool's reserve in USD decides whether it may be a reference at all (guard 1, [Assumptions](#assumptions)). A pool holding both tokens enables the pair method. | `endpoints/pools.ts`, `reference/candidates.ts` |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/minute` and `/ohlcv/second` | minute: all; second: Analyst | Report and receipt: the market price just before each fill, its age and its band (method, age and band in each row and in the fill drawer), and the dollar value of each row (`currency=usd`). `token={mint}` is sent on every call, and a response whose base token is not that mint is refused, so a price is never read upside down. | `endpoints/ohlcv.ts`, `reference/` |
+| `/onchain/networks/solana/pools/{pool}/trades` | Keyless, Demo | Report: the `prior_trade` method, the long-tail fallback for a pool too quiet for candles. The pool's last 300 trades of the past 24 hours; the reference is the last one from an earlier slot than the fill, never the wallet's own and never one flagged anomalous. Only slot, time, sender, mints and amounts are read, never GeckoTerminal's own price fields. | `endpoints/trades.ts`, `reference/prior-trade.ts` |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | Analyst | The same method, with every trade in a window around the fill instead of the latest 300. An answer with a next page is not used, since it may lack the very trade the fill needs. | `endpoints/trades.ts` |
+| `/onchain/networks/solana/wallets/{wallet}/trades` | Analyst | Report: a second listing of the wallet's swaps when the signature scan hits its cap. Only transaction hash, pools and time are kept; every amount still comes from `getTransaction`. | `endpoints/wallet-trades.ts` |
+| `/key` (pro host), `/ping` (demo host) | Demo, Analyst | The plan badge. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
+| `/coins/{id}` | keyless (offline script) | Nothing at run time: the offline token-list script reads each token's Solana address and logo, cross-checked against the chain, and the result is committed. | `scripts/tokens/generate.ts` |
 
 **Plan behaviour.** The plan is resolved once at start and frozen (table in [Run it](#run-it)).
 Keyless and Demo price fills with minute candles; an Analyst key uses 1-second candles and falls
@@ -88,9 +159,11 @@ may use the whole minute; reports at most 75 % of it, so a running report never 
 trade screen. A call that cannot run within 2 s is refused with a retry time (the report waits
 for it) instead of queueing; a 429 pauses the host for its `Retry-After` (60 s without one);
 three failures in a row pause it for 60 s. Trade prices are fresh for 30 s (60 s keyless) and
-served stale for up to 5 minutes while one refresh runs; pool lists are kept for 1 hour; candles
-are cached only once they are final (2 minutes after the candle ends, to cover the indexing
-lag). Every entry lives in memory and expires within 24 hours; nothing from CoinGecko is written
+served stale for up to 5 minutes while one refresh runs; pool lists are kept for 1 hour; pool
+trades for 60 s; a candle series whose every candle is final (2 minutes after it ends, to cover
+the indexing lag) up to 24 hours, and a recent series for 2 minutes, so a fill retried after a
+budget wait reuses it (each candle is still judged final against the series' own fetch time,
+so a reuse can only make a row pending). The wallet listing is never cached. Every entry lives in memory and expires within 24 hours; nothing from CoinGecko is written
 to disk, and a report keeps only the identifiers needed to fetch its reference again (pool,
 mint, timeframe, candle start).
 
@@ -171,7 +244,9 @@ resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=o
 and drops the tip from both the composer and the checks.
 
 **Reading swaps for the report.** `getSignaturesForAddress` for the window, then
-`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) in batches of 10. Amounts
+`getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) for each signature: in
+batches of 10, except on the default public endpoint, where it goes one call at a time (below).
+Amounts
 are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
 wallet signed it and it succeeded; balances are summed per account the wallet owns, with wSOL
 merged into SOL; the network fee counts only when the wallet paid it; rent comes from the
@@ -181,8 +256,16 @@ Token-2022 mints with an extension that changes amounts, their meaning or who co
 (transfer fee, interest-bearing, transfer hook, permanent delegate, scaled amount, pausable,
 confidential transfer fee, or any extension not reviewed) are shown as unsupported (`packages/solana/src/read/`).
 
-The RPC client paces itself under the public endpoint's limits (8 requests per second
-overall, 3 per method) and never retries into a 429.
+**Pacing.** The RPC client paces every URL below the public endpoint's published limits (about
+100 requests per 10 s per IP, 40 per method). It counts items, not requests (a batch of 10
+counts 10), over a 10 s window: at most 80 overall and 30 per method, so 8 a second and 3 a
+second per method (`packages/solana/src/rpc/pace.ts`). The default endpoint,
+`api.mainnet-beta.solana.com`, is stricter than published: on 2026-12-10 one batch of 10
+`getTransaction` calls made it refuse that method for about 17 s, while single calls 1.3 s apart
+all passed. So on that endpoint `getTransaction` goes one call at a time, at least 1.3 s apart;
+this spacing is what sets a report's duration ([Run it](#run-it)). A call that would wait more
+than 15 s for its turn fails at once as paced instead of queueing, and after a 429 every call
+fails at once for 5 s: the client never retries into a 429.
 
 ## How the numbers are computed
 
@@ -203,16 +286,19 @@ report.
 prices for the two mints (one division, rounded down), compared with each offer's **gross**
 output, so fees are not counted twice. Positive means worse for the user; differences are
 computed in hundredths of a basis point and rounded toward worse, so a cost is never understated.
-The prices' ages are shown beside it. A difference of 5 % or more, or one that is unknown or
-rests on a price older than 60 s or of unknown age, needs an explicit tick before **Swap**.
+The prices' ages are shown on the Market line under the offers. A difference of 5 % or more, or
+one that is unknown or rests on a price older than 60 s or of unknown age, needs an explicit tick
+before **Swap**.
 
 **Each fill's reference: method, age, band** (`report-math.ts`, `packages/coingecko/src/reference/`,
 [decision 0003](docs/decisions/0003-reference-method.md)).
 
 - *Method*, in order: `pair` (one pool holding both tokens gives buy per sell directly: one
   age, one band), then `usd` (one pool per token, priced in USD; the two bands add), then
-  `prior_trade` (the last earlier trade in a pool holding both tokens, for pools too quiet for
-  candles). Minute candles keyless and on Demo; 1-second candles with an Analyst key.
+  `prior_trade` (the last trade from an earlier slot in a pool holding both tokens, never the
+  wallet's own, from the pool trades endpoint: for pools too quiet for candles). Minute candles
+  keyless and on Demo; 1-second candles with an Analyst key. Only pools that pass guard 1
+  (below) may be a reference.
 - *Age*: only candles that **closed before the fill** count, so the fill's own trade is never
   part of its reference, and only once they are final (2 minutes after they end). The reference
   is the close of the last one; its age is at most `blockTime − candle start`, shown as
@@ -220,20 +306,55 @@ rests on a price older than 60 s or of unknown age, needs an explicit tick befor
   row is `stale`.
 - *Band*: half the price range (highest high to lowest low) of the closed candles in the
   window before the fill (180 s for minute candles, 10 s for 1-second), relative to the close,
-  and never below 10 bps. Fewer than two distinct prices widens the window once (×3); still
-  too few and the row is `thin_pool`: shown, but kept out of every total.
+  and never below 10 bps per candle leg (50 bps for a prior trade). Fewer than two distinct
+  prices widens the window once (×3). Still one price, and that price is the close, over at
+  least 3 candles in a pool that passed guard 1: a stable price, so the band is the 10 bps
+  floor and the row is priced as usual ([decision 0006](docs/decisions/0006-reference-guards.md),
+  rule 5; a stable pair's candles are flat). Otherwise, and always for a prior trade, the row is
+  `thin_pool`: shown, but kept out of every total but Fees.
 - If the wallet's own earlier swap on the same token falls in the window, the reference steps
   back to before it; when it cannot, the row is flagged and the window widened to include it.
 
 **Cost, improvement, noise** (`report-math.ts`, `summary.ts`). For each fill,
 `marketOut = sell amount × reference price` and `vs market = (marketOut − landed) / marketOut`,
 gross. Above the band it is a **cost**, below minus the band an **improvement**, within it
-**noise**. The dollar figure is `marketOut − landed` at the buy token's USD price from the reference's
-own candles. The summary cards add up the rows that are priced and have a band: execution
-cost, improvement, net (their sum, noise included), within noise, and the band's worst case;
-fees are a separate total, never mixed into execution cost. An empty set is "—", not $0.00.
-The worst fill is chosen by its lower bound (`vs market − band`), so a wide band cannot make a
-fill look worse than it provably is.
+**noise**. The worst fill is chosen by its lower bound (`vs market − band`), so a wide band
+cannot make a fill look worse than it provably is.
+
+**Dollar value** ([decision 0003](docs/decisions/0003-reference-method.md), rule 8). The
+dollar figure is `marketOut − landed` at the bought token's USD price, used only for dollars
+(cost, band, fees) and the dust guard, never for the reference or the class. The bought
+token's own USD candle comes first (the pair pool, the buy leg, or for a prior trade the first
+of its deep pools that has one). Without one, the price is derived from the sold token's USD
+candle divided by the reference price; its source reads "derived from the sold token" and its
+age is the older of the two. Neither known: the row keeps its percentage and has no dollar
+figure.
+
+**Guards** ([decision 0006](docs/decisions/0006-reference-guards.md)). Guard 1 acts when the
+reference pool is chosen (`reference/candidates.ts`); guards 2 to 4 run in that order in the one
+row builder the receipt also uses (`fill-row.ts`). A row they set aside keeps its reference for
+the drawer but has no vs market, cost or class, and is in no total but Fees:
+
+1. **Pool too thin:** a pool is a reference only if GeckoTerminal reports its reserve and it
+   is at least $10,000 (unknown fails, pinned pools included); with no such pool the row is
+   `thin_pool`.
+2. **Market moved too much:** the band is above 10%.
+3. **Too small to score:** the sell side is worth under $1 at the reference.
+4. **Not a plain swap:** `|vs market|` is above max(10 × band, 25%), as for an arbitrage or a
+   bundled transfer.
+
+**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). Every card
+but Fees covers only the rows that are priced, banded and unguarded. **Execution cost**,
+**Improvement** (shown as a magnitude) and **Within noise** each sum their rows' dollar figures;
+when only some rows have one the note says so ("4 of 6 swaps"), and when none has one the card
+shows the class's median vs market instead ("median of 6 swaps"). **Net cost** (cost,
+improvement and noise summed, with the median vs market beside it) is in dollars only when every
+cost and improvement row has a dollar figure; otherwise it shows the median vs market of every
+counted row. **Band** is the worst case in dollars, ± the sum of each row's band ("worst case · 4
+of 6 swaps" when some rows have no dollar figure). **Fees** sum every row whose fee has a dollar
+value, scored or not, and are never mixed into execution cost; the note reads "for k of n", where
+n is every row in the report, priced or not. A class with no rows is "—" with the reason on
+hover, never $0.00.
 
 **What is not claimed.**
 
@@ -242,7 +363,7 @@ fill look worse than it provably is.
 - A cost within the band is reported as noise, not as a cost or a saving.
 - A fill that cannot be priced (for example no pool, no candle, stale, thin pool, budget,
   unsupported token, pending) or that a guard sets aside ([Assumptions](#assumptions)) is
-  counted and shown with its reason, and left out of the totals.
+  counted and shown with its reason, and left out of every total but Fees.
 - Fees are what the transaction shows; route and LP fees inside the swap are part of
   execution cost, because the chain does not separate them.
 - No figure is a forecast: the report describes swaps that already landed.
@@ -267,6 +388,7 @@ cost, on the report and on the receipt.
 | Guard 2: band cap | 10% | Market moved too much | `MAX_BAND_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
 | Guard 3: dust (sell side at the reference) | $1 | Too small to score | `DUST_USD` | [0006](docs/decisions/0006-reference-guards.md) |
 | Guard 4: implausible gap to the market | max(10 × band, 25%) | Not a plain swap | `IMPLAUSIBLE_BAND_FACTOR`, `IMPLAUSIBLE_FLOOR_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
+| Flat window in a deep pool: candles needed for the floor band | 3 | Priced, floor band | `MIN_FLAT_POINTS` | [0006](docs/decisions/0006-reference-guards.md) |
 
 Constants without a path are in `packages/core/src/report-math.ts` (guards and band floors) and
 `packages/core/src/model/observed.ts` (lag and ages); `scripts/readme.test.ts` checks every

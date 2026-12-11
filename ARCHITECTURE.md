@@ -58,7 +58,8 @@ The wallet signs; it never sends. Anything the checks cannot prove is refused.
 ## Report path (Audit)
 
 ```
-POST /reports  wallet → getSignaturesForAddress → getTransaction (batched) → parse swaps
+POST /reports  wallet → getSignaturesForAddress → getTransaction (batches of 10; one at a time,
+               1.3 s apart, on the public mainnet endpoint) → parse swaps
                (signer only, deltas by account, real rent, tips and third-party fees)
                → mint screen → priceFill per swap under the plan's budget:
                  candidate pools → pair candle → two USD legs → prior trade
