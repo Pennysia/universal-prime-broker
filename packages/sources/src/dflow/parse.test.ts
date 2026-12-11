@@ -254,6 +254,17 @@ describe("parseDflowQuote", () => {
       status: "invalid_response",
       reason: "slippage_mismatch",
     });
+
+    for (const badSlip of [undefined, null, "50", 50.5]) {
+      const copy = loadSolUsdcJson();
+      if (badSlip === undefined) delete copy["slippageBps"];
+      else copy["slippageBps"] = badSlip;
+      expect(parseDflowQuote(copy, solUsdcRequest)).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: "slippage_mismatch",
+      });
+    }
   });
 });
 

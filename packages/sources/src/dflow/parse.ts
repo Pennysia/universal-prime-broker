@@ -99,13 +99,17 @@ export function parseDflowQuote(json: unknown, request: QuoteRequest): DflowQuot
   const minOut = rawOf(body["minOutAmount"]);
   if (out === null || threshold === null || minOut === null) return bad("amounts");
   if (minOut !== threshold) return bad("min_out_mismatch");
+  const slippage = body["slippageBps"];
+  if (typeof slippage !== "number" || !Number.isInteger(slippage)) {
+    return bad("slippage_mismatch");
+  }
   const echo = checkEcho(request, {
     inMint: body["inputMint"],
     outMint: body["outputMint"],
     amountIn: body["inAmount"],
     out,
     providerMin: threshold,
-    slippageBps: body["slippageBps"],
+    slippageBps: slippage,
   });
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
   const route = checkDflowRoute(body["routePlan"], request, out, threshold);
