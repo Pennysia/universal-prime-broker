@@ -1,19 +1,26 @@
 import { BUILD_TICKET_EXAMPLE, ORDER_VIEW_EXAMPLE } from "@upb/core/contract/examples/order";
-import type { OrderView } from "@upb/core/model/order";
+import { TOKENS_EXAMPLE } from "@upb/core/contract/examples/tokens";
+import type { Mint, Raw } from "@upb/core/model/amount";
+import type { Check, OrderView } from "@upb/core/model/order";
 import { describe, expect, it } from "vitest";
+import { tokenLookup } from "../../lib/trade/offers";
 import { canRebuild, failureLine, STEPS, stepStatus } from "../../lib/trade/order-copy";
 import type { OrderEvent, OrderFailure } from "../../lib/trade/run-order";
-import { decodeOrder, decodeTicket } from "../../lib/trade/testing";
-import { markup } from "../../lib/ui/testing";
+import { decodeOrder, decodeTicket, decodeTokens } from "../../lib/trade/testing";
+import { markup, structure } from "../../lib/ui/testing";
+import { ChecksList } from "./ChecksList";
 import { OrderProgress } from "./OrderProgress";
 
 const TICKET = decodeTicket(BUILD_TICKET_EXAMPLE);
 const ORDER = decodeOrder(ORDER_VIEW_EXAMPLE);
 const LANDED: OrderView = { ...ORDER, state: "landed" };
 const noop = () => {};
+const TOKENS = tokenLookup(decodeTokens(TOKENS_EXAMPLE));
 
 const render = (event: OrderEvent, now = TICKET.expiresAt - 32_000) =>
-  markup(<OrderProgress event={event} now={now} onRebuild={noop} onDismiss={noop} />);
+  markup(
+    <OrderProgress event={event} tokens={TOKENS} now={now} onRebuild={noop} onDismiss={noop} />,
+  );
 
 const statuses = (event: OrderEvent) => STEPS.map((step) => stepStatus(event, step.id));
 
@@ -53,7 +60,9 @@ describe("OrderProgress", () => {
     expect(html).toContain("Built by us");
     expect(html).toContain("Minimum-out guard");
     expect(html).toContain("Simulated delivery ≥ minimum");
-    expect(html).toContain("minimum 149.1306 USDC");
+    expect(html).toContain("At least <data class=");
+    expect(html).toMatch(/value="149130600"[^>]*>149\.1306<span[^>]*>USDC<\/span>/);
+    expect(html).not.toContain(">149130600<");
     expect(html).not.toContain("Rebuild");
   });
 
@@ -120,5 +129,32 @@ describe("failureLine and canRebuild", () => {
   ])("%j", (failure, line, rebuild) => {
     expect(failureLine(failure)).toBe(line);
     expect(canRebuild(failure)).toBe(rebuild);
+  });
+});
+
+describe("ChecksList", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Mint;
+  const SOL = "So11111111111111111111111111111111111111112" as Mint;
+  const guard = (mint: Mint, raw: bigint): Check => ({
+    id: "output_guard",
+    ok: true,
+    detail: "Lighthouse: output must rise by at least",
+    amounts: [{ label: "At least", amount: { mint, raw: raw as Raw } }],
+  });
+
+  it("shows 49750000 raw USDC as 49.75 USDC, never the raw units", () => {
+    const html = structure(<ChecksList checks={[guard(USDC, 49_750_000n)]} tokens={TOKENS} />);
+    expect(html).toContain(
+      'Lighthouse: output must rise by at least<span>At least <data value="49750000">49.75<span>USDC</span></data></span>',
+    );
+    expect(html).not.toContain(">49750000<");
+  });
+
+  it("shows SOL lamports in SOL, and an unknown token as unknown", () => {
+    const sol = structure(<ChecksList checks={[guard(SOL, 1_500_000_000n)]} tokens={TOKENS} />);
+    expect(sol).toContain('<data value="1500000000">1.5<span>SOL</span></data>');
+    const odd = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" as Mint;
+    const none = structure(<ChecksList checks={[guard(odd, 7n)]} tokens={() => null} />);
+    expect(none).toContain('<span title="Unknown token">—</span>');
   });
 });

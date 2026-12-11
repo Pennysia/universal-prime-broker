@@ -30,11 +30,23 @@ export type CheckId =
   | "other_accounts_unchanged"
   | "sol_spend";
 
-/** A check that passed; a failed check is an error, never a ticket. */
+/** An amount a check names, in raw units of its mint (SOL amounts as the SOL mint, lamports). */
+export interface CheckAmount {
+  /** What the amount is, e.g. "At least" or "Delivered". */
+  label: string;
+  amount: TokenAmount;
+}
+
+/**
+ * A check that passed; a failed check is an error, never a ticket. `detail` is text without
+ * numbers; every amount travels structured, so the web shows it with the token's decimals and
+ * symbol.
+ */
 export interface Check {
   id: CheckId;
   ok: true;
   detail: string;
+  amounts: CheckAmount[];
 }
 
 export interface OrderTerms {

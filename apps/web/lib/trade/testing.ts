@@ -29,13 +29,12 @@ export const decodeTokens = (example: unknown): TokenInfo[] =>
   decodeAs(TokenListSchema, example).tokens;
 
 function i128le(value: bigint): number[] {
-  let v = BigInt.asUintN(128, value);
-  const out: number[] = [];
-  for (let i = 0; i < 16; i += 1) {
-    out.push(Number(v & 0xffn));
-    v >>= 8n;
-  }
-  return out;
+  const bytes = new Uint8Array(16);
+  const view = new DataView(bytes.buffer);
+  const v = BigInt.asUintN(128, value);
+  view.setBigUint64(0, BigInt.asUintN(64, v), true);
+  view.setBigUint64(8, v >> 64n, true);
+  return [...bytes];
 }
 
 /** A Lighthouse AssertAccountDelta (≥ `bound`) as the server encodes it. */
