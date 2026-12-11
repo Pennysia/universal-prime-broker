@@ -194,10 +194,12 @@ export function TradeScreen() {
           <WalletPicker
             wallets={wallets}
             connecting={wallet.status === "connecting" ? wallet.name : null}
+            error={wallet.error}
             onPick={(name) => {
               const target = wallets.find((w) => w.name === name);
               if (target !== undefined) void walletStore.connect(target);
             }}
+            onCancel={() => walletStore.cancelConnect()}
           />
         ) : null}
       </Card>

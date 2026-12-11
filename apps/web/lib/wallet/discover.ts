@@ -6,24 +6,31 @@
  */
 import type { SolanaSignTransactionFeature } from "@solana/wallet-standard-features";
 import type { Wallet } from "@wallet-standard/base";
-import type { StandardConnectFeature, StandardEventsFeature } from "@wallet-standard/features";
+import type {
+  StandardConnectFeature,
+  StandardDisconnectFeature,
+  StandardEventsFeature,
+} from "@wallet-standard/features";
 
 export const MAINNET = "solana:mainnet";
 export const CONNECT = "standard:connect";
+export const DISCONNECT = "standard:disconnect";
 export const EVENTS = "standard:events";
 export const SIGN_TRANSACTION = "solana:signTransaction";
 
 export type ConnectFeature = StandardConnectFeature[typeof CONNECT];
+export type DisconnectFeature = StandardDisconnectFeature[typeof DISCONNECT];
 export type SignFeature = SolanaSignTransactionFeature[typeof SIGN_TRANSACTION];
 export type EventsFeature = StandardEventsFeature[typeof EVENTS];
 
-/** A wallet narrowed to the two features we use (events are optional). */
+/** A wallet narrowed to the features we use (disconnect and events are optional). */
 export interface UsableWallet {
   wallet: Wallet;
   name: string;
   /** A data: image the wallet supplies; null when it is not a plain image. */
   icon: string | null;
   connect: ConnectFeature;
+  disconnect: DisconnectFeature | null;
   sign: SignFeature;
   events: EventsFeature | null;
 }
@@ -35,6 +42,13 @@ function connectOf(wallet: Wallet): ConnectFeature | null {
   const feature = wallet.features[CONNECT];
   return isObject(feature) && typeof feature["connect"] === "function"
     ? (feature as ConnectFeature)
+    : null;
+}
+
+function disconnectOf(wallet: Wallet): DisconnectFeature | null {
+  const feature = wallet.features[DISCONNECT];
+  return isObject(feature) && typeof feature["disconnect"] === "function"
+    ? (feature as DisconnectFeature)
     : null;
 }
 
@@ -70,6 +84,7 @@ export function usable(wallet: Wallet): UsableWallet | null {
     name: wallet.name,
     icon: safeIcon(wallet.icon),
     connect,
+    disconnect: disconnectOf(wallet),
     sign,
     events: eventsOf(wallet),
   };

@@ -59,12 +59,24 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const found = discover(getWallets());
     setDiscovery(found);
     // Wallets register when they load, so try the remembered one now and as each one arrives.
-    const reconnect = () => void store.reconnect(found.get());
-    reconnect();
-    const off = found.subscribe(reconnect);
+    const sync = () => {
+      const list = found.get();
+      const current = store.get();
+      if (
+        current.status === "connecting" &&
+        current.name !== null &&
+        !list.some((wallet) => wallet.name === current.name)
+      ) {
+        store.cancelConnect();
+      }
+      void store.reconnect(list);
+    };
+    sync();
+    const off = found.subscribe(sync);
     return () => {
       off();
       found.stop();
+      store.cancelConnect();
     };
   }, [store]);
   return <WalletContext.Provider value={{ store, discovery }}>{children}</WalletContext.Provider>;
