@@ -39,9 +39,36 @@ function fixtureFetch(routes: Record<string, Answer>) {
 const BASE = "http://api.test";
 const ORDER = ORDER_VIEW_EXAMPLE.orderId;
 const REPORT = REPORT_VIEW_EXAMPLE.reportId;
+const MARKET_PAYLOAD = {
+  tokens: [
+    {
+      mint: QUOTE_REQUEST_EXAMPLE.sell,
+      priceUsd: 150.25,
+      change1hPct: 0.4,
+      change24hPct: 2.5,
+      change7dPct: -1.2,
+      marketCapUsd: 70_000_000_000,
+      volume24hUsd: 2_500_000_000,
+      high24hUsd: 154.0,
+      low24hUsd: 146.5,
+      sparkline7d: [148.0, 150.25],
+      observedAt: 1_765_400_000_000,
+    },
+  ],
+  fetchedAt: 1_765_400_005_000,
+  source: "coingecko",
+};
+const BALANCES_PAYLOAD = {
+  owner: BUILD_REQUEST_EXAMPLE.taker,
+  lamports: "2500000000",
+  tokens: { [QUOTE_REQUEST_EXAMPLE.buy]: "125000000" },
+  fetchedAt: 1_765_400_005_000,
+};
 const PAYLOADS = {
   meta: META_EXAMPLE,
   tokens: TOKENS_EXAMPLE,
+  market: MARKET_PAYLOAD,
+  balances: BALANCES_PAYLOAD,
   book: QUOTE_BOOK_EXAMPLE,
   ticket: BUILD_TICKET_EXAMPLE,
   created: CREATE_REPORT_RESPONSE_EXAMPLE,
@@ -69,6 +96,13 @@ type Call = [string, string, (api: ApiClient) => Promise<unknown>, unknown];
 const CALLS: Call[] = [
   ["meta", `GET ${BASE}/api/v1/meta`, (api) => api.meta(), PAYLOADS.meta],
   ["tokens", `GET ${BASE}/api/v1/tokens`, (api) => api.tokens(), PAYLOADS.tokens],
+  ["market", `GET ${BASE}/api/v1/market`, (api) => api.market(), PAYLOADS.market],
+  [
+    "balances",
+    `GET ${BASE}/api/v1/balances?owner=${TAKER}`,
+    (api) => api.balances(wallet(TAKER)),
+    PAYLOADS.balances,
+  ],
   ["quote", `GET ${QUOTE_URL}`, (api) => api.quote(request), PAYLOADS.book],
   ["build", `POST ${BASE}/api/v1/orders`, (api) => api.build(build()), PAYLOADS.ticket],
   [

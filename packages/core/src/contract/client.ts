@@ -7,13 +7,16 @@
  * An abort by the caller is rethrown as is.
  */
 
+import type { Wallet } from "../model/amount";
 import { ApiError, type ErrorCode, type ErrorDetail } from "../model/errors";
 import type { QuoteBook, QuoteRequest } from "../model/offer";
 import type { BuildTicket, OrderView } from "../model/order";
 import type { ReportView } from "../model/report";
 import type { FetchFn } from "../model/runtime";
+import { type WalletBalances, WalletBalancesSchema } from "./balances";
 import { decode, EncodeError, encode } from "./codec";
 import { ClientError, ErrorBodySchema, publicMessage } from "./errors";
+import { type MarketSnapshot, MarketSnapshotSchema } from "./market";
 import { type MetaView, MetaViewSchema } from "./meta";
 import {
   type BuildRequest,
@@ -41,6 +44,8 @@ export interface CallOptions {
 export interface ApiClient {
   meta(options?: CallOptions): Promise<MetaView>;
   tokens(options?: CallOptions): Promise<TokenList>;
+  market(options?: CallOptions): Promise<MarketSnapshot>;
+  balances(owner: Wallet, options?: CallOptions): Promise<WalletBalances>;
   quote(request: QuoteRequest, options?: CallOptions): Promise<QuoteBook>;
   build(request: BuildRequest, options?: CallOptions): Promise<BuildTicket>;
   submit(orderId: string, request: SubmitRequest, options?: CallOptions): Promise<OrderView>;
@@ -172,6 +177,9 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
   return {
     meta: (options) => call(MetaViewSchema, "/meta", options),
     tokens: (options) => call(TokenListSchema, "/tokens", options),
+    market: (options) => call(MarketSnapshotSchema, "/market", options),
+    balances: (owner, options) =>
+      call(WalletBalancesSchema, `/balances?owner=${id(owner)}`, options),
     quote: (request, options) =>
       call(QuoteBookSchema, `/quote?${quoteQuery(request).toString()}`, options),
     build: (request, options) =>

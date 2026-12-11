@@ -3,6 +3,8 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { MetaInfo } from "../../apis";
 import type { Route } from "../../http/types";
 import type { AppModule, ModuleContext } from "../../module";
+import { balancesRoute } from "./balances";
+import { marketRoute } from "./market";
 import { createRentBook } from "./rent";
 import { tokensRoute } from "./tokens";
 import { ASSUMPTIONS, capabilities, planView, providerViews } from "./view";
@@ -72,7 +74,21 @@ export const metaModule: AppModule<"meta"> = {
     };
 
     return {
-      routes: [metaRoute, tokensRoute(REVIEWED_TOKENS)],
+      routes: [
+        metaRoute,
+        tokensRoute(REVIEWED_TOKENS),
+        marketRoute({
+          coingecko: ctx.coingecko,
+          cache: ctx.cache,
+          clock: ctx.clock,
+          tokens: REVIEWED_TOKENS,
+        }),
+        balancesRoute({
+          rpc: ctx.rpc,
+          clock: ctx.clock,
+          tokens: REVIEWED_TOKENS,
+        }),
+      ],
       api: { meta: info },
       // Not awaited: boot never waits on the RPC; meta shows null rent until the read lands.
       start: async () => {

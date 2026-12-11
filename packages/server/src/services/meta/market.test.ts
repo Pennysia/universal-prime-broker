@@ -1,0 +1,155 @@
+import type { CoinMarketItem, MarketsLoader } from "@upb/coingecko/endpoints/markets";
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
+import type { CoinGecko } from "@upb/coingecko/types";
+import { decode } from "@upb/core/contract/codec";
+import { MarketSnapshotSchema } from "@upb/core/contract/market";
+import { unixMs } from "@upb/core/model/amount";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { fixedClock } from "@upb/testkit/clock";
+import { captureLog } from "@upb/testkit/log";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { routeHarness } from "../../http/testing";
+import { createCacheFactory } from "../../infra/cache";
+import { unwiredCoinGecko } from "../../infra/unwired";
+import { MARKET_FRESH_MS, marketRoute } from "./market";
+
+const SOL_ITEM: CoinMarketItem = {
+  id: "solana",
+  priceUsd: 152.4,
+  change1hPct: 0.45,
+  change24hPct: -2.1,
+  change7dPct: 8.75,
+  marketCapUsd: 72_000_000_000,
+  volume24hUsd: 3_400_000_000,
+  high24hUsd: 158.0,
+  low24hUsd: 149.2,
+  sparkline7d: [140.1, 145.2, 152.4],
+  observedAt: unixMs(Date.UTC(2026, 11, 11, 12, 0)),
+};
+
+function setup(coinMarkets?: MarketsLoader) {
+  const clock = fixedClock();
+  const log = captureLog();
+  const timers = fakeTimers(clock);
+  const cache = createCacheFactory({ clock, log, timers });
+  const coingecko: CoinGecko & Partial<CoinGeckoExtras> = {
+    ...unwiredCoinGecko(clock),
+    ...(coinMarkets === undefined ? {} : { coinMarkets }),
+  };
+  const route = marketRoute({ coingecko, cache, clock, tokens: REVIEWED_TOKENS });
+  const app = routeHarness([route], { clock, log, timers });
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+  return { app, clock, log, flush };
+}
+
+describe("GET /api/v1/market", () => {
+  it("returns reviewed token market data from CoinGecko and sets public SWR cache headers", async () => {
+    const requestedIds: string[][] = [];
+    const { app } = setup(async (ids) => {
+      requestedIds.push([...ids]);
+      return { ok: true, value: new Map([["solana", SOL_ITEM]]) };
+    });
+
+    const response = await app.fetch("/api/v1/market");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=30, stale-while-revalidate=120",
+    );
+    const decoded = decode(MarketSnapshotSchema, await response.text());
+    if (!decoded.ok) throw new Error(decoded.issues.join("; "));
+    expect(decoded.value.source).toBe("coingecko");
+    expect(decoded.value.tokens).toHaveLength(REVIEWED_TOKENS.length);
+    expect(requestedIds[0]).toEqual(
+      REVIEWED_TOKENS.map((t) => t.coingeckoId).filter((id): id is string => id !== null),
+    );
+
+    const sol = decoded.value.tokens[0];
+    expect(sol).toEqual({
+      mint: REVIEWED_TOKENS[0]?.mint,
+      priceUsd: 152.4,
+      change1hPct: 0.45,
+      change24hPct: -2.1,
+      change7dPct: 8.75,
+      marketCapUsd: 72_000_000_000,
+      volume24hUsd: 3_400_000_000,
+      high24hUsd: 158.0,
+      low24hUsd: 149.2,
+      sparkline7d: [140.1, 145.2, 152.4],
+      observedAt: SOL_ITEM.observedAt,
+    });
+    // Missing token stays null, never 0.
+    const usdc = decoded.value.tokens[1];
+    expect(usdc?.priceUsd).toBeNull();
+    expect(usdc?.change24hPct).toBeNull();
+    expect(usdc?.sparkline7d).toBeNull();
+  });
+
+  it("serves fresh hits from SWR cache and preserves stale data when background refresh fails", async () => {
+    let calls = 0;
+    let fail = false;
+    const { app, clock, flush } = setup(async () => {
+      calls += 1;
+      if (fail) return { ok: false, reason: "rate_limited", retryAt: null };
+      return { ok: true, value: new Map([["solana", { ...SOL_ITEM, priceUsd: 150 + calls }]]) };
+    });
+
+    const first = decode(MarketSnapshotSchema, await (await app.fetch("/api/v1/market")).text());
+    expect(first.ok && first.value.tokens[0]?.priceUsd).toBe(151);
+    expect(calls).toBe(1);
+
+    clock.advance(MARKET_FRESH_MS - 1);
+    const second = decode(MarketSnapshotSchema, await (await app.fetch("/api/v1/market")).text());
+    expect(second.ok && second.value.tokens[0]?.priceUsd).toBe(151);
+    expect(calls).toBe(1);
+
+    // Past freshMs: returns stale 151, triggers background refresh which fails, keeps 151.
+    fail = true;
+    clock.advance(1);
+    const stale = decode(MarketSnapshotSchema, await (await app.fetch("/api/v1/market")).text());
+    await flush();
+    expect(stale.ok && stale.value.tokens[0]?.priceUsd).toBe(151);
+    expect(calls).toBe(2);
+
+    // Next stale request triggers refresh again and recovers to 153.
+    fail = false;
+    await app.fetch("/api/v1/market");
+    await flush();
+    const refreshed = decode(
+      MarketSnapshotSchema,
+      await (await app.fetch("/api/v1/market")).text(),
+    );
+    expect(refreshed.ok && refreshed.value.tokens[0]?.priceUsd).toBe(153);
+    expect(calls).toBe(3);
+  });
+
+  it("answers 200 with source: null when coinMarkets is absent or fails on a cold cache", async () => {
+    const unwired = setup(undefined);
+    const resUnwired = await unwired.app.fetch("/api/v1/market");
+    expect(resUnwired.status).toBe(200);
+    expect(resUnwired.headers.get("cache-control")).toBe("no-store");
+    const parsedUnwired = decode(MarketSnapshotSchema, await resUnwired.text());
+    if (!parsedUnwired.ok) throw new Error(parsedUnwired.issues.join("; "));
+    expect(parsedUnwired.value.source).toBeNull();
+    expect(parsedUnwired.value.tokens).toHaveLength(REVIEWED_TOKENS.length);
+    expect(parsedUnwired.value.tokens.every((t) => t.priceUsd === null)).toBe(true);
+
+    let fail = true;
+    const flaky = setup(async () =>
+      fail
+        ? { ok: false, reason: "unreachable", retryAt: null }
+        : { ok: true, value: new Map([["solana", SOL_ITEM]]) },
+    );
+    const failedRes = await flaky.app.fetch("/api/v1/market");
+    expect(failedRes.status).toBe(200);
+    const failed = decode(MarketSnapshotSchema, await failedRes.text());
+    expect(failed.ok && failed.value.source).toBeNull();
+
+    // Failure was not cached: next request recovers.
+    fail = false;
+    const okRes = await flaky.app.fetch("/api/v1/market");
+    const ok = decode(MarketSnapshotSchema, await okRes.text());
+    expect(ok.ok && ok.value.source).toBe("coingecko");
+    expect(ok.ok && ok.value.tokens[0]?.priceUsd).toBe(152.4);
+  });
+});
