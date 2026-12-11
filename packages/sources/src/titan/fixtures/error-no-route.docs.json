@@ -1,0 +1,16 @@
+{
+  "code": -7,
+  "message": "No acceptable routes found from enabled providers, see `metadata.errors` for more information",
+  "quoteId": {
+    "kind": "Swap",
+    "tag": "d99e36c2-d95a-4674-84bc-9c0953e14966",
+    "seq": 0
+  },
+  "metadata": {
+    "errors": {
+      "Titan": "NoRoutesFound"
+    },
+    "inputMintDecimals": 9,
+    "outputMintDecimals": 6
+  }
+}
