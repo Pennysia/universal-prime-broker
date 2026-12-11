@@ -352,8 +352,8 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 
 - One provider consistently reports `rate_limited`, `paced`, `timeout`, or `unavailable` in
   `GET /api/v1/quote` `outcomes[]` while other providers continue returning offers normally.
-- Logs show repeated `upstream.call` warnings or `quote.refused` / `quote.provider_threw` for a
-  single `provider`.
+- Logs show repeated `upstream.call` warnings for a provider's `host`, or `quote.refused` /
+  `quote.provider_threw` events for a single `provider`.
 
 **How the system behaves automatically:**
 
@@ -370,7 +370,9 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 
 **Triage and mitigation:**
 
-1. Inspect `upstream.call` logs filtered by `provider` to classify the failure:
+1. Inspect `upstream.call` logs filtered by `host` (declared fields: `host`, `endpoint`, `status`,
+   `ms`, `outcome`), or filter `quote.refused` / `quote.provider_threw` by `provider`, to classify
+   the failure:
    - **`status: 429` (`rate_limited`):** You have exceeded the provider's tier limit (e.g. Jupiter
      keyless `0.5 req/s`, Titan Sandbox `1 req/s`, OKX Trial `1 req/s`, or monthly credit
      exhaustion such as Titan `allowance_exhausted`). Add `JUPITER_API_KEY` (doubles Jupiter from

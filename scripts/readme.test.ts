@@ -15,6 +15,7 @@ import {
   MIN_REFERENCE_RESERVE_USD,
 } from "../packages/core/src/report-math";
 import { REVIEWED_TOKENS } from "../packages/core/src/tokens/reviewed";
+import { DECLARED_EVENTS } from "../packages/server/src/infra/log";
 import { ORDER_TTL_MS } from "../packages/server/src/services/orders/store";
 import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
 import { REPORT_LIMITS } from "../packages/server/src/services/report/request";
@@ -433,5 +434,13 @@ describe("Operations runbook drift checks", () => {
     if (!appSrc.includes("rpcRps")) {
       expect(flat(runbook)).toContain("does not yet wire `config.solana.rpcRps`");
     }
+  });
+
+  it("filters upstream.call logs by a declared field (host, not provider)", () => {
+    const fields: readonly string[] = DECLARED_EVENTS["upstream.call"];
+    expect(fields).toContain("host");
+    expect(fields).not.toContain("provider");
+    expect(flat(runbook)).toContain("`upstream.call` logs filtered by `host`");
+    expect(flat(runbook)).not.toContain("`upstream.call` logs filtered by `provider`");
   });
 });
