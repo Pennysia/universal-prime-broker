@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { parseConfig } from "@upb/config/parse";
 import type { AppModule } from "@upb/server/module";
 import { describe, expect, it } from "vitest";
-import { startServer } from "./main";
+import { type ProcessErrorEvent, startServer } from "./main";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   scripts: Record<string, string>;
@@ -111,5 +111,134 @@ describe("startServer", () => {
       .map((line) => JSON.parse(line) as Record<string, unknown>)
       .filter((line) => line["event"] === "boot.failed");
     expect(failed).toEqual([expect.objectContaining({ stage: "listen", errorCode: "EADDRINUSE" })]);
+  });
+
+  it("logs boot.failed without raw messages and exits 1 on unhandledRejection", async () => {
+    const lines: string[] = [];
+    const exits: number[] = [];
+    const handlers = new Map<ProcessErrorEvent, (thrown: unknown) => void>();
+    let resolveExit!: (code: number) => void;
+    const exited = new Promise<number>((resolve) => {
+      resolveExit = resolve;
+    });
+
+    await startServer({
+      config: parseConfig({ NODE_ENV: "test" }),
+      port: 0,
+      fetch: async () => {
+        throw new Error("no network in tests");
+      },
+      onSignal: () => undefined,
+      onProcessError: (event, handler) => {
+        handlers.set(event, handler);
+      },
+      exit: (code) => {
+        exits.push(code);
+        resolveExit(code);
+      },
+      write: (line) => lines.push(line),
+    });
+
+    expect([...handlers.keys()]).toEqual(["unhandledRejection", "uncaughtException"]);
+    const onUnhandled = handlers.get("unhandledRejection");
+    expect(onUnhandled).toBeDefined();
+    onUnhandled?.(new TypeError("sensitive upstream detail must never appear"));
+
+    expect(await exited).toBe(1);
+    expect(exits).toEqual([1]);
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.filter((line) => line["event"] === "boot.failed")).toEqual([
+      expect.objectContaining({
+        stage: "unhandledRejection",
+        errorClass: "TypeError",
+        errorCode: null,
+      }),
+    ]);
+    expect(parsed.find((line) => line["event"] === "boot.stopping")).toMatchObject({
+      signal: "unhandledRejection",
+    });
+    expect(parsed.some((line) => line["event"] === "boot.stopped")).toBe(true);
+    expect(lines.join("\n")).not.toContain("sensitive upstream detail");
+  });
+
+  it("logs boot.failed with safe errorCode and exits 1 on uncaughtException", async () => {
+    const lines: string[] = [];
+    const exits: number[] = [];
+    const handlers = new Map<ProcessErrorEvent, (thrown: unknown) => void>();
+    let resolveExit!: (code: number) => void;
+    const exited = new Promise<number>((resolve) => {
+      resolveExit = resolve;
+    });
+
+    await startServer({
+      config: parseConfig({ NODE_ENV: "test" }),
+      port: 0,
+      fetch: async () => {
+        throw new Error("no network in tests");
+      },
+      onSignal: () => undefined,
+      onProcessError: (event, handler) => {
+        handlers.set(event, handler);
+      },
+      exit: (code) => {
+        exits.push(code);
+        resolveExit(code);
+      },
+      write: (line) => lines.push(line),
+    });
+
+    const boom = Object.assign(new Error("private socket payload"), { code: "ECONNRESET" });
+    handlers.get("uncaughtException")?.(boom);
+
+    expect(await exited).toBe(1);
+    expect(exits).toEqual([1]);
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.filter((line) => line["event"] === "boot.failed")).toEqual([
+      expect.objectContaining({
+        stage: "uncaughtException",
+        errorClass: "Error",
+        errorCode: "ECONNRESET",
+      }),
+    ]);
+    expect(parsed.find((line) => line["event"] === "boot.stopping")).toMatchObject({
+      signal: "uncaughtException",
+    });
+    expect(lines.join("\n")).not.toContain("private socket payload");
+  });
+
+  it("handles non-Error unhandled rejections without leaking raw string values", async () => {
+    const lines: string[] = [];
+    const handlers = new Map<ProcessErrorEvent, (thrown: unknown) => void>();
+    let resolveExit!: (code: number) => void;
+    const exited = new Promise<number>((resolve) => {
+      resolveExit = resolve;
+    });
+
+    await startServer({
+      config: parseConfig({ NODE_ENV: "test" }),
+      port: 0,
+      fetch: async () => {
+        throw new Error("no network in tests");
+      },
+      onSignal: () => undefined,
+      onProcessError: (event, handler) => {
+        handlers.set(event, handler);
+      },
+      exit: (code) => resolveExit(code),
+      write: (line) => lines.push(line),
+    });
+
+    handlers.get("unhandledRejection")?.("raw secret string value");
+
+    expect(await exited).toBe(1);
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.filter((line) => line["event"] === "boot.failed")).toEqual([
+      expect.objectContaining({
+        stage: "unhandledRejection",
+        errorClass: "string",
+        errorCode: null,
+      }),
+    ]);
+    expect(lines.join("\n")).not.toContain("raw secret string value");
   });
 });

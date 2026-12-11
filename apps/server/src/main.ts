@@ -1,9 +1,10 @@
 /**
  * The API process: parse the config once, build the app, serve it with @hono/node-server on
- * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT stops the app, closes the server
- * and exits (exit 1 if that does not finish within the grace period). A boot that fails at
- * create, listen or start logs boot.failed with that stage and exits 1. The only file allowed
- * to call serve() and process.on().
+ * API_HOST:API_PORT, then start the app. SIGTERM or SIGINT drains the app, closes the server,
+ * stops the app and exits (exit 1 if that does not finish within the grace period). Unhandled
+ * rejections and uncaught exceptions log boot.failed via crashFields and trigger the same
+ * shutdown with exit 1. A boot that fails at create, listen or start logs boot.failed with
+ * that stage and exits 1. The only file allowed to call serve() and process.on().
  */
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
@@ -31,6 +32,8 @@ export const SERVER_OPTIONS = {
 
 type Clock = AppDeps["clock"];
 
+export type ProcessErrorEvent = "unhandledRejection" | "uncaughtException";
+
 export interface StartOptions {
   config: Config;
   /** Overrides the configured port (tests pass 0 for a free one). */
@@ -39,6 +42,8 @@ export interface StartOptions {
   overrides?: AppOverrides;
   /** Signal registration; tests pass a recorder instead of the process. */
   onSignal?: (signal: "SIGTERM" | "SIGINT", handler: () => void) => void;
+  /** Crash-event registration; tests pass a recorder instead of the process. */
+  onProcessError?: (event: ProcessErrorEvent, handler: (thrown: unknown) => void) => void;
   exit?: (code: number) => void;
   write?: (line: string) => void;
 }
@@ -118,6 +123,21 @@ export async function startServer(options: StartOptions): Promise<Running> {
   const onSignal = options.onSignal ?? ((signal, handler) => process.on(signal, handler));
   onSignal("SIGTERM", () => void shutdown("SIGTERM"));
   onSignal("SIGINT", () => void shutdown("SIGINT"));
+
+  const onProcessError =
+    options.onProcessError ??
+    (options.onSignal === undefined
+      ? (event: ProcessErrorEvent, handler: (thrown: unknown) => void) => {
+          if (event === "unhandledRejection") process.on("unhandledRejection", handler);
+          else process.on("uncaughtException", handler);
+        }
+      : undefined);
+  const handleCrash = (stage: ProcessErrorEvent) => (thrown: unknown) => {
+    deps.log.error("boot.failed", { stage, ...crashFields(thrown) });
+    void shutdown(stage, true);
+  };
+  onProcessError?.("unhandledRejection", handleCrash("unhandledRejection"));
+  onProcessError?.("uncaughtException", handleCrash("uncaughtException"));
 
   try {
     await app.start();
