@@ -108,7 +108,7 @@ them into `web`).
 
 | Secret | Format / constraint | Rotation procedure |
 |---|---|---|
-| `INTERNAL_TOKEN` | Random string, **≥ 32 characters**, no whitespace (e.g. `openssl rand -base64 36`). Unset → `/internal/*` fails closed with `503`. Compared via SHA-256 + `timingSafeEqual`. | Generate a new token, update `.env` / secret store and monitoring scrapers, then restart `server` ([Section 4](#4-safe-restart--upgrade-procedure)). |
+| `INTERNAL_TOKEN` | Random string, **≥ 32 characters**, no whitespace (e.g. `openssl rand -base64 36`). Unset → `/internal/*` fails closed with `503`. Compared via SHA-256 + `timingSafeEqual`. | Generate a new token, update `.env` / secret store and monitoring scrapers, then restart `server` ([Section 4](#4-safe-restart-and-upgrade-procedure)). |
 | `COINGECKO_API_KEY` | Demo or paid Pro/Analyst key (`COINGECKO_PLAN=auto\|demo\|pro`). | Issue new key in CoinGecko dashboard, update `.env`, restart `server`, verify `/readyz` returns `200` with the expected plan badge, then revoke the old key. |
 | `SOLANA_RPC_URL` | HTTPS URL (e.g. `https://mainnet.helius-rpc.com/?api-key=<key>`). | Create a new key in your RPC provider dashboard (dual-key window), update `SOLANA_RPC_URL`, restart `server`, verify quotes/simulations and `/internal/status` RPC counters, then revoke the old key. |
 | `SENDER_URL` | Helius Sender URL keeping `swqos_only=true`, or `off`. Keyless allows `1 req/s` per IP (logs `boot.unwired` with `part: "sender_keyless"`); adding `&api-key=<key>` unlocks `50 req/s` (`20 ms` spacing). | Rotate alongside or independently of `SOLANA_RPC_URL` during a dual-key window, restart `server`, confirm `boot.config` shows the expected `sender` origin (never the key), then revoke the old key. |

@@ -443,4 +443,21 @@ describe("Operations runbook drift checks", () => {
     expect(flat(runbook)).toContain("`upstream.call` logs filtered by `host`");
     expect(flat(runbook)).not.toContain("`upstream.call` logs filtered by `provider`");
   });
+
+  it("has no broken internal heading anchor links", () => {
+    const slug = (heading: string) =>
+      heading
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-");
+    const headings = new Set(
+      [...runbook.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slug(m[1] ?? "")),
+    );
+    const anchors = [...runbook.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1] ?? "");
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const anchor of anchors) {
+      expect(headings.has(anchor), `#${anchor}`).toBe(true);
+    }
+  });
 });
