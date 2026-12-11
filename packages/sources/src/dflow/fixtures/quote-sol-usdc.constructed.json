@@ -1,0 +1,27 @@
+{
+  "inputMint": "So11111111111111111111111111111111111111112",
+  "inAmount": "100000000",
+  "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "outAmount": "18500000",
+  "otherAmountThreshold": "18407500",
+  "minOutAmount": "18407500",
+  "slippageBps": 50,
+  "priceImpactPct": "0.0008",
+  "routePlan": [
+    {
+      "venue": "Whirlpool",
+      "marketKey": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+      "inputMint": "So11111111111111111111111111111111111111112",
+      "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "inAmount": "100000000",
+      "outAmount": "18500000",
+      "inputMintDecimals": 9,
+      "outputMintDecimals": 6
+    }
+  ],
+  "contextSlot": 310000000,
+  "routingSlot": 310000000,
+  "platformFee": null,
+  "forJitoBundle": false,
+  "requestId": "dflow-constructed-sol-usdc-001"
+}
