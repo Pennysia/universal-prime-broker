@@ -48,7 +48,7 @@ describe("Binance quote and swap-instruction parser", () => {
     expect(percentToBps("not-a-pct")).toBeNull();
 
     // Direct parser call with slippage > MAX_SLIPPAGE_BPS fails closed instead of throwing.
-    const json = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
+    const json = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json");
     expect(parseBinanceQuote(json, { ...REQ, slippageBps: 1_500 })).toEqual({
       ok: false,
       status: "invalid_response",
@@ -57,7 +57,7 @@ describe("Binance quote and swap-instruction parser", () => {
   });
 
   it("picks the highest SWAP route from /quote and ignores RFQ entries", () => {
-    const json = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
+    const json = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json");
     const parsed = parseBinanceQuote(json, REQ);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -73,7 +73,9 @@ describe("Binance quote and swap-instruction parser", () => {
   it("returns no_route when /quote only contains RFQ entries or an empty list", () => {
     const rfqOnly = {
       code: 0,
-      data: [(loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as { data: unknown[] }).data[0]],
+      data: [
+        (loadFixture(FIXTURES, "quote-sol-usdc.constructed.json") as { data: unknown[] }).data[0],
+      ],
     };
     const res = parseBinanceQuote(rfqOnly, REQ);
     expect(res).toEqual({ ok: false, status: "no_route", reason: "no_swap_route" });
@@ -90,7 +92,7 @@ describe("Binance quote and swap-instruction parser", () => {
       status: "invalid_response",
       reason: "route_entry",
     });
-    const base = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
+    const base = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json") as {
       data: Record<string, unknown>[];
     };
     const missingMode = clone(base.data[2] as Record<string, unknown>);
@@ -109,7 +111,7 @@ describe("Binance quote and swap-instruction parser", () => {
   });
 
   it("refuses unreviewed vendors in /quote and /swap-instruction", async () => {
-    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
+    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json") as {
       code: number;
       data: Record<string, unknown>[];
     };
@@ -126,7 +128,7 @@ describe("Binance quote and swap-instruction parser", () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
     const swapFixture = clone(
-      loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+      loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json") as {
         data: { routerResult: Record<string, unknown> };
       },
     );
@@ -141,7 +143,7 @@ describe("Binance quote and swap-instruction parser", () => {
   it("parses /swap-instruction, discards setup/cleanup/BatchCreate, keeps one 0x11 swap and deduplicates ALTs", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json");
+    const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json");
     const parsed = parseBinanceSwapInstruction(json, REQ, accounts);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -164,7 +166,7 @@ describe("Binance quote and swap-instruction parser", () => {
       taker: TAKER,
     };
     // Canonical decimal string amounts > 2^53.
-    const json = loadFixture(FIXTURES, "swap-instruction-large-amount.docs.json");
+    const json = loadFixture(FIXTURES, "swap-instruction-large-amount.constructed.json");
     const parsed = parseBinanceSwapInstruction(json, largeReq, accounts);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -199,7 +201,7 @@ describe("Binance quote and swap-instruction parser", () => {
   it("refuses platform fees, honeypots, and taxed tokens", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json") as {
       data: { routerResult: Record<string, unknown>; tx: Record<string, unknown> };
     };
 
@@ -239,7 +241,7 @@ describe("Binance quote and swap-instruction parser", () => {
   it("refuses sponsors, extra signers, multiple swaps, missing swap, and unexpected instructions", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json") as {
       data: {
         tx: Record<string, unknown>;
         instructionLists: {

@@ -45,7 +45,7 @@ const REFUSED_TAGS = [
 async function runPolicyWithSwap(mutateSwap?: (swap: Ix) => Ix) {
   const accounts = await takerAccounts(TAKER, WSOL, USDC);
   if (accounts === null) throw new Error("accounts");
-  const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json");
+  const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json");
   const parsed = parseBinanceSwapInstruction(json, REQ, accounts);
   if (!parsed.ok) throw new Error(`parse failed: ${parsed.reason}`);
   const swap = mutateSwap ? mutateSwap(parsed.build.swap) : parsed.build.swap;

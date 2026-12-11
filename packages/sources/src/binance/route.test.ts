@@ -89,7 +89,7 @@ describe("Binance route graph checks", () => {
   });
 
   it("refuses a disconnected dexRouterList inside /quote", () => {
-    const base = loadFixture(FIXTURES, "quote-sol-usdc.docs.json") as {
+    const base = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json") as {
       data: Record<string, unknown>[];
     };
     const mutated = clone(base);
@@ -112,7 +112,7 @@ describe("Binance amount, slippage, and minimum checks", () => {
   it("refuses mint, amount, slippage, and minimum mismatches in /swap-instruction", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+    const base = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json") as {
       data: {
         routerResult: Record<string, unknown>;
         tx: Record<string, unknown>;
@@ -181,7 +181,7 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
   async function parsedFixtureSwap(): Promise<{ swap: Ix; out: ReturnType<typeof raw> }> {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json");
+    const json = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json");
     const res = parseBinanceSwapInstruction(json, REQ, accounts);
     if (!res.ok) throw new Error(`unexpected parse failure: ${res.reason}`);
     return { swap: res.build.swap, out: res.build.out };

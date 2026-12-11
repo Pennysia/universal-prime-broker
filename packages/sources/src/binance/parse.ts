@@ -7,7 +7,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
-import { MAX_SLIPPAGE_BPS, type Raw, raw } from "@upb/core/model/amount";
+import { MAX_SLIPPAGE_BPS, type Raw, raw, U64_MAX } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { isUnsafeInteger, parseJsonExact } from "@upb/solana/json";
 import type { Ix } from "@upb/solana/types";
@@ -28,7 +28,6 @@ import { extractBinanceSwap } from "./instruction";
 import { BINANCE_ROUTER_PROGRAM, BINANCE_SOLANA_CHAIN_ID, innerProgramForVendor } from "./program";
 import { checkBinanceRouteGraph, checkBinanceSwapInstruction } from "./route";
 
-const U64_MAX = (1n << 64n) - 1n;
 const MAX_ROUTES = 16;
 const QUOTE_ID = /^[A-Za-z0-9_-]{8,128}$/;
 

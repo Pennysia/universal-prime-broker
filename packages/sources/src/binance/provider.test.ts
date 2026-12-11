@@ -96,12 +96,12 @@ describe("Binance provider (quote and build)", () => {
     const clock = fixedClock(startMs);
     const timers = fakeTimers(clock);
     const log = captureLog();
-    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
+    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json");
     const freshQuoteFixture = structuredClone(quoteFixture) as {
       data: { quoteId: string }[];
     };
     if (freshQuoteFixture.data[2]) freshQuoteFixture.data[2].quoteId = "q-fresh-requote-9999";
-    const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json");
+    const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json");
 
     const { fetch, calls } = scriptedFetch([
       () => jsonResponse(quoteFixture),
@@ -185,8 +185,8 @@ describe("Binance provider (quote and build)", () => {
     const clock = fixedClock(Date.parse("2026-12-11T12:00:00.000Z"));
     const timers = fakeTimers(clock);
     const log = captureLog();
-    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
-    const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.docs.json") as {
+    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json");
+    const swapFixture = loadFixture(FIXTURES, "swap-instruction-sol-usdc.constructed.json") as {
       data: {
         routerResult: Record<string, unknown>;
         instructionLists: { accounts: { pubkey: string }[]; data: string }[];
@@ -258,7 +258,7 @@ describe("Binance provider (quote and build)", () => {
   it("enforces BINANCE_PACE (5 req/s) and feeds HTTP 429 and HTTP 200 code-42900 Retry-After into the pace gate", async () => {
     const clock = fixedClock(Date.parse("2026-12-11T12:00:00.000Z"));
     const log = captureLog();
-    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.docs.json");
+    const quoteFixture = loadFixture(FIXTURES, "quote-sol-usdc.constructed.json");
     const { fetch, calls } = scriptedFetch([
       () => jsonResponse(quoteFixture),
       () => jsonResponse({ code: 42900, msg: "rate limit" }, 429, { "retry-after": "5" }),
@@ -316,7 +316,7 @@ describe("Binance provider (quote and build)", () => {
   it("maps no-route, auth failure, invalid slippage, unreviewed mints, and >2^53 JSON integers", async () => {
     const clock = fixedClock(Date.parse("2026-12-11T12:00:00.000Z"));
     const log = captureLog();
-    const largeSwap = loadFixture(FIXTURES, "swap-instruction-large-amount.docs.json");
+    const largeSwap = loadFixture(FIXTURES, "swap-instruction-large-amount.constructed.json");
     const rawLargeQuote = JSON.stringify({
       code: 0,
       data: [
