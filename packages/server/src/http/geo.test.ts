@@ -138,29 +138,43 @@ describe("checkGeo", () => {
     });
   });
 
-  it("applies header precedence cf-ipcountry > x-vercel-ip-country > x-country", () => {
-    // cf-ipcountry wins over lower-precedence headers.
+  it("checks all country headers fail-closed so higher-precedence headers cannot shadow a block", () => {
+    // Client spoofing cf-ipcountry: SG cannot bypass x-vercel-ip-country: KP or x-country: IR.
     expect(
       checkGeo(
         "10.0.0.1",
         hdrs({ "cf-ipcountry": "SG", "x-vercel-ip-country": "KP", "x-country": "IR" }),
         BASE_CONFIG,
       ),
-    ).toEqual({ ok: true, country: "SG" });
+    ).toEqual({ ok: false, country: "KP" });
 
-    // Blank cf-ipcountry falls through to x-vercel-ip-country.
+    // Client spoofing malformed/pseudo cf-ipcountry (e.g. "T1") cannot bypass x-country: KP.
+    expect(
+      checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "T1", "x-country": "KP" }), BASE_CONFIG),
+    ).toEqual({ ok: false, country: "KP" });
+
+    // Client spoofing x-vercel-ip-country: SG cannot bypass x-country: IR.
+    expect(
+      checkGeo("10.0.0.1", hdrs({ "x-vercel-ip-country": "SG", "x-country": "IR" }), BASE_CONFIG),
+    ).toEqual({ ok: false, country: "IR" });
+
+    // Comma-joined repeated headers (e.g. proxy appends instead of overwriting) still fail closed.
+    const repeated = new Headers();
+    repeated.append("x-country", "SG");
+    repeated.append("x-country", "KP");
+    expect(checkGeo("10.0.0.1", repeated, BASE_CONFIG)).toEqual({ ok: false, country: "KP" });
+
+    // When no header is blocked, returns the first valid normalized code in COUNTRY_HEADERS order.
     expect(
       checkGeo(
         "10.0.0.1",
-        hdrs({ "cf-ipcountry": "  ", "x-vercel-ip-country": "KP", "x-country": "SG" }),
+        hdrs({ "cf-ipcountry": "SG", "x-vercel-ip-country": "DE", "x-country": "JP" }),
         BASE_CONFIG,
       ),
-    ).toEqual({ ok: false, country: "KP" });
-
-    // Non-empty malformed/pseudo header (e.g. Cloudflare Tor "T1") does not fall through to x-country.
+    ).toEqual({ ok: true, country: "SG" });
     expect(
-      checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "T1", "x-country": "KP" }), BASE_CONFIG),
-    ).toEqual({ ok: true, country: null });
+      checkGeo("10.0.0.1", hdrs({ "cf-ipcountry": "T1", "x-country": "DE" }), BASE_CONFIG),
+    ).toEqual({ ok: true, country: "DE" });
   });
 });
 
@@ -170,6 +184,14 @@ describe("createGeoChecker", () => {
     expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "ir" }))).toEqual({
       ok: false,
       country: "IR",
+    });
+    expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "SG", "x-country": "KP" }))).toEqual({
+      ok: false,
+      country: "KP",
+    });
+    expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "T1", "x-vercel-ip-country": "CU" }))).toEqual({
+      ok: false,
+      country: "CU",
     });
     expect(check("10.1.2.3", hdrs({ "cf-ipcountry": "SG" }))).toEqual({
       ok: true,

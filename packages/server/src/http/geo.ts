@@ -8,7 +8,7 @@ import type { ErrorBody } from "@upb/core/model/errors";
 import { createTrustedProxyMatcher, isTrustedProxy } from "../infra/client-ip";
 import { json } from "./respond";
 
-/** Edge country headers checked in order of precedence. */
+/** Edge country headers inspected fail-closed for blocked jurisdictions. */
 export const COUNTRY_HEADERS = ["cf-ipcountry", "x-vercel-ip-country", "x-country"] as const;
 
 /** HTTP 451 Unavailable For Legal Reasons. */
@@ -44,18 +44,27 @@ function blockedSet(codes: readonly string[]): Set<string> {
 }
 
 /**
- * Reads the first non-empty country header in precedence order (`cf-ipcountry`,
- * `x-vercel-ip-country`, `x-country`). Stops at the first non-empty header so a malformed or
- * pseudo-code value from an edge proxy (e.g. `T1`) never falls through to a lower-precedence
- * header.
+ * Inspects every header in `COUNTRY_HEADERS` (and any comma-joined duplicate values) and fails
+ * closed if ANY present value normalizes to a blocked country code. This prevents a client from
+ * sending a spoofed higher-precedence header (such as `cf-ipcountry: SG` or `T1`) to shadow a
+ * blocked country set by a trusted proxy on `x-vercel-ip-country` or `x-country`.
+ *
+ * When no present value is blocked, returns `{ ok: true, country }` using the first valid
+ * normalized country code in `COUNTRY_HEADERS` order, or `null` if none normalized.
  */
-function readCountryHeader(headers: Headers): string | null {
+function inspectCountryHeaders(headers: Headers, blocked: ReadonlySet<string>): GeoResult {
+  let firstValid: string | null = null;
   for (const name of COUNTRY_HEADERS) {
     const raw = headers.get(name);
-    if (raw === null || raw.trim() === "") continue;
-    return normalizeCountryCode(raw);
+    if (raw === null) continue;
+    for (const token of raw.split(",")) {
+      const code = normalizeCountryCode(token);
+      if (code === null) continue;
+      if (blocked.has(code)) return { ok: false, country: code };
+      if (firstValid === null) firstValid = code;
+    }
   }
-  return null;
+  return { ok: true, country: firstValid };
 }
 
 /**
@@ -63,7 +72,7 @@ function readCountryHeader(headers: Headers): string | null {
  *
  * - Empty `blockedCountries` turns geoblocking off (`{ ok: true, country: null }`).
  * - Untrusted peers or `trustedProxyHops <= 0` ignore country headers (`{ ok: true, country: null }`).
- * - Trusted peers resolve the normalized 2-letter country code and block when listed.
+ * - Trusted peers inspect all supported country headers and fail closed if any matches a blocked code.
  */
 export function checkGeo(peer: string, headers: Headers, config: GeoConfig): GeoResult {
   const blocked = blockedSet(config.blockedCountries);
@@ -71,9 +80,7 @@ export function checkGeo(peer: string, headers: Headers, config: GeoConfig): Geo
   if (config.trustedProxyHops <= 0 || !isTrustedProxy(peer, config.trustedProxyCidrs)) {
     return { ok: true, country: null };
   }
-  const country = readCountryHeader(headers);
-  if (country !== null && blocked.has(country)) return { ok: false, country };
-  return { ok: true, country };
+  return inspectCountryHeaders(headers, blocked);
 }
 
 /** Pre-compiles blocked country codes and trusted proxy CIDRs for per-request checks. */
@@ -85,9 +92,7 @@ export function createGeoChecker(config: GeoConfig): (peer: string, headers: Hea
   const isTrusted = createTrustedProxyMatcher(config.trustedProxyCidrs);
   return (peer, headers) => {
     if (!isTrusted(peer)) return { ok: true, country: null };
-    const country = readCountryHeader(headers);
-    if (country !== null && blocked.has(country)) return { ok: false, country };
-    return { ok: true, country };
+    return inspectCountryHeaders(headers, blocked);
   };
 }
 
