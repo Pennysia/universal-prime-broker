@@ -59,7 +59,11 @@ export const BINANCE_SWAP_DATA = {
   discriminator: 0,
   orderId: 1,
   inAmount: 9,
+  /** 4-byte fee/commission field (observed 0 on all fee-free mainnet swaps; must be 0). */
+  feeFieldA: 17,
   expectOut: 21,
+  /** 2-byte fee/commission field (observed 0 on all fee-free mainnet swaps; must be 0). */
+  feeFieldB: 29,
   cpiDataLen: 31,
   cpiData: 35,
   minLength: 35,

@@ -249,11 +249,33 @@ describe("Binance SwapWithPositiveSlippageV4 instruction and pinning checks", ()
       ),
     ).toBe("swap_token_programs");
 
+    // Mismatched collection accounts[8] vs accounts[9] (e.g. separate hidden fee recipient).
+    expect(
+      checkBinanceSwapInstruction(
+        mutateAcct(BINANCE_SWAP_ACCOUNTS.collectionAccountB, { address: OTHER_ADDR }),
+        REQ,
+        accounts,
+        out,
+      ),
+    ).toBe("swap_collection_accounts");
+
     // Encoded inAmount mismatch at offset 9.
     const badIn = new Uint8Array(swap.data);
     new DataView(badIn.buffer).setBigUint64(BINANCE_SWAP_DATA.inAmount, 99_999_999n, true);
     expect(checkBinanceSwapInstruction({ ...swap, data: badIn }, REQ, accounts, out)).toBe(
       "swap_amount",
+    );
+
+    // Non-zero fee/commission bytes at offsets 17..20 or 29..30 must fail closed.
+    const nonZeroFeeA = new Uint8Array(swap.data);
+    new DataView(nonZeroFeeA.buffer).setUint32(BINANCE_SWAP_DATA.feeFieldA, 30, true);
+    expect(checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeA }, REQ, accounts, out)).toBe(
+      "swap_fee",
+    );
+    const nonZeroFeeB = new Uint8Array(swap.data);
+    new DataView(nonZeroFeeB.buffer).setUint16(BINANCE_SWAP_DATA.feeFieldB, 1, true);
+    expect(checkBinanceSwapInstruction({ ...swap, data: nonZeroFeeB }, REQ, accounts, out)).toBe(
+      "swap_fee",
     );
 
     // Encoded expectOut below quoted output at offset 21 (would skim quoted output).

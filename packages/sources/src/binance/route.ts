@@ -18,7 +18,7 @@ import {
 } from "@upb/solana/constants";
 import type { Ix } from "@upb/solana/types";
 import { type TakerAccounts, tokenProgramOf } from "../accounts";
-import { onlyTakerSigns, readU64, sameKey, startsWith } from "../instruction";
+import { onlyTakerSigns, readU16, readU64, sameKey, startsWith } from "../instruction";
 import { MAX_ROUTE_HOPS } from "../route";
 import {
   BINANCE_ROUTER_PROGRAM,
@@ -48,8 +48,10 @@ export type BinanceSwapRefusal =
   | "swap_destination"
   | "swap_mints"
   | "swap_token_programs"
+  | "swap_collection_accounts"
   | "swap_system_program"
   | "swap_amount"
+  | "swap_fee"
   | "swap_expect_out"
   | "swap_cpi_length";
 
@@ -186,10 +188,21 @@ export function checkBinanceSwapInstruction(
   ) {
     return "swap_token_programs";
   }
+  const colA = at(BINANCE_SWAP_ACCOUNTS.collectionAccountA);
+  const colB = at(BINANCE_SWAP_ACCOUNTS.collectionAccountB);
+  if (colA === undefined || colB === undefined || !sameKey(colA.address, colB.address)) {
+    return "swap_collection_accounts";
+  }
   if (at(BINANCE_SWAP_ACCOUNTS.systemProgram)?.address !== SYSTEM_PROGRAM) {
     return "swap_system_program";
   }
   if (readU64(swap.data, BINANCE_SWAP_DATA.inAmount) !== request.amount) return "swap_amount";
+  if (
+    readU32(swap.data, BINANCE_SWAP_DATA.feeFieldA) !== 0 ||
+    readU16(swap.data, BINANCE_SWAP_DATA.feeFieldB) !== 0
+  ) {
+    return "swap_fee";
+  }
   const expectOut = readU64(swap.data, BINANCE_SWAP_DATA.expectOut);
   if (expectOut === null || expectOut < out) return "swap_expect_out";
   const cpiLen = readU32(swap.data, BINANCE_SWAP_DATA.cpiDataLen);
