@@ -99,6 +99,7 @@ describe("receipt queue", () => {
     settler.wake();
     timers.tick(SETTLE_INTERVAL_MS);
     await settler.drain();
+    await settler.drainWork();
     expect(s.store.get(s.order.id)?.receipt).not.toBeNull();
     expect(settler.running()).toBe(false);
   });

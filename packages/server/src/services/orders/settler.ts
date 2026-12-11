@@ -1,16 +1,19 @@
 /**
  * The settler (design 3.5): ONE ticker for every order in flight, every 2 s, only while there
  * is work. Each tick makes one batched getSignatureStatuses (≤ 256 per call) and one
- * getBlockHeight for all orders, then per order (readStatus, transition.ts):
- * - confirmed → landed (receipt work follows); a confirmed error → failed, classified;
- * - unseen and still valid → resend the SAME stored bytes to Sender and the RPC (never re-sign;
- *   a `submitting` order is being sent by its submit request and is not resent);
- * - past lastValidBlockHeight → one more status read on the next tick, then expired (L8). The
- *   status read sees only the node's recent cache, so before expiring an order its
- *   transaction is looked up in the ledger (getTransactions): one that landed early, while
- *   every read failed, is still settled from the chain (a failed one as chain_error).
- * A tick that cannot read the chain changes nothing; the next tick tries again. Ticks never
- * overlap. When nothing is in flight and no receipt is due, the ticker stops; submit wakes it.
+ * getBlockHeight for all orders, isolated so a getBlockHeight blip never blocks settling
+ * confirmed orders, then per order (readStatus, transition.ts):
+ * - confirmed → landed (receipt work runs on a decoupled background worker); a confirmed error
+ *   → failed, classified;
+ * - unseen and still valid → resend the SAME stored bytes (capped per tick, round-robin, at
+ *   most one Sender call per tick so Sender's 1 req/s gate is not tripped; never re-sign; a
+ *   `submitting` order is being sent by its submit request and is not resent);
+ * - past lastValidBlockHeight → one more status read on the next tick, then expired (L8). Before
+ *   expiring, the transaction is looked up in the ledger (getTransactions), with per-signature
+ *   isolation if a batch fails; during prolonged RPC outages, a wall-clock max age past
+ *   expiresAt prevents orders from staying stuck in flight forever.
+ * Receipt work (SettlerWork) runs off the settling pass so slow receipt construction never
+ * head-of-line blocks getSignatureStatuses polling or resends.
  */
 import type { Clock, Logger, TimerHandle, Timers } from "@upb/core/model/runtime";
 import { broadcast } from "@upb/solana/send/broadcast";
@@ -22,6 +25,10 @@ import { isInFlight } from "./store";
 import { applyEvent, type OrderEvent, readStatus } from "./transition";
 
 export const SETTLE_INTERVAL_MS = 2_000;
+/** Max unseen orders resent per 2 s tick; at most one uses Sender so its 1 req/s gate holds. */
+export const MAX_RESENDS_PER_TICK = 2;
+/** Wall-clock expiry fallback past expiresAt when RPC cannot confirm or read the ledger. */
+export const MAX_IN_FLIGHT_PAST_EXPIRY_MS = 5 * 60 * 1000;
 
 /** Other work the ticker keeps running for (receipts waiting for a price). */
 export interface SettlerWork {
@@ -41,6 +48,10 @@ export interface SettlerDeps {
   /** Called once per order that landed. */
   onLanded?(order: StoredOrder): void;
   work?: SettlerWork;
+  /** Optional cap on resend bursts per tick (default MAX_RESENDS_PER_TICK). */
+  maxResendsPerTick?: number;
+  /** Optional wall-clock fallback past expiresAt (default MAX_IN_FLIGHT_PAST_EXPIRY_MS). */
+  maxAgePastExpiryMs?: number;
 }
 
 export interface Settler {
@@ -48,104 +59,204 @@ export interface Settler {
   wake(): void;
   /** One settling pass (the ticker calls it; tests may too). */
   tick(): Promise<void>;
-  /** The pass in progress, if any (tests await it after advancing fake timers). */
+  /** The settling pass in progress, if any (never waits on background receipt work). */
   drain(): Promise<void>;
+  /** The background work pass in progress, if any (for tests and shutdown). */
+  drainWork(): Promise<void>;
   running(): boolean;
   stop(): Promise<void>;
 }
 
 export function createSettler(deps: SettlerDeps): Settler {
   const { store, rpc, clock, log, timers } = deps;
+  const maxResends = Math.max(1, deps.maxResendsPerTick ?? MAX_RESENDS_PER_TICK);
+  const maxAgePastExpiryMs = deps.maxAgePastExpiryMs ?? MAX_IN_FLIGHT_PAST_EXPIRY_MS;
   let handle: TimerHandle | null = null;
   let current: Promise<void> | null = null;
+  let workCurrent: Promise<void> | null = null;
+  let stopped = false;
   /** Orders whose previous read already saw the height past their last valid height. */
   const finalReads = new Set<string>();
+  /** Monotonic sequence of last resend per order for round-robin pacing across ticks. */
+  const resendOrder = new Map<string, number>();
+  let resendSeq = 0;
 
-  const idle = () => store.inFlight().length === 0 && deps.work?.pending() !== true;
+  const idle = () =>
+    store.inFlight().length === 0 && deps.work?.pending() !== true && workCurrent === null;
 
   const halt = () => {
     if (handle !== null) timers.clearInterval(handle);
     handle = null;
   };
 
-  const settle = async (orders: readonly StoredOrder[]) => {
-    const signatures = orders.map((o) => o.signature ?? "");
-    const [statuses, height] = await Promise.all([
-      rpc.getSignatureStatuses(signatures),
-      rpc.getBlockHeight(),
-    ]);
-    const resend: Uint8Array[] = [];
-    const decided: { order: StoredOrder; event: OrderEvent }[] = [];
-    orders.forEach((order, i) => {
-      const outcome = readStatus({
-        status: statuses[i] ?? null,
-        height,
-        lastValidBlockHeight: order.lastValidBlockHeight,
-        finalRead: finalReads.has(order.id),
-        programAt: deps.programAt(order.id),
-      });
-      if (outcome.kind === "final_read") {
-        finalReads.add(order.id);
-        return;
-      }
-      if (outcome.kind === "pending") {
-        if (outcome.resend && order.state === "submitted" && order.signedWire !== null) {
-          resend.push(order.signedWire);
-        }
-        return;
-      }
-      decided.push({ order, event: outcome.event });
-    });
-    const events = await fromLedger(decided);
-    decided.forEach(({ order }, i) => {
-      const event = events[i];
-      if (event == null) return;
-      finalReads.delete(order.id);
-      const next = store.update(order.id, (o) =>
-        isInFlight(o) ? applyEvent(o, event, clock.now()) : o,
-      );
-      log.info("settler.settled", { event: event.kind, state: next?.state ?? null });
-      if (next?.state === "landed") deps.onLanded?.(next);
-    });
-    await Promise.all(resend.map((wire) => broadcast(deps, wire)));
+  const pruneTracking = (inFlight: readonly StoredOrder[]) => {
+    const active = new Set(inFlight.map((o) => o.id));
+    for (const id of finalReads) if (!active.has(id)) finalReads.delete(id);
+    for (const id of resendOrder.keys()) if (!active.has(id)) resendOrder.delete(id);
   };
 
+  const pastMaxAge = (order: StoredOrder, now: number) =>
+    now - order.expiresAt >= maxAgePastExpiryMs;
+
   /**
-   * Each decided event, with every expiry checked against the ledger first; null (decide
-   * nothing this tick) for an expiry whose ledger lookup failed.
+   * Each decided event, with every expiry checked against the ledger first. Batch failures
+   * isolate per signature so one malformed transaction never aborts the rest of the batch.
+   * When an order is past the wall-clock max age and the ledger is unreadable, it still expires.
    */
   const fromLedger = async (
     decided: readonly { order: StoredOrder; event: OrderEvent }[],
+    now: number,
   ): Promise<(OrderEvent | null)[]> => {
     const expiring = decided.filter((d) => d.event.kind === "expired_unconfirmed");
     if (expiring.length === 0) return decided.map((d) => d.event);
-    let found: (ParsedTx | null)[] | null = null;
-    try {
-      found = await rpc.getTransactions(expiring.map((d) => d.order.signature ?? ""));
-    } catch (thrown) {
-      log.warn("settler.ledger_failed", crashFields(thrown));
-    }
     const ledger = new Map<string, ParsedTx | null>();
-    expiring.forEach((d, i) => {
-      if (found !== null) ledger.set(d.order.id, found[i] ?? null);
-    });
+    try {
+      const found = await rpc.getTransactions(expiring.map((d) => d.order.signature ?? ""));
+      expiring.forEach((d, i) => {
+        ledger.set(d.order.id, found[i] ?? null);
+      });
+    } catch (thrown) {
+      if (expiring.length === 1) {
+        log.warn("settler.ledger_failed", crashFields(thrown));
+      } else {
+        for (const d of expiring) {
+          try {
+            const [tx] = await rpc.getTransactions([d.order.signature ?? ""]);
+            ledger.set(d.order.id, tx ?? null);
+          } catch (singleThrown) {
+            log.warn("settler.ledger_failed", crashFields(singleThrown));
+          }
+        }
+      }
+    }
     return decided.map(({ order, event }) => {
       if (event.kind !== "expired_unconfirmed") return event;
-      if (!ledger.has(order.id)) return null;
+      if (!ledger.has(order.id)) return pastMaxAge(order, now) ? event : null;
       const tx = ledger.get(order.id) ?? null;
       if (tx === null) return event;
       return tx.failed ? { kind: "chain_failed", reason: "chain_error" } : { kind: "confirmed" };
     });
   };
 
+  const applyDecided = async (
+    decided: readonly { order: StoredOrder; event: OrderEvent }[],
+    now: number,
+  ) => {
+    if (decided.length === 0) return;
+    const events = await fromLedger(decided, now);
+    decided.forEach(({ order }, i) => {
+      const event = events[i];
+      if (event == null) return;
+      finalReads.delete(order.id);
+      resendOrder.delete(order.id);
+      const next = store.update(order.id, (o) =>
+        isInFlight(o) ? applyEvent(o, event, clock.now()) : o,
+      );
+      log.info("settler.settled", { event: event.kind, state: next?.state ?? null });
+      if (next?.state === "landed") deps.onLanded?.(next);
+    });
+  };
+
+  const resendBatch = async (candidates: readonly StoredOrder[]) => {
+    if (candidates.length === 0) return;
+    const ordered = [...candidates].sort(
+      (a, b) => (resendOrder.get(a.id) ?? 0) - (resendOrder.get(b.id) ?? 0),
+    );
+    const batch = ordered.slice(0, maxResends);
+    await Promise.all(
+      batch.map((order, idx) => {
+        resendSeq += 1;
+        resendOrder.set(order.id, resendSeq);
+        const wire = order.signedWire;
+        if (wire === null) return Promise.resolve();
+        // At most one resend per tick hits Sender so multiple in-flight orders stay under 1 req/s.
+        const sink = idx === 0 ? deps : { rpc: deps.rpc, sender: null };
+        return broadcast(sink, wire);
+      }),
+    );
+  };
+
+  const settle = async (orders: readonly StoredOrder[]) => {
+    const now = clock.now();
+    const signatures = orders.map((o) => o.signature ?? "");
+    const [statusesRes, heightRes] = await Promise.allSettled([
+      rpc.getSignatureStatuses(signatures),
+      rpc.getBlockHeight(),
+    ]);
+    if (statusesRes.status === "rejected") {
+      log.warn("settler.tick_failed", crashFields(statusesRes.reason));
+      const stuck = orders
+        .filter((order) => pastMaxAge(order, now))
+        .map((order) => ({ order, event: { kind: "expired_unconfirmed" } as OrderEvent }));
+      await applyDecided(stuck, now);
+      return;
+    }
+    const statuses = statusesRes.value;
+    let height: bigint | null = null;
+    if (heightRes.status === "fulfilled") {
+      height = heightRes.value;
+    } else {
+      log.warn("settler.tick_failed", crashFields(heightRes.reason));
+    }
+    const resend: StoredOrder[] = [];
+    const decided: { order: StoredOrder; event: OrderEvent }[] = [];
+    orders.forEach((order, i) => {
+      const status = statuses[i] ?? null;
+      if (status === null && height === null) {
+        if (pastMaxAge(order, now)) decided.push({ order, event: { kind: "expired_unconfirmed" } });
+        return;
+      }
+      const outcome = readStatus({
+        status,
+        height: height ?? 0n,
+        lastValidBlockHeight: order.lastValidBlockHeight,
+        finalRead: finalReads.has(order.id),
+        programAt: deps.programAt(order.id),
+      });
+      if (outcome.kind === "event") {
+        decided.push({ order, event: outcome.event });
+        return;
+      }
+      if (pastMaxAge(order, now)) {
+        decided.push({ order, event: { kind: "expired_unconfirmed" } });
+        return;
+      }
+      if (outcome.kind === "final_read") {
+        finalReads.add(order.id);
+        return;
+      }
+      if (outcome.resend && order.state === "submitted" && order.signedWire !== null) {
+        resend.push(order);
+      }
+    });
+    await applyDecided(decided, now);
+    await resendBatch(resend);
+  };
+
+  /** Runs receipt work on its own promise so it never head-of-line blocks settle passes. */
+  const kickWork = () => {
+    if (stopped || workCurrent !== null || deps.work?.pending() !== true) return;
+    workCurrent = deps.work
+      .run()
+      .catch((thrown) => {
+        log.warn("settler.tick_failed", crashFields(thrown));
+      })
+      .finally(() => {
+        workCurrent = null;
+        if (idle()) halt();
+      });
+  };
+
   const pass = async () => {
-    const orders = store.inFlight().filter((o) => o.signature !== null);
+    const inFlight = store.inFlight();
+    pruneTracking(inFlight);
+    const orders = inFlight.filter((o) => o.signature !== null);
     try {
       if (orders.length > 0) await settle(orders);
-      if (deps.work?.pending() === true) await deps.work.run();
     } catch (thrown) {
       log.warn("settler.tick_failed", crashFields(thrown));
     }
+    kickWork();
     if (idle()) halt();
   };
 
@@ -159,6 +270,7 @@ export function createSettler(deps: SettlerDeps): Settler {
 
   return {
     wake() {
+      stopped = false;
       if (handle !== null) return;
       handle = timers.setInterval(() => {
         void tick();
@@ -166,10 +278,12 @@ export function createSettler(deps: SettlerDeps): Settler {
     },
     tick,
     drain: () => current ?? Promise.resolve(),
+    drainWork: () => workCurrent ?? Promise.resolve(),
     running: () => handle !== null,
     async stop() {
+      stopped = true;
       halt();
-      await (current ?? Promise.resolve());
+      await Promise.all([current ?? Promise.resolve(), workCurrent ?? Promise.resolve()]);
     },
   };
 }

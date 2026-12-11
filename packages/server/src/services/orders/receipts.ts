@@ -28,6 +28,8 @@ interface Job {
 export interface ReceiptQueue extends SettlerWork {
   landed(order: StoredOrder): void;
   size(): number;
+  /** The receipt pass in progress, if any. */
+  drain(): Promise<void>;
 }
 
 export function createReceiptQueue(
@@ -35,6 +37,7 @@ export function createReceiptQueue(
 ): ReceiptQueue {
   const { store, clock, log } = deps;
   const jobs = new Map<string, Job>();
+  let active: Promise<void> | null = null;
 
   const handle = async (job: Job) => {
     const order = store.get(job.orderId);
@@ -66,6 +69,21 @@ export function createReceiptQueue(
     job.dueAt = repriceAt;
   };
 
+  const pass = async () => {
+    const now = clock.now();
+    for (const job of [...jobs.values()]) {
+      if (job.dueAt > now) continue;
+      try {
+        await handle(job);
+      } catch (thrown) {
+        // An RPC failure: try again later, counted as a read.
+        job.reads += 1;
+        if (job.reads >= MAX_READS) jobs.delete(job.orderId);
+        log.warn("order.receipt_failed", crashFields(thrown));
+      }
+    }
+  };
+
   return {
     landed(order) {
       if (jobs.has(order.id)) return;
@@ -78,19 +96,13 @@ export function createReceiptQueue(
     },
     pending: () => jobs.size > 0,
     size: () => jobs.size,
-    async run() {
-      const now = clock.now();
-      for (const job of [...jobs.values()]) {
-        if (job.dueAt > now) continue;
-        try {
-          await handle(job);
-        } catch (thrown) {
-          // An RPC failure: try again next tick, counted as a read.
-          job.reads += 1;
-          if (job.reads >= MAX_READS) jobs.delete(job.orderId);
-          log.warn("order.receipt_failed", crashFields(thrown));
-        }
-      }
+    drain: () => active ?? Promise.resolve(),
+    run() {
+      if (active !== null) return active;
+      active = pass().finally(() => {
+        active = null;
+      });
+      return active;
     },
   };
 }
