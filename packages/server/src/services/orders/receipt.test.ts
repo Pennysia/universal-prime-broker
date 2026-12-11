@@ -1,8 +1,9 @@
-import type { PriceFillInput, PriceFillResult } from "@upb/coingecko/types";
+import type { CandleSeries, CgResult, PriceFillInput, PriceFillResult } from "@upb/coingecko/types";
 import { buildFillRow, type ParsedSwap } from "@upb/core/fill-row";
 import { centiBps, type Mint, type Price, priceE18, raw, unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Observed } from "@upb/core/model/observed";
+import { INDEX_LAG_MS } from "@upb/core/model/observed";
 import type { FillReference } from "@upb/core/model/report";
 import { reviewedToken } from "@upb/core/tokens/reviewed";
 import { venueOf } from "@upb/solana/read/labels";
@@ -11,9 +12,18 @@ import { editToken } from "@upb/solana/tx/testing-sim";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
-import { BUDGET_RETRY_MS, readReceipt } from "./receipt";
-import { FLOOR, SOL, USDC } from "./testing";
+import { BUDGET_RETRY_MS, OWN_SWAP_LOOKBACK_MS, readReceipt } from "./receipt";
+import { FLOOR, SOL, USDC, USDC_LEG } from "./testing";
 import { landedOrder } from "./testing-order";
+import {
+  JUP,
+  JUP_LEG,
+  pricedWith,
+  receiptCoinGecko,
+  solUsdSeries,
+  USDC_PER_SOL,
+  usdcJupReference,
+} from "./testing-receipt";
 import { DELIVERED } from "./testing-world";
 
 const KEYS = testKeypair();
@@ -47,10 +57,16 @@ function reference(at: number): FillReference {
   };
 }
 
+/** No candles: SOL in USD is never needed for a SOL leg, so these tests never ask. */
+async function noCandles(): Promise<CgResult<CandleSeries>> {
+  throw new Error("candles not expected");
+}
+
 function pricer(answer: (input: PriceFillInput) => PriceFillResult) {
   const asked: PriceFillInput[] = [];
   return {
     asked,
+    candles: noCandles,
     priceFill: async (input: PriceFillInput) => {
       asked.push(input);
       return answer(input);
@@ -127,6 +143,7 @@ describe("readReceipt", () => {
       buy: { mint: USDC, raw: DELIVERED, decimals: 6 },
     });
     expect(input?.ownSwaps).toEqual([]);
+    expect(input?.fill).toMatchObject({ slot: chain.landed.get(order.signature ?? "")?.slot });
     expect(input?.pinnedPools.get(SOL)).toBe(reviewedToken(SOL)?.referencePool);
   });
 
@@ -157,6 +174,7 @@ describe("readReceipt", () => {
     const clock = fixedClock();
     const { order, chain } = await landedOrder(KEYS, clock);
     const cg = {
+      candles: noCandles,
       priceFill: async (): Promise<PriceFillResult> => {
         throw new ApiError("budget_exhausted", "budget");
       },
@@ -173,6 +191,7 @@ describe("readReceipt", () => {
     const clock = fixedClock();
     const { order, chain } = await landedOrder(KEYS, clock);
     const cg = {
+      candles: noCandles,
       priceFill: async (): Promise<PriceFillResult> => {
         throw new ApiError("plan_error", "plan");
       },
@@ -203,6 +222,122 @@ describe("readReceipt", () => {
     expect(await readReceipt({ rpc: chain, coingecko: cg, clock }, order)).toEqual({
       kind: "unreadable",
       reason: "below_signed_minimum",
+    });
+  });
+
+  it("gives priceFill the wallet's own swaps before the fill, as a report finds them", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    const tx = chain.landed.get(order.signature ?? "");
+    if (tx === undefined || tx.blockTime === null) throw new Error("no tx");
+    const at = tx.blockTime;
+    const earlier = { ...tx, signature: "earlier-own-swap", slot: tx.slot - 150n };
+    const earlierAt = unixMs(at - 90_000);
+    chain.landed.set(earlier.signature, { ...earlier, blockTime: earlierAt });
+    chain.history = [
+      { signature: tx.signature, slot: tx.slot, blockTime: at, failed: false },
+      { signature: earlier.signature, slot: earlier.slot, blockTime: earlierAt, failed: false },
+      {
+        signature: "too-old",
+        slot: tx.slot - 9_000n,
+        blockTime: unixMs(at - OWN_SWAP_LOOKBACK_MS - 1_000),
+        failed: false,
+      },
+    ];
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+    expect(cg.asked[0]?.ownSwaps).toEqual([
+      { signature: "earlier-own-swap", blockTime: earlierAt, mints: [SOL, USDC] },
+    ]);
+    // The fill itself and the swap older than any reference window are never read again.
+    const read = chain.calls.filter((c) => c.method === "getTransactions").flatMap((c) => c.args);
+    expect(read.flat()).toEqual([tx.signature, "earlier-own-swap"]);
+  });
+
+  it("reads the receipt again when the wallet's own swaps cannot be listed", async () => {
+    const clock = fixedClock();
+    const { order, chain } = await landedOrder(KEYS, clock);
+    chain.getSignaturesForAddress = async () => {
+      throw new ApiError("upstream_unavailable", "rpc down");
+    };
+    const cg = pricer(() => ({ reference: null, unpricedReason: "no_pool", retryAt: null }));
+    await expect(readReceipt({ rpc: chain, coingecko: cg, clock }, order)).rejects.toThrow();
+    expect(cg.asked).toEqual([]);
+  });
+
+  describe("SOL fees when neither leg is SOL (USDC→JUP)", () => {
+    const pair = { sell: USDC_LEG, buy: JUP_LEG };
+
+    it("converts them at SOL's USD candle at the fill, so the net is known", async () => {
+      const clock = fixedClock();
+      const { order, chain } = await landedOrder(KEYS, clock, undefined, pair);
+      const tx = chain.landed.get(order.signature ?? "");
+      if (tx?.blockTime == null) throw new Error("no tx");
+      const at = tx.blockTime;
+      const cg = receiptCoinGecko(
+        (input) => pricedWith(usdcJupReference(input.fill.blockTime)),
+        (query) => ({ ok: true, value: solUsdSeries(query, at, at + 600_000) }),
+      );
+      const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+      if (outcome.kind !== "done") throw new Error(outcome.kind);
+      expect(cg.candleQueries).toHaveLength(1);
+      expect(cg.candleQueries[0]).toMatchObject({
+        pool: reviewedToken(SOL)?.referencePool,
+        timeframe: "minute",
+        currency: "usd",
+        token: SOL,
+      });
+      const row = outcome.receipt.row;
+      expect(row.buy.mint).toBe(JUP);
+      expect(row.landedNet).not.toBeNull();
+      // Each SOL fee line at $150 per SOL in JUP at $0.50 (300 JUP per SOL), rounded up.
+      const jupPerSol = USDC_PER_SOL * 2n;
+      const inJup = row.fees
+        .filter((f) => !f.recoverable && f.payer === "wallet" && f.amount.mint === SOL)
+        .reduce(
+          (sum, f) => sum + (f.amount.raw * jupPerSol * 10n ** 6n + 10n ** 9n - 1n) / 10n ** 9n,
+          0n,
+        );
+      expect(inJup).toBeGreaterThan(0n);
+      expect(row.landedNet).toBe(DELIVERED - inJup);
+      expect(outcome.repriceAt).toBeNull();
+    });
+
+    it("leaves the net unknown without SOL's USD candle, never a guess", async () => {
+      const clock = fixedClock();
+      const { order, chain } = await landedOrder(KEYS, clock, undefined, pair);
+      const cg = receiptCoinGecko((input) => pricedWith(usdcJupReference(input.fill.blockTime)));
+      const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+      if (outcome.kind !== "done") throw new Error(outcome.kind);
+      expect(outcome.receipt.row.landedNet).toBeNull();
+      expect(outcome.receipt.row.reference).not.toBeNull();
+      expect(outcome.repriceAt).toBeNull();
+    });
+
+    it("prices again once SOL's candle is final", async () => {
+      const clock = fixedClock();
+      const { order, chain } = await landedOrder(KEYS, clock, undefined, pair);
+      const tx = chain.landed.get(order.signature ?? "");
+      if (tx?.blockTime == null) throw new Error("no tx");
+      const at = tx.blockTime;
+      const cg = receiptCoinGecko(
+        (input) => pricedWith(usdcJupReference(input.fill.blockTime)),
+        (query) => ({ ok: true, value: solUsdSeries(query, at, at + 5_000) }),
+      );
+      const outcome = await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+      if (outcome.kind !== "done") throw new Error(outcome.kind);
+      expect(outcome.receipt.row.landedNet).toBeNull();
+      expect(outcome.repriceAt).toBe(Math.floor(at / 60_000) * 60_000 + INDEX_LAG_MS);
+    });
+
+    it("asks for no candle when the bought token has no USD value", async () => {
+      const clock = fixedClock();
+      const { order, chain } = await landedOrder(KEYS, clock, undefined, pair);
+      const cg = receiptCoinGecko((input) =>
+        pricedWith({ ...usdcJupReference(input.fill.blockTime), buyUsd: null }),
+      );
+      await readReceipt({ rpc: chain, coingecko: cg, clock }, order);
+      expect(cg.candleQueries).toEqual([]);
     });
   });
 });

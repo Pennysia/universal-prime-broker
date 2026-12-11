@@ -96,8 +96,9 @@ export async function landedOrder(
   signer: Signer,
   clock: TestClock,
   edit?: (post: ReturnType<FakeChain["postFor"]>, built: Built) => void,
+  pair: { sell?: Leg; buy?: Leg } = {},
 ): Promise<Built> {
-  const built = await builtOrder(signer, clock);
+  const built = await builtOrder(signer, clock, pair);
   const claim = await verifyAndClaim({ store: built.store, clock }, built.order.id, built.signed);
   if (claim.kind !== "claimed") throw new Error("expected a claim");
   const context = built.contexts.get(built.order.id);

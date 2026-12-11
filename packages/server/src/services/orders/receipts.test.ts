@@ -17,6 +17,7 @@ async function setup(answers: PriceFillResult[]) {
   const built = await landedOrder(KEYS, clock);
   let priced = 0;
   const coingecko = {
+    candles: async () => ({ ok: false as const, reason: "not_found" as const, retryAt: null }),
     priceFill: async (): Promise<PriceFillResult> => {
       const answer = answers[Math.min(priced, answers.length - 1)];
       priced += 1;
