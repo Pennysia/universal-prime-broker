@@ -1,0 +1,129 @@
+"use client";
+
+import type { MetaView } from "@upb/core/contract/meta";
+import type { TokenInfo } from "@upb/core/model/amount";
+import type { Offer } from "@upb/core/model/offer";
+import { type RankedBy, rankMetric } from "@upb/core/rank";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { providerPath } from "../../lib/providers/catalog";
+import { sourceName } from "../../lib/ui/source-note";
+import { FundsLine } from "../trade/FundsLine";
+import { SlippageChips } from "../trade/SlippageChips";
+import { Amount } from "../ui/Amount";
+import styles from "./BuyBox.module.css";
+
+export interface BuyBoxDetailsProps {
+  readonly side: "buy" | "sell";
+  readonly sellToken: TokenInfo;
+  readonly buyToken: TokenInfo;
+  readonly offer: Offer | null;
+  readonly rankedBy: RankedBy;
+  readonly loading: boolean;
+  readonly locked: boolean;
+  readonly slippageBps: number;
+  readonly meta: MetaView | null;
+  readonly receivePicker: ReactNode;
+  readonly onSlippageChange: (bps: number) => void;
+}
+
+/** Collapsible `You get` disclosure in the BuyBox: minimum received, slippage, fees, best provider. */
+export function BuyBoxDetails({
+  side,
+  sellToken,
+  buyToken,
+  offer,
+  rankedBy,
+  loading,
+  locked,
+  slippageBps,
+  meta,
+  receivePicker,
+  onSlippageChange,
+}: BuyBoxDetailsProps) {
+  const outMetric = offer === null ? null : rankMetric(offer, rankedBy);
+
+  return (
+    <details className={styles["disc"]} open>
+      <summary className={styles["discSummary"]}>
+        <span className={styles["discLabel"]}>You get</span>
+        <span className={styles["discValue"]}>
+          {offer !== null ? (
+            <Amount
+              raw={outMetric}
+              decimals={buyToken.decimals}
+              symbol={side === "buy" ? buyToken.symbol : null}
+              why="A fee could not be priced"
+            />
+          ) : loading ? (
+            <span className={styles["muted"]}>Quoting…</span>
+          ) : (
+            <span className={styles["muted"]}>—</span>
+          )}
+        </span>
+        {side === "sell" ? <span className={styles["discPick"]}>{receivePicker}</span> : null}
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={styles["discChev"]}
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+
+      <div className={styles["discBody"]}>
+        <dl className={styles["kv"]}>
+          <dt>Minimum received</dt>
+          <dd>
+            {offer !== null ? (
+              <Amount
+                raw={offer.floor.raw}
+                decimals={buyToken.decimals}
+                symbol={buyToken.symbol}
+                why="Unknown token"
+                title="Signed on-chain minimum output"
+              />
+            ) : (
+              "—"
+            )}
+          </dd>
+
+          <dt className={styles["kvMid"]}>Max slippage</dt>
+          <dd className={styles["kvSlip"]}>
+            <SlippageChips value={slippageBps} disabled={locked} onChange={onSlippageChange} />
+          </dd>
+
+          <dt>Fees</dt>
+          <dd className={styles["kvFunds"]}>
+            {offer !== null ? (
+              <FundsLine offer={offer} sell={sellToken} buy={buyToken} meta={meta} />
+            ) : (
+              "—"
+            )}
+          </dd>
+
+          <dt>Best provider</dt>
+          <dd className={styles["kvProvider"]}>
+            {offer !== null ? (
+              <>
+                <span className={styles["providerName"]}>{sourceName(offer.provider)}</span>
+                <Link href={providerPath(offer.provider)} className={styles["profileLink"]}>
+                  View profile ↗
+                </Link>
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </dl>
+      </div>
+    </details>
+  );
+}
