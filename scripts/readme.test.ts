@@ -302,3 +302,33 @@ describe("README: Try it", () => {
     }
   });
 });
+
+describe("README prerequisites", () => {
+  const runIt = flat(section("Run it"));
+  const pkg = JSON.parse(readFileSync(`${REPO_ROOT}package.json`, "utf8")) as {
+    packageManager: string;
+    engines: { node: string };
+  };
+  const nvmrc = readFileSync(`${REPO_ROOT}.nvmrc`, "utf8").trim();
+  const version = (text: string) => text.split(".").map(Number) as [number, number];
+  const atLeast = ([a, b]: [number, number], [c, d]: [number, number]) =>
+    a > c || (a === c && b >= d);
+
+  it("asks for a Node at least the engines minimum, on the .nvmrc major", () => {
+    const engines = /^>=(\d+\.\d+)$/.exec(pkg.engines.node)?.[1];
+    const readme = /Node\.js (\d+) \((\d+\.\d+) or later\)/.exec(runIt);
+    expect(engines).toBeDefined();
+    expect(readme?.[1]).toBe(nvmrc);
+    expect(atLeast(version(readme?.[2] ?? "0.0"), version(engines ?? ""))).toBe(true);
+    expect(runIt).toContain("`nvm install` reads `.nvmrc`");
+  });
+
+  it("names the pinned pnpm and the corepack fallback", () => {
+    const pnpm = /^pnpm@(\d+\.\d+\.\d+)$/.exec(pkg.packageManager)?.[1];
+    expect(runIt).toContain(`pinned in \`package.json\` (${pnpm})`);
+    expect(runIt).toContain("`npm install -g corepack`");
+    expect(section("Run it")).toContain(
+      "```bash\ncorepack enable\npnpm install && cp .env.example .env && pnpm dev\n```",
+    );
+  });
+});

@@ -26,13 +26,19 @@ commit history is the record.
 
 ## Run it
 
-Prerequisites: Node.js 22.14 or later (checked on 22.14, 22.22 and 24.14; CI runs the latest 22
-and 24) and Corepack, which ships with Node and installs the pinned pnpm.
+Prerequisites: Node.js 22 (22.14 or later) or 24, checked on 22.14, 22.22 and 24.14; CI runs
+the latest 22 and 24. With nvm, `nvm install` reads `.nvmrc`. These versions include Corepack,
+which installs the pnpm pinned in `package.json` (11.25.0) and asks once to download it; answer
+yes. Earlier 22.x releases ship a Corepack that cannot verify pnpm's signature.
 
 ```bash
 corepack enable
 pnpm install && cp .env.example .env && pnpm dev
 ```
+
+If `corepack` is not found (Node 25 and later no longer include it), run
+`npm install -g corepack` first. If `corepack enable` fails with `EACCES`, Node was installed
+system-wide: run it with `sudo`, or use nvm.
 
 Open http://localhost:3000. The API listens on http://127.0.0.1:4020; the web forwards
 `/api/*` to it. Every value in `.env.example` is empty, which means "use the default", so the
