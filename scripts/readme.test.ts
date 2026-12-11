@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRADES_TTL_MS } from "../packages/coingecko/src/endpoints/trades";
 import { PLAN_PROFILES, reportShare } from "../packages/coingecko/src/plan";
@@ -459,5 +459,11 @@ describe("Operations runbook drift checks", () => {
     for (const anchor of anchors) {
       expect(headings.has(anchor), `#${anchor}`).toBe(true);
     }
+  });
+
+  it("documents both keyed and keyless provider live test paths", () => {
+    expect(existsSync(`${REPO_ROOT}packages/sources/src/providers.live.test.ts`)).toBe(true);
+    expect(flat(runbook)).toContain("packages/sources/src/<id>/<id>.live.test.ts");
+    expect(flat(runbook)).toContain("packages/sources/src/providers.live.test.ts");
   });
 });

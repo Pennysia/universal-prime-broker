@@ -385,7 +385,9 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
      automatically and recovers once probes succeed.
    - **`invalid_response`:** Vendor changed its response schema, instruction discriminator, or
      fee fields (refused fail-closed by policy). Check `packages/sources/src/<id>/NOTES.md` and run
-     that provider's live test (`UPB_LIVE=1 pnpm exec vitest run packages/sources/src/<id>/<id>.live.test.ts`).
+     the live test: `UPB_LIVE=1 pnpm exec vitest run packages/sources/src/<id>/<id>.live.test.ts`
+     for keyed providers, or `UPB_LIVE=1 pnpm exec vitest run packages/sources/src/providers.live.test.ts`
+     for the three keyless providers (`jupiter`, `raptor`, `raydium`).
 2. **Fast isolation of a broken keyed provider:** Remove or empty all of that provider's env vars
    in `.env` (remove every part, e.g. both `BITGET_API_KEY` and `BITGET_API_SECRET`, so boot does
    not fail on an orphan secret) and restart `server`. The provider cleanly switches to `needs_key`
