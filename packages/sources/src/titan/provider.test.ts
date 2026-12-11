@@ -9,6 +9,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
+import { MAX_PROVIDER_BODY_BYTES, PROVIDER_TIMEOUT_MS } from "../http-source";
 import { standInsFor } from "../standins/standins";
 import type { ProviderContext } from "../types";
 import { TITAN_BASE_URL, TITAN_PROGRAM } from "./program";
@@ -282,6 +283,127 @@ describe("createTitanProvider", () => {
       status: "invalid_response",
     });
     expect(stale.log.entries.some((e) => e.fields["reason"] === "expired")).toBe(true);
+  });
+
+  it("enforces timeout, caller abort, body cap, redirect refusal, non-JSON 200 and log redaction", async () => {
+    const req: QuoteRequest = { ...solToUsdc, taker: REAL_TAKER };
+    const url = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
+    const secretKey = "titan-secret-value-never-log";
+
+    // Timeout via injected timers and timer cleanup on completion.
+    let fetchEntered: (() => void) | undefined;
+    const entered = new Promise<void>((resolve) => {
+      fetchEntered = resolve;
+    });
+    const hanging = (request: Request) =>
+      new Promise<Response>((_, reject) => {
+        request.signal.addEventListener("abort", () => reject(new Error("aborted")));
+        fetchEntered?.();
+      });
+    const slow = setup({ [`GET ${url}`]: hanging }, secretKey);
+    const pending = slow.provider.quote(req, slow.ctx);
+    await entered;
+    slow.timers.tick(PROVIDER_TIMEOUT_MS);
+    expect(await pending).toEqual({ ok: false, status: "timeout" });
+    expect(slow.timers.pending()).toBe(0);
+
+    // Caller abort before and during fetch.
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const before = setup({ [`GET ${url}`]: { body: "{}" } }, secretKey, preAborted.signal);
+    expect(await before.provider.quote(req, before.ctx)).toEqual({ ok: false, status: "timeout" });
+    expect(before.calls).toHaveLength(0);
+
+    const midAbort = new AbortController();
+    const during = setup(
+      {
+        [`GET ${url}`]: (request: Request) =>
+          new Promise<Response>((_, reject) => {
+            request.signal.addEventListener("abort", () => reject(new Error("aborted")));
+            midAbort.abort();
+          }),
+      },
+      secretKey,
+      midAbort.signal,
+    );
+    expect(await during.provider.quote(req, during.ctx)).toEqual({ ok: false, status: "timeout" });
+    expect(during.timers.pending()).toBe(0);
+
+    // 1 MiB cap: declared content-length and streamed body without content-length.
+    const declaredBig = setup({
+      [`GET ${url}`]: () =>
+        new Response("{}", { headers: { "content-length": String(MAX_PROVIDER_BODY_BYTES + 1) } }),
+    });
+    expect(await declaredBig.provider.quote(req, declaredBig.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+
+    const chunk = new Uint8Array(64 * 1024).fill(0x20);
+    let sent = 0;
+    let cancelled = false;
+    const streamedBig = setup({
+      [`GET ${url}`]: () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (sent > MAX_PROVIDER_BODY_BYTES + chunk.byteLength) return controller.close();
+              controller.enqueue(chunk);
+              sent += chunk.byteLength;
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+        ),
+    });
+    expect(await streamedBig.provider.quote(req, streamedBig.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+    expect(cancelled).toBe(true);
+
+    // Binary MessagePack / invalid UTF-8 and non-JSON 200 bodies are refused.
+    const msgpack = setup({
+      [`GET ${url}`]: () =>
+        new Response(new Uint8Array([0x81, 0xa2, 0x6f, 0x6b, 0xff]), {
+          status: 200,
+          headers: { "content-type": "application/vnd.msgpack" },
+        }),
+    });
+    expect(await msgpack.provider.quote(req, msgpack.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+
+    // Network error / refused redirect maps to unavailable.
+    const netErr = setup({
+      [`GET ${url}`]: () => {
+        throw new TypeError("redirect refused");
+      },
+    });
+    expect(await netErr.provider.quote(req, netErr.ctx)).toEqual({
+      ok: false,
+      status: "unavailable",
+    });
+
+    // Outbound request sets redirect: "error" and logs never leak x-api-key, query or taker.
+    const ok = setup(
+      {
+        [`GET ${url}`]: {
+          body: await fixtureFor(REAL_TAKER),
+          headers: { "content-type": "application/json" },
+        },
+      },
+      secretKey,
+    );
+    expect((await ok.provider.quote(req, ok.ctx)).ok).toBe(true);
+    expect(ok.timers.pending()).toBe(0);
+    expect(ok.calls[0]?.request.redirect).toBe("error");
+    const logged = JSON.stringify([...ok.log.entries, ...slow.log.entries]);
+    expect(logged).not.toContain(secretKey);
+    expect(logged).not.toContain("inputMint=");
+    expect(logged).not.toContain(REAL_TAKER);
   });
 
   it("answers needs_wallet without a stand-in and unavailable for an unreviewed mint", async () => {
