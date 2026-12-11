@@ -78,3 +78,8 @@ time,
 output {
   font-variant-numeric: tabular-nums;
 }
+
+/* Lock background scroll while a modal dialog (e.g. FillDrawer) is mounted, with zero inline styles. */
+body:has([role="dialog"][aria-modal="true"]) {
+  overflow: hidden;
+}

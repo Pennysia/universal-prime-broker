@@ -10,21 +10,25 @@ export interface Popover<T extends HTMLElement> {
   ref: RefObject<T | null>;
 }
 
-/** Open/closed state for a small panel that closes on Escape or a click outside it. */
+/** Open/closed state for a small panel that closes on Escape or an outside pointer tap. */
 export function usePopover<T extends HTMLElement = HTMLDivElement>(): Popover<T> {
   const [open, setOpen] = useState(false);
   const ref = useRef<T>(null);
   useEffect(() => {
     if (!open) return;
     const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event instanceof MouseEvent && ref.current?.contains(event.target as Node)) return;
+      if (event.type === "keydown") {
+        if ((event as KeyboardEvent).key !== "Escape") return;
+        setOpen(false);
+        return;
+      }
+      if (event.target !== null && ref.current?.contains(event.target as Node)) return;
       setOpen(false);
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
     };
   }, [open]);

@@ -46,6 +46,13 @@ describe("FillDrawer, a fill made through us", () => {
     expect(html).toContain(">Transaction</a>");
   });
 
+  it("renders as a modal dialog with a dismissible backdrop", () => {
+    expect(html).toContain(
+      '<button type="button" aria-label="Close fill details" tabindex="-1"></button>',
+    );
+    expect(html).toContain('<div role="dialog" aria-modal="true" aria-label="Fill">');
+  });
+
   it("shows the gross ladder in buy-token units", () => {
     expect(html).toContain(
       item("Quoted", '<data value="149880000">149.88<span>USDC</span></data>'),

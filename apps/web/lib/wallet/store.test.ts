@@ -5,7 +5,13 @@ import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { type UsableWallet, usable } from "./discover";
-import { createWalletStore, isUserRejection, sameMessage, WalletError } from "./store";
+import {
+  CONNECT_TIMEOUT_MS,
+  createWalletStore,
+  isUserRejection,
+  sameMessage,
+  WalletError,
+} from "./store";
 import { FAKE_ADDRESS, fakeAccount, fakeWallet } from "./testing";
 
 const flush = async () => {
@@ -89,6 +95,72 @@ describe("connect", () => {
     await Promise.all([first, second]);
     expect(store.get().name).toBe("Backpack");
   });
+
+  it("times out a hanging connect after CONNECT_TIMEOUT_MS and clears its timer on success", async () => {
+    const { store, target, timers } = setup();
+    const hanging: UsableWallet = {
+      ...target,
+      connect: {
+        version: "1.0.0",
+        connect: () => new Promise(() => {}),
+      },
+    };
+    const pending = store.connect(hanging);
+    expect(store.get()).toMatchObject({ status: "connecting", name: "Phantom" });
+    timers.tick(CONNECT_TIMEOUT_MS - 1);
+    await flush();
+    expect(store.get().status).toBe("connecting");
+    timers.tick(1);
+    await pending;
+    expect(store.get()).toEqual({
+      status: "disconnected",
+      name: null,
+      address: null,
+      error: "timeout",
+    });
+    expect(timers.pending()).toBe(0);
+
+    await store.connect(target);
+    expect(store.get().status).toBe("connected");
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("cancelConnect aborts a hanging connect without error and ignores late resolution", async () => {
+    const { store, target, fake, timers } = setup();
+    const deferred: {
+      resolve: ((out: { accounts: readonly (typeof fake.account)[] }) => void) | null;
+    } = { resolve: null };
+    const manual: UsableWallet = {
+      ...target,
+      connect: {
+        version: "1.0.0",
+        connect: () =>
+          new Promise((resolve) => {
+            deferred.resolve = resolve;
+          }),
+      },
+    };
+    const pending = store.connect(manual);
+    expect(store.get().status).toBe("connecting");
+    store.cancelConnect();
+    expect(store.get()).toEqual({
+      status: "disconnected",
+      name: null,
+      address: null,
+      error: null,
+    });
+    expect(timers.pending()).toBe(0);
+    // Settled immediately without waiting for the hanging wallet promise.
+    await pending;
+    deferred.resolve?.({ accounts: [fake.account] });
+    await flush();
+    expect(store.get().status).toBe("disconnected");
+
+    // No-op when already connected.
+    await store.connect(target);
+    store.cancelConnect();
+    expect(store.get().status).toBe("connected");
+  });
 });
 
 describe("signTransaction", () => {
@@ -139,6 +211,75 @@ describe("signTransaction", () => {
     expect(await pending).toBe("not_connected");
     expect(store.signer()).toBeNull();
   });
+
+  it("immediately rejects a hanging sign on disconnect and clears its timer", async () => {
+    const { signer, store, fake, timers, at } = await connected();
+    fake.behaviour = "hang";
+    const pending = codeOf(signer.signTransaction(unsigned(), at(30_000)));
+    expect(timers.pending()).toBe(1);
+    store.disconnect();
+    expect(await pending).toBe("not_connected");
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("immediately rejects a hanging sign when the wallet switches accounts", async () => {
+    const { signer, fake, timers, at } = await connected();
+    fake.behaviour = "hang";
+    const pending = codeOf(signer.signTransaction(unsigned(), at(30_000)));
+    fake.emit({ accounts: [fakeAccount(OTHER)] });
+    expect(await pending).toBe("not_connected");
+    expect(timers.pending()).toBe(0);
+  });
+
+  it("refuses signTransaction outputs when outputs is not a 1-element array", async () => {
+    const tx = unsigned();
+    const signed = tx.slice();
+    signed.fill(9, 1, 65);
+    const badOutputs: readonly unknown[] = [
+      [],
+      [{ signedTransaction: signed }, { signedTransaction: signed }],
+      null,
+      { length: 1, 0: { signedTransaction: signed } },
+    ];
+    for (const outputs of badOutputs) {
+      const { store, target, at } = setup();
+      const odd: UsableWallet = {
+        ...target,
+        sign: {
+          ...target.sign,
+          signTransaction: async () => outputs as readonly { signedTransaction: Uint8Array }[],
+        },
+      };
+      await store.connect(odd);
+      const signer = store.signer();
+      if (signer === null) throw new Error("not connected");
+      expect(await codeOf(signer.signTransaction(tx, at(30_000)))).toBe("changed");
+    }
+  });
+
+  it("calls standard:disconnect when disconnecting if supported", async () => {
+    const { store, fake } = setup();
+    let disconnected = 0;
+    const withDisconnect = {
+      ...fake.wallet,
+      features: {
+        ...fake.wallet.features,
+        "standard:disconnect": {
+          version: "1.0.0",
+          disconnect: async () => {
+            disconnected += 1;
+          },
+        },
+      },
+    };
+    const target = usable(withDisconnect) as UsableWallet;
+    expect(target.disconnect).not.toBeNull();
+    await store.connect(target);
+    store.disconnect();
+    await flush();
+    expect(disconnected).toBe(1);
+    expect(store.get().status).toBe("disconnected");
+  });
 });
 
 describe("helpers", () => {
@@ -163,7 +304,7 @@ describe("helpers", () => {
 it("the store has no way to send", () => {
   const { store } = setup();
   expect(Object.keys(store).sort()).toEqual(
-    ["connect", "disconnect", "get", "reconnect", "signer", "subscribe"].sort(),
+    ["cancelConnect", "connect", "disconnect", "get", "reconnect", "signer", "subscribe"].sort(),
   );
 });
 

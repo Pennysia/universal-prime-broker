@@ -17,7 +17,9 @@ import { TOKENS_EXAMPLE } from "./examples/tokens";
 
 // Core may not import @upb/testkit (it depends on core), so this is a minimal fixtureFetch:
 // it answers only the exact "METHOD url" keys it was given and records each request.
-type Answer = { status?: number; body: string } | ((request: Request) => Promise<Response>);
+type Answer =
+  | { status?: number; body: string; headers?: Record<string, string> }
+  | ((request: Request) => Promise<Response>);
 function fixtureFetch(routes: Record<string, Answer>) {
   const calls: Request[] = [];
   const fetch: FetchFn = async (input, init) => {
@@ -26,7 +28,10 @@ function fixtureFetch(routes: Record<string, Answer>) {
     const answer = routes[`${request.method} ${request.url}`];
     if (answer === undefined) throw new Error(`unmatched ${request.method} ${request.url}`);
     if (typeof answer === "function") return answer(request);
-    return new Response(answer.body, { status: answer.status ?? 200 });
+    return new Response(answer.body, {
+      status: answer.status ?? 200,
+      ...(answer.headers === undefined ? {} : { headers: answer.headers }),
+    });
   };
   return { fetch, calls };
 }
@@ -152,12 +157,146 @@ describe("createApiClient", () => {
     });
   });
 
-  it("an error status without an envelope is invalid_response", async () => {
-    const fake = fixtureFetch({ [`GET ${BASE}/api/v1/meta`]: { status: 502, body: "<html>" } });
+  it.each([400, 401, 403, 404, 500])(
+    "an error status without an envelope is non-retryable invalid_response for HTTP %i",
+    async (status) => {
+      const fake = fixtureFetch({ [`GET ${BASE}/api/v1/meta`]: { status, body: "<html>" } });
+      await expect(createApiClient(fake.fetch, BASE).meta()).rejects.toMatchObject({
+        name: "ClientError",
+        code: "invalid_response",
+        status,
+        retryable: false,
+      });
+    },
+  );
+
+  it.each([
+    [
+      429,
+      "rate_limited",
+      "Too many requests. Try again shortly.",
+      "<html>Too Many Requests</html>",
+    ],
+    [502, "upstream_unavailable", "Upstream service unavailable.", "<html>502 Bad Gateway</html>"],
+    [503, "unavailable", "Service unavailable.", "Service Unavailable"],
+    [504, "deadline_exceeded", "Timed out.", ""],
+  ] as const)(
+    "maps non-JSON HTTP %i proxy response to retryable %s",
+    async (status, code, message, body) => {
+      const fake = fixtureFetch({ [`GET ${BASE}/api/v1/meta`]: { status, body } });
+      const error = await createApiClient(fake.fetch, BASE)
+        .meta()
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ code, message, status, retryable: true, detail: undefined });
+    },
+  );
+
+  it("preserves Retry-After on non-JSON 429/503 proxy responses and drops invalid values", async () => {
+    const seconds = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 429,
+        body: "<html>rate limited</html>",
+        headers: { "retry-after": " 15 " },
+      },
+    });
+    const first = await createApiClient(seconds.fetch, BASE)
+      .meta()
+      .catch((e: unknown) => e);
+    expect(first).toBeInstanceOf(ApiError);
+    expect(first).toMatchObject({
+      code: "rate_limited",
+      retryable: true,
+      detail: { retryAfter: "15" },
+    });
+
+    const date = "Wed, 21 Oct 2026 07:28:00 GMT";
+    const httpDate = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 503,
+        body: "maintenance",
+        headers: { "retry-after": date },
+      },
+    });
+    const second = await createApiClient(httpDate.fetch, BASE)
+      .meta()
+      .catch((e: unknown) => e);
+    expect(second).toBeInstanceOf(ApiError);
+    expect(second).toMatchObject({
+      code: "unavailable",
+      retryable: true,
+      detail: { retryAfter: date },
+    });
+
+    for (const bad of ["   ", "-5", "garbage", "<script>x</script>", "1".repeat(129)]) {
+      const rejected = fixtureFetch({
+        [`GET ${BASE}/api/v1/meta`]: {
+          status: 503,
+          body: "maintenance",
+          headers: { "retry-after": bad },
+        },
+      });
+      const third = await createApiClient(rejected.fetch, BASE)
+        .meta()
+        .catch((e: unknown) => e);
+      expect(third).toBeInstanceOf(ApiError);
+      expect(third, bad).toMatchObject({ code: "unavailable", detail: undefined });
+    }
+  });
+
+  it("maps plain-text numeric proxy body to retryable ApiError, but rejects JSON primitives", async () => {
+    const plain = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 503,
+        body: "503",
+        headers: { "content-type": "text/plain" },
+      },
+    });
+    const error = await createApiClient(plain.fetch, BASE)
+      .meta()
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "unavailable", retryable: true });
+
+    const jsonPrimitive = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 503,
+        body: "503",
+        headers: { "content-type": "application/json" },
+      },
+    });
+    await expect(createApiClient(jsonPrimitive.fetch, BASE).meta()).rejects.toMatchObject({
+      name: "ClientError",
+      code: "invalid_response",
+      status: 503,
+    });
+  });
+
+  it("keeps invalid_response when 429/502/503/504 carries non-envelope JSON", async () => {
+    const fake = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: { status: 502, body: JSON.stringify({ unexpected: true }) },
+    });
     await expect(createApiClient(fake.fetch, BASE).meta()).rejects.toMatchObject({
+      name: "ClientError",
       code: "invalid_response",
       status: 502,
     });
+  });
+
+  it("prefers a valid API error envelope on 429/502/503/504 over the proxy fallback", async () => {
+    const body = { error: { code: "budget_exhausted", message: "spent" } };
+    const fake = fixtureFetch({
+      [`GET ${BASE}/api/v1/meta`]: {
+        status: 503,
+        body: JSON.stringify(body),
+        headers: { "retry-after": "30" },
+      },
+    });
+    const error = await createApiClient(fake.fetch, BASE)
+      .meta()
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "budget_exhausted", retryable: true });
   });
 
   it("a network failure is unreachable; an abort is rethrown as is", async () => {

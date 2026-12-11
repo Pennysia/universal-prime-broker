@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -55,16 +56,34 @@ const browserDeps = {
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createWalletStore(browserDeps));
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     const found = discover(getWallets());
     setDiscovery(found);
     // Wallets register when they load, so try the remembered one now and as each one arrives.
-    const reconnect = () => void store.reconnect(found.get());
-    reconnect();
-    const off = found.subscribe(reconnect);
+    const sync = () => {
+      const list = found.get();
+      const current = store.get();
+      if (
+        current.status === "connecting" &&
+        current.name !== null &&
+        !list.some((wallet) => wallet.name === current.name)
+      ) {
+        store.cancelConnect();
+      }
+      void store.reconnect(list);
+    };
+    sync();
+    const off = found.subscribe(sync);
     return () => {
+      mounted.current = false;
       off();
       found.stop();
+      // Defer one microtask so React strict-mode remount keeps an in-flight silent reconnect alive.
+      queueMicrotask(() => {
+        if (!mounted.current) store.cancelConnect();
+      });
     };
   }, [store]);
   return <WalletContext.Provider value={{ store, discovery }}>{children}</WalletContext.Provider>;

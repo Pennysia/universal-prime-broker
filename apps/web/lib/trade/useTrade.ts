@@ -75,6 +75,7 @@ export function useTrade(tokens: readonly TokenInfo[] | null, taker: Wallet | nu
     const onFocus = () => store.touch();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onFocus);
+    fetcher.sync();
     timer.poke();
     return () => {
       document.removeEventListener("visibilitychange", onVisible);

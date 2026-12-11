@@ -55,7 +55,15 @@ export function createQuoteFetcher(deps: QuoteFetcherDeps): QuoteFetcher {
   };
 
   const sync = () => {
-    const { key } = store.get();
+    const { key, phase } = store.get();
+    if (phase === "order") {
+      if (flight !== null) {
+        const droppedKey = flight.key;
+        letGo();
+        store.setLoading(droppedKey, false);
+      }
+      return;
+    }
     if (flight !== null && flight.key !== key) letGo();
     if (attempts.key !== key) attempts = { ...NONE, key };
   };
@@ -63,8 +71,8 @@ export function createQuoteFetcher(deps: QuoteFetcherDeps): QuoteFetcher {
   return {
     fetch() {
       sync();
-      const { key, request } = store.get();
-      if (key === null || request === null || flight !== null) return;
+      const { key, request, phase } = store.get();
+      if (phase === "order" || key === null || request === null || flight !== null) return;
       const promise = requests.acquire(requestKey(key), (signal) => api.quote(request, { signal }));
       const current = { key, promise };
       flight = current;

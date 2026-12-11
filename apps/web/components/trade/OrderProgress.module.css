@@ -101,3 +101,15 @@
   background: transparent;
   cursor: pointer;
 }
+
+@media (max-width: 640px) {
+  .steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .check,
+  .row,
+  .actions {
+    flex-wrap: wrap;
+  }
+}

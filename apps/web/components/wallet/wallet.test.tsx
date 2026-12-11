@@ -27,10 +27,20 @@ describe("WalletPicker", () => {
     );
   });
 
-  it("disables every option while one connects", () => {
-    const html = structure(<WalletPicker wallets={WALLETS} connecting="Phantom" onPick={noop} />);
+  it("disables every option while one connects and offers Cancel when wired", () => {
+    const html = structure(
+      <WalletPicker wallets={WALLETS} connecting="Phantom" onPick={noop} onCancel={noop} />,
+    );
     expect(html.match(/disabled=""/g)).toHaveLength(2);
     expect(html).toContain("Phantom…");
+    expect(html).toContain('<button type="button">Cancel</button>');
+  });
+
+  it("shows connect errors with role=alert", () => {
+    const html = structure(
+      <WalletPicker wallets={WALLETS} connecting={null} error="timeout" onPick={noop} />,
+    );
+    expect(html).toContain('<p role="alert">The wallet did not answer in time.</p>');
   });
 
   it("says so when there is no wallet", () => {
@@ -49,6 +59,7 @@ describe("WalletButtonView", () => {
         open={open}
         onToggle={noop}
         onPick={noop}
+        onCancel={noop}
         onDisconnect={noop}
       />,
     );
@@ -69,6 +80,13 @@ describe("WalletButtonView", () => {
       false,
       ["Connecting…"],
       [],
+    ],
+    [
+      "connecting open",
+      { status: "connecting", name: "Phantom", address: null, error: null },
+      true,
+      ["Connecting…", "Phantom…", ">Cancel<"],
+      ["Disconnect"],
     ],
     [
       "connected",

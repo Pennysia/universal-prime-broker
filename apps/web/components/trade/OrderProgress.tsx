@@ -25,6 +25,7 @@ export interface OrderProgressProps {
 export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: OrderProgressProps) {
   const ticket = event.phase === "building" ? null : event.ticket;
   const order = "order" in event ? event.order : null;
+  const orderId = order?.orderId ?? ticket?.orderId ?? null;
   const signature = order?.signature ?? null;
   const link = signature === null ? null : txUrl(signature);
   return (
@@ -53,10 +54,22 @@ export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: Orde
           <ExternalLink href={link}>{`${signature.slice(0, 8)}…`}</ExternalLink>
         </div>
       ) : null}
+      {event.phase === "confirming" && orderId !== null ? (
+        <div className={styles["actions"]}>
+          <Link className={styles["secondary"]} href={orderPath(orderId)}>
+            View order
+          </Link>
+        </div>
+      ) : null}
       {event.phase === "failed" ? (
         <>
           <p className={styles["error"]}>{failureLine(event.failure)}</p>
           <div className={styles["actions"]}>
+            {event.sent === "unknown" && orderId !== null ? (
+              <Link className={styles["secondary"]} href={orderPath(orderId)}>
+                Check order status
+              </Link>
+            ) : null}
             {canRebuild(event.failure) ? (
               <button type="button" className={styles["button"]} onClick={onRebuild}>
                 Rebuild

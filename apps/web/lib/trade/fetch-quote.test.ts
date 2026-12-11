@@ -124,4 +124,27 @@ describe("createQuoteFetcher", () => {
     fetcher.fetch();
     expect(calls).toHaveLength(2);
   });
+
+  it("aborts an in-flight quote, clears loading, and skips fetches during the order phase", async () => {
+    const { store, calls, fetcher } = setup();
+    fetcher.fetch();
+    expect(store.get().loading).toBe(true);
+    expect(calls).toHaveLength(1);
+
+    store.setPhase("order");
+    await settle();
+    expect(calls[0]?.signal?.aborted).toBe(true);
+    expect(store.get().loading).toBe(false);
+
+    fetcher.fetch();
+    expect(calls).toHaveLength(1);
+
+    calls[0]?.resolve(BOOK);
+    await settle();
+    expect(visibleBook(store.get())).toBeNull();
+
+    store.setPhase("edit");
+    fetcher.fetch();
+    expect(calls).toHaveLength(2);
+  });
 });

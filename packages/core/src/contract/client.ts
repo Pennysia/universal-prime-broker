@@ -7,7 +7,7 @@
  * An abort by the caller is rethrown as is.
  */
 
-import { ApiError } from "../model/errors";
+import { ApiError, type ErrorCode, type ErrorDetail } from "../model/errors";
 import type { QuoteBook, QuoteRequest } from "../model/offer";
 import type { BuildTicket, OrderView } from "../model/order";
 import type { ReportView } from "../model/report";
@@ -50,6 +50,57 @@ export interface ApiClient {
 }
 
 const PREFIX = "/api/v1";
+
+/**
+ * HTTP statuses a reverse proxy or CDN may return with a non-JSON body (HTML, plain text, empty).
+ * Mapping these to retryable catalogue codes keeps polling and retry logic working through proxy
+ * hiccups instead of treating them as permanent `invalid_response` failures.
+ */
+const PROXY_ERROR_CODES: Readonly<Record<number, ErrorCode>> = {
+  429: "rate_limited",
+  502: "upstream_unavailable",
+  503: "unavailable",
+  504: "deadline_exceeded",
+};
+
+function isJsonResponse(response: Response, text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (/\bjson\b/i.test(contentType)) return true;
+  return typeof parsed === "object" && parsed !== null;
+}
+
+const DELAY_SECONDS = /^\d{1,10}$/;
+const HTTP_DATE_CHARS = /^[A-Za-z0-9 ,:-]+$/;
+
+function cleanRetryAfter(headers: Headers): string | null {
+  const value = headers.get("retry-after");
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 128) return null;
+  if (DELAY_SECONDS.test(trimmed)) return trimmed;
+  if (
+    HTTP_DATE_CHARS.test(trimmed) &&
+    /[A-Za-z]/.test(trimmed) &&
+    Number.isFinite(Date.parse(trimmed))
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+function proxyError(response: Response, text: string): ApiError | null {
+  const code = PROXY_ERROR_CODES[response.status];
+  if (code === undefined || isJsonResponse(response, text)) return null;
+  const retryAfter = cleanRetryAfter(response.headers);
+  const detail: ErrorDetail | undefined = retryAfter === null ? undefined : { retryAfter };
+  return new ApiError(code, publicMessage(code), detail);
+}
 
 /** A request body, encoded only inside the call so a refusal rejects the promise. */
 function body<T>(schema: WireSchema<T>, value: T): () => string {
@@ -103,9 +154,13 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
 
     if (!response.ok) {
       const envelope = decode(ErrorBodySchema, text);
-      if (!envelope.ok) throw new ClientError("invalid_response", response.status);
-      const { code, detail } = envelope.value.error;
-      throw new ApiError(code, publicMessage(code), detail);
+      if (envelope.ok) {
+        const { code, detail } = envelope.value.error;
+        throw new ApiError(code, publicMessage(code), detail);
+      }
+      const proxy = proxyError(response, text);
+      if (proxy !== null) throw proxy;
+      throw new ClientError("invalid_response", response.status);
     }
     const decoded = decode(schema, text);
     if (!decoded.ok) throw new ClientError("invalid_response", response.status);

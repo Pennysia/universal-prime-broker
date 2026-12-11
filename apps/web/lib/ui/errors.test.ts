@@ -29,6 +29,13 @@ describe("errorCopy", () => {
     ["message_mismatch", "submit", "Not sent: the wallet changed the transaction.", "no"],
     ["order_expired", "submit", "Not sent: order expired.", "no"],
     ["deadline_exceeded", "submit", "Unknown if sent: timed out.", "unknown"],
+    [
+      "upstream_unavailable",
+      "submit",
+      "Unknown if sent: an upstream service is unavailable.",
+      "unknown",
+    ],
+    ["unavailable", "submit", "Unknown if sent: service unavailable.", "unknown"],
     ["unreachable", "submit", "Unknown if sent: server unreachable.", "unknown"],
     ["order_state", "submit", "Unknown if sent: order already moved on.", "unknown"],
   ])("%s at %s: %s", (code, step, line, sent) => {

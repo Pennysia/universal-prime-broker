@@ -2,7 +2,9 @@
 
 import type { Raw } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import errorStyles from "../../app/error.module.css";
 import { useResource } from "../../lib/api/useResource";
 import {
   assertCta,
@@ -14,6 +16,7 @@ import {
   type RiskTick as Tick,
 } from "../../lib/trade/cta";
 import { rankedOffers, tokenLookup } from "../../lib/trade/offers";
+import { orderPath } from "../../lib/trade/order-page";
 import { type ResumeFrom, resumeFrom, resumeOn } from "../../lib/trade/resume";
 import { selectedOffer, visibleBook, visibleError } from "../../lib/trade/store";
 import { useOrder } from "../../lib/trade/useOrder";
@@ -36,10 +39,23 @@ import styles from "./TradeScreen.module.css";
 
 /** The trade screen: inputs, live offers against the market, and the one trade button. */
 export function TradeScreen() {
-  const tokensResource = useResource("tokens", (api, signal) => api.tokens({ signal }));
-  const metaResource = useResource("meta", (api, signal) => api.meta({ signal }));
+  const [tokensAttempt, setTokensAttempt] = useState(0);
+  const [metaAttempt, setMetaAttempt] = useState(0);
+  const tokensResource = useResource(
+    tokensAttempt === 0 ? "tokens" : `tokens:${tokensAttempt}`,
+    (api, signal) => api.tokens({ signal }),
+  );
+  const metaResource = useResource(
+    metaAttempt === 0 ? "meta" : `meta:${metaAttempt}`,
+    (api, signal) => api.meta({ signal }),
+  );
   const tokens = tokensResource.data?.tokens ?? null;
   const meta = metaResource.data;
+  const bootError = tokensResource.error ?? metaResource.error;
+  const retryBoot = () => {
+    if (tokensResource.error !== null) setTokensAttempt((n) => n + 1);
+    if (metaResource.error !== null) setMetaAttempt((n) => n + 1);
+  };
   const wallet = useWallet();
   const walletStore = useWalletStore();
   const wallets = useWallets();
@@ -50,7 +66,7 @@ export function TradeScreen() {
   // Close the picker once a wallet connects (state adjusted during render, React's pattern).
   const picker = pickerOpen(picking, wallet.status === "connected");
   if (picker !== picking) setPicking(picker);
-  const { runner, event } = useOrder();
+  const { runner, event, recoveredOrderId, dismissRecovered } = useOrder();
   /** The book's market out when the order started: the receipt's market at quote. */
   const startedMarketOut = useRef<Raw | null>(null);
   /**
@@ -178,14 +194,48 @@ export function TradeScreen() {
           <WalletPicker
             wallets={wallets}
             connecting={wallet.status === "connecting" ? wallet.name : null}
+            error={wallet.error}
             onPick={(name) => {
               const target = wallets.find((w) => w.name === name);
               if (target !== undefined) void walletStore.connect(target);
             }}
+            onCancel={() => walletStore.cancelConnect()}
           />
         ) : null}
       </Card>
       <div className={styles["column"]}>
+        {bootError !== null ? (
+          <div className={errorStyles["retryRow"]} role="alert">
+            <p className={styles["error"]}>
+              {tokensResource.error !== null
+                ? "Could not load token list: "
+                : "Could not load service info: "}
+              {errorCopy(bootError, "read").line}
+            </p>
+            <button type="button" className={errorStyles["secondary"]} onClick={retryBoot}>
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {event === null && recoveredOrderId !== null ? (
+          <div className={errorStyles["retryRow"]} role="status">
+            <p className={errorStyles["message"]}>
+              An order was still in progress before this page reloaded.
+            </p>
+            <div className={errorStyles["actions"]}>
+              <Link
+                href={orderPath(recoveredOrderId)}
+                className={errorStyles["primary"]}
+                onClick={dismissRecovered}
+              >
+                Check order
+              </Link>
+              <button type="button" className={errorStyles["secondary"]} onClick={dismissRecovered}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ) : null}
         {event !== null ? (
           <OrderProgress
             event={event}

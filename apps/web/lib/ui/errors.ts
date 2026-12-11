@@ -78,6 +78,7 @@ function submitOutcomeUnknown(code: AnyErrorCode): boolean {
   switch (code) {
     case "deadline_exceeded":
     case "upstream_unavailable":
+    case "unavailable":
     case "internal":
     case "invalid_response":
     case "unreachable":

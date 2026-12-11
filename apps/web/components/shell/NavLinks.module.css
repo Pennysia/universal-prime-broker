@@ -20,3 +20,11 @@
   color: var(--text);
   background: var(--surface-raised);
 }
+
+@media (max-width: 640px) {
+  .link,
+  .current {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+  }
+}

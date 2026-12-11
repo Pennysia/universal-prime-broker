@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePopover } from "../../lib/trade/use-popover";
 import { shortAddress } from "../../lib/ui/links";
-import { walletErrorLine } from "../../lib/wallet/copy";
 import type { WalletState } from "../../lib/wallet/store";
 import { useWallet, useWalletStore, useWallets } from "../../lib/wallet/WalletProvider";
 import styles from "./Wallet.module.css";
@@ -15,12 +14,13 @@ export interface WalletButtonViewProps {
   open: boolean;
   onToggle: () => void;
   onPick: (name: string) => void;
+  onCancel?: () => void;
   onDisconnect: () => void;
 }
 
 /** Connect (opens the picker) or the connected address (opens Report and Disconnect). */
 export function WalletButtonView(props: WalletButtonViewProps) {
-  const { state, wallets, open, onToggle, onPick, onDisconnect } = props;
+  const { state, wallets, open, onToggle, onPick, onCancel, onDisconnect } = props;
   const connected = state.status === "connected" && state.address !== null;
   const connecting = state.status === "connecting" ? state.name : null;
   return (
@@ -59,12 +59,13 @@ export function WalletButtonView(props: WalletButtonViewProps) {
               </li>
             </ul>
           ) : (
-            <>
-              <WalletPicker wallets={wallets} connecting={connecting} onPick={onPick} />
-              {state.error !== null ? (
-                <p className={styles["error"]}>{walletErrorLine(state.error)}</p>
-              ) : null}
-            </>
+            <WalletPicker
+              wallets={wallets}
+              connecting={connecting}
+              error={state.error}
+              onPick={onPick}
+              {...(onCancel === undefined ? {} : { onCancel })}
+            />
           )}
         </div>
       ) : null}
@@ -95,6 +96,7 @@ export function WalletButton() {
         open={popover.open}
         onToggle={popover.toggle}
         onPick={onPick}
+        onCancel={() => store.cancelConnect()}
         onDisconnect={() => {
           store.disconnect();
           popover.setOpen(false);
