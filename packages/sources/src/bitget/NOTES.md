@@ -41,7 +41,7 @@ vendor page changes, and update this file in the same commit.
     - `computeUnits` (optional integer hint, never trusted above composer caps)
     - `instructionLists[]`: `{ programId, accounts: [{ pubkey, isSigner, isWritable }], data }` (base64). Helper instructions (`ComputeBudget`, `System`, `SPL Token`, `Token-2022`, `ATA`) are discarded after checking `onlyTakerSigns`; we require **exactly one** allowlisted router swap instruction and refuse unknown programs, extra signers, or multiple router instructions.
     - `addressLookupTableAccount[]`: ALT addresses (deduplicated, capped at `MAX_LOOKUP_TABLES`).
-    - Fee / sponsor fields if echoed (`swapFee`, `fee`, `platformFee`, `feeRate`, `feeDueAmount`, `feeRecipientAddress`, `feeRecipientEnabled`, `feePayer`, `executorAddress`, `fromAddress`, `toAddress`): any non-zero fee, fee recipient, or non-taker payer/recipient is refused fail-closed.
+    - Fee / sponsor fields if echoed (`swapFee`, `fee`, `platformFee`, `appFee`, `feeRate`, `feeDueAmount`, `feeRecipientAddress`, `feeRecipientEnabled`, `feePayer`, `executorAddress`, `fromAddress`, `toAddress`): any non-zero fee (including `fee.appFee`, `fee.platformFee.items`, and non-USD `amount`/`rate`/`feeRate`/`feeDueAmount`), non-`false` `feeRecipientEnabled`, fee recipient, or non-taker payer/recipient is refused fail-closed.
   Source: https://web3.bitget.com/en/docs/trading/instruction-mode (2026-12-11).
 
 ## Authentication

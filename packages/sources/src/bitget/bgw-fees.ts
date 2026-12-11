@@ -12,7 +12,17 @@
  *     Followed by exact 41 B tail: 25 B fee/commission/partner block (includes `fixed_fee`
  *     u64 @ +1 and `commission_bps` u16 @ +9) + `trace_id[16]`.
  */
-import { readU16, readU64 } from "../instruction";
+import { asRecord, readU16, readU64 } from "../instruction";
+
+const ZERO_DECIMAL_RE = /^0(?:\.0+)?$/;
+const FEE_VALUE_KEYS = [
+  "amount",
+  "amountInUsd",
+  "totalAmountInUsd",
+  "rate",
+  "feeRate",
+  "feeDueAmount",
+] as const;
 
 const STEPS_LEN_OFFSET = 34;
 const STEPS_START_OFFSET = 38;
@@ -66,6 +76,67 @@ export function checkBgwInstructionFees(
   if (data.length !== off + V4_FEE_BYTES + TRACE_ID_BYTES) return "swap_data";
   for (let i = off; i < off + V4_FEE_BYTES; i++) {
     if (data[i] !== 0) return "platform_fee";
+  }
+  return null;
+}
+
+function isZeroOrAbsent(value: unknown): boolean {
+  if (value === undefined || value === null || value === 0 || value === 0n) return true;
+  if (typeof value === "string") return value.trim() === "" || ZERO_DECIMAL_RE.test(value.trim());
+  return false;
+}
+
+function isZeroFeeItem(item: unknown): boolean {
+  const rec = asRecord(item);
+  if (rec === null) return false;
+  let sawValue = false;
+  for (const key of FEE_VALUE_KEYS) {
+    const val = rec[key];
+    if (val === undefined || val === null) continue;
+    sawValue = true;
+    if (!isZeroOrAbsent(val)) return false;
+  }
+  return sawValue;
+}
+
+function isZeroFeeBucket(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === "number" || typeof value === "bigint" || typeof value === "string") {
+    return isZeroOrAbsent(value);
+  }
+  const rec = asRecord(value);
+  if (rec === null) return false;
+  for (const key of FEE_VALUE_KEYS) {
+    if (!isZeroOrAbsent(rec[key])) return false;
+  }
+  const items = rec["items"];
+  if (items !== undefined && items !== null) {
+    if (!Array.isArray(items)) return false;
+    for (const item of items) {
+      if (!isZeroFeeItem(item)) return false;
+    }
+  }
+  return true;
+}
+
+/** Refuses any non-zero platform/app/integrator fee or fee recipient echoed in the response. */
+export function checkNoFeeFields(data: Record<string, unknown>): string | null {
+  const enabled = data["feeRecipientEnabled"];
+  if (enabled !== undefined && enabled !== null && enabled !== false) return "fee_recipient";
+  const recipient = data["feeRecipientAddress"];
+  if (recipient !== undefined && recipient !== null && recipient !== "") return "fee_recipient";
+  if (!isZeroOrAbsent(data["feeRate"]) || !isZeroOrAbsent(data["feeDueAmount"])) {
+    return "platform_fee";
+  }
+  for (const key of ["swapFee", "platformFee", "appFee"] as const) {
+    if (!isZeroFeeBucket(data[key])) return "platform_fee";
+  }
+  if (data["fee"] !== undefined && data["fee"] !== null) {
+    const f = asRecord(data["fee"]);
+    if (f === null || !isZeroOrAbsent(f["totalAmountInUsd"])) return "platform_fee";
+    for (const key of ["platformFee", "appFee", "swapFee"] as const) {
+      if (!isZeroFeeBucket(f[key])) return "platform_fee";
+    }
   }
   return null;
 }

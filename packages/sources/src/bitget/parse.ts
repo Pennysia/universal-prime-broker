@@ -16,7 +16,7 @@ import type { ProviderFailure } from "../http-source";
 import { asAddress, asRecord, onlyTakerSigns, parseIx, readU16, startsWith } from "../instruction";
 import { venueLabel } from "../labels";
 import { MAX_LOOKUP_TABLES, rawOf, routeHash } from "../route";
-import { checkBgwInstructionFees } from "./bgw-fees";
+import { checkBgwInstructionFees, checkNoFeeFields } from "./bgw-fees";
 import {
   BITGET_AGGREGATOR_PROGRAM,
   BITGET_ALLOWED_SWAPS,
@@ -31,7 +31,8 @@ import { checkBitgetQuoteRoute, checkBitgetSwapRoute } from "./route-check";
 const MARKET_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_INSTRUCTIONS = 64;
 const MAX_CU_HINT = 1_400_000;
-const ZERO_DECIMAL_RE = /^0(?:\.0+)?$/;
+
+export { checkNoFeeFields };
 
 export interface BitgetQuote {
   readonly out: Raw;
@@ -77,43 +78,6 @@ export function bpsToPercentNumber(bps: number): number | null {
     .replace(/0+$/, "");
   const text = frac === "" ? String(whole) : `${whole}.${frac}`;
   return Number.parseFloat(text);
-}
-
-/** Strictly reads a canonical raw amount string (never via JS Number). */
-export function rawAmountOf(value: unknown): Raw | null {
-  if (typeof value !== "string") return null;
-  return rawOf(value);
-}
-
-function isZeroOrAbsent(value: unknown): boolean {
-  if (value === undefined || value === null || value === 0 || value === 0n) return true;
-  if (typeof value === "string") return value.trim() === "" || ZERO_DECIMAL_RE.test(value.trim());
-  return false;
-}
-
-/** Refuses any non-zero platform/integrator fee or fee recipient echoed in the response. */
-export function checkNoFeeFields(data: Record<string, unknown>): string | null {
-  if (data["feeRecipientEnabled"] === true) return "fee_recipient";
-  const recipient = data["feeRecipientAddress"];
-  if (recipient !== undefined && recipient !== null && recipient !== "") return "fee_recipient";
-  if (!isZeroOrAbsent(data["feeRate"]) || !isZeroOrAbsent(data["feeDueAmount"])) {
-    return "platform_fee";
-  }
-  if (data["swapFee"] !== undefined && data["swapFee"] !== null) {
-    const sf = asRecord(data["swapFee"]);
-    if (sf === null || !isZeroOrAbsent(sf["feeRate"]) || !isZeroOrAbsent(sf["feeDueAmount"])) {
-      return "platform_fee";
-    }
-  }
-  if (data["fee"] !== undefined && data["fee"] !== null) {
-    const f = asRecord(data["fee"]);
-    if (f === null || !isZeroOrAbsent(f["totalAmountInUsd"])) return "platform_fee";
-    if (f["platformFee"] !== undefined && f["platformFee"] !== null) {
-      const pf = asRecord(f["platformFee"]);
-      if (pf === null || !isZeroOrAbsent(pf["amountInUsd"])) return "platform_fee";
-    }
-  }
-  return null;
 }
 
 /** Refuses any fee payer, sponsor, executor, or sender/recipient other than the taker. */
@@ -227,7 +191,7 @@ export function parseBitgetQuote(json: unknown, request: QuoteRequest): BitgetQu
   if (data["amountUnit"] !== "wei") return bad("amount_unit");
   const feeErr = checkNoFeeFields(data);
   if (feeErr !== null) return bad(feeErr);
-  const out = rawAmountOf(data["toAmount"]);
+  const out = rawOf(data["toAmount"]);
   if (out === null) return bad("amounts");
   const market = parseMarket(data["market"]);
   if (market === null) return bad("market");
@@ -263,8 +227,8 @@ export function parseBitgetSwap(
   if (feeErr !== null) return bad(feeErr);
   const sponsorErr = checkNoSponsorFields(data, accounts.taker);
   if (sponsorErr !== null) return bad(sponsorErr);
-  const out = rawAmountOf(data["toAmount"]);
-  const providerMin = rawAmountOf(data["minToAmount"]);
+  const out = rawOf(data["toAmount"]);
+  const providerMin = rawOf(data["minToAmount"]);
   if (out === null || providerMin === null) return bad("amounts");
   const extracted = extractSwap(data["instructionLists"], accounts.taker);
   if (!extracted.ok) return bad(extracted.reason);

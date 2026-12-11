@@ -208,20 +208,61 @@ describe("bitget parser", () => {
   it("refuses platform fees, fee recipients, and non-zero instruction fee bytes", async () => {
     const acc = await accounts();
 
-    // 1. Response-level feeRate / feeRecipient / swapFee
-    for (const patch of [
-      { feeRate: 0.003 },
-      { feeRecipientEnabled: true },
-      { feeRecipientAddress: OTHER },
-      { swapFee: { feeRate: "0.005", feeDueAmount: "100" } },
-    ]) {
+    // 1. Response-level feeRate / feeRecipient / swapFee / platformFee / appFee / items
+    for (const [patch, expectedReason] of [
+      [{ feeRate: 0.003 }, "platform_fee"],
+      [{ feeRecipientEnabled: true }, "fee_recipient"],
+      [{ feeRecipientEnabled: "true" }, "fee_recipient"],
+      [{ feeRecipientEnabled: 1 }, "fee_recipient"],
+      [{ feeRecipientAddress: OTHER }, "fee_recipient"],
+      [{ swapFee: { feeRate: "0.005", feeDueAmount: "100" } }, "platform_fee"],
+      [{ platformFee: { amount: "500" } }, "platform_fee"],
+      [{ appFee: { rate: "0.005" } }, "platform_fee"],
+      [
+        { fee: { totalAmountInUsd: "0.00", appFee: { amount: "500", rate: "0.005" } } },
+        "platform_fee",
+      ],
+      [
+        { fee: { totalAmountInUsd: "0", platformFee: { amount: "500", amountInUsd: "0" } } },
+        "platform_fee",
+      ],
+      [{ fee: { platformFee: { items: [{ token: USDC, amount: "500" }] } } }, "platform_fee"],
+      [{ fee: { platformFee: { items: [{ token: USDC }] } } }, "platform_fee"],
+    ] as const) {
       const json = clone(loadFixture(FIXTURES, "swap-bgw-sol-usdc.constructed.json")) as {
         data: Record<string, unknown>;
       };
       Object.assign(json.data, patch);
-      const res = parseBitgetSwap(json, REQ, acc, "bgwaggregator");
-      expect(res.ok).toBe(false);
+      expect(parseBitgetSwap(json, REQ, acc, "bgwaggregator")).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: expectedReason,
+      });
+
+      const quoteJson = clone(loadFixture(FIXTURES, "quote-sol-usdc.constructed.json")) as {
+        data: Record<string, unknown>;
+      };
+      Object.assign(quoteJson.data, patch);
+      expect(parseBitgetQuote(quoteJson, REQ)).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: expectedReason,
+      });
     }
+
+    // Zero fee buckets and explicit false feeRecipientEnabled are accepted
+    const zeroFeeQuote = clone(loadFixture(FIXTURES, "quote-sol-usdc.constructed.json")) as {
+      data: Record<string, unknown>;
+    };
+    Object.assign(zeroFeeQuote.data, {
+      feeRecipientEnabled: false,
+      fee: {
+        totalAmountInUsd: "0.00",
+        platformFee: { amountInUsd: "0", items: [{ token: USDC, amount: "0" }] },
+        appFee: { amount: "0", rate: "0", items: [] },
+      },
+    });
+    expect(parseBitgetQuote(zeroFeeQuote, REQ).ok).toBe(true);
 
     // 2. Non-zero platform_fee_bps in shared_accounts_route_v2 (matches Bitget docs example with 50 bps)
     const jup = clone(loadFixture(FIXTURES, "swap-jup-sol-usdc.constructed.json")) as {
