@@ -1,0 +1,101 @@
+{
+  "code": 0,
+  "msg": "success",
+  "data": [
+    {
+      "binanceChainId": "CT_501",
+      "executionMode": "RFQ",
+      "quoteId": "rfq-ignored-0001",
+      "vendorName": "Ondo",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "fromTokenAmount": "100000000",
+      "toTokenAmount": "99999999",
+      "feeAmount": null
+    },
+    {
+      "binanceChainId": "CT_501",
+      "executionMode": "SWAP",
+      "quoteId": "q-docs-liquidmesh-0001",
+      "vendorName": "LiquidMesh",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "fromTokenAmount": "100000000",
+      "toTokenAmount": "15210000",
+      "feeAmount": null,
+      "priceImpactPercent": "-0.02",
+      "dexRouterList": [
+        {
+          "fromToken": {
+            "tokenContractAddress": "So11111111111111111111111111111111111111112",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "toToken": {
+            "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "dexProtocol": {
+            "dexName": "Raydium CLMM",
+            "percent": "100"
+          }
+        }
+      ]
+    },
+    {
+      "binanceChainId": "CT_501",
+      "executionMode": "SWAP",
+      "quoteId": "q-docs-jupiter-0002",
+      "vendorName": "Jupiter",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "fromTokenAmount": "100000000",
+      "toTokenAmount": "15234567",
+      "feeAmount": null,
+      "priceImpactPercent": "-0.01",
+      "dexRouterList": [
+        {
+          "fromToken": {
+            "tokenContractAddress": "So11111111111111111111111111111111111111112",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "toToken": {
+            "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "dexProtocol": {
+            "dexName": "Whirlpool",
+            "percent": "100"
+          }
+        }
+      ]
+    }
+  ]
+}

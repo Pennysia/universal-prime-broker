@@ -1,0 +1,116 @@
+{
+  "code": 0,
+  "msg": "success",
+  "data": {
+    "routerResult": {
+      "binanceChainId": "CT_501",
+      "vendorName": "Jupiter",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "fromTokenAmount": "9007199254740995",
+      "toTokenAmount": "9007199254741111",
+      "feeAmount": null,
+      "dexRouterList": [
+        {
+          "fromToken": {
+            "tokenContractAddress": "So11111111111111111111111111111111111111112",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "toToken": {
+            "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "dexProtocol": {
+            "dexName": "Whirlpool",
+            "percent": "100"
+          }
+        }
+      ]
+    },
+    "tx": {
+      "from": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+      "to": "BinAnceLh73MadMEF4zdi47Q3FN2kfMuQHG3fzuhhbs5",
+      "minReceiveAmount": "8962163258467405",
+      "slippagePercent": "0.5"
+    },
+    "instructionLists": [
+      {
+        "programId": "BinAnceLh73MadMEF4zdi47Q3FN2kfMuQHG3fzuhhbs5",
+        "accounts": [
+          {
+            "pubkey": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "8LjUgMjzZuHj8VdyxzkmLLQVmW4C3gd56md1nLd76TNW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "So11111111111111111111111111111111111111112",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EZpDa45msoiZVX7yjxkK8vX98yDqLxQerGkv2RxTS4FW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "EZpDa45msoiZVX7yjxkK8vX98yDqLxQerGkv2RxTS4FW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "11111111111111111111111111111111",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "HMTCNNU941GzvTGcwLy3GGTgsAyRRUHwJr7kN9b2StRY",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "EZ8GANHx/ZNLAwAAAAAAIAAAAAAAdwAAAAAAIAAAAAwAAADlF8uXeuOtKgEAAAA="
+      }
+    ],
+    "addressLookupTableAccount": []
+  }
+}
