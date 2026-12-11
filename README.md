@@ -238,8 +238,10 @@ rests on a price older than 60 s or of unknown age, needs an explicit tick befor
 
 - *Method*, in order: `pair` (one pool holding both tokens gives buy per sell directly: one
   age, one band), then `usd` (one pool per token, priced in USD; the two bands add), then
-  `prior_trade` (the last earlier trade in a pool holding both tokens, for pools too quiet for
-  candles). Minute candles keyless and on Demo; 1-second candles with an Analyst key.
+  `prior_trade` (the last trade from an earlier slot in a pool holding both tokens, never the
+  wallet's own, from the pool trades endpoint: for pools too quiet for candles). Minute candles
+  keyless and on Demo; 1-second candles with an Analyst key. Only pools that pass guard 1
+  (below) may be a reference.
 - *Age*: only candles that **closed before the fill** count, so the fill's own trade is never
   part of its reference, and only once they are final (2 minutes after they end). The reference
   is the close of the last one; its age is at most `blockTime − candle start`, shown as
@@ -247,20 +249,53 @@ rests on a price older than 60 s or of unknown age, needs an explicit tick befor
   row is `stale`.
 - *Band*: half the price range (highest high to lowest low) of the closed candles in the
   window before the fill (180 s for minute candles, 10 s for 1-second), relative to the close,
-  and never below 10 bps. Fewer than two distinct prices widens the window once (×3); still
-  too few and the row is `thin_pool`: shown, but kept out of every total.
+  and never below 10 bps per candle leg (50 bps for a prior trade). Fewer than two distinct
+  prices widens the window once (×3). Still one price, and that price is the close, over at
+  least 3 candles in a pool that passed guard 1: a stable price, so the band is the 10 bps
+  floor and the row is priced as usual ([decision 0006](docs/decisions/0006-reference-guards.md),
+  rule 5; a stable pair's candles are flat). Otherwise, and always for a prior trade, the row is
+  `thin_pool`: shown, but kept out of every total.
 - If the wallet's own earlier swap on the same token falls in the window, the reference steps
   back to before it; when it cannot, the row is flagged and the window widened to include it.
 
 **Cost, improvement, noise** (`report-math.ts`, `summary.ts`). For each fill,
 `marketOut = sell amount × reference price` and `vs market = (marketOut − landed) / marketOut`,
 gross. Above the band it is a **cost**, below minus the band an **improvement**, within it
-**noise**. The dollar figure is `marketOut − landed` at the buy token's USD price from the reference's
-own candles. The summary cards add up the rows that are priced and have a band: execution
-cost, improvement, net (their sum, noise included), within noise, and the band's worst case;
-fees are a separate total, never mixed into execution cost. An empty set is "—", not $0.00.
-The worst fill is chosen by its lower bound (`vs market − band`), so a wide band cannot make a
-fill look worse than it provably is.
+**noise**. The worst fill is chosen by its lower bound (`vs market − band`), so a wide band
+cannot make a fill look worse than it provably is.
+
+**Dollar value** ([decision 0003](docs/decisions/0003-reference-method.md), rule 8). The
+dollar figure is `marketOut − landed` at the bought token's USD price, used only for dollars
+(cost, band, fees) and the dust guard, never for the reference or the class. The bought
+token's own USD candle comes first (the pair pool, the buy leg, or for a prior trade the first
+of its deep pools that has one). Without one, the price is derived from the sold token's USD
+candle divided by the reference price; its source reads "derived from the sold token" and its
+age is the older of the two. Neither known: the row keeps its percentage and has no dollar
+figure.
+
+**Guards** ([decision 0006](docs/decisions/0006-reference-guards.md)). Guard 1 acts when the
+reference pool is chosen (`reference/candidates.ts`); guards 2 to 4 run in that order in the one
+row builder the receipt also uses (`fill-row.ts`). A row they set aside keeps its reference for
+the drawer but has no vs market, cost or class, and is never in a total:
+
+1. **Pool too thin:** a pool is a reference only if GeckoTerminal reports its reserve and it
+   is at least $10,000 (unknown fails, pinned pools included); with no such pool the row is
+   `thin_pool`.
+2. **Market moved too much:** the band is above 10%.
+3. **Too small to score:** the sell side is worth under $1 at the reference.
+4. **Not a plain swap:** `|vs market|` is above max(10 × band, 25%), as for an arbitrage or a
+   bundled transfer.
+
+**Summary cards** (`summary.ts`, `apps/web/components/report/SummaryCards.tsx`). The totals cover only the rows that are
+priced, banded and unguarded. **Execution cost**, **Improvement** (shown as a magnitude) and
+**Within noise** each sum their rows' dollar figures; when only some rows have one the note
+says so ("4 of 6 swaps"), and when none has one the card shows the class's median vs market
+instead ("median of 6 swaps"). **Net cost** (cost, improvement and noise summed, with the median
+vs market beside it) is in dollars only when every cost and improvement row has a dollar
+figure; otherwise it shows the median vs market of every counted row. **Fees** are a separate
+total ("for k of n" rows), never mixed into execution cost. **Band** is the worst case in
+dollars, ± the sum of each row's band ("worst case · 4 of 6 swaps" when some rows have no
+dollar figure). A class with no rows is "—" with the reason on hover, never $0.00.
 
 **What is not claimed.**
 
@@ -294,6 +329,7 @@ cost, on the report and on the receipt.
 | Guard 2: band cap | 10% | Market moved too much | `MAX_BAND_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
 | Guard 3: dust (sell side at the reference) | $1 | Too small to score | `DUST_USD` | [0006](docs/decisions/0006-reference-guards.md) |
 | Guard 4: implausible gap to the market | max(10 × band, 25%) | Not a plain swap | `IMPLAUSIBLE_BAND_FACTOR`, `IMPLAUSIBLE_FLOOR_CENTI_BPS` | [0006](docs/decisions/0006-reference-guards.md) |
+| Flat window in a deep pool: candles needed for the floor band | 3 | Priced, floor band | `MIN_FLAT_POINTS` | [0006](docs/decisions/0006-reference-guards.md) |
 
 Constants without a path are in `packages/core/src/report-math.ts` (guards and band floors) and
 `packages/core/src/model/observed.ts` (lag and ages); `scripts/readme.test.ts` checks every

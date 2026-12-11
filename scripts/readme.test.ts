@@ -10,6 +10,7 @@ import {
   IMPLAUSIBLE_BAND_FACTOR,
   IMPLAUSIBLE_FLOOR_CENTI_BPS,
   MAX_BAND_CENTI_BPS,
+  MIN_FLAT_POINTS,
   MIN_REFERENCE_RESERVE_USD,
 } from "../packages/core/src/report-math";
 import { PLANNED_CALLS_PER_SWAP } from "../packages/server/src/services/report/estimate";
@@ -86,12 +87,13 @@ describe("README Assumptions table", () => {
       "Guard 4: implausible gap to the market",
       `max(${IMPLAUSIBLE_BAND_FACTOR} × band, ${percent(IMPLAUSIBLE_FLOOR_CENTI_BPS)})`,
     ],
+    ["Flat window in a deep pool: candles needed for the floor band", String(MIN_FLAT_POINTS)],
   ])("%s matches the code", (assumption, value) => {
     expect(values.get(assumption)).toBe(value);
   });
 
   it("lists nothing the code does not define", () => {
-    expect(values.size).toBe(12);
+    expect(values.size).toBe(13);
   });
 });
 
@@ -197,5 +199,47 @@ describe("README: how CoinGecko API is used", () => {
     const flatText = flat(text);
     expect(flatText).toContain(`pool trades for ${TRADES_TTL_MS / 1000} s`);
     expect(flatText).toContain(`a recent series for ${RECENT_TTL_MS / 60_000} minutes`);
+  });
+});
+
+describe("README: how the numbers are computed", () => {
+  const numbers = flat(section("How the numbers are computed"));
+  const cards = readFileSync(`${REPO_ROOT}apps/web/components/report/SummaryCards.tsx`, "utf8");
+
+  it("states the flat-window rule with the code's figures", () => {
+    expect(numbers).toContain(
+      `over at least ${MIN_FLAT_POINTS} candles in a pool that passed guard 1`,
+    );
+    expect(numbers).toContain(`so the band is the ${bps(BAND_FLOOR_CENTI_BPS.candles)} floor`);
+    expect(numbers).toContain(`(${bps(BAND_FLOOR_CENTI_BPS.prior_trade)} for a prior trade)`);
+  });
+
+  it("states the four guards with the code's thresholds", () => {
+    expect(numbers).toContain(`it is at least ${usd(MIN_REFERENCE_RESERVE_USD)}`);
+    expect(numbers).toContain(`the band is above ${percent(MAX_BAND_CENTI_BPS)}`);
+    expect(numbers).toContain(`worth under ${usd(DUST_USD)} at the reference`);
+    expect(numbers).toContain(
+      `above max(${IMPLAUSIBLE_BAND_FACTOR} × band, ${percent(IMPLAUSIBLE_FLOOR_CENTI_BPS)})`,
+    );
+  });
+
+  it("quotes the card notes the summary cards write", () => {
+    // The templates in SummaryCards.tsx that write those notes.
+    expect(cards).toMatch(/`median of \$\{swaps\(/);
+    expect(cards).toMatch(/`\$\{count\(valued\)\} of \$\{swaps\(rows\)\}`/);
+    expect(cards).toMatch(/`worst case · \$\{share\(/);
+    expect(cards).toMatch(/`for \$\{summary\.fees\.rows\} of \$\{reported\}`/);
+    for (const note of ['"4 of 6 swaps"', '"median of 6 swaps"', '"worst case · 4 of 6 swaps"']) {
+      expect(numbers).toContain(note);
+    }
+  });
+
+  it("names the derived dollar source as the code labels it", () => {
+    const usdValue = readFileSync(
+      `${REPO_ROOT}packages/coingecko/src/reference/usd-value.ts`,
+      "utf8",
+    );
+    expect(numbers).toContain('"derived from the sold token"');
+    expect(flat(usdValue)).toMatch(/derived from the sold token/i);
   });
 });
