@@ -30,12 +30,13 @@ import { LOOKUP_TABLE_META_SIZE } from "@upb/solana/rpc/alt";
 import type { AccountInfo, Rpc } from "@upb/solana/types";
 import { loadFixture } from "@upb/testkit/fixtures";
 import { describe, expect, it } from "vitest";
-import { takerAccounts } from "../accounts";
+import { type TakerAccounts, takerAccounts } from "../accounts";
 import { decomposeLiquidMeshSwap, parseExactRaw, parseLiquidMeshQuote } from "./parse";
 import {
   LIQUIDMESH_ROUTER_PROGRAM,
   LIQUIDMESH_SHARED_ALT,
   LIQUIDMESH_SWAP_DISCRIMINATOR,
+  MAX_V0_TRANSACTION_BYTES,
 } from "./program";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
@@ -84,8 +85,14 @@ function encodeAltAccount(altAddr: Address, entries: readonly Address[]): Accoun
   };
 }
 
-function swapData(amountIn: bigint, expectOut: bigint, minReturn: bigint, disc?: Uint8Array) {
-  const buf = new Uint8Array(40);
+function swapData(
+  amountIn: bigint,
+  expectOut: bigint,
+  minReturn: bigint,
+  disc?: Uint8Array,
+  extraBytes = 0,
+) {
+  const buf = new Uint8Array(40 + extraBytes);
   buf.set(disc ?? LIQUIDMESH_SWAP_DISCRIMINATOR, 0);
   const dv = new DataView(buf.buffer);
   dv.setBigUint64(8, amountIn, true);
@@ -103,6 +110,7 @@ async function buildSwapIx(
     sourceRole?: AccountRole;
     extraSigner?: Address;
     disc?: Uint8Array;
+    extraDataBytes?: number;
   } = {},
 ) {
   const accounts = await takerAccounts(TAKER, WSOL, USDC);
@@ -134,9 +142,36 @@ async function buildSwapIx(
           ? [{ address: overrides.extraSigner, role: AccountRole.READONLY_SIGNER }]
           : []),
       ],
-      data: swapData(100_000_000n, 14_820_000n, 14_745_900n, overrides.disc),
+      data: swapData(
+        100_000_000n,
+        14_820_000n,
+        14_745_900n,
+        overrides.disc,
+        overrides.extraDataBytes,
+      ),
     },
   };
+}
+
+function compileV0Wire(
+  payer: Address,
+  instructions: readonly {
+    programAddress: Address;
+    accounts: readonly { address: Address; role: AccountRole }[];
+    data: Uint8Array;
+  }[],
+): Uint8Array {
+  const msg = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayer(payer, m),
+    (m) =>
+      setTransactionMessageLifetimeUsingBlockhash(
+        { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
+        m,
+      ),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+  );
+  return new Uint8Array(getTransactionEncoder().encode(compileTransaction(msg)));
 }
 
 function encodeTxBase64(wire: Uint8Array): unknown {
@@ -146,6 +181,12 @@ function encodeTxBase64(wire: Uint8Array): unknown {
     data: { swapTransaction: Buffer.from(wire).toString("base64") },
   };
 }
+
+const decomposeWire = (
+  wire: Uint8Array,
+  accounts: TakerAccounts,
+  rpc: Pick<Rpc, "getMultipleAccounts"> = noRpc,
+) => decomposeLiquidMeshSwap(encodeTxBase64(wire), REQ, accounts, raw(14_820_000n), rpc);
 
 describe("parseExactRaw and JSON source bigint precision", () => {
   it("reads u64 integers above 2^53 losslessly from JSON source text", () => {
@@ -234,19 +275,29 @@ describe("decomposeLiquidMeshSwap", () => {
     expect(result.parts.cuHint).toBeNull();
   });
 
-  it("unpacks the constructed V1 (SIMD-0385) swap fixture and attaches the shared ALT", async () => {
+  it("unpacks the constructed V1 (SIMD-0385) swap fixture, attaches the shared ALT, and refuses V1 trailing bytes", async () => {
     const accounts = await takerAccounts(TAKER, WSOL, USDC);
     if (accounts === null) throw new Error("accounts");
-    const json = loadFixture(FIXTURES, "swap-v1-wsol-usdc.constructed.json");
+    const json = loadFixture(FIXTURES, "swap-v1-wsol-usdc.constructed.json") as {
+      data: { swapTransaction: string };
+    };
     const result = await decomposeLiquidMeshSwap(json, REQ, accounts, raw(14_820_000n), noRpc);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.parts.swap.programAddress).toBe(LIQUIDMESH_ROUTER_PROGRAM);
     expect(result.parts.lookupTables).toEqual([LIQUIDMESH_SHARED_ALT]);
     expect(result.parts.providerMin).toBe(14_745_900n);
+
+    // Appending a trailing byte to V1 wire bytes triggers msgEnd !== tx.messageBytes.length.
+    const v1Trailing = new Uint8Array([...Buffer.from(json.data.swapTransaction, "base64"), 0]);
+    expect(await decomposeWire(v1Trailing, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "transaction",
+    });
   });
 
-  it("resolves v0 lookup tables read-only through RPC and fails closed if missing", async () => {
+  it("resolves v0 lookup tables read-only through RPC and fails closed on missing, RPC error, or bad index", async () => {
     const { accounts, ix } = await buildSwapIx();
     const msg = pipe(
       createTransactionMessage({ version: 0 }),
@@ -266,13 +317,7 @@ describe("decomposeLiquidMeshSwap", () => {
         return [encodeAltAccount(ALT_ADDR, [POOL, AUTH])];
       },
     };
-    const ok = await decomposeLiquidMeshSwap(
-      encodeTxBase64(wire),
-      REQ,
-      accounts,
-      raw(14_820_000n),
-      okRpc,
-    );
+    const ok = await decomposeWire(wire, accounts, okRpc);
     expect(ok.ok).toBe(true);
     if (ok.ok) expect(ok.parts.lookupTables).toEqual([ALT_ADDR]);
 
@@ -281,50 +326,61 @@ describe("decomposeLiquidMeshSwap", () => {
         return [null];
       },
     };
-    const missing = await decomposeLiquidMeshSwap(
-      encodeTxBase64(wire),
-      REQ,
-      accounts,
-      raw(14_820_000n),
-      missingRpc,
-    );
-    expect(missing).toEqual({ ok: false, status: "unavailable", reason: "lookup_table_missing" });
+    expect(await decomposeWire(wire, accounts, missingRpc)).toEqual({
+      ok: false,
+      status: "unavailable",
+      reason: "lookup_table_missing",
+    });
+
+    const errorRpc: Pick<Rpc, "getMultipleAccounts"> = {
+      async getMultipleAccounts() {
+        throw new Error("rpc unavailable");
+      },
+    };
+    expect(await decomposeWire(wire, accounts, errorRpc)).toEqual({
+      ok: false,
+      status: "unavailable",
+      reason: "lookup_table_read",
+    });
+
+    // ALT has only 1 entry ([POOL]) while the tx lookup references index 1 (AUTH).
+    const shortAltRpc: Pick<Rpc, "getMultipleAccounts"> = {
+      async getMultipleAccounts() {
+        return [encodeAltAccount(ALT_ADDR, [POOL])];
+      },
+    };
+    expect(await decomposeWire(wire, accounts, shortAltRpc)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "lookup_index",
+    });
   });
 
-  it("discards ATA CreateIdempotent and refuses unknown instructions, multi-swap, and trailing bytes", async () => {
+  it("discards ATA CreateIdempotent and refuses unknown instructions, multi-swap, oversized v0, and trailing bytes", async () => {
     const { accounts, ix } = await buildSwapIx();
     const ataCreate = { programAddress: ATA_PROGRAM, accounts: [], data: new Uint8Array([1]) };
-    const goodMsg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayer(accounts.taker, m),
-      (m) =>
-        setTransactionMessageLifetimeUsingBlockhash(
-          { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
-          m,
-        ),
-      (m) => appendTransactionMessageInstructions([ataCreate, ix], m),
-    );
-    const goodWire = new Uint8Array(getTransactionEncoder().encode(compileTransaction(goodMsg)));
-    const ok = await decomposeLiquidMeshSwap(
-      encodeTxBase64(goodWire),
-      REQ,
-      accounts,
-      raw(14_820_000n),
-      noRpc,
-    );
-    expect(ok.ok).toBe(true);
+    const goodWire = compileV0Wire(accounts.taker, [ataCreate, ix]);
+    expect((await decomposeWire(goodWire, accounts)).ok).toBe(true);
 
     // Trailing byte refused
-    const withTrailing = new Uint8Array([...goodWire, 0]);
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(withTrailing),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "transaction" });
+    expect(await decomposeWire(new Uint8Array([...goodWire, 0]), accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "transaction",
+    });
+
+    // v0 transaction exceeding 1,232-byte MTU limit refused
+    const baseV0Wire = compileV0Wire(accounts.taker, [ix]);
+    const overV0 = await buildSwapIx({
+      extraDataBytes: MAX_V0_TRANSACTION_BYTES - baseV0Wire.length + 1,
+    });
+    const overV0Wire = compileV0Wire(accounts.taker, [overV0.ix]);
+    expect(overV0Wire.length).toBeGreaterThan(MAX_V0_TRANSACTION_BYTES);
+    expect(await decomposeWire(overV0Wire, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "v0_size",
+    });
 
     // Unknown instruction (System transfer / tip) refused
     const tipIx = {
@@ -332,75 +388,37 @@ describe("decomposeLiquidMeshSwap", () => {
       accounts: [],
       data: new Uint8Array([2, 0, 0, 0]),
     };
-    const tipMsg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayer(accounts.taker, m),
-      (m) =>
-        setTransactionMessageLifetimeUsingBlockhash(
-          { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
-          m,
-        ),
-      (m) => appendTransactionMessageInstructions([ix, tipIx], m),
-    );
-    const tipWire = new Uint8Array(getTransactionEncoder().encode(compileTransaction(tipMsg)));
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(tipWire),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "unexpected_instruction" });
+    expect(await decomposeWire(compileV0Wire(accounts.taker, [ix, tipIx]), accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "unexpected_instruction",
+    });
 
     // Second router swap refused
-    const dupMsg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayer(accounts.taker, m),
-      (m) =>
-        setTransactionMessageLifetimeUsingBlockhash(
-          { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
-          m,
-        ),
-      (m) => appendTransactionMessageInstructions([ix, ix], m),
-    );
-    const dupWire = new Uint8Array(getTransactionEncoder().encode(compileTransaction(dupMsg)));
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(dupWire),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "second_swap" });
+    expect(await decomposeWire(compileV0Wire(accounts.taker, [ix, ix]), accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "second_swap",
+    });
   });
 
   it("refuses fee sponsors, extra signers, legacy tx, fee recipients, and wrong ATAs", async () => {
     const { accounts, ix } = await buildSwapIx();
 
     // Sponsor as fee payer (v0)
-    const sponsorMsg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayer(OTHER, m),
-      (m) =>
-        setTransactionMessageLifetimeUsingBlockhash(
-          { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
-          m,
-        ),
-      (m) => appendTransactionMessageInstruction(ix, m),
-    );
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(
-          new Uint8Array(getTransactionEncoder().encode(compileTransaction(sponsorMsg))),
-        ),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "transaction" });
+    expect(await decomposeWire(compileV0Wire(OTHER, [ix]), accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "transaction",
+    });
+
+    // Extra signer on swap instruction (v0)
+    const extraSigner = await buildSwapIx({ extraSigner: OTHER });
+    expect(await decomposeWire(compileV0Wire(accounts.taker, [extraSigner.ix]), accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "transaction",
+    });
 
     // Non-taker fee payer on V1 with single signer
     const otherOnlyMsg = pipe(
@@ -419,17 +437,14 @@ describe("decomposeLiquidMeshSwap", () => {
           m,
         ),
     );
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(
-          new Uint8Array(getTransactionEncoder().encode(compileTransaction(otherOnlyMsg))),
-        ),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "signer" });
+    const otherOnlyWire = new Uint8Array(
+      getTransactionEncoder().encode(compileTransaction(otherOnlyMsg)),
+    );
+    expect(await decomposeWire(otherOnlyWire, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "signer",
+    });
 
     // Legacy message refused
     const legacyMsg = pipe(
@@ -442,17 +457,14 @@ describe("decomposeLiquidMeshSwap", () => {
         ),
       (m) => appendTransactionMessageInstruction(ix, m),
     );
-    expect(
-      await decomposeLiquidMeshSwap(
-        encodeTxBase64(
-          new Uint8Array(getTransactionEncoder().encode(compileTransaction(legacyMsg))),
-        ),
-        REQ,
-        accounts,
-        raw(14_820_000n),
-        noRpc,
-      ),
-    ).toEqual({ ok: false, status: "invalid_response", reason: "message_version" });
+    const legacyWire = new Uint8Array(
+      getTransactionEncoder().encode(compileTransaction(legacyMsg)),
+    );
+    expect(await decomposeWire(legacyWire, accounts)).toEqual({
+      ok: false,
+      status: "invalid_response",
+      reason: "message_version",
+    });
 
     // Commission recipient, posSlippage recipient, wrong source/dest ATA, bad discriminator
     for (const [override, expectedReason] of [
@@ -464,20 +476,11 @@ describe("decomposeLiquidMeshSwap", () => {
       [{ disc: new Uint8Array(8).fill(0xaa) }, "swap_discriminator"],
     ] as const) {
       const built = await buildSwapIx(override);
-      const m = pipe(
-        createTransactionMessage({ version: 0 }),
-        (x) => setTransactionMessageFeePayer(accounts.taker, x),
-        (x) =>
-          setTransactionMessageLifetimeUsingBlockhash(
-            { blockhash: BLOCKHASH, lastValidBlockHeight: 100n },
-            x,
-          ),
-        (x) => appendTransactionMessageInstruction(built.ix, x),
-      );
-      const wire = new Uint8Array(getTransactionEncoder().encode(compileTransaction(m)));
-      expect(
-        await decomposeLiquidMeshSwap(encodeTxBase64(wire), REQ, accounts, raw(14_820_000n), noRpc),
-      ).toEqual({ ok: false, status: "invalid_response", reason: expectedReason });
+      expect(await decomposeWire(compileV0Wire(accounts.taker, [built.ix]), accounts)).toEqual({
+        ok: false,
+        status: "invalid_response",
+        reason: expectedReason,
+      });
     }
   });
 });
