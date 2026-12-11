@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TRADES_TTL_MS } from "../packages/coingecko/src/endpoints/trades";
 import { PLAN_PROFILES, reportShare } from "../packages/coingecko/src/plan";
+import { RECENT_TTL_MS } from "../packages/coingecko/src/reference/finality";
 import { INDEX_LAG_MS, MAX_AGE_MS } from "../packages/core/src/model/observed";
 import {
   BAND_FLOOR_CENTI_BPS,
@@ -161,5 +163,39 @@ describe("README: how Solana is used", () => {
     expect(solana).toContain(`in batches of ${MAX_BATCH}, except on the default public endpoint`);
     expect(solana).not.toMatch(/`\) in batches of 10\. /);
     expect(architecture).toContain(`one at a time, ${spacingMs / 1000} s apart`);
+  });
+});
+
+describe("README: how CoinGecko API is used", () => {
+  const text = section("How CoinGecko API is used");
+  const tableRows = text.split("\n").filter((line) => line.startsWith("| `/"));
+  const dir = `${REPO_ROOT}packages/coingecko/src/endpoints/`;
+  const modules = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+
+  it("names every endpoint module in the endpoint table", () => {
+    expect(modules.length).toBeGreaterThan(0);
+    for (const file of modules) {
+      const named = tableRows.some((row) => row.includes(`endpoints/${file}`));
+      expect(named, file).toBe(true);
+    }
+  });
+
+  it("lists every path an endpoint module calls", () => {
+    for (const file of modules) {
+      const source = readFileSync(`${dir}${file}`, "utf8");
+      for (const [, template, plain] of source.matchAll(/path: (?:`([^`]+)`|"([^"]+)")/g)) {
+        // "/networks/solana/pools/${query.pool}/trades" → "/networks/solana/pools/{pool}/trades"
+        const shown = (template ?? plain ?? "")
+          .replace(/\$\{(?:query\.)?(\w+)\}/g, "{$1}")
+          .replace(/\$\{mints\.join\(","\)\}/g, "{mints}");
+        expect(text, `${file}: ${shown}`).toContain(shown.replace(/\{timeframe\}$/, "minute"));
+      }
+    }
+  });
+
+  it("states the trade and recent-candle cache times", () => {
+    const flatText = flat(text);
+    expect(flatText).toContain(`pool trades for ${TRADES_TTL_MS / 1000} s`);
+    expect(flatText).toContain(`a recent series for ${RECENT_TTL_MS / 60_000} minutes`);
   });
 });
