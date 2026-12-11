@@ -68,10 +68,14 @@ function evalMakerLevels(
     if (!p.ok) return bad("level_price");
     parsed.push({ qRaw: q.value, pE18: p.value });
   }
+  const firstLevel = levels[0];
   const first = parsed[0];
-  if (first === undefined) return { ok: true, value: null };
+  if (firstLevel === undefined || first === undefined) return { ok: true, value: null };
   // Maker guide section 3: the first level is also the minimum; 0 means any small amount.
-  if (first.qRaw > 0n && amount < first.qRaw) return { ok: true, value: null };
+  // Round non-zero digits past sellDecimals up so we never quote below the maker's minimum.
+  const exactFirst = parseDecimal(firstLevel.q, sellDecimals, "refuse");
+  const minRaw = exactFirst.ok ? exactFirst.value : first.qRaw + 1n;
+  if (minRaw > 0n && amount < minRaw) return { ok: true, value: null };
 
   let remaining: bigint = amount;
   let weighted = 0n;

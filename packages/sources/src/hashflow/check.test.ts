@@ -82,6 +82,42 @@ describe("priceFromLevels", () => {
       ok: true,
       value: { out: 150_250n },
     });
+
+    // Sub-unit fractional digits on level 0 round the minimum UP (USDC has 6 decimals)
+    const fractionalMin: MakerPriceLevels[] = [
+      {
+        maker: "mm-usdc",
+        levels: [
+          { q: "1.0000005", p: "1" },
+          { q: "5", p: "1" },
+        ],
+      },
+    ];
+    const usdcReq = (amount: bigint): QuoteRequest => ({
+      sell: USDC,
+      buy: USDT,
+      amount: raw(amount),
+      slippageBps: 50,
+      taker: TAKER,
+    });
+    expect(priceFromLevels(fractionalMin, usdcReq(1_000_000n))).toEqual({
+      ok: false,
+      status: "no_route",
+      reason: "no_levels",
+    });
+    expect(priceFromLevels(fractionalMin, usdcReq(1_000_001n))).toMatchObject({
+      ok: true,
+      value: { out: 1_000_001n },
+    });
+
+    // Trailing zeros beyond sellDecimals do not bump the minimum
+    const exactMin: MakerPriceLevels[] = [
+      { maker: "mm-usdc", levels: [{ q: "1.0000000", p: "1" }] },
+    ];
+    expect(priceFromLevels(exactMin, usdcReq(1_000_000n))).toMatchObject({
+      ok: true,
+      value: { out: 1_000_000n },
+    });
   });
 
   it("returns no_route when depth is insufficient or rounded output is zero", () => {
