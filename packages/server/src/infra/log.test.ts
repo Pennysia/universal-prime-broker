@@ -234,4 +234,36 @@ describe("access log through the router", () => {
       expect.objectContaining({ event: "http.request", route: "/api/v1/orders/:id", status: 200 }),
     ]);
   });
+
+  it("preserves requestId on http.crash and errorCode on error http.request lines", async () => {
+    const { log, parsed } = sink();
+    const clock = fixedClock(0);
+    const app = routeHarness(
+      {
+        method: "GET",
+        path: "/api/v1/boom",
+        access: "public",
+        limit: { perClient: { perMinute: 60, burst: 5 } },
+        cache: "no-store",
+        deadlineMs: 1000,
+        handler: async () => {
+          throw new TypeError("boom");
+        },
+      },
+      { clock, log, timers: fakeTimers(clock) },
+    );
+    const res = await app.fetch(new Request("http://api.test/api/v1/boom"));
+    expect(res.status).toBe(500);
+    const requestId = res.headers.get("x-request-id");
+    expect(parsed()).toEqual([
+      expect.objectContaining({ event: "http.crash", route: "/api/v1/boom", requestId }),
+      expect.objectContaining({
+        event: "http.request",
+        route: "/api/v1/boom",
+        status: 500,
+        requestId,
+        errorCode: "internal",
+      }),
+    ]);
+  });
 });

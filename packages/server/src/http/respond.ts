@@ -102,6 +102,13 @@ function safeDetail(detail: ErrorDetail | undefined): ErrorDetail | undefined {
   return out;
 }
 
+const RESPONSE_ERROR_CODES = new WeakMap<Response, ErrorCode>();
+
+/** The error code of a response built by error() or errorOf(), or null for non-errors. */
+export function errorCodeOf(response: Response): ErrorCode | null {
+  return RESPONSE_ERROR_CODES.get(response) ?? null;
+}
+
 /** The error envelope: `{error: {code, message, detail?}}`, always no-store. */
 export function error(err: ApiError, extra?: HeaderInit): Response {
   const detail = safeDetail(err.detail);
@@ -111,7 +118,9 @@ export function error(err: ApiError, extra?: HeaderInit): Response {
         ? { code: err.code, message: ERROR_MESSAGES[err.code] }
         : { code: err.code, message: ERROR_MESSAGES[err.code], detail },
   };
-  return json(body, ERRORS[err.code].status, "no-store", extra);
+  const response = json(body, ERRORS[err.code].status, "no-store", extra);
+  RESPONSE_ERROR_CODES.set(response, err.code);
+  return response;
 }
 
 /** Shorthand for an error response from a code. */
