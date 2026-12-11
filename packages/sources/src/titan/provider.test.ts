@@ -1,0 +1,248 @@
+import { readFileSync } from "node:fs";
+import { address } from "@solana/kit";
+import { mint, raw, type Wallet, wallet } from "@upb/core/model/amount";
+import type { QuoteRequest } from "@upb/core/model/offer";
+import { fixedClock } from "@upb/testkit/clock";
+import { type FixtureResponse, fixtureFetch } from "@upb/testkit/fetch";
+import { loadFixture } from "@upb/testkit/fixtures";
+import { captureLog } from "@upb/testkit/log";
+import { fakeTimers } from "@upb/testkit/timers";
+import { describe, expect, it } from "vitest";
+import { takerAccounts } from "../accounts";
+import { standInsFor } from "../standins/standins";
+import type { ProviderContext } from "../types";
+import { TITAN_BASE_URL, TITAN_PROGRAM } from "./program";
+import { createTitanProvider, titanSwapUrl } from "./provider";
+import { TITAN_RULES } from "./rules";
+
+const FIXTURES = new URL("./fixtures/", import.meta.url);
+const FIXTURE_TEXT = readFileSync(
+  new URL("./fixtures/quote-sol-usdc.docs.json", import.meta.url),
+  "utf8",
+);
+const FIXTURE_TAKER = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
+const REAL_TAKER = wallet("8AdYBZcRixYVacvhGG2PBNruyoWfmagR6aiBUq6qE1nf");
+const SOL = mint("So11111111111111111111111111111111111111112");
+const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+
+const solToUsdc: QuoteRequest = {
+  sell: SOL,
+  buy: USDC,
+  amount: raw(1_000_000_000n),
+  slippageBps: 50,
+  taker: null,
+};
+
+async function fixtureFor(taker: Wallet, sell = SOL, buy = USDC): Promise<string> {
+  const from = await takerAccounts(FIXTURE_TAKER, SOL, USDC);
+  const to = await takerAccounts(taker, sell, buy);
+  if (from === null || to === null) throw new Error("reviewed mints");
+  let text = FIXTURE_TEXT;
+  if (sell === USDC && buy === SOL) {
+    text = text
+      .replaceAll(SOL, "__TMP_MINT__")
+      .replaceAll(USDC, SOL)
+      .replaceAll("__TMP_MINT__", USDC);
+  }
+  text = text
+    .replaceAll(from.taker, to.taker)
+    .replaceAll(from.source, to.source)
+    .replaceAll(from.destination, to.destination);
+  return text;
+}
+
+function setup(routes: Record<string, FixtureResponse>, key = "test-titan-key") {
+  const clock = fixedClock();
+  const timers = fakeTimers(clock);
+  const log = captureLog();
+  const { fetch, calls } = fixtureFetch(routes);
+  const provider = createTitanProvider({
+    key: { reveal: () => key, toString: () => "***", toJSON: () => "***" },
+    clock,
+    timers,
+    rules: TITAN_RULES,
+  });
+  const ctx: ProviderContext = { fetch, clock, log, signal: new AbortController().signal };
+  return { provider, ctx, calls, clock, timers, log };
+}
+
+describe("createTitanProvider", () => {
+  it("quotes with stand-in (simulate=false) and re-quotes on build for the real taker", async () => {
+    const standIn = standInsFor(SOL)[0] as Wallet | undefined;
+    if (standIn === undefined) throw new Error("no SOL stand-in");
+    const quoteUrl = titanSwapUrl(TITAN_BASE_URL, solToUsdc, address(standIn), "quote").toString();
+    const buildUrl = titanSwapUrl(
+      TITAN_BASE_URL,
+      solToUsdc,
+      address(REAL_TAKER),
+      "build",
+    ).toString();
+
+    const { provider, ctx, calls, clock } = setup({
+      [`GET ${quoteUrl}`]: {
+        body: await fixtureFor(standIn),
+        headers: { "content-type": "application/json" },
+      },
+      [`GET ${buildUrl}`]: {
+        body: await fixtureFor(REAL_TAKER),
+        headers: { "content-type": "application/json" },
+      },
+    });
+
+    const quoted = await provider.quote(solToUsdc, ctx);
+    if (!quoted.ok) throw new Error(quoted.status);
+    expect(quoted.quote).toMatchObject({
+      provider: "titan",
+      out: 100_781_959n,
+      providerMin: 100_278_049n,
+      fees: [],
+      providerImpactPct: null,
+      quotedAt: clock.now(),
+      expiresAt: null,
+    });
+    expect(calls[0]?.request.headers.get("x-api-key")).toBe("test-titan-key");
+    expect(calls[0]?.request.headers.get("accept")).toBe("application/json");
+    const qParams = new URL(quoteUrl).searchParams;
+    expect(qParams.get("providers")).toBe("Titan");
+    expect(qParams.get("titanSwapVersion")).toBe("3");
+    expect(qParams.get("transactionFormat")).toBe("0");
+    expect(qParams.get("simulate")).toBe("false");
+    expect(qParams.get("outputWsol")).toBeNull();
+
+    clock.advance(1_000);
+    const built = await provider.build(quoted.quote, REAL_TAKER, ctx);
+    if (!built.ok) throw new Error(built.status);
+    const realAccounts = await takerAccounts(REAL_TAKER, SOL, USDC);
+    expect(built.parts).toMatchObject({
+      quotedOut: 100_781_959n,
+      providerMin: 100_278_049n,
+      cuHint: 171_486,
+      sourceAccount: realAccounts?.source,
+      destinationAccount: realAccounts?.destination,
+    });
+    expect(built.parts.swap.programAddress).toBe(TITAN_PROGRAM);
+    expect(new URL(buildUrl).searchParams.get("simulate")).toBeNull();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("sends outputWsol=true when buying SOL", async () => {
+    const buySol: QuoteRequest = {
+      sell: USDC,
+      buy: SOL,
+      amount: raw(1_000_000_000n),
+      slippageBps: 50,
+      taker: REAL_TAKER,
+    };
+    const url = titanSwapUrl(TITAN_BASE_URL, buySol, address(REAL_TAKER), "quote").toString();
+    expect(new URL(url).searchParams.get("outputWsol")).toBe("true");
+    const { provider, ctx } = setup({
+      [`GET ${url}`]: {
+        body: await fixtureFor(REAL_TAKER, USDC, SOL),
+        headers: { "content-type": "application/json" },
+      },
+    });
+    const quoted = await provider.quote(buySol, ctx);
+    expect(quoted.ok).toBe(true);
+  });
+
+  it("preserves u64 amounts above 2^53 end to end without losing precision", async () => {
+    const bigIn = 9_007_199_254_740_993n;
+    const bigOut = 18_446_744_073_709_551_615n;
+    const req: QuoteRequest = { ...solToUsdc, amount: raw(bigIn), taker: REAL_TAKER };
+    const url = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
+    const buf = Buffer.alloc(22);
+    buf.writeUInt8(0x2a, 0);
+    buf.writeUInt8(0x02, 1);
+    buf.writeBigUInt64LE(bigIn, 2);
+    buf.writeBigUInt64LE(bigOut, 10);
+    buf.writeUInt16LE(50, 18);
+    const body = (await fixtureFor(REAL_TAKER))
+      .replaceAll('"amount": 1000000000', `"amount": ${bigIn}`)
+      .replaceAll('"inAmount": 1000000000', `"inAmount": ${bigIn}`)
+      .replaceAll('"outAmount": 100781959', `"outAmount": ${bigOut}`)
+      .replace("KgIAypo7AAAAAIfPAQYAAAAAMgABAA==", buf.toString("base64"));
+
+    const { provider, ctx } = setup({
+      [`GET ${url}`]: { body, headers: { "content-type": "application/json" } },
+    });
+    const quoted = await provider.quote(req, ctx);
+    if (!quoted.ok) throw new Error(quoted.status);
+    expect(quoted.quote.out).toBe(bigOut);
+  });
+
+  it("maps 404 code -7 to no_route, 401 to unavailable, and 429 Retry-After into pace back-off", async () => {
+    const req: QuoteRequest = { ...solToUsdc, taker: REAL_TAKER };
+    const url = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
+
+    const noRoute = setup({
+      [`GET ${url}`]: { status: 404, json: loadFixture(FIXTURES, "error-no-route.docs.json") },
+    });
+    expect(await noRoute.provider.quote(req, noRoute.ctx)).toEqual({
+      ok: false,
+      status: "no_route",
+    });
+
+    const unauth = setup({
+      [`GET ${url}`]: { status: 401, json: loadFixture(FIXTURES, "error-unauthorized.docs.json") },
+    });
+    expect(await unauth.provider.quote(req, unauth.ctx)).toEqual({
+      ok: false,
+      status: "unavailable",
+    });
+
+    const limited = setup({
+      [`GET ${url}`]: {
+        status: 429,
+        json: loadFixture(FIXTURES, "error-rate-limited.docs.json"),
+        headers: { "retry-after": "15" },
+      },
+    });
+    expect(await limited.provider.quote(req, limited.ctx)).toEqual({
+      ok: false,
+      status: "rate_limited",
+    });
+    limited.clock.advance(10_000);
+    expect(await limited.provider.quote(req, limited.ctx)).toEqual({
+      ok: false,
+      status: "rate_limited",
+    });
+    expect(limited.calls).toHaveLength(1);
+  });
+
+  it("paces at Sandbox 1 req/s and refuses foreign build payloads", async () => {
+    const req: QuoteRequest = { ...solToUsdc, taker: REAL_TAKER };
+    const url = titanSwapUrl(TITAN_BASE_URL, req, address(REAL_TAKER), "quote").toString();
+    const body = await fixtureFor(REAL_TAKER);
+    const { provider, ctx, calls, timers } = setup({
+      [`GET ${url}`]: { body, headers: { "content-type": "application/json" } },
+    });
+
+    const first = await provider.quote(req, ctx);
+    if (!first.ok) throw new Error(first.status);
+    // Second call waits for the 1 s Sandbox slot; a third simultaneous call exceeds QUOTE_MAX_WAIT_MS.
+    const second = provider.quote(req, ctx);
+    const third = await provider.quote(req, ctx);
+    expect(third).toEqual({ ok: false, status: "paced" });
+    timers.tick(1_000);
+    expect((await second).ok).toBe(true);
+    expect(calls).toHaveLength(2);
+
+    expect(
+      await provider.build({ ...first.quote, payload: { provider: "jupiter" } }, REAL_TAKER, ctx),
+    ).toEqual({ ok: false, status: "invalid_response" });
+  });
+
+  it("answers needs_wallet without a stand-in and unavailable for an unreviewed mint", async () => {
+    const { provider, ctx, calls } = setup({});
+    const unknown = mint("11111111111111111111111111111112");
+    expect(await provider.quote({ ...solToUsdc, sell: unknown, taker: null }, ctx)).toEqual({
+      ok: false,
+      status: "needs_wallet",
+    });
+    expect(await provider.quote({ ...solToUsdc, sell: unknown, taker: REAL_TAKER }, ctx)).toEqual({
+      ok: false,
+      status: "unavailable",
+    });
+    expect(calls).toHaveLength(0);
+  });
+});
