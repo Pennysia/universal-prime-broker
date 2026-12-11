@@ -80,7 +80,7 @@ export interface ExploreProps {
   readonly initialView?: ExploreView;
 }
 
-/** Interactive Explore section with category chips, search, sort dropdown, and grid/list toggle. */
+/** Interactive Explore section with centered category pills, tools bar, and framed grid/list view. */
 export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
   const { ids: bookmarks } = useBookmarks();
   const [filter, setFilter] = useState<ExploreFilter>("all");
@@ -125,31 +125,56 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
           })}
         </fieldset>
 
+        <span className={styles["barSep"]} aria-hidden="true" />
+
         <div className={styles["tools"]}>
           <span className={styles["searchWrap"]}>
             <svg
               className={styles["searchIcon"]}
-              width="14"
-              height="14"
+              width="15"
+              height="15"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="1.9"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M21 21l-4.3-4.3" />
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16l4 4" />
             </svg>
             <input
               type="search"
               className={styles["search"]}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tokens..."
+              placeholder="Name, symbol or mint"
               aria-label="Search tokens"
+              autoComplete="off"
+              spellCheck={false}
             />
+            {query !== "" ? (
+              <button
+                type="button"
+                className={styles["clearBtn"]}
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            ) : null}
           </span>
 
           <select
@@ -177,13 +202,16 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
-                fill="currentColor"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <rect x="3" y="3" width="8" height="8" rx="1.5" />
-                <rect x="13" y="3" width="8" height="8" rx="1.5" />
-                <rect x="3" y="13" width="8" height="8" rx="1.5" />
-                <rect x="13" y="13" width="8" height="8" rx="1.5" />
+                <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                <rect x="13" y="13" width="7" height="7" rx="1.5" />
               </svg>
             </button>
             <button
@@ -199,7 +227,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.8"
                 strokeLinecap="round"
                 aria-hidden="true"
               >
@@ -210,21 +238,23 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
         </div>
       </div>
 
-      {visible.length === 0 ? (
-        <p className={styles["empty"]}>
-          {filter === "watchlist"
-            ? "Your watchlist is empty. Star any token to pin it here."
-            : "No reviewed token matches your search. Try name, symbol, or mint address."}
-        </p>
-      ) : view === "grid" ? (
-        <div className={styles["grid"]}>
-          {visible.map((token) => (
-            <TokenCard key={token.mint} token={token} />
-          ))}
-        </div>
-      ) : (
-        <TokenList tokens={visible} />
-      )}
+      <div className={styles["frame"]}>
+        {visible.length === 0 ? (
+          <p className={styles["empty"]}>
+            {filter === "watchlist"
+              ? "Your watchlist is empty. Star any token to pin it here."
+              : "No reviewed token matches your search. Try name, symbol, or mint address."}
+          </p>
+        ) : view === "grid" ? (
+          <div className={styles["grid"]}>
+            {visible.map((token) => (
+              <TokenCard key={token.mint} token={token} />
+            ))}
+          </div>
+        ) : (
+          <TokenList tokens={visible} />
+        )}
+      </div>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 .facts {
   display: flex;
-  margin: 0 calc(-1 * var(--gutter)) var(--space-3);
+  margin: 0 calc(-1 * var(--gutter)) 20px;
   padding: 0 var(--gutter);
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -48,11 +48,12 @@
 
 .link:hover {
   background: var(--surface-raised);
+  color: inherit;
   text-decoration: none;
 }
 
 .value {
-  font-size: var(--text-2xl);
+  font-size: 24px;
   font-weight: var(--weight-bold);
   line-height: 1.2;
   letter-spacing: -0.01em;

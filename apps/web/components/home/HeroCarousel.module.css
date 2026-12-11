@@ -17,9 +17,9 @@
 
 .track {
   display: flex;
-  gap: var(--space-5);
+  gap: 20px;
   padding-inline: calc((100cqi - min(64cqi, 860px)) / 2);
-  transition: transform 420ms var(--ease-out);
+  transition: transform 450ms var(--ease-out);
 }
 
 .at0 {
@@ -27,19 +27,31 @@
 }
 
 .at1 {
-  transform: translateX(calc(-1 * (min(64cqi, 860px) + var(--space-5))));
+  transform: translateX(calc(-1 * (min(64cqi, 860px) + 20px)));
 }
 
 .at2 {
-  transform: translateX(calc(-2 * (min(64cqi, 860px) + var(--space-5))));
+  transform: translateX(calc(-2 * (min(64cqi, 860px) + 20px)));
 }
 
 .at3 {
-  transform: translateX(calc(-3 * (min(64cqi, 860px) + var(--space-5))));
+  transform: translateX(calc(-3 * (min(64cqi, 860px) + 20px)));
 }
 
 .at4 {
-  transform: translateX(calc(-4 * (min(64cqi, 860px) + var(--space-5))));
+  transform: translateX(calc(-4 * (min(64cqi, 860px) + 20px)));
+}
+
+.at5 {
+  transform: translateX(calc(-5 * (min(64cqi, 860px) + 20px)));
+}
+
+.at6 {
+  transform: translateX(calc(-6 * (min(64cqi, 860px) + 20px)));
+}
+
+.at7 {
+  transform: translateX(calc(-7 * (min(64cqi, 860px) + 20px)));
 }
 
 .slide {
@@ -125,40 +137,6 @@
   right: var(--space-2);
 }
 
-.dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: var(--space-3);
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--border-strong);
-  cursor: pointer;
-  transition:
-    width var(--dur-2) var(--ease-out),
-    background var(--dur-1) var(--ease);
-}
-
-.dot:hover {
-  background: var(--text-muted);
-}
-
-.dotActive {
-  width: 24px;
-  background: var(--text);
-}
-
-.dotActive:hover {
-  background: var(--text);
-}
-
 @container hero (max-width: 700px) {
   .viewport {
     mask-image: linear-gradient(90deg, transparent, #000 6cqi, #000 94cqi, transparent);
@@ -183,6 +161,18 @@
 
   .at4 {
     transform: translateX(calc(-4 * (88cqi + var(--space-3))));
+  }
+
+  .at5 {
+    transform: translateX(calc(-5 * (88cqi + var(--space-3))));
+  }
+
+  .at6 {
+    transform: translateX(calc(-6 * (88cqi + var(--space-3))));
+  }
+
+  .at7 {
+    transform: translateX(calc(-7 * (88cqi + var(--space-3))));
   }
 
   .slide {

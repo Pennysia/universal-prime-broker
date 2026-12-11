@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./PromoShell.module.css";
 
-export type PromoTone = "blue" | "green" | "red" | "violet" | "teal" | "amber";
+export type PromoTone = "blue" | "violet" | "green" | "red" | "orange" | "teal" | "amber";
 
 export interface PromoConfig {
   readonly tone: PromoTone;
@@ -14,12 +14,13 @@ export interface PromoConfig {
 }
 
 export interface PromoShellProps {
-  readonly promo: PromoConfig;
+  readonly promo: PromoConfig | null;
   readonly children: ReactNode;
 }
 
-/** Colored Apple-style promo shell with top banner strip and rounded neutral card surface. */
+/** Colored promo shell with top banner strip and rounded neutral card surface. */
 export function PromoShell({ promo, children }: PromoShellProps) {
+  if (!promo) return <>{children}</>;
   return (
     <div className={cx(styles["shell"], styles[promo.tone])}>
       <div className={styles["strip"]}>

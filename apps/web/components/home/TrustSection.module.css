@@ -1,7 +1,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 14px;
 }
 
 .heading {
@@ -29,6 +29,17 @@
   border-top: 2px solid var(--text);
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
 .title {
   margin: 0;
   font-size: var(--text-lg);
@@ -45,6 +56,9 @@
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: auto;
   padding-top: var(--space-2);
   align-self: flex-start;
@@ -53,13 +67,24 @@
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-1) var(--ease);
 }
 
 .link:hover {
   text-decoration-color: var(--text);
 }
 
-@media (max-width: 1040px) {
+.chevron {
+  color: var(--text-muted);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.link:hover .chevron {
+  transform: translateX(2px);
+  color: var(--text);
+}
+
+@media (max-width: 1100px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -67,6 +92,6 @@
 
 @media (max-width: 560px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

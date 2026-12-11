@@ -8,11 +8,19 @@ export interface HeroFactsProps {
   readonly volume24h: number | null;
 }
 
-/** Centered Pennysia hero facts strip separated by 1px × 32px vertical hairlines. */
+/** Centered single-line facts strip separated by 1px × 32px vertical hairlines. */
 export function HeroFacts({ tokenCount, providerCount, volume24h }: HeroFactsProps) {
   const facts = [
-    { value: String(tokenCount), label: "tokens to swap", href: "/category/tokens" },
-    { value: String(providerCount), label: "liquidity sources", href: "/providers" },
+    {
+      value: tokenCount.toLocaleString("en-US"),
+      label: "tokens to swap",
+      href: "/category/tokens",
+    },
+    {
+      value: providerCount.toLocaleString("en-US"),
+      label: "liquidity sources",
+      href: "/providers",
+    },
     { value: formatCompact(volume24h), label: "24h volume", href: "/methodology" },
     { value: "0%", label: "Pennysia fee", href: "/how-it-works#fees" },
     { value: "Instant", label: "fill-quality audit", href: "/report" },

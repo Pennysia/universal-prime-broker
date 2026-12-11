@@ -168,14 +168,31 @@ describe("HomePage", () => {
     expect(html).toContain('href="/how-it-works#fees"');
     expect(html).toContain('href="/report"');
 
-    // Hero carousel cards
+    // Hero carousel cards & PromoShell strips
     expect(html).toContain("Market today");
+    expect(html).toContain("Market pulse");
     expect(html).toContain("Biggest moves");
+    expect(html).toContain("On the move");
     expect(html).toContain("Featured token");
+    expect(html).toContain("Trending now");
     expect(html).toContain("Fill-Quality Audit");
     expect(html).toContain("15 Liquidity Sources");
+    expect(html).toContain("Sources compete");
     expect(html).toContain("Trade SOL →");
     expect(html).toContain("Audit a wallet →");
+
+    // Vertical section rhythm (no SectorIndexStrip)
+    expect(html).not.toContain("Sector indices");
+    const heroIdx = html.indexOf("Today&#x27;s Stats");
+    const catIdx = html.indexOf("Shop by category");
+    const bundleIdx = html.indexOf("Curated Bundles");
+    const exploreIdx = html.indexOf('id="explore"');
+    const trustIdx = html.indexOf("Built to be relied on");
+    expect(heroIdx).toBeGreaterThan(-1);
+    expect(catIdx).toBeGreaterThan(heroIdx);
+    expect(bundleIdx).toBeGreaterThan(catIdx);
+    expect(exploreIdx).toBeGreaterThan(bundleIdx);
+    expect(trustIdx).toBeGreaterThan(exploreIdx);
 
     // Category cards
     expect(html).toContain("Shop by category");
@@ -212,6 +229,11 @@ describe("StorefrontView", () => {
     expect(html).toContain("$11.4B");
     expect(html).toContain("$135B");
     expect(html).toContain("$184.50");
+    expect(html).toContain("High $123.20 · Low $100.00");
+    expect(html).toContain("Volume 24h");
+    expect(html).toContain("Market cap");
+    expect(html).toContain("24h high");
+    expect(html).toContain("24h low");
     expect(html).toContain("4/15");
     expect(html).toContain("2 up");
     expect(html).toContain("2 down");

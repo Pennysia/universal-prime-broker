@@ -15,7 +15,7 @@ import styles from "./HeroCarousel.module.css";
 
 const DRAG_SLOP = 5;
 const DRAG_STEP = 0.15;
-const AT_CLASSES = ["at0", "at1", "at2", "at3", "at4"] as const;
+const AT_CLASSES = ["at0", "at1", "at2", "at3", "at4", "at5", "at6", "at7"] as const;
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export interface HeroCarouselProps {
@@ -150,11 +150,7 @@ export function HeroCarousel({ labels, start, children }: HeroCarouselProps) {
   const initialClass = styles[AT_CLASSES[initial] ?? "at0"];
 
   return (
-    <section
-      className={styles["carousel"]}
-      aria-roledescription="carousel"
-      aria-label="Market highlights"
-    >
+    <section className={styles["carousel"]} aria-roledescription="carousel" aria-label="Highlights">
       <button
         type="button"
         className={cx(styles["nav"], styles["navLeft"])}
@@ -201,20 +197,6 @@ export function HeroCarousel({ labels, start, children }: HeroCarouselProps) {
       >
         <Chevron dir="right" />
       </button>
-
-      <div className={styles["dots"]} role="tablist" aria-label="Highlight slides">
-        {labels.slice(0, slides.length).map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            aria-selected={i === at}
-            aria-label={`Show ${label}`}
-            className={cx(styles["dot"], i === at && styles["dotActive"])}
-            onClick={() => go(i)}
-          />
-        ))}
-      </div>
     </section>
   );
 }

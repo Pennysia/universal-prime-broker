@@ -10,7 +10,6 @@ import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { CategoryCards } from "./CategoryCards";
 import { Explore } from "./Explore";
 import { BundleCards } from "./extras/BundleCards";
-import { SectorIndexStrip } from "./extras/SectorIndexStrip";
 import { FeaturedTokenCard } from "./FeaturedTokenCard";
 import {
   BiggestMovesCard,
@@ -20,7 +19,7 @@ import {
 } from "./HeroCards";
 import { HeroCarousel } from "./HeroCarousel";
 import { HeroFacts } from "./HeroFacts";
-import { PromoShell } from "./PromoShell";
+import { PromoShell, type PromoTone } from "./PromoShell";
 import styles from "./Storefront.module.css";
 import { TrustSection } from "./TrustSection";
 
@@ -29,31 +28,35 @@ export interface StorefrontViewProps {
   readonly meta: MetaView | null;
 }
 
+function marketDirectionTone(change24h: number | null): PromoTone {
+  if (change24h === null || change24h === 0) return "blue";
+  return change24h > 0 ? "green" : "red";
+}
+
 /** Pure presentational storefront rendered from live market and metadata snapshots. */
 export function StorefrontView({ market, meta }: StorefrontViewProps) {
   const tokens = useMemo(() => enrichTokens(REVIEWED_TOKENS, market?.tokens), [market]);
   const pulse = useMemo(() => marketPulse(tokens), [tokens]);
   const movers = useMemo(() => biggestMovers(tokens), [tokens]);
-  const movesTone =
-    pulse.weightedChange24h !== null && pulse.weightedChange24h < 0 ? "red" : "green";
+  const directionTone = marketDirectionTone(pulse.weightedChange24h);
 
   const slides = [
     {
       label: "Market today",
       promo: {
-        tone: "blue" as const,
-        lead: "Market today",
-        note: "Listed Solana market, live",
+        tone: directionTone,
+        lead: "Market pulse",
+        note: "The whole market, live",
         href: "/compare",
       },
-      card: <MarketTodayCard pulse={pulse} />,
+      card: <MarketTodayCard pulse={pulse} tokens={tokens} />,
     },
     {
       label: "Biggest moves",
       promo: {
-        tone: movesTone as "green" | "red",
-        lead: "Biggest moves",
-        note: "Today's 24h gainers & decliners",
+        tone: directionTone,
+        lead: "On the move",
+        note: "Today's biggest swings",
         href: "/#explore",
       },
       card: <BiggestMovesCard movers={movers} />,
@@ -61,12 +64,22 @@ export function StorefrontView({ market, meta }: StorefrontViewProps) {
     {
       label: "Featured token",
       promo: {
-        tone: "violet" as const,
-        lead: "Featured token",
+        tone: "blue" as const,
+        lead: "Trending now",
         note: "Live price & 7-day trend",
         href: "/category/tokens",
       },
       card: <FeaturedTokenCard tokens={tokens} />,
+    },
+    {
+      label: `${PROVIDER_PROFILES.length} Liquidity Sources`,
+      promo: {
+        tone: "violet" as const,
+        lead: "Sources compete",
+        note: "Every provider quotes side by side",
+        href: "/providers",
+      },
+      card: <LiquiditySourcesCard providers={meta?.providers ?? null} />,
     },
     {
       label: "Fill-Quality Audit",
@@ -77,16 +90,6 @@ export function StorefrontView({ market, meta }: StorefrontViewProps) {
         href: "/report",
       },
       card: <FillAuditCard />,
-    },
-    {
-      label: `${PROVIDER_PROFILES.length} Liquidity Sources`,
-      promo: {
-        tone: "amber" as const,
-        lead: `${PROVIDER_PROFILES.length} Liquidity Sources`,
-        note: "Every provider quotes side by side",
-        href: "/providers",
-      },
-      card: <LiquiditySourcesCard providers={meta?.providers ?? null} />,
     },
   ];
 
@@ -110,7 +113,6 @@ export function StorefrontView({ market, meta }: StorefrontViewProps) {
         </HeroCarousel>
       </section>
 
-      <SectorIndexStrip tokens={tokens} />
       <CategoryCards tokens={tokens} />
       <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />

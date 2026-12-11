@@ -74,6 +74,14 @@ export function bundleCompareHref(symbols: readonly string[]): string {
   return `/compare?tokens=${symbols.map((symbol) => encodeURIComponent(symbol)).join(",")}`;
 }
 
+/** Scales constituent logos so the middle token stands tallest, tapering smoothly to the edges. */
+function artLogoSize(index: number, count: number): 32 | 40 | 44 {
+  const dist = Math.abs(index - (count - 1) / 2);
+  if (dist < 0.6) return 44;
+  if (dist < 1.3) return 40;
+  return 32;
+}
+
 function weightedBasketSpark(
   constituents: readonly ResolvedBundleConstituent[],
 ): readonly number[] | null {
@@ -165,39 +173,41 @@ export function BundleCards({ tokens }: BundleCardsProps) {
       {bundles.map((bundle) => (
         <li key={bundle.id} className={styles["bundleItem"]}>
           <article className={styles["bundleCard"]}>
-            <div className={styles["bundleTop"]}>
-              <div>
-                <h3 className={styles["bundleTitle"]}>{bundle.title}</h3>
-                <p className={styles["bundleSummary"]}>{bundle.summary}</p>
-              </div>
-              <span className={styles["logoStack"]} aria-hidden="true">
-                {bundle.constituents.map((item) => (
-                  <span key={item.symbol} className={styles["logoSlot"]}>
-                    <TokenLogo
-                      url={item.token?.logoUrl ?? null}
-                      mint={item.token?.mint ?? null}
-                      symbol={item.symbol}
-                      size={24}
-                    />
-                  </span>
-                ))}
-              </span>
+            <div className={styles["bundleHead"]}>
+              <h3 className={styles["bundleTitle"]}>{bundle.title}</h3>
+              <span className={styles["bundleCountPill"]}>{bundle.constituents.length} tokens</span>
             </div>
 
             <div className={styles["bundlePerf"]}>
-              <ChangeBadge value={bundle.change24hPct} variant="arrow" period="24h" />
-              <span className={styles["bundleCount"]}>
-                {bundle.constituents.length} constituents
+              <span className={styles["bundleBig"]}>
+                <ChangeBadge value={bundle.change24hPct} variant="arrow" />
               </span>
+              <span className={styles["bundlePerfSub"]}>24h</span>
             </div>
 
-            <div className={styles["bundleSpark"]}>
+            <p className={styles["bundleSummary"]}>{bundle.summary}</p>
+
+            <div className={styles["bundleSparkWrap"]}>
               <DotSpark
                 values={bundle.spark24h}
                 change={bundle.change24hPct}
                 size="mini"
+                className={styles["bundleSpark"] ?? ""}
                 label={`${bundle.title} 24-hour basket trend`}
               />
+            </div>
+
+            <div className={styles["bundleArt"]} aria-hidden="true">
+              {bundle.constituents.map((item, idx) => (
+                <span key={item.symbol} className={styles["artBadge"]}>
+                  <TokenLogo
+                    url={item.token?.logoUrl ?? null}
+                    mint={item.token?.mint ?? null}
+                    symbol={item.symbol}
+                    size={artLogoSize(idx, bundle.constituents.length)}
+                  />
+                </span>
+              ))}
             </div>
 
             <ul className={styles["allocList"]} aria-label={`${bundle.title} allocations`}>
@@ -220,7 +230,7 @@ export function BundleCards({ tokens }: BundleCardsProps) {
                 Compare basket
               </Link>
               <Link href={bundle.swapHref} className={styles["bundleSecondary"]} prefetch={false}>
-                Swap
+                Swap ›
               </Link>
             </div>
           </article>

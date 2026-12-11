@@ -7,6 +7,9 @@ import sitemap from "../../../app/sitemap";
 import { enrichTokens, type TokenMarketData } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../../lib/providers/catalog";
 import { markup } from "../../../lib/ui/testing";
+import { CategoryCards } from "../CategoryCards";
+import { TokenCard } from "../TokenCard";
+import { TrustSection } from "../TrustSection";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { BundleCards, buildBundles, bundleCompareHref } from "./BundleCards";
 import { CardRail } from "./CardRail";
@@ -140,15 +143,68 @@ describe("CardRail", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("supports edge-placed arrows without inline styles", () => {
-    const html = markup(
+  it("supports edge-placed and footer-placed arrows without inline styles", () => {
+    const edgeHtml = markup(
       <CardRail id="edge-rail" title="Baskets" noun="baskets" arrows="edges">
         <li>Item</li>
       </CardRail>,
     );
+    expect(edgeHtml).toContain('aria-label="Previous baskets"');
+    expect(edgeHtml).toContain('aria-label="Next baskets"');
+    expect(edgeHtml).not.toMatch(/ style\s*=/);
 
-    expect(html).toContain('aria-label="Previous baskets"');
-    expect(html).toContain('aria-label="Next baskets"');
+    const footHtml = markup(
+      <CardRail id="foot-rail" title="Categories" noun="categories" arrows="foot">
+        <li>Item</li>
+      </CardRail>,
+    );
+    expect(footHtml).toContain('aria-label="Previous categories"');
+    expect(footHtml).toContain('aria-label="Next categories"');
+    expect(footHtml).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("CategoryCards, TokenCard, and TrustSection", () => {
+  it("renders CategoryCards market panels with stats, movers, and zero inline styles", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
+    const html = markup(<CategoryCards tokens={tokens} />);
+
+    expect(html).toContain("Shop by category.");
+    expect(html).toContain("Market cap");
+    expect(html).toContain("Volume 24h");
+    expect(html).toContain("Best");
+    expect(html).toContain("Worst");
+    expect(html).toContain("Furthest from $1");
+    expect(html).toContain('href="/category/tokens"');
+    expect(html).toContain('href="/category/stablecoins"');
+    expect(html).toContain('href="/category/memes"');
+    expect(html).toContain('href="/category/liquid-staking"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders TokenCard with 40px logo, verified badge, price, meta row, and DotSpark", () => {
+    const sol = enrichTokens(REVIEWED_TOKENS, sampleMarketRows()).find((t) => t.symbol === "SOL");
+    expect(sol).toBeDefined();
+    if (!sol) return;
+    const html = markup(<TokenCard token={sol} />);
+
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).toContain("$180.00");
+    expect(html).toContain("verified-badge.png");
+    expect(html).toContain('aria-label="Add SOL to watchlist"');
+    expect(html).toContain('role="img"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders TrustSection with 4 editorial pillars, icons, and links", () => {
+    const html = markup(<TrustSection providerCount={15} />);
+
+    expect(html).toContain("Built to be relied on");
+    expect(html).toContain("15 aggregators, AMMs, and RFQ market makers");
+    expect(html).toContain('href="/providers"');
+    expect(html).toContain('href="/methodology"');
+    expect(html).toContain('href="/how-it-works#safety"');
+    expect(html).toContain('href="/how-it-works#fees"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
