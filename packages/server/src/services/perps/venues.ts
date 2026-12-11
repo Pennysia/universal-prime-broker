@@ -1,0 +1,150 @@
+/**
+ * Solana Perps venue registry (Pacifica, Phoenix Perps, Jupiter Perps) using injected `fetch`,
+ * fail-closed error handling (zero synthesized prices), and SWR memory caching.
+ */
+import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
+import type { SwrCache, SwrCacheFactory } from "../../module";
+import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
+import type { PerpsMarket, PerpsVenueErrorReason, PerpsVenueId, PerpsVenueResult } from "./types";
+
+export const PACIFICA_BASE_URL = "https://api.pacifica.fi/api/v1";
+export const PHOENIX_BASE_URL = "https://perp-api.phoenix.trade";
+export const JUPITER_PERPS_URL = "https://perps-api.jup.ag/v1/market-stats";
+
+const DEFAULT_FRESH_MS = 5_000;
+const DEFAULT_STALE_MS = 25_000;
+const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1_000;
+const ALL_VENUES: readonly PerpsVenueId[] = ["pacifica", "phoenix", "jupiter_perps"];
+
+export interface PerpsVenueOptions {
+  readonly fetchFn: FetchFn;
+  readonly clock: Clock;
+  readonly cache?: SwrCacheFactory;
+  readonly pacificaBaseUrl?: string;
+  readonly pacificaApiKey?: Secret | null;
+  readonly phoenixBaseUrl?: string;
+  readonly jupiterPerpsUrl?: string;
+  readonly freshMs?: number;
+  readonly staleMs?: number;
+}
+
+class VenueFetchError extends Error {
+  readonly reason: PerpsVenueErrorReason;
+  constructor(reason: PerpsVenueErrorReason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+async function fetchJson(
+  fetchFn: FetchFn,
+  url: string,
+  signal: AbortSignal,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetchFn(url, { headers: { accept: "application/json", ...headers }, signal });
+  } catch {
+    throw new VenueFetchError("unreachable");
+  }
+  if (res.status === 429) throw new VenueFetchError("rate_limited");
+  if (!res.ok) throw new VenueFetchError("unreachable");
+  try {
+    return await res.json();
+  } catch {
+    throw new VenueFetchError("bad_response");
+  }
+}
+
+function createMemorySwr<V>(clock: Clock, freshMs: number, staleMs: number): SwrCache<V> {
+  const maxAge = Math.min(MAX_CACHE_AGE_MS, freshMs + staleMs);
+  const store = new Map<string, { value: V; storedAt: number }>();
+  return {
+    async get(key, load) {
+      const hit = store.get(key);
+      if (hit !== undefined && clock.now() - hit.storedAt < maxAge) return hit.value;
+      const value = await load(new AbortController().signal);
+      store.set(key, { value, storedAt: clock.now() });
+      return value;
+    },
+    peek(key) {
+      const hit = store.get(key);
+      return hit === undefined || clock.now() - hit.storedAt >= maxAge ? undefined : hit.value;
+    },
+    delete(key) {
+      store.delete(key);
+    },
+  };
+}
+
+export interface PerpsVenueRegistry {
+  fetchVenue(venue: PerpsVenueId, signal: AbortSignal): Promise<PerpsVenueResult>;
+  listAll(
+    signal: AbortSignal,
+    venues?: readonly PerpsVenueId[],
+  ): Promise<readonly PerpsVenueResult[]>;
+}
+
+export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenueRegistry {
+  const freshMs = Math.max(1_000, Math.min(options.freshMs ?? DEFAULT_FRESH_MS, MAX_CACHE_AGE_MS));
+  const staleMs = Math.max(
+    0,
+    Math.min(options.staleMs ?? DEFAULT_STALE_MS, MAX_CACHE_AGE_MS - freshMs),
+  );
+  const cache =
+    options.cache !== undefined
+      ? options.cache.create<readonly PerpsMarket[]>("perps-venues", {
+          freshMs,
+          staleMs,
+          maxEntries: 8,
+        })
+      : createMemorySwr<readonly PerpsMarket[]>(options.clock, freshMs, staleMs);
+
+  async function loadVenue(
+    venue: PerpsVenueId,
+    signal: AbortSignal,
+  ): Promise<readonly PerpsMarket[]> {
+    const now = options.clock.now();
+    if (venue === "pacifica") {
+      const base = options.pacificaBaseUrl ?? PACIFICA_BASE_URL;
+      const hdrs: Record<string, string> =
+        options.pacificaApiKey != null ? { "PF-API-KEY": options.pacificaApiKey.reveal() } : {};
+      const [info, prices, fees] = await Promise.all([
+        fetchJson(options.fetchFn, `${base}/info`, signal, hdrs),
+        fetchJson(options.fetchFn, `${base}/info/prices`, signal, hdrs),
+        fetchJson(options.fetchFn, `${base}/info/fees`, signal, hdrs).catch(() => null),
+      ]);
+      const parsed = parsePacificaMarkets(info, prices, fees, now);
+      if (parsed === null) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (venue === "phoenix") {
+      const base = options.phoenixBaseUrl ?? PHOENIX_BASE_URL;
+      const body = await fetchJson(options.fetchFn, `${base}/v1/view/exchange/markets`, signal);
+      const parsed = parsePhoenixMarkets(body, now);
+      if (parsed === null) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    const url = options.jupiterPerpsUrl ?? JUPITER_PERPS_URL;
+    const body = await fetchJson(options.fetchFn, url, signal);
+    const parsed = parseJupiterPerpsMarkets(body, now);
+    if (parsed === null) throw new VenueFetchError("bad_response");
+    return parsed;
+  }
+
+  async function fetchVenue(venue: PerpsVenueId, signal: AbortSignal): Promise<PerpsVenueResult> {
+    try {
+      const markets = await cache.get(venue, (s) => loadVenue(venue, AbortSignal.any([signal, s])));
+      return { ok: true, venue, markets };
+    } catch (err) {
+      const reason = err instanceof VenueFetchError ? err.reason : "unreachable";
+      return { ok: false, venue, reason };
+    }
+  }
+
+  return {
+    fetchVenue,
+    listAll: (signal, venues = ALL_VENUES) => Promise.all(venues.map((v) => fetchVenue(v, signal))),
+  };
+}

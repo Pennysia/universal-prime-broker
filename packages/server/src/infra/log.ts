@@ -75,6 +75,16 @@ export const DECLARED_EVENTS = {
   "settler.settled": ["event", "state"],
   "settler.tick_failed": ["errorClass", "errorCode"],
   "settler.ledger_failed": ["errorClass", "errorCode"],
+  "http.stream_closed": ["reason", "ms"],
+  "http.rate_limit_snapshot_corrupt": ["filePath"],
+  "http.rate_limit_flush_failed": ["error"],
+  "order.wal_corrupt_line": ["skipped"],
+  "order.wal_write_failed": ["error"],
+  "rpc.kora_unreachable": ["origin", "method"],
+  "rpc.kora_http_error": ["origin", "method", "status"],
+  "rpc.kora_refused": ["origin", "method"],
+  "upstream.launchpad_enricher_failed": [],
+  "upstream.tokens_xyz_failed": [],
 } as const satisfies Record<EventName, readonly string[]>;
 
 export type DeclaredEvent = keyof typeof DECLARED_EVENTS;

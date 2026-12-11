@@ -212,7 +212,7 @@ describe("StorefrontView", () => {
     expect(html).toContain("$11.4B");
     expect(html).toContain("$135B");
     expect(html).toContain("$184.50");
-    expect(html).toContain("4/11");
+    expect(html).toContain("4/15");
     expect(html).toContain("2 up");
     expect(html).toContain("2 down");
     expect(html).toContain("Top gainers");

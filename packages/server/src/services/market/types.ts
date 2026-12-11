@@ -1,0 +1,122 @@
+/**
+ * Wire DTOs for the market & token intelligence endpoints.
+ * Missing observations are always `null` (never `0`), token raw amounts are canonical decimal
+ * strings backed by `bigint`, and every payload carries its source and observation timestamp.
+ */
+import type { UnixMs } from "@upb/core/model/amount";
+import type { ProviderId } from "@upb/core/model/offer";
+
+export type ChartRange = "1H" | "1D" | "1W" | "1M" | "1Y";
+
+export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y"];
+
+export function isChartRange(value: unknown): value is ChartRange {
+  return typeof value === "string" && (CHART_RANGES as readonly string[]).includes(value);
+}
+
+export interface CandlePoint {
+  /** Period start timestamp in epoch milliseconds. */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  /** Period USD volume when reported by upstream; null when absent. */
+  v: number | null;
+}
+
+export interface TokenChartResponse {
+  mint: string;
+  range: ChartRange;
+  poolAddress: string | null;
+  candles: CandlePoint[];
+  source: "geckoterminal" | null;
+  observedAt: UnixMs | null;
+  reason: string | null;
+}
+
+export interface TokenPoolInfo {
+  address: string;
+  dex: string;
+  baseSymbol: string | null;
+  quoteSymbol: string | null;
+  priceUsd: number | null;
+  reserveUsd: number | null;
+  volume24hUsd: number | null;
+  priceChange24hPct: number | null;
+}
+
+export interface TokenPoolsResponse {
+  mint: string;
+  pools: TokenPoolInfo[];
+  source: "geckoterminal";
+  observedAt: UnixMs;
+}
+
+export interface TokenTradeInfo {
+  txHash: string;
+  blockTime: UnixMs;
+  side: "buy" | "sell";
+  volumeUsd: number | null;
+  priceUsd: number | null;
+  fromAmount: string;
+  toAmount: string;
+  poolAddress: string;
+}
+
+export interface TokenTradesResponse {
+  mint: string;
+  poolAddress: string | null;
+  trades: TokenTradeInfo[];
+  source: "geckoterminal";
+  observedAt: UnixMs;
+}
+
+export interface TokenHolderInfo {
+  address: string;
+  amountRaw: string;
+  pct: number;
+}
+
+export interface TokenHoldersResponse {
+  mint: string;
+  supplyRaw: string;
+  decimals: number;
+  holders: TokenHolderInfo[];
+  top10Pct: number;
+  observedAt: UnixMs;
+  source: "solana_rpc";
+}
+
+export interface DepthTier {
+  sizeUsd: number;
+  outRaw: string | null;
+  impactBps: number | null;
+  provider: ProviderId | null;
+  available: boolean;
+}
+
+export interface TokenDepthResponse {
+  mint: string;
+  quoteMint: string;
+  tiers: DepthTier[];
+  observedAt: UnixMs;
+  source: "providers";
+}
+
+export interface StreamMarketPrice {
+  mint: string;
+  priceUsd: number | null;
+  observedAt: UnixMs | null;
+}
+
+export interface StreamMarketEvent {
+  prices: StreamMarketPrice[];
+  observedAt: UnixMs | null;
+  source: "coingecko" | null;
+  reason: string | null;
+}
+
+export interface StreamHeartbeatEvent {
+  ts: UnixMs;
+}

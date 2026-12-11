@@ -32,7 +32,7 @@ export interface Ctx<Q = unknown, B = unknown> {
 }
 
 export interface Route<Q = unknown, B = unknown, R = unknown> {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   /** ":param" segments allowed. */
   path: RoutePath;
   access: "public" | "internal";

@@ -1,28 +1,27 @@
+# Docker build context exclusions for apps/server/Dockerfile and apps/web/Dockerfile.
+# Secrets never enter a container build context.
+**/.env*
+!.env.example
+
 # VCS and repository metadata
 .git
 .github
 .gitignore
 .gitleaks.toml
 
-# Secrets: never enter a container build context
-.env
-.env.*
-
 # Dependencies and build outputs
-node_modules
 **/node_modules
-.next
-apps/web/.next
-dist
+**/.next
 **/dist
-coverage
-*.tsbuildinfo
+**/coverage
+**/*.tsbuildinfo
 *.log
 
 # OS and editor noise
 .DS_Store
 .idea
 .vscode
+.claude
 
 # Documentation, scripts, deployment configs and tests (not needed in images)
 docs
@@ -30,9 +29,7 @@ scripts
 deploy
 Dockerfile*
 docker-compose*.yml
-README.md
-AGENTS.md
-ARCHITECTURE.md
+*.md
 **/NOTES.md
 **/*.test.ts
 **/*.test.tsx

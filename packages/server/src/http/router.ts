@@ -156,9 +156,9 @@ export function createRouter(options: RouterOptions): Router {
     }
     const { route, params } = found;
 
-    if (request.method === "POST") {
+    if (request.method === "POST" || request.method === "DELETE") {
       if (request.headers.get("sec-fetch-site") === "cross-site") return errorOf("cross_site");
-      if (!isJsonContentType(request.headers.get("content-type"))) {
+      if (request.method === "POST" && !isJsonContentType(request.headers.get("content-type"))) {
         return errorOf("bad_request", { reason: "content_type" });
       }
     }

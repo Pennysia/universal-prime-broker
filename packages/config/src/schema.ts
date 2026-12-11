@@ -39,6 +39,30 @@ export const CONFIG_KEYS = [
   "GEO_BLOCKED_COUNTRIES",
   "INTERNAL_TOKEN",
   "LOG_LEVEL",
+  "ORDER_STORE_PATH",
+  "RATE_LIMIT_STORE_PATH",
+  "OPS_ORDERS_PAUSED",
+  "OPS_PAUSED_SOURCES",
+  "OPS_MAX_ORDER_USD",
+  "OPS_WALLET_DAILY_USD",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_PRIVATE_KEY",
+  "VAPID_SUBJECT",
+  "TOKENS_XYZ_API_KEY",
+  "PERPS_ENABLED",
+  "PERPS_ALLOWED_VENUES",
+  "PERPS_MAX_LEVERAGE",
+  "PERPS_MAX_NOTIONAL_USD",
+  "PACIFICA_API_KEY",
+  "GASLESS_ENABLED",
+  "KORA_URL",
+  "KORA_API_KEY",
+  "KORA_FEE_PAYER_ADDRESS",
+  "KORA_FEE_PAYMENT_OWNER",
+  "KORA_MAX_FEE_RAW",
+  "KORA_MAX_LAMPORTS",
+  "KORA_DAILY_LAMPORTS",
+  "KORA_PER_WALLET_DAILY_LAMPORTS",
 ] as const;
 
 /** Read only by apps/web/next.config.ts. */
@@ -114,6 +138,30 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   GEO_BLOCKED_COUNTRIES: null,
   INTERNAL_TOKEN: null,
   LOG_LEVEL: "info",
+  ORDER_STORE_PATH: null,
+  RATE_LIMIT_STORE_PATH: null,
+  OPS_ORDERS_PAUSED: null,
+  OPS_PAUSED_SOURCES: null,
+  OPS_MAX_ORDER_USD: null,
+  OPS_WALLET_DAILY_USD: null,
+  VAPID_PUBLIC_KEY: null,
+  VAPID_PRIVATE_KEY: null,
+  VAPID_SUBJECT: null,
+  TOKENS_XYZ_API_KEY: null,
+  PERPS_ENABLED: null,
+  PERPS_ALLOWED_VENUES: null,
+  PERPS_MAX_LEVERAGE: null,
+  PERPS_MAX_NOTIONAL_USD: null,
+  PACIFICA_API_KEY: null,
+  GASLESS_ENABLED: null,
+  KORA_URL: null,
+  KORA_API_KEY: null,
+  KORA_FEE_PAYER_ADDRESS: null,
+  KORA_FEE_PAYMENT_OWNER: null,
+  KORA_MAX_FEE_RAW: null,
+  KORA_MAX_LAMPORTS: null,
+  KORA_DAILY_LAMPORTS: null,
+  KORA_PER_WALLET_DAILY_LAMPORTS: null,
 };
 
 export const WEB_DEFAULTS = { API_ORIGIN: "http://127.0.0.1:4020" } as const;
@@ -123,6 +171,40 @@ export const MAX_TRUSTED_PROXY_HOPS = 5;
 export const MAX_SOLANA_RPC_RPS = 500;
 
 export type CoinGeckoPlanSetting = "auto" | "demo" | "pro";
+
+export interface ExtensionsConfig {
+  stores: { orderStorePath: string | null; rateLimitStorePath: string | null };
+  ops: {
+    ordersPaused: boolean;
+    pausedSources: readonly string[];
+    maxOrderUsd: number | null;
+    walletDailyUsd: number | null;
+  };
+  alerts: {
+    vapidPublicKey: string | null;
+    vapidPrivateKey: Secret | null;
+    vapidSubject: string | null;
+  };
+  launchpad: { tokensXyzApiKey: Secret | null };
+  perps: {
+    enabled: boolean;
+    allowedVenues: readonly string[];
+    maxLeverage: number | null;
+    maxNotionalUsd: number | null;
+    pacificaApiKey: Secret | null;
+  };
+  gasless: {
+    enabled: boolean;
+    koraUrl: SecretUrl | null;
+    koraApiKey: Secret | null;
+    feePayerAddress: string | null;
+    feePaymentOwner: string | null;
+    maxFeeRaw: bigint | null;
+    maxLamports: bigint | null;
+    dailyLamports: bigint | null;
+    perWalletDailyLamports: bigint | null;
+  };
+}
 
 export interface Config {
   /** Any NODE_ENV other than development or test (fail closed). */
@@ -139,5 +221,6 @@ export interface Config {
     geoBlockedCountries: readonly string[];
     internalToken: Secret | null;
   };
+  extensions: ExtensionsConfig;
   logLevel: LogLevel;
 }

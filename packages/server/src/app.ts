@@ -15,11 +15,14 @@ import type { Rpc } from "@upb/solana/types";
 import { createProviderRegistry } from "@upb/sources/registry";
 import type { ProviderRegistry } from "@upb/sources/types";
 import type { OrderStore, ReportStore, ServiceApis } from "./apis";
+import { mountExtensions, observeOrderStore } from "./extensions";
 import { type Conn, createRouter } from "./http/router";
 import type { AnyRoute } from "./http/types";
 import { createCacheFactory } from "./infra/cache";
 import { healthRoutes } from "./infra/health";
 import { crashFields } from "./infra/log";
+import { createDurableOrderStore } from "./infra/store/durable-orders";
+import { createDurableRateLimiter } from "./infra/store/durable-rate-limit";
 import { isNotImplemented, unwiredCoinGecko, unwiredProviders, unwiredRpc } from "./infra/unwired";
 import type {
   AppModule,
@@ -135,11 +138,23 @@ export async function createApp(
       () => createProviderRegistry(config.providers, { clock, timers, rpc }),
       unwiredProviders,
     );
-  // In memory: orders and reports expire after 24 h (a restart forgets them; the chain does not).
+  const orderStorePath = config.extensions.stores.orderStorePath;
+  const durableOrders =
+    overrides.orderStore === undefined && orderStorePath !== null
+      ? createDurableOrderStore(orderStorePath, { clock, log })
+      : null;
+  const observedOrders = observeOrderStore(
+    overrides.orderStore ?? durableOrders ?? createMemoryOrderStore({ clock }),
+  );
   const stores = {
-    orders: overrides.orderStore ?? createMemoryOrderStore({ clock }),
+    orders: observedOrders.store,
     reports: overrides.reportStore ?? createMemoryReportStore({ clock }),
   };
+  const rateLimitStorePath = config.extensions.stores.rateLimitStorePath;
+  const durableLimiter =
+    rateLimitStorePath !== null
+      ? createDurableRateLimiter(rateLimitStorePath, { clock, timers, log })
+      : null;
   const caches = createCacheFactory({ clock, log, timers });
 
   const instances = new Map<ModuleId, ModuleInstance<ModuleId>>();
@@ -163,6 +178,23 @@ export async function createApp(
   }
   seal();
 
+  const extensions =
+    overrides.modules === undefined
+      ? mountExtensions({
+          config,
+          clock,
+          fetch: deps.fetch,
+          log,
+          random,
+          timers,
+          rpc,
+          coingecko,
+          providers,
+          cache: caches,
+          observedOrders,
+        })
+      : null;
+
   let draining = false;
   const routes: AnyRoute[] = [
     ...healthRoutes({
@@ -174,6 +206,7 @@ export async function createApp(
       providers: () => providers.list().length,
     }),
     ...[...instances.values()].flatMap((instance) => instance.routes),
+    ...(extensions?.routes ?? []),
   ];
   const router = createRouter({
     routes,
@@ -186,11 +219,25 @@ export async function createApp(
     trustedProxyCidrs: config.server.trustedProxyCidrs,
     geoBlockedCountries: config.server.geoBlockedCountries,
     production: config.production,
+    ...(durableLimiter === null ? {} : { limiter: durableLimiter }),
   });
 
   const parts: Part[] = [
     { name: "coingecko", start: () => coingecko.start(), stop: () => coingecko.stop() },
     { name: "caches", start: () => caches.start(), stop: () => caches.stop() },
+    ...(durableLimiter === null
+      ? []
+      : [
+          {
+            name: "durable-rate-limit",
+            start: () => durableLimiter.start(),
+            stop: () => durableLimiter.stop(),
+          },
+        ]),
+    ...(durableOrders === null
+      ? []
+      : [{ name: "durable-orders", stop: () => durableOrders.close() }]),
+    ...(extensions === null ? [] : [{ name: "extensions", stop: () => extensions.stop() }]),
     ...[...instances].map(([id, instance]): Part => {
       const part: Part = { name: `module.${id}` };
       if (instance.start !== undefined) part.start = () => instance.start?.();

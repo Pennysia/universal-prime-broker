@@ -4,6 +4,7 @@
  */
 import { isIP } from "node:net";
 import type { LogLevel, ProviderCredential, Secret, SecretUrl } from "@upb/core/model/runtime";
+import { parseExtensionsConfig } from "./extensions";
 import {
   type CoinGeckoPlanSetting,
   type Config,
@@ -202,6 +203,7 @@ export function parseConfig(env: Env): Config {
       geoBlockedCountries,
       internalToken: token,
     },
+    extensions: parseExtensionsConfig(env, (variable, reason) => new ConfigError(variable, reason)),
     logLevel: oneOf<LogLevel>("LOG_LEVEL", read(env, "LOG_LEVEL") ?? "", [
       "debug",
       "info",

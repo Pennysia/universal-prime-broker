@@ -500,6 +500,30 @@ stops the start with a message naming the variable, never its value.
 | `GEO_BLOCKED_COUNTRIES` | unset (off) | Comma-separated ISO 3166-1 alpha-2 country codes blocked with HTTP 451 on quote/order routes behind trusted proxies |
 | `INTERNAL_TOKEN` | unset | Bearer token (32+ characters) for `/internal/*`; unset, those routes answer 503 |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `ORDER_STORE_PATH` | unset (in-memory) | Optional file path for durable JSONL order persistence across restarts |
+| `RATE_LIMIT_STORE_PATH` | unset (in-memory) | Optional file path for durable rate-limiter state persistence |
+| `OPS_ORDERS_PAUSED` | `false` | Emergency circuit-breaker pausing all new order builds when `true`/`1` |
+| `OPS_PAUSED_SOURCES` | unset | Comma-separated provider IDs temporarily paused from execution |
+| `OPS_MAX_ORDER_USD` | unset | Optional single-order USD notional cap |
+| `OPS_WALLET_DAILY_USD` | unset | Optional rolling 24-hour per-wallet USD notional cap |
+| `VAPID_PUBLIC_KEY` | unset (off) | Base64url P-256 public VAPID key for Web Push price alerts |
+| `VAPID_PRIVATE_KEY` | unset (off) | Private VAPID key for signing Web Push JWTs |
+| `VAPID_SUBJECT` | unset (off) | VAPID contact URI (`mailto:` or `https://`) |
+| `TOKENS_XYZ_API_KEY` | unset (off) | Optional tokens.xyz API key for new-token safety advisories |
+| `PERPS_ENABLED` | `false` | Enables Solana perps order previews when `true`/`1` |
+| `PERPS_ALLOWED_VENUES` | all | Comma-separated allowed perps venues (`pacifica`, `phoenix`, `jupiter_perps`) |
+| `PERPS_MAX_LEVERAGE` | `20` | Maximum allowed perps leverage (`1`–`100`) |
+| `PERPS_MAX_NOTIONAL_USD` | `100000` | Maximum allowed perps order notional in USD |
+| `PACIFICA_API_KEY` | unset | Optional Pacifica perps API key |
+| `GASLESS_ENABLED` | `false` | Enables Kora gasless fee-payer sponsorship when `true`/`1` |
+| `KORA_URL` | unset | HTTPS endpoint URL for the Kora fee-payer RPC |
+| `KORA_API_KEY` | unset | Secret API key for Kora fee-payer requests |
+| `KORA_FEE_PAYER_ADDRESS` | unset | Solana address of the authorized Kora fee payer |
+| `KORA_FEE_PAYMENT_OWNER` | unset | Solana owner address whose USDC ATA receives gasless fee repayment |
+| `KORA_MAX_FEE_RAW` | unset | Maximum USDC repayment in base units per gasless transaction |
+| `KORA_MAX_LAMPORTS` | unset | Maximum SOL lamports sponsored per gasless transaction |
+| `KORA_DAILY_LAMPORTS` | unset | Global UTC-daily SOL lamports budget for gasless transactions |
+| `KORA_PER_WALLET_DAILY_LAMPORTS` | unset | Per-wallet UTC-daily SOL lamports cap for gasless transactions |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | unset (Wallet Standard only) | Optional Privy App ID (public identifier) enabling email, Google, Apple embedded Solana wallets alongside browser wallets |
 | `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
