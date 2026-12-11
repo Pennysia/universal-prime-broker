@@ -121,9 +121,10 @@ the scored rows, Fees every row with a valued fee ([Summary cards](#how-the-numb
 
 A row is shown but not scored when its Class reads **Pending** (its candle is not final yet),
 **No pool**, **No candle**, **Stale**, **Pool too thin**, **Market moved too much**, **Too small
-to score**, **Not a plain swap**, **Budget reached** or **Unsupported token** (a Token-2022
-extension that changes amounts). Hover a reason for its detail; the guard reasons are explained
-under [Guards](#how-the-numbers-are-computed).
+to score**, **Not a plain swap**, **Budget reached**, **Plan error**, **Unsupported token** (a
+Token-2022 extension that changes amounts), **Precision**, **Bad response** or **Amount
+unsafe**. Hover a reason for its detail; the guard reasons are explained under
+[Guards](#how-the-numbers-are-computed).
 
 ## How CoinGecko API is used
 

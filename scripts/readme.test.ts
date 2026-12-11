@@ -323,6 +323,15 @@ describe("README: Try it", () => {
       expect(named, label).toContain(label);
     }
   });
+
+  it("names every label the report can show for an unscored row", () => {
+    const start = reasons.indexOf("export function unpricedLabel(");
+    const body = reasons.slice(start, reasons.indexOf("\n}\n", start));
+    const labels = [...body.matchAll(/return "([^"]+)";/g)].map((m) => m[1] ?? "");
+    expect(labels.length).toBe(14);
+    const bold = [...tryIt.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1] ?? "");
+    for (const label of labels) expect(bold, label).toContain(label);
+  });
 });
 
 describe("README prerequisites", () => {
