@@ -385,3 +385,23 @@ describe("README prerequisites", () => {
     );
   });
 });
+
+describe("README Configuration table", () => {
+  const envKeys = [...ENV_EXAMPLE.matchAll(/^([A-Z0-9_]+)=/gm)].map((m) => m[1] ?? "");
+  const tableRows = section("Configuration")
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("|---"))
+    .slice(1)
+    .map((line) => line.split("|")[1]?.trim() ?? "");
+
+  it("mentions every environment variable listed in .env.example", () => {
+    expect(envKeys.length).toBeGreaterThan(0);
+    const listed = tableRows.map((cell) => /^`([A-Z0-9_]+)`$/.exec(cell)?.[1] ?? "");
+    expect(listed.every((key) => key !== "")).toBe(true);
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const key of envKeys) {
+      expect(listed, key).toContain(key);
+    }
+    expect([...listed].sort()).toEqual([...envKeys].sort());
+  });
+});
