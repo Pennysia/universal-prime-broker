@@ -1,0 +1,59 @@
+{
+  "_provenance": "Constructed from the documented OKX Onchain OS v6 GET /api/v6/dex/aggregator/quote schema (https://web3.okx.com/onchainos/dev-docs/trade/dex-get-quote, checked 2026-12-11) for 0.1 wSOL -> USDC on chainIndex 501. Not a live recorded response.",
+  "code": "0",
+  "msg": "",
+  "data": [
+    {
+      "chainIndex": "501",
+      "swapMode": "exactIn",
+      "fromTokenAmount": "100000000",
+      "toTokenAmount": "14250000",
+      "estimateGasFee": "250000",
+      "tradeFee": "0.0005",
+      "priceImpactPercent": "-0.02",
+      "router": "So11111111111111111111111111111111111111112--EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "tokenSymbol": "wSOL",
+        "decimal": "9",
+        "tokenUnitPrice": "142.5",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenSymbol": "USDC",
+        "decimal": "6",
+        "tokenUnitPrice": "1.0",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "dexRouterList": [
+        {
+          "dexProtocol": {
+            "dexName": "Raydium CLMM",
+            "percent": "100"
+          },
+          "fromToken": {
+            "tokenContractAddress": "So11111111111111111111111111111111111111112",
+            "tokenSymbol": "wSOL",
+            "decimal": "9",
+            "tokenUnitPrice": "142.5",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "toToken": {
+            "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "tokenSymbol": "USDC",
+            "decimal": "6",
+            "tokenUnitPrice": "1.0",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "fromTokenIndex": "0",
+          "toTokenIndex": "1"
+        }
+      ]
+    }
+  ]
+}

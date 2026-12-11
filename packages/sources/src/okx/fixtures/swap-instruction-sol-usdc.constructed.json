@@ -1,0 +1,199 @@
+{
+  "_provenance": "Constructed from the documented OKX Onchain OS v6 GET /api/v6/dex/aggregator/swap-instruction schema (https://web3.okx.com/onchainos/dev-docs/trade/dex-solana-swap-instruction, checked 2026-12-11) and the on-chain Anchor IDL of proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u (swap_tob discriminator aa2955b184501f35, zero commission/platform fee) for 0.1 wSOL -> USDC at 50 bps slippage. Not a live recorded response.",
+  "code": "0",
+  "msg": "",
+  "data": {
+    "addressLookupTableAccount": [
+      "Ga7MuV4c198RzhFvvpEHFVLUHaEDAM1VqW2rr2sJqfxe",
+      "2WejwkssZt7cd2At71Cc4yiev5cAKc5iZt3cZdyL5tkQ",
+      "Ga7MuV4c198RzhFvvpEHFVLUHaEDAM1VqW2rr2sJqfxe"
+    ],
+    "instructionLists": [
+      {
+        "programId": "ComputeBudget111111111111111111111111111111",
+        "accounts": [],
+        "data": "AgY6BAA="
+      },
+      {
+        "programId": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        "accounts": [
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "11111111111111111111111111111111",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "AQ=="
+      },
+      {
+        "programId": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+        "accounts": [
+          {
+            "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            "isSigner": true,
+            "isWritable": true
+          },
+          {
+            "pubkey": "8LjUgMjzZuHj8VdyxzkmLLQVmW4C3gd56md1nLd76TNW",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "So11111111111111111111111111111111111111112",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "ARu4n5mFdZogZAravu7CcizaojWnS6oqka37gdLT5SZn",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "8XrtGP8RG33AnrN2yJ6H3gnXPNQ3dYXKqM72bpzhcsd6",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "DT2krA8vSP96D68nH86eAztZHVM18YB5i4gDXjLBDXm7",
+            "isSigner": false,
+            "isWritable": true
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "11111111111111111111111111111111",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "Ag3hiK9svNixH9Vu5sD2CmK5fyDWrx9a1iVSbZW22bUS",
+            "isSigner": false,
+            "isWritable": false
+          },
+          {
+            "pubkey": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+            "isSigner": false,
+            "isWritable": false
+          }
+        ],
+        "data": "qilVsYRQHzUqAAAAAAAAAADh9QUAAAAAEHDZAAAAAAAyAAEAAAABECcBAAAAAAAAAA=="
+      }
+    ],
+    "routerResult": {
+      "chainIndex": "501",
+      "swapMode": "exactIn",
+      "fromTokenAmount": "100000000",
+      "toTokenAmount": "14250000",
+      "estimateGasFee": "250000",
+      "tradeFee": "0.0005",
+      "priceImpactPercent": "-0.02",
+      "router": "So11111111111111111111111111111111111111112--EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "fromToken": {
+        "tokenContractAddress": "So11111111111111111111111111111111111111112",
+        "tokenSymbol": "wSOL",
+        "decimal": "9",
+        "tokenUnitPrice": "142.5",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "toToken": {
+        "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenSymbol": "USDC",
+        "decimal": "6",
+        "tokenUnitPrice": "1.0",
+        "isHoneyPot": false,
+        "taxRate": "0"
+      },
+      "dexRouterList": [
+        {
+          "dexProtocol": {
+            "dexName": "Raydium CLMM",
+            "percent": "100"
+          },
+          "fromToken": {
+            "tokenContractAddress": "So11111111111111111111111111111111111111112",
+            "tokenSymbol": "wSOL",
+            "decimal": "9",
+            "tokenUnitPrice": "142.5",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "toToken": {
+            "tokenContractAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "tokenSymbol": "USDC",
+            "decimal": "6",
+            "tokenUnitPrice": "1.0",
+            "isHoneyPot": false,
+            "taxRate": "0"
+          },
+          "fromTokenIndex": "0",
+          "toTokenIndex": "1"
+        }
+      ]
+    },
+    "tx": {
+      "from": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+      "to": "proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u",
+      "minReceiveAmount": "14178750",
+      "slippagePercent": "0.5"
+    }
+  }
+}
