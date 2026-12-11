@@ -53,9 +53,14 @@ vendor page changes, and update this file in the same commit.
     server time.
   - `OK-ACCESS-PASSPHRASE`: passphrase chosen when creating the key (`OKX_API_PASSPHRASE`).
   - `OK-ACCESS-SIGN`: `Base64(HMAC-SHA256(secret, prehash))` using `OKX_API_SECRET`.
-  - `OK-ACCESS-PROJECT` (optional): project id (`OKX_PROJECT_ID`), sent only when configured.
   Source: https://web3.okx.com/onchainos/dev-docs/home/api-access-and-usage (2026-12-11) and
   https://web3.okx.com/onchainos/dev-docs/trade/dex-use-swap-solana-quick-start (2026-12-11).
+- Optional header:
+  - `OK-ACCESS-PROJECT`: project id (`OKX_PROJECT_ID`), sent only when configured. Omitted from
+    the current Onchain OS auth doc pages (`api-access-and-usage`, `dex-use-swap-solana-quick-start`,
+    and `developer-portal`, checked 2026-12-11).
+  Source: OKX official SDK https://github.com/okx/okx-dex-sdk (`src/okx/core/http-client.ts`,
+  2026-12-11).
 - Prehash string: `timestamp + METHOD + requestPath + body`, with uppercase HTTP method. For
   `GET`, `requestPath` includes the leading `?` and query string, and `body` is empty. For
   `POST`, `body` is the exact serialized JSON string sent.
