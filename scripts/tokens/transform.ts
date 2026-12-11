@@ -11,6 +11,7 @@
 
 import { parseWire } from "../../packages/core/src/contract/codec";
 import { TokenInfoListSchema, TokenInfoSchema } from "../../packages/core/src/contract/tokens";
+import { parseDecimal } from "../../packages/core/src/decimal";
 import type { TokenInfo } from "../../packages/core/src/model/amount";
 
 export const TOKEN_PROGRAMS: Readonly<Record<string, TokenInfo["program"]>> = {
@@ -46,6 +47,8 @@ export interface PoolFacts {
   address: string;
   baseMint: string;
   quoteMint: string;
+  /** 24 h volume in whole USD (rounded down); null when GeckoTerminal gives none. */
+  volume24hUsd?: bigint | null;
 }
 
 export class ReviewError extends Error {
@@ -109,11 +112,15 @@ export function parsePools(json: unknown): PoolFacts[] {
   if (!Array.isArray(data)) throw new ReviewError("pools: no data array");
   const pools: PoolFacts[] = [];
   for (const pool of data) {
-    const address = str(field(field(pool, "attributes"), "address"));
+    const attributes = field(pool, "attributes");
+    const address = str(field(attributes, "address"));
     const baseMint = relatedMint(pool, "base_token");
     const quoteMint = relatedMint(pool, "quote_token");
+    const volume = str(field(field(attributes, "volume_usd"), "h24"));
+    const parsed = volume === null ? null : parseDecimal(volume, 0, "truncate");
+    const volume24hUsd = parsed?.ok === true ? parsed.value : null;
     if (address !== null && baseMint !== null && quoteMint !== null) {
-      pools.push({ address, baseMint, quoteMint });
+      pools.push({ address, baseMint, quoteMint, volume24hUsd });
     }
   }
   return pools;
@@ -153,7 +160,15 @@ export function reviewToken(
   if (coin.solanaDecimals !== null && coin.solanaDecimals !== account.decimals) {
     problems.push(`decimals: CoinGecko ${coin.solanaDecimals}, chain ${account.decimals}`);
   }
-  const pool = pools.find((p) => p.baseMint === mint || p.quoteMint === mint);
+  // The pool that trades most, not the first GeckoTerminal lists: its listing favours reported
+  // reserves, and on 2026-12-11 it led SOL and USDC with quiet pools claiming billions.
+  const pool = pools
+    .filter((p) => p.baseMint === mint || p.quoteMint === mint)
+    .reduce<PoolFacts | undefined>(
+      (best, p) =>
+        best === undefined || (p.volume24hUsd ?? -1n) > (best.volume24hUsd ?? -1n) ? p : best,
+      undefined,
+    );
   if (pool === undefined) problems.push("no GeckoTerminal pool contains the mint");
   if (problems.length > 0 || program === undefined || pool === undefined) {
     throw new ReviewError(`${input.symbol} (${mint}): ${problems.join("; ")}`);

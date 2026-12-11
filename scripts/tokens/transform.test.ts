@@ -23,7 +23,7 @@ const LOGO = "https://coin-images.coingecko.com/coins/images/1/large/x.png";
 const input = { symbol: "USDC", name: "USD Coin", coingeckoId: "usd-coin" };
 const coin: CoinFacts = { symbol: "usdc", solanaMint: USDC, solanaDecimals: 6, imageUrl: LOGO };
 const account: MintFacts = { owner: SPL, decimals: 6, initialized: true };
-const pools: PoolFacts[] = [{ address: POOL, baseMint: SOL, quoteMint: USDC }];
+const pools: PoolFacts[] = [{ address: POOL, baseMint: SOL, quoteMint: USDC, volume24hUsd: null }];
 
 function mintData(decimals: number, initialized: boolean, length = 82): string {
   const bytes = new Uint8Array(length);
@@ -74,6 +74,28 @@ describe("parsers", () => {
     const json = { data: [pool(POOL, SOL, USDC), { attributes: { address: OTHER_POOL } }] };
     expect(parsePools(json)).toEqual(pools);
     expect(() => parsePools({})).toThrow(ReviewError);
+  });
+
+  it("parsePools reads the 24 h volume in whole dollars", () => {
+    const json = {
+      data: [
+        {
+          attributes: { address: POOL, volume_usd: { h24: "64596444.2848" } },
+          relationships: {
+            base_token: { data: { id: `solana_${SOL}` } },
+            quote_token: { data: { id: `solana_${USDC}` } },
+          },
+        },
+      ],
+    };
+    expect(parsePools(json)[0]?.volume24hUsd).toBe(64_596_444n);
+  });
+
+  it("reviewToken pins the pool that trades most, not the first listed", () => {
+    const quiet = { address: OTHER_POOL, baseMint: USDC, quoteMint: SOL, volume24hUsd: 3_000_000n };
+    const busy = { address: POOL, baseMint: SOL, quoteMint: USDC, volume24hUsd: 64_000_000n };
+    expect(reviewToken(input, coin, account, [quiet, busy]).referencePool).toBe(POOL);
+    expect(reviewToken(input, coin, account, [busy, quiet]).referencePool).toBe(POOL);
   });
 });
 
