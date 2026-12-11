@@ -38,6 +38,9 @@ const ALCHEMY_URL = ["https://solana-mainnet.g.alchemy.com/v2/", "a1".repeat(12)
 const QUIKNODE_URL = ["https://ep.solana-mainnet.quiknode.pro/", "f0".repeat(16), "/"].join("");
 const HELIUS_PATH_URL = ["https://mainnet.helius-rpc.com/v0/", "b2".repeat(12)].join("");
 const HELIUS_TOKEN_URL = ["https://mainnet.helius-rpc.com/?token=", "c3".repeat(12)].join("");
+const HELIUS_SLASHLESS_TOKEN_URL = ["https://mainnet.helius-rpc.com?token=", "c3".repeat(12)].join(
+  "",
+);
 const STRIPE_SK = ["sk", "live", "d4".repeat(12)].join("_");
 const STRIPE_PK = ["pk", "live", "e5".repeat(12)].join("_");
 const GH_CLASSIC = ["ghp", "f6".repeat(16)].join("_");
@@ -164,8 +167,18 @@ const SEEDS: [string, SourceFile, SourceFile][] = [
   ],
   [
     "secret-shapes",
+    f("docs/example.md", `[rpc](${HELIUS_PATH_URL})`),
+    f("docs/example.md", "[rpc](https://mainnet.helius-rpc.com/v0/some-long-document.html)"),
+  ],
+  [
+    "secret-shapes",
     f("docs/example.md", `RPC=${HELIUS_TOKEN_URL}`),
     f("docs/example.md", "RPC=https://mainnet.helius-rpc.com/?api-key=<your Helius API key>"),
+  ],
+  [
+    "secret-shapes",
+    f("docs/example.md", `RPC=${HELIUS_SLASHLESS_TOKEN_URL}`),
+    f("docs/example.md", "RPC=https://mainnet.helius-rpc.com?api-key=<your Helius API key>"),
   ],
   [
     "secret-shapes",

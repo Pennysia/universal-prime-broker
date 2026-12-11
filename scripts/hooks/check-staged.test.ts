@@ -12,6 +12,13 @@ const QUIKNODE_URL = ["https://ep.solana-mainnet.quiknode.pro/", QUIKNODE_KEY, "
 const HELIUS_PATH_KEY = "b2".repeat(12);
 const HELIUS_PATH_URL = ["https://mainnet.helius-rpc.com/v0/", HELIUS_PATH_KEY].join("");
 const HELIUS_TOKEN_URL = ["https://mainnet.helius-rpc.com/?token=", "c3".repeat(12)].join("");
+const HELIUS_SLASHLESS_TOKEN_URL = ["https://mainnet.helius-rpc.com?token=", "c3".repeat(12)].join(
+  "",
+);
+const HELIUS_MULTI_PARAM_URL = [
+  "https://mainnet.helius-rpc.com?swqos_only=true&token=",
+  "c3".repeat(12),
+].join("");
 const STRIPE_SK = ["sk", "live", "d4".repeat(12)].join("_");
 const STRIPE_PK = ["pk", "live", "e5".repeat(12)].join("_");
 const GH_CLASSIC = ["ghp", "f6".repeat(16)].join("_");
@@ -81,17 +88,23 @@ describe("pre-commit secret check", () => {
 
   it("catches RPC path/query keys and provider key prefixes without false positives", () => {
     const bad = [
-      ALCHEMY_URL,
-      QUIKNODE_URL,
-      HELIUS_PATH_URL,
-      HELIUS_TOKEN_URL,
-      STRIPE_SK,
-      STRIPE_PK,
-      GH_CLASSIC,
-      GH_FINE,
+      `const x = "${ALCHEMY_URL}";`,
+      `const x = "${QUIKNODE_URL}";`,
+      `const x = "${HELIUS_PATH_URL}";`,
+      `[rpc](${HELIUS_PATH_URL})`,
+      `url=${HELIUS_PATH_URL},`,
+      `url=${HELIUS_PATH_URL};`,
+      `{${HELIUS_PATH_URL}}`,
+      `const x = "${HELIUS_TOKEN_URL}";`,
+      `const x = "${HELIUS_SLASHLESS_TOKEN_URL}";`,
+      `const x = "${HELIUS_MULTI_PARAM_URL}";`,
+      `const x = "${STRIPE_SK}";`,
+      `const x = "${STRIPE_PK}";`,
+      `const x = "${GH_CLASSIC}";`,
+      `const x = "${GH_FINE}";`,
     ];
     for (const seed of bad) {
-      expect(problems("leak.ts", `const x = "${seed}";`, [])).toEqual([
+      expect(problems("leak.ts", seed, [])).toEqual([
         "leak.ts: contains something shaped like a key",
       ]);
     }
@@ -101,6 +114,8 @@ describe("pre-commit secret check", () => {
       "https://ep.solana-mainnet.quiknode.pro/<your-key>/",
       "https://sender.helius-rpc.com/fast?swqos_only=true",
       "https://mainnet.helius-rpc.com/?api-key=<your Helius API key>",
+      "https://mainnet.helius-rpc.com?token=<your-key>",
+      "[rpc](https://mainnet.helius-rpc.com/v0/some-long-document.html)",
       "sk_live_ prefix docs",
       "pk_live_ prefix docs",
       "ghp_ prefix docs",
