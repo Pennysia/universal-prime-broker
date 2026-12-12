@@ -64,7 +64,7 @@
   text-align: center;
   gap: 16px;
   min-width: 0;
-  padding: 20px 14px 18px;
+  padding: 22px 14px 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
