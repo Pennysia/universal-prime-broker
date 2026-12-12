@@ -17,6 +17,7 @@ import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-accoun
 import { WithdrawModal } from "../account/WithdrawModal";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
+import { PrimeEquityBanner } from "./PrimeEquityBanner";
 import styles from "./pages.module.css";
 import { buildPortfolioSummary } from "./portfolio-math";
 import { type PortfolioTab, parsePortfolioTab } from "./query-params";
@@ -147,13 +148,16 @@ export function PortfolioView({
       </header>
 
       {connectedAddress !== null ? (
-        <UnifiedSummaryStrip
-          summary={summary}
-          perpsAccount={perpsAccount}
-          perpsLoading={perpsLoading}
-          savedTokens={savedTokens}
-          connectedAddress={connectedAddress}
-        />
+        <div className={styles["pfSummaryArea"]}>
+          <PrimeEquityBanner wallet={connectedAddress} fetchFn={fetchFn} />
+          <UnifiedSummaryStrip
+            summary={summary}
+            perpsAccount={perpsAccount}
+            perpsLoading={perpsLoading}
+            savedTokens={savedTokens}
+            connectedAddress={connectedAddress}
+          />
+        </div>
       ) : null}
 
       <PortfolioSide

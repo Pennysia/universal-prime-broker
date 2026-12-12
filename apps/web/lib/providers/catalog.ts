@@ -216,6 +216,15 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     x: "deBridgeFinance",
     docs: "https://docs.debridge.finance",
   },
+  direct_amm: {
+    name: "Direct AMM",
+    category: "amm",
+    kindLabel: "On-chain AMMs",
+    keyed: false,
+    summary:
+      "Direct on-chain Solana AMM quoting and execution over Raydium CPMM and Saber pools via RPC.",
+    site: "https://solana.com",
+  },
 };
 
 export const PROVIDER_PROFILES: readonly ProviderProfile[] = PROVIDER_ORDER.map((id) => ({

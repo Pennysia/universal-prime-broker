@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import { DerivativesMacroStrip } from "./DerivativesMacroStrip";
 import styles from "./Markets.module.css";
 import { sortPerpsSymbols, venueLabel } from "./markets-model";
 import { PerpsMarketTable } from "./PerpsMarketTable";
@@ -107,7 +108,7 @@ export function PerpsScreen({
   const maxLeverageForSelected =
     selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
   const onlineVenues = data ? data.venues.filter((v) => v.ok).length : 0;
-  const totalVenues = data ? data.venues.length : 3;
+  const totalVenues = data ? data.venues.length : 7;
 
   return (
     <article className={styles["page"]}>
@@ -121,7 +122,7 @@ export function PerpsScreen({
           </div>
           <p className={styles["lede"]}>
             Compare live mark prices, index prices, hourly funding rates, open interest, L2 depth,
-            and max leverage across Pacifica, Phoenix Perps, and Jupiter Perps.
+            and max leverage across 7 Solana-native and omnichain perpetual venues.
           </p>
         </div>
         <div className={styles["headerActions"]}>
@@ -160,7 +161,9 @@ export function PerpsScreen({
           <dd className={styles["statValue"]}>
             {onlineVenues} / {totalVenues}
           </dd>
-          <dd className={styles["statNote"]}>Pacifica · Phoenix · Jupiter Perps</dd>
+          <dd className={styles["statNote"]}>
+            Pacifica · Phoenix · Jupiter · Hyperliquid · Orderly · Lighter · Aster
+          </dd>
         </div>
         <div className={styles["stat"]}>
           <dt>Tracked symbols</dt>
@@ -177,6 +180,8 @@ export function PerpsScreen({
           </dd>
         </div>
       </dl>
+
+      <DerivativesMacroStrip />
 
       <div className={styles["perpsGrid"]}>
         <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">

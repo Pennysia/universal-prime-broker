@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
@@ -244,6 +245,7 @@ export function MarketsHub({
             <span className={styles["sectionHint"]}>Live on-chain liquidity &amp; order flow</span>
           </div>
           <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} previewLimit={6} />
+          <DeepPoolsPanel fetchFn={fetchFn} />
         </section>
 
         <MarketsNewsSection

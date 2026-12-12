@@ -51,6 +51,8 @@ export function sourceName(id: SourceId): string {
       return "Relay";
     case "debridge":
       return "deBridge DLN";
+    case "direct_amm":
+      return "Direct AMM";
   }
 }
 

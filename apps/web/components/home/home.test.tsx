@@ -303,7 +303,7 @@ describe("HomePage", () => {
     expect(html).not.toContain("Today&#x27;s Stats");
     expect(html).not.toContain("Sector indices");
     expect(html).not.toContain(">67 tokens<");
-    expect(html).toContain("67 tokens · 18 sources");
+    expect(html).toContain("67 tokens · 19 sources");
     expect(html).not.toMatch(/ style\s*=/);
     const order = [
       html.indexOf("Market pulse"),
