@@ -59,10 +59,10 @@
   min-width: 0;
 }
 
-/* 16% | 68% | 16% proportional peek track with exact gap distribution (0px overflow). */
+/* 21% | 58% | 21% proportional peek track with exact gap distribution (0px overflow). */
 .track {
   display: grid;
-  grid-template-columns: minmax(0, 16fr) minmax(0, 68fr) minmax(0, 16fr);
+  grid-template-columns: minmax(0, 21fr) minmax(0, 58fr) minmax(0, 21fr);
   gap: 14px;
   height: 372px;
   align-items: stretch;
@@ -357,7 +357,7 @@
 
 @media (max-width: 900px) {
   .track {
-    grid-template-columns: minmax(0, 10fr) minmax(0, 80fr) minmax(0, 10fr);
+    grid-template-columns: minmax(0, 14fr) minmax(0, 72fr) minmax(0, 14fr);
     gap: 10px;
     height: 310px;
   }
