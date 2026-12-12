@@ -17,7 +17,7 @@ import {
 import styles from "./HeroHealthCard.module.css";
 
 const MAP_W = 460;
-const MAP_H = 148;
+const MAP_H = 160;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   up3: styles["tileUp3"],
@@ -78,8 +78,8 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
       <span className={styles["head"]}>
         <svg
           className={styles["headIcon"]}
-          width="20"
-          height="20"
+          width="17"
+          height="17"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

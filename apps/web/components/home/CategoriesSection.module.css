@@ -21,10 +21,10 @@
 
 .heading {
   margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
   color: var(--text);
 }
 

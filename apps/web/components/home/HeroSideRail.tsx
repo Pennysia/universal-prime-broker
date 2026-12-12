@@ -93,8 +93,8 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
         <Link href="/category/trending" className={styles["hotHead"]} prefetch={false}>
           <svg
             className={styles["hotHeadIcon"]}
-            width="20"
-            height="20"
+            width="17"
+            height="17"
             viewBox="0 0 24 24"
             fill="currentColor"
             aria-hidden="true"
