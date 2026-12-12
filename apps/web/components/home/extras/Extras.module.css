@@ -308,7 +308,7 @@
   font-size: var(--text-xs);
 }
 
-/* Bundles rail: 300x276 single-link basket cards with logos-only display shelf. */
+/* Bundles rail: 300x286 single-link basket cards with logos-only display shelf. */
 .bundleItem {
   flex: none;
   display: flex;
@@ -321,8 +321,8 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  height: 276px;
-  padding: 18px 20px 18px;
+  height: 286px;
+  padding: 20px 20px 26px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -375,8 +375,8 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 2px var(--space-2);
-  margin-top: 8px;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 .bcardBig {
@@ -386,14 +386,14 @@
 
 .bcardBig > span {
   font-family: var(--font-sans);
-  font-size: 24px;
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
 }
 
 .bcardPerfSub {
   color: var(--text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .bcard .bcardSpark {

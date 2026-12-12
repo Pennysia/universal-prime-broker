@@ -179,7 +179,7 @@ export function BundleCards({ tokens }: BundleCardsProps) {
               <span className={styles["bcardBig"]}>
                 <ChangeBadge value={bundle.change24hPct} variant="arrow" />
               </span>
-              <span className={styles["bcardPerfSub"]}>24h</span>
+              <span className={styles["bcardPerfSub"]}>24 Hours price</span>
             </span>
 
             <DotSpark

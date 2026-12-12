@@ -308,6 +308,7 @@ describe("BundleCards", () => {
       "A whole basket in one checkout.",
       "Mag 7 bundle",
       "7 tokens",
+      "24 Hours price",
       'href="/category/stock#bundle-mag7"',
       'aria-label="Next bundles"',
       ...["Token", "Wrapped", "LST", "Meme", "Stock"].map((n) => `${n} bundle`),
