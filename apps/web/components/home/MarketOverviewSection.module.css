@@ -53,7 +53,7 @@
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
   overflow: hidden;
 }
 
@@ -169,4 +169,14 @@
   .catItem {
     padding: 16px 12px;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .panel {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .panel {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }

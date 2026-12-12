@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
-import { type EnrichedToken, formatPct } from "../../lib/market/catalog";
+import type { EnrichedToken } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { formatRelativeAge, type HeroIntelligenceData, type HeroIntelNews } from "./HeroIntelCards";
@@ -11,11 +11,6 @@ import { useStageSwipe } from "./useStageSwipe";
 
 type NewsWithImage = HeroIntelNews & { readonly imageUrl?: string | null };
 
-export interface NewsTokenStat {
-  readonly symbol: string;
-  readonly change24hPct: number | null;
-}
-
 export interface MarketNewsSlide {
   readonly id: string;
   readonly kicker: string;
@@ -23,35 +18,12 @@ export interface MarketNewsSlide {
   readonly href: string;
   readonly external: boolean;
   readonly imageUrl: string | null;
-  readonly stat: NewsTokenStat | null;
 }
 
 export const NEWS_PER_PAGE = 3;
 const MAX_NEWS_SLIDES = 9;
 const FALLBACK_SYMS = ["CBBTC", "SOL", "ETH", "JUP", "RAY", "BONK"] as const;
 const CG_IMG = /^https:\/\/(?:assets|coin-images)\.coingecko\.com\//;
-
-function matchLeadToken(
-  tokens: readonly EnrichedToken[],
-  ids: readonly string[],
-): EnrichedToken | null {
-  const byKey = new Map<string, EnrichedToken>();
-  for (const t of tokens) {
-    if (t.coingeckoId) byKey.set(t.coingeckoId.toLowerCase(), t);
-    byKey.set(t.symbol.toUpperCase(), t);
-  }
-  for (const id of ids) {
-    const k = id.toLowerCase();
-    const btc = k === "bitcoin" ? (byKey.get("CBBTC") ?? byKey.get("WBTC")) : undefined;
-    const hit = byKey.get(k) ?? btc ?? byKey.get(id.toUpperCase());
-    if (hit) return hit;
-  }
-  for (const sym of FALLBACK_SYMS) {
-    const hit = byKey.get(sym);
-    if (hit) return hit;
-  }
-  return tokens[0] ?? null;
-}
 
 /** Builds up to 9 live CoinGecko news items (falling back to top live Solana tokens). */
 export function buildNewsSlides(
@@ -65,7 +37,6 @@ export function buildNewsSlides(
 
   if (news.length > 0) {
     return news.map((a) => {
-      const lead = matchLeadToken(tokens, a.relatedCoinIds);
       const age = formatRelativeAge(a.postedAt, refMs);
       const src = a.sourceName ?? "CoinGecko";
       return {
@@ -75,7 +46,6 @@ export function buildNewsSlides(
         href: a.url,
         external: true,
         imageUrl: a.imageUrl && CG_IMG.test(a.imageUrl) ? a.imageUrl : null,
-        stat: lead ? { symbol: lead.symbol, change24hPct: lead.change24hPct } : null,
       };
     });
   }
@@ -96,7 +66,6 @@ export function buildNewsSlides(
     href: tokenPath(t.symbol),
     external: false,
     imageUrl: null,
-    stat: { symbol: t.symbol, change24hPct: t.change24hPct },
   }));
 }
 
@@ -184,7 +153,6 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
           <div key={active} className={stackCls}>
             {currentStories.map((slide) => {
               const hasImg = slide.imageUrl !== null;
-              const isUp = slide.stat !== null && (slide.stat.change24hPct ?? 0) >= 0;
               return (
                 <CapsuleLink
                   key={slide.id}
@@ -207,25 +175,8 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
 
                   <span className={styles["capTop"]}>
                     <span className={styles["kicker"]}>{slide.kicker}</span>
-                    <span className={styles["capRight"]}>
-                      {slide.stat ? (
-                        <span className={styles["statPill"]}>
-                          <span className={styles["statSym"]}>{slide.stat.symbol}</span>
-                          {slide.stat.change24hPct !== null ? (
-                            <span
-                              className={cx(
-                                styles["statPct"],
-                                isUp ? styles["toneUp"] : styles["toneDown"],
-                              )}
-                            >
-                              {formatPct(slide.stat.change24hPct)}
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : null}
-                      <span className={styles["extIcon"]} aria-hidden="true">
-                        ↗
-                      </span>
+                    <span className={styles["extIcon"]} aria-hidden="true">
+                      ↗
                     </span>
                   </span>
 
