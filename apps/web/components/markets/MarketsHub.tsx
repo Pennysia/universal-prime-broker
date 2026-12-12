@@ -7,55 +7,47 @@ import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
 import styles from "./MarketsHub.module.css";
-import { MarketsMacroStrip } from "./MarketsMacroStrip";
-import { MarketsMoversNews } from "./MarketsMoversNews";
 import { MarketsNewsSection } from "./MarketsNewsSection";
+import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
 
-export type MarketsTab = "overview" | "universe" | "pools" | "news";
-export const MARKETS_TAB_EVENT = "upb:markets-tab";
+export type MarketsSectionId = "overview" | "universe" | "pools" | "news";
 
-const MARKETS_TABS: readonly { readonly id: MarketsTab; readonly label: string }[] = [
+const MARKETS_SECTIONS: readonly { readonly id: MarketsSectionId; readonly label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "universe", label: "Universe" },
   { id: "pools", label: "DEX Pools" },
   { id: "news", label: "News" },
 ];
 
-const VALID_TABS: Readonly<Record<string, MarketsTab>> = {
+const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   overview: "overview",
   universe: "universe",
   pools: "pools",
   news: "news",
 };
 
-const HASH_TO_TAB: Readonly<Record<string, MarketsTab>> = {
-  "#news": "news",
-  "#trending": "pools",
-  "#movers": "pools",
-  "#universe": "universe",
+const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
+  "#overview": "overview",
   "#health": "overview",
+  "#universe": "universe",
+  "#pools": "pools",
+  "#trending": "pools",
+  "#movers": "overview",
+  "#news": "news",
 };
 
-/** Parses `?tab=overview|universe|pools|news` or legacy `#news`/`#trending`/`#movers`/`#universe` hashes. */
-export function parseMarketsTabFromUrl(search: string, hash: string): MarketsTab | null {
+/** Parses `?tab=...` or `#universe`/`#pools`/`#trending`/`#news` anchor links into a section id. */
+export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
   const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
-  const fromQuery = VALID_TABS[rawTab];
+  const fromQuery = VALID_SECTIONS[rawTab];
   if (fromQuery !== undefined) return fromQuery;
-  const fromHash = HASH_TO_TAB[hash.trim().toLowerCase()];
-  return fromHash ?? null;
-}
-
-/** Validates the `detail` payload of a `"upb:markets-tab"` CustomEvent. */
-export function parseMarketsTabEventDetail(detail: unknown): MarketsTab | null {
-  if (typeof detail !== "string") return null;
-  return VALID_TABS[detail.trim().toLowerCase()] ?? null;
+  return HASH_TO_SECTION[hash.trim().toLowerCase()] ?? null;
 }
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
-  readonly initialTab?: MarketsTab;
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
@@ -63,16 +55,15 @@ export interface MarketsHubProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` Market Health Terminal & tabbed CoinGecko Intelligence Hub. */
+/** `/markets` Scrollable Curated Overview (Health Map, Universe, DEX Pools, News) with scroll-spy tabs. */
 export function MarketsHub({
-  initialTab = "overview",
   initialHealth,
   initialIntelligence,
   initialUniverse,
   nowMs,
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
-  const [tab, setTab] = useState<MarketsTab>(initialTab);
+  const [activeSection, setActiveSection] = useState<MarketsSectionId>("overview");
   const [intelligence, setIntelligence] = useState<MarketIntelligenceWire | null>(
     initialIntelligence ?? null,
   );
@@ -122,39 +113,43 @@ export function MarketsHub({
     [fetchFn],
   );
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const syncFromLocation = (fallbackOverview: boolean) => {
-      const fromUrl = parseMarketsTabFromUrl(window.location.search, window.location.hash);
-      if (fromUrl !== null) setTab(fromUrl);
-      else if (fallbackOverview) setTab("overview");
-    };
-    syncFromLocation(false);
-    const onPopOrHash = () => syncFromLocation(true);
-    const onTabEvent = (event: Event) => {
-      const next = parseMarketsTabEventDetail((event as CustomEvent<unknown>).detail);
-      if (next !== null) setTab(next);
-    };
-    window.addEventListener("popstate", onPopOrHash);
-    window.addEventListener("hashchange", onPopOrHash);
-    window.addEventListener(MARKETS_TAB_EVENT, onTabEvent);
-    return () => {
-      window.removeEventListener("popstate", onPopOrHash);
-      window.removeEventListener("hashchange", onPopOrHash);
-      window.removeEventListener(MARKETS_TAB_EVENT, onTabEvent);
-    };
+  const scrollToSection = useCallback((id: MarketsSectionId) => {
+    setActiveSection(id);
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(id);
+    if (el !== null) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }, []);
 
-  const selectTab = (next: MarketsTab) => {
-    setTab(next);
+  useEffect(() => {
     if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (next === "overview") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
-    url.hash = "";
-    window.history.replaceState(null, "", url);
-    window.dispatchEvent(new CustomEvent(MARKETS_TAB_EVENT, { detail: next }));
-  };
+    const target = parseMarketsSectionFromUrl(window.location.search, window.location.hash);
+    if (target !== null && target !== "overview") {
+      scrollToSection(target);
+    }
+  }, [scrollToSection]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const elements = MARKETS_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null,
+    );
+    if (elements.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const matched = VALID_SECTIONS[entry.target.id];
+            if (matched !== undefined) setActiveSection(matched);
+          }
+        }
+      },
+      { rootMargin: "-20% 0px -65% 0px", threshold: 0 },
+    );
+    for (const el of elements) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (initialIntelligence !== undefined || initialUniverse !== undefined) return;
@@ -171,81 +166,70 @@ export function MarketsHub({
         ? null
         : undefined;
 
-  const poolsIntelligence = intelligence === null ? null : { ...intelligence, news: [] };
-
   return (
     <article className={styles["page"]}>
       <h1 className={styles["srOnly"]}>Markets</h1>
 
-      <div className={styles["tabBar"]} role="tablist" aria-label="Markets sections">
-        {MARKETS_TABS.map((item) => {
-          const active = tab === item.id;
+      <nav className={styles["tabBar"]} aria-label="Market overview sections">
+        {MARKETS_SECTIONS.map((item) => {
+          const active = activeSection === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              id={`markets-tab-${item.id}`}
-              role="tab"
-              aria-selected={active}
-              aria-controls={`markets-panel-${item.id}`}
+              aria-current={active ? "location" : undefined}
               className={cx(styles["tabBtn"], active && styles["tabBtnActive"])}
-              onClick={() => selectTab(item.id)}
+              onClick={() => scrollToSection(item.id)}
             >
               {item.label}
             </button>
           );
         })}
+      </nav>
+
+      <div id="overview" className={styles["anchorSection"]}>
+        <MarketHealthTerminal
+          fetchFn={fetchFn}
+          onSeeAllUniverse={() => scrollToSection("universe")}
+          {...(resolvedInitialHealth === undefined ? {} : { initialHealth: resolvedInitialHealth })}
+        />
       </div>
 
-      {tab === "overview" ? (
-        <div id="markets-panel-overview" role="tabpanel" aria-labelledby="markets-tab-overview">
-          <MarketHealthTerminal
-            fetchFn={fetchFn}
-            onSeeAllUniverse={() => selectTab("universe")}
-            {...(resolvedInitialHealth === undefined
-              ? {}
-              : { initialHealth: resolvedInitialHealth })}
-          />
-        </div>
-      ) : tab === "universe" ? (
-        <div
-          id="markets-panel-universe"
-          role="tabpanel"
-          aria-labelledby="markets-tab-universe"
-          className={styles["tabPanelStack"]}
+      {error !== null ? (
+        <p className={styles["warnBox"]} role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className={styles["sectionsStack"]}>
+        <MarketsUniverseTable universe={universe} loading={loading} previewLimit={10} />
+
+        <section
+          id="pools"
+          className={cx(styles["section"], styles["anchorSection"])}
+          aria-labelledby="pools-heading"
         >
-          {error !== null ? (
-            <p className={styles["warnBox"]} role="alert">
-              {error}
-            </p>
-          ) : null}
-          <MarketsMacroStrip intelligence={intelligence} loading={loading} />
-          <MarketsUniverseTable universe={universe} loading={loading} />
-        </div>
-      ) : tab === "pools" ? (
-        <div
-          id="markets-panel-pools"
-          role="tabpanel"
-          aria-labelledby="markets-tab-pools"
-          className={styles["tabPanelStack"]}
-        >
-          {error !== null ? (
-            <p className={styles["warnBox"]} role="alert">
-              {error}
-            </p>
-          ) : null}
-          <MarketsMoversNews intelligence={poolsIntelligence} nowMs={effectiveNow} />
-        </div>
-      ) : (
-        <div id="markets-panel-news" role="tabpanel" aria-labelledby="markets-tab-news">
-          <MarketsNewsSection news={intelligence?.news ?? []} nowMs={effectiveNow} showEmpty />
-        </div>
-      )}
+          <div className={styles["sectionHead"]}>
+            <h2 id="pools-heading">Solana DEX pools</h2>
+            <span className={styles["sectionHint"]}>Live on-chain liquidity &amp; order flow</span>
+          </div>
+          <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} previewLimit={6} />
+        </section>
+
+        <MarketsNewsSection
+          news={intelligence?.news ?? []}
+          nowMs={effectiveNow}
+          previewCount={4}
+          allNewsHref="/news"
+          showEmpty
+        />
+      </div>
 
       <p className={styles["footNote"]}>
         Market health map, sectors, breadth, trending pools, ecosystem markets, and news powered by
         CoinGecko API. Missing values appear as — and are never synthesized.{" "}
-        <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
+        <Link href="/news">All news</Link> · <Link href="/methodology">Methodology</Link> ·{" "}
+        <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
   );

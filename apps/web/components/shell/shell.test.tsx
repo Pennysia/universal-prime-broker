@@ -71,12 +71,12 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders Primary (Home, Market, News) leftmost before Discover, all 8 Type tabs, and Watchlist", () => {
+  it("renders Primary (Home, Market, News) leftmost before fire-icon Discover, all 8 Type tabs, and Watchlist", () => {
     const html = markup(<CategoryBar pathname="/" />);
     for (const href of [
       'href="/"',
       'href="/markets"',
-      'href="/markets?tab=news"',
+      'href="/news"',
       'href="/category/trending"',
       'href="/category/hot"',
       'href="/new-tokens"',
@@ -104,7 +104,8 @@ describe("CategoryBar and RootLayout shell", () => {
     }
     expect(html.indexOf(">Home<")).toBeLessThan(html.indexOf(">Market<"));
     expect(html.indexOf(">Market<")).toBeLessThan(html.indexOf(">News<"));
-    expect(html.indexOf(">News<")).toBeLessThan(html.indexOf(">Trending<"));
+    expect(html.indexOf(">News<")).toBeLessThan(html.indexOf('title="Discover"'));
+    expect(html.indexOf('title="Discover"')).toBeLessThan(html.indexOf(">Trending<"));
     expect(html).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
     expect(html).not.toMatch(/aria-current="page"[^>]*>Trending</);
     expect(html).toContain(">New<span");
@@ -112,16 +113,16 @@ describe("CategoryBar and RootLayout shell", () => {
 
     const marketHtml = markup(<CategoryBar pathname="/markets" />);
     expect(marketHtml).toMatch(/aria-current="page"[^>]*href="\/markets"[^>]*>Market</);
-    const newsHtml = markup(<CategoryBar pathname="/markets" search="?tab=news" />);
-    expect(newsHtml).toMatch(/aria-current="page"[^>]*href="\/markets\?tab=news"[^>]*>News</);
+    const newsHtml = markup(<CategoryBar pathname="/news" />);
+    expect(newsHtml).toMatch(/aria-current="page"[^>]*href="\/news"[^>]*>News</);
   });
 
   it("resolves Primary, Discover, canonical slugs, legacy aliases, and token pages to their active tab", () => {
     expect(resolveCategoryTabHref("/")).toBe("/");
     expect(resolveCategoryTabHref(null)).toBe("/");
     expect(resolveCategoryTabHref("/markets")).toBe("/markets");
-    expect(resolveCategoryTabHref("/markets", "?tab=news")).toBe("/markets?tab=news");
-    expect(resolveCategoryTabHref("/markets", "", "#news")).toBe("/markets?tab=news");
+    expect(resolveCategoryTabHref("/news")).toBe("/news");
+    expect(resolveCategoryTabHref("/news/latest")).toBe("/news");
     expect(resolveCategoryTabHref("/category/trending")).toBe("/category/trending");
     expect(resolveCategoryTabHref("/category/hot")).toBe("/category/hot");
     expect(resolveCategoryTabHref("/new-tokens")).toBe("/new-tokens");

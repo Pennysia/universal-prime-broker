@@ -62,12 +62,10 @@ const pickBadges = (symbols: readonly string[]) =>
     return t === undefined ? [] : [t];
   });
 
-export const MARKETS_TAB_EVENT = "upb:markets-tab";
-
 export const PRIMARY_TABS = [
   { href: "/", label: "Home" },
   { href: "/markets", label: "Market" },
-  { href: "/markets?tab=news", label: "News" },
+  { href: "/news", label: "News" },
 ] as const;
 
 export const DISCOVER_TABS = [
@@ -112,18 +110,11 @@ const SLUG_TO_HREF: Readonly<Record<string, string>> = {
   commodities: "/category/commodity",
 };
 
-function isNewsTab(search: string, hash: string): boolean {
-  if (hash.toLowerCase() === "#news") return true;
-  const query = search.startsWith("?") ? search.slice(1) : search;
-  return new URLSearchParams(query).get("tab")?.toLowerCase() === "news";
-}
-
-/** Maps a route pathname (canonical, legacy alias, `/markets`, or `/t/[symbol]`) to the active tab href. */
-export function resolveCategoryTabHref(path: string | null, search = "", hash = ""): string | null {
+/** Maps a route pathname (canonical, legacy alias, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
+export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
-  if (path === "/markets" || path.startsWith("/markets/")) {
-    return isNewsTab(search, hash) ? "/markets?tab=news" : "/markets";
-  }
+  if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
+  if (path === "/news" || path.startsWith("/news/")) return "/news";
   if (path === "/category/trending") return "/category/trending";
   if (path === "/category/hot") return "/category/hot";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";

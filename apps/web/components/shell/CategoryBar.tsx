@@ -13,7 +13,6 @@ import {
   DISCOVER_TABS,
   FULL_WATCHLIST_HREF,
   handleRowWheel,
-  MARKETS_TAB_EVENT,
   PRIMARY_TABS,
   resolveCategoryTabHref,
   resolveWatchlistChips,
@@ -82,59 +81,17 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
  * Type (8 canonical token categories), and Watchlist (bookmarked tokens + Add / More),
  * flush on the header's bottom hairline.
  */
-export function CategoryBar({
-  pathname: pathnameProp,
-  search: searchProp,
-  hash: hashProp,
-}: {
-  pathname?: string | null;
-  search?: string;
-  hash?: string;
-}) {
+export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | null }) {
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const { ids } = useBookmarks();
   const rowRef = useRef<HTMLDivElement>(null);
   const { more, step } = useHorizontalRow(rowRef);
-  const [loc, setLoc] = useState({ search: searchProp ?? "", hash: hashProp ?? "" });
-
-  useEffect(() => {
-    if (searchProp !== undefined || hashProp !== undefined) {
-      setLoc({ search: searchProp ?? "", hash: hashProp ?? "" });
-      return;
-    }
-    const sync = () =>
-      setLoc(
-        pathname === null
-          ? { search: "", hash: "" }
-          : { search: window.location.search, hash: window.location.hash },
-      );
-    const onTab = (event: Event) => {
-      const detail = (event as CustomEvent<unknown>).detail;
-      setLoc({ search: detail === "news" ? "?tab=news" : "", hash: "" });
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    window.addEventListener("hashchange", sync);
-    window.addEventListener(MARKETS_TAB_EVENT, onTab);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener(MARKETS_TAB_EVENT, onTab);
-    };
-  }, [pathname, searchProp, hashProp]);
 
   const { savedCount, overflow, shown } = resolveWatchlistChips(ids);
   const active = shown.some((t) => tokenPath(t.symbol) === pathname)
     ? pathname
-    : resolveCategoryTabHref(pathname, loc.search, loc.hash);
-
-  const onPrimaryClick = (href: string) => {
-    if (pathname !== "/markets" || !href.startsWith("/markets")) return;
-    const nextTab = href === "/markets?tab=news" ? "news" : "overview";
-    setLoc({ search: nextTab === "news" ? "?tab=news" : "", hash: "" });
-    window.dispatchEvent(new CustomEvent(MARKETS_TAB_EVENT, { detail: nextTab }));
-  };
+    : resolveCategoryTabHref(pathname);
 
   return (
     <nav className={styles["bar"]} aria-label="Categories">
@@ -149,7 +106,6 @@ export function CategoryBar({
                   className={cx(styles["tab"], tab.href === active && styles["tabOn"])}
                   aria-current={tab.href === active ? "page" : undefined}
                   prefetch={false}
-                  onClick={() => onPrimaryClick(tab.href)}
                 >
                   {tab.label}
                 </Link>
@@ -158,6 +114,11 @@ export function CategoryBar({
           </section>
 
           <section className={styles["group"]} aria-label="Discover">
+            <span className={styles["groupIcon"]} title="Discover" aria-hidden="true">
+              <LineIcon className={styles["groupIconSvg"]} size={15}>
+                <path d="M12 3c.8 3.1 4.2 4.6 5.2 8.2.8 2.8-.6 6-3.2 7.5a5.8 5.8 0 0 1-8.2-5.2c0-2.1 1-4.1 2.2-5.6.2 1.6 1 2.6 2 3.1-.5-2.6.2-5.6 2-8z" />
+              </LineIcon>
+            </span>
             <div className={styles["row"]}>
               {DISCOVER_TABS.map((tab) => (
                 <Link

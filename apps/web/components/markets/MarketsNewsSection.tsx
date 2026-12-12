@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   formatRelativeAge,
   type NewsArticleWire,
@@ -12,6 +13,8 @@ export interface MarketsNewsSectionProps {
   readonly news: readonly NewsArticleWire[];
   readonly nowMs: number;
   readonly showEmpty?: boolean;
+  readonly previewCount?: number;
+  readonly allNewsHref?: string;
 }
 
 function NewsCover({
@@ -55,8 +58,14 @@ function NewsCover({
 }
 
 /** Editorial photo newsroom (`#news`) backed by CoinGecko `/news`. */
-export function MarketsNewsSection({ news, nowMs, showEmpty = false }: MarketsNewsSectionProps) {
-  const articles = news
+export function MarketsNewsSection({
+  news,
+  nowMs,
+  showEmpty = false,
+  previewCount,
+  allNewsHref,
+}: MarketsNewsSectionProps) {
+  const allValid = news
     .map((article) => {
       const href = safeHttpsHref(article.url);
       if (href === null) return null;
@@ -69,15 +78,24 @@ export function MarketsNewsSection({ news, nowMs, showEmpty = false }: MarketsNe
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
+  const articles = previewCount !== undefined ? allValid.slice(0, previewCount) : allValid;
+
   if (articles.length === 0) {
     if (!showEmpty) return null;
     return (
       <section id="news" className={styles["section"]} aria-labelledby="news-heading">
         <div className={styles["sectionHead"]}>
-          <h2 id="news-heading">Crypto news</h2>
-          <span className={styles["sectionHint"]}>
-            Curated by CoinGecko News API · articles open on original publisher
-          </span>
+          <div className={styles["newsHeadLeft"]}>
+            <h2 id="news-heading">Crypto news</h2>
+            <span className={styles["sectionHint"]}>
+              Curated by CoinGecko News API · articles open on original publisher
+            </span>
+          </div>
+          {allNewsHref !== undefined ? (
+            <Link href={allNewsHref} className={styles["allNewsLink"]}>
+              All news →
+            </Link>
+          ) : null}
         </div>
         <p className={styles["emptyBox"]}>No live news articles returned right now.</p>
       </section>
@@ -89,10 +107,17 @@ export function MarketsNewsSection({ news, nowMs, showEmpty = false }: MarketsNe
   return (
     <section id="news" className={styles["section"]} aria-labelledby="news-heading">
       <div className={styles["sectionHead"]}>
-        <h2 id="news-heading">Crypto news</h2>
-        <span className={styles["sectionHint"]}>
-          Curated by CoinGecko News API · articles open on original publisher
-        </span>
+        <div className={styles["newsHeadLeft"]}>
+          <h2 id="news-heading">Crypto news</h2>
+          <span className={styles["sectionHint"]}>
+            Curated by CoinGecko News API · articles open on original publisher
+          </span>
+        </div>
+        {allNewsHref !== undefined ? (
+          <Link href={allNewsHref} className={styles["allNewsLink"]}>
+            All news →
+          </Link>
+        ) : null}
       </div>
 
       {lead !== undefined ? (

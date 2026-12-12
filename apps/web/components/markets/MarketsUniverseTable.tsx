@@ -56,14 +56,19 @@ function sortUniverse(
 export interface MarketsUniverseTableProps {
   readonly universe: TokenUniverseWire | null;
   readonly loading: boolean;
+  readonly previewLimit?: number;
 }
 
 /** Searchable, filterable, sortable 200+ Solana ecosystem token table (`#universe`). */
-export function MarketsUniverseTable({ universe, loading }: MarketsUniverseTableProps) {
+export function MarketsUniverseTable({
+  universe,
+  loading,
+  previewLimit = PAGE_SIZE,
+}: MarketsUniverseTableProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<UniverseFilter>("all");
   const [sortBy, setSortBy] = useState<UniverseSort>("marketCap");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [visibleCount, setVisibleCount] = useState(previewLimit);
 
   const allTokens = universe?.tokens ?? [];
   const perpCount = useMemo(() => allTokens.filter((t) => t.hasPerp).length, [allTokens]);
@@ -263,9 +268,13 @@ export function MarketsUniverseTable({ universe, loading }: MarketsUniverseTable
               <button
                 type="button"
                 className={styles["ghostBtn"]}
-                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                onClick={() =>
+                  setVisibleCount((c) => (c <= previewLimit ? filtered.length : c + PAGE_SIZE))
+                }
               >
-                Show more
+                {shown.length <= previewLimit && query.trim() === "" && filter === "all"
+                  ? `Show all ${filtered.length} tokens`
+                  : "Show more"}
               </button>
             </div>
           ) : null}
