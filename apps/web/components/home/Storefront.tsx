@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
+import { CategoriesSection } from "./CategoriesSection";
 import { Explore } from "./Explore";
 import { BundleCards } from "./extras/BundleCards";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -14,7 +15,6 @@ import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
 import { TopDiscoverStrip } from "./TopDiscoverStrip";
-import { TopEditorialStrip } from "./TopEditorialStrip";
 import editorialStyles from "./TopEditorialStrip.module.css";
 import { TrustSection } from "./TrustSection";
 
@@ -80,7 +80,6 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
     <div className={styles["stack"]}>
       <h1 className={styles["srOnly"]}>Pennysia — Solana Spot &amp; Perps Prime Broker</h1>
       <div className={editorialStyles["heroGroup"]}>
-        <TopDiscoverStrip tokens={tokens} />
         <HeroSpotlight
           tokens={tokens}
           pulse={pulse}
@@ -88,9 +87,10 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           meta={meta}
           intelligence={intelligence}
         />
-        <TopEditorialStrip tokens={tokens} intelligence={intelligence} />
+        <TopDiscoverStrip tokens={tokens} />
       </div>
-      <MarketOverviewSection tokens={tokens} />
+      <MarketOverviewSection tokens={tokens} intelligence={intelligence} />
+      <CategoriesSection tokens={tokens} />
       <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
