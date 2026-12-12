@@ -123,7 +123,7 @@ function ReviewedDiscoverCard({
   readonly rows: readonly EnrichedToken[];
 }) {
   return (
-    <article className={styles["card"]}>
+    <div className={styles["col"]}>
       <Link href={href} className={styles["headLink"]}>
         <CardIcon kind={iconKind} />
         <span>{title}</span>
@@ -131,27 +131,34 @@ function ReviewedDiscoverCard({
           ›
         </span>
       </Link>
-      <ul className={styles["list"]}>
-        {rows.map((token) => (
-          <li key={token.mint}>
-            <Link href={tokenPath(token.symbol)} className={styles["row"]}>
-              <span className={styles["left"]}>
-                <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={24} />
-                <span className={styles["name"]}>{token.name}</span>
-              </span>
-              <span className={styles["right"]}>
-                <span className={styles["price"]}>{formatUsd(token.priceUsd)}</span>
-                <ChangeBadge
-                  value={token.change24hPct}
-                  variant="arrow"
-                  className={styles["change"] ?? ""}
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </article>
+      <article className={styles["card"]}>
+        <ul className={styles["list"]}>
+          {rows.map((token) => (
+            <li key={token.mint}>
+              <Link href={tokenPath(token.symbol)} className={styles["row"]}>
+                <span className={styles["left"]}>
+                  <TokenLogo
+                    url={token.logoUrl}
+                    mint={token.mint}
+                    symbol={token.symbol}
+                    size={24}
+                  />
+                  <span className={styles["name"]}>{token.name}</span>
+                </span>
+                <span className={styles["right"]}>
+                  <span className={styles["price"]}>{formatUsd(token.priceUsd)}</span>
+                  <ChangeBadge
+                    value={token.change24hPct}
+                    variant="arrow"
+                    className={styles["change"] ?? ""}
+                  />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </article>
+    </div>
   );
 }
 
@@ -161,7 +168,7 @@ export interface TopDiscoverStripProps {
   readonly nowMs?: number;
 }
 
-/** 3-card top discovery strip (Trending, Hot, New — top 5 each) rendered above HeroSpotlight. */
+/** 3-card discovery strip (Trending, Hot, New — top 5 each) rendered below HeroSpotlight. */
 export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscoverStripProps) {
   const [liveNew, setLiveNew] = useState<readonly LaunchpadToken[] | null>(() =>
     initialNewTokens !== undefined ? initialNewTokens : (cachedNew?.tokens ?? null),
@@ -204,7 +211,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscove
           rows={trending}
         />
         <ReviewedDiscoverCard title="Hot" href="/category/hot" iconKind="hot" rows={hot} />
-        <article className={styles["card"]}>
+        <div className={styles["col"]}>
           <Link href="/new-tokens" className={styles["headLink"]}>
             <CardIcon kind="new" />
             <span>New</span>
@@ -212,50 +219,54 @@ export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscove
               ›
             </span>
           </Link>
-          {newRows.length === 0 ? (
-            <div className={styles["emptyBox"]}>
-              <p className={styles["emptyText"]}>
-                {loadingNew
-                  ? "Scanning newly created Solana pools…"
-                  : "Live launchpad scanner updates as new pools open."}
-              </p>
-              <Link href="/new-tokens" className={styles["emptyLink"]}>
-                Open new-tokens scanner →
-              </Link>
-            </div>
-          ) : (
-            <ul className={styles["list"]}>
-              {newRows.map((tok) => {
-                const reviewed = byMint.get(tok.mint);
-                const href = reviewed ? tokenPath(reviewed.symbol) : "/new-tokens";
-                const label = tok.name.trim() || tok.symbol;
-                const refMs = nowMs ?? tok.observedAt;
-                const age = formatRelativeAge(tok.createdAt, refMs);
-                const meta =
-                  tok.liquidityUsd !== null ? `Liq ${formatCompact(tok.liquidityUsd)}` : age || "—";
-                return (
-                  <li key={`${tok.mint}-${tok.poolAddress}`}>
-                    <Link href={href} className={styles["row"]}>
-                      <span className={styles["left"]}>
-                        <TokenLogo
-                          url={reviewed?.logoUrl ?? null}
-                          mint={tok.mint}
-                          symbol={tok.symbol}
-                          size={24}
-                        />
-                        <span className={styles["name"]}>{label}</span>
-                      </span>
-                      <span className={styles["right"]}>
-                        <span className={styles["price"]}>{formatDecimalUsd(tok.priceUsd)}</span>
-                        <span className={styles["subMeta"]}>{meta}</span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </article>
+          <article className={styles["card"]}>
+            {newRows.length === 0 ? (
+              <div className={styles["emptyBox"]}>
+                <p className={styles["emptyText"]}>
+                  {loadingNew
+                    ? "Scanning newly created Solana pools…"
+                    : "Live launchpad scanner updates as new pools open."}
+                </p>
+                <Link href="/new-tokens" className={styles["emptyLink"]}>
+                  Open new-tokens scanner →
+                </Link>
+              </div>
+            ) : (
+              <ul className={styles["list"]}>
+                {newRows.map((tok) => {
+                  const reviewed = byMint.get(tok.mint);
+                  const href = reviewed ? tokenPath(reviewed.symbol) : "/new-tokens";
+                  const label = tok.name.trim() || tok.symbol;
+                  const refMs = nowMs ?? tok.observedAt;
+                  const age = formatRelativeAge(tok.createdAt, refMs);
+                  const meta =
+                    tok.liquidityUsd !== null
+                      ? `Liq ${formatCompact(tok.liquidityUsd)}`
+                      : age || "—";
+                  return (
+                    <li key={`${tok.mint}-${tok.poolAddress}`}>
+                      <Link href={href} className={styles["row"]}>
+                        <span className={styles["left"]}>
+                          <TokenLogo
+                            url={reviewed?.logoUrl ?? null}
+                            mint={tok.mint}
+                            symbol={tok.symbol}
+                            size={24}
+                          />
+                          <span className={styles["name"]}>{label}</span>
+                        </span>
+                        <span className={styles["right"]}>
+                          <span className={styles["price"]}>{formatDecimalUsd(tok.priceUsd)}</span>
+                          <span className={styles["subMeta"]}>{meta}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </article>
+        </div>
       </div>
     </section>
   );

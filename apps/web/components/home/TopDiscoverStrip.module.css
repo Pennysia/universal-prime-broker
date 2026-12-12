@@ -11,8 +11,17 @@
   gap: var(--space-3);
 }
 
+.col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .card {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -20,8 +29,8 @@
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--well);
-  box-shadow: var(--shadow-1);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  box-shadow: none;
 }
 
 .headLink {
@@ -29,7 +38,7 @@
   align-items: center;
   gap: 7px;
   width: fit-content;
-  margin-bottom: 2px;
+  padding-left: 2px;
   color: var(--text);
   font-size: var(--text-base);
   font-weight: var(--weight-bold);
@@ -175,6 +184,16 @@
   text-underline-offset: 3px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .card {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .card {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+}
+
 @media (max-width: 960px) {
   .grid {
     display: flex;
@@ -189,7 +208,7 @@
     display: none;
   }
 
-  .card {
+  .col {
     flex: 0 0 min(320px, 86%);
     scroll-snap-align: start;
   }
