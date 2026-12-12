@@ -26,6 +26,7 @@ import { TokenOffersPanel } from "./TokenOffersPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenRail } from "./TokenRail";
 import { TokenSentimentCard } from "./TokenSentimentCard";
+import { TopHoldersPanel } from "./TopHoldersPanel";
 import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
 
@@ -197,11 +198,14 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                 profile={initialProfile}
                 sentiment={<TokenSentimentCard token={token} initialProfile={initialProfile} />}
                 depth={
-                  <TokenDepthCard
-                    mint={token.mint}
-                    symbol={token.symbol}
-                    decimals={token.decimals}
-                  />
+                  <>
+                    <TokenDepthCard
+                      mint={token.mint}
+                      symbol={token.symbol}
+                      decimals={token.decimals}
+                    />
+                    <TopHoldersPanel symbol={token.symbol} />
+                  </>
                 }
               />
             }

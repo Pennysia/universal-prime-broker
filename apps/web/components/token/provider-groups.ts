@@ -32,6 +32,7 @@ const PROVIDER_GROUP: Readonly<Record<ProviderId, Exclude<OfferFilterGroup, "all
   delora: "dexs",
   sunrise: "dexs",
   lifi: "dexs",
+  direct_amm: "dexs",
   oneinch: "intent",
   dflow: "intent",
   relay: "intent",
