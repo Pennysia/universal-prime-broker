@@ -1,39 +1,103 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg"><title>Pennysia</title>
-<rect width="512" height="512" fill="#FFFFFF"/>
-
-<path d="M276.099 351.303C276.099 391.177 243.775 423.501 203.901 423.501C164.029 423.5 131.704 391.176 131.704 351.303V281.995H160.583V351.303C160.583 375.227 179.978 394.621 203.901 394.622C227.825 394.622 247.22 375.227 247.22 351.303V279.107H247.221V250.228H247.22V166.479H276.099V351.303ZM244.333 279.106L160.583 279.107H131.704V250.228H244.333V279.106ZM160.585 134.713V163.591H160.583V247.34H131.704V134.713H131.71V134.706H348.301C388.174 134.706 420.499 167.03 420.499 206.903C420.499 246.776 388.175 279.099 348.302 279.099H278.986V250.228H348.295C372.219 250.228 391.613 230.834 391.613 206.91C391.613 182.986 372.219 163.591 348.295 163.591H163.473V134.713H160.585Z" fill="#18182B"/>
-<path d="M131.704 110.159C131.704 102.184 138.169 95.7194 146.143 95.7194V95.7194C154.118 95.7194 160.583 102.184 160.583 110.159V247.333H131.704V110.159Z" fill="url(#g0)"/>
-<path d="M99.9394 163.584C91.9647 163.584 85.5 157.12 85.5 149.145V149.145C85.5 141.17 91.9647 134.706 99.9394 134.706H128.818V163.584H99.9394Z" fill="url(#g1)"/>
-<path d="M247.22 102.939C247.22 94.9644 253.684 88.4996 261.659 88.4996V88.4996C269.634 88.4996 276.098 94.9644 276.098 102.939V131.818H247.22V102.939Z" fill="url(#g2)"/>
-<path d="M102.826 279.099C94.8515 279.099 88.3867 272.635 88.3867 264.66V264.66C88.3867 256.685 94.8514 250.221 102.826 250.221H244.332V279.099H102.826Z" fill="url(#g3)"/>
-<path d="M304.978 134.706C312.952 134.706 319.417 141.17 319.417 149.145V149.145C319.417 157.12 312.952 163.584 304.978 163.584H163.472V134.706H304.978Z" fill="url(#g4)"/>
-<path d="M131.704 105.827C131.704 97.8523 138.169 91.3876 146.143 91.3876V91.3876C154.118 91.3876 160.583 97.8523 160.583 105.827V247.333H131.704V105.827Z" fill="url(#g5)"/>
-<path d="M247.22 166.472H276.098V322.418H247.22V166.472Z" fill="url(#g6)"/>
-
-
 <defs>
-<linearGradient id="g0" x1="146.143" y1="95.7194" x2="146.143" y2="247.333" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#2E2F46"/><stop offset="0.355625" stop-color="#19192A"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g1" x1="85.5" y1="149.145" x2="128.818" y2="149.145" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#555C6F"/><stop offset="0.8125" stop-color="#19192A"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g2" x1="261.659" y1="88.4996" x2="261.659" y2="131.818" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#2E2F46"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g3" x1="88.3867" y1="264.66" x2="244.332" y2="264.66" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#555C6F"/><stop offset="0.584533" stop-color="#18182B"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g4" x1="319.417" y1="149.145" x2="163.472" y2="149.145" gradientUnits="userSpaceOnUse">
-  <stop offset="0.224595" stop-color="#18182B"/><stop offset="0.509713" stop-color="#404656"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g5" x1="146.143" y1="91.3876" x2="146.143" y2="247.333" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#555C6F"/><stop offset="0.584533" stop-color="#18182B"/><stop offset="0.975962" stop-color="#19192A"/>
-</linearGradient>
-<linearGradient id="g6" x1="261.659" y1="191.741" x2="261.659" y2="307.256" gradientUnits="userSpaceOnUse">
-  <stop stop-color="#18182B"/><stop offset="0.365355" stop-color="#555C6F"/><stop offset="0.746615" stop-color="#19192A"/>
-</linearGradient>
+  <clipPath id="sqClip">
+    <path d="M158 10H354C424 10 456 10 479 33C502 56 502 88 502 158V354C502 424 502 456 479 479C456 502 424 502 354 502H158C88 502 56 502 33 479C10 456 10 424 10 354V158C10 88 10 56 33 33C56 10 88 10 158 10Z"/>
+  </clipPath>
+
+  <!-- Tactile 3D pearl-white tile gradient -->
+  <linearGradient id="tileBase" x1="256" y1="10" x2="256" y2="502" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FFFFFF"/>
+    <stop offset="0.46" stop-color="#F7F8FC"/>
+    <stop offset="0.84" stop-color="#E3E7F1"/>
+    <stop offset="1" stop-color="#D4DBE8"/>
+  </linearGradient>
+
+  <!-- Soft overhead 3D dome sheen -->
+  <radialGradient id="tileSheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 76) rotate(90) scale(280 350)">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.98"/>
+    <stop offset="0.58" stop-color="#FFFFFF" stop-opacity="0.3"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+  <!-- Subtle lower-edge bounce glow -->
+  <radialGradient id="tileBounce" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 496) rotate(-90) scale(110 260)">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+  <!-- Crisp inner specular top rim + cool lower bevel -->
+  <linearGradient id="innerBevel" x1="256" y1="10" x2="256" y2="502" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
+    <stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0.65"/>
+    <stop offset="0.72" stop-color="#B8C1D6" stop-opacity="0.18"/>
+    <stop offset="1" stop-color="#94A0BA" stop-opacity="0.52"/>
+  </linearGradient>
+
+  <!-- Subtle outer contour so the white squircle stays sharp on both dark and light browser tabs -->
+  <linearGradient id="outerEdge" x1="256" y1="10" x2="256" y2="502" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#D5DCE8" stop-opacity="0.7"/>
+    <stop offset="0.5" stop-color="#BDC6D8" stop-opacity="0.45"/>
+    <stop offset="1" stop-color="#7C87A0" stop-opacity="0.55"/>
+  </linearGradient>
+
+  <!-- Soft 3D elevation shadow under the Pennysia monogram -->
+  <filter id="markShadow" x="56" y="64" width="400" height="404" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#18182B" flood-opacity="0.22"/>
+  </filter>
+
+  <!-- Authentic Pennysia monogram metallic gradients -->
+  <linearGradient id="gMain" x1="131" y1="134" x2="420" y2="424" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#292B42"/>
+    <stop offset="0.45" stop-color="#18182B"/>
+    <stop offset="1" stop-color="#101120"/>
+  </linearGradient>
+  <linearGradient id="g0" x1="146.143" y1="95.7194" x2="146.143" y2="247.333" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#383B57"/><stop offset="0.355625" stop-color="#19192A"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g1" x1="85.5" y1="149.145" x2="128.818" y2="149.145" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#60687F"/><stop offset="0.8125" stop-color="#19192A"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g2" x1="261.659" y1="88.4996" x2="261.659" y2="131.818" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#383B57"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g3" x1="88.3867" y1="264.66" x2="244.332" y2="264.66" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#60687F"/><stop offset="0.584533" stop-color="#18182B"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g4" x1="319.417" y1="149.145" x2="163.472" y2="149.145" gradientUnits="userSpaceOnUse">
+    <stop offset="0.224595" stop-color="#18182B"/><stop offset="0.509713" stop-color="#4B5266"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g5" x1="146.143" y1="91.3876" x2="146.143" y2="247.333" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#60687F"/><stop offset="0.584533" stop-color="#18182B"/><stop offset="0.975962" stop-color="#19192A"/>
+  </linearGradient>
+  <linearGradient id="g6" x1="261.659" y1="191.741" x2="261.659" y2="307.256" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#18182B"/><stop offset="0.365355" stop-color="#60687F"/><stop offset="0.746615" stop-color="#19192A"/>
+  </linearGradient>
 </defs>
 
+<!-- 3D Squircle white background -->
+<g clip-path="url(#sqClip)">
+  <rect x="10" y="10" width="492" height="492" fill="url(#tileBase)"/>
+  <rect x="10" y="10" width="492" height="492" fill="url(#tileSheen)"/>
+  <rect x="10" y="10" width="492" height="492" fill="url(#tileBounce)"/>
+  <!-- Glossy top specular lip -->
+  <path d="M158 14H354C420 14 452 14 474 36C482 44 487 54 491 66C442 44 358 34 256 34C154 34 70 44 21 66C25 54 30 44 38 36C60 14 92 14 158 14Z" fill="#FFFFFF" fill-opacity="0.82"/>
+  <!-- Inner 3D bevel stroke -->
+  <path d="M161 16H351C419 16 450 16 473 39C496 62 496 93 496 161V351C496 419 496 450 473 473C450 496 419 496 351 496H161C93 496 62 496 39 473C16 450 16 419 16 351V161C16 93 16 62 39 39C62 16 93 16 161 16Z" stroke="url(#innerBevel)" stroke-width="11"/>
+</g>
+
+<!-- Crisp outer squircle hairline -->
+<path d="M158 10.75H354C423.6 10.75 455.5 10.75 478.4 33.6C501.25 56.5 501.25 88.4 501.25 158V354C501.25 423.6 501.25 455.5 478.4 478.4C455.5 501.25 423.6 501.25 354 501.25H158C88.4 501.25 56.5 501.25 33.6 478.4C10.75 455.5 10.75 423.6 10.75 354V158C10.75 88.4 10.75 56.5 33.6 33.6C56.5 10.75 88.4 10.75 158 10.75Z" stroke="url(#outerEdge)" stroke-width="1.5"/>
+
+<!-- Elevated Pennysia monogram -->
+<g filter="url(#markShadow)" transform="translate(256 256) scale(0.92) translate(-256 -256)">
+  <path d="M276.099 351.303C276.099 391.177 243.775 423.501 203.901 423.501C164.029 423.5 131.704 391.176 131.704 351.303V281.995H160.583V351.303C160.583 375.227 179.978 394.621 203.901 394.622C227.825 394.622 247.22 375.227 247.22 351.303V279.107H247.221V250.228H247.22V166.479H276.099V351.303ZM244.333 279.106L160.583 279.107H131.704V250.228H244.333V279.106ZM160.585 134.713V163.591H160.583V247.34H131.704V134.713H131.71V134.706H348.301C388.174 134.706 420.499 167.03 420.499 206.903C420.499 246.776 388.175 279.099 348.302 279.099H278.986V250.228H348.295C372.219 250.228 391.613 230.834 391.613 206.91C391.613 182.986 372.219 163.591 348.295 163.591H163.473V134.713H160.585Z" fill="url(#gMain)"/>
+  <path d="M131.704 110.159C131.704 102.184 138.169 95.7194 146.143 95.7194V95.7194C154.118 95.7194 160.583 102.184 160.583 110.159V247.333H131.704V110.159Z" fill="url(#g0)"/>
+  <path d="M99.9394 163.584C91.9647 163.584 85.5 157.12 85.5 149.145V149.145C85.5 141.17 91.9647 134.706 99.9394 134.706H128.818V163.584H99.9394Z" fill="url(#g1)"/>
+  <path d="M247.22 102.939C247.22 94.9644 253.684 88.4996 261.659 88.4996V88.4996C269.634 88.4996 276.098 94.9644 276.098 102.939V131.818H247.22V102.939Z" fill="url(#g2)"/>
+  <path d="M102.826 279.099C94.8515 279.099 88.3867 272.635 88.3867 264.66V264.66C88.3867 256.685 94.8514 250.221 102.826 250.221H244.332V279.099H102.826Z" fill="url(#g3)"/>
+  <path d="M304.978 134.706C312.952 134.706 319.417 141.17 319.417 149.145V149.145C319.417 157.12 312.952 163.584 304.978 163.584H163.472V134.706H304.978Z" fill="url(#g4)"/>
+  <path d="M131.704 105.827C131.704 97.8523 138.169 91.3876 146.143 91.3876V91.3876C154.118 91.3876 160.583 97.8523 160.583 105.827V247.333H131.704V105.827Z" fill="url(#g5)"/>
+  <path d="M247.22 166.472H276.098V322.418H247.22V166.472Z" fill="url(#g6)"/>
+</g>
 </svg>
