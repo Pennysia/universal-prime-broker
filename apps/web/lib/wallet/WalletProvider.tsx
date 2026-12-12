@@ -13,7 +13,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type Discovery, discover, type UsableWallet } from "./discover";
-import { createWalletStore, type WalletMemory, type WalletState, type WalletStore } from "./store";
+import {
+  createWalletStore,
+  type WalletMemory,
+  type WalletSigner,
+  type WalletState,
+  type WalletStore,
+} from "./store";
 
 export interface WalletAuth {
   readonly mode: "standard" | "privy";
@@ -146,6 +152,13 @@ export function useWalletStore(): WalletStore {
 export function useWallet(): WalletState {
   const { store } = useWalletContext();
   return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/** Reactive connected signer exposing signTransaction, signMessage, and signAllTransactions. */
+export function useWalletSigner(): WalletSigner | null {
+  const { store } = useWalletContext();
+  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return useMemo(() => (state.status === "connected" ? store.signer() : null), [store, state]);
 }
 
 export function useWalletAuth(): WalletAuth {

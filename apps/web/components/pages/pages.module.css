@@ -68,24 +68,34 @@
   gap: var(--space-2);
 }
 
-.primaryLink {
+.primaryLink,
+.primaryBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: var(--control-h-sm);
   padding: 0 var(--space-4);
+  border: 0;
   border-radius: var(--radius-pill);
   background: var(--primary);
   color: var(--on-primary);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   text-decoration: none;
+  cursor: pointer;
   transition: background var(--dur-1) var(--ease);
 }
 
-.primaryLink:hover {
+.primaryLink:hover,
+.primaryBtn:hover:not(:disabled) {
   background: var(--primary-hover);
   text-decoration: none;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ghostLink,
@@ -795,6 +805,179 @@
 
 .bundleTokenSym {
   font-weight: var(--weight-medium);
+}
+
+.bundleCheckout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.bundleControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.bundleInputWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bundleInputLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.bundleInputBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--well);
+}
+
+.bundleInputBox:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.bundleDollar,
+.bundleUnit {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.bundleInput {
+  width: 96px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.bundleInput:focus {
+  outline: none;
+}
+
+.bundlePresets {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bundlePresetBtn {
+  min-height: var(--control-h-sm);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.bundlePresetBtn:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.bundlePresetActive {
+  background: var(--selected);
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.bundleCtaGroup {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.bundleCushionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bundleCushionRow strong {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.bundleWarn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--negative-soft);
+  color: var(--negative);
+  font-size: var(--text-xs);
+}
+
+.bundleOk {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: var(--text-xs);
+}
+
+.bundleLegToken {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bundleStatusCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.bundleTxLink {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bundleLegErr {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-xs);
+  color: var(--negative);
 }
 
 /* Toolbar (Category & Bookmarks controls matching homepage Explore) */

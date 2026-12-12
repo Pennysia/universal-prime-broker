@@ -5,6 +5,7 @@ import type { EnrichedToken } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
+import { BundleBuyCard } from "./BundleBuyCard";
 import styles from "./pages.module.css";
 import { COMPARE_MAX } from "./query-params";
 
@@ -15,7 +16,7 @@ export interface CategoryBundleCardProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Anchorable equal-weight basket card on /category/[slug] linked from homepage Bundles cards. */
+/** Anchorable equal-weight basket card on /category/[slug] with one-checkout BundleBuy. */
 export function CategoryBundleCard({ anchor, title, about, tokens }: CategoryBundleCardProps) {
   if (tokens.length < 2) return null;
 
@@ -42,8 +43,8 @@ export function CategoryBundleCard({ anchor, title, about, tokens }: CategoryBun
           <Link href={compareHref} className={styles["ghostLink"]}>
             Compare basket
           </Link>
-          <Link href="/swap" className={styles["primaryLink"]}>
-            Swap tokens →
+          <Link href="/swap" className={styles["ghostLink"]}>
+            Single swap →
           </Link>
         </div>
       </div>
@@ -59,6 +60,8 @@ export function CategoryBundleCard({ anchor, title, about, tokens }: CategoryBun
           </li>
         ))}
       </ul>
+
+      <BundleBuyCard title={title} tokens={tokens} />
     </section>
   );
 }

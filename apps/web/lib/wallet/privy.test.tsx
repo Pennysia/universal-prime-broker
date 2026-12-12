@@ -1,4 +1,4 @@
-import { type UnixMs, wallet } from "@upb/core/model/amount";
+import { type UnixMs, unixMs, wallet } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { Avatar } from "../../components/wallet/Avatar";
 import { PrivyWalletButtonView } from "../../components/wallet/PrivyWalletButtonView";
@@ -19,9 +19,11 @@ import {
   type PasskeyFlowPatch,
   runPasskeyContinue,
   selectActiveWallet,
+  signPrivyAllTransactions,
+  signPrivyMessage,
 } from "./privy-helpers";
 import { PrivyWalletProvider, toWalletState } from "./privy-lazy";
-import type { WalletState } from "./store";
+import { WalletError, type WalletState } from "./store";
 import type { WalletAuth } from "./WalletProvider";
 
 const noop = () => {};
@@ -46,6 +48,8 @@ function makeSnapshot(patch: Partial<PrivySnapshot> = {}): PrivySnapshot {
     openSignIn: noop,
     signOut: asyncNoop,
     signTransaction: async (_tx: Uint8Array, _expiresAt: UnixMs) => new Uint8Array(),
+    signMessage: async (_msg: Uint8Array) => new Uint8Array(64).fill(1),
+    signAllTransactions: async () => [],
     exportKey: null,
     ...patch,
   };
@@ -339,23 +343,17 @@ describe("SignInModalView", () => {
 });
 
 describe("privy-helpers", () => {
-  it("detects missing/unregistered passkey errors without matching user cancellation", () => {
+  it("handles passkey errors, captcha errors, errorText, and active wallet selection", () => {
     expect(isMissingPasskeyError(new Error("No passkey found for this origin"))).toBe(true);
     expect(isMissingPasskeyError("credential not_found")).toBe(true);
     expect(isMissingPasskeyError(new Error("Unrecognized credential"))).toBe(true);
     expect(isMissingPasskeyError(new Error("The operation was aborted by user"))).toBe(false);
     expect(isMissingPasskeyError("exited_auth_flow")).toBe(false);
-  });
-
-  it("detects captcha errors and extracts safe fallback error messages", () => {
     expect(isCaptchaError(new Error("Turnstile verification failed"))).toBe(true);
     expect(isCaptchaError("network_error")).toBe(false);
     expect(errorText(new Error("Specific error"), "fallback")).toBe("Specific error");
     expect(errorText("", "fallback")).toBe("fallback");
     expect(errorText(null, "fallback")).toBe("fallback");
-  });
-
-  it("selects the active wallet by primary address, then embedded Privy wallet, then first wallet", () => {
     const ext = { address: "Ext111", standardWallet: { name: "Phantom" } };
     const emb = { address: "Emb222", standardWallet: { name: "Privy" } };
     expect(selectActiveWallet(false, "Ext111", [ext, emb])).toBeNull();
@@ -421,5 +419,78 @@ describe("privy-helpers", () => {
       markKnown: () => undefined,
     });
     expect(cancelPatches.at(-1)).toEqual({ busy: null });
+  });
+
+  it("signPrivyMessage verifies 64-byte signature and maps rejections and disconnects", async () => {
+    const msg = new TextEncoder().encode('{"type":"create_market_order"}');
+    const goodSig = new Uint8Array(64).fill(5);
+    expect(await signPrivyMessage({}, ADDR, async () => ({ signature: goodSig }), msg)).toEqual(
+      goodSig,
+    );
+    await expect(
+      signPrivyMessage(null, null, async () => ({ signature: goodSig }), msg),
+    ).rejects.toMatchObject({ code: "not_connected" });
+    const rejectSign = async () => {
+      throw Object.assign(new Error("User rejected"), { code: 4001 });
+    };
+    await expect(signPrivyMessage({}, ADDR, rejectSign, msg)).rejects.toMatchObject({
+      code: "rejected",
+    });
+    await expect(
+      signPrivyMessage({}, ADDR, async () => ({ signature: new Uint8Array(64) }), msg),
+    ).rejects.toMatchObject({ code: "failed" });
+  });
+
+  it("signPrivyAllTransactions signs sequentially and refuses tampered or expired bytes", async () => {
+    const mkTx = (tag: number) => {
+      const b = new Uint8Array(1 + 64 + 4);
+      b[0] = 1;
+      b.set([0x80, 1, 2, tag], 65);
+      return b;
+    };
+    const [tx1, tx2] = [mkTx(1), mkTx(2)];
+    const seen: number[] = [];
+    const okSign = async ({ transaction }: { transaction: Uint8Array }) => {
+      seen.push(transaction.at(-1) ?? 0);
+      const out = transaction.slice();
+      out.fill(8, 1, 65);
+      return { signedTransaction: out };
+    };
+    const signed = await signPrivyAllTransactions(
+      {},
+      ADDR,
+      okSign,
+      [
+        { wire: tx1, expiresAt: unixMs(2_000) },
+        { wire: tx2, expiresAt: unixMs(3_000) },
+      ],
+      () => 1_000,
+    );
+    expect(seen).toEqual([1, 2]);
+    expect(signed).toHaveLength(2);
+    const tamperSign = async ({ transaction }: { transaction: Uint8Array }) => {
+      const out = transaction.slice();
+      out.fill(8, 1, 65);
+      out[out.length - 1] = 255;
+      return { signedTransaction: out };
+    };
+    await expect(
+      signPrivyAllTransactions(
+        {},
+        ADDR,
+        tamperSign,
+        [{ wire: tx1, expiresAt: unixMs(2_000) }],
+        () => 1_000,
+      ),
+    ).rejects.toBeInstanceOf(WalletError);
+    await expect(
+      signPrivyAllTransactions(
+        {},
+        ADDR,
+        okSign,
+        [{ wire: tx1, expiresAt: unixMs(1_000) }],
+        () => 1_000,
+      ),
+    ).rejects.toMatchObject({ code: "expired" });
   });
 });

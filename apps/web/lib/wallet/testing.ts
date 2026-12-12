@@ -14,6 +14,7 @@ export interface FakeWalletOptions {
   versions?: readonly ("legacy" | 0 | 1)[];
   connect?: boolean;
   sign?: boolean;
+  signMessage?: boolean;
   events?: boolean;
   address?: string;
 }
@@ -26,6 +27,7 @@ export interface FakeWallet {
   authorized: boolean;
   connects: { silent: boolean }[];
   signed: Uint8Array[];
+  signedMessages: Uint8Array[];
   emit(change: StandardEventsChangeProperties): void;
   /** Answers the signature requests held by the "manual" behaviour. */
   release(): void;
@@ -56,6 +58,7 @@ export function fakeWallet(options: FakeWalletOptions = {}): FakeWallet {
     authorized: false,
     connects: [],
     signed: [],
+    signedMessages: [],
     emit: (change) => {
       for (const listener of listeners) listener(change);
     },
@@ -82,18 +85,44 @@ export function fakeWallet(options: FakeWalletOptions = {}): FakeWallet {
       version: "1.0.0",
       supportedTransactionVersions: options.versions ?? ["legacy", 0],
       signTransaction: (...inputs: { transaction: Uint8Array }[]) => {
-        const input = inputs[0];
-        if (input === undefined) return Promise.reject(new Error("no input"));
-        fake.signed.push(input.transaction);
+        if (inputs.length === 0) return Promise.reject(new Error("no input"));
+        for (const input of inputs) fake.signed.push(input.transaction);
         if (fake.behaviour === "reject") return Promise.reject(userRejection());
         if (fake.behaviour === "hang") return new Promise(() => {});
-        const out = input.transaction.slice();
-        out.fill(9, 1, 65);
+        const outputs = inputs.map((input, index) => {
+          const out = input.transaction.slice();
+          out.fill(9, 1, 65);
+          if (fake.behaviour === "tamper" && index === inputs.length - 1) {
+            out[out.length - 1] = (out.at(-1) ?? 0) ^ 1;
+          }
+          return { signedTransaction: out };
+        });
         if (fake.behaviour === "manual") {
-          return new Promise((resolve) => held.push(() => resolve([{ signedTransaction: out }])));
+          return new Promise((resolve) => held.push(() => resolve(outputs)));
         }
-        if (fake.behaviour === "tamper") out[out.length - 1] = (out.at(-1) ?? 0) ^ 1;
-        return Promise.resolve([{ signedTransaction: out }]);
+        return Promise.resolve(outputs);
+      },
+    };
+  }
+  if (options.signMessage !== false) {
+    features["solana:signMessage"] = {
+      version: "1.0.0",
+      signMessage: (...inputs: { message: Uint8Array }[]) => {
+        const input = inputs[0];
+        if (input === undefined) return Promise.reject(new Error("no input"));
+        fake.signedMessages.push(input.message);
+        if (fake.behaviour === "reject") return Promise.reject(userRejection());
+        if (fake.behaviour === "hang") return new Promise(() => {});
+        const signature = new Uint8Array(64).fill(7);
+        const signedMessage = input.message.slice();
+        if (fake.behaviour === "tamper" && signedMessage.length > 0) {
+          signedMessage[0] = (signedMessage[0] ?? 0) ^ 1;
+        }
+        const out = [{ signedMessage, signature, signatureType: "ed25519" as const }];
+        if (fake.behaviour === "manual") {
+          return new Promise((resolve) => held.push(() => resolve(out)));
+        }
+        return Promise.resolve(out);
       },
     };
   }

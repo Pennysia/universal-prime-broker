@@ -48,7 +48,7 @@ function focusTradePanel(): void {
 export function TokenProduct({ token, initialProfile = null }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
-  const perp = usePerpTrade(token.symbol, side, wallet.address);
+  const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer);
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const tier = initialProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
@@ -257,6 +257,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             onSlippageChange={(slippageBps) => store.setInputs({ slippageBps })}
             onTickChange={vm.setTick}
             onAction={vm.onAction}
+            onConnect={vm.openSignIn}
             onWalletPick={(name) => {
               const target = wallets.find((w) => w.name === name);
               if (target !== undefined) void walletStore.connect(target);

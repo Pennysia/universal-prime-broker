@@ -1,7 +1,12 @@
-import { wallet } from "@upb/core/model/amount";
+import { unixMs, wallet } from "@upb/core/model/amount";
+import { fixedClock } from "@upb/testkit/clock";
+import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { structure } from "../../lib/ui/testing";
-import type { WalletState } from "../../lib/wallet/store";
+import { walletErrorLine } from "../../lib/wallet/copy";
+import { type UsableWallet, usable } from "../../lib/wallet/discover";
+import { createWalletStore, WalletError, type WalletState } from "../../lib/wallet/store";
+import { fakeWallet } from "../../lib/wallet/testing";
 import { WalletButtonView } from "./WalletButton";
 import { WalletPicker } from "./WalletPicker";
 
@@ -104,5 +109,31 @@ describe("WalletButtonView", () => {
     const html = view(state, open);
     for (const text of has) expect(html).toContain(text);
     for (const text of hasNot) expect(html).not.toContain(text);
+  });
+});
+
+describe("wallet signing error copy and store batch/message guards", () => {
+  it("explains unsupported message signing cleanly", () => {
+    expect(walletErrorLine("unsupported")).toBe("This wallet cannot sign messages.");
+  });
+
+  it("refuses signMessage when unsupported and refuses tampered signAllTransactions bytes", async () => {
+    const clock = fixedClock();
+    const store = createWalletStore({ clock, timers: fakeTimers(clock) });
+    const fake = fakeWallet({ name: "BasicWallet", signMessage: false });
+    await store.connect(usable(fake.wallet) as UsableWallet);
+    const signer = store.signer();
+    expect(signer).not.toBeNull();
+    await expect(signer?.signMessage(new Uint8Array([1, 2]))).rejects.toMatchObject({
+      code: "unsupported",
+    });
+
+    const wire = new Uint8Array(1 + 64 + 4);
+    wire[0] = 1;
+    wire.set([0x80, 1, 2, 3], 65);
+    fake.behaviour = "tamper";
+    await expect(
+      signer?.signAllTransactions([{ wire, expiresAt: unixMs(clock.now() + 5_000) }]),
+    ).rejects.toBeInstanceOf(WalletError);
   });
 });

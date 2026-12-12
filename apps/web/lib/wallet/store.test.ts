@@ -303,9 +303,17 @@ describe("helpers", () => {
 
 it("the store has no way to send", () => {
   const { store } = setup();
-  expect(Object.keys(store).sort()).toEqual(
-    ["cancelConnect", "connect", "disconnect", "get", "reconnect", "signer", "subscribe"].sort(),
-  );
+  expect(Object.keys(store).sort()).toEqual([
+    "cancelConnect",
+    "connect",
+    "disconnect",
+    "get",
+    "reconnect",
+    "signAllTransactions",
+    "signMessage",
+    "signer",
+    "subscribe",
+  ]);
 });
 
 /** A second on-curve address (the Token program id). */
@@ -401,5 +409,67 @@ describe("silent reconnect", () => {
     expect(remembered.now()).toBe("Phantom");
     store.disconnect();
     expect(remembered.now()).toBeNull();
+  });
+});
+
+describe("signMessage and signAllTransactions", () => {
+  it("signs raw message bytes and refuses rejection, tampered bytes, or unsupported wallets", async () => {
+    const s = await connected();
+    const msg = new TextEncoder().encode('{"action":"open","symbol":"SOL"}');
+    const sig = await s.signer.signMessage(msg);
+    expect(sig).toBeInstanceOf(Uint8Array);
+    expect(sig.length).toBe(64);
+    expect(s.fake.signedMessages).toEqual([msg]);
+
+    s.fake.behaviour = "reject";
+    expect(await codeOf(s.store.signMessage(msg))).toBe("rejected");
+
+    s.fake.behaviour = "tamper";
+    expect(await codeOf(s.signer.signMessage(msg))).toBe("changed");
+
+    const clock = fixedClock();
+    const store = createWalletStore({ clock, timers: fakeTimers(clock) });
+    const noMsg = fakeWallet({ name: "LegacyOnly", signMessage: false });
+    await store.connect(usable(noMsg.wallet) as UsableWallet);
+    expect(await codeOf(store.signMessage(msg))).toBe("unsupported");
+  });
+
+  it("aborts an in-flight signMessage on disconnect", async () => {
+    const s = await connected();
+    s.fake.behaviour = "manual";
+    const pending = s.signer.signMessage(new Uint8Array([1, 2, 3]));
+    s.store.disconnect();
+    expect(await codeOf(pending)).toBe("not_connected");
+  });
+
+  it("signs a batch of transactions verifying exact bytes on every item", async () => {
+    const s = await connected();
+    const tx1 = unsigned();
+    const tx2 = unsigned();
+    tx2[tx2.length - 1] = 99;
+    const items = [
+      { wire: tx1, expiresAt: s.at(5_000) },
+      { wire: tx2, expiresAt: s.at(10_000) },
+    ];
+    const signed = await s.signer.signAllTransactions(items);
+    expect(signed).toHaveLength(2);
+    expect(sameMessage(tx1, signed[0] as Uint8Array)).toBe(true);
+    expect(sameMessage(tx2, signed[1] as Uint8Array)).toBe(true);
+
+    s.fake.behaviour = "tamper";
+    expect(await codeOf(s.store.signAllTransactions(items))).toBe("changed");
+
+    s.fake.behaviour = "reject";
+    expect(await codeOf(s.signer.signAllTransactions(items))).toBe("rejected");
+
+    s.fake.behaviour = "sign";
+    expect(
+      await codeOf(
+        s.signer.signAllTransactions([
+          { wire: tx1, expiresAt: s.at(5_000) },
+          { wire: tx2, expiresAt: s.at(0) },
+        ]),
+      ),
+    ).toBe("expired");
   });
 });

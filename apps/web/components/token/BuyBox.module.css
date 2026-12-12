@@ -545,6 +545,111 @@
   text-align: center;
 }
 
+.perpActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.perpCta {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.perpCta:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.perpCta:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.perpSecondary {
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.perpSecondary:hover:not(:disabled) {
+  background: var(--surface-raised);
+}
+
+.perpStatus {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.perpSuccess {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--positive);
+  border-radius: var(--radius-sm);
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: var(--text-xs);
+}
+
+.perpSuccessHead,
+.perpErrorRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.perpErrorRow {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--negative);
+  border-radius: var(--radius-sm);
+  background: var(--negative-soft);
+  color: var(--negative);
+  font-size: var(--text-xs);
+}
+
+.perpOrderMeta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.perpDismiss {
+  border: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .posBox {
   display: flex;
   flex-direction: column;
@@ -567,7 +672,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .posItem {
@@ -578,6 +683,33 @@
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+.posRight {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.posCloseBtn {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+  background: var(--raised);
+  color: var(--negative);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.posCloseBtn:hover:not(:disabled) {
+  border-color: var(--negative);
+  background: var(--negative-soft);
+}
+
+.posCloseBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .srOnly {

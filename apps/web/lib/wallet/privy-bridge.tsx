@@ -9,59 +9,40 @@ import {
   usePrivy,
   useSignupWithPasskey,
 } from "@privy-io/react-auth";
-import { useExportWallet, useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
-import type { UnixMs, Wallet } from "@upb/core/model/amount";
+import {
+  useExportWallet,
+  useSignMessage,
+  useSignTransaction,
+  useWallets,
+} from "@privy-io/react-auth/solana";
+import type { UnixMs } from "@upb/core/model/amount";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   type SignInBusy,
   type SignInMethod,
   SignInModalView,
-  type SignInModalViewProps,
 } from "../../components/wallet/SignInModal";
 import { isInAppBrowser } from "./privy-config";
 import {
   buildPrivyConfig,
+  CLOSED_PRIVY_MODAL,
   errorText,
-  isCaptchaError,
   isEmbeddedWallet,
   markPasskeyKnown,
+  type PrivyModalState,
+  type PrivySnapshot,
   runPasskeyContinue,
-  SOLANA_MAINNET_CHAIN,
   selectActiveWallet,
+  signPrivyAllTransactions,
+  signPrivyMessage,
+  signPrivyTransaction,
+  submitPrivyEmail,
   validSolanaWallet,
 } from "./privy-helpers";
-import { isUserRejection, sameMessage, WalletError } from "./store";
+import { isUserRejection, type SignTransactionItem } from "./store";
 
-type ModalState = Pick<
-  SignInModalViewProps,
-  "open" | "step" | "email" | "code" | "busy" | "error"
-> & {
-  readonly passkeyFallback: boolean;
-};
-
-const CLOSED: ModalState = {
-  open: false,
-  step: "choose",
-  email: "",
-  code: "",
-  busy: null,
-  error: null,
-  passkeyFallback: false,
-};
-
-export interface PrivySnapshot {
-  readonly ready: boolean;
-  readonly authenticated: boolean;
-  readonly address: Wallet | null;
-  readonly walletName: string | null;
-  readonly embedded: boolean;
-  readonly authError: string | null;
-  readonly openSignIn: () => void;
-  readonly signOut: () => Promise<void>;
-  readonly signTransaction: (transaction: Uint8Array, expiresAt: UnixMs) => Promise<Uint8Array>;
-  readonly exportKey: (() => Promise<void>) | null;
-}
+export type { PrivySnapshot };
 
 export interface PrivySignInProps {
   readonly appId: string;
@@ -82,8 +63,8 @@ export function PrivySignIn({ appId, nonce, onSnapshot }: PrivySignInProps) {
 function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => void }) {
   const { ready, authenticated, user, logout } = usePrivy();
   const [authError, setAuthError] = useState<string | null>(null);
-  const [modal, setModal] = useState<ModalState>(CLOSED);
-  const patch = useCallback((p: Partial<ModalState>) => setModal((m) => ({ ...m, ...p })), []);
+  const [modal, setModal] = useState<PrivyModalState>(CLOSED_PRIVY_MODAL);
+  const patch = useCallback((p: Partial<PrivyModalState>) => setModal((m) => ({ ...m, ...p })), []);
   const closeModal = useCallback(
     () => patch({ open: false, busy: null, error: null, passkeyFallback: false }),
     [patch],
@@ -118,6 +99,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const { signupWithPasskey } = useSignupWithPasskey({ onComplete: onPasskeyDone });
   const { wallets } = useWallets();
   const { signTransaction: privySign } = useSignTransaction();
+  const { signMessage: privySignMessage } = useSignMessage();
   const { exportWallet } = useExportWallet();
 
   useEffect(() => {
@@ -132,8 +114,16 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const address = validSolanaWallet(active?.address);
   const embedded = active !== null && isEmbeddedWallet(active);
   const walletName = active ? (embedded ? "Pennysia wallet" : active.standardWallet.name) : null;
-  const latest = useRef({ login, logout, privySign, exportWallet, active, address });
-  latest.current = { login, logout, privySign, exportWallet, active, address };
+  const latest = useRef({
+    login,
+    logout,
+    privySign,
+    privySignMessage,
+    exportWallet,
+    active,
+    address,
+  });
+  latest.current = { login, logout, privySign, privySignMessage, exportWallet, active, address };
 
   const openSignIn = useCallback(() => {
     setAuthError(null);
@@ -164,25 +154,21 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
     [loginWithPasskey, signupWithPasskey, patch],
   );
 
-  const onSubmitEmail = useCallback(async () => {
-    const trimmed = modal.email.trim();
-    if (!trimmed.includes("@")) return patch({ error: "Enter a valid email address." });
-    patch({ busy: "email", error: null });
-    try {
-      await sendCode({ email: trimmed });
-      patch({ email: trimmed, code: "", step: "code", busy: null });
-    } catch (err) {
-      if (isCaptchaError(err)) {
-        closeModal();
-        latest.current.login({
-          loginMethods: ["email"],
-          prefill: { type: "email", value: trimmed },
-        });
-        return;
-      }
-      patch({ busy: null, error: errorText(err, "Could not send verification code.") });
-    }
-  }, [modal.email, sendCode, closeModal, patch]);
+  const onSubmitEmail = useCallback(
+    () =>
+      submitPrivyEmail({
+        email: modal.email,
+        sendCode,
+        closeModal,
+        patch,
+        fallbackLogin: (email) =>
+          latest.current.login({
+            loginMethods: ["email"],
+            prefill: { type: "email", value: email },
+          }),
+      }),
+    [modal.email, sendCode, closeModal, patch],
+  );
 
   const onMethod = useCallback(
     (method: SignInMethod) => {
@@ -217,24 +203,34 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   }, []);
 
   const signTransaction = useCallback(
-    async (transaction: Uint8Array, expiresAt: UnixMs): Promise<Uint8Array> => {
-      const { active: w, address: addr, privySign: sign } = latest.current;
-      if (w === null || addr === null) throw new WalletError("not_connected");
-      if (expiresAt - Date.now() <= 0) throw new WalletError("expired");
-      try {
-        const { signedTransaction: s } = await sign({
-          transaction,
-          wallet: w,
-          chain: SOLANA_MAINNET_CHAIN,
-        });
-        if (!(s instanceof Uint8Array) || !sameMessage(transaction, s))
-          throw new WalletError("changed");
-        return s;
-      } catch (err) {
-        if (err instanceof WalletError) throw err;
-        throw new WalletError(isUserRejection(err) ? "rejected" : "failed");
-      }
-    },
+    (tx: Uint8Array, exp: UnixMs) =>
+      signPrivyTransaction(
+        latest.current.active,
+        latest.current.address,
+        latest.current.privySign,
+        tx,
+        exp,
+      ),
+    [],
+  );
+  const signMessage = useCallback(
+    (msg: Uint8Array) =>
+      signPrivyMessage(
+        latest.current.active,
+        latest.current.address,
+        latest.current.privySignMessage,
+        msg,
+      ),
+    [],
+  );
+  const signAllTransactions = useCallback(
+    (items: readonly SignTransactionItem[]) =>
+      signPrivyAllTransactions(
+        latest.current.active,
+        latest.current.address,
+        latest.current.privySign,
+        items,
+      ),
     [],
   );
 
@@ -251,6 +247,8 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       openSignIn,
       signOut,
       signTransaction,
+      signMessage,
+      signAllTransactions,
       exportKey: embedded ? exportKey : null,
     });
   }, [
@@ -263,6 +261,8 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
     openSignIn,
     signOut,
     signTransaction,
+    signMessage,
+    signAllTransactions,
     exportKey,
   ]);
 

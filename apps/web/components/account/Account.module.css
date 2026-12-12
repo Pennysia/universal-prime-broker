@@ -553,6 +553,68 @@
   color: var(--warn);
 }
 
+.actionStack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.actionCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.closePosBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--negative);
+  border-radius: var(--radius-pill);
+  background: var(--negative-soft);
+  color: var(--negative);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
+}
+
+.closePosBtn:hover:not(:disabled) {
+  background: var(--negative);
+  color: var(--on-primary);
+}
+
+.closePosBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.closeOk {
+  font-size: var(--text-xs);
+  color: var(--positive);
+}
+
+.closeOk a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.closeErr {
+  font-size: var(--text-xs);
+  color: var(--negative);
+  max-width: 240px;
+  white-space: normal;
+  text-align: right;
+}
+
 @media (max-width: 760px) {
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

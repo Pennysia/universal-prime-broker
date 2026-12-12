@@ -15,6 +15,8 @@ export function walletErrorLine(code: WalletErrorCode): string {
       return "The wallet changed the transaction.";
     case "no_account":
       return "The wallet gave no account that can sign.";
+    case "unsupported":
+      return "This wallet cannot sign messages.";
     case "failed":
       return "The wallet failed.";
   }

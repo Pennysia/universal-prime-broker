@@ -52,6 +52,7 @@ export interface BuyBoxProps {
   readonly onSlippageChange: (bps: number) => void;
   readonly onTickChange: (tick: Tick | null) => void;
   readonly onAction: (action: CtaAction) => void;
+  readonly onConnect?: (() => void) | undefined;
   readonly onWalletPick: (name: string) => void;
   readonly onWalletCancel: () => void;
   readonly onTouch: () => void;
@@ -234,16 +235,6 @@ export function BuyBox(props: BuyBoxProps) {
           ) : null}
 
           <SwapButton state={props.cta} onAction={props.onAction} />
-
-          {props.pickerOpen ? (
-            <WalletPicker
-              wallets={props.wallets}
-              connecting={props.walletConnecting}
-              error={props.walletError}
-              onPick={props.onWalletPick}
-              onCancel={props.onWalletCancel}
-            />
-          ) : null}
         </>
       ) : perp !== undefined ? (
         <PerpTradeBox
@@ -257,8 +248,28 @@ export function BuyBox(props: BuyBoxProps) {
           loading={perp.loading}
           error={perp.error}
           positions={perp.positions}
+          connected={connected}
+          execState={perp.execState}
           onCollateralChange={perp.setCollateralUsd}
           onSelectVenue={perp.setSelectedVenue}
+          onConnect={() => {
+            if (props.onConnect) props.onConnect();
+            else props.onAction("connect");
+          }}
+          onSubmitOrder={perp.submitOrder}
+          onDeposit={perp.depositMargin}
+          onClosePosition={perp.closePosition}
+          onDismissExec={perp.dismissExec}
+        />
+      ) : null}
+
+      {props.pickerOpen ? (
+        <WalletPicker
+          wallets={props.wallets}
+          connecting={props.walletConnecting}
+          error={props.walletError}
+          onPick={props.onWalletPick}
+          onCancel={props.onWalletCancel}
         />
       ) : null}
     </aside>

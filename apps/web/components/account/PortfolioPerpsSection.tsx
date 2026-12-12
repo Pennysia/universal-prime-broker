@@ -1,19 +1,23 @@
 "use client";
 
-import { DASH } from "@upb/core/format";
 import Link from "next/link";
-import { cx } from "../../lib/ui/cx";
+import { useContext, useState, useSyncExternalStore } from "react";
+import type { WalletSigner } from "../../lib/wallet/signing";
+import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
+import { PortfolioPerpRow, type RowCloseState } from "./PortfolioPerpRow";
 import {
-  formatSignedUsdDecimal,
   formatUsdDecimal,
   PERPS_ACCOUNT_VENUE_LABELS,
   type PerpsAccountPositionWire,
   type PerpsAccountWire,
-  parseSignedUsdE18,
-  perpManageHref,
 } from "./perps-account-api";
+import { closePerpPosition } from "./perps-close";
+
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+const noSub = () => () => {};
+const noSnap = () => null;
 
 export interface PortfolioPerpsSectionProps {
   readonly connected: boolean;
@@ -21,55 +25,12 @@ export interface PortfolioPerpsSectionProps {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onRetry?: (() => void) | undefined;
+  readonly signerOverride?: WalletSigner | null;
+  readonly fetchFn?: typeof fetch;
 }
 
-function pnlToneClass(text: string | null): string | undefined {
-  const val = parseSignedUsdE18(text);
-  if (val === null || val === 0n) return undefined;
-  return val > 0n ? styles["metricPositive"] : styles["metricNegative"];
-}
-
-function formatBaseSize(sizeBase: string): string {
-  const trimmed = sizeBase.trim();
-  return trimmed === "" ? DASH : trimmed;
-}
-
-function PositionRow({ position }: { readonly position: PerpsAccountPositionWire }) {
-  const venueName = PERPS_ACCOUNT_VENUE_LABELS[position.venue];
-  const href = perpManageHref(position.symbol, 5);
-  return (
-    <tr>
-      <td>
-        <div className={styles["pairCell"]}>
-          <span className={styles["pairTitle"]}>{position.symbol}-PERP</span>
-          <span className={styles["pairSub"]}>
-            {venueName} · {position.isolated ? "Isolated" : "Cross"}
-          </span>
-        </div>
-      </td>
-      <td>
-        <Badge tone={position.side === "long" ? "positive" : "negative"}>
-          {position.side === "long" ? "Long" : "Short"}
-        </Badge>
-      </td>
-      <td className={styles["numeric"]}>{formatBaseSize(position.sizeBase)}</td>
-      <td className={styles["numeric"]}>{formatUsdDecimal(position.entryPriceUsd)}</td>
-      <td className={styles["numeric"]}>{formatUsdDecimal(position.markPriceUsd)}</td>
-      <td className={styles["numeric"]}>{formatUsdDecimal(position.collateralUsd)}</td>
-      <td className={cx(styles["numeric"], pnlToneClass(position.unrealizedPnlUsd))}>
-        {formatSignedUsdDecimal(position.unrealizedPnlUsd)}
-      </td>
-      <td className={cx(styles["numeric"], pnlToneClass(position.fundingUsd))}>
-        {formatSignedUsdDecimal(position.fundingUsd)}
-      </td>
-      <td className={styles["numeric"]}>{formatUsdDecimal(position.liquidationPriceUsd)}</td>
-      <td className={styles["numeric"]}>
-        <Link href={href} className={styles["orderLink"]}>
-          Manage / Trade →
-        </Link>
-      </td>
-    </tr>
-  );
+function positionKey(pos: PerpsAccountPositionWire): string {
+  return `${pos.venue}-${pos.symbol}-${pos.side}`;
 }
 
 /** Live perpetual positions & venue equity summary for `/portfolio`. */
@@ -79,7 +40,42 @@ export function PortfolioPerpsSection({
   loading,
   error,
   onRetry,
+  signerOverride,
+  fetchFn = defaultFetch,
 }: PortfolioPerpsSectionProps) {
+  const walletCtx = useContext(WalletContext);
+  const walletState = useSyncExternalStore(
+    walletCtx?.store.subscribe ?? noSub,
+    walletCtx?.store.get ?? noSnap,
+    walletCtx?.store.get ?? noSnap,
+  );
+  const liveSigner =
+    walletCtx !== null && walletState?.status === "connected" ? walletCtx.store.signer() : null;
+  const signer = signerOverride !== undefined ? signerOverride : liveSigner;
+
+  const [closeMap, setCloseMap] = useState<Readonly<Record<string, RowCloseState>>>({});
+
+  const handleClosePosition = async (pos: PerpsAccountPositionWire) => {
+    if (signer === null) return;
+    const key = positionKey(pos);
+    setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase: "building" } }));
+    const res = await closePerpPosition({
+      position: pos,
+      signer,
+      fetchFn,
+      onPhase: (phase) => setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase } })),
+    });
+    if (res.ok) {
+      setCloseMap((prev) => ({
+        ...prev,
+        [key]: { kind: "done", signature: res.signature, venueOrderId: res.venueOrderId },
+      }));
+      onRetry?.();
+    } else {
+      setCloseMap((prev) => ({ ...prev, [key]: { kind: "error", message: res.message } }));
+    }
+  };
+
   return (
     <section
       id="portfolio-panel-positions"
@@ -90,11 +86,7 @@ export function PortfolioPerpsSection({
       <div className={styles["cardHead"]}>
         <div className={styles["cardTitleGroup"]}>
           <h2 className={styles["cardTitle"]}>Perp positions</h2>
-          {account !== null ? (
-            <Badge tone="neutral">
-              {account.positions.length} {account.positions.length === 1 ? "open" : "open"}
-            </Badge>
-          ) : null}
+          {account !== null ? <Badge tone="neutral">{account.positions.length} open</Badge> : null}
         </div>
         <Link href="/perps" className={styles["csvLink"]}>
           Open Perps terminal →
@@ -193,9 +185,18 @@ export function PortfolioPerpsSection({
               </tr>
             </thead>
             <tbody>
-              {account.positions.map((pos) => (
-                <PositionRow key={`${pos.venue}-${pos.symbol}-${pos.side}`} position={pos} />
-              ))}
+              {account.positions.map((pos) => {
+                const key = positionKey(pos);
+                return (
+                  <PortfolioPerpRow
+                    key={key}
+                    position={pos}
+                    canClose={signer !== null}
+                    closeState={closeMap[key]}
+                    onClose={(target) => void handleClosePosition(target)}
+                  />
+                );
+              })}
             </tbody>
           </table>
         </div>

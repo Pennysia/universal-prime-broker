@@ -26,6 +26,7 @@ import { useRenderAt, useTrade } from "../../lib/trade/useTrade";
 import {
   useWallet,
   useWalletAuth,
+  useWalletSigner,
   useWalletStore,
   useWallets,
 } from "../../lib/wallet/WalletProvider";
@@ -49,6 +50,7 @@ export function useTokenProductState(token: TokenInfo) {
   const marketRes = useResource("market", (api, signal) => api.market({ signal }));
 
   const wallet = useWallet();
+  const signer = useWalletSigner();
   const walletAuth = useWalletAuth();
   const walletStore = useWalletStore();
   const wallets = useWallets();
@@ -67,10 +69,6 @@ export function useTokenProductState(token: TokenInfo) {
     const base = apiTokens ?? REVIEWED_TOKENS;
     return base.some((item) => item.mint === token.mint) ? base : [token, ...base];
   }, [apiTokens, token]);
-  const tradeTokens = useMemo(
-    () => (apiTokens === null ? null : allTokens),
-    [apiTokens, allTokens],
-  );
   const meta = metaRes.data;
   const walletBalances = balancesRes.data;
   const bootError = tokensRes.error ?? metaRes.error;
@@ -89,7 +87,7 @@ export function useTokenProductState(token: TokenInfo) {
     [token.symbol],
   );
 
-  const { state, store, fetcher } = useTrade(tradeTokens, wallet.address, initialPair);
+  const { state, store, fetcher } = useTrade(allTokens, wallet.address, initialPair);
   const { runner, event, recoveredOrderId, dismissRecovered } = useOrder();
 
   const [preferredCounterMint, setPreferredCounterMint] = useState<Mint | null>(null);
@@ -188,14 +186,16 @@ export function useTokenProductState(token: TokenInfo) {
     fetcher.fetch();
   };
 
+  const openSignIn = () => {
+    if (walletAuth.mode === "privy") walletAuth.openSignIn?.();
+    else setPicking(true);
+  };
+
   const onAction = (action: CtaAction) => {
     const fresh = ctaState(ctaInput(Date.now()));
     if (!fresh.enabled || fresh.action !== action) return;
     assertCta(fresh, action);
-    if (action === "connect") {
-      if (walletAuth.mode === "privy") walletAuth.openSignIn?.();
-      else setPicking(true);
-    }
+    if (action === "connect") openSignIn();
     if (action === "requote") fetcher.fetch();
     if (action === "requote_swap") rebuild();
     if (action === "swap") startSwap(offer);
@@ -229,10 +229,12 @@ export function useTokenProductState(token: TokenInfo) {
     allTokens,
     meta,
     wallet,
+    signer,
     walletStore,
     wallets,
     walletBalances,
     bookmarks,
+    openSignIn,
     bootError,
     bootErrorPrefix:
       tokensRes.error !== null ? "Could not load token list: " : "Could not load service info: ",

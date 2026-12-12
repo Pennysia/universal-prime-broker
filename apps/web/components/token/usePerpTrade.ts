@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Perp market detection, `?leverage=N` query param hydration, live `POST /api/v1/perps/preview`
- * comparison, and connected wallet open positions (`GET /api/v1/perps/account?wallet=...`)
- * for the unified Spot/Perp trade box on `/t/[symbol]`.
+ * Perp market detection, `?leverage=N` hydration, live `POST /api/v1/perps/preview` comparison,
+ * connected wallet open positions, and non-custodial Perps execution (`open` / `close` / `deposit`).
  */
 
 import type { Wallet } from "@upb/core/model/amount";
 import { useCallback, useEffect, useState } from "react";
+import type { WalletSigner } from "../../lib/wallet/signing";
 import { clampLeverage, LEVERAGE_MIN } from "./LeverageControl";
+import { executePerpAction, type PerpExecState } from "./perp-exec";
 import {
   fetchPerpsMarketsCached,
   type PerpsAccountPayload,
@@ -39,7 +40,12 @@ export interface PerpTradeState {
   readonly loading: boolean;
   readonly error: string | null;
   readonly positions: readonly PerpsPositionItem[];
+  readonly execState: PerpExecState;
   readonly refreshPreview: () => void;
+  readonly submitOrder: () => void;
+  readonly depositMargin: (venue: PerpsVenueId) => void;
+  readonly closePosition: (pos: PerpsPositionItem) => void;
+  readonly dismissExec: () => void;
 }
 
 const VALID_DECIMAL = /^\d{1,8}(\.\d{1,4})?$/;
@@ -48,6 +54,7 @@ export function usePerpTrade(
   tokenSymbol: string,
   side: "buy" | "sell",
   walletAddress: Wallet | null,
+  signer: WalletSigner | null = null,
 ): PerpTradeState {
   const perpSymbol = perpSymbolFor(tokenSymbol);
   const perpSide: PerpsSide = side === "buy" ? "long" : "short";
@@ -65,7 +72,9 @@ export function usePerpTrade(
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [positions, setPositions] = useState<readonly PerpsPositionItem[]>([]);
+  const [execState, setExecState] = useState<PerpExecState>({ phase: "idle" });
   const [nonce, setNonce] = useState<number>(0);
+  const [positionsNonce, setPositionsNonce] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
@@ -168,7 +177,7 @@ export function usePerpTrade(
   }, [leverage, collateralUsd, perpSymbol, perpSide, nonce]);
 
   useEffect(() => {
-    if (leverage <= LEVERAGE_MIN || walletAddress === null) {
+    if (positionsNonce < 0 || leverage <= LEVERAGE_MIN || walletAddress === null) {
       setPositions([]);
       return;
     }
@@ -182,7 +191,77 @@ export function usePerpTrade(
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [leverage, walletAddress, perpSymbol]);
+  }, [leverage, walletAddress, perpSymbol, positionsNonce]);
+
+  const busy =
+    execState.phase === "building" ||
+    execState.phase === "signing" ||
+    execState.phase === "submitting";
+
+  const submitOrder = useCallback(() => {
+    if (busy || signer === null) return;
+    const active = previews.find((p) => p.venue === selectedVenue) ?? previews[0] ?? null;
+    const clean = collateralUsd.trim();
+    if (active === null || !VALID_DECIMAL.test(clean)) return;
+    void executePerpAction(
+      {
+        venue: active.venue,
+        action: "open",
+        symbol: perpSymbol,
+        side: perpSide,
+        collateralUsd: clean,
+        leverage,
+        wallet: signer.address,
+      },
+      signer,
+      setExecState,
+    ).then((res) => {
+      if (res !== null) setPositionsNonce((n) => n + 1);
+    });
+  }, [busy, signer, previews, selectedVenue, collateralUsd, perpSymbol, perpSide, leverage]);
+
+  const depositMargin = useCallback(
+    (venue: PerpsVenueId) => {
+      if (busy || signer === null) return;
+      const clean = collateralUsd.trim();
+      if (!VALID_DECIMAL.test(clean) || /^0+(\.0+)?$/.test(clean)) return;
+      void executePerpAction(
+        {
+          venue,
+          action: "deposit",
+          symbol: perpSymbol,
+          collateralUsd: clean,
+          wallet: signer.address,
+        },
+        signer,
+        setExecState,
+      ).then((res) => {
+        if (res !== null) setPositionsNonce((n) => n + 1);
+      });
+    },
+    [busy, signer, collateralUsd, perpSymbol],
+  );
+
+  const closePosition = useCallback(
+    (pos: PerpsPositionItem) => {
+      if (busy || signer === null) return;
+      void executePerpAction(
+        {
+          venue: pos.venue,
+          action: "close",
+          symbol: pos.symbol,
+          side: pos.side,
+          sizeBase: pos.sizeBase,
+          wallet: signer.address,
+        },
+        signer,
+        setExecState,
+      ).then((res) => {
+        if (res !== null) setPositionsNonce((n) => n + 1);
+      });
+    },
+    [busy, signer],
+  );
 
   return {
     perpSymbol,
@@ -200,6 +279,11 @@ export function usePerpTrade(
     loading,
     error,
     positions,
+    execState,
     refreshPreview: () => setNonce((n) => n + 1),
+    submitOrder,
+    depositMargin,
+    closePosition,
+    dismissExec: () => setExecState({ phase: "idle" }),
   };
 }

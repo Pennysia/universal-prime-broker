@@ -4,7 +4,10 @@
  * every usable wallet, never just the first one. Nothing here can send: the web only ever asks a
  * wallet to sign.
  */
-import type { SolanaSignTransactionFeature } from "@solana/wallet-standard-features";
+import type {
+  SolanaSignMessageFeature,
+  SolanaSignTransactionFeature,
+} from "@solana/wallet-standard-features";
 import type { Wallet } from "@wallet-standard/base";
 import type {
   StandardConnectFeature,
@@ -17,13 +20,15 @@ export const CONNECT = "standard:connect";
 export const DISCONNECT = "standard:disconnect";
 export const EVENTS = "standard:events";
 export const SIGN_TRANSACTION = "solana:signTransaction";
+export const SIGN_MESSAGE = "solana:signMessage";
 
 export type ConnectFeature = StandardConnectFeature[typeof CONNECT];
 export type DisconnectFeature = StandardDisconnectFeature[typeof DISCONNECT];
 export type SignFeature = SolanaSignTransactionFeature[typeof SIGN_TRANSACTION];
+export type SignMessageFeature = SolanaSignMessageFeature[typeof SIGN_MESSAGE];
 export type EventsFeature = StandardEventsFeature[typeof EVENTS];
 
-/** A wallet narrowed to the features we use (disconnect and events are optional). */
+/** A wallet narrowed to the features we use (disconnect, events, and signMessage are optional). */
 export interface UsableWallet {
   wallet: Wallet;
   name: string;
@@ -32,6 +37,7 @@ export interface UsableWallet {
   connect: ConnectFeature;
   disconnect: DisconnectFeature | null;
   sign: SignFeature;
+  signMessage: SignMessageFeature | null;
   events: EventsFeature | null;
 }
 
@@ -57,6 +63,13 @@ function signOf(wallet: Wallet): SignFeature | null {
   if (!isObject(feature) || typeof feature["signTransaction"] !== "function") return null;
   const versions = feature["supportedTransactionVersions"];
   return Array.isArray(versions) && versions.includes(0) ? (feature as SignFeature) : null;
+}
+
+function signMessageOf(wallet: Wallet): SignMessageFeature | null {
+  const feature = wallet.features[SIGN_MESSAGE];
+  return isObject(feature) && typeof feature["signMessage"] === "function"
+    ? (feature as SignMessageFeature)
+    : null;
 }
 
 function eventsOf(wallet: Wallet): EventsFeature | null {
@@ -86,6 +99,7 @@ export function usable(wallet: Wallet): UsableWallet | null {
     connect,
     disconnect: disconnectOf(wallet),
     sign,
+    signMessage: signMessageOf(wallet),
     events: eventsOf(wallet),
   };
 }

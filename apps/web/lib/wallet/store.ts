@@ -1,56 +1,51 @@
 /**
  * Sign-only wallet store (design 5.1, framework-free, for useSyncExternalStore). Connects one
- * usable wallet and asks it to SIGN a server-built transaction; there is no send path. Connect
- * times out after CONNECT_TIMEOUT_MS and can be cancelled; sign rejects on expiry, disconnect or
- * account switch, and refuses unexpected outputs or modified messages.
+ * usable wallet and asks it to SIGN server-built transactions or messages; there is no send path.
+ * Connect times out after CONNECT_TIMEOUT_MS and can be cancelled; signing rejects on expiry,
+ * disconnect or account switch, and refuses unexpected outputs or modified bytes.
  */
-import { isOnCurve } from "@upb/core/contract/on-curve";
 import { type UnixMs, type Wallet, wallet as walletAddress } from "@upb/core/model/amount";
-import { base58Decode } from "@upb/core/model/base58";
 import type { Clock, TimerHandle, Timers } from "@upb/core/model/runtime";
 import type { WalletAccount } from "@wallet-standard/base";
 import { MAINNET, type UsableWallet } from "./discover";
+import {
+  connectErrorCode,
+  DISCONNECTED_STATE as DISCONNECTED,
+  isUserRejection,
+  isValidSignature,
+  mapSignError,
+  type Signer,
+  type SignTransactionItem,
+  sameBytes,
+  sameMessage,
+  signingAccount,
+  verifySignedBatch,
+  verifySignedMessageOutput,
+  WalletError,
+  type WalletErrorCode,
+  type WalletMemory,
+  type WalletSigner,
+  type WalletState,
+  type WalletStatus,
+} from "./signing";
+
+export {
+  isUserRejection,
+  isValidSignature,
+  type Signer,
+  type SignTransactionItem,
+  sameBytes,
+  sameMessage,
+  WalletError,
+  type WalletErrorCode,
+  type WalletMemory,
+  type WalletSigner,
+  type WalletState,
+  type WalletStatus,
+};
 
 /** Bound on wallet connect so a locked extension cannot wedge the UI on "Connecting…". */
 export const CONNECT_TIMEOUT_MS = 15_000;
-
-export type WalletErrorCode =
-  | "not_connected"
-  | "rejected"
-  | "timeout"
-  | "expired"
-  | "changed"
-  | "no_account"
-  | "failed";
-
-export class WalletError extends Error {
-  readonly code: WalletErrorCode;
-  constructor(code: WalletErrorCode) {
-    super(`wallet: ${code}`);
-    this.name = "WalletError";
-    this.code = code;
-  }
-}
-
-export type WalletStatus = "disconnected" | "connecting" | "connected";
-
-export interface WalletState {
-  status: WalletStatus;
-  name: string | null;
-  address: Wallet | null;
-  error: WalletErrorCode | null;
-}
-
-/** What the order flow gets: an address and a way to sign. Never a way to send. */
-export interface Signer {
-  address: Wallet;
-  signTransaction(transaction: Uint8Array, expiresAt: UnixMs): Promise<Uint8Array>;
-}
-
-export interface WalletMemory {
-  load(): string | null;
-  save(name: string | null): void;
-}
 
 export interface WalletStoreDeps {
   clock: Clock;
@@ -65,57 +60,9 @@ export interface WalletStore {
   cancelConnect(): void;
   disconnect(): void;
   reconnect(wallets: readonly UsableWallet[]): Promise<void>;
-  signer(): Signer | null;
-}
-
-const DISCONNECTED: WalletState = {
-  status: "disconnected",
-  name: null,
-  address: null,
-  error: null,
-};
-const SIGNATURE_BYTES = 64;
-
-/** True for the errors wallets throw when the person declines. */
-export function isUserRejection(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, name, message } = error as { code?: unknown; name?: unknown; message?: unknown };
-  if (code === 4001) return true;
-  const text = `${typeof name === "string" ? name : ""} ${typeof message === "string" ? message : ""}`;
-  return /reject|declin|denied|cancel/i.test(text);
-}
-
-/** A signing account: on mainnet and on the curve (a program address can never sign). */
-function signingAccount(accounts: readonly WalletAccount[]): WalletAccount | null {
-  for (const account of accounts) {
-    const bytes = base58Decode(account.address);
-    if (bytes === null || bytes.length !== 32 || !isOnCurve(bytes)) continue;
-    if (account.chains.length > 0 && !account.chains.includes(MAINNET)) continue;
-    return account;
-  }
-  return null;
-}
-
-/** True when `signed` carries the same message as `sent` and a non-empty signature per slot. */
-export function sameMessage(sent: Uint8Array, signed: Uint8Array): boolean {
-  const count = sent[0];
-  if (count === undefined || count === 0 || count > 127 || signed.length !== sent.length) {
-    return false;
-  }
-  const messageAt = 1 + count * SIGNATURE_BYTES;
-  if (signed[0] !== count) return false;
-  for (let i = messageAt; i < sent.length; i += 1) if (signed[i] !== sent[i]) return false;
-  for (let slot = 0; slot < count; slot += 1) {
-    const from = 1 + slot * SIGNATURE_BYTES;
-    if (signed.subarray(from, from + SIGNATURE_BYTES).every((byte) => byte === 0)) return false;
-  }
-  return true;
-}
-
-function connectErrorCode(error: unknown, silent: boolean): WalletErrorCode | null {
-  if (silent) return null;
-  if (error instanceof WalletError) return error.code;
-  return isUserRejection(error) ? "rejected" : "failed";
+  signer(): WalletSigner | null;
+  signMessage(message: Uint8Array): Promise<Uint8Array>;
+  signAllTransactions(items: readonly SignTransactionItem[]): Promise<readonly Uint8Array[]>;
 }
 
 export function createWalletStore(deps: WalletStoreDeps): WalletStore {
@@ -146,43 +93,92 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
     pendingSigns.clear();
   };
 
-  async function sign(signer: Wallet, transaction: Uint8Array, expiresAt: UnixMs) {
+  function requireConnected(expected?: Wallet): {
+    current: UsableWallet;
+    from: WalletAccount;
+    at: number;
+  } {
     const current = target;
     const from = account;
     const at = generation;
-    if (current === null || from === null || from.address !== signer) {
+    if (
+      current === null ||
+      from === null ||
+      (expected !== undefined && from.address !== expected)
+    ) {
       throw new WalletError("not_connected");
     }
-    const ms = expiresAt - deps.clock.now();
-    if (ms <= 0) throw new WalletError("expired");
+    return { current, from, at };
+  }
+
+  async function withAbort<T>(work: Promise<T>, timeoutMs?: number): Promise<T> {
     let timer: TimerHandle | null = null;
     let onAbort: (() => void) | null = null;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = deps.timers.setTimeout(() => reject(new WalletError("timeout")), ms);
-    });
-    const aborted = new Promise<never>((_, reject) => {
-      onAbort = () => reject(new WalletError("not_connected"));
-      pendingSigns.add(onAbort);
-    });
+    const races: Promise<T>[] = [
+      work,
+      new Promise<never>((_, reject) => {
+        onAbort = () => reject(new WalletError("not_connected"));
+        pendingSigns.add(onAbort);
+      }),
+    ];
+    if (timeoutMs !== undefined) {
+      races.push(
+        new Promise<never>((_, reject) => {
+          timer = deps.timers.setTimeout(() => reject(new WalletError("timeout")), timeoutMs);
+        }),
+      );
+    }
     try {
-      const outputs = await Promise.race([
-        current.sign.signTransaction({ account: from, transaction, chain: MAINNET }),
-        timeout,
-        aborted,
-      ]);
-      if (generation !== at) throw new WalletError("not_connected");
-      if (!Array.isArray(outputs) || outputs.length !== 1) throw new WalletError("changed");
-      const signed = outputs[0]?.signedTransaction;
-      if (!(signed instanceof Uint8Array) || !sameMessage(transaction, signed)) {
-        throw new WalletError("changed");
-      }
-      return signed;
-    } catch (error) {
-      if (error instanceof WalletError) throw error;
-      throw new WalletError(isUserRejection(error) ? "rejected" : "failed");
+      return await Promise.race(races);
     } finally {
       if (onAbort !== null) pendingSigns.delete(onAbort);
       if (timer !== null) deps.timers.clearTimeout(timer);
+    }
+  }
+
+  async function signBatch(
+    items: readonly SignTransactionItem[],
+    expected?: Wallet,
+  ): Promise<readonly Uint8Array[]> {
+    const { current, from, at } = requireConnected(expected);
+    if (items.length === 0) return [];
+    let minMs = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      const ms = item.expiresAt - deps.clock.now();
+      if (ms <= 0) throw new WalletError("expired");
+      if (ms < minMs) minMs = ms;
+    }
+    try {
+      const inputs = items.map((item) => ({
+        account: from,
+        transaction: item.wire,
+        chain: MAINNET as `${string}:${string}`,
+      }));
+      const outputs = await withAbort(current.sign.signTransaction(...inputs), minMs);
+      if (generation !== at) throw new WalletError("not_connected");
+      return verifySignedBatch(items, outputs);
+    } catch (error) {
+      throw mapSignError(error);
+    }
+  }
+
+  async function signOne(signer: Wallet, transaction: Uint8Array, expiresAt: UnixMs) {
+    const [signed] = await signBatch([{ wire: transaction, expiresAt }], signer);
+    if (signed === undefined) throw new WalletError("changed");
+    return signed;
+  }
+
+  async function signMsg(message: Uint8Array, expected?: Wallet): Promise<Uint8Array> {
+    const { current, from, at } = requireConnected(expected);
+    if (current.signMessage === null) {
+      throw new WalletError("unsupported", "This wallet does not support message signing.");
+    }
+    try {
+      const outputs = await withAbort(current.signMessage.signMessage({ account: from, message }));
+      if (generation !== at) throw new WalletError("not_connected");
+      return verifySignedMessageOutput(message, outputs);
+    } catch (error) {
+      throw mapSignError(error);
     }
   }
 
@@ -290,8 +286,12 @@ export function createWalletStore(deps: WalletStoreDeps): WalletStore {
       if (state.status !== "connected" || address === null) return null;
       return {
         address,
-        signTransaction: (transaction, expiresAt) => sign(address, transaction, expiresAt),
+        signTransaction: (transaction, expiresAt) => signOne(address, transaction, expiresAt),
+        signMessage: (message) => signMsg(message, address),
+        signAllTransactions: (items) => signBatch(items, address),
       };
     },
+    signMessage: (message) => signMsg(message),
+    signAllTransactions: (items) => signBatch(items),
   };
 }

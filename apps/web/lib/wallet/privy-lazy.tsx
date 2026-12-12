@@ -10,7 +10,13 @@ import {
   useState,
 } from "react";
 import type { PrivySignInProps, PrivySnapshot } from "./privy-bridge";
-import type { Signer, WalletState, WalletStore } from "./store";
+import {
+  type SignTransactionItem,
+  WalletError,
+  type WalletSigner,
+  type WalletState,
+  type WalletStore,
+} from "./store";
 import { type WalletAuth, WalletContext, type WalletContextValue } from "./WalletProvider";
 
 type SignInComponent = ComponentType<PrivySignInProps>;
@@ -104,13 +110,31 @@ export function PrivyWalletProvider({
       async reconnect() {
         // Privy restores returning sessions automatically.
       },
-      signer(): Signer | null {
+      signer(): WalletSigner | null {
         const snap = snapshotRef.current;
         if (snap === null || !snap.authenticated || snap.address === null) return null;
         return {
           address: snap.address,
           signTransaction: (tx, expiresAt) => snap.signTransaction(tx, expiresAt),
+          signMessage: (message) => snap.signMessage(message),
+          signAllTransactions: (items) => snap.signAllTransactions(items),
         };
+      },
+      async signMessage(message: Uint8Array): Promise<Uint8Array> {
+        const snap = snapshotRef.current;
+        if (snap === null || !snap.authenticated || snap.address === null) {
+          throw new WalletError("not_connected");
+        }
+        return snap.signMessage(message);
+      },
+      async signAllTransactions(
+        items: readonly SignTransactionItem[],
+      ): Promise<readonly Uint8Array[]> {
+        const snap = snapshotRef.current;
+        if (snap === null || !snap.authenticated || snap.address === null) {
+          throw new WalletError("not_connected");
+        }
+        return snap.signAllTransactions(items);
       },
     }),
     [],
