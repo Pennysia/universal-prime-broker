@@ -526,10 +526,15 @@
 .hotHead {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   width: fit-content;
   color: var(--text);
   text-decoration: none;
+}
+
+.hotHeadIcon {
+  color: var(--negative);
+  flex: none;
 }
 
 .hotHead:hover {

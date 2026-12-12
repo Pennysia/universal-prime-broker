@@ -154,6 +154,7 @@ export interface LaunchpadToken {
   readonly liquidityUsd: number | null;
   readonly volume24hUsd: number | null;
   readonly fdvUsd: number | null;
+  readonly holders?: number | null;
   readonly top10HoldersPct: number | null;
   readonly mintAuthority: string | null | undefined;
   readonly freezeAuthority: string | null | undefined;

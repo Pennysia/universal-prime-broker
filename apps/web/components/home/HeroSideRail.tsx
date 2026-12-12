@@ -85,7 +85,7 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
   const hot = selectHotTokens(tokens);
 
   return (
-    <aside className={styles["rail"]} aria-label="Featured highlights and hot tokens">
+    <aside className={styles["rail"]} aria-label="Featured highlights and trending tokens">
       <div className={styles["promoGroup"]}>
         <Link href="/perps" className={styles["promoPrimary"]} prefetch={false}>
           <span className={styles["promoTitle"]}>Spot &amp; Perps Prime Broker</span>
@@ -118,10 +118,20 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
         </Link>
       </div>
 
-      <section className={styles["hotSection"]} aria-labelledby="hot-tokens-title">
+      <section className={styles["hotSection"]} aria-labelledby="trending-tokens-title">
         <Link href="/category/trending" className={styles["hotHead"]} prefetch={false}>
-          <h2 id="hot-tokens-title" className={styles["hotTitle"]}>
-            Hot tokens
+          <svg
+            className={styles["hotHeadIcon"]}
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z" />
+          </svg>
+          <h2 id="trending-tokens-title" className={styles["hotTitle"]}>
+            Trending
           </h2>
           <span className={styles["hotChev"]} aria-hidden="true">
             ›

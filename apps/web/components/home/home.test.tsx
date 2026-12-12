@@ -258,7 +258,7 @@ describe("HomePage", () => {
       "Solana breadth",
       "Spot &amp; Perps Prime Broker",
       "Fill-Quality Audit",
-      "Hot tokens",
+      ">Trending<",
       "Explore all",
       'href="/perps"',
       'href="/report"',
@@ -280,6 +280,7 @@ describe("HomePage", () => {
       ">Categories.<",
       'href="/markets#universe"',
       "View all →",
+      ">Hot<",
       "Top Gainers",
       "Newly Listed",
       "— cap",
@@ -311,7 +312,6 @@ describe("HomePage", () => {
     expect(html).not.toContain(">67 tokens<");
     expect(html).toContain("67 tokens · 15 sources");
     expect(html).not.toMatch(/ style\s*=/);
-
     const order = [
       html.indexOf("Market pulse"),
       html.indexOf('aria-label="Discover markets"'),
@@ -330,7 +330,7 @@ describe("HomePage", () => {
 });
 
 describe("StorefrontView", () => {
-  it("renders live HeroSpotlight pulse, normalized 7D chart, headlines, and Hot tokens", () => {
+  it("renders live HeroSpotlight pulse, normalized 7D chart, headlines, and Trending rail", () => {
     const html = markup(
       <StorefrontView
         market={sampleMarket()}
