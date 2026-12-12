@@ -22,6 +22,7 @@ import { NewTokenFeed } from "./services/launchpad/feed";
 import { createLaunchpadRoutes } from "./services/launchpad/routes";
 import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
+import { createJupiterStatsLoader } from "./services/meta/jupiter-stats";
 import { viewOf } from "./services/orders/view";
 import { createPerpsAccountLoader } from "./services/perps/account";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
@@ -40,10 +41,7 @@ export interface ObservedOrders {
   readonly ordersForWallet: (wallet: Wallet, now: UnixMs) => readonly OrderView[];
 }
 
-/**
- * Wraps any OrderStore (memory or durable) to index orders per wallet and record
- * execution delivery accuracy whenever an order lands with a receipt.
- */
+/** Wraps OrderStore to index per-wallet orders and record execution delivery accuracy. */
 export function observeOrderStore(inner: OrderStore): ObservedOrders {
   const delivery = createDeliveryTracker();
   const byWallet = new Map<Wallet, Map<string, StoredOrder>>();
@@ -126,18 +124,8 @@ export interface MountedExtensions {
 }
 
 export function mountExtensions(input: ExtensionsInput): MountedExtensions {
-  const {
-    config,
-    clock,
-    fetch: fetchFn,
-    log,
-    random,
-    timers,
-    rpc,
-    coingecko,
-    providers,
-    cache,
-  } = input;
+  const { config, clock, fetch: fetchFn, log, random } = input;
+  const { timers, rpc, coingecko, providers, cache } = input;
   const ext = config.extensions;
   const perpsBase = { fetchFn, clock, cache, pacificaApiKey: ext.perps.pacificaApiKey };
   const perpsVenues = createPerpsVenueRegistry({ ...perpsBase, rpc });
@@ -241,24 +229,37 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     },
   });
 
+  const { vapidPublicKey, vapidPrivateKey, vapidSubject } = ext.alerts;
   const vapid =
-    ext.alerts.vapidPublicKey !== null &&
-    ext.alerts.vapidPrivateKey !== null &&
-    ext.alerts.vapidSubject !== null
+    vapidPublicKey !== null && vapidPrivateKey !== null && vapidSubject !== null
       ? loadVapidConfig({
-          publicKey: ext.alerts.vapidPublicKey,
-          privateKey: ext.alerts.vapidPrivateKey.reveal(),
-          subject: ext.alerts.vapidSubject,
+          publicKey: vapidPublicKey,
+          privateKey: vapidPrivateKey.reveal(),
+          subject: vapidSubject,
         })
       : null;
   const alertRoutes = createAlertRoutes({ store: new AlertStore(), vapid });
 
+  const loadJupStats = createJupiterStatsLoader({
+    fetch: fetchFn,
+    apiKey: config.providers.jupiter?.key ?? null,
+    timers,
+  });
   const launchpadFeed = new NewTokenFeed({
     fetchFn,
     clock,
     log,
     cache,
     tokensXyzApiKey: ext.launchpad.tokensXyzApiKey,
+    async enricher(mints, signal) {
+      const stats = await loadJupStats(mints, signal);
+      return new Map(
+        mints.map((m) => {
+          const s = stats.get(m);
+          return [m, { holders: s?.holders ?? null, liquidityUsd: s?.liquidityUsd ?? null }];
+        }),
+      );
+    },
   });
   const launchpadRoutes = createLaunchpadRoutes({ feed: launchpadFeed });
   const perpsRoutes = createPerpsRoutes({

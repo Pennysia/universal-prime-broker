@@ -256,6 +256,7 @@ describe("launchpad/feed & routes", () => {
           mintAuthority: null,
           freezeAuthority: null,
           extensions: null,
+          holders: 4_250,
           top10HoldersPct: 22,
         },
       ],
@@ -285,8 +286,10 @@ describe("launchpad/feed & routes", () => {
     if (!first.ok) throw new Error("expected ok");
     expect(first.value).toHaveLength(2);
     expect(first.value[0]?.symbol).toBe("SAFE");
+    expect(first.value[0]?.holders).toBe(4_250);
     expect(first.value[0]?.gates.passed).toBe(true);
     expect(first.value[1]?.symbol).toBe("RUG");
+    expect(first.value[1]?.holders).toBeNull();
     expect(first.value[1]?.gates.grade).toBe("reject");
     expect(first.value[1]?.gates.flags).toContain("advisory_blocked");
     expect(gtCalls).toBe(1);
@@ -358,5 +361,44 @@ describe("launchpad/feed & routes", () => {
 
     const missingMint = await app.fetch(`/api/v1/new-tokens/${AUTHORITY}`);
     expect(missingMint.status).toBe(404);
+  });
+
+  it("uses enricher holders and fallback liquidityUsd when GeckoTerminal omits liquidity, and fails closed to null", async () => {
+    const clock = fixedClock(1_760_000_000_000);
+    const payload = sampleGeckoPayload();
+    const firstPool = payload.data[0];
+    if (firstPool !== undefined) {
+      firstPool.attributes.reserve_in_usd = "";
+    }
+
+    const enrichedFeed = new NewTokenFeed({
+      fetchFn: async () => new Response(JSON.stringify(payload), { status: 200 }),
+      clock,
+      enricher: async () =>
+        new Map([
+          [GOOD_MINT, { holders: 1_820, liquidityUsd: 32_500 }],
+          [RISKY_MINT, { holders: null, liquidityUsd: 99_999 }],
+        ]),
+    });
+    const ok = await enrichedFeed.list(new AbortController().signal);
+    if (!ok.ok) throw new Error("expected ok");
+    expect(ok.value[0]?.holders).toBe(1_820);
+    expect(ok.value[0]?.liquidityUsd).toBe(32_500);
+    // Existing GeckoTerminal liquidityUsd (3000) is preserved over enricher fallback.
+    expect(ok.value[1]?.holders).toBeNull();
+    expect(ok.value[1]?.liquidityUsd).toBe(3_000);
+
+    // Without enricher (or on enricher error), holders stays null (never synthesized as 0).
+    const plainFeed = new NewTokenFeed({
+      fetchFn: async () => new Response(JSON.stringify(payload), { status: 200 }),
+      clock,
+      enricher: async () => {
+        throw new Error("boom");
+      },
+    });
+    const fallback = await plainFeed.list(new AbortController().signal);
+    if (!fallback.ok) throw new Error("expected ok");
+    expect(fallback.value[0]?.holders).toBeNull();
+    expect(fallback.value[0]?.liquidityUsd).toBeNull();
   });
 });

@@ -31,6 +31,8 @@ export interface TokenSafetyMetadata {
   readonly mintAuthority?: string | null | undefined;
   readonly freezeAuthority?: string | null | undefined;
   readonly extensions?: Token2022ExtensionInfo | null | undefined;
+  readonly holders?: number | null;
+  readonly liquidityUsd?: number | null;
   readonly top10HoldersPct?: number | null;
 }
 
@@ -45,6 +47,7 @@ export interface LaunchpadToken {
   readonly liquidityUsd: number | null;
   readonly volume24hUsd: number | null;
   readonly fdvUsd: number | null;
+  readonly holders: number | null;
   readonly top10HoldersPct: number | null;
   readonly mintAuthority: string | null | undefined;
   readonly freezeAuthority: string | null | undefined;
@@ -218,6 +221,8 @@ export class NewTokenFeed {
       const mintAuthority = meta?.mintAuthority;
       const freezeAuthority = meta?.freezeAuthority;
       const extensions = meta?.extensions;
+      const holders = meta?.holders ?? null;
+      const liquidityUsd = row.liquidityUsd ?? meta?.liquidityUsd ?? null;
       const top10HoldersPct = meta?.top10HoldersPct ?? null;
       const advisoryStatus = advisories.get(row.mint) ?? null;
 
@@ -230,7 +235,7 @@ export class NewTokenFeed {
           mintAuthority,
           freezeAuthority,
           extensions,
-          liquidityUsd: row.liquidityUsd,
+          liquidityUsd,
           top10HoldersPct,
           advisoryStatus,
         },
@@ -245,9 +250,10 @@ export class NewTokenFeed {
         dex: row.dex,
         program,
         priceUsd: row.priceUsd,
-        liquidityUsd: row.liquidityUsd,
+        liquidityUsd,
         volume24hUsd: row.volume24hUsd,
         fdvUsd: row.fdvUsd,
+        holders,
         top10HoldersPct,
         mintAuthority,
         freezeAuthority,
