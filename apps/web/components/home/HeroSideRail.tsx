@@ -134,6 +134,7 @@ function RailSection(p: {
 }
 
 function RailRow(p: {
+  rank: number;
   href: string;
   url: string | null;
   mint: string;
@@ -144,6 +145,7 @@ function RailRow(p: {
   return (
     <Link href={p.href} className={styles["railRow"]} prefetch={false}>
       <span className={styles["hotToken"]}>
+        <span className={styles["railRank"]}>{p.rank}</span>
         <TokenLogo url={p.url} mint={p.mint} symbol={p.symbol} size={24} />
         <span className={styles["hotSym"]}>{p.label ?? p.symbol}</span>
       </span>
@@ -191,9 +193,10 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
         title="Trending"
       >
         <ol className={styles["railList"]}>
-          {trending.map((t) => (
+          {trending.map((t, idx) => (
             <li key={t.mint}>
               <RailRow
+                rank={idx + 1}
                 href={tokenPath(t.symbol)}
                 url={t.logoUrl}
                 mint={t.mint}
@@ -218,10 +221,11 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
         kind="gainers"
         title="Top Gainers"
       >
-        <ul className={styles["railList"]}>
-          {gainers.map((t) => (
+        <ol className={styles["railList"]}>
+          {gainers.map((t, idx) => (
             <li key={t.mint}>
               <RailRow
+                rank={idx + 1}
                 href={tokenPath(t.symbol)}
                 url={t.logoUrl}
                 mint={t.mint}
@@ -236,7 +240,7 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
               />
             </li>
           ))}
-        </ul>
+        </ol>
       </RailSection>
 
       <RailSection id="new-tokens-title" href="/new-tokens" kind="new" title="Newly Listed">
@@ -252,12 +256,13 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
             </Link>
           </div>
         ) : (
-          <ul className={styles["railList"]}>
-            {newRows.map((tok) => {
+          <ol className={styles["railList"]}>
+            {newRows.map((tok, idx) => {
               const rev = byMint.get(tok.mint);
               return (
                 <li key={`${tok.mint}-${tok.poolAddress}`}>
                   <RailRow
+                    rank={idx + 1}
                     href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
                     url={rev?.logoUrl ?? null}
                     mint={tok.mint}
@@ -279,7 +284,7 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
                 </li>
               );
             })}
-          </ul>
+          </ol>
         )}
       </RailSection>
     </aside>

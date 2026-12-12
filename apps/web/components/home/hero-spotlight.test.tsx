@@ -241,12 +241,11 @@ describe("HeroSideRail", () => {
     ]);
 
     const html = markup(
-      <HeroSideRail
-        tokens={tokens}
-        initialNewTokens={[
-          sampleNewToken(["MintNew2", "NOVA", "Nova Pool", "0.0425", 145_000, 1_240]),
-        ]}
-      />,
+      <HeroSideRail tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS.slice(0, 5)} />,
+    );
+    expect((html.match(/<ol\b/g) ?? []).length).toBe(3);
+    expect([...html.matchAll(/railRank[^>]*>([1-5])<\/span>/g)].map((m) => m[1]).join("")).toBe(
+      "123451234512345",
     );
     hasAll(html, [
       ">Trending<",
@@ -266,6 +265,7 @@ describe("HeroSideRail", () => {
       'src="/tokens/So11111111111111111111111111111111111111112.png"',
     ]);
     hasNone(html, [
+      "<ul",
       "Explore all",
       ">Hot<",
       "Market health",
@@ -433,6 +433,17 @@ function sampleNewToken([mint, symbol, name, priceUsd, liquidityUsd, holders]: r
   };
 }
 
+const SAMPLE_NEW_TOKENS: readonly LaunchpadToken[] = (
+  [
+    ["So11111111111111111111111111111111111111112", "SOL", "Solana", "184.5", 145_000, null],
+    ["MintNew2", "NOVA", "Nova Pool", "0.0425", null, 1_240],
+    ["MintNew3", "ORBIT", "Orbit", "1.25", 92_000, 480],
+    ["MintNew4", "PULSE", "Pulse", "0.008", 41_000, null],
+    ["MintNew5", "KITE", "Kite", "0.19", 28_000, 95],
+    ["MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, 10],
+  ] as const
+).map(sampleNewToken);
+
 describe("TopDiscoverStrip", () => {
   it("renders Hot (MCap only), Top Gainers (% only), and Newly Listed (Holders + Liquidity, no prices)", () => {
     const tokens = liveTokens().map((t) =>
@@ -452,17 +463,7 @@ describe("TopDiscoverStrip", () => {
       "ETH",
       "cbBTC",
     ]);
-    const newTokens = (
-      [
-        ["So11111111111111111111111111111111111111112", "SOL", "Solana", "184.5", 145_000, null],
-        ["MintNew2", "NOVA", "Nova Pool", "0.0425", null, 1_240],
-        ["MintNew3", "ORBIT", "Orbit", "1.25", 92_000, 480],
-        ["MintNew4", "PULSE", "Pulse", "0.008", 41_000, null],
-        ["MintNew5", "KITE", "Kite", "0.19", 28_000, 95],
-        ["MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, 10],
-      ] as const
-    ).map(sampleNewToken);
-    const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={newTokens} />);
+    const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS} />);
     hasAll(html, [
       'aria-label="Discover markets"',
       'href="/category/hot"',

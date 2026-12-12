@@ -577,6 +577,14 @@
   flex: 1;
 }
 
+.railRank {
+  min-width: 14px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
 .hotSym {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
