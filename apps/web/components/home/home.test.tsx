@@ -7,7 +7,7 @@ import HomePage from "../../app/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, formatCompactCount } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
-import { Explore, filterAndSortTokens } from "./Explore";
+import { Explore, filterAndSortTokens, pageSizeForLayout } from "./Explore";
 import { selectFeaturedTokens } from "./FeaturedTokenCard";
 import {
   formatRelativeAge,
@@ -63,45 +63,29 @@ function sampleMarket(): MarketSnapshot {
   return {
     fetchedAt: observedAt,
     source: "coingecko",
-    tokens: spec.flatMap(
-      ([
-        sym,
-        priceUsd,
-        change1hPct,
-        change24hPct,
-        change7dPct,
-        marketCapUsd,
-        volume24hUsd,
-        high24hUsd,
-        low24hUsd,
-        holders,
-        liquidityUsd,
-        buySharePct,
-        sparkline7d,
-      ]) => {
-        const tok = bySym.get(sym);
-        return tok
-          ? [
-              {
-                mint: tok.mint,
-                priceUsd,
-                change1hPct,
-                change24hPct,
-                change7dPct,
-                marketCapUsd,
-                volume24hUsd,
-                high24hUsd,
-                low24hUsd,
-                holders,
-                liquidityUsd,
-                buySharePct,
-                sparkline7d,
-                observedAt,
-              },
-            ]
-          : [];
-      },
-    ),
+    tokens: spec.flatMap((r) => {
+      const tok = bySym.get(r[0]);
+      return tok
+        ? [
+            {
+              mint: tok.mint,
+              priceUsd: r[1],
+              change1hPct: r[2],
+              change24hPct: r[3],
+              change7dPct: r[4],
+              marketCapUsd: r[5],
+              volume24hUsd: r[6],
+              high24hUsd: r[7],
+              low24hUsd: r[8],
+              holders: r[9],
+              liquidityUsd: r[10],
+              buySharePct: r[11],
+              sparkline7d: r[12],
+              observedAt,
+            },
+          ]
+        : [];
+    }),
   };
 }
 
@@ -144,8 +128,8 @@ function sampleIntelligence(): HeroIntelligenceData {
     priceUsd: number,
     change24hPct: number,
     volume24hUsd: number,
-    solanaMint: string | null,
-    reviewedSymbol: string | null,
+    solanaMint: string | null = null,
+    reviewedSymbol: string | null = null,
   ) => ({
     id,
     symbol,
@@ -187,9 +171,8 @@ function sampleIntelligence(): HeroIntelligenceData {
         11.2,
         65e6,
         "DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7",
-        null,
       ),
-      mover("bitcoin", "BTC", "Bitcoin", 95_000, 3.1, 24e9, null, null),
+      mover("bitcoin", "BTC", "Bitcoin", 95_000, 3.1, 24e9),
     ],
     losers: [
       mover(
@@ -460,31 +443,38 @@ describe("Explore", () => {
     expect([byBuy[0]?.symbol, byBuy.at(-1)?.buySharePct]).toEqual(["SOL", null]);
   });
 
-  it("filters by category, search, and watchlist and sorts missing values last", () => {
+  it("filters by category, search, watchlist, sorts missing last, and computes full-row page sizes", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
     const solMint = tokens.find((t) => t.symbol === "SOL")?.mint ?? "";
-
     const byCap = filterAndSortTokens(tokens, "all", "", "mcap", new Set());
-    expect(byCap[0]?.symbol).toBe("SOL");
-    expect(byCap[1]?.symbol).toBe("USDC");
-    expect(byCap.at(-1)?.marketCapUsd).toBeNull();
-
-    const stables = filterAndSortTokens(tokens, "stable", "", "name", new Set());
-    expect(stables.map((t) => t.symbol).join(",")).toBe(
-      "CASH,EURC,USDG,JupUSD,PYUSD,USDT,USDC,USDS,USD1",
-    );
-
-    const search = filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set());
-    expect(search.map((t) => t.symbol)).toEqual(["BONK", "USELESS"]);
-
-    const watched = filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint]));
-    expect(watched.map((t) => t.symbol)).toEqual(["SOL"]);
-
-    const gainers = filterAndSortTokens(tokens, "all", "", "gainers");
-    expect(gainers.map((t) => t.symbol)).toEqual(["JUP", "SOL"]);
-
-    const losers = filterAndSortTokens(tokens, "all", "", "losers");
-    expect(losers.map((t) => t.symbol)).toEqual(["BONK", "RAY"]);
+    expect([byCap[0]?.symbol, byCap[1]?.symbol, byCap.at(-1)?.marketCapUsd]).toEqual([
+      "SOL",
+      "USDC",
+      null,
+    ]);
+    expect(
+      filterAndSortTokens(tokens, "stable", "", "name", new Set())
+        .map((t) => t.symbol)
+        .join(","),
+    ).toBe("CASH,EURC,USDG,JupUSD,PYUSD,USDT,USDC,USDS,USD1");
+    expect(
+      filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set()).map((t) => t.symbol),
+    ).toEqual(["BONK", "USELESS"]);
+    expect(
+      filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint])).map((t) => t.symbol),
+    ).toEqual(["SOL"]);
+    expect(filterAndSortTokens(tokens, "all", "", "gainers").map((t) => t.symbol)).toEqual([
+      "JUP",
+      "SOL",
+    ]);
+    expect(filterAndSortTokens(tokens, "all", "", "losers").map((t) => t.symbol)).toEqual([
+      "BONK",
+      "RAY",
+    ]);
+    expect([0, 1, 2, 3, 4, 5, 6].map((c) => pageSizeForLayout(c, "grid"))).toEqual([
+      18, 18, 20, 27, 36, 45, 54,
+    ]);
+    expect(pageSizeForLayout(6, "list")).toBe(25);
   });
 });
 

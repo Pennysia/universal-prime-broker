@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
@@ -90,31 +90,58 @@ export function filterAndSortTokens(
   });
 }
 
-const INITIAL_VISIBLE = 20;
-const SHOW_MORE_STEP = 20;
+const DEFAULT_GRID_COLS = 6;
+const LIST_PAGE_SIZE = 25;
+
+/** Full-row page size for the active grid column count or list view. */
+export function pageSizeForLayout(cols: number, view: ExploreView): number {
+  if (view === "list") return LIST_PAGE_SIZE;
+  if (cols <= 1) return 18;
+  if (cols === 2) return 20;
+  return cols * 9;
+}
 
 export interface ExploreProps {
   readonly tokens: readonly EnrichedToken[];
   readonly initialView?: ExploreView;
 }
 
-/** Homepage Markets section with centered heading, 9 category pills, compact icon tools, and framed grid/list. */
+/** Homepage All Markets section with category filters, compact icon tools, and full-row paginated grid/list. */
 export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
   const [filter, setFilter] = useState<"all" | TokenCategory>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ExploreSort>("mcap");
   const [columnSort, setColumnSort] = useState<ListColumnSort | null>(null);
   const [view, setView] = useState<ExploreView>(initialView);
-  const [limit, setLimit] = useState(INITIAL_VISIBLE);
+  const [cols, setCols] = useState(DEFAULT_GRID_COLS);
+  const [pages, setPages] = useState(1);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const visible = useMemo(() => {
     const base = filterAndSortTokens(tokens, filter, query, sort);
     return columnSort === null ? base : sortTokensByColumn(base, columnSort);
   }, [tokens, filter, query, sort, columnSort]);
 
-  const showAll = query.trim() !== "" || filter !== "all";
-  const shown = showAll ? visible : visible.slice(0, limit);
-  const hasMore = !showAll && shown.length < visible.length;
+  const hasGrid = view === "grid" && visible.length > 0;
+  useEffect(() => {
+    if (!hasGrid) return;
+    const el = gridRef.current;
+    if (!el) return;
+    const measure = () => {
+      const raw = getComputedStyle(el).gridTemplateColumns.trim();
+      const count = raw === "" || raw === "none" ? 1 : raw.split(/\s+/).length;
+      setCols(Math.max(1, count));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasGrid]);
+
+  const limit = pages * pageSizeForLayout(cols, view);
+  const shown = visible.slice(0, limit);
+  const hasMore = shown.length < visible.length;
 
   return (
     <section id="explore" className={styles["section"]} aria-labelledby="explore-heading">
@@ -130,7 +157,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
           value={filter}
           onChange={(next) => {
             setFilter(next);
-            setLimit(INITIAL_VISIBLE);
+            setPages(1);
           }}
         />
 
@@ -145,7 +172,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
                 className={cx(styles["chip"], active && styles["chipActive"])}
                 onClick={() => {
                   setFilter(chip.id);
-                  setLimit(INITIAL_VISIBLE);
+                  setPages(1);
                 }}
               >
                 {chip.label}
@@ -157,13 +184,19 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
         <span className={styles["barSep"]} aria-hidden="true" />
 
         <div className={styles["tools"]}>
-          <MarketSearch query={query} onQuery={setQuery} />
+          <MarketSearch
+            query={query}
+            onQuery={(next) => {
+              setQuery(next);
+              setPages(1);
+            }}
+          />
           <SortMenu
             sort={sort}
             onSort={(next) => {
               setSort(next);
               setColumnSort(null);
-              setLimit(INITIAL_VISIBLE);
+              setPages(1);
             }}
           />
           <fieldset className={styles["toggle"]} aria-label="Token layout">
@@ -172,7 +205,10 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
               className={cx(styles["toggleBtn"], view === "grid" && styles["toggleActive"])}
               aria-label="Grid view"
               aria-pressed={view === "grid"}
-              onClick={() => setView("grid")}
+              onClick={() => {
+                setView("grid");
+                setPages(1);
+              }}
             >
               <svg
                 width="16"
@@ -195,7 +231,10 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
               className={cx(styles["toggleBtn"], view === "list" && styles["toggleActive"])}
               aria-label="List view"
               aria-pressed={view === "list"}
-              onClick={() => setView("list")}
+              onClick={() => {
+                setView("list");
+                setPages(1);
+              }}
             >
               <svg
                 width="16"
@@ -222,7 +261,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
               : "Nothing here matches. Try another category."}
           </p>
         ) : view === "grid" ? (
-          <div className={styles["grid"]}>
+          <div ref={gridRef} className={styles["grid"]}>
             {shown.map((token) => (
               <TokenCard key={token.mint} token={token} edgeToEdge />
             ))}
@@ -239,7 +278,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
             <button
               type="button"
               className={styles["showMore"]}
-              onClick={() => setLimit((prev) => prev + SHOW_MORE_STEP)}
+              onClick={() => setPages((prev) => prev + 1)}
             >
               Show more markets
             </button>
