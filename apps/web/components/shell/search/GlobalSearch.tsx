@@ -15,11 +15,12 @@ import {
 import { useResource } from "../../../lib/api/useResource";
 import { type EnrichedToken, enrichTokens } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES, type ProviderProfile } from "../../../lib/providers/catalog";
+import { cx } from "../../../lib/ui/cx";
 import { pushRecent, recordVisitedTokenPath } from "./recent";
 import styles from "./Search.module.css";
 import { SearchBrowse } from "./SearchBrowse";
+import { SearchInputBar } from "./SearchInputBar";
 import { SearchResults, visibleResultGroups } from "./SearchResults";
-import { SearchShortcut } from "./SearchShortcut";
 import { type SearchableToken, type SearchResultItem, searchCatalog } from "./search-index";
 import {
   loadSearchUniverse,
@@ -71,12 +72,19 @@ export function GlobalSearchView({
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(initialOpen);
+  const [mobileModal, setMobileModal] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const openDropdown = () => {
     setOpen(true);
     onOpen?.();
+  };
+  const openFromMobile = () => {
+    setMobileModal(true);
+    setOpen(true);
+    onOpen?.();
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
   const enrichedBrowse = useMemo(
     () => browseTokens ?? toBrowseTokens(tokens),
@@ -99,6 +107,7 @@ export function GlobalSearchView({
 
   const close = () => {
     setOpen(false);
+    setMobileModal(false);
     setActiveIndex(-1);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
@@ -134,9 +143,7 @@ export function GlobalSearchView({
   const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
       if (open) event.preventDefault();
-      setOpen(false);
-      setActiveIndex(-1);
-      inputRef.current?.blur();
+      close();
       return;
     }
     if (event.key === "Enter") {
@@ -162,9 +169,10 @@ export function GlobalSearchView({
       ref={formRef}
       action="/"
       method="get"
-      className={styles["wrap"]}
+      className={cx(styles["wrap"], open && styles["wrapOpen"])}
       onSubmit={onSubmit}
       onBlur={(event) => {
+        if (mobileModal) return;
         if (!formRef.current?.contains(event.relatedTarget)) {
           setOpen(false);
           setActiveIndex(-1);
@@ -173,79 +181,33 @@ export function GlobalSearchView({
       onKeyDown={(event) => {
         if (event.key === "Escape" && event.target !== inputRef.current && open) {
           event.preventDefault();
-          setOpen(false);
-          inputRef.current?.focus();
+          close();
         }
       }}
     >
-      <label className={styles["pill"]} htmlFor={inputId}>
-        <svg
-          className={styles["icon"]}
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <span className={styles["srOnly"]}>Search tokens</span>
-        <input
-          id={inputId}
-          ref={inputRef}
-          name="q"
-          type="search"
-          role="combobox"
-          className={styles["input"]}
-          value={query}
-          placeholder={placeholder}
-          maxLength={64}
-          autoComplete="off"
-          spellCheck={false}
-          aria-expanded={open}
-          aria-controls={showing ? listboxId : browseId}
-          aria-autocomplete="list"
-          aria-activedescendant={activeItem ? activeItem.id : undefined}
-          aria-keyshortcuts="/ Control+K Meta+K"
-          onFocus={openDropdown}
-          onClick={openDropdown}
-          onChange={(event) => {
-            setQuery(event.target.value.slice(0, 64));
-            setActiveIndex(-1);
-            openDropdown();
-          }}
-          onKeyDown={onKeyDown}
-        />
-        {query !== "" ? (
-          <button
-            type="button"
-            className={styles["clearBtn"]}
-            aria-label="Clear search"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setQuery("");
-              setActiveIndex(-1);
-              inputRef.current?.focus();
-            }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        ) : (
-          <SearchShortcut inputId={inputId} onActivate={openDropdown} />
-        )}
-      </label>
+      <SearchInputBar
+        inputId={inputId}
+        inputRef={inputRef}
+        query={query}
+        placeholder={placeholder}
+        open={open}
+        controlsId={showing ? listboxId : browseId}
+        activeDescendant={activeItem ? activeItem.id : undefined}
+        onOpen={openDropdown}
+        onOpenMobile={openFromMobile}
+        onClose={close}
+        onChangeQuery={(value) => {
+          setQuery(value);
+          setActiveIndex(-1);
+          openDropdown();
+        }}
+        onClearQuery={() => {
+          setQuery("");
+          setActiveIndex(-1);
+          inputRef.current?.focus();
+        }}
+        onKeyDown={onKeyDown}
+      />
 
       {showing ? (
         <SearchResults

@@ -6,10 +6,13 @@ import { type MetaView, MetaViewSchema } from "@upb/core/contract/meta";
 import { describe, expect, it } from "vitest";
 import { markup, structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
+import { BrandMenu } from "./BrandMenu";
 import { CategoryBar } from "./CategoryBar";
 import { resolveCategoryTabHref } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
+import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
+import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
 
 function constructedMeta(): MetaView {
@@ -156,6 +159,22 @@ describe("CategoryBar and RootLayout shell", () => {
     }
     expect(brandSource).toContain("Macro, sentiment, news & 200+ Solana assets");
     expect(brandSource).toContain("Help and community");
+  });
+
+  it("renders mobile monogram SVG in BrandMenu and mobile Intro item in SiteMenu dispatching OPEN_INTRO_EVENT", () => {
+    const brandHtml = markup(<BrandMenu />);
+    expect(brandHtml).toContain('viewBox="80 84 350 348"');
+    expect(brandHtml).toContain('width="28"');
+    expect(brandHtml).not.toMatch(/ style\s*=/);
+
+    const siteHtml = markup(<SiteMenu initialOpen />);
+    expect(siteHtml).toContain('role="menuitem"');
+    expect(siteHtml).toContain(">Intro<");
+    expect(siteHtml).not.toMatch(/ style\s*=/);
+
+    const siteSource = readFileSync(join(import.meta.dirname, "SiteMenu.tsx"), "utf8");
+    expect(siteSource).toContain("OPEN_INTRO_EVENT");
+    expect(OPEN_INTRO_EVENT).toBe("pennysia:open-intro");
   });
 
   it("renders no announcement banner above the navbar in RootLayout", () => {

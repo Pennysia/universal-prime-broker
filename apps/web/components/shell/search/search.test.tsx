@@ -132,10 +132,12 @@ describe("isCommandK", () => {
 });
 
 describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => {
-  it("renders the combobox search pill with / shortcut badge and zero inline styles", () => {
+  it("renders the combobox search pill, mobile search icon trigger, / shortcut badge, and zero inline styles", () => {
     const html = markup(<GlobalSearchView />);
 
     expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-label="Search tokens"');
+    expect(html).toContain(">Cancel<");
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('aria-keyshortcuts="/ Control+K Meta+K"');
     expect(html).toContain("<kbd");

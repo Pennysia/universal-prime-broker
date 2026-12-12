@@ -5,7 +5,20 @@
   min-width: 0;
 }
 
+.mobileTrigger,
+.mobileCancel {
+  display: none;
+}
+
+.searchHead {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
 .pill {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -510,6 +523,101 @@
 }
 
 @media (max-width: 760px) {
+  .wrap {
+    flex: none;
+    width: auto;
+  }
+
+  .mobileTrigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease);
+  }
+
+  .mobileTrigger:hover {
+    background: var(--surface);
+  }
+
+  .searchHead {
+    display: none;
+  }
+
+  .wrapOpen {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: 100%;
+    height: 100dvh;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px 20px;
+    overflow: hidden;
+  }
+
+  .wrapOpen .mobileTrigger {
+    display: none;
+  }
+
+  .wrapOpen .searchHead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+
+  .wrapOpen .mobileCancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: 38px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+    transition: color var(--dur-1) var(--ease);
+  }
+
+  .wrapOpen .mobileCancel:hover {
+    color: var(--text);
+  }
+
+  .wrapOpen .pop {
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    transform: none;
+    width: 100%;
+    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: var(--space-3);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .wrapOpen .body {
+    padding: 4px 0 12px;
+  }
+
   .browse {
     left: 0;
     right: 0;

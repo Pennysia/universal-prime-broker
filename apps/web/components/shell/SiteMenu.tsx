@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { resolveTheme, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "../../lib/ui/theme";
+import { CompassIcon, OPEN_INTRO_EVENT } from "./IntroButton";
 import styles from "./Menu.module.css";
 
 function activeTheme(): Theme {
@@ -39,10 +40,11 @@ function MenuIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** Two-column site menu (☰): personal navigation plus Dark mode switch and language. */
-export function SiteMenu() {
+/** Two-column site menu (☰): personal navigation plus Intro (mobile), Dark mode, and language. */
+export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}) {
   const { open, setOpen, toggle, ref } = usePopover();
   const [dark, setDark] = useState(false);
+  const shown = open || initialOpen;
 
   const onToggleMenu = () => {
     if (!open) setDark(activeTheme() === "dark");
@@ -64,19 +66,31 @@ export function SiteMenu() {
         className={styles["menuBtn"]}
         aria-label="Menu"
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={shown}
         onClick={onToggleMenu}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>
-      {open ? (
+      {shown ? (
         <div className={cx(styles["menu"], styles["menuRight"])} role="menu" aria-label="Menu">
           <div className={cx(styles["cols"], styles["cols2"])}>
             <div className={styles["col"]}>
               <fieldset className={styles["group"]}>
                 <legend className={styles["groupLabel"]}>You</legend>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cx(styles["item"], styles["mobileOnly"])}
+                  onClick={() => {
+                    close();
+                    window.dispatchEvent(new Event(OPEN_INTRO_EVENT));
+                  }}
+                >
+                  <CompassIcon className={styles["menuIcon"]} />
+                  Intro
+                </button>
                 <Link role="menuitem" href="/portfolio" className={styles["item"]} onClick={close}>
                   <MenuIcon>
                     <rect x="3" y="7" width="18" height="13" rx="2.5" />

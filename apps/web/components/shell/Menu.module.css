@@ -27,6 +27,12 @@
   height: 36px;
 }
 
+.logoMarkMobile {
+  display: none;
+  flex: none;
+  color: var(--text);
+}
+
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme="light"])) .logoLight {
     display: none;
@@ -320,9 +326,20 @@
 }
 
 @media (max-width: 760px) {
+  .brandBtn {
+    gap: 4px;
+    padding: 0 2px 0 0;
+  }
+
   .logoLight,
-  .logoDark {
-    height: 30px;
+  .logoDark,
+  :global(:root[data-theme="dark"]) .logoDark,
+  :global(:root:not([data-theme="light"])) .logoDark {
+    display: none;
+  }
+
+  .logoMarkMobile {
+    display: block;
   }
 
   .menuLeft,
