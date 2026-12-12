@@ -5,6 +5,7 @@
   border: none;
   padding: 0;
   background: var(--overlay);
+  backdrop-filter: blur(var(--overlay-blur));
   cursor: default;
 }
 

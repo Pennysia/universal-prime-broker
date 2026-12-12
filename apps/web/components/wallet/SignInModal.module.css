@@ -22,7 +22,7 @@
   overflow: hidden;
   overscroll-behavior: contain;
   background: var(--overlay);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--overlay-blur));
   animation: backdropIn var(--dur-1) var(--ease-out);
 }
 

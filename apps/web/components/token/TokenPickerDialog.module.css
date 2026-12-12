@@ -65,6 +65,7 @@
 
 .dialog::backdrop {
   background: var(--overlay);
+  backdrop-filter: blur(var(--overlay-blur));
 }
 
 .dialog[open] {
