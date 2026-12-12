@@ -35,8 +35,9 @@ import type {
 } from "./health-types";
 import type { UniverseLoader } from "./universe";
 
-const HEALTH_FRESH_MS = 60_000;
-const HEALTH_STALE_MS = 5 * 60_000;
+const HEALTH_FRESH_MS = 90_000;
+const HEALTH_STALE_MS = 15 * 60_000;
+const HEALTH_BUILD_TIMEOUT_MS = 10_500;
 const MAX_CONCURRENCY = 4;
 const SOLANA_SUB_IDS = new Set(SOLANA_SUBMARKETS.map((s) => s.categoryId));
 
@@ -115,18 +116,6 @@ export function createMarketHealthLoader(deps: MarketHealthLoaderDeps): MarketHe
         | ((priority: "interactive") => Promise<{ ok: true; value: T } | { ok: false }>)
         | undefined,
     ) => (loader ? safe(() => loader("interactive")) : Promise.resolve(null));
-    const [global, defi, cats, trending, pools, universe] = await Promise.all([
-      callInteractive(cg.globalMarket),
-      callInteractive(cg.defiMarket),
-      callInteractive(cg.categories),
-      callInteractive(cg.trending),
-      callInteractive(cg.trendingSolanaPools),
-      deps.universe.load({ limit: 250, ...(signal ? { signal } : {}) }).catch(() => null),
-    ]);
-
-    const universeTokens = universe?.tokens ?? [];
-    const lookup = buildTradeLookup(universeTokens);
-    const catById = new Map((cats ?? []).map((c) => [c.id, c]));
     const fetchCat = async (
       category: string,
       perPage = 60,
@@ -136,16 +125,44 @@ export function createMarketHealthLoader(deps: MarketHealthLoaderDeps): MarketHe
       return (await safe(() => loader({ category, perPage }, "interactive"))) ?? [];
     };
 
+    const isSolanaBucketMode =
+      query.scope === "solana" && (query.submarket === null || SOLANA_SUB_IDS.has(query.submarket));
+    const preResolved = isSolanaBucketMode
+      ? null
+      : resolveCategorySlices(query.scope, query.industry, query.submarket, new Map());
+
+    // Fetch category slices in parallel with macro/universe reads to eliminate the cold waterfall.
+    const [global, defi, cats, trending, pools, universe, ecoCoins, prefetchedSlices] =
+      await Promise.all([
+        callInteractive(cg.globalMarket),
+        callInteractive(cg.defiMarket),
+        callInteractive(cg.categories),
+        callInteractive(cg.trending),
+        callInteractive(cg.trendingSolanaPools),
+        deps.universe.load({ limit: 250, ...(signal ? { signal } : {}) }).catch(() => null),
+        isSolanaBucketMode
+          ? fetchCat("solana-ecosystem", 100)
+          : Promise.resolve<readonly CategoryMarketCoin[]>([]),
+        preResolved !== null
+          ? mapWithConcurrency(preResolved.slices, MAX_CONCURRENCY, async (slice) => ({
+              slice,
+              coins: await fetchCat(slice.categoryId, preResolved.slices.length === 1 ? 80 : 40),
+            }))
+          : Promise.resolve<
+              { readonly slice: SliceDef; readonly coins: readonly CategoryMarketCoin[] }[]
+            >([]),
+      ]);
+
+    const universeTokens = universe?.tokens ?? [];
+    const lookup = buildTradeLookup(universeTokens);
+    const catById = new Map((cats ?? []).map((c) => [c.id, c]));
+
     const groups: HealthMapGroup[] = [];
     const activeTokens: EnrichedHealthToken[] = [];
     let submarketName: string | null = null;
     let scopedSectors: HealthSectorRow[] | null = null;
 
-    if (
-      query.scope === "solana" &&
-      (query.submarket === null || SOLANA_SUB_IDS.has(query.submarket))
-    ) {
-      const ecoCoins = await fetchCat("solana-ecosystem", 100);
+    if (isSolanaBucketMode) {
       const athById = new Map(ecoCoins.map((c) => [c.id, c.athChangePct]));
       const allBuckets = new Map<string, { slice: SliceDef; list: EnrichedHealthToken[] }>();
       for (const s of SOLANA_SUBMARKETS) allBuckets.set(s.categoryId, { slice: s, list: [] });
@@ -176,12 +193,10 @@ export function createMarketHealthLoader(deps: MarketHealthLoaderDeps): MarketHe
     } else {
       const resolved = resolveCategorySlices(query.scope, query.industry, query.submarket, catById);
       submarketName = resolved.submarketName;
-      const fetched = await mapWithConcurrency(resolved.slices, MAX_CONCURRENCY, async (slice) => ({
-        slice,
-        coins: await fetchCat(slice.categoryId, resolved.slices.length === 1 ? 80 : 40),
-      }));
+      const namedSliceById = new Map(resolved.slices.map((s) => [s.categoryId, s]));
       const seenIds = new Set<string>();
-      for (const { slice, coins } of fetched) {
+      for (const { slice: rawSlice, coins } of prefetchedSlices) {
+        const slice = namedSliceById.get(rawSlice.categoryId) ?? rawSlice;
         const list: EnrichedHealthToken[] = [];
         for (const coin of coins) {
           if (seenIds.has(coin.id)) continue;
@@ -256,11 +271,24 @@ export function createMarketHealthLoader(deps: MarketHealthLoaderDeps): MarketHe
   }
 
   return {
-    async load(query, signal) {
+    async load(query) {
       const key = `${query.scope}|${query.industry ?? ""}|${query.submarket ?? ""}`;
-      const res = await swr.get(key, (sig) =>
-        build(query, signal ? AbortSignal.any([signal, sig]) : sig),
-      );
+      // Never tie the shared SWR flight to one caller's abort signal; bound internally instead.
+      const res = await swr.get(key, async (sig) => {
+        const controller = new AbortController();
+        let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+        try {
+          return await new Promise<MarketHealthWire>((resolve, reject) => {
+            timer = globalThis.setTimeout(() => {
+              controller.abort();
+              reject(new Error("market health build timeout"));
+            }, HEALTH_BUILD_TIMEOUT_MS);
+            build(query, AbortSignal.any([sig, controller.signal])).then(resolve, reject);
+          });
+        } finally {
+          if (timer !== null) globalThis.clearTimeout(timer);
+        }
+      });
       if (res.source === null) swr.delete(key);
       return res;
     },

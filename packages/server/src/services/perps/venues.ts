@@ -3,7 +3,7 @@
  * on-chain Solana RPC decoding for Jupiter Perps (zero undocumented APIs), fail-closed error
  * handling (zero synthesized prices), and SWR memory caching.
  */
-import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
+import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
 import { loadJupiterPerpsOnChain } from "./jupiter-onchain";
@@ -16,12 +16,14 @@ export const PUBLIC_MAINNET_RPC_URL = "https://api.mainnet-beta.solana.com";
 
 const DEFAULT_FRESH_MS = 5_000;
 const DEFAULT_STALE_MS = 25_000;
+const DEFAULT_VENUE_TIMEOUT_MS = 4_500;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1_000;
 const ALL_VENUES: readonly PerpsVenueId[] = ["pacifica", "phoenix", "jupiter_perps"];
 
 export interface PerpsVenueOptions {
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
+  readonly timers?: Timers;
   readonly cache?: SwrCacheFactory;
   readonly rpc?: Pick<Rpc, "getMultipleAccounts">;
   readonly fallbackRpcUrl?: string;
@@ -32,6 +34,7 @@ export interface PerpsVenueOptions {
   readonly jupiterPerpsUrl?: string;
   readonly freshMs?: number;
   readonly staleMs?: number;
+  readonly venueTimeoutMs?: number;
 }
 
 class VenueFetchError extends Error {
@@ -152,13 +155,54 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
     return onchain;
   }
 
-  async function fetchVenue(venue: PerpsVenueId, signal: AbortSignal): Promise<PerpsVenueResult> {
+  const venueTimeoutMs = Math.max(10, options.venueTimeoutMs ?? DEFAULT_VENUE_TIMEOUT_MS);
+
+  async function loadVenueBounded(
+    venue: PerpsVenueId,
+    swrSignal: AbortSignal,
+  ): Promise<readonly PerpsMarket[]> {
+    const controller = new AbortController();
+    const flightSignal = AbortSignal.any([swrSignal, controller.signal]);
+    let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+    let injectedTimer: ReturnType<Timers["setTimeout"]> | null = null;
     try {
-      const markets = await cache.get(venue, (s) => loadVenue(venue, AbortSignal.any([signal, s])));
+      return await new Promise<readonly PerpsMarket[]>((resolve, reject) => {
+        const onTimeout = () => {
+          controller.abort();
+          reject(new VenueFetchError("unreachable"));
+        };
+        if (options.timers !== undefined) {
+          injectedTimer = options.timers.setTimeout(onTimeout, venueTimeoutMs);
+        } else {
+          timer = globalThis.setTimeout(onTimeout, venueTimeoutMs);
+        }
+        loadVenue(venue, flightSignal).then(resolve, reject);
+      });
+    } finally {
+      if (injectedTimer !== null) options.timers?.clearTimeout(injectedTimer);
+      if (timer !== null) globalThis.clearTimeout(timer);
+    }
+  }
+
+  async function fetchVenue(venue: PerpsVenueId, signal: AbortSignal): Promise<PerpsVenueResult> {
+    if (signal.aborted) return { ok: false, venue, reason: "unreachable" };
+    // Never tie the shared SWR single-flight to a single caller's abort signal; race caller abort locally.
+    const shared = cache.get(venue, (s) => loadVenueBounded(venue, s));
+    let onAbort: (() => void) | null = null;
+    try {
+      const markets = await new Promise<readonly PerpsMarket[]>((resolve, reject) => {
+        onAbort = () => reject(new VenueFetchError("unreachable"));
+        signal.addEventListener("abort", onAbort, { once: true });
+        shared.then(resolve, reject);
+      });
       return { ok: true, venue, markets };
     } catch (err) {
+      // Suppress unhandled rejection if caller aborted before shared flight settled.
+      void shared.catch(() => {});
       const reason = err instanceof VenueFetchError ? err.reason : "unreachable";
       return { ok: false, venue, reason };
+    } finally {
+      if (onAbort !== null) signal.removeEventListener("abort", onAbort);
     }
   }
 

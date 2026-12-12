@@ -15,7 +15,32 @@ import { resolvePerpSymbol } from "./orderbook";
 
 const UNIVERSE_FRESH_MS = 60_000;
 const UNIVERSE_STALE_MS = 5 * 60_000;
+const UNIVERSE_BUILD_TIMEOUT_MS = 9_500;
+const PERPS_SOFT_TIMEOUT_MS = 4_000;
 const DEFAULT_LIMIT = 200;
+
+function withSoftTimeout<T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+  fallback: T,
+  parent?: AbortSignal,
+): Promise<T> {
+  const controller = new AbortController();
+  const signal =
+    parent !== undefined ? AbortSignal.any([parent, controller.signal]) : controller.signal;
+  let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  return new Promise<T>((resolve) => {
+    timer = globalThis.setTimeout(() => {
+      controller.abort();
+      resolve(fallback);
+    }, ms);
+    work(signal)
+      .then(resolve, () => resolve(fallback))
+      .finally(() => {
+        if (timer !== null) globalThis.clearTimeout(timer);
+      });
+  });
+}
 
 export type TokenTier = "reviewed" | "ecosystem";
 
@@ -131,10 +156,20 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
         ? cg.coinMarkets(reviewedIds, "interactive").catch(() => null)
         : null,
       deps.getPerpVenues
-        ? deps.getPerpVenues(signal).catch(() => new Map<string, readonly string[]>())
+        ? withSoftTimeout(
+            (s) => deps.getPerpVenues?.(s) ?? Promise.resolve(new Map<string, readonly string[]>()),
+            PERPS_SOFT_TIMEOUT_MS,
+            new Map<string, readonly string[]>(),
+            signal,
+          )
         : Promise.resolve(new Map<string, readonly string[]>()),
       deps.getPerpMaxLeverage
-        ? deps.getPerpMaxLeverage(signal).catch(() => new Map<string, number>())
+        ? withSoftTimeout(
+            (s) => deps.getPerpMaxLeverage?.(s) ?? Promise.resolve(new Map<string, number>()),
+            PERPS_SOFT_TIMEOUT_MS,
+            new Map<string, number>(),
+            signal,
+          )
         : Promise.resolve(new Map<string, number>()),
     ]);
 
@@ -228,9 +263,22 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
 
   return {
     async load(options = {}) {
-      const full = await swr.get("universe", (sig) =>
-        build(options.signal ? AbortSignal.any([options.signal, sig]) : sig),
-      );
+      // Never tie the shared SWR flight to one caller's abort signal; bound internally instead.
+      const full = await swr.get("universe", async (sig) => {
+        const controller = new AbortController();
+        let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+        try {
+          return await new Promise<TokenUniverseResponse>((resolve, reject) => {
+            timer = globalThis.setTimeout(() => {
+              controller.abort();
+              reject(new Error("universe build timeout"));
+            }, UNIVERSE_BUILD_TIMEOUT_MS);
+            build(AbortSignal.any([sig, controller.signal])).then(resolve, reject);
+          });
+        } finally {
+          if (timer !== null) globalThis.clearTimeout(timer);
+        }
+      });
       const q = options.q?.trim() ?? "";
       const limit = options.limit ?? DEFAULT_LIMIT;
       if (q === "" && limit >= full.tokens.length) return full;

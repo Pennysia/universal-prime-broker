@@ -4,6 +4,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { jsonPost, routeHarness } from "../../http/testing";
+import { createCacheFactory } from "../../infra/cache";
 import { validatePerpsOrder } from "./guardrails";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
 import { createPerpsRoutes } from "./routes";
@@ -183,6 +184,63 @@ describe("perps/venues & parse", () => {
     const callsBefore = calls;
     await registry.fetchVenue("phoenix", new AbortController().signal);
     expect(calls).toBeGreaterThan(callsBefore);
+  });
+
+  it("times out a hung venue within venueTimeoutMs without blocking other venues or poisoning SWR", async () => {
+    const clock = fixedClock(NOW);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    let hangPhoenix = true;
+    const registry = createPerpsVenueRegistry({
+      clock,
+      timers,
+      cache,
+      venueTimeoutMs: 2_000,
+      jupiterPerpsUrl: "https://perps.example.test/v1/market-stats",
+      fetchFn: async (input, init) => {
+        const url = String(input);
+        if (url.includes("phoenix") && hangPhoenix) {
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), {
+              once: true,
+            });
+          });
+        }
+        if (url.includes("phoenix"))
+          return new Response(JSON.stringify(samplePhoenix()), { status: 200 });
+        if (url.includes("pacifica")) {
+          const pac = samplePacifica();
+          const body = url.endsWith("/prices")
+            ? pac.prices
+            : url.endsWith("/fees")
+              ? pac.fees
+              : pac.info;
+          return new Response(JSON.stringify(body), { status: 200 });
+        }
+        return new Response(JSON.stringify(sampleJupiter()), { status: 200 });
+      },
+    });
+
+    const pending = registry.listAll(new AbortController().signal);
+    // Let fast venues (pacifica, jupiter_perps) finish Response.json() before firing phoenix's hung timer.
+    await new Promise<void>((r) => setImmediate(r));
+    timers.tick(2_000);
+    const first = await pending;
+    expect(first.find((r) => r.venue === "pacifica")?.ok).toBe(true);
+    expect(first.find((r) => r.venue === "jupiter_perps")?.ok).toBe(true);
+    expect(first.find((r) => r.venue === "phoenix")).toEqual({
+      ok: false,
+      venue: "phoenix",
+      reason: "unreachable",
+    });
+    expect(timers.pending()).toBe(0);
+
+    // Subsequent request after Phoenix recovers succeeds (SWR flights map was not poisoned).
+    hangPhoenix = false;
+    const recovered = await registry.fetchVenue("phoenix", new AbortController().signal);
+    expect(recovered.ok).toBe(true);
+    expect(timers.pending()).toBe(0);
   });
 });
 
