@@ -12,13 +12,17 @@ export interface MarketOverviewSectionProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Combined 3-column homepage band: 8 separate flat Categories cards (2 cols) + News (1 col). */
+/** Combined 72/28 homepage band: wide News carousel (left) + 2x4 Categories grid (right). */
 export function MarketOverviewSection({ tokens, intelligence = null }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
 
   return (
     <section className={styles["section"]} aria-label="Market overview">
       <div className={styles["grid"]}>
+        <div className={styles["newsCol"]}>
+          <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+        </div>
+
         <div className={styles["col"]}>
           <div className={styles["colHead"]}>
             <h2 id="categories-heading" className={styles["sectionTitle"]}>
@@ -59,10 +63,6 @@ export function MarketOverviewSection({ tokens, intelligence = null }: MarketOve
               </Link>
             ))}
           </div>
-        </div>
-
-        <div className={styles["newsCol"]}>
-          <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
         </div>
       </div>
     </section>
