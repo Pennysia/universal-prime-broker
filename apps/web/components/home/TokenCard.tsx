@@ -19,7 +19,7 @@ export interface TokenCardProps {
   readonly edgeToEdge?: boolean;
 }
 
-/** Storefront token card: 40px logo, verified badge, price, 24h % | Holders | MCap, and DotSpark. */
+/** Storefront token card: 40px logo, verified badge, price, 24h % | MCap | Holders, and DotSpark. */
 export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
   return (
     <div className={cx(styles["wrap"], edgeToEdge && styles["edge"])}>
@@ -59,6 +59,11 @@ export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
             </span>
             <span className={styles["sep"]} aria-hidden="true" />
             <span className={styles["stat"]}>
+              <span className={styles["mcapLabel"]}>MCap</span>
+              {formatCompact(token.marketCapUsd)}
+            </span>
+            <span className={styles["sep"]} aria-hidden="true" />
+            <span className={styles["stat"]}>
               <svg
                 className={styles["ico"]}
                 width="13"
@@ -73,11 +78,6 @@ export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
               </svg>
               {formatCompactCount(token.holders)}
               <span className={styles["srOnly"]}> holders</span>
-            </span>
-            <span className={styles["sep"]} aria-hidden="true" />
-            <span className={styles["stat"]}>
-              <span className={styles["mcapLabel"]}>MCap</span>
-              {formatCompact(token.marketCapUsd)}
             </span>
           </span>
         </span>

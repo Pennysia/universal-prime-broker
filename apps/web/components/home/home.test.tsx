@@ -298,7 +298,7 @@ describe("HomePage", () => {
       "Mag 7 bundle",
       'href="/category/stock#bundle-mag7"',
       'href="/category/token#bundle"',
-      ">Markets<",
+      ">All Markets<",
       "Show more markets",
       'aria-label="Filter category"',
       'aria-haspopup="menu"',
@@ -373,22 +373,18 @@ describe("StorefrontView", () => {
 
 describe("HeroIntelCards helpers", () => {
   it("resolves Solana token paths before falling back and formats relative ages", () => {
-    expect(
+    expect([
       resolveIntelTokenHref({ reviewedSymbol: "JUP", solanaMint: "mint1" }, "/markets#movers"),
-    ).toBe("/t/JUP");
-    expect(
       resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: "mint1" }, "/markets#movers"),
-    ).toBe("/t/mint1");
-    expect(
       resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: null }, "/markets#movers"),
-    ).toBe("/markets#movers");
+    ]).toEqual(["/t/JUP", "/t/mint1", "/markets#movers"]);
 
     const now = 1_740_000_000_000;
-    expect(formatRelativeAge(now - 30_000, now)).toBe("just now");
-    expect(formatRelativeAge(now - 15 * 60_000, now)).toBe("15m ago");
-    expect(formatRelativeAge(now - 3 * 3_600_000, now)).toBe("3h ago");
-    expect(formatRelativeAge(now - 2 * 86_400_000, now)).toBe("2d ago");
-    expect(formatRelativeAge(null, now)).toBe("");
+    expect(
+      [now - 30_000, now - 15 * 60_000, now - 3 * 3_600_000, now - 2 * 86_400_000, null].map((t) =>
+        formatRelativeAge(t, now),
+      ),
+    ).toEqual(["just now", "15m ago", "3h ago", "2d ago", ""]);
   });
 });
 
@@ -399,7 +395,17 @@ describe("Explore", () => {
     expect(sol).toBeDefined();
     if (!sol) return;
     const html = markup(<TokenCard token={sol} />);
-    hasAll(html, ['viewBox="0 0 26 24"', "3.8M", "MCap", "$88.0B", "$184.50", 'href="/t/SOL"']);
+    hasAll(html, [
+      'viewBox="0 0 26 24"',
+      "3.8M",
+      "MCap",
+      "$88.0B",
+      "$184.50",
+      'href="/t/SOL"',
+      "M6 4h12a1 1 0 0 1 1 1v15.5l-7-4.5-7 4.5V5a1 1 0 0 1 1-1z",
+    ]);
+    expect(html.indexOf("4.25%")).toBeLessThan(html.indexOf("MCap"));
+    expect(html.indexOf("MCap")).toBeLessThan(html.indexOf("3.8M"));
     expect(html).not.toContain("$17.0M");
     expect(html).not.toMatch(/ style\s*=/);
     const edgeHtml = markup(<TokenCard token={sol} edgeToEdge />);

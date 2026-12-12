@@ -72,7 +72,7 @@ export interface TokenCardProps {
   readonly onToggleBookmark: (mint: string) => void;
 }
 
-/** Hairline Pennysia token card matching homepage Explore: 40px logo, price, 24h% | Holders | MCap, DotSpark. */
+/** Hairline Pennysia token card matching homepage Explore: 40px logo, price, 24h% | MCap | Holders, DotSpark. */
 export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
   const href = tokenPath(token.symbol);
   const sparkValues = token.sparkline24h ?? token.sparkline7d;
@@ -105,14 +105,14 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
         <div className={styles["cardMetaRow"]}>
           <ChangeBadge value={token.change24hPct} variant="arrow" />
           <span className={styles["cardMetaSep"]} aria-hidden="true" />
-          <span className={styles["cardMetaItem"]} title="Holders">
-            <HoldersIcon />
-            <span>{formatCompactCount(token.holders)}</span>
-          </span>
-          <span className={styles["cardMetaSep"]} aria-hidden="true" />
           <span className={styles["cardMetaItem"]} title="Market cap">
             <span className={styles["cardMetaLabel"]}>MCap</span>
             <span>{formatCompact(token.marketCapUsd)}</span>
+          </span>
+          <span className={styles["cardMetaSep"]} aria-hidden="true" />
+          <span className={styles["cardMetaItem"]} title="Holders">
+            <HoldersIcon />
+            <span>{formatCompactCount(token.holders)}</span>
           </span>
         </div>
 

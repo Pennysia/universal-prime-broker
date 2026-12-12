@@ -10,7 +10,7 @@ export interface BookmarkButtonProps {
   readonly className?: string | undefined;
 }
 
-/** Watchlist star button that sits beside (never inside) a token link. */
+/** Watchlist bookmark button that sits beside (never inside) a token link. */
 export function BookmarkButton({ mint, symbol, className }: BookmarkButtonProps) {
   const { has, toggle } = useBookmarks();
   const saved = has(mint);
@@ -34,7 +34,7 @@ export function BookmarkButton({ mint, symbol, className }: BookmarkButtonProps)
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M12 3.5l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5z" />
+        <path d="M6 4h12a1 1 0 0 1 1 1v15.5l-7-4.5-7 4.5V5a1 1 0 0 1 1-1z" />
       </svg>
     </button>
   );

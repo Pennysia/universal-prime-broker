@@ -199,24 +199,22 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     });
 
     const html = markup(<CategoryCards tokens={tokens} />);
-
-    expect(html).toContain('id="rail-types"');
-    expect(html).toContain("Shop by category.");
-    expect(html).toContain("Every kind of token, one tap away.");
-    expect(html).toContain('aria-label="Next types"');
-    expect(html).toContain("Market cap");
-    expect(html).toContain("Volume 24h");
-    expect(html).toContain("Best");
-    expect(html).toContain("Worst");
-    expect(html).toContain("Furthest from $1");
-    expect(html).toContain('href="/category/token"');
-    expect(html).toContain('href="/category/stablecoin"');
-    expect(html).toContain('href="/category/wrapped"');
-    expect(html).toContain('href="/category/lst"');
-    expect(html).toContain('href="/category/meme"');
-    expect(html).toContain('href="/category/stock"');
-    expect(html).toContain('href="/category/fund"');
-    expect(html).toContain('href="/category/commodity"');
+    for (const s of [
+      'id="rail-types"',
+      "Shop by category.",
+      "Every kind of token, one tap away.",
+      'aria-label="Next types"',
+      "Market cap",
+      "Volume 24h",
+      "Best",
+      "Worst",
+      "Furthest from $1",
+      ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
+        (slug) => `href="/category/${slug}"`,
+      ),
+    ]) {
+      expect(html).toContain(s);
+    }
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -226,11 +224,17 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     if (!sol) return;
     const html = markup(<TokenCard token={sol} />);
 
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain("$180.00");
-    expect(html).toContain("verified-badge.png");
-    expect(html).toContain('aria-label="Remove SOL from watchlist"');
-    expect(html).toContain('role="img"');
+    for (const s of [
+      'href="/t/SOL"',
+      "$180.00",
+      "verified-badge.png",
+      'aria-label="Remove SOL from watchlist"',
+      "M6 4h12a1 1 0 0 1 1 1v15.5l-7-4.5-7 4.5V5a1 1 0 0 1 1-1z",
+      'role="img"',
+    ]) {
+      expect(html).toContain(s);
+    }
+    expect(html.indexOf("MCap")).toBeLessThan(html.indexOf(" holders"));
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -298,26 +302,22 @@ describe("BundleCards", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarketRows());
     const html = markup(<BundleCards tokens={tokens} />);
 
-    expect(html).toContain('id="rail-bundles"');
-    expect(html).toContain("Bundles.");
-    expect(html).toContain("A whole basket in one checkout.");
-    expect(html).toContain("Mag 7 bundle");
-    expect(html).toContain("7 tokens");
-    expect(html).toContain("Token bundle");
-    expect(html).toContain("Wrapped bundle");
-    expect(html).toContain("LST bundle");
-    expect(html).toContain("Meme bundle");
-    expect(html).toContain("Stock bundle");
-    expect(html).toContain("See bundle ›");
-    expect(html).toContain('href="/category/stock#bundle-mag7"');
-    expect(html).toContain('href="/category/token#bundle"');
-    expect(html).toContain('href="/category/wrapped#bundle"');
-    expect(html).toContain('href="/category/lst#bundle"');
-    expect(html).toContain('href="/category/meme#bundle"');
-    expect(html).toContain('href="/category/stock#bundle"');
+    for (const s of [
+      'id="rail-bundles"',
+      "Bundles.",
+      "A whole basket in one checkout.",
+      "Mag 7 bundle",
+      "7 tokens",
+      "See bundle ›",
+      'href="/category/stock#bundle-mag7"',
+      'aria-label="Next bundles"',
+      ...["Token", "Wrapped", "LST", "Meme", "Stock"].map((n) => `${n} bundle`),
+      ...["token", "wrapped", "lst", "meme", "stock"].map((n) => `href="/category/${n}#bundle"`),
+    ]) {
+      expect(html).toContain(s);
+    }
     expect(html).not.toContain('href="/t/SOL"');
     expect(html).not.toContain("Compare basket");
-    expect(html).toContain('aria-label="Next bundles"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
@@ -343,18 +343,17 @@ describe("PWA manifest, robots, and sitemap", () => {
     const entries = sitemap();
     const urls = new Set(entries.map((entry) => entry.url));
 
-    expect(urls.has("https://pennysia.com/")).toBe(true);
-    expect(urls.has("https://pennysia.com/swap")).toBe(true);
-    expect(urls.has("https://pennysia.com/report")).toBe(true);
-    expect(urls.has("https://pennysia.com/compare")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/token")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/stablecoin")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/wrapped")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/lst")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/meme")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/stock")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/fund")).toBe(true);
-    expect(urls.has("https://pennysia.com/category/commodity")).toBe(true);
+    for (const path of [
+      "/",
+      "/swap",
+      "/report",
+      "/compare",
+      ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
+        (slug) => `/category/${slug}`,
+      ),
+    ]) {
+      expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
+    }
 
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);

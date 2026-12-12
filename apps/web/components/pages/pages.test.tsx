@@ -354,7 +354,7 @@ describe("/bookmarks page", () => {
     expectAll(pageHtml, ["<h1>Watchlist</h1>"]);
   });
 
-  it("renders saved token cards (24h% | Holders | MCap) and 12-column TokenTableList", () => {
+  it("renders saved token cards (24h% | MCap | Holders) and 12-column TokenTableList", () => {
     const html = markup(
       <ApiProvider>
         <BookmarksView
@@ -364,6 +364,7 @@ describe("/bookmarks page", () => {
       </ApiProvider>,
     );
     expectAll(html, ["2 tokens", "/brand/verified-badge.png", "$185.50", "3.8M", "MCap"]);
+    expect(html.indexOf('title="Market cap"')).toBeLessThan(html.indexOf('title="Holders"'));
     expect(html).not.toContain("$2.10B");
     const listHtml = markup(
       <TokenTableList

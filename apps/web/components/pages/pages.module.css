@@ -1446,7 +1446,7 @@
 .cardGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-4);
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1617,7 +1617,8 @@
   padding-top: var(--space-3);
 }
 
-.cardSpark {
+.cardSparkWrap .cardSpark {
+  height: 74px;
   border-radius: 0;
   border-left: 0;
   border-right: 0;
@@ -1749,6 +1750,10 @@
 
   .emptyPanel {
     padding: var(--space-5);
+  }
+
+  .cardSparkWrap .cardSpark {
+    height: 54px;
   }
 
   .table th,

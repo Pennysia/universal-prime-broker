@@ -120,7 +120,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
     <section id="explore" className={styles["section"]} aria-labelledby="explore-heading">
       <div className={styles["head"]}>
         <h2 id="explore-heading" className={styles["heading"]}>
-          Markets
+          All Markets
         </h2>
       </div>
 
