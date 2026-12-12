@@ -16,7 +16,13 @@ import {
   parseStoredPrice,
   type ToggleId,
 } from "./chart-overlays";
-import type { CandlePoint, ChartMode, ChartRange, TokenChartResponse } from "./types";
+import type { CandlePoint, ChartEngine, ChartMode, ChartRange, TokenChartResponse } from "./types";
+
+export const CHART_ENGINE_STORAGE_KEY = "upb.chart.engine";
+
+export function parseStoredEngine(raw: string | null): ChartEngine {
+  return raw === "tradingview" ? "tradingview" : "pennysia";
+}
 
 const CACHE_TTL_MS: Readonly<Record<ChartRange, number>> = {
   "1H": 60_000,
@@ -187,4 +193,20 @@ export function useChartOverlayPrefs() {
   }, []);
 
   return { priceOn, activeOverlays, toggle };
+}
+
+export function useChartEnginePref(initial: ChartEngine = "pennysia") {
+  const [engine, setEngineState] = useState<ChartEngine>(initial);
+
+  useEffect(() => {
+    const stored = readStorage(CHART_ENGINE_STORAGE_KEY);
+    if (stored !== null) setEngineState(parseStoredEngine(stored));
+  }, []);
+
+  const setEngine = useCallback((next: ChartEngine) => {
+    setEngineState(next);
+    writeStorage(CHART_ENGINE_STORAGE_KEY, next);
+  }, []);
+
+  return { engine, setEngine };
 }

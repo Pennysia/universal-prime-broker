@@ -16,8 +16,20 @@ import { OVERLAYS, overlayPointsOf, VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
 import { MultiRangeChartPlot } from "./MultiRangeChartPlot";
 import { TokenOrderbook } from "./TokenOrderbook";
-import type { ChartMode, ChartRange, OrderbookResponse, TokenChartResponse } from "./types";
-import { buildPlotCandles, useChartData, useChartOverlayPrefs } from "./useChartData";
+import { TradingViewChart } from "./TradingViewChart";
+import type {
+  ChartEngine,
+  ChartMode,
+  ChartRange,
+  OrderbookResponse,
+  TokenChartResponse,
+} from "./types";
+import {
+  buildPlotCandles,
+  useChartData,
+  useChartEnginePref,
+  useChartOverlayPrefs,
+} from "./useChartData";
 
 export { buildCandleGeometry };
 
@@ -26,6 +38,7 @@ export interface MultiRangeChartProps {
   readonly symbol: string;
   readonly currentPriceUsd?: number | null | undefined;
   readonly defaultRange?: ChartRange | undefined;
+  readonly defaultEngine?: ChartEngine | undefined;
   readonly initialData?: TokenChartResponse | null | undefined;
   readonly initialOrderbook?: OrderbookResponse | null | undefined;
   readonly defaultOrderbookOpen?: boolean | undefined;
@@ -39,6 +52,7 @@ export function MultiRangeChart({
   symbol,
   currentPriceUsd = null,
   defaultRange = "1D",
+  defaultEngine = "pennysia",
   initialData = null,
   initialOrderbook = null,
   defaultOrderbookOpen = false,
@@ -59,6 +73,7 @@ export function MultiRangeChart({
     range,
     initialData,
   );
+  const { engine, setEngine } = useChartEnginePref(defaultEngine);
   const { priceOn, activeOverlays, toggle } = useChartOverlayPrefs();
 
   const selectRange = useCallback(
@@ -74,7 +89,11 @@ export function MultiRangeChart({
     () => buildPlotCandles(activeData, mode, currentPriceUsd),
     [activeData, mode, currentPriceUsd],
   );
-  const hasSeries = candles.length >= 2;
+  const tvCandles = useMemo(() => {
+    const raw = buildPlotCandles(activeData, "candles", currentPriceUsd);
+    return raw.length >= 2 ? raw : buildPlotCandles(activeData, "dots", currentPriceUsd);
+  }, [activeData, currentPriceUsd]);
+  const hasSeries = engine === "tradingview" ? tvCandles.length >= 2 : candles.length >= 2;
   const volumePoints = useMemo(() => overlayPointsOf(activeData?.overlays, "volume"), [activeData]);
   const volumePeriodMs = activeData?.overlays?.volumePeriodMs ?? null;
   const volumeOn = activeOverlays.includes("volume");
@@ -146,10 +165,12 @@ export function MultiRangeChart({
       <ChartToolbar
         symbol={symbol}
         range={range}
+        engine={engine}
         mode={mode}
         orderbookOpen={orderbookOpen}
         onRangeChange={selectRange}
         onPreviewRange={previewRange}
+        onEngineChange={setEngine}
         onModeChange={setMode}
         onToggleOrderbook={handleToggleOrderbook}
       />
@@ -161,7 +182,15 @@ export function MultiRangeChart({
         )}
       >
         <div className={styles["chartMain"]}>
-          {geometry !== null ? (
+          {engine === "tradingview" && tvCandles.length >= 2 ? (
+            <TradingViewChart
+              symbol={symbol}
+              range={range}
+              candles={tvCandles}
+              volumePoints={volumePoints}
+              volumePeriodMs={volumePeriodMs}
+            />
+          ) : engine === "pennysia" && geometry !== null ? (
             anythingSelected ? (
               <MultiRangeChartPlot
                 symbol={symbol}
@@ -211,15 +240,17 @@ export function MultiRangeChart({
         ) : null}
       </div>
 
-      <ChartOverlayToggles
-        toggles={toggles}
-        onChange={toggle}
-        sourceLabel={sourceLabel}
-        volumeSource={
-          overlayGeom.volumeBars.length > 0 ? (activeData?.overlays?.volumeSource ?? null) : null
-        }
-        poolAddress={activeData?.poolAddress ?? null}
-      />
+      {engine === "pennysia" ? (
+        <ChartOverlayToggles
+          toggles={toggles}
+          onChange={toggle}
+          sourceLabel={sourceLabel}
+          volumeSource={
+            overlayGeom.volumeBars.length > 0 ? (activeData?.overlays?.volumeSource ?? null) : null
+          }
+          poolAddress={activeData?.poolAddress ?? null}
+        />
+      ) : null}
     </section>
   );
 }
