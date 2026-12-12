@@ -208,15 +208,15 @@ describe("PrivyWalletButtonView", () => {
     expect(html.match(/disabled=""/g)).toHaveLength(1);
   });
 
-  it("surfaces auth errors with role=status", () => {
+  it("never renders authError text beside the Sign in button in the navbar", () => {
     const html = render(
       DISCONNECTED,
-      { ...baseAuth, authError: "For Google sign-in, open this page in Safari or Chrome." },
+      { ...baseAuth, authError: "Sign-in failed (passkey_not_allowed)." },
       false,
     );
-    expect(html).toContain(
-      '<p role="status">For Google sign-in, open this page in Safari or Chrome.</p>',
-    );
+    expect(html).toContain(">Sign in<");
+    expect(html).not.toContain("passkey_not_allowed");
+    expect(html).not.toContain('role="status"');
   });
 
   it("shows setup fallback when authenticated before a wallet is ready", () => {

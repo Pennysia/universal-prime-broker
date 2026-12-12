@@ -239,10 +239,12 @@ describe("MultiRangeChart and TokenOrderbook", () => {
       <TokenOrderbook mint={SOL_MINT} symbol="SOL" open={true} initialData={SAMPLE_ORDERBOOK} />,
     );
     expect(openHtml).not.toContain(INLINE_ATTR);
+    expect(openHtml).toContain("Amount SOL");
+    expect(openHtml).toContain("Total SOL");
     expect(openHtml).toContain("Pacifica + Phoenix L2");
-    expect(openHtml).toContain("Spread 6.5 bps");
-    expect(openHtml).toContain("$154.05");
-    expect(openHtml).toContain("$153.95");
+    expect(openHtml).toContain("Spread: $0.10 (0.07%)");
+    expect(openHtml).toContain("154.05");
+    expect(openHtml).toContain("153.95");
     expect(openHtml).toContain("<rect");
   });
 

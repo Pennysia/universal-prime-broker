@@ -160,11 +160,6 @@ export function PrivyWalletButtonView(props: PrivyWalletButtonViewProps) {
       >
         {auth.loading ? "Loading…" : "Sign in"}
       </button>
-      {auth.authError !== null ? (
-        <p className={styles["authStatus"]} role="status">
-          {auth.authError}
-        </p>
-      ) : null}
     </div>
   );
 }

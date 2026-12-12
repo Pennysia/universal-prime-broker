@@ -85,6 +85,12 @@
   color: var(--text-faint);
 }
 
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .searchInput::-webkit-search-cancel-button {
   appearance: none;
   display: none;

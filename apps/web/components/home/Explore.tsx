@@ -1,29 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useBookmarks } from "../../lib/market/bookmarks";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
+import { type ExploreSort, MarketSearch, SortMenu } from "./MarketTools";
 import { TokenCard } from "./TokenCard";
 import { TokenList } from "./TokenList";
 
+export type { ExploreSort };
 export type ExploreFilter = "all" | TokenCategory | "watchlist";
-export type ExploreSort = "mcap" | "volume" | "change24h" | "price" | "name";
 export type ExploreView = "grid" | "list";
 
-const FILTER_CHIPS: readonly { id: ExploreFilter; label: string }[] = [
+const FILTER_CHIPS: readonly { readonly id: "all" | TokenCategory; readonly label: string }[] = [
   { id: "all", label: "All" },
-  ...TOKEN_CATEGORIES.map((c) => ({ id: c.id as ExploreFilter, label: c.label })),
-  { id: "watchlist", label: "Watchlist" },
-];
-
-const SORT_OPTIONS: readonly { id: ExploreSort; label: string }[] = [
-  { id: "mcap", label: "Market cap" },
-  { id: "volume", label: "24h volume" },
-  { id: "change24h", label: "24h change" },
-  { id: "price", label: "Price" },
-  { id: "name", label: "Name" },
+  ...TOKEN_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
 ];
 
 function compareNullableDesc(a: number | null, b: number | null): number {
@@ -33,13 +24,20 @@ function compareNullableDesc(a: number | null, b: number | null): number {
   return b - a;
 }
 
-/** Filters tokens by category/watchlist/search query and sorts with missing figures last. */
+function compareNullableAsc(a: number | null, b: number | null): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a - b;
+}
+
+/** Filters tokens by category/search query and sorts with missing figures last. */
 export function filterAndSortTokens(
   tokens: readonly EnrichedToken[],
   filter: ExploreFilter,
   query: string,
   sort: ExploreSort,
-  bookmarkedMints: ReadonlySet<string>,
+  bookmarkedMints: ReadonlySet<string> = new Set(),
 ): EnrichedToken[] {
   const q = query.trim().toLowerCase();
   const filtered = tokens.filter((token) => {
@@ -56,16 +54,33 @@ export function filterAndSortTokens(
     );
   });
 
+  if (sort === "gainers") {
+    const positive = filtered.filter(
+      (t) => t.category !== "stable" && t.change24hPct !== null && t.change24hPct > 0,
+    );
+    const pool = positive.length > 0 ? positive : filtered;
+    return [...pool].sort(
+      (a, b) =>
+        compareNullableDesc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+    );
+  }
+
+  if (sort === "losers") {
+    const negative = filtered.filter(
+      (t) => t.category !== "stable" && t.change24hPct !== null && t.change24hPct < 0,
+    );
+    const pool = negative.length > 0 ? negative : filtered;
+    return [...pool].sort(
+      (a, b) =>
+        compareNullableAsc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+    );
+  }
+
   return [...filtered].sort((a, b) => {
     if (sort === "name") return a.name.localeCompare(b.name);
     if (sort === "volume") {
       return (
         compareNullableDesc(a.volume24hUsd, b.volume24hUsd) || a.symbol.localeCompare(b.symbol)
-      );
-    }
-    if (sort === "change24h") {
-      return (
-        compareNullableDesc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol)
       );
     }
     if (sort === "price") {
@@ -83,18 +98,17 @@ export interface ExploreProps {
   readonly initialView?: ExploreView;
 }
 
-/** Interactive Explore section with centered category pills, tools bar, and framed grid/list view. */
+/** Homepage Markets section with centered heading, 9 category pills, compact icon tools, and framed grid/list. */
 export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
-  const { ids: bookmarks } = useBookmarks();
-  const [filter, setFilter] = useState<ExploreFilter>("all");
+  const [filter, setFilter] = useState<"all" | TokenCategory>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ExploreSort>("mcap");
   const [view, setView] = useState<ExploreView>(initialView);
   const [limit, setLimit] = useState(INITIAL_VISIBLE);
 
   const visible = useMemo(
-    () => filterAndSortTokens(tokens, filter, query, sort, bookmarks),
-    [tokens, filter, query, sort, bookmarks],
+    () => filterAndSortTokens(tokens, filter, query, sort),
+    [tokens, filter, query, sort],
   );
 
   const showAll = query.trim() !== "" || filter !== "all";
@@ -105,11 +119,8 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
     <section id="explore" className={styles["section"]} aria-labelledby="explore-heading">
       <div className={styles["head"]}>
         <h2 id="explore-heading" className={styles["heading"]}>
-          Explore
+          Markets
         </h2>
-        <span className={styles["count"]}>
-          {visible.length} {visible.length === 1 ? "token" : "tokens"}
-        </span>
       </div>
 
       <div className={styles["bar"]}>
@@ -127,10 +138,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
                   setLimit(INITIAL_VISIBLE);
                 }}
               >
-                <span>{chip.label}</span>
-                {chip.id === "watchlist" && bookmarks.size > 0 ? (
-                  <span className={styles["badge"]}>{bookmarks.size}</span>
-                ) : null}
+                {chip.label}
               </button>
             );
           })}
@@ -139,71 +147,14 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
         <span className={styles["barSep"]} aria-hidden="true" />
 
         <div className={styles["tools"]}>
-          <span className={styles["searchWrap"]}>
-            <svg
-              className={styles["searchIcon"]}
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="M16 16l4 4" />
-            </svg>
-            <input
-              type="search"
-              className={styles["search"]}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Name, symbol or mint"
-              aria-label="Search tokens"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            {query !== "" ? (
-              <button
-                type="button"
-                className={styles["clearBtn"]}
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            ) : null}
-          </span>
-
-          <select
-            className={styles["sort"]}
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as ExploreSort);
+          <MarketSearch query={query} onQuery={setQuery} />
+          <SortMenu
+            sort={sort}
+            onSort={(next) => {
+              setSort(next);
               setLimit(INITIAL_VISIBLE);
             }}
-            aria-label="Sort tokens"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                Sort: {opt.label}
-              </option>
-            ))}
-          </select>
-
+          />
           <fieldset className={styles["toggle"]} aria-label="Token layout">
             <button
               type="button"
@@ -255,9 +206,9 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
       <div className={styles["frame"]}>
         {shown.length === 0 ? (
           <p className={styles["empty"]}>
-            {filter === "watchlist"
-              ? "Your watchlist is empty. Star any token to pin it here."
-              : "No reviewed token matches your search. Try name, symbol, or mint address."}
+            {query.trim() !== ""
+              ? "No reviewed token matches your search. Try name, symbol, or mint address."
+              : "Nothing here matches. Try another category."}
           </p>
         ) : view === "grid" ? (
           <div className={styles["grid"]}>

@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Live L2 / Spot-depth orderbook pane (`GET /api/v1/tokens/:mint/orderbook`):
+ * Dedicated full-height live L2 / Spot-depth orderbook card (`GET /api/v1/tokens/:mint/orderbook`):
  * mounts and fetches ONLY when `open` is true, polls every 4s while visible, pauses when
- * `document.hidden` or closed, renders proportional depth bars via pure SVG `<rect>` attributes
+ * `document.hidden` or closed, renders proportional left-anchored depth bars via pure SVG `<rect>`
  * (zero inline styles), and fails closed with an explicit status message when unavailable.
  */
 
@@ -14,7 +14,7 @@ import styles from "./Depth.module.css";
 import type { OrderbookLevel, OrderbookResponse } from "./types";
 
 const POLL_MS = 4_000;
-const VISIBLE_LEVELS = 8;
+const VISIBLE_LEVELS = 9;
 
 export interface TokenOrderbookProps {
   readonly mint: string;
@@ -26,9 +26,14 @@ export interface TokenOrderbookProps {
 function formatSize(size: number): string {
   if (!Number.isFinite(size)) return "—";
   if (size >= 10_000) return formatCompact(size).replace(/^\$/, "");
-  if (size >= 100) return size.toFixed(1);
+  if (size >= 100) return size.toFixed(2);
   if (size >= 1) return size.toFixed(2);
   return size.toFixed(4);
+}
+
+function formatPriceBare(price: number): string {
+  if (!Number.isFinite(price)) return "—";
+  return formatUsd(price).replace(/^\$/, "");
 }
 
 function venueLabel(data: OrderbookResponse): string {
@@ -37,6 +42,29 @@ function venueLabel(data: OrderbookResponse): string {
   if (data.venue === "pacifica") return "Pacifica L2";
   if (data.venue === "phoenix") return "Phoenix L2";
   return data.venue ? `${data.venue} L2` : "L2 Orderbook";
+}
+
+function spreadSummary(
+  bestAsk: OrderbookLevel | undefined,
+  bestBid: OrderbookLevel | undefined,
+  spreadBps: number | null,
+): string {
+  if (bestAsk && bestBid && bestAsk.price >= bestBid.price) {
+    const diff = bestAsk.price - bestBid.price;
+    const pct =
+      spreadBps !== null && Number.isFinite(spreadBps)
+        ? spreadBps / 100
+        : bestAsk.price > 0
+          ? (diff / bestAsk.price) * 100
+          : null;
+    const diffText = diff >= 0.01 ? `$${diff.toFixed(2)}` : formatUsd(diff);
+    const pctText = pct !== null ? ` (${pct.toFixed(2)}%)` : "";
+    return `Spread: ${diffText}${pctText}`;
+  }
+  if (spreadBps !== null && Number.isFinite(spreadBps)) {
+    return `Spread: ${(spreadBps / 100).toFixed(2)}%`;
+  }
+  return "Spread: —";
 }
 
 function LevelRow({
@@ -48,7 +76,7 @@ function LevelRow({
   readonly maxTotal: number;
   readonly side: "ask" | "bid";
 }) {
-  const pct = maxTotal > 0 ? Math.min(100, Math.max(2, (level.total / maxTotal) * 100)) : 0;
+  const pct = maxTotal > 0 ? Math.min(100, Math.max(4, (level.total / maxTotal) * 100)) : 0;
   const fill = side === "ask" ? "var(--negative)" : "var(--positive)";
   return (
     <li className={styles["obRow"]}>
@@ -58,10 +86,10 @@ function LevelRow({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <rect x={100 - pct} y={0} width={pct} height={22} fill={fill} fillOpacity={0.14} />
+        <rect x={0} y={0} width={pct} height={22} fill={fill} fillOpacity={0.18} />
       </svg>
       <span className={cx(styles["obPrice"], side === "ask" ? styles["obAsk"] : styles["obBid"])}>
-        {formatUsd(level.price)}
+        {formatPriceBare(level.price)}
       </span>
       <span className={styles["obSize"]}>{formatSize(level.size)}</span>
       <span className={styles["obTotal"]}>{formatSize(level.total)}</span>
@@ -122,7 +150,8 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
 
   if (!open) return null;
 
-  const asks = (data?.asks ?? []).slice(0, VISIBLE_LEVELS).reverse();
+  const rawAsks = (data?.asks ?? []).slice(0, VISIBLE_LEVELS);
+  const asks = [...rawAsks].reverse();
   const bids = (data?.bids ?? []).slice(0, VISIBLE_LEVELS);
   const maxAsk = asks.reduce((acc, lvl) => Math.max(lvl.total, acc), 0);
   const maxBid = bids.reduce((acc, lvl) => Math.max(lvl.total, acc), 0);
@@ -131,9 +160,10 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
 
   return (
     <aside className={styles["obPane"]} aria-label={`${symbol} live orderbook`}>
-      <div className={styles["obHead"]}>
-        <span className={styles["obTitle"]}>Orderbook</span>
-        {data !== null ? <span className={styles["obVenue"]}>{venueLabel(data)}</span> : null}
+      <div className={styles["obCols"]} aria-hidden="true">
+        <span>Price</span>
+        <span className={styles["obEnd"]}>Amount {symbol}</span>
+        <span className={styles["obEnd"]}>Total {symbol}</span>
       </div>
 
       {loading ? (
@@ -152,13 +182,7 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
         </div>
       ) : (
         <>
-          <div className={styles["obCols"]} aria-hidden="true">
-            <span>Price</span>
-            <span className={styles["obEnd"]}>Size</span>
-            <span className={styles["obEnd"]}>Total</span>
-          </div>
-
-          <ul className={styles["obList"]} aria-label="Asks">
+          <ul className={cx(styles["obList"], styles["obAsks"])} aria-label="Asks">
             {asks.map((lvl) => (
               <LevelRow
                 key={`a-${lvl.price}-${lvl.total}`}
@@ -171,14 +195,14 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
 
           <div className={styles["obSpread"]}>
             <span className={styles["obMid"]}>
-              {data?.midPrice != null ? formatUsd(data.midPrice) : "—"}
+              {data?.midPrice != null ? formatPriceBare(data.midPrice) : "—"}
             </span>
             <span className={styles["obSpreadBps"]}>
-              {data?.spreadBps != null ? `Spread ${data.spreadBps.toFixed(1)} bps` : "Spread —"}
+              {spreadSummary(rawAsks[0], bids[0], data?.spreadBps ?? null)}
             </span>
           </div>
 
-          <ul className={styles["obList"]} aria-label="Bids">
+          <ul className={cx(styles["obList"], styles["obBids"])} aria-label="Bids">
             {bids.map((lvl) => (
               <LevelRow
                 key={`b-${lvl.price}-${lvl.total}`}
@@ -190,6 +214,8 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
           </ul>
         </>
       )}
+
+      {data !== null ? <div className={styles["obFoot"]}>{venueLabel(data)}</div> : null}
     </aside>
   );
 }

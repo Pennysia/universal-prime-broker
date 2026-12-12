@@ -2,8 +2,10 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
+import { useState } from "react";
 import errorStyles from "../../app/error.module.css";
 import { orderPath } from "../../lib/trade/order-page";
+import { cx } from "../../lib/ui/cx";
 import { errorCopy } from "../../lib/ui/errors";
 import { OrderProgress } from "../trade/OrderProgress";
 import { Receipt } from "../trade/Receipt";
@@ -11,6 +13,7 @@ import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
 import { TokenDepthCard } from "./depth/TokenDepthCard";
 import { TokenHoldersCard } from "./depth/TokenHoldersCard";
+import { TokenOrderbook } from "./depth/TokenOrderbook";
 import { TokenPoolsTable } from "./depth/TokenPoolsTable";
 import { TokenTradesTable } from "./depth/TokenTradesTable";
 import { MobileBuyBar } from "./depth/TokenUtilityBar";
@@ -38,17 +41,12 @@ function focusTradePanel(): void {
   panel.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
 }
 
-/**
- * Pennysia unified Spot & Perp token product terminal:
- * - Left: Unified top card (header + dot-matrix/candlestick chart + toggleable live orderbook),
- *   visible `Available offers` live venue comparison, and `ProductTabs` (`About`, `Pools`,
- *   `Trades`, `Safety checks`, `My orders`).
- * - Right: Sticky unified Spot/Perp `BuyBox` + `Related tokens` (`TokenRail`).
- */
+/** Unified Spot & Perp token terminal: header+chart (+ split orderbook), offers, tabs, BuyBox, rail. */
 export function TokenProduct({ token, initialProfile = null }: TokenProductProps) {
   const vm = useTokenProductState(token);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
   const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer);
+  const [orderbookOpen, setOrderbookOpen] = useState(false);
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const tier = initialProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
@@ -83,20 +81,25 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   return (
     <div className={styles["shell"]}>
       <div className={styles["product"]}>
-        <section className={styles["topCard"]} aria-label={`${token.name} market overview`}>
-          <TokenHeader
-            token={token}
-            market={resolvedMarket}
-            tier={tier}
-            bookmarked={vm.bookmarks.has(token.mint)}
-            onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
-          />
-          <MultiRangeChart
-            mint={token.mint}
-            symbol={token.symbol}
-            currentPriceUsd={resolvedMarket?.priceUsd ?? null}
-          />
-        </section>
+        <div className={cx(styles["topRow"], orderbookOpen && styles["topRowOpen"])}>
+          <section className={styles["topCard"]} aria-label={`${token.name} market overview`}>
+            <TokenHeader
+              token={token}
+              market={resolvedMarket}
+              tier={tier}
+              bookmarked={vm.bookmarks.has(token.mint)}
+              onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
+            />
+            <MultiRangeChart
+              mint={token.mint}
+              symbol={token.symbol}
+              currentPriceUsd={resolvedMarket?.priceUsd ?? null}
+              orderbookOpen={orderbookOpen}
+              onToggleOrderbook={() => setOrderbookOpen((prev) => !prev)}
+            />
+          </section>
+          <TokenOrderbook mint={token.mint} symbol={token.symbol} open={orderbookOpen} />
+        </div>
 
         <div className={styles["offersArea"]}>
           {vm.bootError !== null ? (

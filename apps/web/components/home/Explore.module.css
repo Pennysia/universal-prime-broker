@@ -7,9 +7,8 @@
 
 .head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
 }
 
 .heading {
@@ -18,12 +17,6 @@
   font-weight: var(--weight-medium);
   letter-spacing: -0.02em;
   line-height: 1.15;
-}
-
-.count {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .bar {
@@ -39,7 +32,7 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -49,14 +42,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
   min-height: var(--control-h-sm);
-  padding: 0 12px;
+  padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
@@ -70,20 +62,10 @@
   color: var(--text);
 }
 
-.chipActive {
+.chipActive,
+.chipActive:hover {
   background: var(--primary);
   color: var(--on-primary);
-}
-
-.chipActive:hover {
-  background: var(--primary-hover);
-  color: var(--on-primary);
-}
-
-.badge {
-  font-size: var(--text-xs);
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
 }
 
 .barSep {
@@ -96,107 +78,222 @@
 .tools {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: var(--space-1);
 }
 
-.searchWrap {
+.toolBtn {
   position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 12px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.search {
-  height: var(--control-h-sm);
-  width: 196px;
-  padding: 0 30px 0 34px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-sm);
-  transition:
-    border-color var(--dur-2) var(--ease),
-    background var(--dur-2) var(--ease);
-}
-
-.search::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.search::placeholder {
-  color: var(--text-muted);
-}
-
-.search:hover {
-  background: var(--surface-raised);
-}
-
-.search:focus {
-  border-color: var(--border-strong);
-  background: var(--well);
-  outline: none;
-}
-
-.clearBtn {
-  position: absolute;
-  right: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.toolBtn:hover,
+.toolBtn[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.toolBtnActive {
+  color: var(--text);
+}
+
+.toolBtnActive::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--positive);
+}
+
+/* Collapsible circular search button expanding cleanly into a rounded pill field. */
+.searchBox {
+  display: flex;
+  align-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  transition:
+    width var(--dur-3) var(--ease-out),
+    background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.searchBoxOpen {
+  flex-shrink: 1;
+  min-width: 0;
+  width: min(280px, 48vw);
+  background: var(--surface);
+}
+
+.searchBoxOpen:focus-within {
+  background: var(--well);
+  border-color: var(--border-strong);
+}
+
+.searchOpener {
+  flex: none;
+}
+
+.searchBoxOpen .searchOpener {
+  color: var(--text-muted);
+  cursor: text;
+}
+
+.searchBoxOpen .searchOpener:hover {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-2) var(--ease),
+    visibility 0s linear var(--dur-2);
+}
+
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.searchInput::placeholder {
+  color: var(--text-muted);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.searchClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   width: 24px;
   height: 24px;
+  margin-right: 6px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-2) var(--ease),
+    visibility 0s linear var(--dur-2),
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
-.clearBtn:hover {
+.searchClose:hover {
   background: var(--surface-raised);
   color: var(--text);
 }
 
-.sort {
-  height: var(--control-h-sm);
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink-2);
+.searchBoxOpen .searchInput,
+.searchBoxOpen .searchClose {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--dur-2) var(--ease) 80ms,
+    visibility 0s;
+}
+
+/* Circular sort trigger + floating popover menu. */
+.sortWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sortMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+.sortItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  text-align: left;
   cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease);
 }
 
-.sort:hover {
-  background: var(--surface-raised);
+.sortItem:hover {
+  background: var(--surface);
+}
+
+.sortItemActive {
+  background: var(--surface);
+}
+
+.sortTick {
+  flex: none;
   color: var(--text);
 }
 
-.sort:focus-visible {
-  border-color: var(--border-strong);
-}
-
+/* Pill-round Grid / List toggle matching the active category pill. */
 .toggle {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   height: var(--control-h-sm);
-  margin: 0;
+  margin: 0 0 0 var(--space-2);
   padding: 3px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -233,8 +330,8 @@
 /* Light outer content frame holding token cards and table rows, aligned to the page gutter. */
 .frame {
   position: relative;
-  margin-inline: -18px;
-  padding: 18px;
+  margin-inline: calc(-1 * var(--frame-pad));
+  padding: var(--frame-pad);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -282,27 +379,27 @@
   border-color: var(--text-muted);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .searchBox,
+  .searchInput,
+  .searchClose {
+    transition: none;
+  }
+}
+
 @media (max-width: 760px) {
   .barSep {
     display: none;
   }
 
-  .tools {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .searchWrap {
-    flex: 1;
-    min-width: 170px;
-  }
-
-  .search {
-    width: 100%;
-  }
-
   .frame {
     margin-inline: 0;
     padding: var(--space-3);
+  }
+}
+
+@media (max-width: 560px) {
+  .tools:has(.searchBoxOpen) .toggle {
+    display: none;
   }
 }

@@ -18,8 +18,20 @@
   min-width: 0;
 }
 
-.topCard {
+.topRow {
   grid-area: top;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.topRowOpen {
+  grid-template-columns: minmax(0, 1fr) 268px;
+}
+
+.topCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -103,6 +115,10 @@
 @media (max-width: 960px) {
   .shell {
     padding-bottom: 76px;
+  }
+
+  .topRowOpen {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .product {

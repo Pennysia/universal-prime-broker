@@ -330,12 +330,12 @@ describe("HomePage", () => {
     expect(html).toContain('href="/category/stock#bundle-mag7"');
     expect(html).toContain('href="/category/token#bundle"');
 
-    // Explore section
-    expect(html).toContain("Explore");
-    expect(html).toContain("Watchlist");
+    // Markets section (centered heading without count badge, 9 category pills, compact icon tools)
+    expect(html).toContain(">Markets<");
+    expect(html).not.toContain("67 tokens");
     expect(html).toContain("Show more markets");
-    expect(html).toContain('aria-label="Search tokens"');
-    expect(html).toContain('aria-label="Sort tokens"');
+    expect(html).toContain('aria-label="Search markets"');
+    expect(html).toContain('aria-label="Sort: Market cap"');
     expect(html).toContain('aria-label="Grid view"');
     expect(html).toContain('aria-label="List view"');
     expect(html).toContain('href="/t/SOL"');
@@ -462,6 +462,12 @@ describe("Explore", () => {
 
     const watched = filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint]));
     expect(watched.map((t) => t.symbol)).toEqual(["SOL"]);
+
+    const gainers = filterAndSortTokens(tokens, "all", "", "gainers");
+    expect(gainers.map((t) => t.symbol)).toEqual(["JUP", "SOL"]);
+
+    const losers = filterAndSortTokens(tokens, "all", "", "losers");
+    expect(losers.map((t) => t.symbol)).toEqual(["BONK", "RAY"]);
   });
 });
 

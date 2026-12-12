@@ -29,6 +29,8 @@ export interface MultiRangeChartProps {
   readonly initialData?: TokenChartResponse | null | undefined;
   readonly initialOrderbook?: OrderbookResponse | null | undefined;
   readonly defaultOrderbookOpen?: boolean | undefined;
+  readonly orderbookOpen?: boolean | undefined;
+  readonly onToggleOrderbook?: (() => void) | undefined;
   readonly className?: string | undefined;
 }
 
@@ -40,12 +42,17 @@ export function MultiRangeChart({
   initialData = null,
   initialOrderbook = null,
   defaultOrderbookOpen = false,
+  orderbookOpen: controlledOrderbookOpen,
+  onToggleOrderbook,
   className,
 }: MultiRangeChartProps) {
   const [range, setRange] = useState<ChartRange>(defaultRange);
   const [mode, setMode] = useState<ChartMode>("dots");
-  const [orderbookOpen, setOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
+  const [localOrderbookOpen, setLocalOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const externalOrderbook = onToggleOrderbook !== undefined;
+  const orderbookOpen = controlledOrderbookOpen ?? localOrderbookOpen;
+  const handleToggleOrderbook = onToggleOrderbook ?? (() => setLocalOrderbookOpen((prev) => !prev));
 
   const { activeData, loading, error, previewRange, retry, resetRetry } = useChartData(
     mint,
@@ -144,10 +151,15 @@ export function MultiRangeChart({
         onRangeChange={selectRange}
         onPreviewRange={previewRange}
         onModeChange={setMode}
-        onToggleOrderbook={() => setOrderbookOpen((prev) => !prev)}
+        onToggleOrderbook={handleToggleOrderbook}
       />
 
-      <div className={cx(styles["chartSplit"], orderbookOpen && styles["chartSplitOpen"])}>
+      <div
+        className={cx(
+          styles["chartSplit"],
+          !externalOrderbook && orderbookOpen && styles["chartSplitOpen"],
+        )}
+      >
         <div className={styles["chartMain"]}>
           {geometry !== null ? (
             anythingSelected ? (
@@ -189,12 +201,14 @@ export function MultiRangeChart({
           )}
         </div>
 
-        <TokenOrderbook
-          mint={mint}
-          symbol={symbol}
-          open={orderbookOpen}
-          initialData={initialOrderbook}
-        />
+        {!externalOrderbook ? (
+          <TokenOrderbook
+            mint={mint}
+            symbol={symbol}
+            open={orderbookOpen}
+            initialData={initialOrderbook}
+          />
+        ) : null}
       </div>
 
       <ChartOverlayToggles
