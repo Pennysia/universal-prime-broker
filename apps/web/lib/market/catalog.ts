@@ -34,6 +34,7 @@ export interface TokenMarketData {
   readonly change7dPct: number | null;
   readonly marketCapUsd: number | null;
   readonly volume24hUsd: number | null;
+  readonly volumeChange24hPct?: number | null | undefined;
   readonly high24hUsd: number | null;
   readonly low24hUsd: number | null;
   readonly holders?: number | null | undefined;
@@ -45,9 +46,13 @@ export interface TokenMarketData {
 
 export interface EnrichedToken
   extends TokenInfo,
-    Omit<TokenMarketData, "mint" | "holders" | "liquidityUsd" | "buySharePct"> {
+    Omit<
+      TokenMarketData,
+      "mint" | "holders" | "liquidityUsd" | "buySharePct" | "volumeChange24hPct"
+    > {
   readonly category: TokenCategory;
   readonly categoryLabel: string;
+  readonly volumeChange24hPct: number | null;
   readonly holders: number | null;
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
@@ -90,6 +95,7 @@ export function enrichTokens(
       change7dPct: market?.change7dPct ?? null,
       marketCapUsd: market?.marketCapUsd ?? null,
       volume24hUsd: market?.volume24hUsd ?? null,
+      volumeChange24hPct: market?.volumeChange24hPct ?? null,
       high24hUsd: market?.high24hUsd ?? null,
       low24hUsd: market?.low24hUsd ?? null,
       holders: market?.holders ?? null,

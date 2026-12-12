@@ -29,6 +29,7 @@ export interface CategoryPanelRow {
   readonly change24h: number | null;
   readonly marketCap: number | null;
   readonly volume24h: number | null;
+  readonly volumeChange24h: number | null;
   readonly spark24h: readonly number[] | null;
   readonly up: number;
   readonly down: number;
@@ -82,6 +83,24 @@ function weightedChange(members: readonly EnrichedToken[]): number | null {
     if (isFiniteNum(t.marketCapUsd) && t.marketCapUsd > 0) {
       wSum += t.change24hPct * t.marketCapUsd;
       wTotal += t.marketCapUsd;
+    }
+  }
+  if (wTotal > 0) return wSum / wTotal;
+  return eqCount > 0 ? eqSum / eqCount : null;
+}
+
+function weightedVolumeChange(members: readonly EnrichedToken[]): number | null {
+  let wSum = 0;
+  let wTotal = 0;
+  let eqSum = 0;
+  let eqCount = 0;
+  for (const t of members) {
+    if (!isFiniteNum(t.volumeChange24hPct)) continue;
+    eqSum += t.volumeChange24hPct;
+    eqCount += 1;
+    if (isFiniteNum(t.volume24hUsd) && t.volume24hUsd > 0) {
+      wSum += t.volumeChange24hPct * t.volume24hUsd;
+      wTotal += t.volume24hUsd;
     }
   }
   if (wTotal > 0) return wSum / wTotal;
@@ -172,6 +191,7 @@ export function buildCategoryRows(tokens: readonly EnrichedToken[]): CategoryPan
       change24h: weightedChange(members),
       marketCap: sumFinite(members.map((m) => m.marketCapUsd)),
       volume24h: sumFinite(members.map((m) => m.volume24hUsd)),
+      volumeChange24h: weightedVolumeChange(members),
       spark24h: weightedSpark(members),
       up,
       down,

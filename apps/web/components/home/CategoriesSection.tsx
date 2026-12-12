@@ -9,7 +9,7 @@ export interface CategoriesSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Full-width horizontal strip of 8 centered tactile capsule category cards. */
+/** Full-width horizontal strip of 8 rounded-rectangle category cards with labels underneath. */
 export function CategoriesSection({ tokens }: CategoriesSectionProps) {
   const rows = buildCategoryRows(tokens);
 
@@ -26,30 +26,32 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
 
       <div className={styles["strip"]}>
         {rows.map((row) => (
-          <Link key={row.id} href={row.href} className={styles["card"]} prefetch={false}>
+          <Link key={row.id} href={row.href} className={styles["item"]} prefetch={false}>
+            <span className={styles["card"]}>
+              <span className={styles["logoStack"]} aria-hidden="true">
+                {row.leaders.slice(0, 3).map((leader) => (
+                  <span key={leader.mint} className={styles["logoItem"]}>
+                    <TokenLogo
+                      url={leader.logoUrl}
+                      mint={leader.mint}
+                      symbol={leader.symbol}
+                      size={32}
+                    />
+                  </span>
+                ))}
+              </span>
+
+              <span className={styles["volBlock"]}>
+                <span className={styles["volVal"]}>{formatCompact(row.volume24h)}</span>
+                <ChangeBadge
+                  value={row.volumeChange24h}
+                  variant="arrow"
+                  className={styles["volChange"] ?? ""}
+                />
+              </span>
+            </span>
+
             <span className={styles["label"]}>{row.label}</span>
-
-            <span className={styles["logoStack"]} aria-hidden="true">
-              {row.leaders.slice(0, 3).map((leader) => (
-                <span key={leader.mint} className={styles["logoItem"]}>
-                  <TokenLogo
-                    url={leader.logoUrl}
-                    mint={leader.mint}
-                    symbol={leader.symbol}
-                    size={24}
-                  />
-                </span>
-              ))}
-            </span>
-
-            <ChangeBadge value={row.change24h} variant="arrow" className={styles["change"] ?? ""} />
-
-            <span className={styles["rule"]} aria-hidden="true" />
-
-            <span className={styles["metrics"]}>
-              <span className={styles["metricLine"]}>{formatCompact(row.marketCap)} cap</span>
-              <span className={styles["metricLine"]}>{formatCompact(row.volume24h)} vol</span>
-            </span>
           </Link>
         ))}
       </div>

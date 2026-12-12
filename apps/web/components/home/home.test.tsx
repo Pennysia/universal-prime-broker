@@ -75,6 +75,7 @@ function sampleMarket(): MarketSnapshot {
               change7dPct: r[4],
               marketCapUsd: r[5],
               volume24hUsd: r[6],
+              volumeChange24hPct: r[0] === "SOL" ? 18.4 : r[0] === "BONK" ? -12.5 : null,
               high24hUsd: r[7],
               low24hUsd: r[8],
               holders: r[9],
@@ -283,8 +284,7 @@ describe("HomePage", () => {
       ">Hot<",
       "Top Gainers",
       "Newly Listed",
-      "— cap",
-      "— vol",
+      'width="32"',
       ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
         (slug) => `href="/category/${slug}"`,
       ),
@@ -346,20 +346,13 @@ describe("StorefrontView", () => {
       "$11.4B",
       "2 up",
       "2 down",
-      "SOL",
-      "JUP",
-      "RAY",
-      "BONK",
+      ...["SOL", "JUP", "RAY", "BONK", "2h ago", "$4.20B today", "$4.69B", "18.40%", "12.50%"],
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
-      "2h ago",
-      "$4.20B today",
-      'href="/markets"',
-      'href="/perps"',
-      'href="/report"',
-      'role="img"',
+      ...['href="/markets"', 'href="/perps"', 'href="/report"', 'role="img"'],
     ]);
+    expect(html.indexOf("$4.69B")).toBeLessThan(html.indexOf(">Token<"));
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);
   });
