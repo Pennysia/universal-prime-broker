@@ -4,28 +4,17 @@
   gap: 88px;
 }
 
-.heroBlock {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.heroTitle {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  text-align: center;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
   .stack {
     gap: 56px;
-  }
-
-  .heroBlock {
-    margin-top: var(--space-4);
   }
 }

@@ -1,0 +1,286 @@
+import type { MetaView } from "@upb/core/contract/meta";
+import type { CentiBps, UnixMs } from "@upb/core/model/amount";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { describe, expect, it } from "vitest";
+import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
+import { markup } from "../../lib/ui/testing";
+import type { HeroIntelligenceData } from "./HeroIntelCards";
+import { HeroSideRail, selectHotTokens } from "./HeroSideRail";
+import { HERO_SLIDE_LABELS, HeroSpotlight } from "./HeroSpotlight";
+import { buildSpotlightSeries, HeroSpotlightChart } from "./HeroSpotlightChart";
+
+const UP_SERIES = [100, 102, 104, 103, 107, 109];
+const STRONG_UP = [50, 52, 54, 55, 57, 58];
+const MIXED_SERIES = [200, 198, 202, 205, 206, 208];
+const DOWN_SERIES = [10, 9.8, 9.6, 9.5, 9.4, 9.2];
+
+function liveTokens() {
+  const bySym = new Map(REVIEWED_TOKENS.map((t) => [t.symbol, t]));
+  const observedAt = 1_740_000_000_000 as UnixMs;
+  const rows = [
+    ["ETH", 3200, 3.2, 5.2, 380e9, 6.85e9, UP_SERIES],
+    ["SOL", 184.5, 4.25, 9.0, 88e9, 3.18e9, STRONG_UP],
+    ["cbBTC", 95_000, 2.4, 4.0, 18e9, 290e6, MIXED_SERIES],
+    ["HYPE", 24.1, 6.1, 16.0, 8e9, 589e6, STRONG_UP],
+    ["ZEC", 52.0, -1.5, -8.0, 850e6, 665e6, DOWN_SERIES],
+    ["JUP", 0.92, 5.4, 12.2, 2.6e9, 210e6, UP_SERIES],
+    ["USDC", 1.0, 0.01, 0.0, 42e9, 9.2e9, UP_SERIES],
+  ] as const;
+
+  return enrichTokens(
+    REVIEWED_TOKENS,
+    rows.flatMap(
+      ([sym, priceUsd, change24hPct, change7dPct, marketCapUsd, volume24hUsd, spark]) => {
+        const tok = bySym.get(sym);
+        return tok
+          ? [
+              {
+                mint: tok.mint,
+                priceUsd,
+                change1hPct: 0.2,
+                change24hPct,
+                change7dPct,
+                marketCapUsd,
+                volume24hUsd,
+                high24hUsd: priceUsd * 1.03,
+                low24hUsd: priceUsd * 0.97,
+                holders: 120_000,
+                liquidityUsd: 8_000_000,
+                buySharePct: 54,
+                sparkline7d: [...spark],
+                observedAt,
+              },
+            ]
+          : [];
+      },
+    ),
+  );
+}
+
+function sampleMeta(): MetaView {
+  return {
+    plan: {
+      plan: "keyless",
+      state: "resolved",
+      precision: "minute",
+      label: "Keyless",
+      resolvedAt: 1_740_000_000_000 as UnixMs,
+    },
+    capabilities: { orders: true, sender: false, secondCandles: false },
+    providers: [
+      { id: "jupiter", enabled: true, needsKey: false },
+      { id: "raydium", enabled: true, needsKey: false },
+      { id: "raptor", enabled: true, needsKey: false },
+      { id: "titan", enabled: false, needsKey: true },
+    ],
+    attribution: [],
+    rent: { "spl-token": null, "token-2022": null },
+    assumptions: {
+      bandFloorCentiBps: { candles: 100n as CentiBps, priorTrade: 100n as CentiBps },
+      indexLagMs: 120_000,
+    },
+  };
+}
+
+function sampleIntel(): HeroIntelligenceData {
+  const observedAt = 1_740_000_000_000;
+  return {
+    global: {
+      totalMarketCapUsd: 1.73e12,
+      totalVolume24hUsd: 82e9,
+      marketCapChange24hPct: 2.35,
+      btcDominancePct: 58.1,
+      ethDominancePct: 11.4,
+      solDominancePct: 4.2,
+    },
+    solSentiment: { upPct: 81.2, downPct: 18.8 },
+    gainers: [
+      {
+        id: "jupiter-exchange-solana",
+        symbol: "JUP",
+        name: "Jupiter",
+        logoUrl: null,
+        priceUsd: 0.92,
+        change24hPct: 14.5,
+        volume24hUsd: 310e6,
+        solanaMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        reviewedSymbol: "JUP",
+      },
+    ],
+    losers: [
+      {
+        id: "zcash",
+        symbol: "ZEC",
+        name: "Zcash",
+        logoUrl: null,
+        priceUsd: 52,
+        change24hPct: -4.2,
+        volume24hUsd: 665e6,
+        solanaMint: null,
+        reviewedSymbol: null,
+      },
+    ],
+    trending: {
+      coins: [
+        {
+          id: "solana",
+          symbol: "SOL",
+          name: "Solana",
+          logoUrl: null,
+          priceUsd: 184.5,
+          change24hPct: 4.25,
+          solanaMint: "So11111111111111111111111111111111111111112",
+          reviewedSymbol: "SOL",
+        },
+      ],
+    },
+    trendingPools: [
+      {
+        poolAddress: "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj",
+        name: "SOL / USDC",
+        dex: "raydium",
+        priceUsd: 184.5,
+        change24hPct: 4.2,
+        volume24hUsd: 42e6,
+        reserveUsd: 18e6,
+        buys24h: 700,
+        sells24h: 300,
+        baseTokenMint: "So11111111111111111111111111111111111111112",
+      },
+    ],
+    news: [
+      {
+        title: "Solana spot liquidity deepens across 15 competing routers",
+        url: "https://www.coingecko.com/en/news/solana-liquidity",
+        sourceName: "CoinGecko",
+        author: null,
+        postedAt: observedAt - 3_600_000,
+        relatedCoinIds: ["solana"],
+      },
+      {
+        title: "Perps open interest climbs on Solana venues",
+        url: "https://www.coingecko.com/en/news/solana-perps",
+        sourceName: "CoinDesk",
+        author: null,
+        postedAt: observedAt - 86_400_000,
+        relatedCoinIds: ["solana"],
+      },
+    ],
+    observedAt,
+    source: "coingecko",
+  };
+}
+
+describe("HeroSpotlightChart", () => {
+  it("normalizes up to 4 flagship series to % return and renders pure SVG with zero inline styles", () => {
+    const tokens = liveTokens();
+    const series = buildSpotlightSeries(tokens);
+    expect(series.map((s) => s.symbol)).toEqual(["SOL", "ETH", "cbBTC", "HYPE"]);
+    expect(series[0]?.points[0]).toBe(0);
+    expect(series[0]?.lastPct).toBeCloseTo(16, 1);
+
+    const html = markup(<HeroSpotlightChart tokens={tokens} />);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('stroke-dasharray="2 4"');
+    expect(html).toContain("SOL");
+    expect(html).toContain("+16.0%");
+    expect(html).toContain("ETH");
+    expect(html).toContain("+9.0%");
+    expect(html).toContain("cbBTC");
+    expect(html).toContain("HYPE");
+    expect(html).toContain("7d ago");
+    expect(html).toContain("Now");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("fails closed without fake chart paths when fewer than 2 sparklines are loaded", () => {
+    const empty = enrichTokens(REVIEWED_TOKENS);
+    const html = markup(<HeroSpotlightChart tokens={empty} />);
+    expect(html).toContain("7-day flagship return comparison loads with live market data —");
+    expect(html).not.toContain("<path");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("HeroSideRail", () => {
+  it("ranks top 5 non-stable tokens by 24h volume and links promos, hot rows, and Explore all", () => {
+    const tokens = liveTokens();
+    expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual([
+      "ETH",
+      "SOL",
+      "ZEC",
+      "HYPE",
+      "cbBTC",
+    ]);
+
+    const html = markup(<HeroSideRail tokens={tokens} />);
+    expect(html).toContain("Spot &amp; Perps Prime Broker");
+    expect(html).toContain("15 spot sources · 199 live perps markets · 0% fee");
+    expect(html).toContain('href="/perps"');
+    expect(html).toContain("Fill-Quality Audit");
+    expect(html).toContain('href="/report"');
+    expect(html).toContain("Hot tokens");
+    expect(html).toContain('href="/category/trending"');
+    expect(html).toContain("$6.85B today");
+    expect(html).toContain("$3.18B today");
+    expect(html).toContain('href="/t/ETH"');
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).toContain("Explore all");
+    expect(html).toContain('href="/markets"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+describe("HeroSpotlight", () => {
+  it("renders all 6 switchable slides with bottom nav bar and zero inline styles", () => {
+    const tokens = liveTokens();
+    const pulse = marketPulse(tokens);
+    const movers = biggestMovers(tokens);
+    const meta = sampleMeta();
+    const intelligence = sampleIntel();
+
+    expect(HERO_SLIDE_LABELS).toHaveLength(6);
+
+    const slideExpectations: readonly (readonly [number, string])[] = [
+      [0, "SOL 81% bullish"],
+      [1, "Trade ETH →"],
+      [2, "Biggest moves"],
+      [3, "Trending &amp; Solana pools"],
+      [4, "All news &amp; markets →"],
+      [5, "3/15"],
+    ];
+
+    for (const [idx, needle] of slideExpectations) {
+      const html = markup(
+        <HeroSpotlight
+          tokens={tokens}
+          pulse={pulse}
+          movers={movers}
+          meta={meta}
+          intelligence={intelligence}
+          initialSlide={idx}
+        />,
+      );
+      expect(html).toContain(needle);
+      expect(html).toContain('role="tablist"');
+      expect(html).toContain("Explore all");
+      expect(html).not.toMatch(/ style\s*=/);
+    }
+
+    const slide0 = markup(
+      <HeroSpotlight
+        tokens={tokens}
+        pulse={pulse}
+        movers={movers}
+        meta={meta}
+        intelligence={intelligence}
+        initialSlide={0}
+      />,
+    );
+    expect(slide0).toContain('aria-label="Previous: Liquidity &amp; Perps"');
+    expect(slide0).toContain('aria-label="Next: Featured token"');
+    expect(slide0).toContain("CoinGecko · 1h ago");
+    expect(slide0).toContain("CoinDesk · 1d ago");
+    expect(slide0).toContain("7D · CoinGecko");
+  });
+});

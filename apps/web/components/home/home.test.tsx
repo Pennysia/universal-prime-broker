@@ -267,33 +267,27 @@ describe("HomePage", () => {
     );
 
     hasAll(html, [
-      "Today&#x27;s Stats",
-      "tokens to swap",
-      "liquidity sources",
-      "24h volume",
-      "Pennysia fee",
-      "fill-quality audit",
-      'href="/category/token"',
-      'href="/providers"',
-      'href="/methodology"',
-      'href="/how-it-works#fees"',
-      'href="/report"',
-      "Market pulse &amp; sentiment",
+      "Pennysia — Solana Spot &amp; Perps Prime Broker",
       "Market pulse",
-      "Biggest moves",
-      "On the move",
-      "Trending &amp; Solana pools",
-      "Market news",
-      "Featured token",
-      "Trending now",
-      "Liquidity &amp; Perps",
-      "Sources compete",
-      "3 · 199 mkts",
+      "Global crypto cap",
+      "24h spot volume",
+      "SOL dominance",
+      "Solana breadth",
+      "Spot &amp; Perps Prime Broker",
       "Fill-Quality Audit",
-      "Trade SOL →",
-      "Audit a wallet →",
-      "All news &amp; markets →",
+      "Hot tokens",
+      "Explore all",
+      'href="/perps"',
+      'href="/report"',
+      'href="/markets"',
+      'href="/category/trending"',
+      'aria-label="Show Featured token"',
+      'aria-label="Show Top movers"',
+      'aria-label="Show Trending &amp; pools"',
+      'aria-label="Show Market news"',
+      'aria-label="Show Liquidity &amp; Perps"',
       "Shop by category",
+      'href="/category/token"',
       'href="/category/stablecoin"',
       'href="/category/wrapped"',
       'href="/category/lst"',
@@ -318,12 +312,14 @@ describe("HomePage", () => {
       "No Pennysia fee",
       "—",
     ]);
+    expect(html).not.toContain("Today&#x27;s Stats");
     expect(html).not.toContain("Sector indices");
-    expect(html).not.toContain("67 tokens");
+    expect(html).not.toContain(">67 tokens<");
+    expect(html).toContain("67 tokens · 15 sources");
     expect(html).not.toMatch(/ style\s*=/);
 
     const order = [
-      html.indexOf("Today&#x27;s Stats"),
+      html.indexOf("Market pulse"),
       html.indexOf("Market health."),
       html.indexOf("Shop by category"),
       html.indexOf("Curated Bundles"),
@@ -338,7 +334,7 @@ describe("HomePage", () => {
 });
 
 describe("StorefrontView", () => {
-  it("renders live market stats, intelligence deck, active providers, and DotSpark charts", () => {
+  it("renders live HeroSpotlight pulse, normalized 7D chart, headlines, and Hot tokens", () => {
     const html = markup(
       <StorefrontView
         market={sampleMarket()}
@@ -352,28 +348,20 @@ describe("StorefrontView", () => {
       "SOL 65% bullish",
       "4.2%",
       "$11.4B",
-      "$135B",
-      "$184.50",
-      "High $123.20 · Low $100.00",
-      "Volume 24h",
-      "Market cap",
-      "24h high",
-      "24h low",
-      "4/15",
-      "12",
-      "3 · 199 mkts",
       "2 up",
       "2 down",
-      "Top gainers",
-      "Top decliners",
-      'href="/t/DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7"',
-      'href="/markets#movers"',
-      "SOL / USDC",
-      "68% B",
+      "SOL",
+      "JUP",
+      "RAY",
+      "BONK",
+      "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
       "2h ago",
+      "$4.20B today",
       'href="/markets"',
+      'href="/perps"',
+      'href="/report"',
       'role="img"',
     ]);
     expect(html).not.toContain("Unsafe headline link must be omitted");
