@@ -21,103 +21,51 @@ const DOWN_SPARK = Array.from({ length: 30 }, (_, i) => 120 - i * 0.6);
 
 function sampleMarket(): MarketSnapshot {
   const bySym = new Map(REVIEWED_TOKENS.map((t) => [t.symbol, t]));
-  const sol = bySym.get("SOL");
-  const jup = bySym.get("JUP");
-  const ray = bySym.get("RAY");
-  const usdc = bySym.get("USDC");
-  const bonk = bySym.get("BONK");
   const observedAt = 1_740_000_000_000 as UnixMs;
+  const spec = [
+    ["SOL", 184.5, 0.4, 4.25, 9.1, 88e9, 4.2e9, 188, 175, SAMPLE_SPARK],
+    ["JUP", 0.92, 0.1, 6.4, 12.2, 2.6e9, 310e6, 0.95, 0.86, SAMPLE_SPARK],
+    ["RAY", 3.45, -0.3, -2.15, -5.4, 1e9, 180e6, 3.6, 3.38, DOWN_SPARK],
+    ["USDC", 1.0, 0, 0.01, 0.02, 42e9, 6.5e9, 1.001, 0.999, SAMPLE_SPARK],
+    ["BONK", 0.000024, -0.9, -4.8, -8.1, 1.8e9, 240e6, 0.000026, 0.000023, DOWN_SPARK],
+  ] as const;
 
   return {
     fetchedAt: observedAt,
     source: "coingecko",
-    tokens: [
-      ...(sol
-        ? [
-            {
-              mint: sol.mint,
-              priceUsd: 184.5,
-              change1hPct: 0.4,
-              change24hPct: 4.25,
-              change7dPct: 9.1,
-              marketCapUsd: 88_000_000_000,
-              volume24hUsd: 4_200_000_000,
-              high24hUsd: 188,
-              low24hUsd: 175,
-              sparkline7d: SAMPLE_SPARK,
-              observedAt,
-            },
-          ]
-        : []),
-      ...(jup
-        ? [
-            {
-              mint: jup.mint,
-              priceUsd: 0.92,
-              change1hPct: 0.1,
-              change24hPct: 6.4,
-              change7dPct: 12.2,
-              marketCapUsd: 2_600_000_000,
-              volume24hUsd: 310_000_000,
-              high24hUsd: 0.95,
-              low24hUsd: 0.86,
-              sparkline7d: SAMPLE_SPARK,
-              observedAt,
-            },
-          ]
-        : []),
-      ...(ray
-        ? [
-            {
-              mint: ray.mint,
-              priceUsd: 3.45,
-              change1hPct: -0.3,
-              change24hPct: -2.15,
-              change7dPct: -5.4,
-              marketCapUsd: 1_000_000_000,
-              volume24hUsd: 180_000_000,
-              high24hUsd: 3.6,
-              low24hUsd: 3.38,
-              sparkline7d: DOWN_SPARK,
-              observedAt,
-            },
-          ]
-        : []),
-      ...(usdc
-        ? [
-            {
-              mint: usdc.mint,
-              priceUsd: 1.0,
-              change1hPct: 0,
-              change24hPct: 0.01,
-              change7dPct: 0.02,
-              marketCapUsd: 42_000_000_000,
-              volume24hUsd: 6_500_000_000,
-              high24hUsd: 1.001,
-              low24hUsd: 0.999,
-              sparkline7d: SAMPLE_SPARK,
-              observedAt,
-            },
-          ]
-        : []),
-      ...(bonk
-        ? [
-            {
-              mint: bonk.mint,
-              priceUsd: 0.000024,
-              change1hPct: -0.9,
-              change24hPct: -4.8,
-              change7dPct: -8.1,
-              marketCapUsd: 1_800_000_000,
-              volume24hUsd: 240_000_000,
-              high24hUsd: 0.000026,
-              low24hUsd: 0.000023,
-              sparkline7d: DOWN_SPARK,
-              observedAt,
-            },
-          ]
-        : []),
-    ],
+    tokens: spec.flatMap(
+      ([
+        sym,
+        priceUsd,
+        change1hPct,
+        change24hPct,
+        change7dPct,
+        marketCapUsd,
+        volume24hUsd,
+        high24hUsd,
+        low24hUsd,
+        sparkline7d,
+      ]) => {
+        const tok = bySym.get(sym);
+        return tok
+          ? [
+              {
+                mint: tok.mint,
+                priceUsd,
+                change1hPct,
+                change24hPct,
+                change7dPct,
+                marketCapUsd,
+                volume24hUsd,
+                high24hUsd,
+                low24hUsd,
+                sparkline7d,
+                observedAt,
+              },
+            ]
+          : [];
+      },
+    ),
   };
 }
 
@@ -132,17 +80,15 @@ function sampleMeta(): MetaView {
     },
     capabilities: { orders: true, sender: false, secondCandles: false },
     providers: [
-      { id: "jupiter", enabled: true, needsKey: false },
-      { id: "raydium", enabled: true, needsKey: false },
-      { id: "raptor", enabled: true, needsKey: false },
-      { id: "zerox", enabled: true, needsKey: true },
-      { id: "titan", enabled: false, needsKey: true },
-      { id: "okx", enabled: false, needsKey: true },
-      { id: "dflow", enabled: false, needsKey: true },
-      { id: "bitget", enabled: false, needsKey: true },
-      { id: "binance", enabled: false, needsKey: true },
-      { id: "hashflow", enabled: false, needsKey: true },
-      { id: "liquidmesh", enabled: false, needsKey: true },
+      ...(["jupiter", "raydium", "raptor"] as const).map((id) => ({
+        id,
+        enabled: true,
+        needsKey: false,
+      })),
+      { id: "zerox" as const, enabled: true, needsKey: true },
+      ...(["titan", "okx", "dflow", "bitget", "binance", "hashflow", "liquidmesh"] as const).map(
+        (id) => ({ id, enabled: false, needsKey: true }),
+      ),
     ],
     attribution: [],
     rent: { "spl-token": null, "token-2022": null },
@@ -155,10 +101,31 @@ function sampleMeta(): MetaView {
 
 function sampleIntelligence(): HeroIntelligenceData {
   const observedAt = 1_740_000_000_000;
+  const mover = (
+    id: string,
+    symbol: string,
+    name: string,
+    priceUsd: number,
+    change24hPct: number,
+    volume24hUsd: number,
+    solanaMint: string | null,
+    reviewedSymbol: string | null,
+  ) => ({
+    id,
+    symbol,
+    name,
+    logoUrl: null,
+    priceUsd,
+    change24hPct,
+    volume24hUsd,
+    solanaMint,
+    reviewedSymbol,
+  });
+
   return {
     global: {
-      totalMarketCapUsd: 1_730_000_000_000,
-      totalVolume24hUsd: 82_000_000_000,
+      totalMarketCapUsd: 1.73e12,
+      totalVolume24hUsd: 82e9,
       marketCapChange24hPct: 2.35,
       btcDominancePct: 58.1,
       ethDominancePct: 11.4,
@@ -166,52 +133,39 @@ function sampleIntelligence(): HeroIntelligenceData {
     },
     solSentiment: { upPct: 65.4, downPct: 34.6 },
     gainers: [
-      {
-        id: "jupiter-exchange-solana",
-        symbol: "JUP",
-        name: "Jupiter",
-        logoUrl: null,
-        priceUsd: 0.92,
-        change24hPct: 14.5,
-        volume24hUsd: 310_000_000,
-        solanaMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-        reviewedSymbol: "JUP",
-      },
-      {
-        id: "ecosystem-mint",
-        symbol: "DRIFT",
-        name: "Drift",
-        logoUrl: null,
-        priceUsd: 1.15,
-        change24hPct: 11.2,
-        volume24hUsd: 65_000_000,
-        solanaMint: "DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7",
-        reviewedSymbol: null,
-      },
-      {
-        id: "bitcoin",
-        symbol: "BTC",
-        name: "Bitcoin",
-        logoUrl: null,
-        priceUsd: 95_000,
-        change24hPct: 3.1,
-        volume24hUsd: 24_000_000_000,
-        solanaMint: null,
-        reviewedSymbol: null,
-      },
+      mover(
+        "jupiter-exchange-solana",
+        "JUP",
+        "Jupiter",
+        0.92,
+        14.5,
+        310e6,
+        "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "JUP",
+      ),
+      mover(
+        "ecosystem-mint",
+        "DRIFT",
+        "Drift",
+        1.15,
+        11.2,
+        65e6,
+        "DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7",
+        null,
+      ),
+      mover("bitcoin", "BTC", "Bitcoin", 95_000, 3.1, 24e9, null, null),
     ],
     losers: [
-      {
-        id: "bonk",
-        symbol: "BONK",
-        name: "Bonk",
-        logoUrl: null,
-        priceUsd: 0.000024,
-        change24hPct: -6.8,
-        volume24hUsd: 240_000_000,
-        solanaMint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-        reviewedSymbol: "BONK",
-      },
+      mover(
+        "bonk",
+        "BONK",
+        "Bonk",
+        0.000024,
+        -6.8,
+        240e6,
+        "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "BONK",
+      ),
     ],
     trending: {
       coins: [
@@ -234,8 +188,8 @@ function sampleIntelligence(): HeroIntelligenceData {
         dex: "raydium",
         priceUsd: 184.5,
         change24hPct: 4.2,
-        volume24hUsd: 42_000_000,
-        reserveUsd: 18_000_000,
+        volume24hUsd: 42e6,
+        reserveUsd: 18e6,
         buys24h: 680,
         sells24h: 320,
         baseTokenMint: "So11111111111111111111111111111111111111112",
@@ -264,6 +218,10 @@ function sampleIntelligence(): HeroIntelligenceData {
   };
 }
 
+function hasAll(html: string, expected: readonly string[]) {
+  for (const s of expected) expect(html).toContain(s);
+}
+
 describe("HomePage", () => {
   it("renders the storefront fail-closed before market data arrives, with zero inline styles", () => {
     const html = markup(
@@ -272,84 +230,74 @@ describe("HomePage", () => {
       </ApiProvider>,
     );
 
-    expect(html).toContain("Today&#x27;s Stats");
-    expect(html).toContain("tokens to swap");
-    expect(html).toContain("liquidity sources");
-    expect(html).toContain("24h volume");
-    expect(html).toContain("Pennysia fee");
-    expect(html).toContain("fill-quality audit");
-    expect(html).toContain('href="/category/token"');
-    expect(html).toContain('href="/providers"');
-    expect(html).toContain('href="/methodology"');
-    expect(html).toContain('href="/how-it-works#fees"');
-    expect(html).toContain('href="/report"');
-
-    // 7-card Hero carousel & PromoShell strips
-    expect(html).toContain("Market pulse &amp; sentiment");
-    expect(html).toContain("Market pulse");
-    expect(html).toContain("Biggest moves");
-    expect(html).toContain("On the move");
-    expect(html).toContain("Trending &amp; Solana pools");
-    expect(html).toContain("Market news");
-    expect(html).toContain("Featured token");
-    expect(html).toContain("Trending now");
-    expect(html).toContain("Liquidity &amp; Perps");
-    expect(html).toContain("Sources compete");
-    expect(html).toContain("3 · 199 mkts");
-    expect(html).toContain("Fill-Quality Audit");
-    expect(html).toContain("Trade SOL →");
-    expect(html).toContain("Audit a wallet →");
-    expect(html).toContain("All news &amp; markets →");
-
-    // Vertical section rhythm (no SectorIndexStrip)
+    hasAll(html, [
+      "Today&#x27;s Stats",
+      "tokens to swap",
+      "liquidity sources",
+      "24h volume",
+      "Pennysia fee",
+      "fill-quality audit",
+      'href="/category/token"',
+      'href="/providers"',
+      'href="/methodology"',
+      'href="/how-it-works#fees"',
+      'href="/report"',
+      "Market pulse &amp; sentiment",
+      "Market pulse",
+      "Biggest moves",
+      "On the move",
+      "Trending &amp; Solana pools",
+      "Market news",
+      "Featured token",
+      "Trending now",
+      "Liquidity &amp; Perps",
+      "Sources compete",
+      "3 · 199 mkts",
+      "Fill-Quality Audit",
+      "Trade SOL →",
+      "Audit a wallet →",
+      "All news &amp; markets →",
+      "Shop by category",
+      'href="/category/stablecoin"',
+      'href="/category/wrapped"',
+      'href="/category/lst"',
+      'href="/category/meme"',
+      'href="/category/stock"',
+      'href="/category/fund"',
+      'href="/category/commodity"',
+      "Mag 7 bundle",
+      'href="/category/stock#bundle-mag7"',
+      'href="/category/token#bundle"',
+      ">Markets<",
+      "Show more markets",
+      'aria-label="Search markets"',
+      'aria-label="Sort: Market cap"',
+      'aria-label="Grid view"',
+      'aria-label="List view"',
+      'href="/t/SOL"',
+      "Built to be relied on",
+      "Every provider competes",
+      "Rankings aren&#x27;t for sale",
+      "Your wallet only signs",
+      "No Pennysia fee",
+      "—",
+    ]);
     expect(html).not.toContain("Sector indices");
-    const heroIdx = html.indexOf("Today&#x27;s Stats");
-    const catIdx = html.indexOf("Shop by category");
-    const bundleIdx = html.indexOf("Curated Bundles");
-    const exploreIdx = html.indexOf('id="explore"');
-    const trustIdx = html.indexOf("Built to be relied on");
-    expect(heroIdx).toBeGreaterThan(-1);
-    expect(catIdx).toBeGreaterThan(heroIdx);
-    expect(bundleIdx).toBeGreaterThan(catIdx);
-    expect(exploreIdx).toBeGreaterThan(bundleIdx);
-    expect(trustIdx).toBeGreaterThan(exploreIdx);
-
-    // Category cards (all 8 real categories)
-    expect(html).toContain("Shop by category");
-    expect(html).toContain('href="/category/token"');
-    expect(html).toContain('href="/category/stablecoin"');
-    expect(html).toContain('href="/category/wrapped"');
-    expect(html).toContain('href="/category/lst"');
-    expect(html).toContain('href="/category/meme"');
-    expect(html).toContain('href="/category/stock"');
-    expect(html).toContain('href="/category/fund"');
-    expect(html).toContain('href="/category/commodity"');
-
-    // Bundles rail
-    expect(html).toContain("Mag 7 bundle");
-    expect(html).toContain('href="/category/stock#bundle-mag7"');
-    expect(html).toContain('href="/category/token#bundle"');
-
-    // Markets section (centered heading without count badge, 9 category pills, compact icon tools)
-    expect(html).toContain(">Markets<");
     expect(html).not.toContain("67 tokens");
-    expect(html).toContain("Show more markets");
-    expect(html).toContain('aria-label="Search markets"');
-    expect(html).toContain('aria-label="Sort: Market cap"');
-    expect(html).toContain('aria-label="Grid view"');
-    expect(html).toContain('aria-label="List view"');
-    expect(html).toContain('href="/t/SOL"');
-
-    // Trust section
-    expect(html).toContain("Built to be relied on");
-    expect(html).toContain("Every provider competes");
-    expect(html).toContain("Rankings aren&#x27;t for sale");
-    expect(html).toContain("Your wallet only signs");
-    expect(html).toContain("No Pennysia fee");
-
-    // Missing prices/volumes fail closed as em dashes
-    expect(html).toContain("—");
     expect(html).not.toMatch(/ style\s*=/);
+
+    const order = [
+      html.indexOf("Today&#x27;s Stats"),
+      html.indexOf("Market health."),
+      html.indexOf("Shop by category"),
+      html.indexOf("Curated Bundles"),
+      html.indexOf('id="explore"'),
+      html.indexOf("Built to be relied on"),
+    ];
+    expect(order[0]).toBeGreaterThan(-1);
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i]).toBeGreaterThan(order[i - 1] ?? -1);
+    }
   });
 });
 
@@ -363,34 +311,36 @@ describe("StorefrontView", () => {
       />,
     );
 
-    expect(html).toContain("$1.73T");
-    expect(html).toContain("SOL 65% bullish");
-    expect(html).toContain("4.2%");
-    expect(html).toContain("$11.4B");
-    expect(html).toContain("$135B");
-    expect(html).toContain("$184.50");
-    expect(html).toContain("High $123.20 · Low $100.00");
-    expect(html).toContain("Volume 24h");
-    expect(html).toContain("Market cap");
-    expect(html).toContain("24h high");
-    expect(html).toContain("24h low");
-    expect(html).toContain("4/15");
-    expect(html).toContain("12");
-    expect(html).toContain("3 · 199 mkts");
-    expect(html).toContain("2 up");
-    expect(html).toContain("2 down");
-    expect(html).toContain("Top gainers");
-    expect(html).toContain("Top decliners");
-    expect(html).toContain('href="/t/DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7"');
-    expect(html).toContain('href="/markets#movers"');
-    expect(html).toContain("SOL / USDC");
-    expect(html).toContain("68% B");
-    expect(html).toContain("Solana DEX volume leads weekly on-chain spot settlement");
-    expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("2h ago");
+    hasAll(html, [
+      "$1.73T",
+      "SOL 65% bullish",
+      "4.2%",
+      "$11.4B",
+      "$135B",
+      "$184.50",
+      "High $123.20 · Low $100.00",
+      "Volume 24h",
+      "Market cap",
+      "24h high",
+      "24h low",
+      "4/15",
+      "12",
+      "3 · 199 mkts",
+      "2 up",
+      "2 down",
+      "Top gainers",
+      "Top decliners",
+      'href="/t/DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7"',
+      'href="/markets#movers"',
+      "SOL / USDC",
+      "68% B",
+      "Solana DEX volume leads weekly on-chain spot settlement",
+      'rel="noopener noreferrer"',
+      "2h ago",
+      'href="/markets"',
+      'role="img"',
+    ]);
     expect(html).not.toContain("Unsafe headline link must be omitted");
-    expect(html).toContain('href="/markets"');
-    expect(html).toContain('role="img"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });

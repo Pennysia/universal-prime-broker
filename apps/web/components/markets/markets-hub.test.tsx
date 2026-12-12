@@ -11,7 +11,7 @@ import {
   type TokenUniverseWire,
   universeTokenHref,
 } from "./intelligence-types";
-import { MarketsHub } from "./MarketsHub";
+import { MarketsHub, parseMarketsTabFromUrl } from "./MarketsHub";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const ECO_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
@@ -218,6 +218,15 @@ describe("/markets tabbed CoinGecko Intelligence Hub", () => {
     expect(second).toBeDefined();
     if (first !== undefined) expect(universeTokenHref(first)).toBe("/t/SOL");
     if (second !== undefined) expect(universeTokenHref(second)).toBe(`/t/${ECO_MINT}`);
+
+    expect(parseMarketsTabFromUrl("?tab=news", "")).toBe("news");
+    expect(parseMarketsTabFromUrl("?tab=universe", "#news")).toBe("universe");
+    expect(parseMarketsTabFromUrl("?tab=pools", "")).toBe("pools");
+    expect(parseMarketsTabFromUrl("", "#news")).toBe("news");
+    expect(parseMarketsTabFromUrl("", "#trending")).toBe("pools");
+    expect(parseMarketsTabFromUrl("", "#movers")).toBe("pools");
+    expect(parseMarketsTabFromUrl("", "#universe")).toBe("universe");
+    expect(parseMarketsTabFromUrl("?tab=invalid", "")).toBeNull();
   });
 
   it("renders sleek underline tabs and switches cleanly across Overview, Universe, DEX Pools, and News photo room", () => {

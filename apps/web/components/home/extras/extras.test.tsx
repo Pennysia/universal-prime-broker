@@ -7,7 +7,9 @@ import sitemap from "../../../app/sitemap";
 import { enrichTokens, type TokenMarketData } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../../lib/providers/catalog";
 import { markup } from "../../../lib/ui/testing";
+import type { MarketHealthWire } from "../../markets/health-types";
 import { CategoryCards, planColumns } from "../CategoryCards";
+import { MarketHealthPreview } from "../MarketHealthPreview";
 import { TokenCard } from "../TokenCard";
 import { TrustSection } from "../TrustSection";
 import { AnnouncementBar } from "./AnnouncementBar";
@@ -362,5 +364,137 @@ describe("PWA manifest, robots, and sitemap", () => {
         true,
       );
     }
+  });
+});
+
+function sampleHealth(): MarketHealthWire {
+  const tok = (id: string, symbol: string, pct: number, mcap: number, sub: string) => ({
+    id,
+    symbol,
+    name: symbol,
+    logoUrl: null,
+    priceUsd: 100,
+    change1hPct: 0.2,
+    change24hPct: pct,
+    change7dPct: pct,
+    marketCapUsd: mcap,
+    volume24hUsd: mcap * 0.1,
+    athChangePct: -10,
+    tradeHref: `/t/${symbol}`,
+    hasPerp: true,
+    submarketId: sub,
+    submarketName: sub,
+    industryId: "l1",
+  });
+  const sec = (id: string, name: string, pct: number, mcap: number) => ({
+    id,
+    name,
+    industryId: "l1",
+    industryName: "L1",
+    marketCapUsd: mcap,
+    change24hPct: pct,
+    volume24hUsd: mcap * 0.1,
+    top3Logos: [] as readonly string[],
+  });
+  return {
+    scope: "global",
+    industry: null,
+    submarket: null,
+    submarketName: null,
+    observedAt: 1_740_000_000_000,
+    source: "coingecko",
+    macro: {
+      totalMarketCapUsd: 2.8e12,
+      totalVolume24hUsd: 110e9,
+      marketCapChange24hPct: 1.4,
+      btcDominancePct: 56,
+      ethDominancePct: 12,
+      solDominancePct: 4.1,
+      activeCryptocurrencies: 15_000,
+      defiMarketCapUsd: 95e9,
+      defiDominancePct: 3.4,
+    },
+    benchmarks: (
+      [
+        ["btc", "BTC", 1.9],
+        ["eth", "ETH", 0.4],
+        ["sol", "SOL", 1.3],
+      ] as const
+    ).map(([id, symbol, change24hPct]) => ({
+      id,
+      symbol,
+      name: symbol,
+      priceUsd: 100,
+      change24hPct,
+      tradeHref: null,
+    })),
+    industries: [],
+    sectors: [
+      sec("layer-1", "Layer 1 (L1)", 2.4, 2e12),
+      sec("decentralized-finance-defi", "DeFi", -1.8, 95e9),
+      sec("real-world-assets-rwa", "Real World Assets", 3.6, 40e9),
+    ],
+    breadth: {
+      upCount: 91,
+      downCount: 72,
+      flatCount: 4,
+      totalCount: 167,
+      nearAthCount: 50,
+      nearLowCount: 90,
+      bigGainersCount: 12,
+      bigLosersCount: 8,
+    },
+    mapGroups: [
+      {
+        ...sec("layer-1", "Layer 1 (L1)", 2.4, 2e12),
+        tokens: [
+          tok("btc", "BTC", 1.9, 1.8e12, "layer-1"),
+          tok("sol", "SOL", 1.3, 88e9, "layer-1"),
+        ],
+      },
+      {
+        ...sec("decentralized-finance-defi", "DeFi", -1.8, 95e9),
+        tokens: [tok("jup", "JUP", -2.1, 2.6e9, "decentralized-finance-defi")],
+      },
+    ],
+    watchlist: [],
+    gainers: [],
+    losers: [],
+    mostActive: [],
+  };
+}
+
+describe("MarketHealthPreview", () => {
+  it("renders compact treemap tiles, breadth, sector deep-links, and zero inline styles", () => {
+    const html = markup(<MarketHealthPreview initialHealth={sampleHealth()} />);
+    for (const s of [
+      "Market health.",
+      "BTC",
+      "+1.90%",
+      "SOL",
+      "91",
+      "72",
+      "Near ATH 50",
+      "Near 24h low 90",
+      'href="/markets"',
+      'href="/markets?submarket=real-world-assets-rwa"',
+      'href="/markets?submarket=layer-1"',
+      'href="/markets?submarket=decentralized-finance-defi"',
+      "Open full map →",
+      "Expand full terminal →",
+    ]) {
+      expect(html).toContain(s);
+    }
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("fails closed without fake figures when source is null", () => {
+    const html = markup(
+      <MarketHealthPreview initialHealth={{ ...sampleHealth(), source: null }} />,
+    );
+    expect(html).toContain("Market health.");
+    expect(html).toContain('href="/markets"');
+    expect(html).not.toContain("Near ATH 50");
+    expect(html).not.toMatch(/ style\s*=/);
   });
 });

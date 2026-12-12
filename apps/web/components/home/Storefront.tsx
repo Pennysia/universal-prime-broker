@@ -19,6 +19,7 @@ import cardStyles from "./HeroCards.module.css";
 import { HeroCarousel } from "./HeroCarousel";
 import { HeroFacts } from "./HeroFacts";
 import { type HeroIntelligenceData, MarketNewsCard, TrendingPoolsCard } from "./HeroIntelCards";
+import { MarketHealthPreview } from "./MarketHealthPreview";
 import { PromoShell, type PromoTone } from "./PromoShell";
 import styles from "./Storefront.module.css";
 import { TrustSection } from "./TrustSection";
@@ -257,6 +258,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
         </HeroCarousel>
       </section>
 
+      <MarketHealthPreview />
       <CategoryCards tokens={tokens} />
       <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />

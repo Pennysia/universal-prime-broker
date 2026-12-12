@@ -20,6 +20,25 @@ import { MarketHealthTopBar } from "./MarketHealthTopBar";
 import { MarketHealthTreemap } from "./MarketHealthTreemap";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+const SUBMARKET_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const VALID_SCOPES: Readonly<Record<string, MarketHealthScope>> = {
+  global: "global",
+  solana: "solana",
+  rwa: "rwa",
+};
+
+/** Parses validated `?scope=global|solana|rwa` and `?submarket=<slug>` deep-link query params. */
+export function parseHealthParamsFromSearch(search: string): {
+  readonly scope: MarketHealthScope | null;
+  readonly submarket: string | null;
+} {
+  const params = new URLSearchParams(search);
+  const rawScope = params.get("scope")?.trim().toLowerCase() ?? "";
+  const scope = VALID_SCOPES[rawScope] ?? null;
+  const rawSub = params.get("submarket")?.trim().toLowerCase() ?? "";
+  const submarket = SUBMARKET_SLUG_RE.test(rawSub) ? rawSub : null;
+  return { scope, submarket };
+}
 
 export interface MarketHealthTerminalProps {
   readonly initialHealth?: MarketHealthWire | null;
@@ -50,9 +69,20 @@ export function MarketHealthTerminal({
   const [health, setHealth] = useState<MarketHealthWire | null>(initialHealth ?? null);
   const [loading, setLoading] = useState(initialHealth === undefined);
   const [error, setError] = useState<string | null>(null);
+  const [urlReady, setUrlReady] = useState(initialHealth !== undefined);
 
   const cacheRef = useRef<Map<string, MarketHealthWire>>(new Map());
   const skipInitialRef = useRef(initialHealth !== undefined);
+
+  useEffect(() => {
+    if (urlReady) return;
+    if (typeof window !== "undefined") {
+      const parsed = parseHealthParamsFromSearch(window.location.search);
+      if (parsed.scope !== null) setScope(parsed.scope);
+      if (parsed.submarket !== null) setSubmarket(parsed.submarket);
+    }
+    setUrlReady(true);
+  }, [urlReady]);
 
   const loadHealth = useCallback(
     async (
@@ -101,6 +131,7 @@ export function MarketHealthTerminal({
   );
 
   useEffect(() => {
+    if (!urlReady) return;
     if (skipInitialRef.current) {
       skipInitialRef.current = false;
       return;
@@ -108,7 +139,7 @@ export function MarketHealthTerminal({
     const ctrl = new AbortController();
     void loadHealth(scope, industry, submarket, ctrl.signal);
     return () => ctrl.abort();
-  }, [scope, industry, submarket, loadHealth]);
+  }, [urlReady, scope, industry, submarket, loadHealth]);
 
   const handleSelectScope = (nextScope: MarketHealthScope) => {
     setScope(nextScope);

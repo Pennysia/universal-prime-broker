@@ -21,6 +21,30 @@ const MARKETS_TABS: readonly { readonly id: MarketsTab; readonly label: string }
   { id: "news", label: "News" },
 ];
 
+const VALID_TABS: Readonly<Record<string, MarketsTab>> = {
+  overview: "overview",
+  universe: "universe",
+  pools: "pools",
+  news: "news",
+};
+
+const HASH_TO_TAB: Readonly<Record<string, MarketsTab>> = {
+  "#news": "news",
+  "#trending": "pools",
+  "#movers": "pools",
+  "#universe": "universe",
+  "#health": "overview",
+};
+
+/** Parses `?tab=overview|universe|pools|news` or legacy `#news`/`#trending`/`#movers`/`#universe` hashes. */
+export function parseMarketsTabFromUrl(search: string, hash: string): MarketsTab | null {
+  const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
+  const fromQuery = VALID_TABS[rawTab];
+  if (fromQuery !== undefined) return fromQuery;
+  const fromHash = HASH_TO_TAB[hash.trim().toLowerCase()];
+  return fromHash ?? null;
+}
+
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
@@ -92,6 +116,22 @@ export function MarketsHub({
   );
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const fromUrl = parseMarketsTabFromUrl(window.location.search, window.location.hash);
+    if (fromUrl !== null) setTab(fromUrl);
+  }, []);
+
+  const selectTab = (next: MarketsTab) => {
+    setTab(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    url.hash = "";
+    window.history.replaceState(null, "", url);
+  };
+
+  useEffect(() => {
     if (initialIntelligence !== undefined || initialUniverse !== undefined) return;
     const ctrl = new AbortController();
     void loadAll(ctrl.signal);
@@ -124,7 +164,7 @@ export function MarketsHub({
               aria-selected={active}
               aria-controls={`markets-panel-${item.id}`}
               className={cx(styles["tabBtn"], active && styles["tabBtnActive"])}
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
             >
               {item.label}
             </button>
@@ -136,7 +176,7 @@ export function MarketsHub({
         <div id="markets-panel-overview" role="tabpanel" aria-labelledby="markets-tab-overview">
           <MarketHealthTerminal
             fetchFn={fetchFn}
-            onSeeAllUniverse={() => setTab("universe")}
+            onSeeAllUniverse={() => selectTab("universe")}
             {...(resolvedInitialHealth === undefined
               ? {}
               : { initialHealth: resolvedInitialHealth })}

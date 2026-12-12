@@ -14,7 +14,7 @@ import {
   sectorBarScaleMax,
   shortSectorLabel,
 } from "./health-types";
-import { MarketHealthTerminal } from "./MarketHealthTerminal";
+import { MarketHealthTerminal, parseHealthParamsFromSearch } from "./MarketHealthTerminal";
 import { MarketsHub } from "./MarketsHub";
 
 const WALLET = testKeypair(81);
@@ -273,6 +273,16 @@ describe("health-types helpers", () => {
     expect(shortSectorLabel("smart-contract-platform", "Smart Contract Platform")).toBe("Smart L1");
     expect(shortSectorLabel("tokenized-stock", "Tokenized Stock")).toBe("xStocks");
     expect(sectorBarScaleMax([0.4, -0.8, 1.1, 1.5, 2.2, 75.5])).toBe(2.5);
+    expect(
+      parseHealthParamsFromSearch("?scope=solana&submarket=decentralized-finance-defi"),
+    ).toEqual({
+      scope: "solana",
+      submarket: "decentralized-finance-defi",
+    });
+    expect(parseHealthParamsFromSearch("?scope=bad&submarket=../etc/passwd")).toEqual({
+      scope: null,
+      submarket: null,
+    });
   });
 });
 
