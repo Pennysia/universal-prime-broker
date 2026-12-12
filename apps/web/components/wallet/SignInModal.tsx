@@ -61,7 +61,7 @@ const METHOD_ROWS: readonly {
     idle: "Continue with Google",
     active: "Opening Google…",
     icon: (
-      <svg className={styles["icon"]} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <svg className={styles["icon"]} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-1 2.3-2 3v2.5h3.3c1.9-1.8 3-4.4 3-7.4z"
           fill="#4285F4"
@@ -86,7 +86,7 @@ const METHOD_ROWS: readonly {
     idle: "Continue with Apple",
     active: "Opening Apple…",
     icon: (
-      <svg className={styles["icon"]} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <svg className={styles["icon"]} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <path d={APPLE_PATH} fill="currentColor" />
       </svg>
     ),
@@ -95,7 +95,7 @@ const METHOD_ROWS: readonly {
     id: "wallet",
     idle: "Continue with a wallet",
     icon: (
-      <StrokeIcon size={18}>
+      <StrokeIcon size={20}>
         <rect x="3" y="6" width="18" height="13" rx="2.5" />
         <path d="M16 12.5h5M7 6V5a2 2 0 0 1 2-2h7" />
       </StrokeIcon>
@@ -138,7 +138,7 @@ export function SignInModalView(p: SignInModalViewProps) {
     >
       <div className={styles["card"]} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <button type="button" className={styles["close"]} aria-label="Close" onClick={p.onClose}>
-          <StrokeIcon size={18}>
+          <StrokeIcon size={20}>
             <path d="M6 6l12 12M18 6L6 18" />
           </StrokeIcon>
         </button>
@@ -257,7 +257,7 @@ export function SignInModalView(p: SignInModalViewProps) {
 
         <div className={styles["footer"]}>
           <p className={styles["legal"]}>
-            By continuing, you agree to Pennysia&apos;s{" "}
+            By continuing, you agree to{" "}
             <Link href="/terms" onClick={p.onClose}>
               Terms of Use
             </Link>{" "}
@@ -272,8 +272,8 @@ export function SignInModalView(p: SignInModalViewProps) {
             <span className={styles["privyBrand"]}>
               <svg
                 className={styles["privyMark"]}
-                width="13"
-                height="15"
+                width="14"
+                height="16"
                 viewBox="0 0 12 14"
                 aria-hidden="true"
               >

@@ -169,6 +169,8 @@ describe("SignInModalView", () => {
     expect(googleBtn).toContain("methodBtnPrimary");
     expect(appleBtn).not.toContain("methodBtnPrimary");
     expect(walletBtn).not.toContain("methodBtnPrimary");
+    expect(html).toContain("By continuing, you agree to");
+    expect(html).not.toContain("Pennysia&#x27;s");
     expect(html).toContain("Terms of Use");
     expect(html).toContain("Privacy Notice");
     expect(html).toContain("Protected by");
