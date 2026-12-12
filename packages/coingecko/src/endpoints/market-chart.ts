@@ -21,6 +21,7 @@ export interface MarketChartData {
   readonly days: MarketChartDays;
   readonly prices: readonly MarketChartPoint[];
   readonly marketCaps: readonly MarketChartPoint[];
+  readonly totalVolumes: readonly MarketChartPoint[];
   readonly observedAt: UnixMs;
 }
 
@@ -60,7 +61,9 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function parseSeries(raw: unknown, allowZeroDrop: boolean): MarketChartPoint[] | null {
+type ZeroPolicy = "refuse" | "drop" | "keep";
+
+function parseSeries(raw: unknown, zeroPolicy: ZeroPolicy): MarketChartPoint[] | null {
   if (!Array.isArray(raw)) return null;
   const rows: MarketChartPoint[] = [];
   for (const item of raw) {
@@ -70,8 +73,8 @@ function parseSeries(raw: unknown, allowZeroDrop: boolean): MarketChartPoint[] |
     if (typeof t !== "number" || !Number.isSafeInteger(t) || t <= 0) return null;
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
     if (v === 0) {
-      if (allowZeroDrop) continue;
-      return null;
+      if (zeroPolicy === "refuse") return null;
+      if (zeroPolicy === "drop") continue;
     }
     rows.push({ t, v });
   }
@@ -91,8 +94,8 @@ function parseSeries(raw: unknown, allowZeroDrop: boolean): MarketChartPoint[] |
 
 /**
  * Strictly parses a CoinGecko `/coins/{id}/market_chart` response.
- * Returns null if `prices` is missing/malformed/empty; `market_caps` defaults to [] when absent
- * or drops leading zero-supply observations, failing closed on malformed entries.
+ * Returns null if `prices` is missing/malformed/empty; `market_caps` drops zero-supply points,
+ * `total_volumes` allows non-negative finite values (including 0), failing closed on malformed rows.
  */
 export function parseMarketChart(
   json: unknown,
@@ -102,12 +105,15 @@ export function parseMarketChart(
 ): MarketChartData | null {
   const rec = asRecord(json);
   if (rec === null) return null;
-  const prices = parseSeries(rec["prices"], false);
+  const prices = parseSeries(rec["prices"], "refuse");
   if (prices === null || prices.length === 0) return null;
   const rawCaps = rec["market_caps"];
-  const marketCaps = rawCaps === undefined ? [] : parseSeries(rawCaps, true);
+  const marketCaps = rawCaps === undefined ? [] : parseSeries(rawCaps, "drop");
   if (marketCaps === null) return null;
-  return { id, days, prices, marketCaps, observedAt };
+  const rawVols = rec["total_volumes"];
+  const totalVolumes = rawVols === undefined ? [] : parseSeries(rawVols, "keep");
+  if (totalVolumes === null) return null;
+  return { id, days, prices, marketCaps, totalVolumes, observedAt };
 }
 
 /** In-memory TTL cached (<= 24 h), single-flight per (coinId, days). Never caches failures. */

@@ -1,12 +1,17 @@
 /**
- * Pure chart range specs, strict GeckoTerminal OHLCV parser, and CoinGecko series helpers.
+ * Pure chart range specs, strict GeckoTerminal OHLCV parser, canonical price selector,
+ * and multi-series overlay builders (marketCap, supply/circulation, volume).
  */
-import type { MarketChartDays, MarketChartPoint } from "@upb/coingecko/endpoints/market-chart";
+import type {
+  MarketChartData,
+  MarketChartDays,
+  MarketChartPoint,
+} from "@upb/coingecko/endpoints/market-chart";
 import type { PoolInfo } from "@upb/coingecko/types";
 import { parseDecimal } from "@upb/core/decimal";
-import { isAddress, type Mint } from "@upb/core/model/amount";
+import { isAddress, type Mint, type UnixMs } from "@upb/core/model/amount";
 import { asRecord, parseNonNegNumber, parsePosNumber } from "./http";
-import type { CandlePoint, ChartRange, SeriesPoint } from "./types";
+import type { CandlePoint, ChartOverlays, ChartRange, PricePoint, SeriesPoint } from "./types";
 
 export interface ChartRangeSpec {
   timeframe: "minute" | "hour" | "day";
@@ -69,6 +74,9 @@ export const CHART_SPECS: Readonly<Record<ChartRange, ChartRangeSpec>> = {
   },
 };
 
+const MAX_1H_STALE_MS = 20 * 60_000;
+const MAX_1H_DIVERGENCE = 0.05;
+
 function parseCandleRow(row: unknown): CandlePoint | null {
   if (!Array.isArray(row) || row.length < 5) return null;
   const [rawT, rawO, rawH, rawL, rawC, rawV] = row as unknown[];
@@ -127,4 +135,119 @@ export function sliceForRange(
   const cutoff = (points[points.length - 1]?.t ?? 0) - 3_600_000;
   const sliced = points.filter((p) => p.t >= cutoff);
   return sliced.length > 0 ? sliced : points.slice(-12);
+}
+
+function candlePeriodMs(spec: ChartRangeSpec): number {
+  const unit =
+    spec.timeframe === "minute" ? 60_000 : spec.timeframe === "hour" ? 3_600_000 : 86_400_000;
+  return spec.aggregate * unit;
+}
+
+function medianDeltaMs(points: readonly SeriesPoint[]): number | null {
+  const deltas: number[] = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = points[i - 1];
+    const cur = points[i];
+    if (prev !== undefined && cur !== undefined && cur.t > prev.t) deltas.push(cur.t - prev.t);
+  }
+  if (deltas.length === 0) return null;
+  deltas.sort((a, b) => a - b);
+  return deltas[Math.floor(deltas.length / 2)] ?? null;
+}
+
+/** Derives circulating supply points (`marketCap / price`) aligned by CoinGecko timestamp. */
+export function buildSupplySeries(
+  prices: readonly MarketChartPoint[],
+  marketCaps: readonly MarketChartPoint[],
+): SeriesPoint[] {
+  if (prices.length < 2 || marketCaps.length < 2) return [];
+  const priceByT = new Map<number, number>();
+  for (const p of prices) priceByT.set(p.t, p.v);
+  const out: SeriesPoint[] = [];
+  for (const cap of marketCaps) {
+    const price = priceByT.get(cap.t);
+    if (price === undefined || price <= 0 || cap.v <= 0) continue;
+    const supply = cap.v / price;
+    if (Number.isFinite(supply) && supply > 0) out.push({ t: cap.t, v: supply });
+  }
+  return out;
+}
+
+/**
+ * Selects the canonical price line:
+ * - `1D..ALL`: CoinGecko global price points when >= 2 available (matching header & CoinGecko).
+ * - `1H`: GeckoTerminal 1-min closes when fresh (<= 20 min) & within 5% of CoinGecko, else CoinGecko 1H.
+ * - Fallback: GeckoTerminal closes when CoinGecko is unavailable.
+ */
+export function selectPriceSeries(
+  range: ChartRange,
+  candles: readonly CandlePoint[],
+  mc: MarketChartData | null,
+  now: UnixMs,
+): readonly PricePoint[] | undefined {
+  if (mc !== null) {
+    const cgPrices = sliceForRange(mc.prices, range);
+    if (range === "1H") {
+      const lastGt = candles[candles.length - 1];
+      const lastCg = cgPrices[cgPrices.length - 1];
+      if (
+        candles.length >= 2 &&
+        lastGt !== undefined &&
+        lastCg !== undefined &&
+        now - lastGt.t <= MAX_1H_STALE_MS &&
+        Math.abs(lastGt.c - lastCg.v) / lastCg.v <= MAX_1H_DIVERGENCE
+      ) {
+        return candles.map((c) => ({ t: c.t, p: c.c }));
+      }
+      if (cgPrices.length >= 2) return cgPrices.map((pt) => ({ t: pt.t, p: pt.v }));
+    } else if (cgPrices.length >= 2) {
+      return cgPrices.map((pt) => ({ t: pt.t, p: pt.v }));
+    }
+  }
+  return candles.length > 0 ? candles.map((c) => ({ t: c.t, p: c.c })) : undefined;
+}
+
+/** Builds real multi-series chart overlays with zero synthesized data. */
+export function buildChartOverlays(
+  range: ChartRange,
+  candles: readonly CandlePoint[],
+  mc: MarketChartData | null,
+): ChartOverlays {
+  const marketCap = mc !== null ? sliceForRange(mc.marketCaps, range) : [];
+  const supply =
+    mc !== null ? sliceForRange(buildSupplySeries(mc.prices, mc.marketCaps), range) : [];
+
+  const gtVols: SeriesPoint[] = [];
+  let gtPositive = 0;
+  for (const c of candles) {
+    if (c.v !== null && c.v >= 0) {
+      gtVols.push({ t: c.t, v: c.v });
+      if (c.v > 0) gtPositive += 1;
+    }
+  }
+
+  let volume: readonly SeriesPoint[] | undefined;
+  let volumePeriodMs: number | null = null;
+  let volumeSource: "geckoterminal" | "coingecko" | null = null;
+
+  if (gtPositive >= 2) {
+    volume = gtVols;
+    volumePeriodMs = candlePeriodMs(CHART_SPECS[range]);
+    volumeSource = "geckoterminal";
+  } else if (mc !== null) {
+    const cgVols = sliceForRange(mc.totalVolumes, range);
+    if (cgVols.filter((p) => p.v > 0).length >= 2) {
+      volume = cgVols;
+      volumePeriodMs = medianDeltaMs(cgVols);
+      volumeSource = "coingecko";
+    }
+  }
+
+  return {
+    ...(marketCap.length >= 2 ? { marketCap } : {}),
+    ...(supply.length >= 2 ? { supply } : {}),
+    ...(volume !== undefined ? { volume } : {}),
+    volumePeriodMs,
+    volumeSource,
+  };
 }

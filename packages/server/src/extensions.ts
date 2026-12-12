@@ -192,8 +192,9 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     },
   });
 
+  const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
   const market = createMarketIntelligenceService({
-    coingecko,
+    coingecko: cgExtras,
     coingeckoKey: config.coingecko.key,
     providers,
     rpcUrl: config.solana.rpcUrl,
@@ -204,6 +205,11 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     log,
     tokens: REVIEWED_TOKENS,
     loadL2Book: (symbol, signal) => perpsOrderbook.load(symbol, undefined, signal),
+    async resolveCoingeckoId(targetMint) {
+      if (cgExtras.solanaPlatformIndex === undefined) return null;
+      const idx = await cgExtras.solanaPlatformIndex("interactive").catch(() => null);
+      return idx?.ok ? (idx.value.byMint.get(targetMint)?.id ?? null) : null;
+    },
   });
 
   const sender =

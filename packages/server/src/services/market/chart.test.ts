@@ -295,45 +295,67 @@ describe("createChartLoader", () => {
     expect(seenKey).toBe("demo-test-token");
   });
 
-  it("supports ALL range, ?metric=mcap marketCapSeries, and 1Y/ALL CoinGecko history fallback without wasting quota", async () => {
-    const clock = fixedClock();
+  it("returns canonical CoinGecko priceSeries, overlays (marketCap, supply, volume fallback), and dynamic coingeckoId", async () => {
+    const clock = fixedClock(1_796_904_000_000);
     const timers = fakeTimers(clock);
     const log = captureLog();
     const cache = createCacheFactory({ clock, log, timers });
-    let mcCalls = 0;
 
     const fx = fixtureFetch({
       [ohlcvUrl(SOL_POOL, "1H", SOL)]: {
-        json: ohlcvPayload(SOL, [[1796903940, 150, 152, 149, 151, 500]]),
+        // Fresh 1-min candles within 5% of CoinGecko ($152 vs $151) with >= 2 positive volumes
+        json: ohlcvPayload(SOL, [
+          [1_796_903_880, 150, 152, 149, 151, 500],
+          [1_796_903_940, 151, 153, 150, 152, 700],
+        ]),
+      },
+      [ohlcvUrl(SOL_POOL, "1D", SOL)]: {
+        // Thin/missing pool volumes (v: null) and slightly diverged pool price -> CoinGecko fallback
+        json: ohlcvPayload(SOL, [
+          [1_796_820_000, 140, 142, 139, 141],
+          [1_796_903_100, 141, 143, 140, 142],
+        ]),
       },
       [ohlcvUrl(SOL_POOL, "ALL", SOL)]: {
-        // Short pool history (1 candle) triggers CoinGecko history prefix on ALL
-        json: ohlcvPayload(SOL, [[1796860800, 150, 155, 148, 152, 900000]]),
+        json: ohlcvPayload(SOL, [[1_796_860_800, 150, 155, 148, 152, 900_000]]),
       },
     });
 
     const coingecko = {
       ...unwiredCoinGecko(clock),
-      marketChart: async (id: string, days: "1" | "7" | "30" | "365" | "max") => {
-        mcCalls += 1;
-        return {
-          ok: true as const,
-          value: {
-            id,
-            days,
-            prices: [
-              { t: 1700000000_000, v: 42 },
-              { t: 1750000000_000, v: 110 },
-              { t: 1796860800_000, v: 152 },
-            ],
-            marketCaps: [
-              { t: 1700000000_000, v: 18_000_000_000 },
-              { t: 1796860800_000, v: 72_000_000_000 },
-            ],
-            observedAt: clock.now(),
-          },
-        };
-      },
+      marketChart: async (id: string, days: "1" | "7" | "30" | "365" | "max") => ({
+        ok: true as const,
+        value: {
+          id,
+          days,
+          prices:
+            days === "max"
+              ? [
+                  { t: 1_700_000_000_000, v: 42 },
+                  { t: 1_750_000_000_000, v: 110 },
+                  { t: 1_796_860_800_000, v: 152 },
+                ]
+              : [
+                  { t: 1_796_903_400_000, v: 150 },
+                  { t: 1_796_903_700_000, v: 151 },
+                ],
+          marketCaps:
+            days === "max"
+              ? [
+                  { t: 1_700_000_000_000, v: 18_000_000_000 },
+                  { t: 1_796_860_800_000, v: 72_000_000_000 },
+                ]
+              : [
+                  { t: 1_796_903_400_000, v: 75_000_000_000 },
+                  { t: 1_796_903_700_000, v: 75_500_000_000 },
+                ],
+          totalVolumes: [
+            { t: 1_796_903_400_000, v: 2_100_000_000 },
+            { t: 1_796_903_700_000, v: 2_250_000_000 },
+          ],
+          observedAt: clock.now(),
+        },
+      }),
     };
 
     const loader = createChartLoader({
@@ -343,29 +365,46 @@ describe("createChartLoader", () => {
       clock,
       timers,
       tokens: REVIEWED_TOKENS,
+      resolveCoingeckoId: async (target) => (target === CUSTOM_MINT ? "custom-coin" : null),
     });
 
-    // Normal 1H request does NOT call marketChart.
+    // 1H uses fresh GeckoTerminal 1-min closes & GeckoTerminal volume bars.
     const hourly = await loader.load(SOL, "1H");
     expect(hourly.source).toBe("geckoterminal");
-    expect(hourly.marketCapSeries).toBeUndefined();
-    expect(mcCalls).toBe(0);
-
-    // ALL extends short pool history backwards with real CoinGecko observations.
-    const allPrice = await loader.load(SOL, "ALL");
-    expect(allPrice.range).toBe("ALL");
-    expect(allPrice.candles).toHaveLength(3);
-    expect(allPrice.candles[0]?.c).toBe(42);
-    expect(allPrice.candles[2]?.c).toBe(152);
-    expect(allPrice.marketCapSeries).toBeUndefined();
-    expect(mcCalls).toBe(1);
-
-    // Explicit ?metric=mcap includes marketCapSeries.
-    const allMcap = await loader.load(SOL, "ALL", { metric: "mcap" });
-    expect(allMcap.marketCapSeries).toEqual([
-      { t: 1700000000_000, v: 18_000_000_000 },
-      { t: 1796860800_000, v: 72_000_000_000 },
+    expect(hourly.priceSeries).toEqual([
+      { t: 1_796_903_880_000, p: 151 },
+      { t: 1_796_903_940_000, p: 152 },
     ]);
-    expect(mcCalls).toBe(2);
+    expect(hourly.overlays?.volumeSource).toBe("geckoterminal");
+    expect(hourly.overlays?.volumePeriodMs).toBe(60_000);
+    expect(hourly.overlays?.supply).toEqual([
+      { t: 1_796_903_400_000, v: 500_000_000 },
+      { t: 1_796_903_700_000, v: 500_000_000 },
+    ]);
+
+    // 1D uses canonical CoinGecko priceSeries and falls back to CoinGecko volume when pool v is null.
+    const daily = await loader.load(SOL, "1D");
+    expect(daily.priceSeries).toEqual([
+      { t: 1_796_903_400_000, p: 150 },
+      { t: 1_796_903_700_000, p: 151 },
+    ]);
+    expect(daily.overlays?.volumeSource).toBe("coingecko");
+    expect(daily.overlays?.volumePeriodMs).toBe(300_000);
+    expect(daily.overlays?.volume).toHaveLength(2);
+    expect(daily.overlays?.marketCap).toHaveLength(2);
+
+    // ALL extends short pool history backwards with CoinGecko points & supports ?metric=mcap.
+    const allMcap = await loader.load(SOL, "ALL", { metric: "mcap" });
+    expect(allMcap.candles).toHaveLength(3);
+    expect(allMcap.marketCapSeries).toEqual([
+      { t: 1_700_000_000_000, v: 18_000_000_000 },
+      { t: 1_796_860_800_000, v: 72_000_000_000 },
+    ]);
+
+    // Unreviewed dynamic token with no pool resolves via resolveCoingeckoId -> CoinGecko canonical series.
+    const dynamic = await loader.load(CUSTOM_MINT, "1D");
+    expect(dynamic.source).toBe("coingecko");
+    expect(dynamic.priceSeries).toHaveLength(2);
+    expect(dynamic.overlays?.volumeSource).toBe("coingecko");
   });
 });

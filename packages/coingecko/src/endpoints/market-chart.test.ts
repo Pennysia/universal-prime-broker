@@ -21,7 +21,7 @@ describe("market-chart endpoint", () => {
     });
   });
 
-  it("parses prices and market_caps sorted oldest-first, dropping zero market caps", () => {
+  it("parses prices, market_caps, and total_volumes sorted oldest-first (allowing 0 volume)", () => {
     const parsed = parseMarketChart(
       {
         prices: [
@@ -31,6 +31,10 @@ describe("market-chart endpoint", () => {
         market_caps: [
           [1_796_896_400_000, 0],
           [1_796_900_000_000, 32_000_000_000],
+        ],
+        total_volumes: [
+          [1_796_896_400_000, 0],
+          [1_796_900_000_000, 1_500_000_000],
         ],
       },
       "solana",
@@ -45,11 +49,15 @@ describe("market-chart endpoint", () => {
         { t: 1_796_900_000_000, v: 56.5 },
       ],
       marketCaps: [{ t: 1_796_900_000_000, v: 32_000_000_000 }],
+      totalVolumes: [
+        { t: 1_796_896_400_000, v: 0 },
+        { t: 1_796_900_000_000, v: 1_500_000_000 },
+      ],
       observedAt: NOW,
     });
   });
 
-  it("fails closed on invalid payloads or non-positive prices", () => {
+  it("fails closed on invalid payloads, negative volumes, or non-positive prices", () => {
     expect(parseMarketChart(null, "solana", "1", NOW)).toBeNull();
     expect(parseMarketChart({ prices: [] }, "solana", "1", NOW)).toBeNull();
     expect(parseMarketChart({ prices: [[1_796_900_000_000, 0]] }, "solana", "1", NOW)).toBeNull();
@@ -57,6 +65,14 @@ describe("market-chart endpoint", () => {
     expect(
       parseMarketChart(
         { prices: [[1_796_900_000_000, 10]], market_caps: "bad" },
+        "solana",
+        "1",
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      parseMarketChart(
+        { prices: [[1_796_900_000_000, 10]], total_volumes: [[1_796_900_000_000, -1]] },
         "solana",
         "1",
         NOW,

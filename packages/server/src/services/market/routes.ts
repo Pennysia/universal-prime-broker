@@ -88,6 +88,7 @@ export interface MarketIntelligenceDeps {
   log: Logger;
   tokens?: readonly TokenInfo[];
   loadL2Book?: ExternalL2Loader;
+  resolveCoingeckoId?: (mint: Mint) => Promise<string | null>;
   upstreamTimeoutMs?: number;
   stream?: {
     loadMarket?: (mints: readonly Mint[]) => Promise<StreamMarketEvent>;
@@ -115,6 +116,9 @@ export function createMarketIntelligenceService(
     clock: deps.clock,
     timers: deps.timers,
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...(deps.resolveCoingeckoId === undefined
+      ? {}
+      : { resolveCoingeckoId: deps.resolveCoingeckoId }),
     ...(deps.upstreamTimeoutMs === undefined ? {} : { timeoutMs: deps.upstreamTimeoutMs }),
   });
 
@@ -126,6 +130,9 @@ export function createMarketIntelligenceService(
     clock: deps.clock,
     timers: deps.timers,
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...(deps.resolveCoingeckoId === undefined
+      ? {}
+      : { resolveCoingeckoId: deps.resolveCoingeckoId }),
     ...(deps.upstreamTimeoutMs === undefined ? {} : { timeoutMs: deps.upstreamTimeoutMs }),
   });
 

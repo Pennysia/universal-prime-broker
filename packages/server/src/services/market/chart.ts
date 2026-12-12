@@ -1,7 +1,7 @@
 /**
- * Multi-timeframe OHLCV chart loader backed by GeckoTerminal/CoinGecko Onchain pool OHLCV and
- * optional CoinGecko `/coins/{id}/market_chart` (for `?metric=mcap` or long-range `1Y`/`ALL`
- * history fallback when pool OHLCV is shorter or empty). Strictly in-memory SWR <= 24 h.
+ * Multi-timeframe chart loader combining CoinGecko `/coins/{id}/market_chart` (canonical global
+ * prices, market cap, circulating supply, and fallback USD volume) with GeckoTerminal/Onchain
+ * pool OHLCV candles. Strictly in-memory SWR <= 24 h; never synthesizes prices or volume bars.
  */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
@@ -10,9 +10,11 @@ import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { SwrCache, SwrCacheFactory } from "../../module";
 import {
+  buildChartOverlays,
   CHART_SPECS,
   parseOhlcvCandles,
   pickBestPool,
+  selectPriceSeries,
   sliceForRange,
   toPriceCandles,
 } from "./chart-parse";
@@ -65,6 +67,7 @@ export interface ChartLoaderDeps {
   clock: Clock;
   timers: Timers;
   tokens?: readonly TokenInfo[];
+  resolveCoingeckoId?: (mint: Mint) => Promise<string | null>;
   timeoutMs?: number;
 }
 
@@ -101,6 +104,17 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
     );
   }
 
+  async function resolveCgId(mint: Mint): Promise<string | null> {
+    const pinned = cgIdByMint.get(mint);
+    if (pinned !== undefined) return pinned;
+    if (deps.resolveCoingeckoId === undefined) return null;
+    try {
+      return await deps.resolveCoingeckoId(mint);
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchPoolOhlcv(mint: Mint, range: ChartRange, signal: AbortSignal) {
     let poolAddress: string | null = pinnedByMint.get(mint) ?? null;
     if (poolAddress === null) {
@@ -132,6 +146,18 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
     return { poolAddress, candles };
   }
 
+  async function fetchMarketChart(mint: Mint, range: ChartRange) {
+    if (coingecko.marketChart === undefined) return null;
+    const cgId = await resolveCgId(mint);
+    if (cgId === null) return null;
+    const res = await coingecko.marketChart(
+      cgId,
+      CHART_SPECS[range].marketChartDays,
+      "interactive",
+    );
+    return res.ok ? res.value : null;
+  }
+
   return {
     async load(mint, range, signalOrOptions) {
       const swr = caches.get(range);
@@ -146,79 +172,60 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
       try {
         return await swr.get(cacheKey, async (cacheSignal) => {
           const signal = opts.signal ? AbortSignal.any([opts.signal, cacheSignal]) : cacheSignal;
-          let poolAddress: string | null = null;
-          let candles: CandlePoint[] = [];
-          let ohlcvErr: ChartLoadError | null = null;
-          try {
-            const ohlcv = await fetchPoolOhlcv(mint, range, signal);
-            poolAddress = ohlcv.poolAddress;
-            candles = ohlcv.candles;
-          } catch (thrown) {
-            ohlcvErr =
-              thrown instanceof ChartLoadError
-                ? thrown
-                : new ChartLoadError("upstream_unavailable");
-            poolAddress = ohlcvErr.poolAddress;
+          const [ohlcvOutcome, mc] = await Promise.all([
+            fetchPoolOhlcv(mint, range, signal)
+              .then((val) => ({ ok: true as const, val }))
+              .catch((thrown: unknown) => ({
+                ok: false as const,
+                err:
+                  thrown instanceof ChartLoadError
+                    ? thrown
+                    : new ChartLoadError("upstream_unavailable"),
+              })),
+            fetchMarketChart(mint, range),
+          ]);
+
+          const poolAddress = ohlcvOutcome.ok
+            ? ohlcvOutcome.val.poolAddress
+            : ohlcvOutcome.err.poolAddress;
+          const rawCandles: CandlePoint[] = ohlcvOutcome.ok ? ohlcvOutcome.val.candles : [];
+
+          if (rawCandles.length === 0 && mc === null) {
+            throw ohlcvOutcome.ok
+              ? new ChartLoadError("empty_candles", poolAddress)
+              : ohlcvOutcome.err;
           }
 
+          const now = clock.now();
           const minHistory = MIN_HISTORY_BY_RANGE[range] ?? 0;
-          const needMc =
-            metric === "mcap" ||
-            candles.length === 0 ||
-            (minHistory > 0 && candles.length < minHistory);
-          if (!needMc) {
-            return {
-              mint,
-              range,
-              poolAddress,
-              candles,
-              source: "geckoterminal",
-              observedAt: clock.now(),
-              reason: null,
-            };
-          }
-
-          const cgId = cgIdByMint.get(mint);
-          const mcRes =
-            cgId !== undefined && coingecko.marketChart !== undefined
-              ? await coingecko.marketChart(cgId, CHART_SPECS[range].marketChartDays, "interactive")
-              : null;
-          const mc = mcRes?.ok ? mcRes.value : null;
-
-          if (mc === null) {
-            if (candles.length > 0) {
-              return {
-                mint,
-                range,
-                poolAddress,
-                candles,
-                ...(metric === "mcap" ? { marketCapSeries: [] } : {}),
-                source: "geckoterminal",
-                observedAt: clock.now(),
-                reason: null,
-              };
-            }
-            throw ohlcvErr ?? new ChartLoadError("empty_candles", poolAddress);
-          }
-
-          let mergedCandles = candles;
+          let candles = rawCandles;
           let source: "geckoterminal" | "coingecko" = "geckoterminal";
-          if (candles.length === 0) {
-            mergedCandles = toPriceCandles(sliceForRange(mc.prices, range));
-            source = "coingecko";
-          } else if (minHistory > 0 && candles.length < minHistory) {
-            const firstT = candles[0]?.t ?? Number.POSITIVE_INFINITY;
-            const prefix = toPriceCandles(mc.prices.filter((p) => p.t < firstT));
-            if (prefix.length > 0) mergedCandles = [...prefix, ...candles];
+
+          if (mc !== null) {
+            if (rawCandles.length === 0) {
+              candles = toPriceCandles(sliceForRange(mc.prices, range));
+              source = "coingecko";
+            } else if (minHistory > 0 && rawCandles.length < minHistory) {
+              const firstT = rawCandles[0]?.t ?? Number.POSITIVE_INFINITY;
+              const prefix = toPriceCandles(mc.prices.filter((p) => p.t < firstT));
+              if (prefix.length > 0) candles = [...prefix, ...rawCandles];
+            }
           }
+
+          const priceSeries = selectPriceSeries(range, rawCandles, mc, now);
+          const overlays = buildChartOverlays(range, rawCandles, mc);
+          const mcapSeries = mc !== null ? sliceForRange(mc.marketCaps, range) : [];
+
           return {
             mint,
             range,
             poolAddress,
-            candles: mergedCandles,
-            ...(metric === "mcap" ? { marketCapSeries: sliceForRange(mc.marketCaps, range) } : {}),
+            candles,
+            ...(priceSeries !== undefined ? { priceSeries } : {}),
+            ...(metric === "mcap" ? { marketCapSeries: mcapSeries } : {}),
+            overlays,
             source,
-            observedAt: clock.now(),
+            observedAt: now,
             reason: null,
           };
         });

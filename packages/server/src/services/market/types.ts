@@ -21,6 +21,22 @@ export interface SeriesPoint {
   v: number;
 }
 
+export interface PricePoint {
+  t: number;
+  p: number;
+}
+
+export interface ChartOverlays {
+  readonly marketCap?: readonly SeriesPoint[];
+  readonly supply?: readonly SeriesPoint[];
+  readonly volume?: readonly SeriesPoint[];
+  readonly volumePeriodMs: number | null;
+  readonly volumeSource: "geckoterminal" | "coingecko" | null;
+  readonly holders?: readonly SeriesPoint[];
+  readonly liquidity?: readonly SeriesPoint[];
+  readonly traders?: readonly SeriesPoint[];
+}
+
 export interface CandlePoint {
   /** Period start timestamp in epoch milliseconds. */
   t: number;
@@ -37,7 +53,9 @@ export interface TokenChartResponse {
   range: ChartRange;
   poolAddress: string | null;
   candles: CandlePoint[];
+  priceSeries?: readonly PricePoint[];
   marketCapSeries?: readonly SeriesPoint[];
+  overlays?: ChartOverlays;
   source: "geckoterminal" | "coingecko" | null;
   observedAt: UnixMs | null;
   reason: string | null;
