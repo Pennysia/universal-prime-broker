@@ -1,0 +1,35 @@
+# Omnichain Perps Adapters (`hyperliquid`, `orderly`, `lighter`, `aster`)
+
+Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**.
+
+## 1. Hyperliquid (`hyperliquid`)
+- **Docs:** `https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint`
+- **Markets:** `POST https://api.hyperliquid.xyz/info` with `{"type":"metaAndAssetCtxs"}` (weight 20; 235 live markets verified 2026-12-13).
+  - Returns `[meta, assetCtxs]` where `meta.universe[i]` carries `{ name, maxLeverage }` and `assetCtxs[i]` carries `{ markPx, oraclePx, funding, openInterest }`.
+  - **Funding:** `funding` is already a 1-hour decimal fraction -> `fundingRateHourlyBps = Number(funding) * 10_000`.
+  - **Open interest USD:** `openInterest * markPx`.
+  - **Fees / Margin:** `takerFeeBps: 4.5`, `minNotionalUsd: "10"`, `maintenanceMarginBps = max(50, round(5000 / maxLeverage))`.
+- **L2 Book:** `POST https://api.hyperliquid.xyz/info` with `{"type":"l2Book","coin":"<SYM>"}` (weight 2).
+  - Returns `{ levels: [bids, asks] }` with `{ px, sz }` string levels.
+
+## 2. Orderly Network (`orderly`)
+- **Docs:** `https://orderly.network/docs/build-on-omnichain/evm-api/restful-api/public`
+- **Markets:** `GET https://api-evm.orderly.org/v1/public/futures` joined with optional `GET https://api-evm.orderly.org/v1/public/info` (145 live markets verified 2026-12-13).
+  - `data.rows[]` with `symbol: "PERP_<BASE>_USDC"`, `status: "ACTIVE"`, `mark_price`, `index_price`, `est_funding_rate`, `last_funding_rate`, `open_interest`.
+  - `info.data.rows[]` adds `min_notional`, `base_imr` (`maxLeverage = clamp(round(1 / base_imr), 1, 100)`), `base_mmr` (`maintenanceMarginBps = round(base_mmr * 10_000)`), and `funding_period` (hours, default 8).
+  - **Funding:** `fundingRateHourlyBps = (rate / funding_period) * 10_000`; `takerFeeBps: 6`.
+
+## 3. Lighter (`lighter`)
+- **Docs:** `https://apidocs.lighter.xyz`
+- **Markets:** `GET https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails` joined with optional `GET https://mainnet.zklighter.elliot.ai/api/v1/funding-rates` (256 live markets verified 2026-12-13).
+  - Filters `market_type === "perp" && status === "active" && !is_frozen && !hidden && !market_config?.hidden`.
+  - Uses `mark_price`, `index_price`, `open_interest_usd`, `taker_fee` (`* 10_000` bps; `0` is valid), `min_quote_amount`, `min_initial_margin_fraction` (`maxLeverage = clamp(round(10_000 / frac), 1, 100)`), `maintenance_margin_fraction` (already in bps, e.g. `600` = 6%).
+  - **Funding:** matched from `funding_rates[]` (`exchange === "lighter"`) by `market_id` or `symbol`; 8h decimal -> `(rate / 8) * 10_000` bps.
+
+## 4. Aster (`aster`)
+- **Docs:** `https://docs.asterdex.com`
+- **Markets:** `GET https://fapi.asterdex.com/fapi/v1/premiumIndex` joined with optional `GET https://fapi.asterdex.com/fapi/v1/exchangeInfo` (769 live tickers verified 2026-12-13).
+  - Filters `contractType === "PERPETUAL" && status === "TRADING" && quoteAsset === "USDT"` when `exchangeInfo` is present (or trailing `USDT` fallback).
+  - **Funding:** `lastFundingRate` is an 8h decimal -> `(rate / 8) * 10_000` bps; `takerFeeBps: 3.5`; `openInterestUsd: null`.
+- **L2 Book:** `GET https://fapi.asterdex.com/fapi/v1/depth?symbol=<SYM>USDT&limit=20` (maps `kBONK`/`kPEPE`/`kSHIB` -> `1000BONKUSDT`/`1000PEPEUSDT`/`1000SHIBUSDT`).
+  - Returns `{ bids: [[price, size]], asks: [[price, size]] }`.
