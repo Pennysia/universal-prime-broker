@@ -82,16 +82,11 @@
   padding: 16px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
   font-variant-numeric: tabular-nums;
   transition:
     border-color var(--dur-1) var(--ease),
-    background var(--dur-1) var(--ease);
-}
-
-.catItem:hover .catCard {
-  border-color: var(--border-strong);
-  background: var(--surface);
+    transform var(--dur-1) var(--ease);
 }
 
 .logoStack {
@@ -138,7 +133,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tight);
   line-height: 1.25;
@@ -164,4 +159,31 @@
     grid-template-rows: auto;
     gap: 12px 10px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catCard {
+    transition: none;
+  }
+}
+
+.catItem:hover .catCard {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catItem:hover .catCard {
+    transform: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .catCard {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .catCard {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
