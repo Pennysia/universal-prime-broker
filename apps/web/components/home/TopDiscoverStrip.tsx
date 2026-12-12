@@ -65,38 +65,50 @@ export function selectTrendingTop5(tokens: readonly EnrichedToken[]): readonly E
     .slice(0, TOP_LIMIT);
 }
 
-/** Top 5 non-stable tokens ranked by largest 24h absolute move, failing back to volume before prices load. */
-export function selectHotTop5(tokens: readonly EnrichedToken[]): readonly EnrichedToken[] {
-  const nonStable = tokens.filter((t) => t.category !== "stable");
-  const moved = nonStable
-    .filter((t) => t.change24hPct !== null)
+/** Top 5 non-stable tokens ranked by highest 24h % gain descending (never big losers first). */
+export function selectTopGainersTop5(tokens: readonly EnrichedToken[]): readonly EnrichedToken[] {
+  return tokens
+    .filter((t) => t.category !== "stable")
     .sort(
       (a, b) =>
-        Math.abs(b.change24hPct ?? 0) - Math.abs(a.change24hPct ?? 0) ||
+        compareNullableDesc(a.change24hPct, b.change24hPct) ||
         compareNullableDesc(a.volume24hUsd, b.volume24hUsd) ||
         a.symbol.localeCompare(b.symbol),
-    );
-  if (moved.length >= TOP_LIMIT) return moved.slice(0, TOP_LIMIT);
-  const picked = new Set(moved.map((t) => t.mint));
-  const fallback = nonStable
-    .filter((t) => !picked.has(t.mint))
-    .sort((a, b) => compareNullableDesc(a.volume24hUsd, b.volume24hUsd));
-  return [...moved, ...fallback].slice(0, TOP_LIMIT);
+    )
+    .slice(0, TOP_LIMIT);
 }
 
 const ICON_PATHS = {
   trending:
     "M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z",
-  hot: "M13.2 2 4.5 13.4h6.1L9.8 22l9.7-11.8h-6.2L13.2 2z",
   new: "M12 2.5 14.4 9l6.6 2.4-6.6 2.4L12 20.5l-2.4-6.7L3 11.4 9.6 9 12 2.5z",
 } as const;
 const ICON_CLS = {
   trending: styles["iconTrending"],
-  hot: styles["iconHot"],
+  gainers: styles["iconGainers"],
   new: styles["iconNew"],
 } as const;
 
-function CardIcon({ kind }: { readonly kind: keyof typeof ICON_PATHS }) {
+function CardIcon({ kind }: { readonly kind: keyof typeof ICON_CLS }) {
+  if (kind === "gainers") {
+    return (
+      <svg
+        className={cx(styles["headIcon"], styles["iconGainers"])}
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 17l6-6 4 4 8-8" />
+        <path d="M15 7h6v6" />
+      </svg>
+    );
+  }
   return (
     <svg
       className={cx(styles["headIcon"], ICON_CLS[kind])}
@@ -119,7 +131,7 @@ function ReviewedDiscoverCard({
 }: {
   readonly title: string;
   readonly href: string;
-  readonly iconKind: "trending" | "hot";
+  readonly iconKind: "trending" | "gainers";
   readonly rows: readonly EnrichedToken[];
 }) {
   return (
@@ -168,7 +180,7 @@ export interface TopDiscoverStripProps {
   readonly nowMs?: number;
 }
 
-/** 3-card discovery strip (Trending, Hot, New — top 5 each) rendered below HeroSpotlight. */
+/** 3-card discovery strip (Trending, Top Gainers, Newly Listed — top 5 each) rendered below HeroSpotlight. */
 export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscoverStripProps) {
   const [liveNew, setLiveNew] = useState<readonly LaunchpadToken[] | null>(() =>
     initialNewTokens !== undefined ? initialNewTokens : (cachedNew?.tokens ?? null),
@@ -190,10 +202,10 @@ export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscove
     };
   }, [initialNewTokens]);
 
-  const { trending, hot, byMint } = useMemo(
+  const { trending, gainers, byMint } = useMemo(
     () => ({
       trending: selectTrendingTop5(tokens),
-      hot: selectHotTop5(tokens),
+      gainers: selectTopGainersTop5(tokens),
       byMint: new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t])),
     }),
     [tokens],
@@ -210,11 +222,16 @@ export function TopDiscoverStrip({ tokens, initialNewTokens, nowMs }: TopDiscove
           iconKind="trending"
           rows={trending}
         />
-        <ReviewedDiscoverCard title="Hot" href="/category/hot" iconKind="hot" rows={hot} />
+        <ReviewedDiscoverCard
+          title="Top Gainers"
+          href="/category/hot"
+          iconKind="gainers"
+          rows={gainers}
+        />
         <div className={styles["col"]}>
           <Link href="/new-tokens" className={styles["headLink"]}>
             <CardIcon kind="new" />
-            <span>New</span>
+            <span>Newly Listed</span>
             <span className={styles["chev"]} aria-hidden="true">
               ›
             </span>

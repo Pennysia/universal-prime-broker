@@ -4,6 +4,7 @@ import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES, providerPath, tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { ProviderLogo } from "../ui/ProviderLogo";
+import { TokenLogo } from "../ui/TokenLogo";
 import { CardFrame, StatTiles } from "./HeroCards";
 import cardStyles from "./HeroCards.module.css";
 import styles from "./HeroSpotlight.module.css";
@@ -132,7 +133,15 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
             <li key={token.mint}>
               <Link href={tokenPath(token.symbol)} className={styles["hotRow"]} prefetch={false}>
                 <span className={styles["hotRank"]}>{idx + 1}</span>
-                <span className={styles["hotSym"]}>{token.symbol}</span>
+                <span className={styles["hotToken"]}>
+                  <TokenLogo
+                    url={token.logoUrl}
+                    mint={token.mint}
+                    symbol={token.symbol}
+                    size={20}
+                  />
+                  <span className={styles["hotSym"]}>{token.symbol}</span>
+                </span>
                 <span className={styles["hotVol"]}>
                   {token.volume24hUsd !== null ? `${formatCompact(token.volume24hUsd)} today` : "—"}
                 </span>
