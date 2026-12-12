@@ -87,3 +87,43 @@ export function parseAsterBook(json: unknown): ParsedL2Book | null {
     asks: parseSide(rawAsks).sort((a, b) => a.price - b.price),
   };
 }
+
+function parseStrictSide(
+  rows: unknown,
+  read: (r: unknown) => [unknown, unknown] | null,
+): RawBookLevel[] | null {
+  if (!Array.isArray(rows)) return null;
+  const out: RawBookLevel[] = [];
+  for (const row of rows) {
+    const pair = read(row);
+    const price = pair ? posNum(pair[0]) : null;
+    const size = pair ? posNum(pair[1]) : null;
+    if (price === null || size === null) return null;
+    out.push({ price, size });
+  }
+  return out;
+}
+
+const nonEmptyBook = (b: ParsedL2Book | null): ParsedL2Book | null =>
+  b !== null && (b.bids.length > 0 || b.asks.length > 0) ? b : null;
+
+/** Parses Pacifica `GET /api/v1/book?symbol=<SYM>` payload (`data.l: [bids, asks]`). */
+export function parsePacificaBook(json: unknown): ParsedL2Book | null {
+  const l = asObj(asObj(json)?.["data"])?.["l"];
+  if (!Array.isArray(l) || l.length < 2) return null;
+  const read = (r: unknown): [unknown, unknown] | null => {
+    const o = asObj(r);
+    return o ? [o["p"], o["a"]] : null;
+  };
+  const [bids, asks] = [parseStrictSide(l[0], read), parseStrictSide(l[1], read)];
+  return bids && asks ? nonEmptyBook({ bids, asks }) : null;
+}
+
+/** Parses Phoenix Perps `GET /v1/view/orderbook/{symbol}` (`bids: [[price, size]], asks`). */
+export function parsePhoenixBook(json: unknown): ParsedL2Book | null {
+  const o = asObj(json);
+  const read = (r: unknown): [unknown, unknown] | null =>
+    Array.isArray(r) && r.length >= 2 ? [r[0], r[1]] : null;
+  const [bids, asks] = [parseStrictSide(o?.["bids"], read), parseStrictSide(o?.["asks"], read)];
+  return bids && asks ? nonEmptyBook({ bids, asks }) : null;
+}

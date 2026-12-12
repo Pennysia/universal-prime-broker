@@ -61,27 +61,30 @@ async function fetchJsonBounded(
   let timedOut = false;
   let stdTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   let injectedTimer: ReturnType<Timers["setTimeout"]> | null = null;
-  const onTimeout = () => {
-    timedOut = true;
-    controller.abort();
-  };
 
   try {
-    const res = await new Promise<Response>((resolve, reject) => {
+    return await new Promise<HttpOutcome>((resolve) => {
+      const onTimeout = () => {
+        timedOut = true;
+        controller.abort();
+        resolve({ ok: false, status: "timeout" });
+      };
       if (deps.timers !== undefined) {
         injectedTimer = deps.timers.setTimeout(onTimeout, timeoutMs);
       } else {
         stdTimer = globalThis.setTimeout(onTimeout, timeoutMs);
       }
-      deps.fetchFn(url, { ...init, signal, redirect: "error" }).then(resolve, reject);
+      deps
+        .fetchFn(url, { ...init, signal, redirect: "error" })
+        .then(async (res): Promise<HttpOutcome> => {
+          if (res.status === 429) return { ok: false, status: "rate_limited" };
+          if (res.status === 400 || res.status === 404) return { ok: false, status: "no_route" };
+          if (!res.ok) return { ok: false, status: "unavailable" };
+          const json: unknown = await res.json();
+          return { ok: true, json };
+        })
+        .then(resolve, () => resolve({ ok: false, status: timedOut ? "timeout" : "unavailable" }));
     });
-    if (res.status === 429) return { ok: false, status: "rate_limited" };
-    if (res.status === 400 || res.status === 404) return { ok: false, status: "no_route" };
-    if (!res.ok) return { ok: false, status: "unavailable" };
-    const json: unknown = await res.json();
-    return { ok: true, json };
-  } catch {
-    return { ok: false, status: timedOut ? "timeout" : "unavailable" };
   } finally {
     if (injectedTimer !== null) deps.timers?.clearTimeout(injectedTimer);
     if (stdTimer !== null) globalThis.clearTimeout(stdTimer);

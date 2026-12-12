@@ -22,7 +22,12 @@ import {
   QUOTE_MAX_WAIT_MS,
 } from "../pace";
 import type { BuildResult, Provider, ProviderContext, QuoteResult } from "../types";
-import { ATOMIC_ROUTER_RULES, extractAtomicV0Swap, MAX_V0_TX_BYTES } from "../v0-extract";
+import {
+  ATOMIC_ROUTER_RULES,
+  ATOMIC_SWAP_PROGRAMS,
+  extractAtomicV0Swap,
+  MAX_V0_TX_BYTES,
+} from "../v0-extract";
 import { type LifiParsedQuote, parseLifiQuote } from "./parse";
 
 export const LIFI_BASE_URL = "https://li.quest";
@@ -88,6 +93,9 @@ function mapLifiFailure(answer: FailedAnswer): ProviderFailure {
 
 export function createLifiProvider(options: LifiOptions): Provider {
   const base = options.baseUrl ?? LIFI_BASE_URL;
+  const rules = options.rules ?? ATOMIC_ROUTER_RULES;
+  const allowedPrograms: ReadonlySet<Address> =
+    options.rules === undefined ? ATOMIC_SWAP_PROGRAMS : new Set(rules.map((r) => r.program));
   const key = options.key ?? null;
   const pace = key !== null ? LIFI_PACE_KEYED : LIFI_PACE_KEYLESS;
   const gate: PaceGate = createPaceGate(pace, { clock: options.clock, timers: options.timers });
@@ -137,7 +145,7 @@ export function createLifiProvider(options: LifiOptions): Provider {
     kind: "aggregator",
     needsKey: false,
     needsWallet: false,
-    rules: options.rules ?? ATOMIC_ROUTER_RULES,
+    rules,
     async quote(request, ctx): Promise<QuoteResult> {
       const fromAddress = request.taker ?? LIFI_INDICATIVE_TAKER;
       const res = await fetchQuote(request, fromAddress, ctx, QUOTE_MAX_WAIT_MS, "quote");
@@ -190,7 +198,7 @@ export function createLifiProvider(options: LifiOptions): Provider {
         ctx.log.warn("order.refused", { provider: "lifi", reason: "transaction_encoding" });
         return { ok: false, status: "invalid_response" };
       }
-      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc);
+      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "lifi", reason: extracted.reason });
         return { ok: false, status: extracted.status };

@@ -11,17 +11,20 @@ import {
   type ParsedL2Book,
   parseAsterBook,
   parseHyperliquidBook,
+  parsePacificaBook,
+  parsePhoenixBook,
   type RawBookLevel,
 } from "./adapters/omnichain-book";
 import { ASTER_BASE_URL, HYPERLIQUID_INFO_URL } from "./adapters/omnichain-parse";
 import { L2_PERPS_VENUES, type L2PerpsVenueId } from "./types";
 
-export type { L2PerpsVenueId };
+export { type L2PerpsVenueId, parsePacificaBook, parsePhoenixBook };
 
 export const PACIFICA_BOOK_BASE_URL = "https://api.pacifica.fi/api/v1";
 export const PHOENIX_BOOK_BASE_URL = "https://perp-api.phoenix.trade";
 export const ORDERBOOK_FRESH_MS = 3_000;
 export const ORDERBOOK_STALE_MS = 10_000;
+const BOOK_VENUE_TIMEOUT_MS = 3_500;
 const MAX_LEVELS = 20;
 
 export interface PerpsBookLevel {
@@ -65,54 +68,9 @@ export function normalizeBookSymbol(raw: string): string | null {
   return SYMBOL_MAP.get(upper) ?? upper;
 }
 
-const asObj = (v: unknown): Record<string, unknown> | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-
-const posNum = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : Number.NaN;
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-
 const roundClean = (v: number): number => Number(v.toPrecision(12));
 const nonEmpty = (b: ParsedL2Book | null): ParsedL2Book | null =>
   b !== null && (b.bids.length > 0 || b.asks.length > 0) ? b : null;
-
-function parseSide(
-  rows: unknown,
-  read: (r: unknown) => [unknown, unknown] | null,
-): RawBookLevel[] | null {
-  if (!Array.isArray(rows)) return null;
-  const out: RawBookLevel[] = [];
-  for (const row of rows) {
-    const pair = read(row);
-    const price = pair ? posNum(pair[0]) : null;
-    const size = pair ? posNum(pair[1]) : null;
-    if (price === null || size === null) return null;
-    out.push({ price, size });
-  }
-  return out;
-}
-
-/** Parses Pacifica `GET /api/v1/book?symbol=<SYM>` payload (`data.l: [bids, asks]`). */
-export function parsePacificaBook(json: unknown): ParsedL2Book | null {
-  const l = asObj(asObj(json)?.["data"])?.["l"];
-  if (!Array.isArray(l) || l.length < 2) return null;
-  const read = (r: unknown): [unknown, unknown] | null => {
-    const o = asObj(r);
-    return o ? [o["p"], o["a"]] : null;
-  };
-  const [bids, asks] = [parseSide(l[0], read), parseSide(l[1], read)];
-  return bids && asks ? nonEmpty({ bids, asks }) : null;
-}
-
-/** Parses Phoenix Perps `GET /v1/view/orderbook/{symbol}` (`bids: [[price, size]], asks`). */
-export function parsePhoenixBook(json: unknown): ParsedL2Book | null {
-  const o = asObj(json);
-  const read = (r: unknown): [unknown, unknown] | null =>
-    Array.isArray(r) && r.length >= 2 ? [r[0], r[1]] : null;
-  const [bids, asks] = [parseSide(o?.["bids"], read), parseSide(o?.["asks"], read)];
-  return bids && asks ? nonEmpty({ bids, asks }) : null;
-}
 
 function buildSide(levels: readonly RawBookLevel[], desc: boolean): PerpsBookLevel[] {
   const byPrice = new Map<number, number>();
@@ -238,8 +196,11 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
   async function fetchOne(
     venue: L2PerpsVenueId,
     symbol: string,
-    signal: AbortSignal,
+    cacheSignal: AbortSignal,
   ): Promise<ParsedL2Book | null> {
+    const ctrl = new AbortController();
+    const signal = AbortSignal.any([cacheSignal, ctrl.signal]);
+    const timer = globalThis.setTimeout(() => ctrl.abort(), BOOK_VENUE_TIMEOUT_MS);
     try {
       const headers: Record<string, string> = { accept: "application/json" };
       const enc = encodeURIComponent(symbol);
@@ -267,6 +228,8 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
       return res.ok ? nonEmpty(PARSERS[venue](await res.json())) : null;
     } catch {
       return null;
+    } finally {
+      globalThis.clearTimeout(timer);
     }
   }
 
@@ -274,22 +237,34 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
     async load(rawSymbol, venue, signal) {
       const symbol = normalizeBookSymbol(rawSymbol);
       if (symbol === null) return emptyBook(rawSymbol, "invalid_symbol");
+      if (signal?.aborted) return emptyBook(symbol, "no_orderbook");
       const key = `${venue ?? "all"}:${symbol}`;
+      const shared = cache.get(key, async (cacheSignal) => {
+        const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;
+        const settled = await Promise.all(
+          targets.map(async (v) => ({ venue: v, book: await fetchOne(v, symbol, cacheSignal) })),
+        );
+        const valid = settled.filter(
+          (e): e is { venue: L2PerpsVenueId; book: ParsedL2Book } => e.book !== null,
+        );
+        if (valid.length === 0) throw new Error("no_orderbook");
+        return consolidateBooks(symbol, valid, options.clock.now());
+      });
+      if (signal === undefined) {
+        return shared.catch(() => emptyBook(symbol, "no_orderbook"));
+      }
+      let onAbort: (() => void) | null = null;
       try {
-        return await cache.get(key, async (cacheSignal) => {
-          const combined = signal ? AbortSignal.any([signal, cacheSignal]) : cacheSignal;
-          const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;
-          const settled = await Promise.all(
-            targets.map(async (v) => ({ venue: v, book: await fetchOne(v, symbol, combined) })),
-          );
-          const valid = settled.filter(
-            (e): e is { venue: L2PerpsVenueId; book: ParsedL2Book } => e.book !== null,
-          );
-          if (valid.length === 0) throw new Error("no_orderbook");
-          return consolidateBooks(symbol, valid, options.clock.now());
+        return await new Promise<PerpsOrderbookResponse>((resolve, reject) => {
+          onAbort = () => reject(new Error("aborted"));
+          signal.addEventListener("abort", onAbort, { once: true });
+          shared.then(resolve, reject);
         });
       } catch {
+        void shared.catch(() => {});
         return emptyBook(symbol, "no_orderbook");
+      } finally {
+        if (onAbort !== null) signal.removeEventListener("abort", onAbort);
       }
     },
   };

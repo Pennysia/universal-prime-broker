@@ -23,6 +23,7 @@ import {
 import type { BuildResult, Provider, ProviderContext, QuoteResult } from "../types";
 import {
   ATOMIC_ROUTER_RULES,
+  ATOMIC_SWAP_PROGRAMS,
   decodeHexBytes,
   extractAtomicV0Swap,
   MAX_V0_TX_BYTES,
@@ -98,6 +99,9 @@ function mapDebridgeFailure(answer: FailedAnswer): ProviderFailure {
 
 export function createDebridgeProvider(options: DebridgeOptions): Provider {
   const base = options.baseUrl ?? DEBRIDGE_BASE_URL;
+  const rules = options.rules ?? ATOMIC_ROUTER_RULES;
+  const allowedPrograms: ReadonlySet<Address> =
+    options.rules === undefined ? ATOMIC_SWAP_PROGRAMS : new Set(rules.map((r) => r.program));
   const gate: PaceGate = createPaceGate(DEBRIDGE_PACE, {
     clock: options.clock,
     timers: options.timers,
@@ -149,7 +153,7 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
     kind: "intent",
     needsKey: false,
     needsWallet: false,
-    rules: options.rules ?? ATOMIC_ROUTER_RULES,
+    rules,
     async quote(request, ctx): Promise<QuoteResult> {
       const res = await callEndpoint(
         debridgeEstimationUrl(base, request),
@@ -209,7 +213,7 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
         ctx.log.warn("order.refused", { provider: "debridge", reason: "transaction_encoding" });
         return { ok: false, status: "invalid_response" };
       }
-      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc);
+      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "debridge", reason: extracted.reason });
         return { ok: false, status: extracted.status };

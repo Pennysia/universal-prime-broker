@@ -100,22 +100,20 @@ export function createAnalystRoutes(deps: AnalystRoutesDeps): readonly AnyRoute[
       if (loader === undefined) {
         return json({ exchanges: [], tickers: [], observedAt: deps.clock.now() }, 200, "no-store");
       }
-      const data = await derivCache.get("all", async () => {
-        const [exRes, tkRes] = await Promise.all([
-          loader.exchanges("interactive").catch(() => ({ ok: false as const })),
-          loader.tickers("interactive").catch(() => ({ ok: false as const })),
-        ]);
-        return {
-          exchanges: exRes.ok ? exRes.value : [],
-          tickers: tkRes.ok ? tkRes.value : [],
-          observedAt: deps.clock.now(),
-        };
-      });
-      if (data.exchanges.length === 0 && data.tickers.length === 0) {
-        derivCache.delete("all");
-        return json(data, 200, "no-store");
+      try {
+        return await derivCache.get("all", async () => {
+          const [exRes, tkRes] = await Promise.all([
+            loader.exchanges("interactive").catch(() => ({ ok: false as const })),
+            loader.tickers("interactive").catch(() => ({ ok: false as const })),
+          ]);
+          const exchanges = exRes.ok ? exRes.value : [];
+          const tickers = tkRes.ok ? tkRes.value : [];
+          if (exchanges.length === 0 && tickers.length === 0) throw new Error("empty");
+          return { exchanges, tickers, observedAt: deps.clock.now() };
+        });
+      } catch {
+        return json({ exchanges: [], tickers: [], observedAt: deps.clock.now() }, 200, "no-store");
       }
-      return data;
     },
   };
 
@@ -131,18 +129,16 @@ export function createAnalystRoutes(deps: AnalystRoutesDeps): readonly AnyRoute[
       if (loader === undefined) {
         return json({ pools: [], observedAt: deps.clock.now() }, 200, "no-store");
       }
-      const data = await poolsCache.get("solana", async () => {
-        const res = await loader.load("interactive").catch(() => ({ ok: false as const }));
-        return {
-          pools: res.ok ? res.value : [],
-          observedAt: deps.clock.now(),
-        };
-      });
-      if (data.pools.length === 0) {
-        poolsCache.delete("solana");
-        return json(data, 200, "no-store");
+      try {
+        return await poolsCache.get("solana", async () => {
+          const res = await loader.load("interactive").catch(() => ({ ok: false as const }));
+          const pools = res.ok ? res.value : [];
+          if (pools.length === 0) throw new Error("empty");
+          return { pools, observedAt: deps.clock.now() };
+        });
+      } catch {
+        return json({ pools: [], observedAt: deps.clock.now() }, 200, "no-store");
       }
-      return data;
     },
   };
 
@@ -173,36 +169,38 @@ export function createAnalystRoutes(deps: AnalystRoutesDeps): readonly AnyRoute[
           "no-store",
         );
       }
-      const data = await holdersCache.get(targetMint, async () => {
-        const res = await loader.load(targetMint, "interactive").catch(() => ({
-          ok: false as const,
-          reason: "unreachable",
-          retryAt: null,
-        }));
-        if (!res.ok) {
+      try {
+        return await holdersCache.get(targetMint, async () => {
+          const res = await loader.load(targetMint, "interactive").catch(() => ({
+            ok: false as const,
+            reason: "unreachable",
+            retryAt: null,
+          }));
+          if (!res.ok) throw new Error(res.reason);
           return {
+            mint: res.value.mint,
+            holders: res.value.holders,
+            top10Pct: res.value.top10Pct,
+            top20Pct: res.value.top20Pct,
+            observedAt: res.value.observedAt,
+            reason: null,
+          };
+        });
+      } catch (err) {
+        const reason = err instanceof Error && err.message.length > 0 ? err.message : "unreachable";
+        return json(
+          {
             mint: targetMint,
             holders: [],
             top10Pct: null,
             top20Pct: null,
             observedAt: null,
-            reason: res.reason,
-          };
-        }
-        return {
-          mint: res.value.mint,
-          holders: res.value.holders,
-          top10Pct: res.value.top10Pct,
-          top20Pct: res.value.top20Pct,
-          observedAt: res.value.observedAt,
-          reason: null,
-        };
-      });
-      if (data.reason !== null) {
-        holdersCache.delete(targetMint);
-        return json(data, 200, "no-store");
+            reason,
+          },
+          200,
+          "no-store",
+        );
       }
-      return data;
     },
   };
 

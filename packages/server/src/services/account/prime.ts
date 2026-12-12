@@ -98,9 +98,15 @@ export interface PrimeAccountDeps {
 
 const PRIME_QUERY_SCHEMA: Schema<{ wallet: Wallet }> = {
   parse(input) {
-    const q = (input ?? {}) as Record<string, string | undefined>;
-    const rawWallet = q["wallet"]?.trim();
-    if (rawWallet === undefined || !isOnCurveWallet(rawWallet)) {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const q = input as Record<string, unknown>;
+    for (const key of Object.keys(q)) {
+      if (key !== "wallet") return { ok: false, issues: [`unknown query parameter: ${key}`] };
+    }
+    const rawWallet = typeof q["wallet"] === "string" ? q["wallet"].trim() : "";
+    if (!isOnCurveWallet(rawWallet)) {
       return { ok: false, issues: ["wallet must be a valid on-curve Solana address"] };
     }
     return { ok: true, value: { wallet: brandWallet(rawWallet) } };

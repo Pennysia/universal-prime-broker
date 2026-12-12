@@ -235,6 +235,10 @@ describe("GET /api/v1/account/prime", () => {
     const pdaRes = await app.fetch(`${PRIME_ACCOUNT_PATH}?wallet=${offCurveAta}`);
     expect(pdaRes.status).toBe(400);
     expect(await errorCode(pdaRes)).toBe("bad_request");
+
+    const extraParam = await app.fetch(`${PRIME_ACCOUNT_PATH}?wallet=${USER}&extra=1`);
+    expect(extraParam.status).toBe(400);
+    expect(await errorCode(extraParam)).toBe("bad_request");
   });
 
   it("reports kora and none sponsorship modes via dynamic capabilities getter", async () => {
