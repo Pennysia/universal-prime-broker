@@ -40,6 +40,9 @@ import { isUserRejection, type SignTransactionItem } from "./store";
 
 export type { PrivySnapshot };
 
+export const NOT_READY_ERROR =
+  "Sign-in is still initializing or this domain is not enabled in Privy.";
+
 export interface PrivySignInProps {
   readonly appId: string;
   readonly nonce: string | undefined;
@@ -129,24 +132,24 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
     [onFail, patch],
   );
 
-  const onSubmitEmail = useCallback(
-    () =>
-      submitPrivyEmail({
-        email: modal.email,
-        sendCode,
-        closeModal,
-        patch,
-        fallbackLogin: (email) =>
-          latest.current.login({
-            loginMethods: ["email"],
-            prefill: { type: "email", value: email },
-          }),
-      }),
-    [modal.email, sendCode, closeModal, patch],
-  );
+  const onSubmitEmail = useCallback(() => {
+    if (!ready) return patch({ busy: null, error: NOT_READY_ERROR });
+    return submitPrivyEmail({
+      email: modal.email,
+      sendCode,
+      closeModal,
+      patch,
+      fallbackLogin: (email) =>
+        latest.current.login({
+          loginMethods: ["email"],
+          prefill: { type: "email", value: email },
+        }),
+    });
+  }, [ready, modal.email, sendCode, closeModal, patch]);
 
   const onMethod = useCallback(
     (method: SignInMethod) => {
+      if (!ready) return patch({ busy: null, error: NOT_READY_ERROR });
       if (method === "wallet") {
         closeModal();
         latest.current.login({ loginMethods: ["wallet"] });
@@ -161,7 +164,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       }
       void runAction(method, () => initOAuth({ provider: method }));
     },
-    [closeModal, initOAuth, runAction, patch],
+    [ready, closeModal, initOAuth, runAction, patch],
   );
 
   const signOut = useCallback(async () => {
@@ -245,10 +248,12 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       onEmailChange={(email) => patch({ email })}
       onCodeChange={(code) => patch({ code })}
       onSubmitEmail={() => void onSubmitEmail()}
-      onSubmitCode={() =>
-        modal.code.trim().length >= 6 &&
-        void runAction("verify", () => loginWithCode({ code: modal.code.trim() }))
-      }
+      onSubmitCode={() => {
+        if (!ready) return patch({ busy: null, error: NOT_READY_ERROR });
+        if (modal.code.trim().length >= 6) {
+          void runAction("verify", () => loginWithCode({ code: modal.code.trim() }));
+        }
+      }}
       onResendCode={() => void onSubmitEmail()}
       onChangeEmail={() => patch({ step: "choose", code: "", error: null })}
       onMethod={onMethod}

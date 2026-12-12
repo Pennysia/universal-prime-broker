@@ -1,11 +1,11 @@
 import { type UnixMs, unixMs, wallet } from "@upb/core/model/amount";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Avatar } from "../../components/wallet/Avatar";
 import { PrivyWalletButtonView } from "../../components/wallet/PrivyWalletButtonView";
 import { SignInModalView, type SignInModalViewProps } from "../../components/wallet/SignInModal";
 import { WalletButton } from "../../components/wallet/WalletButton";
 import { markup, structure } from "../ui/testing";
-import type { PrivySnapshot } from "./privy-bridge";
+import { NOT_READY_ERROR, type PrivySnapshot } from "./privy-bridge";
 import {
   isInAppBrowser,
   PRIVY_IN_APP_LOGIN_METHODS,
@@ -19,7 +19,14 @@ import {
   signPrivyAllTransactions,
   signPrivyMessage,
 } from "./privy-helpers";
-import { PrivyWalletProvider, toWalletState } from "./privy-lazy";
+import {
+  LOAD_TIMEOUT_MS,
+  loadWithTimeout,
+  PrivyWalletProvider,
+  READY_TIMEOUT_MS,
+  resolvePrivyAuth,
+  toWalletState,
+} from "./privy-lazy";
 import { WalletError, type WalletState } from "./store";
 import type { WalletAuth } from "./WalletProvider";
 
@@ -146,6 +153,52 @@ describe("PrivyWalletProvider SSR", () => {
     expect(html).not.toContain(">Sign up<");
     expect(html).toContain(">Loading…<");
     expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stops loading after READY_TIMEOUT_MS when snapshot.ready stays false while keeping openSignIn clickable", () => {
+    let opened = false;
+    const snap = makeSnapshot({
+      ready: false,
+      openSignIn: () => {
+        opened = true;
+      },
+    });
+    const retry = () => {};
+    expect(resolvePrivyAuth(null, false, false, retry).loading).toBe(true);
+    expect(resolvePrivyAuth(snap, false, false, retry).loading).toBe(true);
+
+    const afterTimeout = resolvePrivyAuth(snap, false, true, retry);
+    expect(afterTimeout.loading).toBe(false);
+    expect(afterTimeout.openSignIn).toBe(snap.openSignIn);
+    afterTimeout.openSignIn?.();
+    expect(opened).toBe(true);
+
+    const nullTimedOut = resolvePrivyAuth(null, false, true, retry);
+    expect(nullTimedOut.loading).toBe(false);
+    expect(nullTimedOut.openSignIn).toBe(retry);
+
+    const onFailed = resolvePrivyAuth(null, true, false, retry);
+    expect(onFailed.loading).toBe(false);
+    expect(onFailed.openSignIn).toBe(retry);
+    expect(READY_TIMEOUT_MS).toBe(2_500);
+    expect(NOT_READY_ERROR).toContain("domain");
+  });
+
+  it("times out a hanging lazy chunk load cleanly with fake timers", async () => {
+    vi.useFakeTimers();
+    const pending = loadWithTimeout(() => new Promise<string>(() => {}), LOAD_TIMEOUT_MS);
+    const handled = pending.catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS);
+    const err = await handled;
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe("privy_load_timeout");
+
+    const fast = await loadWithTimeout(async () => "loaded", LOAD_TIMEOUT_MS);
+    expect(fast).toBe("loaded");
   });
 });
 

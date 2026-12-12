@@ -6,7 +6,7 @@ import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catal
 import { markup } from "../../lib/ui/testing";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSideRail, selectHotTokens } from "./HeroSideRail";
-import { HERO_SLIDE_LABELS, HeroSpotlight } from "./HeroSpotlight";
+import { HERO_SLIDE_LABELS, HeroSpotlight, resolveSwipeDelta } from "./HeroSpotlight";
 import { buildSpotlightSeries, HeroSpotlightChart } from "./HeroSpotlightChart";
 
 const UP_SERIES = [100, 102, 104, 103, 107, 109];
@@ -282,5 +282,17 @@ describe("HeroSpotlight", () => {
     expect(slide0).toContain("CoinGecko · 1h ago");
     expect(slide0).toContain("CoinDesk · 1d ago");
     expect(slide0).toContain("7D · CoinGecko");
+  });
+
+  it("resolves horizontal swipe gestures while ignoring vertical scroll and small taps", () => {
+    expect(resolveSwipeDelta(-40, 0)).toBe(1);
+    expect(resolveSwipeDelta(-84, 20)).toBe(1);
+    expect(resolveSwipeDelta(40, 0)).toBe(-1);
+    expect(resolveSwipeDelta(90, -25)).toBe(-1);
+    expect(resolveSwipeDelta(-39, 0)).toBe(0);
+    expect(resolveSwipeDelta(24, 5)).toBe(0);
+    expect(resolveSwipeDelta(-45, 45)).toBe(0);
+    expect(resolveSwipeDelta(50, -60)).toBe(0);
+    expect(resolveSwipeDelta(0, 120)).toBe(0);
   });
 });

@@ -22,6 +22,46 @@ import { type WalletAuth, WalletContext, type WalletContextValue } from "./Walle
 type SignInComponent = ComponentType<PrivySignInProps>;
 
 const LOAD_FAILED = "Sign-in could not load. Check your connection, then try again.";
+export const READY_TIMEOUT_MS = 2_500;
+export const LOAD_TIMEOUT_MS = 4_000;
+
+/** Races the lazy Privy chunk import against a timeout so slow/blocked networks never wedge UI. */
+export function loadWithTimeout<T>(
+  loader: () => Promise<T>,
+  timeoutMs = LOAD_TIMEOUT_MS,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(() => reject(new Error("privy_load_timeout")), timeoutMs);
+    loader().then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Derives navbar WalletAuth from Privy's lazy snapshot, chunk failure, and ready-timeout guard. */
+export function resolvePrivyAuth(
+  snapshot: PrivySnapshot | null,
+  failed: boolean,
+  readyTimedOut: boolean,
+  retryLoad: () => void,
+): WalletAuth {
+  return {
+    mode: "privy",
+    embedded: snapshot?.embedded ?? false,
+    signedIn: snapshot?.authenticated ?? false,
+    loading: !failed && !readyTimedOut && (snapshot === null || !snapshot.ready),
+    authError: failed ? LOAD_FAILED : (snapshot?.authError ?? null),
+    openSignIn: failed ? retryLoad : (snapshot?.openSignIn ?? (readyTimedOut ? retryLoad : null)),
+    exportKey: snapshot?.exportKey ?? null,
+  };
+}
 
 export function toWalletState(snapshot: PrivySnapshot | null): WalletState {
   if (snapshot === null) {
@@ -58,6 +98,7 @@ export function PrivyWalletProvider({
 }) {
   const [SignInImpl, setSignInImpl] = useState<SignInComponent | null>(null);
   const [failed, setFailed] = useState(false);
+  const [readyTimedOut, setReadyTimedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<PrivySnapshot | null>(null);
 
@@ -65,7 +106,8 @@ export function PrivyWalletProvider({
   useEffect(() => {
     let active = true;
     setFailed(false);
-    load()
+    setReadyTimedOut(false);
+    loadWithTimeout(load, LOAD_TIMEOUT_MS)
       .then((impl) => {
         if (active) setSignInImpl(() => impl);
       })
@@ -76,6 +118,14 @@ export function PrivyWalletProvider({
       active = false;
     };
   }, [attempt]);
+
+  const ready = snapshot?.ready ?? false;
+
+  useEffect(() => {
+    if (failed || SignInImpl === null || ready) return;
+    const timer = globalThis.setTimeout(() => setReadyTimedOut(true), READY_TIMEOUT_MS);
+    return () => globalThis.clearTimeout(timer);
+  }, [failed, SignInImpl, ready]);
 
   const listenersRef = useRef(new Set<() => void>());
   const stateRef = useRef<WalletState>(toWalletState(null));
@@ -143,16 +193,8 @@ export function PrivyWalletProvider({
   const retryLoad = useCallback(() => setAttempt((n) => n + 1), []);
 
   const auth = useMemo<WalletAuth>(
-    () => ({
-      mode: "privy",
-      embedded: snapshot?.embedded ?? false,
-      signedIn: snapshot?.authenticated ?? false,
-      loading: !failed && (snapshot === null || !snapshot.ready),
-      authError: failed ? LOAD_FAILED : (snapshot?.authError ?? null),
-      openSignIn: failed ? retryLoad : (snapshot?.openSignIn ?? null),
-      exportKey: snapshot?.exportKey ?? null,
-    }),
-    [snapshot, failed, retryLoad],
+    () => resolvePrivyAuth(snapshot, failed, readyTimedOut, retryLoad),
+    [snapshot, failed, readyTimedOut, retryLoad],
   );
 
   const contextValue = useMemo<WalletContextValue>(
