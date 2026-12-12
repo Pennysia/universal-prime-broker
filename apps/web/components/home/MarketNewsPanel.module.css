@@ -1,47 +1,41 @@
-/* Swipeable equal-height News panel paired beside Market Health. */
+/* External header + equal-height swipeable News card paired beside Market Health. */
 
-.panel {
+.col {
   display: flex;
   flex-direction: column;
+  gap: 14px;
   min-width: 0;
-  height: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--well);
-  overflow: hidden;
 }
 
-.panelHead {
+.colHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  min-height: 60px;
+  min-height: var(--control-h-sm);
 }
 
-.panelTitle {
+.sectionTitle {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--text);
   white-space: nowrap;
 }
 
-.actionBtn {
+.sectionBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 12px;
+  height: var(--control-h-sm);
+  padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   text-decoration: none;
   white-space: nowrap;
@@ -51,10 +45,21 @@
     border-color var(--dur-1) var(--ease);
 }
 
-.actionBtn:hover {
+.sectionBtn:hover {
   background: var(--surface);
   border-color: var(--text-muted);
   text-decoration: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--well);
+  overflow: hidden;
 }
 
 /* Fixed-height sliding stage prevents any layout shift while swiping or stepping slides. */
@@ -343,11 +348,6 @@
 }
 
 @media (max-width: 560px) {
-  .panelHead {
-    padding: 14px 16px;
-    min-height: 54px;
-  }
-
   .stage {
     padding: var(--space-3) 16px;
   }

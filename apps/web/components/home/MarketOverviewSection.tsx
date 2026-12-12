@@ -119,10 +119,10 @@ export function MarketOverviewSection({
   return (
     <section className={styles["section"]} aria-label="Market overview">
       <div className={styles["grid"]}>
-        <div className={styles["panel"]} aria-busy={loading || undefined}>
-          <div className={styles["panelHead"]}>
-            <h2 id="market-health-heading" className={styles["panelTitle"]}>
-              Market health
+        <div className={styles["col"]}>
+          <div className={styles["colHead"]}>
+            <h2 id="market-health-heading" className={styles["sectionTitle"]}>
+              Market health.
             </h2>
             <div className={styles["headRight"]}>
               {benchmarks.length > 0 ? (
@@ -142,19 +142,20 @@ export function MarketOverviewSection({
                   ))}
                 </ul>
               ) : null}
-              <Link href="/markets" className={styles["headBtn"]} prefetch={false}>
+              <Link href="/markets" className={styles["sectionBtn"]} prefetch={false}>
                 Full market →
               </Link>
             </div>
           </div>
 
-          <Link href="/markets" className={styles["mapLink"]} prefetch={false}>
-            <div className={styles["mapWrap"]}>
-              <MarketHealthPreviewMap groups={liveHealth?.mapGroups ?? []} />
-            </div>
-          </Link>
-
-          <HealthFooter breadth={liveHealth?.breadth ?? null} />
+          <div className={styles["panel"]} aria-busy={loading || undefined}>
+            <Link href="/markets" className={styles["mapLink"]} prefetch={false}>
+              <div className={styles["mapWrap"]}>
+                <MarketHealthPreviewMap groups={liveHealth?.mapGroups ?? []} />
+              </div>
+            </Link>
+            <HealthFooter breadth={liveHealth?.breadth ?? null} />
+          </div>
         </div>
 
         <MarketNewsPanel tokens={tokens} intelligence={intelligence} />

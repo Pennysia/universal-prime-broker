@@ -9,7 +9,7 @@ export interface CategoriesSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Full-width horizontal strip of 8 compact tactile rounded category cards. */
+/** Full-width horizontal strip of 8 centered tactile capsule category cards. */
 export function CategoriesSection({ tokens }: CategoriesSectionProps) {
   const rows = buildCategoryRows(tokens);
 
@@ -17,7 +17,7 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
     <section className={styles["section"]} aria-labelledby="categories-heading">
       <div className={styles["head"]}>
         <h2 id="categories-heading" className={styles["heading"]}>
-          Categories
+          Categories.
         </h2>
         <Link href="/markets#universe" className={styles["actionBtn"]} prefetch={false}>
           View all →
@@ -27,6 +27,8 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
       <div className={styles["strip"]}>
         {rows.map((row) => (
           <Link key={row.id} href={row.href} className={styles["card"]} prefetch={false}>
+            <span className={styles["label"]}>{row.label}</span>
+
             <span className={styles["logoStack"]} aria-hidden="true">
               {row.leaders.slice(0, 3).map((leader) => (
                 <span key={leader.mint} className={styles["logoItem"]}>
@@ -40,24 +42,13 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
               ))}
             </span>
 
-            <span className={styles["mid"]}>
-              <span className={styles["label"]}>{row.label}</span>
-              <ChangeBadge
-                value={row.change24h}
-                variant="arrow"
-                className={styles["change"] ?? ""}
-              />
-            </span>
+            <ChangeBadge value={row.change24h} variant="arrow" className={styles["change"] ?? ""} />
+
+            <span className={styles["rule"]} aria-hidden="true" />
 
             <span className={styles["metrics"]}>
-              <span className={styles["metricRow"]}>
-                <span className={styles["metricKey"]}>MCap</span>
-                <span className={styles["metricVal"]}>{formatCompact(row.marketCap)}</span>
-              </span>
-              <span className={styles["metricRow"]}>
-                <span className={styles["metricKey"]}>Vol</span>
-                <span className={styles["metricVal"]}>{formatCompact(row.volume24h)}</span>
-              </span>
+              <span className={styles["metricLine"]}>{formatCompact(row.marketCap)} cap</span>
+              <span className={styles["metricLine"]}>{formatCompact(row.volume24h)} vol</span>
             </span>
           </Link>
         ))}

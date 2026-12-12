@@ -162,114 +162,116 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
   );
 
   return (
-    <div className={styles["panel"]}>
-      <div className={styles["panelHead"]}>
-        <h2 id="market-news-heading" className={styles["panelTitle"]}>
-          News
+    <div className={styles["col"]}>
+      <div className={styles["colHead"]}>
+        <h2 id="market-news-heading" className={styles["sectionTitle"]}>
+          News.
         </h2>
-        <Link href="/news" className={styles["actionBtn"]} prefetch={false}>
+        <Link href="/news" className={styles["sectionBtn"]} prefetch={false}>
           All news →
         </Link>
       </div>
 
-      <div ref={stageRef} className={styles["stage"]} role="tabpanel" aria-label="Market news">
-        {slide ? (
-          <div key={slide.id} className={bodyCls}>
-            <StoryLink slide={slide} className={styles["coverLink"]}>
-              {slide.imageUrl ? (
-                // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
-                <img
-                  src={slide.imageUrl}
-                  alt=""
-                  className={styles["coverImg"]}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className={styles["coverFallback"]}>
-                  <span className={styles["fallbackSym"]}>{slide.fallbackSym}</span>
-                  <span className={styles["fallbackSub"]}>{slide.fallbackSub}</span>
-                </div>
-              )}
-            </StoryLink>
-
-            <div className={styles["copy"]}>
-              <span className={styles["kicker"]}>{slide.kicker}</span>
-              <StoryLink slide={slide} className={styles["headline"]}>
-                {slide.headline}
+      <div className={styles["panel"]}>
+        <div ref={stageRef} className={styles["stage"]} role="tabpanel" aria-label="Market news">
+          {slide ? (
+            <div key={slide.id} className={bodyCls}>
+              <StoryLink slide={slide} className={styles["coverLink"]}>
+                {slide.imageUrl ? (
+                  // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                  <img
+                    src={slide.imageUrl}
+                    alt=""
+                    className={styles["coverImg"]}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className={styles["coverFallback"]}>
+                    <span className={styles["fallbackSym"]}>{slide.fallbackSym}</span>
+                    <span className={styles["fallbackSub"]}>{slide.fallbackSub}</span>
+                  </div>
+                )}
               </StoryLink>
-            </div>
 
-            <div className={styles["storyFoot"]}>
-              <div className={styles["statRow"]}>
-                {slide.stats.map((st, idx) => (
-                  <span key={st.symbol} className={styles["statPill"]}>
-                    <span className={cx(styles["statDot"], DOT_CLS[idx])} aria-hidden="true" />
-                    <span className={styles["statSym"]}>{st.symbol}</span>
-                    <span
-                      className={cx(
-                        styles["statPct"],
-                        st.change24hPct !== null && st.change24hPct >= 0
-                          ? styles["toneUp"]
-                          : styles["toneDown"],
-                      )}
-                    >
-                      {formatPct(st.change24hPct)}
-                    </span>
-                  </span>
-                ))}
+              <div className={styles["copy"]}>
+                <span className={styles["kicker"]}>{slide.kicker}</span>
+                <StoryLink slide={slide} className={styles["headline"]}>
+                  {slide.headline}
+                </StoryLink>
               </div>
-              <StoryLink slide={slide} className={styles["ctaLink"]}>
-                {slide.ctaLabel}
-              </StoryLink>
+
+              <div className={styles["storyFoot"]}>
+                <div className={styles["statRow"]}>
+                  {slide.stats.map((st, idx) => (
+                    <span key={st.symbol} className={styles["statPill"]}>
+                      <span className={cx(styles["statDot"], DOT_CLS[idx])} aria-hidden="true" />
+                      <span className={styles["statSym"]}>{st.symbol}</span>
+                      <span
+                        className={cx(
+                          styles["statPct"],
+                          st.change24hPct !== null && st.change24hPct >= 0
+                            ? styles["toneUp"]
+                            : styles["toneDown"],
+                        )}
+                      >
+                        {formatPct(st.change24hPct)}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+                <StoryLink slide={slide} className={styles["ctaLink"]}>
+                  {slide.ctaLabel}
+                </StoryLink>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className={styles["navFoot"]}>
-        <button
-          type="button"
-          className={styles["navBtn"]}
-          onClick={() => step(-1)}
-          aria-label="Previous news story"
-          disabled={count <= 1}
-        >
-          <span aria-hidden="true">‹</span>
-          <span>Prev</span>
-        </button>
-
-        <div
-          className={styles["dots"]}
-          role="tablist"
-          aria-label="News stories"
-          onKeyDown={onTabsKey}
-        >
-          {slides.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              role="tab"
-              aria-selected={i === active}
-              aria-label={`Show news story ${i + 1}`}
-              className={styles["dotBtn"]}
-              onClick={() => goTo(i)}
-            >
-              <span className={cx(styles["dotPill"], i === active && styles["dotActive"])} />
-            </button>
-          ))}
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          className={styles["navBtn"]}
-          onClick={() => step(1)}
-          aria-label="Next news story"
-          disabled={count <= 1}
-        >
-          <span>Next</span>
-          <span aria-hidden="true">›</span>
-        </button>
+        <div className={styles["navFoot"]}>
+          <button
+            type="button"
+            className={styles["navBtn"]}
+            onClick={() => step(-1)}
+            aria-label="Previous news story"
+            disabled={count <= 1}
+          >
+            <span aria-hidden="true">‹</span>
+            <span>Prev</span>
+          </button>
+
+          <div
+            className={styles["dots"]}
+            role="tablist"
+            aria-label="News stories"
+            onKeyDown={onTabsKey}
+          >
+            {slides.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={i === active}
+                aria-label={`Show news story ${i + 1}`}
+                className={styles["dotBtn"]}
+                onClick={() => goTo(i)}
+              >
+                <span className={cx(styles["dotPill"], i === active && styles["dotActive"])} />
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={styles["navBtn"]}
+            onClick={() => step(1)}
+            aria-label="Next news story"
+            disabled={count <= 1}
+          >
+            <span>Next</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
       </div>
     </div>
   );
