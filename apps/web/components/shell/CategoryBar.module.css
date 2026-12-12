@@ -79,15 +79,12 @@
   gap: 7px;
   margin-bottom: calc(-1 * var(--catbar-foot));
   padding: 10px 0 var(--catbar-foot);
-  border-bottom: 2px solid transparent;
   color: var(--text-muted);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   text-decoration: none;
-  transition:
-    color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -101,7 +98,6 @@
 .tabOn:hover {
   color: var(--text);
   font-weight: var(--weight-bold);
-  border-bottom-color: var(--primary);
 }
 
 .tab:focus-visible {
