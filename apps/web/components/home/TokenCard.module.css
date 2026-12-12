@@ -22,19 +22,13 @@
     box-shadow var(--dur-2) var(--ease);
 }
 
-.edge .card {
-  border: 0;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--bg);
-  box-shadow: none;
-}
-
 @media (max-width: 760px) {
   .edge .card {
-    border-right: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
     background: transparent;
+    box-shadow: none;
   }
 }
 
@@ -42,12 +36,6 @@
   border-color: var(--border-strong);
   box-shadow: var(--shadow-2);
   text-decoration: none;
-}
-
-.edge:hover .card {
-  border-color: var(--border);
-  background: var(--surface);
-  box-shadow: none;
 }
 
 @media (max-width: 760px) {

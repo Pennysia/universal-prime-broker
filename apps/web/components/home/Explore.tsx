@@ -90,7 +90,7 @@ export function filterAndSortTokens(
   });
 }
 
-const DEFAULT_GRID_COLS = 6;
+const DEFAULT_GRID_COLS = 5;
 const LIST_PAGE_SIZE = 25;
 
 /** Full-row page size for the active grid column count or list view. */

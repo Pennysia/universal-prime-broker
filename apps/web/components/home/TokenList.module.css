@@ -27,7 +27,7 @@
 }
 
 .rows .row:hover {
-  background: var(--bg);
+  background: var(--surface);
   color: inherit;
   text-decoration: none;
 }
