@@ -16,7 +16,7 @@ import {
 } from "./extras/MarketHealthPreviewMap";
 import styles from "./HeroHealthCard.module.css";
 
-const MAP_W = 380;
+const MAP_W = 460;
 const MAP_H = 132;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {

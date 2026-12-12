@@ -1,11 +1,12 @@
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
   align-items: stretch;
 }
 
 .leftCol {
+  grid-column: 1 / span 2;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -454,6 +455,7 @@
 }
 
 .rail {
+  grid-column: 3;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -606,6 +608,11 @@
 @media (max-width: 1040px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .leftCol,
+  .rail {
+    grid-column: auto;
   }
 
   .stage {
