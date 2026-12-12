@@ -29,7 +29,7 @@
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  background: var(--bg);
   box-shadow: none;
 }
 
@@ -188,16 +188,6 @@
 .emptyLink:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .card {
-    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-  }
-}
-
-:global(:root[data-theme="dark"]) .card {
-  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 @media (max-width: 960px) {
