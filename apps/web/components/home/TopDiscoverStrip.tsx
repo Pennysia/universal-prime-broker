@@ -86,8 +86,8 @@ function CardHead(p: { href: string; kind: keyof typeof ICON_PATHS; title: strin
     <Link href={p.href} className={styles["headLink"]}>
       <svg
         className={cx(styles["headIcon"], ICON_CLS[p.kind])}
-        width="16"
-        height="16"
+        width="20"
+        height="20"
         viewBox="0 0 24 24"
         fill="currentColor"
         aria-hidden="true"

@@ -251,9 +251,9 @@ describe("HeroSideRail", () => {
       'href="/t/ETH"',
       'href="/t/SOL"',
       'src="/tokens/So11111111111111111111111111111111111111112.png"',
+      "Explore all",
     ]);
     hasNone(html, [
-      "Explore all",
       "Spot &amp; Perps Prime Broker",
       "Fill-Quality Audit",
       "Hot tokens",
@@ -280,7 +280,7 @@ describe("HeroSideRail", () => {
       "M3 12h4l3-7 4 14 3-7h4",
       "BTC",
       "SOL",
-      'viewBox="0 0 460 170"',
+      'viewBox="0 0 460 148"',
     ]);
     hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);
     expect(liveHtml).not.toMatch(/ style\s*=/);
@@ -319,8 +319,7 @@ describe("HeroSpotlight", () => {
       );
     for (const [idx, needle] of slideExpectations) {
       const html = renderSlide(idx);
-      hasAll(html, [needle, 'role="tablist"', "Market health"]);
-      expect(html).not.toContain("Explore all");
+      hasAll(html, [needle, 'role="tablist"', "Market health", "Explore all"]);
       expect(html).not.toMatch(/ style\s*=/);
     }
     hasAll(renderSlide(0), [
