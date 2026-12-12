@@ -17,6 +17,7 @@ import type {
   TrendingPoolsLoader,
 } from "./endpoints/intelligence-feed";
 import type { MarketChartLoader } from "./endpoints/market-chart";
+import type { CategoryMarketsLoader } from "./endpoints/market-health";
 import type { MarketsLoader } from "./endpoints/markets";
 import type { SolanaEcosystemLoader, SolanaPlatformIndexLoader } from "./endpoints/solana-universe";
 import type { TradesLoader } from "./endpoints/trades";
@@ -27,6 +28,7 @@ export interface CoinGeckoExtras {
   /** Analyst only (else plan_error, no call): the wallet's indexed trades, for discovery. */
   walletTrades: WalletTradesLoader;
   coinMarkets?: MarketsLoader;
+  categoryMarkets?: CategoryMarketsLoader;
   marketChart?: MarketChartLoader;
   globalMarket?: GlobalLoader;
   defiMarket?: DefiLoader;

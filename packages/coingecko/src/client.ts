@@ -23,6 +23,7 @@ import {
   createTrendingPoolsLoader,
 } from "./endpoints/intelligence-feed";
 import { createMarketChartLoader } from "./endpoints/market-chart";
+import { createCategoryMarketsLoader } from "./endpoints/market-health";
 import { createMarketsLoader } from "./endpoints/markets";
 import { createPoolsLoader } from "./endpoints/pools";
 import {
@@ -135,6 +136,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const trades = createTradesLoader(call, clock);
   const walletTrades = createWalletTradesLoader(call);
   const markets = createMarketsLoader(call, clock);
+  const categoryMarkets = createCategoryMarketsLoader(call, clock);
   const marketChart = createMarketChartLoader(call, clock);
   const globalMarket = createGlobalLoader(call, clock);
   const defiMarket = createDefiLoader(call, clock);
@@ -235,6 +237,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
         ? walletTrades(query, priority)
         : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
     coinMarkets: (ids, priority) => markets(ids, priority),
+    categoryMarkets: (query, priority) => categoryMarkets(query, priority),
     marketChart: (id, days, priority) => marketChart(id, days, priority),
     globalMarket: (priority) => globalMarket(priority),
     defiMarket: (priority) => defiMarket(priority),

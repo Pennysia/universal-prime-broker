@@ -1,10 +1,12 @@
 /**
- * Extended CoinGecko Pro intelligence, ecosystem universe, and token profile routes:
+ * Extended CoinGecko Pro intelligence, market health, ecosystem universe, and token profile routes:
  * - GET /api/v1/market/intelligence
+ * - GET /api/v1/market/health (?scope=global|solana|rwa&industry=&submarket=)
  * - GET /api/v1/tokens/universe (?q=&limit=200)
  * - GET /api/v1/tokens/:key/profile
  * Every route declares `access: "public"` and validates parameters strictly.
  */
+import { isValidCategorySlug } from "@upb/coingecko/endpoints/market-health";
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { TokenInfo } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
@@ -12,6 +14,9 @@ import type { Clock } from "@upb/core/model/runtime";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
+import { createMarketHealthLoader, type MarketHealthQuery } from "./health";
+import { isKnownIndustry } from "./health-taxonomy";
+import type { MarketHealthScope, MarketHealthWire } from "./health-types";
 import { createIntelligenceLoader, type MarketIntelligenceResponse } from "./intelligence";
 import { createProfileLoader, type TokenProfileResponse } from "./profile";
 import {
@@ -60,11 +65,53 @@ const universeQuerySchema: Schema<UniverseQuery> = {
   },
 };
 
+const VALID_HEALTH_SCOPES = new Set<MarketHealthScope>(["global", "solana", "rwa"]);
+
+const healthQuerySchema: Schema<MarketHealthQuery> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const rec = input as Record<string, unknown>;
+    for (const key of Object.keys(rec)) {
+      if (key !== "scope" && key !== "industry" && key !== "submarket") {
+        return { ok: false, issues: [`unknown query parameter: ${key}`] };
+      }
+    }
+    let scope: MarketHealthScope = "global";
+    const rawScope = rec["scope"];
+    if (rawScope !== undefined && rawScope !== "") {
+      if (typeof rawScope !== "string" || !VALID_HEALTH_SCOPES.has(rawScope as MarketHealthScope)) {
+        return { ok: false, issues: ["scope must be global, solana, or rwa"] };
+      }
+      scope = rawScope as MarketHealthScope;
+    }
+    let industry: string | null = null;
+    const rawInd = rec["industry"];
+    if (rawInd !== undefined && rawInd !== "") {
+      if (typeof rawInd !== "string" || !isKnownIndustry(rawInd.trim())) {
+        return { ok: false, issues: ["unknown industry identifier"] };
+      }
+      industry = rawInd.trim();
+    }
+    let submarket: string | null = null;
+    const rawSub = rec["submarket"];
+    if (rawSub !== undefined && rawSub !== "") {
+      if (typeof rawSub !== "string" || !isValidCategorySlug(rawSub.trim())) {
+        return { ok: false, issues: ["submarket must be a lowercase category slug"] };
+      }
+      submarket = rawSub.trim();
+    }
+    return { ok: true, value: { scope, industry, submarket } };
+  },
+};
+
 export interface MarketProRoutesDeps {
   readonly coingecko: Partial<
     Pick<
       CoinGeckoExtras,
       | "coinMarkets"
+      | "categoryMarkets"
       | "globalMarket"
       | "defiMarket"
       | "trending"
@@ -107,6 +154,14 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
   });
 
+  const health = createMarketHealthLoader({
+    coingecko: deps.coingecko,
+    universe,
+    cache: deps.cache,
+    clock: deps.clock,
+    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+  });
+
   const intelligenceRoute: Route<unknown, unknown, MarketIntelligenceResponse | Response> = {
     method: "GET",
     path: "/api/v1/market/intelligence",
@@ -116,6 +171,21 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     deadlineMs: 12_000,
     async handler() {
       const data = await intelligence.load();
+      if (data.source === null) return json(data, 200, "no-store");
+      return data;
+    },
+  };
+
+  const healthRoute: Route<MarketHealthQuery, unknown, MarketHealthWire | Response> = {
+    method: "GET",
+    path: "/api/v1/market/health",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    cache: { maxAgeS: 60, swrS: 300 },
+    query: healthQuerySchema,
+    deadlineMs: 12_000,
+    async handler(ctx) {
+      const data = await health.load(ctx.query, ctx.signal);
       if (data.source === null) return json(data, 200, "no-store");
       return data;
     },
@@ -158,5 +228,5 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     },
   };
 
-  return [intelligenceRoute, universeRoute, profileRoute];
+  return [intelligenceRoute, healthRoute, universeRoute, profileRoute];
 }

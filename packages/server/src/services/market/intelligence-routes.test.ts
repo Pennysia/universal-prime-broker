@@ -194,6 +194,7 @@ describe("market pro routes (intelligence, universe, profile)", () => {
     expect(routes.every((r) => r.access === "public")).toBe(true);
     expect(routes.map((r) => `${r.method} ${r.path}`)).toEqual([
       "GET /api/v1/market/intelligence",
+      "GET /api/v1/market/health",
       "GET /api/v1/tokens/universe",
       "GET /api/v1/tokens/:key/profile",
     ]);
