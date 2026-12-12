@@ -1,10 +1,10 @@
 .card {
-  flex: 1;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 0 0 14px;
+  padding: 0 0 18px;
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
@@ -46,9 +46,9 @@
 }
 
 .mapWrap {
-  flex: 1;
+  flex: none;
   width: 100%;
-  min-height: 188px;
+  height: 170px;
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -56,13 +56,12 @@
 .mapSvg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 170px;
 }
 
 .skeleton {
   width: 100%;
-  height: 100%;
-  min-height: 188px;
+  height: 170px;
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
@@ -180,19 +179,9 @@
 }
 
 @media (max-width: 1040px) {
-  .card {
-    flex: none;
-  }
-
-  .mapWrap {
-    flex: none;
-    height: 180px;
-    min-height: 180px;
-  }
-
+  .mapWrap,
   .mapSvg,
   .skeleton {
-    height: 180px;
-    min-height: 180px;
+    height: 170px;
   }
 }

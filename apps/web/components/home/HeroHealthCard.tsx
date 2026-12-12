@@ -17,7 +17,7 @@ import {
 import styles from "./HeroHealthCard.module.css";
 
 const MAP_W = 460;
-const MAP_H = 192;
+const MAP_H = 170;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   up3: styles["tileUp3"],

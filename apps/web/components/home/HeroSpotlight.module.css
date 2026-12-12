@@ -385,8 +385,8 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--control-h);
-  padding: 2px 4px;
+  min-height: var(--control-h-sm);
+  padding: 0 4px;
 }
 
 .navBtn {
@@ -458,6 +458,7 @@
   grid-column: 3;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 14px;
   height: 100%;
   min-width: 0;
@@ -468,7 +469,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 2px;
+  padding-top: 0;
 }
 
 .hotHead {
