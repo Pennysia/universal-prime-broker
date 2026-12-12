@@ -13,6 +13,7 @@ import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
+import { TopDiscoverStrip } from "./TopDiscoverStrip";
 import { TopEditorialStrip } from "./TopEditorialStrip";
 import editorialStyles from "./TopEditorialStrip.module.css";
 import { TrustSection } from "./TrustSection";
@@ -79,7 +80,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
     <div className={styles["stack"]}>
       <h1 className={styles["srOnly"]}>Pennysia — Solana Spot &amp; Perps Prime Broker</h1>
       <div className={editorialStyles["heroGroup"]}>
-        <TopEditorialStrip tokens={tokens} intelligence={intelligence} />
+        <TopDiscoverStrip tokens={tokens} />
         <HeroSpotlight
           tokens={tokens}
           pulse={pulse}
@@ -87,6 +88,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           meta={meta}
           intelligence={intelligence}
         />
+        <TopEditorialStrip tokens={tokens} intelligence={intelligence} />
       </div>
       <MarketOverviewSection tokens={tokens} />
       <BundleCards tokens={tokens} />

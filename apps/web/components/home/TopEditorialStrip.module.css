@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  margin-top: calc(-1 * var(--space-6));
 }
 
 .strip {
@@ -10,6 +9,7 @@
   width: 100%;
   overflow: hidden;
   touch-action: pan-y;
+  border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
@@ -361,10 +361,6 @@
 }
 
 @media (max-width: 760px) {
-  .heroGroup {
-    margin-top: -20px;
-  }
-
   .track {
     height: 264px;
   }

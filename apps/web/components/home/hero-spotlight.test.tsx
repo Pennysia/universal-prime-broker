@@ -4,10 +4,12 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
+import type { LaunchpadToken } from "../markets/types";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSideRail, selectHotTokens } from "./HeroSideRail";
 import { HERO_SLIDE_LABELS, HeroSpotlight, resolveSwipeDelta } from "./HeroSpotlight";
 import { buildSpotlightSeries, HeroSpotlightChart } from "./HeroSpotlightChart";
+import { selectHotTop5, selectTrendingTop5, TopDiscoverStrip } from "./TopDiscoverStrip";
 import { buildEditorialSlides, TopEditorialStrip } from "./TopEditorialStrip";
 
 const UP_SERIES = [100, 102, 104, 103, 107, 109];
@@ -338,5 +340,107 @@ describe("TopEditorialStrip", () => {
     expect(html).toContain("Trade SOL ↗");
     expect(html).toContain('href="/t/SOL"');
     expect(html).not.toMatch(/ style\s*=/);
+  });
+});
+
+function sampleNewToken(
+  mint: string,
+  symbol: string,
+  name: string,
+  priceUsd: string | null,
+  liquidityUsd: number | null,
+  createdAt: number | null,
+): LaunchpadToken {
+  return {
+    mint,
+    symbol,
+    name,
+    poolAddress: `pool-${symbol}`,
+    dex: "raydium",
+    program: "spl-token",
+    priceUsd,
+    liquidityUsd,
+    volume24hUsd: 50_000,
+    fdvUsd: 1_000_000,
+    top10HoldersPct: 18,
+    mintAuthority: null,
+    freezeAuthority: null,
+    extensions: null,
+    advisoryStatus: "none",
+    createdAt,
+    observedAt: 1_740_000_000_000,
+    fetchedAt: 1_740_000_000_000,
+    source: { id: "geckoterminal", endpoint: "/networks/solana/new_pools" },
+    gates: { passed: true, grade: "pass", flags: [], reasons: [] },
+  };
+}
+
+describe("TopDiscoverStrip", () => {
+  it("renders Trending, Hot, and New cards with top 5 rows, no Crypto/Stocks toggle, and zero inline styles", () => {
+    const tokens = liveTokens();
+    const now = 1_740_000_000_000;
+    expect(selectTrendingTop5(tokens).map((t) => t.symbol)).toEqual([
+      "USDC",
+      "ETH",
+      "SOL",
+      "ZEC",
+      "HYPE",
+    ]);
+    expect(selectHotTop5(tokens).map((t) => t.symbol)).toEqual([
+      "HYPE",
+      "JUP",
+      "SOL",
+      "ETH",
+      "cbBTC",
+    ]);
+
+    const newTokens: readonly LaunchpadToken[] = [
+      sampleNewToken(
+        "So11111111111111111111111111111111111111112",
+        "SOL",
+        "Solana",
+        "184.5",
+        145_000,
+        now - 60_000,
+      ),
+      sampleNewToken("MintNew2", "NOVA", "Nova Pool", "0.0425", null, now - 120_000),
+      sampleNewToken("MintNew3", "ORBIT", "Orbit", "1.25", 92_000, now - 300_000),
+      sampleNewToken("MintNew4", "PULSE", "Pulse", "0.008", 41_000, now - 600_000),
+      sampleNewToken("MintNew5", "KITE", "Kite", "0.19", 28_000, now - 900_000),
+      sampleNewToken("MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, now - 1_200_000),
+    ];
+
+    const html = markup(
+      <TopDiscoverStrip tokens={tokens} initialNewTokens={newTokens} nowMs={now} />,
+    );
+    expect(html).toContain('aria-label="Discover markets"');
+    expect(html).toContain('href="/category/trending"');
+    expect(html).toContain('href="/category/hot"');
+    expect(html).toContain('href="/new-tokens"');
+    expect(html).toContain("Trending");
+    expect(html).toContain("Hot");
+    expect(html).toContain("New");
+    expect(html).toContain("Nova Pool");
+    expect(html).toContain("Liq $145K");
+    expect(html).toContain("2m ago");
+    expect(html).not.toContain("Sixth Ignored");
+    expect(html).not.toContain("Stocks");
+    expect(html).not.toContain("Crypto");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("fails closed cleanly before live prices or new-tokens arrive", () => {
+    const empty = enrichTokens(REVIEWED_TOKENS);
+    expect(selectTrendingTop5(empty)).toHaveLength(5);
+    expect(selectHotTop5(empty)).toHaveLength(5);
+
+    const loadingHtml = markup(<TopDiscoverStrip tokens={empty} />);
+    expect(loadingHtml).toContain("Scanning newly created Solana pools…");
+    expect(loadingHtml).toContain('href="/new-tokens"');
+    expect(loadingHtml).not.toMatch(/ style\s*=/);
+
+    const emptyHtml = markup(<TopDiscoverStrip tokens={empty} initialNewTokens={null} />);
+    expect(emptyHtml).toContain("Live launchpad scanner updates as new pools open.");
+    expect(emptyHtml).not.toMatch(/ style\s*=/);
   });
 });

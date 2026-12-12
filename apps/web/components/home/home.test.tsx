@@ -309,7 +309,9 @@ describe("HomePage", () => {
     expect(html).not.toMatch(/ style\s*=/);
 
     const order = [
+      html.indexOf('aria-label="Discover markets"'),
       html.indexOf("Market pulse"),
+      html.indexOf('aria-label="Editorial market spotlight"'),
       html.indexOf(">Market health<"),
       html.indexOf(">Categories<"),
       html.indexOf("Curated Bundles"),
