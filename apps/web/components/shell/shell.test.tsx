@@ -27,7 +27,7 @@ import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
-import { nextHeaderHidden } from "./useHeaderScroll";
+import { HEADER_MOBILE_MEDIA, nextHeaderHidden } from "./useHeaderScroll";
 
 function constructedMeta(): MetaView {
   const decoded = decode(MetaViewSchema, JSON.stringify(META_EXAMPLE));
@@ -270,6 +270,15 @@ describe("nextHeaderHidden", () => {
     expect(
       nextHeaderHidden(false, { scrollY: 400, lastY: 300, accumDelta: 20, pinned: true }),
     ).toEqual({ hidden: false, accumDelta: 0 });
+  });
+
+  it("scopes navbar scroll-hide strictly to mobile viewports (<= 760px)", () => {
+    expect(HEADER_MOBILE_MEDIA).toBe("(max-width: 760px)");
+    const css = readFileSync(join(import.meta.dirname, "AppHeader.module.css"), "utf8");
+    const mobileIdx = css.indexOf("@media (max-width: 760px)");
+    expect(mobileIdx).toBeGreaterThan(0);
+    expect(css.slice(0, mobileIdx)).not.toContain(".headerHidden");
+    expect(css.slice(mobileIdx)).toContain(".headerHidden");
   });
 });
 

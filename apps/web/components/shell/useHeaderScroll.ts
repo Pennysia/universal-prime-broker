@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+export const HEADER_MOBILE_MEDIA = "(max-width: 760px)";
 export const HEADER_TOP_ZONE_PX = 64;
 export const HEADER_HIDE_MIN_Y = 80;
 export const HEADER_HIDE_DELTA_PX = 12;
@@ -57,7 +58,7 @@ function isHeaderPinned(el: HTMLElement | null): boolean {
   return active !== null && active.tagName === "INPUT" && el.contains(active);
 }
 
-/** Tracks window scroll direction via rAF-throttled passive listener to slide-hide/reveal header. */
+/** Tracks mobile (<= 760px) scroll direction via rAF-throttled listener to slide-hide/reveal header. */
 export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boolean {
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);
@@ -73,11 +74,29 @@ export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boole
   }, [pathname]);
 
   useEffect(() => {
+    const mq =
+      typeof window.matchMedia === "function" ? window.matchMedia(HEADER_MOBILE_MEDIA) : null;
+    let isMobile = mq?.matches ?? false;
     lastYRef.current = window.scrollY;
     let frame = 0;
 
+    const resetVisible = () => {
+      accumRef.current = 0;
+      lastYRef.current = window.scrollY;
+      if (hiddenRef.current) {
+        hiddenRef.current = false;
+        setHidden(false);
+      }
+    };
+
+    if (!isMobile) resetVisible();
+
     const update = () => {
       frame = 0;
+      if (!isMobile) {
+        resetVisible();
+        return;
+      }
       const scrollY = window.scrollY;
       const next = nextHeaderHidden(hiddenRef.current, {
         scrollY,
@@ -94,12 +113,21 @@ export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boole
     };
 
     const onScroll = () => {
+      if (!isMobile) return;
       if (frame === 0) frame = window.requestAnimationFrame(update);
     };
 
+    const onMediaChange = (event: MediaQueryListEvent) => {
+      isMobile = event.matches;
+      if (!isMobile) resetVisible();
+      else lastYRef.current = window.scrollY;
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
+    mq?.addEventListener("change", onMediaChange);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      mq?.removeEventListener("change", onMediaChange);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
   }, [headerRef]);
