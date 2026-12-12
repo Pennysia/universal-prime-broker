@@ -27,6 +27,7 @@ import {
 import { SUNRISE_RULES } from "./sunrise/program";
 import { TITAN_RULES } from "./titan/rules";
 import type { Provider } from "./types";
+import { ATOMIC_ROUTER_RULES } from "./v0-extract";
 import { ZEROX_RULES } from "./zerox/rules";
 
 /** Providers never read the chain at construction; any call here is a test failure. */
@@ -77,28 +78,48 @@ const keyed: ProviderEntry = { id: "dflow", key: "required", create: () => fake(
 const keylessEntries = PROVIDER_ENTRIES.filter((e) => e.key !== "required");
 
 describe("createProviderRegistry", () => {
-  it("serves Jupiter, Raptor and Raydium keyless, in provider order, with their rules", () => {
+  it("serves keyless providers in provider order with their rules", () => {
     const registry = createProviderRegistry(keyless, deps);
     expect(registry.list().map((p) => [p.id, p.kind, p.needsKey, p.needsWallet])).toEqual([
       ["jupiter", "aggregator", false, false],
       ["raptor", "aggregator", false, false],
       ["raydium", "aggregator", false, false],
+      ["lifi", "aggregator", false, false],
+      ["relay", "intent", false, false],
+      ["debridge", "intent", false, false],
     ]);
     expect(registry.get("raptor")?.id).toBe("raptor");
+    expect(registry.get("lifi")?.id).toBe("lifi");
+    expect(registry.get("relay")?.id).toBe("relay");
+    expect(registry.get("debridge")?.id).toBe("debridge");
     expect(registry.get("zerox")).toBeNull();
-    expect(registry.rules()).toEqual([...JUPITER_RULES, ...RAPTOR_RULES, ...RAYDIUM_RULES]);
+    expect(registry.rules()).toEqual([
+      ...JUPITER_RULES,
+      ...RAPTOR_RULES,
+      ...RAYDIUM_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
+    ]);
   });
 
   it("takes an optional Jupiter key without changing what is enabled", () => {
     const registry = createProviderRegistry({ jupiter: credential("k") }, deps);
-    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium"]);
+    expect(registry.list().map((p) => p.id)).toEqual([
+      "jupiter",
+      "raptor",
+      "raydium",
+      "lifi",
+      "relay",
+      "debridge",
+    ]);
   });
 
   it("stays on the fail-closed stand-in until the composition root passes its deps", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists all 15 providers: keyless enabled and keyed as needsKey without credentials", () => {
+  it("lists all 18 providers: keyless enabled and keyed as needsKey without credentials", () => {
     expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
@@ -116,10 +137,13 @@ describe("createProviderRegistry", () => {
       { id: "oneinch", enabled: false, needsKey: true },
       { id: "delora", enabled: false, needsKey: true },
       { id: "sunrise", enabled: false, needsKey: true },
+      { id: "lifi", enabled: true, needsKey: false },
+      { id: "relay", enabled: true, needsKey: false },
+      { id: "debridge", enabled: true, needsKey: false },
     ]);
   });
 
-  it("enables all 15 providers in PROVIDER_ORDER when every credential is complete", () => {
+  it("enables all 18 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
@@ -134,6 +158,8 @@ describe("createProviderRegistry", () => {
       oneinch: credential("1i"),
       delora: { ...credential("dl"), project: "pennysia" },
       sunrise: credential("sr"),
+      lifi: credential("lf"),
+      relay: credential("rl"),
     };
     const registry = createProviderRegistry(keys, deps);
     expect(registry.list().map((p) => p.id)).toEqual(PROVIDER_ORDER);
@@ -153,6 +179,9 @@ describe("createProviderRegistry", () => {
       ...ONEINCH_RULES,
       ...DELORA_RULES,
       ...SUNRISE_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
     ]);
   });
 });
@@ -174,8 +203,16 @@ describe("buildRegistry", () => {
     const entries = [keyed, ...keylessEntries];
     const keys = { jupiter: null, dflow: credential("k") };
     const registry = buildRegistry(keys, deps, entries);
-    expect(registry.list().map((p) => p.id)).toEqual(["jupiter", "raptor", "raydium", "dflow"]);
-    expect(registry.rules().at(-1)).toBe(RULE);
+    expect(registry.list().map((p) => p.id)).toEqual([
+      "jupiter",
+      "raptor",
+      "raydium",
+      "dflow",
+      "lifi",
+      "relay",
+      "debridge",
+    ]);
+    expect(registry.rules()).toContain(RULE);
   });
 
   it("keeps a provider off until every part its key needs is set", () => {

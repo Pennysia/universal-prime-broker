@@ -10,12 +10,14 @@ import type { Clock, ProviderCredential, Timers } from "@upb/core/model/runtime"
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { BINANCE_ENTRY } from "./binance/entry";
 import { BITGET_ENTRY } from "./bitget/entry";
+import { DEBRIDGE_ENTRY } from "./debridge/entry";
 import { DELORA_ENTRY } from "./delora/entry";
 import { DFLOW_ENTRY } from "./dflow/entry";
 import { HASHFLOW_ENTRY } from "./hashflow/entry";
 import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { JUPITERZ_ENTRY } from "./jupiterz/entry";
+import { LIFI_ENTRY } from "./lifi/entry";
 import { LIQUIDMESH_ENTRY } from "./liquidmesh/entry";
 import { OKX_ENTRY } from "./okx/entry";
 import { ONEINCH_ENTRY } from "./oneinch/entry";
@@ -23,6 +25,7 @@ import { createRaptorProvider } from "./raptor/provider";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { createRaydiumProvider } from "./raydium/provider";
 import { RAYDIUM_RULES } from "./raydium/rules";
+import { RELAY_ENTRY } from "./relay/entry";
 import { SUNRISE_ENTRY } from "./sunrise/entry";
 import { TITAN_ENTRY } from "./titan/entry";
 import type { Provider, ProviderKeys, ProviderRegistry } from "./types";
@@ -89,6 +92,9 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
   ONEINCH_ENTRY,
   DELORA_ENTRY,
   SUNRISE_ENTRY,
+  LIFI_ENTRY,
+  RELAY_ENTRY,
+  DEBRIDGE_ENTRY,
 ]);
 
 export interface ProviderAvailability {
