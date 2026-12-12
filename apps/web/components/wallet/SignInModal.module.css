@@ -19,6 +19,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--overlay);
   backdrop-filter: blur(8px);
   animation: backdropIn var(--dur-1) var(--ease-out);
@@ -26,14 +28,17 @@
 
 .card {
   position: relative;
-  width: min(500px, calc((100vw / var(--zoom)) - 32px));
-  max-height: calc((100dvh / var(--zoom)) - 32px);
+  width: min(var(--drawer-width), 100%);
+  max-width: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
-  border-radius: 26px;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-xl);
   background: var(--well);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-3);
-  padding: 52px 44px 36px;
+  padding: var(--space-6) var(--space-6) var(--space-5);
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -42,13 +47,13 @@
 
 .close {
   position: absolute;
-  top: 24px;
-  right: 24px;
+  top: var(--space-4);
+  right: var(--space-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
@@ -60,17 +65,19 @@
     color var(--dur-1) var(--ease);
 }
 
-.close:hover {
-  background: var(--surface);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .close:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
 }
 
 .header {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  margin-bottom: 32px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
   text-align: center;
 }
 
@@ -82,10 +89,10 @@
 
 .title {
   margin: 0;
-  font-size: 27px;
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.25;
   color: var(--text);
 }
 
@@ -93,14 +100,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .inputGroup {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 6px 6px 6px 18px;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg);
@@ -117,11 +128,12 @@
 .emailInput {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 .emailInput::placeholder {
@@ -135,6 +147,7 @@
 .codeInput {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   border: 0;
   outline: none;
   background: transparent;
@@ -158,13 +171,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: var(--control-h);
-  padding: 0 22px;
+  height: var(--control-h-sm);
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--on-primary);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
   white-space: nowrap;
   cursor: pointer;
@@ -173,8 +186,14 @@
     opacity var(--dur-1) var(--ease);
 }
 
-.primaryBtn:hover:not(:disabled) {
-  background: var(--primary-hover);
+.primaryBtn:active:not(:disabled) {
+  opacity: 0.86;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primaryBtn:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
 }
 
 .primaryBtn:disabled {
@@ -183,7 +202,7 @@
 
 .codePrompt {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   text-align: center;
 }
@@ -211,10 +230,12 @@
   transition: color var(--dur-1) var(--ease);
 }
 
-.linkBtn:hover:not(:disabled) {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .linkBtn:hover:not(:disabled) {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .linkBtn:disabled {
@@ -222,8 +243,8 @@
 }
 
 .error {
-  margin: 14px 0 0;
-  padding: 12px 14px;
+  margin: var(--space-3) 0 0;
+  padding: 10px var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--negative-soft);
   color: var(--negative);
@@ -234,10 +255,10 @@
 .divider {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin: 22px 0;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
   color: var(--text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .dividerLine {
@@ -249,23 +270,27 @@
 .methods {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .methodBtn {
   width: 100%;
-  height: 56px;
-  padding: 0 20px;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
-  font-size: 16px;
-  font-weight: var(--weight-bold);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   cursor: pointer;
   transition:
     background var(--dur-1) var(--ease),
@@ -273,9 +298,15 @@
     opacity var(--dur-1) var(--ease);
 }
 
-.methodBtn:hover:not(:disabled) {
+.methodBtn:active:not(:disabled) {
   background: var(--surface-raised);
-  border-color: var(--border-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .methodBtn:hover:not(:disabled) {
+    background: var(--surface-raised);
+    border-color: var(--border-strong);
+  }
 }
 
 .methodBtn:disabled {
@@ -291,16 +322,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  margin-top: 32px;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--space-5);
   text-align: center;
 }
 
 .legal {
   margin: 0;
-  max-width: 340px;
-  font-size: var(--text-md);
-  line-height: 1.55;
+  min-width: 0;
+  max-width: min(36ch, 100%);
+  font-size: var(--text-xs);
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
@@ -311,9 +345,11 @@
   text-underline-offset: 3px;
 }
 
-.legal a:hover {
-  color: var(--text);
-  text-decoration-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .legal a:hover {
+    color: var(--text);
+    text-decoration-color: currentColor;
+  }
 }
 
 .privy {
@@ -321,8 +357,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  font-size: var(--text-sm);
+  gap: 6px;
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   color: var(--text-faint);
 }
@@ -340,7 +376,7 @@
 }
 
 .privyWord {
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1;
@@ -355,8 +391,32 @@
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 760px) {
+  .emailInput,
+  .codeInput {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px), (max-height: 640px) {
+  .backdrop {
+    padding: var(--space-3);
+  }
+
   .card {
-    padding: 36px 24px 28px;
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+
+  .header {
+    margin-bottom: var(--space-4);
+  }
+
+  .divider {
+    margin: var(--space-3) 0;
+  }
+
+  .footer {
+    margin-top: var(--space-4);
   }
 }
