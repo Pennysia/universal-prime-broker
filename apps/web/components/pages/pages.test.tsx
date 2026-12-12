@@ -387,10 +387,11 @@ describe("/bookmarks page", () => {
 });
 
 describe("/category/[slug] pages", () => {
-  it("resolves all 10 canonical slugs and backward-compatible aliases, and rejects unknown slugs", () => {
+  it("resolves all 11 canonical slugs and backward-compatible aliases, and rejects unknown slugs", () => {
     const canonical = [
       "trending",
       "hot",
+      "gainers",
       "token",
       "stablecoin",
       "wrapped",
@@ -406,6 +407,7 @@ describe("/category/[slug] pages", () => {
     }
 
     const aliases: readonly [string, string][] = [
+      ["top-gainers", "gainers"],
       ["tokens", "token"],
       ["stables", "stablecoin"],
       ["stablecoins", "stablecoin"],
@@ -484,7 +486,7 @@ describe("/category/[slug] pages", () => {
     expect(meta.title).toContain("Category not found");
   });
 
-  it("includes all 10 category pages and all reviewed tokens in sitemap.ts", () => {
+  it("includes all 11 category pages and all reviewed tokens in sitemap.ts", () => {
     const urls = new Set(sitemap().map((entry) => entry.url));
     expect(REVIEWED_TOKENS.length).toBeGreaterThanOrEqual(67);
     for (const cat of CATEGORY_PAGES) {

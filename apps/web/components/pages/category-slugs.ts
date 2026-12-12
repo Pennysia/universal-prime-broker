@@ -1,6 +1,6 @@
 /**
  * Category page definitions, token filtering, bundle selection, and sorting for /category/[slug].
- * Supports live feeds (`trending`, `hot`) and all eight reviewed token categories from
+ * Supports live feeds (`trending`, `hot`, `gainers`) and all eight reviewed token categories from
  * `TOKEN_CATEGORIES`, plus backward-compatible plural/alias slugs.
  */
 
@@ -14,6 +14,7 @@ import {
 export type CategorySlug =
   | "trending"
   | "hot"
+  | "gainers"
   | "token"
   | "stablecoin"
   | "wrapped"
@@ -59,6 +60,13 @@ const FEED_PAGES: readonly CategoryPageDef[] = [
     kind: "feed",
     defaultSort: "change24h",
   },
+  {
+    slug: "gainers",
+    label: "Top Gainers",
+    about: "Non-stable Solana tokens ranked by largest 24-hour price gains.",
+    kind: "feed",
+    defaultSort: "change24h",
+  },
 ];
 
 const MARKET_CATEGORY_PAGES: readonly CategoryPageDef[] = TOKEN_CATEGORIES.map((meta) => ({
@@ -75,6 +83,8 @@ export const CATEGORY_PAGES: readonly CategoryPageDef[] = [...FEED_PAGES, ...MAR
 const SLUG_BY_KEY: Readonly<Record<string, CategorySlug>> = {
   trending: "trending",
   hot: "hot",
+  gainers: "gainers",
+  "top-gainers": "gainers",
   token: "token",
   tokens: "token",
   stablecoin: "stablecoin",
@@ -125,6 +135,19 @@ export function filterCategoryTokens(
       );
     }
     return all.filter((token) => token.category !== "stable");
+  }
+  if (def.slug === "gainers") {
+    const nonStable = all.filter((token) => token.category !== "stable");
+    const gainers = nonStable.filter(
+      (token) => token.change24hPct !== null && token.change24hPct > 0,
+    );
+    if (gainers.length > 0) {
+      return gainers.sort(
+        (a, b) =>
+          compareDescNullable(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+      );
+    }
+    return nonStable;
   }
   return [...all];
 }

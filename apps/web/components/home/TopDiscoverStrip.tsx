@@ -233,7 +233,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
         />
         <ReviewedDiscoverCard
           title="Top Gainers"
-          href="/category/hot"
+          href="/category/gainers"
           iconKind="gainers"
           metric="change"
           rows={gainers}

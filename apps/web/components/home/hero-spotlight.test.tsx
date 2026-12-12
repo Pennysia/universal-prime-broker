@@ -452,6 +452,7 @@ describe("TopDiscoverStrip", () => {
     hasAll(html, [
       'aria-label="Discover markets"',
       'href="/category/hot"',
+      'href="/category/gainers"',
       'href="/new-tokens"',
       ">Hot<",
       ">Top Gainers<",

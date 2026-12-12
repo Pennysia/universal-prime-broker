@@ -36,7 +36,13 @@ export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
     slug: "hot",
     label: "Hot",
     about: "Non-stable Solana tokens with the largest 24-hour moves",
-    keywords: ["movers", "gainers", "losers", "volatile"],
+    keywords: ["movers", "losers", "volatile"],
+  },
+  {
+    slug: "gainers",
+    label: "Top Gainers",
+    about: "Non-stable Solana tokens ranked by largest 24-hour price gains",
+    keywords: ["gainers", "top-gainers", "winners", "rising", "green"],
   },
   ...TOKEN_CATEGORIES.map((category) => ({
     slug: category.slug,

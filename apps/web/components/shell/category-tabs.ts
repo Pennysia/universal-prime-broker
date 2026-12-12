@@ -65,6 +65,7 @@ export const PRIMARY_TABS = [
 export const DISCOVER_TABS = [
   { href: "/category/trending", label: "Trending" },
   { href: "/category/hot", label: "Hot" },
+  { href: "/category/gainers", label: "Top Gainers" },
   { href: "/new-tokens", label: "New" },
 ] as const;
 
@@ -111,6 +112,7 @@ export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === "/news" || path.startsWith("/news/")) return "/news";
   if (path === "/category/trending") return "/category/trending";
   if (path === "/category/hot") return "/category/hot";
+  if (path === "/category/gainers" || path === "/category/top-gainers") return "/category/gainers";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
   const cat = /^\/category\/([^/]+)/.exec(path);
   if (cat?.[1]) return SLUG_TO_HREF[cat[1].toLowerCase()] ?? null;

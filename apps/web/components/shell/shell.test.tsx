@@ -90,6 +90,7 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/news"',
       'href="/category/trending"',
       'href="/category/hot"',
+      'href="/category/gainers"',
       'href="/new-tokens"',
       'href="/category/token"',
       'href="/category/stablecoin"',
@@ -120,7 +121,11 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(html).not.toMatch(/aria-current="page"[^>]*>Trending</);
     expect(html).toContain(">Trending</a>");
     expect(html).toContain(">Hot</a>");
+    expect(html).toContain(">Top Gainers</a>");
     expect(html).toContain(">New</a>");
+    expect(html.indexOf(">Trending<")).toBeLessThan(html.indexOf(">Hot<"));
+    expect(html.indexOf(">Hot<")).toBeLessThan(html.indexOf(">Top Gainers<"));
+    expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">New<"));
     const watchlistIdx = html.indexOf('aria-label="Watchlist"');
     expect(watchlistIdx).toBeGreaterThan(0);
     expect(html.slice(0, watchlistIdx)).not.toContain("<img");
@@ -144,6 +149,8 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/news/latest")).toBe("/news");
     expect(resolveCategoryTabHref("/category/trending")).toBe("/category/trending");
     expect(resolveCategoryTabHref("/category/hot")).toBe("/category/hot");
+    expect(resolveCategoryTabHref("/category/gainers")).toBe("/category/gainers");
+    expect(resolveCategoryTabHref("/category/top-gainers")).toBe("/category/gainers");
     expect(resolveCategoryTabHref("/new-tokens")).toBe("/new-tokens");
     expect(resolveCategoryTabHref("/category/tokens")).toBe("/category/token");
     expect(resolveCategoryTabHref("/category/stables")).toBe("/category/stablecoin");

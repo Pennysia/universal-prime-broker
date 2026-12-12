@@ -77,7 +77,7 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, New),
+ * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, Top Gainers, New),
  * Type (8 canonical token categories), and Watchlist (bookmarked tokens + Add / More),
  * flush on the header's bottom hairline.
  */
