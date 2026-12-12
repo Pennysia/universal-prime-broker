@@ -6,6 +6,15 @@ import { markup } from "../../../lib/ui/testing";
 import { GlobalSearchView } from "./GlobalSearch";
 import { MAX_RECENT, parseRecent, withFirst } from "./recent";
 import { isCommandK, SearchShortcut } from "./SearchShortcut";
+import {
+  loadSearchNewTokens,
+  NEW_TOKENS_CACHE_TTL_MS,
+  parseNewTokensResponse,
+  resetSearchNewTokensCache,
+  SEARCH_FEED_TABS,
+  type SearchNewToken,
+  selectFeedCards,
+} from "./search-feeds";
 import { type SearchableToken, searchCatalog } from "./search-index";
 import { TokenSuggestions } from "./TokenSuggestions";
 import {
@@ -145,12 +154,25 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders the Browse dropdown with Hot/Trending TokenCards, recents, and SearchKeys when open & empty", () => {
+  it("renders the Browse dropdown with all 5 discovery tabs in order (Trending default), recents, and SearchKeys", () => {
     const enriched = enrichTokens(REVIEWED_TOKENS);
     const html = markup(<GlobalSearchView tokens={enriched} initialOpen />);
 
-    expect(html).toContain("Hot");
-    expect(html).toContain("Trending");
+    expect(SEARCH_FEED_TABS.map((t) => t.label)).toEqual([
+      "Trending",
+      "Hot",
+      "Top Gainers",
+      "Top Losers",
+      "New",
+    ]);
+    const order = ["Trending", "Hot", "Top Gainers", "Top Losers", "New"].map((label) =>
+      html.indexOf(`>${label}<`),
+    );
+    expect(order.every((i) => i > 0)).toBe(true);
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i - 1] ?? 0).toBeLessThan(order[i] ?? 0);
+    }
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Trending</);
     expect(html).toContain('aria-label="Scroll left"');
     expect(html).toContain('aria-label="Scroll right"');
     expect(html).toContain('href="/t/SOL"');
@@ -339,5 +361,136 @@ describe("lazy universe cache and merging", () => {
     expect(merged[2]?.mint).toBe(ecoMint);
     expect(merged[2]?.tier).toBe("ecosystem");
     expect(merged[2]?.maxPerpLeverage).toBeNull();
+  });
+});
+
+describe("5-tab discovery feeds and lazy New tokens cache", () => {
+  it("ranks Trending, Hot, Top Gainers, and Top Losers accurately (excluding stables on movers, nulls last)", () => {
+    const [a, b, c, d, e, f] = enrichTokens(REVIEWED_TOKENS.slice(0, 6));
+    if (!a || !b || !c || !d || !e || !f) throw new Error("missing reviewed tokens");
+    const row = (
+      t: typeof a,
+      vol: number,
+      mc: number,
+      chg: number | null,
+      cat: "token" | "stable" = "token",
+    ) => ({ ...t, category: cat, volume24hUsd: vol, marketCapUsd: mc, change24hPct: chg });
+    const sample = [
+      row(a, 500, 1000, 4.5),
+      row(b, 900, 5000, 99, "stable"),
+      row(c, 500, 2500, -12.4),
+      row(d, 1200, 800, 18.2),
+      row(e, 300, 400, null),
+      row(f, 700, 400, -3.1),
+    ];
+
+    expect(selectFeedCards(sample, "trending").map((t) => t.symbol)).toEqual([
+      d.symbol,
+      b.symbol,
+      f.symbol,
+      c.symbol,
+      a.symbol,
+      e.symbol,
+    ]);
+    expect(selectFeedCards(sample, "hot").map((t) => t.symbol)).toEqual([
+      b.symbol,
+      c.symbol,
+      a.symbol,
+      d.symbol,
+      f.symbol,
+      e.symbol,
+    ]);
+    expect(selectFeedCards(sample, "gainers").map((t) => t.symbol)).toEqual([
+      d.symbol,
+      a.symbol,
+      f.symbol,
+      c.symbol,
+      e.symbol,
+    ]);
+    expect(selectFeedCards(sample, "losers").map((t) => t.symbol)).toEqual([
+      c.symbol,
+      f.symbol,
+      a.symbol,
+      d.symbol,
+      e.symbol,
+    ]);
+  });
+
+  it("renders New tab cards with reviewed/mint links, price, holders, liquidity, and empty fallback", async () => {
+    const solMint = REVIEWED_TOKENS[0]?.mint ?? "So11111111111111111111111111111111111111112";
+    const freshMint = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    const sampleNew: SearchNewToken[] = [
+      {
+        mint: solMint,
+        symbol: "SOL",
+        name: "Solana",
+        logoUrl: null,
+        priceUsd: "148.25",
+        holders: 12500,
+        liquidityUsd: 420000,
+        volume24hUsd: 98000,
+        dex: "Raydium",
+      },
+      {
+        mint: freshMint,
+        symbol: "NEWT",
+        name: "New Token",
+        logoUrl: null,
+        priceUsd: 0.0042,
+        holders: 340,
+        liquidityUsd: 24500,
+        volume24hUsd: null,
+        dex: null,
+      },
+    ];
+
+    const populatedHtml = markup(
+      <GlobalSearchView initialOpen initialFeed="new" initialNewTokens={sampleNew} />,
+    );
+    expect(populatedHtml).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>New</);
+    expect(populatedHtml).toContain('href="/t/SOL"');
+    expect(populatedHtml).toContain(`href="/t/${freshMint}"`);
+    expect(populatedHtml).toContain("$148.25");
+    expect(populatedHtml).toContain("$0.0042");
+    expect(populatedHtml).toContain("12.5K");
+    expect(populatedHtml).toContain("$420K");
+    expect(populatedHtml).toContain("Raydium");
+    expect(populatedHtml).not.toMatch(/ style\s*=/);
+
+    const emptyHtml = markup(
+      <GlobalSearchView initialOpen initialFeed="new" initialNewTokens={[]} />,
+    );
+    expect(emptyHtml).toContain('href="/new-tokens"');
+    expect(emptyHtml).toContain("Browse New Tokens");
+
+    resetSearchNewTokensCache();
+    let calls = 0;
+    let nowMs = 500_000;
+    const mockFetch: typeof fetch = async (input) => {
+      calls += 1;
+      expect(String(input)).toBe("/api/v1/new-tokens?filter=all");
+      return new Response(JSON.stringify({ tokens: [...sampleNew, { mint: "" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const first = await loadSearchNewTokens({ fetchFn: mockFetch, now: () => nowMs });
+    expect(calls).toBe(1);
+    expect(first).toHaveLength(2);
+    nowMs += NEW_TOKENS_CACHE_TTL_MS - 1_000;
+    expect(await loadSearchNewTokens({ fetchFn: mockFetch, now: () => nowMs })).toEqual(first);
+    expect(calls).toBe(1);
+    nowMs += 2_000;
+    await loadSearchNewTokens({ fetchFn: mockFetch, now: () => nowMs });
+    expect(calls).toBe(2);
+    resetSearchNewTokensCache();
+    expect(
+      await loadSearchNewTokens({
+        fetchFn: async () => {
+          throw new Error("offline");
+        },
+      }),
+    ).toBeNull();
+    expect(parseNewTokensResponse(null)).toBeNull();
   });
 });

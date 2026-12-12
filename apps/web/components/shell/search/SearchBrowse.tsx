@@ -12,56 +12,40 @@ import { ChangeBadge } from "../../visuals/Change";
 import { clearRecent, pushRecent, type RecentKind, readRecent } from "./recent";
 import styles from "./Search.module.css";
 import { SearchKeys } from "./SearchKeys";
+import { SearchNewCard } from "./SearchNewCard";
+import {
+  CARDS_PER_FEED,
+  SEARCH_FEED_TABS,
+  type SearchFeed,
+  type SearchNewToken,
+  selectFeedCards,
+} from "./search-feeds";
 import { shortMint } from "./TokenSuggestions";
-
-type SearchFeed = "hot" | "trending";
-
-const FEED_TABS: readonly { readonly feed: SearchFeed; readonly label: string }[] = [
-  { feed: "hot", label: "Hot" },
-  { feed: "trending", label: "Trending" },
-];
-
-const CARDS_PER_FEED = 8;
-
-function compareNullableDesc(a: number | null, b: number | null): number {
-  if (a === null && b === null) return 0;
-  if (a === null) return 1;
-  if (b === null) return -1;
-  return b - a;
-}
-
-function feedCards(tokens: readonly EnrichedToken[], feed: SearchFeed): EnrichedToken[] {
-  const copy = [...tokens];
-  if (feed === "hot") {
-    copy.sort(
-      (a, b) =>
-        compareNullableDesc(a.volume24hUsd, b.volume24hUsd) ||
-        compareNullableDesc(a.marketCapUsd, b.marketCapUsd),
-    );
-  } else {
-    copy.sort((a, b) => {
-      const moveA = a.change24hPct === null ? null : Math.abs(a.change24hPct);
-      const moveB = b.change24hPct === null ? null : Math.abs(b.change24hPct);
-      return (
-        compareNullableDesc(moveA, moveB) || compareNullableDesc(a.marketCapUsd, b.marketCapUsd)
-      );
-    });
-  }
-  return copy.slice(0, CARDS_PER_FEED);
-}
 
 export interface SearchBrowseProps {
   readonly id: string;
   readonly tokens: readonly EnrichedToken[];
+  readonly newTokens?: readonly SearchNewToken[] | null | undefined;
+  readonly newTokensLoading?: boolean | undefined;
+  readonly initialFeed?: SearchFeed | undefined;
+  readonly onSelectNewTab?: (() => void) | undefined;
   readonly onPick: () => void;
 }
 
 /**
- * Focused-and-empty search dropdown: Hot / Trending token card strip with scroll arrows,
- * Recently searched & Recently viewed lists from localStorage, and keyboard hints.
+ * Focused-and-empty search dropdown: 5 discovery tabs (Trending, Hot, Top Gainers, Top Losers,
+ * New) with horizontal card strip, Recently searched & viewed lists, and keyboard hints.
  */
-export function SearchBrowse({ id, tokens, onPick }: SearchBrowseProps) {
-  const [feed, setFeed] = useState<SearchFeed>("hot");
+export function SearchBrowse({
+  id,
+  tokens,
+  newTokens = null,
+  newTokensLoading = false,
+  initialFeed = "trending",
+  onSelectNewTab,
+  onPick,
+}: SearchBrowseProps) {
+  const [feed, setFeed] = useState<SearchFeed>(initialFeed);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const [recent, setRecent] = useState<Record<RecentKind, string[]>>({
     searched: [],
@@ -76,7 +60,15 @@ export function SearchBrowse({ id, tokens, onPick }: SearchBrowseProps) {
     () => new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t])),
     [tokens],
   );
-  const cards = useMemo(() => feedCards(tokens, feed), [tokens, feed]);
+  const cards = useMemo(
+    () => (feed === "new" ? [] : selectFeedCards(tokens, feed)),
+    [tokens, feed],
+  );
+  const newCards = useMemo(
+    () => (newTokens === null ? [] : newTokens.slice(0, CARDS_PER_FEED)),
+    [newTokens],
+  );
+  const hasFeedSection = tokens.length > 0 || feed === "new" || newCards.length > 0;
 
   const scroll = (dir: -1 | 1) => {
     const el = rowRef.current;
@@ -91,19 +83,21 @@ export function SearchBrowse({ id, tokens, onPick }: SearchBrowseProps) {
   return (
     <div id={id} className={cx(styles["pop"], styles["browse"])}>
       <div className={styles["body"]}>
-        {cards.length > 0 ? (
+        {hasFeedSection ? (
           <section className={styles["sec"]} aria-label="Token feeds">
             <div className={styles["secHead"]}>
-              <div className={styles["tabs"]}>
-                {FEED_TABS.map((tab) => (
+              <div className={styles["tabs"]} role="tablist" aria-label="Discovery feeds">
+                {SEARCH_FEED_TABS.map((tab) => (
                   <button
                     key={tab.feed}
                     type="button"
+                    role="tab"
+                    aria-selected={tab.feed === feed}
                     className={cx(styles["tab"], tab.feed === feed && styles["tabOn"])}
-                    aria-pressed={tab.feed === feed}
                     onClick={() => {
                       setFeed(tab.feed);
                       rowRef.current?.scrollTo({ left: 0 });
+                      if (tab.feed === "new") onSelectNewTab?.();
                     }}
                   >
                     {tab.label}
@@ -146,13 +140,41 @@ export function SearchBrowse({ id, tokens, onPick }: SearchBrowseProps) {
               </div>
             </div>
 
-            <div className={styles["cards"]} ref={rowRef}>
-              {cards.map((token) => (
-                <div key={token.mint} className={styles["cardSlot"]}>
-                  <TokenCard token={token} />
+            {feed === "new" ? (
+              newCards.length > 0 ? (
+                <div className={styles["cards"]} ref={rowRef}>
+                  {newCards.map((tok) => (
+                    <div key={tok.mint} className={styles["cardSlot"]}>
+                      <SearchNewCard token={tok} reviewedByMint={byMint} onPick={onPick} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              ) : (
+                <div className={styles["newEmptyCard"]}>
+                  <p className={styles["newEmptyText"]}>
+                    {newTokensLoading
+                      ? "Scanning newly listed Solana pools…"
+                      : "No newly listed Solana pools available right now."}
+                  </p>
+                  <Link
+                    href="/new-tokens"
+                    className={styles["newEmptyLink"]}
+                    prefetch={false}
+                    onClick={onPick}
+                  >
+                    Browse New Tokens →
+                  </Link>
+                </div>
+              )
+            ) : (
+              <div className={styles["cards"]} ref={rowRef}>
+                {cards.map((token) => (
+                  <div key={token.mint} className={styles["cardSlot"]}>
+                    <TokenCard token={token} />
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         ) : null}
 

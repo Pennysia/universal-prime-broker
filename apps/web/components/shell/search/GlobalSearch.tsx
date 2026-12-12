@@ -21,6 +21,7 @@ import styles from "./Search.module.css";
 import { SearchBrowse } from "./SearchBrowse";
 import { SearchInputBar } from "./SearchInputBar";
 import { SearchResults, visibleResultGroups } from "./SearchResults";
+import { loadSearchNewTokens, type SearchFeed, type SearchNewToken } from "./search-feeds";
 import { type SearchableToken, type SearchResultItem, searchCatalog } from "./search-index";
 import {
   loadSearchUniverse,
@@ -41,20 +42,20 @@ export interface GlobalSearchProps {
   readonly placeholder?: string;
   readonly initialOpen?: boolean;
   readonly initialQuery?: string;
+  readonly initialFeed?: SearchFeed;
+  readonly initialNewTokens?: readonly SearchNewToken[] | null;
 }
 
 export interface GlobalSearchViewProps extends GlobalSearchProps {
   readonly browseTokens?: readonly EnrichedToken[];
+  readonly newTokens?: readonly SearchNewToken[] | null;
+  readonly newTokensLoading?: boolean;
+  readonly onLoadNewTokens?: () => void;
   readonly onNavigate?: (href: string) => void;
   readonly onOpen?: () => void;
 }
 
-/**
- * Pure presentational navbar search field + wide centered dropdown:
- * - Focused & empty: Hot/Trending `<TokenCard>` strip, Recently searched & viewed, and keys.
- * - Typed query: Same wide frame with live token rows, provider/category/page matches,
- *   wallet address audit action, "See all results" submit button, and keyboard hints.
- */
+/** Navbar search field + centered dropdown: 5-tab browse strip when empty, live results when typed. */
 export function GlobalSearchView({
   tokens = DEFAULT_ENRICHED,
   browseTokens,
@@ -62,13 +63,20 @@ export function GlobalSearchView({
   placeholder = "Search tokens",
   initialOpen = false,
   initialQuery = "",
+  initialFeed = "trending",
+  initialNewTokens = null,
+  newTokens,
+  newTokensLoading = false,
+  onLoadNewTokens,
   onNavigate,
   onOpen,
 }: GlobalSearchViewProps) {
   const reactId = useId();
-  const inputId = `global-search-${reactId}`;
-  const listboxId = `global-search-list-${reactId}`;
-  const browseId = `global-search-browse-${reactId}`;
+  const [inputId, listboxId, browseId] = [
+    `global-search-${reactId}`,
+    `global-search-list-${reactId}`,
+    `global-search-browse-${reactId}`,
+  ];
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(initialOpen);
@@ -219,17 +227,31 @@ export function GlobalSearchView({
         />
       ) : null}
 
-      {browsing ? <SearchBrowse id={browseId} tokens={enrichedBrowse} onPick={close} /> : null}
+      {browsing ? (
+        <SearchBrowse
+          id={browseId}
+          tokens={enrichedBrowse}
+          newTokens={newTokens ?? initialNewTokens}
+          newTokensLoading={newTokensLoading}
+          initialFeed={initialFeed}
+          onSelectNewTab={onLoadNewTokens}
+          onPick={close}
+        />
+      ) : null}
     </form>
   );
 }
 
-/** App Router + live /api/v1/market & lazy /api/v1/tokens/universe connected GlobalSearch. */
+/** App Router + live /api/v1/market & lazy universe/new-tokens connected GlobalSearch. */
 export function GlobalSearch(props: GlobalSearchProps) {
   const router = useRouter();
   const pathname = usePathname();
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const [universe, setUniverse] = useState<readonly UniverseSearchToken[] | null>(null);
+  const [newTokens, setNewTokens] = useState<readonly SearchNewToken[] | null>(
+    props.initialNewTokens ?? null,
+  );
+  const [newTokensLoading, setNewTokensLoading] = useState(false);
 
   const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]);
   const searchTokens = useMemo(
@@ -237,15 +259,25 @@ export function GlobalSearch(props: GlobalSearchProps) {
     [props.tokens, enriched, universe],
   );
 
-  const handleOpen = useCallback(() => {
-    void loadSearchUniverse().then((data) => {
-      if (data) setUniverse(data);
-    });
+  const hasNewRef = useRef(props.initialNewTokens != null);
+  const triggerNewTokens = useCallback(() => {
+    if (!hasNewRef.current) setNewTokensLoading(true);
+    void loadSearchNewTokens()
+      .then((data) => {
+        if (data !== null) {
+          hasNewRef.current = true;
+          setNewTokens(data);
+        }
+      })
+      .finally(() => setNewTokensLoading(false));
   }, []);
 
-  useEffect(() => {
-    recordVisitedTokenPath(pathname);
-  }, [pathname]);
+  const handleOpen = useCallback(() => {
+    void loadSearchUniverse().then((data) => data && setUniverse(data));
+    triggerNewTokens();
+  }, [triggerNewTokens]);
+
+  useEffect(() => recordVisitedTokenPath(pathname), [pathname]);
 
   return (
     <GlobalSearchView
@@ -253,6 +285,9 @@ export function GlobalSearch(props: GlobalSearchProps) {
       {...props}
       tokens={searchTokens}
       browseTokens={enriched}
+      newTokens={newTokens}
+      newTokensLoading={newTokensLoading}
+      onLoadNewTokens={triggerNewTokens}
       onOpen={handleOpen}
       onNavigate={(href) => router.push(href)}
     />
