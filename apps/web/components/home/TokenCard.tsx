@@ -6,6 +6,7 @@ import {
   formatUsd,
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -14,12 +15,14 @@ import styles from "./TokenCard.module.css";
 
 export interface TokenCardProps {
   readonly token: EnrichedToken;
+  /** Render as full-width edge-to-edge divider-separated row on mobile (`<= 760px`). */
+  readonly edgeToEdge?: boolean;
 }
 
 /** Storefront token card: 40px logo, verified badge, price, 24h % | Holders | MCap, and DotSpark. */
-export function TokenCard({ token }: TokenCardProps) {
+export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
   return (
-    <div className={styles["wrap"]}>
+    <div className={cx(styles["wrap"], edgeToEdge && styles["edge"])}>
       <Link href={tokenPath(token.symbol)} className={styles["card"]} prefetch={false}>
         <span className={styles["head"]}>
           <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={40} />

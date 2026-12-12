@@ -196,3 +196,42 @@
     padding-top: 20px;
   }
 }
+
+@media (max-width: 760px) {
+  .edge .card {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .edge:hover .card {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+
+  .edge .head {
+    padding: 16px calc(var(--gutter) + 38px) 0 var(--gutter);
+  }
+
+  .edge .priceRow {
+    padding: 0 var(--gutter);
+  }
+
+  .edge .bodyTop {
+    margin-top: var(--space-2);
+    padding: 0 var(--gutter);
+  }
+
+  .edge .bookmark {
+    top: 14px;
+    right: var(--gutter);
+  }
+
+  .edge .spark {
+    height: 68px;
+    padding-top: 20px;
+    padding-bottom: 6px;
+  }
+}

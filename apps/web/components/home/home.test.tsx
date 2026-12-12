@@ -300,6 +300,8 @@ describe("HomePage", () => {
       'href="/category/token#bundle"',
       ">Markets<",
       "Show more markets",
+      'aria-label="Filter category"',
+      'aria-haspopup="menu"',
       'aria-label="Search markets"',
       'aria-label="Sort: Market cap"',
       'aria-label="Grid view"',
@@ -400,6 +402,10 @@ describe("Explore", () => {
     hasAll(html, ['viewBox="0 0 26 24"', "3.8M", "MCap", "$88.0B", "$184.50", 'href="/t/SOL"']);
     expect(html).not.toContain("$17.0M");
     expect(html).not.toMatch(/ style\s*=/);
+    const edgeHtml = markup(<TokenCard token={sol} edgeToEdge />);
+    hasAll(edgeHtml, ["3.8M", "MCap", "$184.50", 'href="/t/SOL"']);
+    expect(edgeHtml).not.toEqual(html);
+    expect(edgeHtml).not.toMatch(/ style\s*=/);
     expect([
       formatCompactCount(3_800_000),
       formatCompactCount(248_000),

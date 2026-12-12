@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
-import { type ExploreSort, MarketSearch, SortMenu } from "./MarketTools";
+import { CategoryMenu, type ExploreSort, MarketSearch, SortMenu } from "./MarketTools";
 import { TokenCard } from "./TokenCard";
 import { type ListColumnSort, nextListSort, sortTokensByColumn, TokenList } from "./TokenList";
 
@@ -125,6 +125,15 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
       </div>
 
       <div className={styles["bar"]}>
+        <CategoryMenu
+          options={FILTER_CHIPS}
+          value={filter}
+          onChange={(next) => {
+            setFilter(next);
+            setLimit(INITIAL_VISIBLE);
+          }}
+        />
+
         <fieldset className={styles["chips"]} aria-label="Filter tokens by category">
           {FILTER_CHIPS.map((chip) => {
             const active = filter === chip.id;
@@ -215,7 +224,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
         ) : view === "grid" ? (
           <div className={styles["grid"]}>
             {shown.map((token) => (
-              <TokenCard key={token.mint} token={token} />
+              <TokenCard key={token.mint} token={token} edgeToEdge />
             ))}
           </div>
         ) : (

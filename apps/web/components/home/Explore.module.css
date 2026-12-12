@@ -27,6 +27,53 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* Mobile-only category popover trigger (hidden on desktop > 760px). */
+.catWrap {
+  position: relative;
+  display: none;
+  flex: none;
+}
+
+.catBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h-sm);
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.catBtn:hover,
+.catBtn[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+}
+
+.catChevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.catChevronOpen {
+  transform: rotate(180deg);
+}
+
+.catMenu {
+  left: 0;
+  right: auto;
+}
+
 .chips {
   display: flex;
   align-items: center;
@@ -388,18 +435,66 @@
 }
 
 @media (max-width: 760px) {
+  .head {
+    justify-content: flex-start;
+  }
+
+  .bar {
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .chips,
   .barSep {
     display: none;
   }
 
+  .catWrap {
+    display: inline-flex;
+  }
+
+  .tools {
+    justify-content: flex-end;
+  }
+
+  .searchBoxOpen {
+    width: min(220px, calc(100vw - 140px));
+  }
+
   .frame {
-    margin-inline: 0;
-    padding: var(--space-3);
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .empty {
+    margin: var(--space-4) var(--gutter);
+  }
+
+  .showMoreRow {
+    padding: var(--space-4) var(--gutter);
   }
 }
 
 @media (max-width: 560px) {
   .tools:has(.searchBoxOpen) .toggle {
     display: none;
+  }
+
+  .searchBoxOpen {
+    width: min(210px, calc(100vw - 148px));
   }
 }
