@@ -2,25 +2,23 @@ import Link from "next/link";
 import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
+import { BundleCards } from "./extras/BundleCards";
 import { buildCategoryRows } from "./extras/category-panels";
-import type { HeroIntelligenceData } from "./HeroIntelCards";
-import { MarketNewsPanel } from "./MarketNewsPanel";
 import styles from "./MarketOverviewSection.module.css";
 
 export interface MarketOverviewSectionProps {
   readonly tokens: readonly EnrichedToken[];
-  readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Combined 72/28 homepage band: wide News carousel (left) + 2x4 Categories grid (right). */
-export function MarketOverviewSection({ tokens, intelligence = null }: MarketOverviewSectionProps) {
+/** Combined 72/28 homepage band: 3x2 Curated Bundles grid (left) + 2x4 Categories grid (right). */
+export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
 
   return (
     <section className={styles["section"]} aria-label="Market overview">
       <div className={styles["grid"]}>
-        <div className={styles["newsCol"]}>
-          <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+        <div className={styles["bundlesCol"]}>
+          <BundleCards tokens={tokens} layout="grid" />
         </div>
 
         <div className={styles["col"]}>

@@ -311,9 +311,9 @@ describe("HomePage", () => {
       html.indexOf(">Trending<"),
       html.indexOf("Top Gainers"),
       html.indexOf("Newly Listed"),
-      html.indexOf(">News.<"),
-      html.indexOf(">Categories.<"),
       html.indexOf("Curated Bundles"),
+      html.indexOf(">Categories.<"),
+      html.indexOf(">News.<"),
       html.indexOf('id="explore"'),
       html.indexOf("Built to be relied on"),
     ];

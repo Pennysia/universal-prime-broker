@@ -152,12 +152,85 @@ export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleS
 
 export interface BundleCardsProps {
   readonly tokens: readonly EnrichedToken[];
+  /** Render as horizontal scrolling rail (default) or 3x2 desktop grid inside MarketOverviewSection. */
+  readonly layout?: "rail" | "grid";
 }
 
-/** "Bundles." horizontal rail of single-link basket cards with graduated logo shelf and See bundle cue. */
-export function BundleCards({ tokens }: BundleCardsProps) {
+function BundleCardItem({
+  bundle,
+  itemClass,
+}: {
+  readonly bundle: BundleSummary;
+  readonly itemClass: string | undefined;
+}) {
+  return (
+    <li className={itemClass}>
+      <Link href={bundle.href} prefetch={false} className={styles["bcard"]}>
+        <span className={styles["bcardHead"]}>
+          <span className={styles["bcardTitle"]}>{bundle.title}</span>
+          <span className={styles["bcardCount"]}>{bundle.members.length} tokens</span>
+        </span>
+
+        <span className={styles["bcardPerf"]}>
+          <span className={styles["bcardBig"]}>
+            <ChangeBadge value={bundle.change24hPct} variant="arrow" />
+          </span>
+          <span className={styles["bcardPerfSub"]}>24 Hours price</span>
+        </span>
+
+        <DotSpark
+          values={bundle.spark24h}
+          change={bundle.change24hPct}
+          size="card"
+          className={styles["bcardSpark"] ?? ""}
+          label={`${bundle.title} 24-hour basket trend`}
+        />
+
+        <span className={styles["bcardArt"]} aria-hidden="true">
+          {bundle.members.map((token, idx) => {
+            const px = logoSize(idx, bundle.members.length);
+            return (
+              <span
+                key={token.mint}
+                className={cx(styles["bcardBadge"], styles[logoSizeClass(px)])}
+              >
+                <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={44} />
+              </span>
+            );
+          })}
+        </span>
+
+        <span className={styles["srOnly"]}>{listNames(bundle.members.map((m) => m.symbol))}</span>
+
+        <span className={styles["bcardFoot"]}>
+          <span className={styles["bcardCta"]}>See bundle ›</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** "Bundles." rail or 3x2 grid of single-link basket cards with graduated logo shelf and See bundle cue. */
+export function BundleCards({ tokens, layout = "rail" }: BundleCardsProps) {
   const bundles = buildBundles(tokens);
   if (bundles.length === 0) return null;
+
+  if (layout === "grid") {
+    return (
+      <div className={styles["bundleGridWrap"]}>
+        <div className={styles["bundleGridHead"]}>
+          <h2 id="bundles-heading" className={styles["railTitle"]}>
+            Bundles. <span className={styles["railLead"]}>A whole basket in one checkout.</span>
+          </h2>
+        </div>
+        <ul className={styles["bundleGrid"]} aria-label="Curated Bundles">
+          {bundles.slice(0, 6).map((bundle) => (
+            <BundleCardItem key={bundle.id} bundle={bundle} itemClass={styles["bundleGridItem"]} />
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <CardRail
@@ -168,56 +241,7 @@ export function BundleCards({ tokens }: BundleCardsProps) {
       listLabel="Curated Bundles"
     >
       {bundles.map((bundle) => (
-        <li key={bundle.id} className={styles["bundleItem"]}>
-          <Link href={bundle.href} prefetch={false} className={styles["bcard"]}>
-            <span className={styles["bcardHead"]}>
-              <span className={styles["bcardTitle"]}>{bundle.title}</span>
-              <span className={styles["bcardCount"]}>{bundle.members.length} tokens</span>
-            </span>
-
-            <span className={styles["bcardPerf"]}>
-              <span className={styles["bcardBig"]}>
-                <ChangeBadge value={bundle.change24hPct} variant="arrow" />
-              </span>
-              <span className={styles["bcardPerfSub"]}>24 Hours price</span>
-            </span>
-
-            <DotSpark
-              values={bundle.spark24h}
-              change={bundle.change24hPct}
-              size="card"
-              className={styles["bcardSpark"] ?? ""}
-              label={`${bundle.title} 24-hour basket trend`}
-            />
-
-            <span className={styles["bcardArt"]} aria-hidden="true">
-              {bundle.members.map((token, idx) => {
-                const px = logoSize(idx, bundle.members.length);
-                return (
-                  <span
-                    key={token.mint}
-                    className={cx(styles["bcardBadge"], styles[logoSizeClass(px)])}
-                  >
-                    <TokenLogo
-                      url={token.logoUrl}
-                      mint={token.mint}
-                      symbol={token.symbol}
-                      size={44}
-                    />
-                  </span>
-                );
-              })}
-            </span>
-
-            <span className={styles["srOnly"]}>
-              {listNames(bundle.members.map((m) => m.symbol))}
-            </span>
-
-            <span className={styles["bcardFoot"]}>
-              <span className={styles["bcardCta"]}>See bundle ›</span>
-            </span>
-          </Link>
-        </li>
+        <BundleCardItem key={bundle.id} bundle={bundle} itemClass={styles["bundleItem"]} />
       ))}
     </CardRail>
   );

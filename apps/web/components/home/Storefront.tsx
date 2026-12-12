@@ -8,9 +8,9 @@ import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { Explore } from "./Explore";
-import { BundleCards } from "./extras/BundleCards";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
+import { MarketNewsPanel } from "./MarketNewsPanel";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
 import editorialStyles from "./TopEditorialStrip.module.css";
@@ -86,8 +86,8 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           intelligence={intelligence}
         />
       </div>
-      <MarketOverviewSection tokens={tokens} intelligence={intelligence} />
-      <BundleCards tokens={tokens} />
+      <MarketOverviewSection tokens={tokens} />
+      <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
     </div>
