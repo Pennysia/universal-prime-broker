@@ -62,6 +62,7 @@ export interface HealthMapToken {
   readonly athChangePct: number | null;
   readonly tradeHref: string | null;
   readonly hasPerp: boolean;
+  readonly maxPerpLeverage?: number | null;
   readonly submarketId: string;
   readonly submarketName: string;
   readonly industryId: string;
@@ -86,6 +87,7 @@ export interface HealthWatchItem {
   readonly change24hPct: number | null;
   readonly volume24hUsd: number | null;
   readonly tradeHref: string | null;
+  readonly maxPerpLeverage?: number | null;
   readonly badges: readonly string[];
 }
 
@@ -99,6 +101,7 @@ export interface HealthMoverRow {
   readonly volume24hUsd: number | null;
   readonly marketCapUsd: number | null;
   readonly tradeHref: string | null;
+  readonly maxPerpLeverage?: number | null;
 }
 
 export interface MarketHealthMacro {
@@ -187,6 +190,12 @@ export function formatSignedPct(value: number | null | undefined): string {
   if (value > 0) return `+${fixed}%`;
   if (value < 0) return `${MINUS}${fixed}%`;
   return "0.00%";
+}
+
+/** Formats usable perp max leverage as plain compact text (e.g. `20x`), failing closed to `null`. */
+export function formatMaxLeverage(value: number | null | undefined): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 2) return null;
+  return `${Math.floor(value)}x`;
 }
 
 export function pctTone(value: number | null | undefined): "up" | "down" | "flat" {

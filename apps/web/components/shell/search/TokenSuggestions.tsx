@@ -61,7 +61,9 @@ export function SearchResultRow({ item, active, onSelect, onHover }: SearchResul
               >
                 {item.token.tier === "ecosystem" ? "Ecosystem" : "Reviewed"}
               </span>
-              {item.token.hasPerp ? <span className={styles["perpPill"]}>Perp</span> : null}
+              {item.token.maxPerpLeverage != null ? (
+                <span className={styles["leverageNote"]}>{item.token.maxPerpLeverage}x</span>
+              ) : null}
             </span>
           ) : null}
         </span>

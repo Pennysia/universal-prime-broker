@@ -737,6 +737,14 @@
   text-decoration: none;
 }
 
+.leverageNote {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 .sparkCell {
   width: 120px;
 }

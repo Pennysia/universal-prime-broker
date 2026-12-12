@@ -7,6 +7,7 @@ import type { TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
 import {
   buildHealthUrl,
+  formatMaxLeverage,
   formatSignedPct,
   isHealthWire,
   type MarketHealthWire,
@@ -208,7 +209,8 @@ const SAMPLE_HEALTH: MarketHealthWire = {
       change24hPct: 4.82,
       volume24hUsd: 4_800_000_000,
       tradeHref: "/t/SOL",
-      badges: ["Trending #1", "Near ATH", "Perps live"],
+      maxPerpLeverage: 20,
+      badges: ["Trending #1", "Near ATH"],
     },
   ],
   gainers: [
@@ -255,6 +257,10 @@ const SAMPLE_HEALTH: MarketHealthWire = {
 describe("health-types helpers", () => {
   it("formats signed percentages, builds scoped health URLs, and validates wire payloads", () => {
     expect(formatSignedPct(4.82)).toBe("+4.82%");
+    expect(formatMaxLeverage(20)).toBe("20x");
+    expect(formatMaxLeverage(10.8)).toBe("10x");
+    expect(formatMaxLeverage(1)).toBeNull();
+    expect(formatMaxLeverage(null)).toBeNull();
     expect(formatSignedPct(-1.85)).toBe("−1.85%");
     expect(formatSignedPct(null)).toBe("—");
     expect(pctTone(1)).toBe("up");
@@ -347,7 +353,8 @@ describe("MarketHealthTerminal & MarketsHub SSR markup", () => {
     expect(html).toContain("$371.00");
     expect(html).toContain("Tokens to watch");
     expect(html).toContain("Trending #1");
-    expect(html).toContain("Perps live");
+    expect(html).toContain(">20x</span>");
+    expect(html).not.toContain("Perps live");
     expect(html).toContain("Gainers");
     expect(html).toContain("Losers");
     expect(html).toContain("Most active");

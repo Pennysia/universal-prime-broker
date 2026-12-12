@@ -198,7 +198,7 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
     expect(suggestHtml).not.toMatch(/ style\s*=/);
   });
 
-  it("renders Reviewed, Ecosystem, and Perp pills and direct mint action cleanly with zero inline styles", () => {
+  it("renders Reviewed, Ecosystem, plain max-leverage text (no Perp pill), and direct mint action with zero inline styles", () => {
     const ecoMint = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
     const customTokens: SearchableToken[] = [
       {
@@ -211,6 +211,7 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
         tier: "reviewed",
         hasPerp: true,
         perpVenues: ["pacifica", "phoenix"],
+        maxPerpLeverage: 20,
       },
       {
         mint: ecoMint,
@@ -222,13 +223,15 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
         tier: "ecosystem",
         hasPerp: true,
         perpVenues: ["pacifica"],
+        maxPerpLeverage: 10,
       },
     ];
     const solHtml = markup(
       <GlobalSearchView tokens={customTokens} initialOpen initialQuery="sol" />,
     );
     expect(solHtml).toContain(">Reviewed<");
-    expect(solHtml).toContain(">Perp<");
+    expect(solHtml).toContain(">20x<");
+    expect(solHtml).not.toContain(">Perp<");
     expect(solHtml).toContain('href="/t/SOL"');
     expect(solHtml).not.toMatch(/ style\s*=/);
 
@@ -236,7 +239,8 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
       <GlobalSearchView tokens={customTokens} initialOpen initialQuery="popcat" />,
     );
     expect(ecoHtml).toContain(">Ecosystem<");
-    expect(ecoHtml).toContain(">Perp<");
+    expect(ecoHtml).toContain(">10x<");
+    expect(ecoHtml).not.toContain(">Perp<");
     expect(ecoHtml).toContain(`href="/t/${ecoMint}"`);
     expect(ecoHtml).not.toMatch(/ style\s*=/);
 
@@ -273,6 +277,7 @@ describe("lazy universe cache and merging", () => {
               change24hPct: 3.2,
               hasPerp: true,
               perpVenues: ["pacifica", "phoenix"],
+              maxPerpLeverage: 20,
               marketCapRank: 6,
             },
             {
@@ -285,6 +290,7 @@ describe("lazy universe cache and merging", () => {
               change24hPct: -1.1,
               hasPerp: false,
               perpVenues: [],
+              maxPerpLeverage: 1,
               marketCapRank: 180,
             },
             { mint: "", symbol: "BAD", name: "Broken" },
@@ -327,7 +333,9 @@ describe("lazy universe cache and merging", () => {
     expect(merged).toHaveLength(3);
     expect(merged[0]?.tier).toBe("reviewed");
     expect(merged[0]?.hasPerp).toBe(true);
+    expect(merged[0]?.maxPerpLeverage).toBe(20);
     expect(merged[2]?.mint).toBe(ecoMint);
     expect(merged[2]?.tier).toBe("ecosystem");
+    expect(merged[2]?.maxPerpLeverage).toBeNull();
   });
 });

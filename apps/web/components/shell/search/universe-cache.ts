@@ -7,6 +7,7 @@ export interface UniverseSearchToken extends SearchableToken {
   readonly tier: TokenTier;
   readonly hasPerp: boolean;
   readonly perpVenues: readonly string[];
+  readonly maxPerpLeverage: number | null;
   readonly marketCapRank: number | null;
 }
 
@@ -20,6 +21,10 @@ let inflight: Promise<readonly UniverseSearchToken[] | null> | null = null;
 
 function finiteOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function leverageOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 2 ? value : null;
 }
 
 function parseToken(raw: unknown): UniverseSearchToken | null {
@@ -46,6 +51,7 @@ function parseToken(raw: unknown): UniverseSearchToken | null {
     tier,
     hasPerp,
     perpVenues,
+    maxPerpLeverage: leverageOrNull(row["maxPerpLeverage"]),
     marketCapRank: finiteOrNull(row["marketCapRank"]),
   };
 }
@@ -137,6 +143,7 @@ export function mergeUniverseTokens(
       change24hPct: token.change24hPct ?? live?.change24hPct ?? null,
       tier: token.tier ?? "reviewed",
       hasPerp: token.hasPerp ?? live?.hasPerp ?? false,
+      maxPerpLeverage: token.maxPerpLeverage ?? live?.maxPerpLeverage ?? null,
       ...(live?.perpVenues
         ? { perpVenues: live.perpVenues }
         : token.perpVenues

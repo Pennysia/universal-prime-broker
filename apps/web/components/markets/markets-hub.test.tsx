@@ -122,6 +122,7 @@ const SAMPLE_UNIVERSE: TokenUniverseWire = {
       sparkline7d: [165, 172, 180, 185.5],
       hasPerp: true,
       perpVenues: ["pacifica", "phoenix", "jupiter_perps"],
+      maxPerpLeverage: 20,
     },
     ...Array.from({ length: 11 }, (_, idx) => ({
       mint: `${ECO_MINT.slice(0, 38)}t${idx}`,
@@ -192,6 +193,8 @@ describe("/markets scrollable overview & /news editorial page", () => {
     expect(html).toContain('id="overview"');
     expect(html).toContain("Market map");
     expect(html).toContain('id="universe"');
+    expect(html).toContain(">20x</span>");
+    expect(html).not.toContain(">Perp<");
     expect(html).toContain("Show all 12 tokens");
     expect(html).toContain("ECO9");
     expect(html).not.toContain("ECO11");

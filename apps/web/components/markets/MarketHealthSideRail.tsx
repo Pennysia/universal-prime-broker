@@ -11,7 +11,7 @@ import { cx } from "../../lib/ui/cx";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { buildPortfolioSummary } from "../pages/portfolio-math";
 import { TokenLogo } from "../ui/TokenLogo";
-import { formatSignedPct, type HealthWatchItem, pctTone } from "./health-types";
+import { formatMaxLeverage, formatSignedPct, type HealthWatchItem, pctTone } from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
@@ -199,12 +199,16 @@ export function MarketHealthSideRail({
                   : tone === "down"
                     ? styles["toneDown"]
                     : styles["toneFlat"];
+              const leverageLabel = formatMaxLeverage(item.maxPerpLeverage);
               const content = (
                 <>
                   <div className={styles["watchTop"]}>
                     <span className={styles["watchId"]}>
                       <WatchMark item={item} />
                       <span className={styles["watchSym"]}>{item.symbol}</span>
+                      {leverageLabel !== null ? (
+                        <span className={styles["leverageNote"]}>{leverageLabel}</span>
+                      ) : null}
                       <span className={styles["watchName"]}>{item.name}</span>
                     </span>
                     <span className={cx(styles["watchPct"], toneCls)}>

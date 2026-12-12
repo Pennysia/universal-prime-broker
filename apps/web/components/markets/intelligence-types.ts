@@ -128,6 +128,7 @@ export interface UniverseTokenWire {
   readonly sparkline7d: readonly number[] | null;
   readonly hasPerp: boolean;
   readonly perpVenues: readonly string[];
+  readonly maxPerpLeverage?: number | null;
 }
 
 export interface TokenUniverseWire {

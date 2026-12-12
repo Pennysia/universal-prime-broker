@@ -8,6 +8,7 @@ import { Badge } from "../ui/Badge";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
+import { formatMaxLeverage } from "./health-types";
 import {
   type TokenUniverseWire,
   type UniverseTokenWire,
@@ -206,6 +207,7 @@ export function MarketsUniverseTable({
               <tbody>
                 {shown.map((token, idx) => {
                   const href = universeTokenHref(token);
+                  const leverageLabel = formatMaxLeverage(token.maxPerpLeverage);
                   return (
                     <tr key={token.mint}>
                       <td className={styles["muted"]}>{idx + 1}</td>
@@ -220,10 +222,12 @@ export function MarketsUniverseTable({
                           <span className={styles["moverNames"]}>
                             <span className={styles["moverSymRow"]}>
                               <span className={styles["moverSym"]}>{token.symbol}</span>
+                              {leverageLabel !== null ? (
+                                <span className={styles["leverageNote"]}>{leverageLabel}</span>
+                              ) : null}
                               <Badge tone={token.tier === "reviewed" ? "positive" : "neutral"}>
                                 {token.tier === "reviewed" ? "Reviewed" : "Ecosystem"}
                               </Badge>
-                              {token.hasPerp ? <Badge tone="accent">Perp</Badge> : null}
                             </span>
                             <span className={styles["moverName"]}>{token.name}</span>
                           </span>

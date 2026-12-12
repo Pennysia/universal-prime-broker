@@ -355,8 +355,7 @@
   flex: none;
 }
 
-.tierPill,
-.perpPill {
+.tierPill {
   display: inline-flex;
   align-items: center;
   padding: 1px 6px;
@@ -377,9 +376,13 @@
   color: var(--text-muted);
 }
 
-.perpPill {
-  background: var(--positive-soft);
-  color: var(--positive);
+.leverageNote {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .optName {

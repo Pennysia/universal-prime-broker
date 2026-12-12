@@ -19,6 +19,7 @@ export interface SearchableToken {
   readonly tier?: TokenTier;
   readonly hasPerp?: boolean;
   readonly perpVenues?: readonly string[];
+  readonly maxPerpLeverage?: number | null;
 }
 
 export type SearchItemKind = "wallet" | "token" | "category" | "provider" | "route";
