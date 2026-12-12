@@ -21,14 +21,14 @@ import type {
   PerpsOrderBuildRequest,
   PerpsOrderSubmitRequest,
 } from "./order-types";
-import type { PerpsGuardrailConfig, PerpsVenueId } from "./types";
+import { type PerpsGuardrailConfig, type PerpsVenueId, SOLANA_NATIVE_PERPS_VENUES } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
 export const PERPS_ORDERS_BUILD_PATH = "/api/v1/perps/orders/build";
 export const PERPS_ORDERS_SUBMIT_PATH = "/api/v1/perps/orders/:id/submit";
 export const PERPS_ORDERS_STATUS_PATH = "/api/v1/perps/orders/:id";
 
-const VALID_VENUES = new Set<PerpsVenueId>(["pacifica", "phoenix", "jupiter_perps"]);
+const VALID_VENUES = new Set<PerpsVenueId>(SOLANA_NATIVE_PERPS_VENUES);
 const VALID_ACTIONS = new Set<PerpsOrderAction>(["open", "close", "deposit", "withdraw"]);
 const SYMBOL_RE = /^[A-Za-z0-9]{1,16}$/;
 const ORDER_ID_RE = /^po_[A-Za-z0-9_-]{8,40}$/;

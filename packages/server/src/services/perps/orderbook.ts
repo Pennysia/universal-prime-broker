@@ -1,19 +1,28 @@
 /**
- * Live L2 orderbook loader for Solana perpetual venues (Pacifica & Phoenix Perps).
+ * Live L2 orderbook loader for perpetual venues (Pacifica, Phoenix Perps, Hyperliquid, Aster).
  * Strictly zero synthesized levels: fetches real L2 bids/asks, caches with short in-memory SWR
  * (`freshMs: 3_000, staleMs: 10_000`), and fails closed with empty sides and a reason on error.
  */
 import type { UnixMs } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import {
+  asterBookSymbol,
+  type ParsedL2Book,
+  parseAsterBook,
+  parseHyperliquidBook,
+  type RawBookLevel,
+} from "./adapters/omnichain-book";
+import { ASTER_BASE_URL, HYPERLIQUID_INFO_URL } from "./adapters/omnichain-parse";
+import { L2_PERPS_VENUES, type L2PerpsVenueId } from "./types";
+
+export type { L2PerpsVenueId };
 
 export const PACIFICA_BOOK_BASE_URL = "https://api.pacifica.fi/api/v1";
 export const PHOENIX_BOOK_BASE_URL = "https://perp-api.phoenix.trade";
 export const ORDERBOOK_FRESH_MS = 3_000;
 export const ORDERBOOK_STALE_MS = 10_000;
 const MAX_LEVELS = 20;
-
-export type L2PerpsVenueId = "pacifica" | "phoenix";
 
 export interface PerpsBookLevel {
   readonly price: number;
@@ -35,48 +44,25 @@ export interface PerpsOrderbookResponse {
   readonly reason: string | null;
 }
 
-interface RawLevel {
-  price: number;
-  size: number;
-}
-interface ParsedBook {
-  bids: RawLevel[];
-  asks: RawLevel[];
-}
-
-const SYMBOL_MAP: Readonly<Record<string, string>> = {
-  BONK: "kBONK",
-  KBONK: "kBONK",
-  PEPE: "kPEPE",
-  KPEPE: "kPEPE",
-  SHIB: "kSHIB",
-  KSHIB: "kSHIB",
-  CBBTC: "BTC",
-  WBTC: "BTC",
-  WETH: "ETH",
-  WSOL: "SOL",
-  NVDAX: "NVDA",
-  TSLAX: "TSLA",
-  GOOGLX: "GOOGL",
-  METAX: "META",
-  HOODX: "HOOD",
-  CRCLX: "CRCL",
-  MSTRX: "MSTR",
-  QQQX: "QQQ",
-  SPYX: "SP500",
-  GLDX: "XAU",
-  SLVX: "XAG",
-  SKHY: "SKHYNIX",
-};
+const SYMBOL_MAP: ReadonlyMap<string, string> = new Map(
+  (
+    "BONK:kBONK KBONK:kBONK PEPE:kPEPE KPEPE:kPEPE SHIB:kSHIB KSHIB:kSHIB " +
+    "CBBTC:BTC WBTC:BTC WETH:ETH WSOL:SOL NVDAX:NVDA TSLAX:TSLA GOOGLX:GOOGL " +
+    "METAX:META HOODX:HOOD CRCLX:CRCL MSTRX:MSTR QQQX:QQQ SPYX:SP500 " +
+    "GLDX:XAU SLVX:XAG SKHY:SKHYNIX"
+  )
+    .split(" ")
+    .map((p) => p.split(":") as [string, string]),
+);
 
 const CLEAN_SYMBOL_RE = /^[A-Za-z0-9]{1,16}$/;
 
-/** Normalizes user/token symbol to the exact casing expected by Pacifica & Phoenix Perps. */
+/** Normalizes user/token symbol to the exact casing expected by L2 perp venues. */
 export function normalizeBookSymbol(raw: string): string | null {
   const trimmed = raw.trim().replace(/-PERP$/i, "");
   if (!CLEAN_SYMBOL_RE.test(trimmed)) return null;
   const upper = trimmed.toUpperCase();
-  return SYMBOL_MAP[upper] ?? upper;
+  return SYMBOL_MAP.get(upper) ?? upper;
 }
 
 const asObj = (v: unknown): Record<string, unknown> | null =>
@@ -87,51 +73,48 @@ const posNum = (v: unknown): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-const roundClean = (value: number): number => Number(value.toPrecision(12));
+const roundClean = (v: number): number => Number(v.toPrecision(12));
+const nonEmpty = (b: ParsedL2Book | null): ParsedL2Book | null =>
+  b !== null && (b.bids.length > 0 || b.asks.length > 0) ? b : null;
 
-function parseRows(rows: unknown, read: (row: unknown) => RawLevel | null): RawLevel[] | null {
+function parseSide(
+  rows: unknown,
+  read: (r: unknown) => [unknown, unknown] | null,
+): RawBookLevel[] | null {
   if (!Array.isArray(rows)) return null;
-  const out: RawLevel[] = [];
+  const out: RawBookLevel[] = [];
   for (const row of rows) {
-    const level = read(row);
-    if (level === null) return null;
-    out.push(level);
+    const pair = read(row);
+    const price = pair ? posNum(pair[0]) : null;
+    const size = pair ? posNum(pair[1]) : null;
+    if (price === null || size === null) return null;
+    out.push({ price, size });
   }
   return out;
 }
 
 /** Parses Pacifica `GET /api/v1/book?symbol=<SYM>` payload (`data.l: [bids, asks]`). */
-export function parsePacificaBook(json: unknown): ParsedBook | null {
-  const levels = asObj(asObj(json)?.["data"])?.["l"];
-  if (!Array.isArray(levels) || levels.length < 2) return null;
-  const read = (row: unknown): RawLevel | null => {
-    const o = asObj(row);
-    const price = posNum(o?.["p"]);
-    const size = posNum(o?.["a"]);
-    return price !== null && size !== null ? { price, size } : null;
+export function parsePacificaBook(json: unknown): ParsedL2Book | null {
+  const l = asObj(asObj(json)?.["data"])?.["l"];
+  if (!Array.isArray(l) || l.length < 2) return null;
+  const read = (r: unknown): [unknown, unknown] | null => {
+    const o = asObj(r);
+    return o ? [o["p"], o["a"]] : null;
   };
-  const bids = parseRows(levels[0], read);
-  const asks = parseRows(levels[1], read);
-  if (bids === null || asks === null || (bids.length === 0 && asks.length === 0)) return null;
-  return { bids, asks };
+  const [bids, asks] = [parseSide(l[0], read), parseSide(l[1], read)];
+  return bids && asks ? nonEmpty({ bids, asks }) : null;
 }
 
 /** Parses Phoenix Perps `GET /v1/view/orderbook/{symbol}` (`bids: [[price, size]], asks`). */
-export function parsePhoenixBook(json: unknown): ParsedBook | null {
-  const obj = asObj(json);
-  const read = (row: unknown): RawLevel | null => {
-    if (!Array.isArray(row) || row.length < 2) return null;
-    const price = posNum(row[0]);
-    const size = posNum(row[1]);
-    return price !== null && size !== null ? { price, size } : null;
-  };
-  const bids = parseRows(obj?.["bids"], read);
-  const asks = parseRows(obj?.["asks"], read);
-  if (bids === null || asks === null || (bids.length === 0 && asks.length === 0)) return null;
-  return { bids, asks };
+export function parsePhoenixBook(json: unknown): ParsedL2Book | null {
+  const o = asObj(json);
+  const read = (r: unknown): [unknown, unknown] | null =>
+    Array.isArray(r) && r.length >= 2 ? [r[0], r[1]] : null;
+  const [bids, asks] = [parseSide(o?.["bids"], read), parseSide(o?.["asks"], read)];
+  return bids && asks ? nonEmpty({ bids, asks }) : null;
 }
 
-function buildSide(levels: readonly RawLevel[], desc: boolean): PerpsBookLevel[] {
+function buildSide(levels: readonly RawBookLevel[], desc: boolean): PerpsBookLevel[] {
   const byPrice = new Map<number, number>();
   for (const lv of levels) byPrice.set(lv.price, (byPrice.get(lv.price) ?? 0) + lv.size);
   const sorted = [...byPrice.entries()]
@@ -145,9 +128,16 @@ function buildSide(levels: readonly RawLevel[], desc: boolean): PerpsBookLevel[]
   });
 }
 
+const PARSERS: Readonly<Record<L2PerpsVenueId, (j: unknown) => ParsedL2Book | null>> = {
+  pacifica: parsePacificaBook,
+  phoenix: parsePhoenixBook,
+  hyperliquid: parseHyperliquidBook,
+  aster: parseAsterBook,
+};
+
 function consolidateBooks(
   symbol: string,
-  books: readonly { venue: L2PerpsVenueId; book: ParsedBook }[],
+  books: readonly { venue: L2PerpsVenueId; book: ParsedL2Book }[],
   observedAt: UnixMs,
 ): PerpsOrderbookResponse {
   const bids = buildSide(
@@ -158,27 +148,26 @@ function consolidateBooks(
     books.flatMap((b) => b.book.asks),
     false,
   );
-  const bestBid = bids[0]?.price ?? null;
-  const bestAsk = asks[0]?.price ?? null;
-  const midPrice =
-    bestBid !== null && bestAsk !== null ? roundClean((bestBid + bestAsk) / 2) : null;
+  const [bestBid, bestAsk] = [bids[0]?.price ?? null, asks[0]?.price ?? null];
+  const hasTwo = bestBid !== null && bestAsk !== null;
+  const midPrice = hasTwo ? roundClean((bestBid + bestAsk) / 2) : null;
   const spreadBps =
-    bestBid !== null && bestAsk !== null && midPrice !== null && midPrice > 0
-      ? Math.round(((bestAsk - bestBid) / midPrice) * 10_000 * 100) / 100
+    hasTwo && midPrice !== null && midPrice > 0
+      ? Math.round(((bestAsk - bestBid) / midPrice) * 1_000_000) / 100
       : null;
-  const venueIds = books.map((b) => b.venue);
-  const label = venueIds.join("+");
+  const venues = books.map((b) => b.venue);
+  const venue = venues.join("+");
   return {
     symbol,
     mode: "l2",
-    venue: label,
-    venues: venueIds,
+    venue,
+    venues,
     bids,
     asks,
     midPrice,
     spreadBps,
     observedAt,
-    source: label,
+    source: venue,
     reason: null,
   };
 }
@@ -198,18 +187,19 @@ const emptyBook = (symbol: string, reason: string): PerpsOrderbookResponse => ({
 
 function createMemorySwr<V>(clock: Clock, maxAge: number): SwrCache<V> {
   const store = new Map<string, { value: V; storedAt: number }>();
+  const fresh = (key: string) => {
+    const hit = store.get(key);
+    return hit !== undefined && clock.now() - hit.storedAt < maxAge ? hit.value : undefined;
+  };
   return {
     async get(key, load) {
-      const hit = store.get(key);
-      if (hit !== undefined && clock.now() - hit.storedAt < maxAge) return hit.value;
+      const hit = fresh(key);
+      if (hit !== undefined) return hit;
       const value = await load(new AbortController().signal);
       store.set(key, { value, storedAt: clock.now() });
       return value;
     },
-    peek(key) {
-      const hit = store.get(key);
-      return hit === undefined || clock.now() - hit.storedAt >= maxAge ? undefined : hit.value;
-    },
+    peek: fresh,
     delete: (key) => void store.delete(key),
   };
 }
@@ -221,6 +211,8 @@ export interface PerpsOrderbookOptions {
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
+  readonly hyperliquidInfoUrl?: string;
+  readonly asterBaseUrl?: string;
 }
 
 export interface PerpsOrderbookLoader {
@@ -232,34 +224,47 @@ export interface PerpsOrderbookLoader {
 }
 
 export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): PerpsOrderbookLoader {
-  const cache =
-    options.cache !== undefined
-      ? options.cache.create<PerpsOrderbookResponse>("perps.orderbook", {
-          freshMs: ORDERBOOK_FRESH_MS,
-          staleMs: ORDERBOOK_STALE_MS,
-          maxEntries: 120,
-        })
-      : createMemorySwr<PerpsOrderbookResponse>(
-          options.clock,
-          ORDERBOOK_FRESH_MS + ORDERBOOK_STALE_MS,
-        );
+  const cache = options.cache
+    ? options.cache.create<PerpsOrderbookResponse>("perps.orderbook", {
+        freshMs: ORDERBOOK_FRESH_MS,
+        staleMs: ORDERBOOK_STALE_MS,
+        maxEntries: 120,
+      })
+    : createMemorySwr<PerpsOrderbookResponse>(
+        options.clock,
+        ORDERBOOK_FRESH_MS + ORDERBOOK_STALE_MS,
+      );
 
-  async function fetchOne(venue: L2PerpsVenueId, symbol: string, signal: AbortSignal) {
-    const pacBase = options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL;
-    const phxBase = options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL;
-    const url =
-      venue === "pacifica"
-        ? `${pacBase}/book?symbol=${encodeURIComponent(symbol)}`
-        : `${phxBase}/v1/view/orderbook/${encodeURIComponent(symbol)}`;
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (venue === "pacifica" && options.pacificaApiKey != null) {
-      headers["PF-API-KEY"] = options.pacificaApiKey.reveal();
-    }
+  async function fetchOne(
+    venue: L2PerpsVenueId,
+    symbol: string,
+    signal: AbortSignal,
+  ): Promise<ParsedL2Book | null> {
     try {
-      const res = await options.fetchFn(url, { headers, signal });
-      if (!res.ok) return null;
-      const json: unknown = await res.json();
-      return venue === "pacifica" ? parsePacificaBook(json) : parsePhoenixBook(json);
+      const headers: Record<string, string> = { accept: "application/json" };
+      const enc = encodeURIComponent(symbol);
+      let init: RequestInit = { headers, signal };
+      let url: string;
+      if (venue === "hyperliquid") {
+        url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
+        headers["content-type"] = "application/json";
+        init = {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ type: "l2Book", coin: symbol }),
+          signal,
+        };
+      } else if (venue === "pacifica") {
+        url = `${options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL}/book?symbol=${enc}`;
+        if (options.pacificaApiKey != null) headers["PF-API-KEY"] = options.pacificaApiKey.reveal();
+      } else if (venue === "phoenix") {
+        url = `${options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL}/v1/view/orderbook/${enc}`;
+      } else {
+        const sym = encodeURIComponent(asterBookSymbol(symbol));
+        url = `${options.asterBaseUrl ?? ASTER_BASE_URL}/fapi/v1/depth?symbol=${sym}&limit=20`;
+      }
+      const res = await options.fetchFn(url, init);
+      return res.ok ? nonEmpty(PARSERS[venue](await res.json())) : null;
     } catch {
       return null;
     }
@@ -273,12 +278,12 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
       try {
         return await cache.get(key, async (cacheSignal) => {
           const combined = signal ? AbortSignal.any([signal, cacheSignal]) : cacheSignal;
-          const targets: readonly L2PerpsVenueId[] = venue ? [venue] : ["pacifica", "phoenix"];
+          const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;
           const settled = await Promise.all(
             targets.map(async (v) => ({ venue: v, book: await fetchOne(v, symbol, combined) })),
           );
           const valid = settled.filter(
-            (e): e is { venue: L2PerpsVenueId; book: ParsedBook } => e.book !== null,
+            (e): e is { venue: L2PerpsVenueId; book: ParsedL2Book } => e.book !== null,
           );
           if (valid.length === 0) throw new Error("no_orderbook");
           return consolidateBooks(symbol, valid, options.clock.now());

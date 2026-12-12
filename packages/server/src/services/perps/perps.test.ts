@@ -8,85 +8,82 @@ import { createCacheFactory } from "../../infra/cache";
 import { validatePerpsOrder } from "./guardrails";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
 import { createPerpsRoutes } from "./routes";
-import type { PerpsGuardrailConfig, PerpsMarket } from "./types";
+import {
+  ALL_PERPS_VENUES,
+  type PerpsGuardrailConfig,
+  type PerpsMarket,
+  SOLANA_NATIVE_PERPS_VENUES,
+} from "./types";
 import { createPerpsVenueRegistry } from "./venues";
 
 const NOW = unixMs(1_760_000_000_000);
+const okJson = (v: unknown): Response => new Response(JSON.stringify(v), { status: 200 });
 
-function samplePacifica() {
-  return {
-    info: {
-      success: true,
-      data: [
-        {
-          symbol: "SOL",
-          tick_size: "0.01",
-          lot_size: "0.1",
-          max_leverage: 20,
-          min_order_size: "10",
-          max_order_size: "500000",
-        },
-      ],
-    },
-    prices: {
-      success: true,
-      data: [
-        {
-          symbol: "SOL",
-          mark: "100.5",
-          oracle: "100.4",
-          funding: "0.0000125",
-          next_funding: "0.0000125",
-          open_interest: "500000",
-        },
-      ],
-    },
-    fees: {
-      success: true,
-      data: [{ level: 0, taker_fee_rate: "0.0004" }],
-    },
-  };
-}
-
-function samplePhoenix() {
-  return {
-    markets: [
+const samplePacifica = () => ({
+  info: {
+    success: true,
+    data: [
       {
         symbol: "SOL",
-        marketStatus: "active",
-        takerFee: 0.00035,
-        leverageTiers: [{ maxLeverage: 15, maxSizeBaseLots: 100000 }],
-        riskFactors: { maintenanceBps: 200 },
-        fundingIntervalSeconds: 3600,
-        minNotionalUsd: "10",
-        statsSnapshot: {
-          markPrice: "100.2",
-          indexPrice: "100.4",
-          fundingRatePercentage: "0.002",
-          openInterestUsd: "40000000",
-        },
+        tick_size: "0.01",
+        lot_size: "0.1",
+        max_leverage: 20,
+        min_order_size: "10",
+        max_order_size: "500000",
       },
     ],
-  };
-}
-
-function sampleJupiter() {
-  return {
-    markets: [
+  },
+  prices: {
+    success: true,
+    data: [
       {
-        symbol: "SOL-PERP",
-        markPrice: "100.3",
-        indexPrice: "100.4",
-        fundingRateHourlyBps: 0.45,
-        openInterestUsd: "120000000",
-        maxLeverage: 50,
-        minNotionalUsd: "10",
-        takerFeeBps: 6,
-        maintenanceMarginBps: 100,
+        symbol: "SOL",
+        mark: "100.5",
+        oracle: "100.4",
+        funding: "0.0000125",
+        next_funding: "0.0000125",
+        open_interest: "500000",
       },
     ],
-  };
-}
+  },
+  fees: { success: true, data: [{ level: 0, taker_fee_rate: "0.0004" }] },
+});
+
+const samplePhoenix = () => ({
+  markets: [
+    {
+      symbol: "SOL",
+      marketStatus: "active",
+      takerFee: 0.00035,
+      leverageTiers: [{ maxLeverage: 15, maxSizeBaseLots: 100000 }],
+      riskFactors: { maintenanceBps: 200 },
+      fundingIntervalSeconds: 3600,
+      minNotionalUsd: "10",
+      statsSnapshot: {
+        markPrice: "100.2",
+        indexPrice: "100.4",
+        fundingRatePercentage: "0.002",
+        openInterestUsd: "40000000",
+      },
+    },
+  ],
+});
+
+const sampleJupiter = () => ({
+  markets: [
+    {
+      symbol: "SOL-PERP",
+      markPrice: "100.3",
+      indexPrice: "100.4",
+      fundingRateHourlyBps: 0.45,
+      openInterestUsd: "120000000",
+      maxLeverage: 50,
+      minNotionalUsd: "10",
+      takerFeeBps: 6,
+      maintenanceMarginBps: 100,
+    },
+  ],
+});
 
 function makeMarket(overrides: Partial<PerpsMarket> = {}): PerpsMarket {
   return {
@@ -174,7 +171,10 @@ describe("perps/venues & parse", () => {
       },
     });
 
-    const results = await registry.listAll(new AbortController().signal);
+    const results = await registry.listAll(
+      new AbortController().signal,
+      SOLANA_NATIVE_PERPS_VENUES,
+    );
     expect(results).toEqual([
       { ok: false, venue: "pacifica", reason: "unreachable" },
       { ok: false, venue: "phoenix", reason: "rate_limited" },
@@ -222,7 +222,7 @@ describe("perps/venues & parse", () => {
       },
     });
 
-    const pending = registry.listAll(new AbortController().signal);
+    const pending = registry.listAll(new AbortController().signal, SOLANA_NATIVE_PERPS_VENUES);
     // Let fast venues (pacifica, jupiter_perps) finish Response.json() before firing phoenix's hung timer.
     await new Promise<void>((r) => setImmediate(r));
     timers.tick(2_000);
@@ -282,69 +282,73 @@ describe("perps/guardrails", () => {
   });
 
   it("refuses disabled perps, disallowed venues, stale snapshots, missing fees, and guardrail breaches", () => {
-    const market = makeMarket();
-    const order = { symbol: "SOL", side: "long" as const, collateralUsd: "100", leverage: 5 };
-
-    expect(
-      validatePerpsOrder(order, market, baseConfig({ perpsEnabled: false }), NOW),
-    ).toMatchObject({ ok: false, code: "perps_disabled" });
-
-    expect(
-      validatePerpsOrder(order, market, baseConfig({ allowedVenues: ["phoenix"] }), NOW),
-    ).toMatchObject({ ok: false, code: "venue_not_allowed" });
-
-    expect(
-      validatePerpsOrder(
-        order,
-        makeMarket({ observedAt: unixMs(NOW - 61_000) }),
-        baseConfig(),
-        NOW,
-      ),
-    ).toMatchObject({ ok: false, code: "stale_market" });
-
-    expect(
-      validatePerpsOrder(order, makeMarket({ takerFeeBps: null }), baseConfig(), NOW),
-    ).toMatchObject({ ok: false, code: "fee_unknown" });
-
-    expect(
-      validatePerpsOrder({ ...order, collateralUsd: "0" }, market, baseConfig(), NOW),
-    ).toMatchObject({ ok: false, code: "invalid_collateral" });
-
-    expect(
-      validatePerpsOrder({ ...order, leverage: 12 }, market, baseConfig({ maxLeverage: 10 }), NOW),
-    ).toMatchObject({ ok: false, code: "leverage_exceeds_config" });
-
-    expect(
-      validatePerpsOrder(
-        { ...order, leverage: 8 },
-        makeMarket({ maxLeverage: 5 }),
-        baseConfig({ maxLeverage: 10 }),
-        NOW,
-      ),
-    ).toMatchObject({ ok: false, code: "leverage_exceeds_market" });
-
-    expect(
-      validatePerpsOrder(
-        { ...order, collateralUsd: "1000", leverage: 6 },
-        market,
-        baseConfig({ maxNotionalUsd: 5_000 }),
-        NOW,
-      ),
-    ).toMatchObject({ ok: false, code: "notional_exceeds_max" });
-
-    expect(
-      validatePerpsOrder(
-        { ...order, collateralUsd: "2", leverage: 2 },
-        makeMarket({ minNotionalUsd: "10" }),
-        baseConfig(),
-        NOW,
-      ),
-    ).toMatchObject({ ok: false, code: "notional_below_min" });
+    const m = makeMarket();
+    const o = { symbol: "SOL", side: "long" as const, collateralUsd: "100", leverage: 5 };
+    const cfg = baseConfig();
+    const cases = [
+      [validatePerpsOrder(o, m, baseConfig({ perpsEnabled: false }), NOW), "perps_disabled"],
+      [
+        validatePerpsOrder(o, m, baseConfig({ allowedVenues: ["phoenix"] }), NOW),
+        "venue_not_allowed",
+      ],
+      [
+        validatePerpsOrder(o, makeMarket({ observedAt: unixMs(NOW - 61_000) }), cfg, NOW),
+        "stale_market",
+      ],
+      [validatePerpsOrder(o, makeMarket({ takerFeeBps: null }), cfg, NOW), "fee_unknown"],
+      [validatePerpsOrder({ ...o, collateralUsd: "0" }, m, cfg, NOW), "invalid_collateral"],
+      [
+        validatePerpsOrder({ ...o, leverage: 12 }, m, baseConfig({ maxLeverage: 10 }), NOW),
+        "leverage_exceeds_config",
+      ],
+      [
+        validatePerpsOrder({ ...o, leverage: 8 }, makeMarket({ maxLeverage: 5 }), cfg, NOW),
+        "leverage_exceeds_market",
+      ],
+      [
+        validatePerpsOrder({ ...o, collateralUsd: "1000", leverage: 6 }, m, cfg, NOW),
+        "notional_exceeds_max",
+      ],
+      [
+        validatePerpsOrder(
+          { ...o, collateralUsd: "2", leverage: 2 },
+          makeMarket({ minNotionalUsd: "10" }),
+          cfg,
+          NOW,
+        ),
+        "notional_below_min",
+      ],
+    ] as const;
+    for (const [res, code] of cases) expect(res).toMatchObject({ ok: false, code });
   });
 });
 
+const OMNI_FIXTURES: Readonly<Record<string, string>> = {
+  hyperliquid:
+    '[{"universe":[{"name":"SOL","maxLeverage":20}]},[{"markPx":"100.1","oraclePx":"100.1","funding":"0.00001","openInterest":"800000"}]]',
+  "orderly.org/v1/public/futures":
+    '{"data":{"rows":[{"symbol":"PERP_SOL_USDC","mark_price":100.25,"index_price":100.2,"est_funding_rate":0.0001,"open_interest":50000}]}}',
+  "orderly.org/v1/public/info":
+    '{"data":{"rows":[{"symbol":"PERP_SOL_USDC","base_imr":0.05,"base_mmr":0.025,"min_notional":10,"funding_period":8}]}}',
+  orderBookDetails:
+    '{"order_book_details":[{"market_id":2,"symbol":"SOL","market_type":"perp","status":"active","mark_price":"100.05","index_price":"100.05","min_initial_margin_fraction":500,"maintenance_margin_fraction":250,"taker_fee":"0.0002","open_interest_usd":"50000000","min_quote_amount":"10"}]}',
+  "funding-rates":
+    '{"funding_rates":[{"exchange":"lighter","market_id":2,"symbol":"SOL","rate":0.00008}]}',
+  premiumIndex:
+    '[{"symbol":"SOLUSDT","markPrice":"100.15","indexPrice":"100.15","lastFundingRate":"0.0001"}]',
+  exchangeInfo:
+    '{"symbols":[{"symbol":"SOLUSDT","baseAsset":"SOL","quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING","requiredMarginPercent":"5","maintMarginPercent":"2.5","filters":[{"filterType":"MIN_NOTIONAL","notional":"5"}]}]}',
+};
+
 describe("perps/routes", () => {
-  function setup(opts: { perpsEnabled?: boolean; failAll?: boolean; failPhoenix?: boolean } = {}) {
+  function setup(
+    opts: {
+      perpsEnabled?: boolean;
+      failAll?: boolean;
+      failPhoenix?: boolean;
+      includeOmnichain?: boolean;
+    } = {},
+  ) {
     const clock = fixedClock(NOW);
     const timers = fakeTimers(clock);
     const log = captureLog();
@@ -353,17 +357,16 @@ describe("perps/routes", () => {
     const fetchFn: typeof fetch = async (input) => {
       if (opts.failAll) return new Response("down", { status: 503 });
       const url = String(input);
-      if (url.endsWith("/info")) return new Response(JSON.stringify(pac.info), { status: 200 });
-      if (url.endsWith("/info/prices"))
-        return new Response(JSON.stringify(pac.prices), { status: 200 });
-      if (url.endsWith("/info/fees"))
-        return new Response(JSON.stringify(pac.fees), { status: 200 });
+      if (url.includes("pacifica") && url.endsWith("/info")) return okJson(pac.info);
+      if (url.endsWith("/info/prices")) return okJson(pac.prices);
+      if (url.endsWith("/info/fees")) return okJson(pac.fees);
       if (url.includes("phoenix")) {
-        if (opts.failPhoenix) return new Response("down", { status: 503 });
-        return new Response(JSON.stringify(samplePhoenix()), { status: 200 });
+        return opts.failPhoenix ? new Response("down", { status: 503 }) : okJson(samplePhoenix());
       }
-      if (url.includes("jup.ag")) {
-        return new Response(JSON.stringify(sampleJupiter()), { status: 200 });
+      if (url.includes("jup.ag")) return okJson(sampleJupiter());
+      if (opts.includeOmnichain) {
+        const hit = Object.entries(OMNI_FIXTURES).find(([needle]) => url.includes(needle));
+        if (hit !== undefined) return new Response(hit[1], { status: 200 });
       }
       return new Response("not found", { status: 404 });
     };
@@ -373,7 +376,12 @@ describe("perps/routes", () => {
       clock,
       jupiterPerpsUrl: "https://perps.jup.ag/v1/market-stats",
     });
-    const config = baseConfig({ perpsEnabled: opts.perpsEnabled ?? true });
+    const config = baseConfig({
+      perpsEnabled: opts.perpsEnabled ?? true,
+      allowedVenues: opts.includeOmnichain
+        ? [...ALL_PERPS_VENUES]
+        : [...SOLANA_NATIVE_PERPS_VENUES],
+    });
     const app = routeHarness(createPerpsRoutes({ venues, config }), { clock, log, timers });
     return { app };
   }
@@ -455,5 +463,33 @@ describe("perps/routes", () => {
       }),
     );
     expect(disabledRes.status).toBe(503);
+  });
+
+  it("lists and ranks all 7 Solana-native and omnichain venues on /markets and /preview", async () => {
+    const { app } = setup({ includeOmnichain: true });
+    const mRes = await app.fetch("/api/v1/perps/markets");
+    expect(mRes.status).toBe(200);
+    const mBody = (await mRes.json()) as {
+      marketsBySymbol: Record<string, PerpsMarket[]>;
+      venues: { venue: string; ok: boolean }[];
+    };
+    expect(mBody.venues).toHaveLength(ALL_PERPS_VENUES.length);
+    expect(mBody.venues.every((v) => v.ok)).toBe(true);
+    expect(mBody.marketsBySymbol["SOL"]?.map((m) => m.venue)).toEqual([...ALL_PERPS_VENUES]);
+
+    const pRes = await app.fetch(
+      jsonPost("/api/v1/perps/preview", {
+        symbol: "SOL",
+        side: "long",
+        collateralUsd: "100",
+        leverage: 5,
+      }),
+    );
+    expect(pRes.status).toBe(200);
+    const pBody = (await pRes.json()) as { previews: { venue: string }[]; refusals: unknown[] };
+    expect(pBody.refusals).toHaveLength(0);
+    expect(pBody.previews).toHaveLength(7);
+    expect(pBody.previews[0]?.venue).toBe("lighter");
+    expect(pBody.previews[pBody.previews.length - 1]?.venue).toBe("pacifica");
   });
 });

@@ -12,13 +12,15 @@ import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { PerpsAccountLoader } from "./account";
 import { rankAndAnnotatePreviews, summarizeGuardrails, validatePerpsOrder } from "./guardrails";
 import { type L2PerpsVenueId, normalizeBookSymbol, type PerpsOrderbookLoader } from "./orderbook";
-import type {
-  PerpsGuardrailConfig,
-  PerpsMarket,
-  PerpsOrderInput,
-  PerpsOrderPreview,
-  PerpsRefusalCode,
-  PerpsVenueId,
+import {
+  ALL_PERPS_VENUES,
+  L2_PERPS_VENUES,
+  type PerpsGuardrailConfig,
+  type PerpsMarket,
+  type PerpsOrderInput,
+  type PerpsOrderPreview,
+  type PerpsRefusalCode,
+  type PerpsVenueId,
 } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
@@ -29,12 +31,8 @@ export const PERPS_PREVIEW_PATH = "/api/v1/perps/preview";
 
 const MAX_BODY_BYTES = 2_048;
 const SYMBOL_RE = /^[A-Z0-9]{1,16}$/;
-const VALID_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>([
-  "pacifica",
-  "phoenix",
-  "jupiter_perps",
-]);
-const VALID_L2_VENUES: ReadonlySet<string> = new Set<L2PerpsVenueId>(["pacifica", "phoenix"]);
+const VALID_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(ALL_PERPS_VENUES);
+const VALID_L2_VENUES: ReadonlySet<string> = new Set<L2PerpsVenueId>(L2_PERPS_VENUES);
 
 export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
@@ -62,7 +60,7 @@ const BookQuerySchema: Schema<{ symbol: string; venue?: L2PerpsVenueId }> = {
     const rawVenue = obj["venue"];
     if (rawVenue !== undefined) {
       if (typeof rawVenue !== "string" || !VALID_L2_VENUES.has(rawVenue)) {
-        return { ok: false, issues: ["venue must be pacifica or phoenix"] };
+        return { ok: false, issues: [`venue must be one of: ${L2_PERPS_VENUES.join(", ")}`] };
       }
       return { ok: true, value: { symbol, venue: rawVenue as L2PerpsVenueId } };
     }
@@ -122,7 +120,7 @@ const PreviewBodySchema: Schema<PerpsOrderInput> = {
     let venue: PerpsVenueId | undefined;
     if (rawVenue !== undefined) {
       if (typeof rawVenue !== "string" || !VALID_VENUES.has(rawVenue)) {
-        return { ok: false, issues: ["venue must be pacifica, phoenix, or jupiter_perps"] };
+        return { ok: false, issues: [`venue must be one of: ${ALL_PERPS_VENUES.join(", ")}`] };
       }
       venue = rawVenue as PerpsVenueId;
     }

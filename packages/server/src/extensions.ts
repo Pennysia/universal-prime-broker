@@ -28,12 +28,16 @@ import { createPerpsAccountLoader } from "./services/perps/account";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
-import type { PerpsGuardrailConfig, PerpsVenueId } from "./services/perps/types";
+import {
+  ALL_PERPS_VENUES,
+  type PerpsGuardrailConfig,
+  type PerpsVenueId,
+} from "./services/perps/types";
 import { createPerpsVenueRegistry } from "./services/perps/venues";
 
 const MAX_ORDERS_PER_WALLET = 200;
-const DEFAULT_PERPS_VENUES: readonly PerpsVenueId[] = ["pacifica", "phoenix", "jupiter_perps"];
-const VALID_PERPS_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(DEFAULT_PERPS_VENUES);
+const DEFAULT_PERPS_VENUES: readonly PerpsVenueId[] = ALL_PERPS_VENUES;
+const VALID_PERPS_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(ALL_PERPS_VENUES);
 
 export interface ObservedOrders {
   readonly store: OrderStore;

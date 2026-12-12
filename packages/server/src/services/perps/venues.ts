@@ -1,14 +1,30 @@
 /**
- * Solana Perps venue registry (Pacifica, Phoenix Perps, Jupiter Perps) using injected `fetch`,
- * on-chain Solana RPC decoding for Jupiter Perps (zero undocumented APIs), fail-closed error
- * handling (zero synthesized prices), and SWR memory caching.
+ * Multi-venue Perps registry (Solana-native Pacifica, Phoenix Perps, Jupiter Perps + omnichain
+ * Hyperliquid, Orderly, Lighter, Aster) using injected `fetch`, on-chain RPC decoding for
+ * Jupiter Perps, fail-closed error handling (zero synthesized prices), and SWR memory caching.
  */
 import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import {
+  ASTER_BASE_URL,
+  HYPERLIQUID_INFO_URL,
+  LIGHTER_BASE_URL,
+  ORDERLY_BASE_URL,
+  parseAsterMarkets,
+  parseHyperliquidMarkets,
+  parseLighterMarkets,
+  parseOrderlyMarkets,
+} from "./adapters/omnichain-parse";
 import { loadJupiterPerpsOnChain } from "./jupiter-onchain";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
-import type { PerpsMarket, PerpsVenueErrorReason, PerpsVenueId, PerpsVenueResult } from "./types";
+import {
+  ALL_PERPS_VENUES,
+  type PerpsMarket,
+  type PerpsVenueErrorReason,
+  type PerpsVenueId,
+  type PerpsVenueResult,
+} from "./types";
 
 export const PACIFICA_BASE_URL = "https://api.pacifica.fi/api/v1";
 export const PHOENIX_BASE_URL = "https://perp-api.phoenix.trade";
@@ -18,7 +34,6 @@ const DEFAULT_FRESH_MS = 5_000;
 const DEFAULT_STALE_MS = 25_000;
 const DEFAULT_VENUE_TIMEOUT_MS = 4_500;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1_000;
-const ALL_VENUES: readonly PerpsVenueId[] = ["pacifica", "phoenix", "jupiter_perps"];
 
 export interface PerpsVenueOptions {
   readonly fetchFn: FetchFn;
@@ -32,6 +47,10 @@ export interface PerpsVenueOptions {
   readonly phoenixBaseUrl?: string;
   /** Optional legacy JSON endpoint override for tests; production uses on-chain RPC. */
   readonly jupiterPerpsUrl?: string;
+  readonly hyperliquidInfoUrl?: string;
+  readonly orderlyBaseUrl?: string;
+  readonly lighterBaseUrl?: string;
+  readonly asterBaseUrl?: string;
   readonly freshMs?: number;
   readonly staleMs?: number;
   readonly venueTimeoutMs?: number;
@@ -42,6 +61,16 @@ class VenueFetchError extends Error {
   constructor(reason: PerpsVenueErrorReason) {
     super(reason);
     this.reason = reason;
+  }
+}
+
+async function readJsonResponse(res: Response): Promise<unknown> {
+  if (res.status === 429) throw new VenueFetchError("rate_limited");
+  if (!res.ok) throw new VenueFetchError("unreachable");
+  try {
+    return await res.json();
+  } catch {
+    throw new VenueFetchError("bad_response");
   }
 }
 
@@ -57,13 +86,27 @@ async function fetchJson(
   } catch {
     throw new VenueFetchError("unreachable");
   }
-  if (res.status === 429) throw new VenueFetchError("rate_limited");
-  if (!res.ok) throw new VenueFetchError("unreachable");
+  return readJsonResponse(res);
+}
+
+async function postJson(
+  fetchFn: FetchFn,
+  url: string,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<unknown> {
+  let res: Response;
   try {
-    return await res.json();
+    res = await fetchFn(url, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
   } catch {
-    throw new VenueFetchError("bad_response");
+    throw new VenueFetchError("unreachable");
   }
+  return readJsonResponse(res);
 }
 
 function createMemorySwr<V>(clock: Clock, freshMs: number, staleMs: number): SwrCache<V> {
@@ -106,7 +149,7 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       ? options.cache.create<readonly PerpsMarket[]>("perps-venues", {
           freshMs,
           staleMs,
-          maxEntries: 8,
+          maxEntries: 16,
         })
       : createMemorySwr<readonly PerpsMarket[]>(options.clock, freshMs, staleMs);
 
@@ -135,6 +178,43 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
         fetchJson(options.fetchFn, `${base}/v1/markets/stats/latest`, signal).catch(() => null),
       ]);
       const parsed = parsePhoenixMarkets(marketsBody, now, statsBody);
+      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (venue === "hyperliquid") {
+      const url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
+      const body = await postJson(options.fetchFn, url, { type: "metaAndAssetCtxs" }, signal);
+      const parsed = parseHyperliquidMarkets(body, now);
+      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (venue === "orderly") {
+      const base = options.orderlyBaseUrl ?? ORDERLY_BASE_URL;
+      const [futuresBody, infoBody] = await Promise.all([
+        fetchJson(options.fetchFn, `${base}/v1/public/futures`, signal),
+        fetchJson(options.fetchFn, `${base}/v1/public/info`, signal).catch(() => null),
+      ]);
+      const parsed = parseOrderlyMarkets(futuresBody, infoBody, now);
+      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (venue === "lighter") {
+      const base = options.lighterBaseUrl ?? LIGHTER_BASE_URL;
+      const [detailsBody, fundingBody] = await Promise.all([
+        fetchJson(options.fetchFn, `${base}/api/v1/orderBookDetails`, signal),
+        fetchJson(options.fetchFn, `${base}/api/v1/funding-rates`, signal).catch(() => null),
+      ]);
+      const parsed = parseLighterMarkets(detailsBody, fundingBody, now);
+      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
+      return parsed;
+    }
+    if (venue === "aster") {
+      const base = options.asterBaseUrl ?? ASTER_BASE_URL;
+      const [premiumBody, exchangeInfoBody] = await Promise.all([
+        fetchJson(options.fetchFn, `${base}/fapi/v1/premiumIndex`, signal),
+        fetchJson(options.fetchFn, `${base}/fapi/v1/exchangeInfo`, signal).catch(() => null),
+      ]);
+      const parsed = parseAsterMarkets(premiumBody, exchangeInfoBody, now);
       if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
       return parsed;
     }
@@ -197,7 +277,6 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       });
       return { ok: true, venue, markets };
     } catch (err) {
-      // Suppress unhandled rejection if caller aborted before shared flight settled.
       void shared.catch(() => {});
       const reason = err instanceof VenueFetchError ? err.reason : "unreachable";
       return { ok: false, venue, reason };
@@ -208,6 +287,7 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
 
   return {
     fetchVenue,
-    listAll: (signal, venues = ALL_VENUES) => Promise.all(venues.map((v) => fetchVenue(v, signal))),
+    listAll: (signal, venues = ALL_PERPS_VENUES) =>
+      Promise.all(venues.map((v) => fetchVenue(v, signal))),
   };
 }
