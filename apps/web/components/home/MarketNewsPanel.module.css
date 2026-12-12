@@ -1,15 +1,14 @@
-/* Transparent-frame 3-stacked image-overlay news carousel paired beside Categories. */
+/* Full-width center-focused horizontal peek news carousel with bottom-anchored image scrim. */
 
-.col {
+.section {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  height: 100%;
   gap: 18px;
+  width: 100%;
   min-width: 0;
 }
 
-.colHead {
+.head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,34 +52,121 @@
   text-decoration: none;
 }
 
-/* No filled outer container — capsules sit directly over the page background. */
 .panel {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  background: transparent;
-  border: 0;
-  overflow: visible;
 }
 
-.stage {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  height: auto;
-  min-height: 0;
+/* 16% | 68% | 16% proportional peek track with exact gap distribution (0px overflow). */
+.track {
+  display: grid;
+  grid-template-columns: minmax(0, 16fr) minmax(0, 68fr) minmax(0, 16fr);
+  gap: 14px;
+  height: 372px;
+  align-items: stretch;
+  width: 100%;
   min-width: 0;
   overflow: hidden;
   touch-action: pan-y;
 }
 
-.capsuleStack {
+.trackSingle {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.peekBtn {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  flex: 1;
+  justify-content: flex-end;
   min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  opacity: 0.54;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.peekBtn:hover {
+  opacity: 0.78;
+  border-color: var(--border-strong);
+}
+
+.peekLeft {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 88%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 88%);
+}
+
+.peekRight {
+  mask-image: linear-gradient(270deg, transparent 0%, #000 88%);
+  -webkit-mask-image: linear-gradient(270deg, transparent 0%, #000 88%);
+}
+
+.peekBody {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 20px 18px;
+  pointer-events: none;
+}
+
+.peekHeadline {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
+.centerSlot {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.centerCard {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 28px 32px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  color: var(--text);
+  text-decoration: none;
+  overflow: hidden;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.centerCard:hover {
+  border-color: var(--border-strong);
+  text-decoration: none;
 }
 
 .slideInNext {
@@ -113,31 +199,6 @@
   }
 }
 
-/* Individual story capsule: border line only, zero background color, stretches evenly. */
-.capsule {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-  min-height: 172px;
-  padding: 20px 24px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: transparent;
-  color: var(--text);
-  text-decoration: none;
-  overflow: hidden;
-  transition: border-color var(--dur-1) var(--ease);
-}
-
-.capsule:hover {
-  border-color: var(--border-strong);
-  text-decoration: none;
-}
-
 .bgImg {
   position: absolute;
   inset: 0;
@@ -148,15 +209,21 @@
   transition: transform var(--dur-2) var(--ease);
 }
 
+.centerCard:hover .bgImg {
+  transform: scale(1.03);
+}
+
+/* Bottom-anchored gradient: crystal-clear upper half, high-contrast legibility over bottom text. */
 .scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
   background: linear-gradient(
-    90deg,
-    rgb(8 8 12 / 0.88) 0%,
-    rgb(8 8 12 / 0.7) 58%,
-    rgb(8 8 12 / 0.42) 100%
+    0deg,
+    rgb(6 6 10 / 0.92) 0%,
+    rgb(6 6 10 / 0.72) 24%,
+    rgb(6 6 10 / 0.28) 42%,
+    transparent 54%
   );
   pointer-events: none;
 }
@@ -193,59 +260,38 @@
   position: relative;
   z-index: 2;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  line-height: 1.35;
-  letter-spacing: var(--tracking-tight);
+  font-size: clamp(22px, 2.15vw, 28px);
+  font-weight: var(--weight-bold);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
 
-@media (max-width: 1020px) {
-  .capsuleStack {
-    gap: 10px;
-  }
-
-  .capsule {
-    min-height: 124px;
-    padding: 14px 16px;
-  }
-}
-
-@media (max-width: 560px) {
-  .headline {
-    font-size: var(--text-md);
-  }
-}
-
-/* High-contrast light typography over full-bleed photo scrim (both light & dark themes). */
-.capsuleImg {
+/* High-contrast light typography over full-bleed photo bottom gradient (both light & dark themes). */
+.cardImg {
   color: #ffffff;
 }
 
-.capsuleImg .kicker,
-.capsuleImg .extIcon {
-  color: rgb(255 255 255 / 0.82);
+.cardImg .kicker,
+.cardImg .extIcon {
+  color: rgb(255 255 255 / 0.84);
 }
 
-.capsuleImg .headline {
+.cardImg .headline,
+.cardImg .peekHeadline {
   color: #ffffff;
 }
 
-.capsule:hover .bgImg {
-  transform: scale(1.03);
-}
-
-/* Transparent pager row cleanly underneath the 3 capsules. */
 .navFoot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 10px 2px 0;
+  padding: 12px 2px 0;
   border-top: 0;
   background: transparent;
 }
@@ -309,6 +355,41 @@
   background: var(--text);
 }
 
+@media (max-width: 900px) {
+  .track {
+    grid-template-columns: minmax(0, 10fr) minmax(0, 80fr) minmax(0, 10fr);
+    gap: 10px;
+    height: 310px;
+  }
+
+  .centerCard {
+    padding: 22px 24px;
+  }
+
+  .peekBody {
+    padding: 16px 12px;
+  }
+}
+
+@media (max-width: 680px) {
+  .track {
+    grid-template-columns: minmax(0, 1fr);
+    height: 260px;
+  }
+
+  .peekBtn {
+    display: none;
+  }
+
+  .centerCard {
+    padding: 20px;
+  }
+
+  .headline {
+    font-size: 20px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .slideInNext,
   .slideInPrev {
@@ -319,7 +400,7 @@
     transition: none;
   }
 
-  .capsule:hover .bgImg {
+  .centerCard:hover .bgImg {
     transform: none;
   }
 }

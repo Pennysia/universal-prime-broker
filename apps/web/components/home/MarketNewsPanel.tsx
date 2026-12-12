@@ -95,22 +95,64 @@ function CapsuleLink(p: {
   );
 }
 
+function CoverBackdrop({ imageUrl }: { readonly imageUrl: string | null }) {
+  if (!imageUrl) return null;
+  return (
+    <>
+      {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+      <img
+        src={imageUrl}
+        alt=""
+        className={styles["bgImg"]}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+      <span className={styles["scrim"]} aria-hidden="true" />
+    </>
+  );
+}
+
+function PeekCard(p: {
+  readonly slide: MarketNewsSlide;
+  readonly side: "left" | "right";
+  readonly onClick: () => void;
+}) {
+  const isLeft = p.side === "left";
+  return (
+    <button
+      type="button"
+      className={cx(
+        styles["peekBtn"],
+        isLeft ? styles["peekLeft"] : styles["peekRight"],
+        p.slide.imageUrl !== null && styles["cardImg"],
+      )}
+      aria-label={`${isLeft ? "Previous" : "Next"} news: ${p.slide.headline}`}
+      onClick={p.onClick}
+    >
+      <CoverBackdrop imageUrl={p.slide.imageUrl} />
+      <span className={styles["peekBody"]}>
+        <span className={styles["kicker"]}>{p.slide.kicker}</span>
+        <span className={styles["peekHeadline"]}>{p.slide.headline}</span>
+      </span>
+    </button>
+  );
+}
+
 export interface MarketNewsPanelProps {
   readonly tokens: readonly EnrichedToken[];
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Transparent-frame 3-stacked image-overlay news carousel paired beside Categories. */
+/** Full-width center-focused horizontal peek news carousel with bottom-anchored image scrim. */
 export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanelProps) {
-  const pages = chunkNewsPages(buildNewsSlides(tokens, intelligence), NEWS_PER_PAGE);
-  const count = pages.length;
+  const slides = buildNewsSlides(tokens, intelligence);
+  const count = slides.length;
   const [nav, setNav] = useState<{ idx: number; dir: "next" | "prev" | null }>({
     idx: 0,
     dir: null,
   });
-  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const active = count > 0 ? ((nav.idx % count) + count) % count : 0;
-  const currentStories = pages[active] ?? [];
 
   const step = (delta: number) => {
     if (count <= 1) return;
@@ -124,22 +166,30 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
     setNav({ idx: ((i % count) + count) % count, dir: i >= active ? "next" : "prev" });
   };
 
-  useStageSwipe(stageRef, step);
+  useStageSwipe(trackRef, step);
+
+  if (count === 0) return null;
+
+  const cur = slides[active];
+  if (!cur) return null;
+  const prev = count > 1 ? (slides[(active - 1 + count) % count] ?? null) : null;
+  const next = count > 1 ? (slides[(active + 1) % count] ?? null) : null;
 
   const onTabsKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowLeft") step(-1);
     else if (e.key === "ArrowRight") step(1);
   };
 
-  const stackCls = cx(
-    styles["capsuleStack"],
+  const centerCls = cx(
+    styles["centerCard"],
+    cur.imageUrl !== null && styles["cardImg"],
     nav.dir === "next" && styles["slideInNext"],
     nav.dir === "prev" && styles["slideInPrev"],
   );
 
   return (
-    <div className={styles["col"]}>
-      <div className={styles["colHead"]}>
+    <section className={styles["section"]} aria-labelledby="market-news-heading">
+      <div className={styles["head"]}>
         <h2 id="market-news-heading" className={styles["sectionTitle"]}>
           News.
         </h2>
@@ -149,42 +199,28 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
       </div>
 
       <div className={styles["panel"]}>
-        <div ref={stageRef} className={styles["stage"]} role="tabpanel" aria-label="Market news">
-          <div key={active} className={stackCls}>
-            {currentStories.map((slide) => {
-              const hasImg = slide.imageUrl !== null;
-              return (
-                <CapsuleLink
-                  key={slide.id}
-                  slide={slide}
-                  className={cx(styles["capsule"], hasImg && styles["capsuleImg"])}
-                >
-                  {slide.imageUrl ? (
-                    <>
-                      {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-                      <img
-                        src={slide.imageUrl}
-                        alt=""
-                        className={styles["bgImg"]}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                      <span className={styles["scrim"]} aria-hidden="true" />
-                    </>
-                  ) : null}
+        <div
+          ref={trackRef}
+          className={cx(styles["track"], count <= 1 && styles["trackSingle"])}
+          role="tabpanel"
+          aria-label="Market news"
+        >
+          {prev ? <PeekCard slide={prev} side="left" onClick={() => step(-1)} /> : null}
 
-                  <span className={styles["capTop"]}>
-                    <span className={styles["kicker"]}>{slide.kicker}</span>
-                    <span className={styles["extIcon"]} aria-hidden="true">
-                      ↗
-                    </span>
-                  </span>
-
-                  <span className={styles["headline"]}>{slide.headline}</span>
-                </CapsuleLink>
-              );
-            })}
+          <div className={styles["centerSlot"]}>
+            <CapsuleLink key={cur.id} slide={cur} className={centerCls}>
+              <CoverBackdrop imageUrl={cur.imageUrl} />
+              <span className={styles["capTop"]}>
+                <span className={styles["kicker"]}>{cur.kicker}</span>
+                <span className={styles["extIcon"]} aria-hidden="true">
+                  ↗
+                </span>
+              </span>
+              <span className={styles["headline"]}>{cur.headline}</span>
+            </CapsuleLink>
           </div>
+
+          {next ? <PeekCard slide={next} side="right" onClick={() => step(1)} /> : null}
         </div>
 
         <div className={styles["navFoot"]}>
@@ -205,9 +241,9 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
             aria-label="News pages"
             onKeyDown={onTabsKey}
           >
-            {pages.map((page, i) => (
+            {slides.map((slide, i) => (
               <button
-                key={page[0]?.id ?? i}
+                key={slide.id}
                 type="button"
                 role="tab"
                 aria-selected={i === active}
@@ -232,6 +268,6 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
