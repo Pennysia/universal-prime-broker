@@ -297,7 +297,9 @@ describe("SignInModalView", () => {
     expect(html.toLowerCase()).not.toContain("passkey");
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');
-    expect(html).toContain("Protected by Privy");
+    expect(html).toContain("Protected by");
+    expect(html).toContain(">privy<");
+    expect(html).toContain("<ellipse");
     expect(html.indexOf("your@email.com")).toBeLessThan(html.indexOf(">or<"));
     expect(html.indexOf(">or<")).toBeLessThan(html.indexOf("Continue with Google"));
     expect(html.indexOf("Continue with Google")).toBeLessThan(html.indexOf("Continue with Apple"));

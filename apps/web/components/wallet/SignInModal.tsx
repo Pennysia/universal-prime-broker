@@ -143,17 +143,15 @@ export function SignInModalView(p: SignInModalViewProps) {
         </button>
 
         <div className={styles["header"]}>
-          <span className={styles["badge"]}>
-            <svg
-              className={styles["icon"]}
-              width="28"
-              height="28"
-              viewBox="80 84 350 348"
-              aria-hidden="true"
-            >
-              <path d={PENNYSIA_PATH} fill="currentColor" />
-            </svg>
-          </span>
+          <svg
+            className={styles["brandMark"]}
+            width="36"
+            height="36"
+            viewBox="80 84 350 348"
+            aria-hidden="true"
+          >
+            <path d={PENNYSIA_PATH} fill="currentColor" />
+          </svg>
           <h2 id={titleId} className={styles["title"]}>
             Sign in to start trading
           </h2>
@@ -268,7 +266,22 @@ export function SignInModalView(p: SignInModalViewProps) {
             </Link>
             .
           </p>
-          <p className={styles["privy"]}>Protected by Privy</p>
+          <p className={styles["privy"]}>
+            <span>Protected by</span>
+            <span className={styles["privyBrand"]}>
+              <svg
+                className={styles["privyMark"]}
+                width="13"
+                height="15"
+                viewBox="0 0 12 14"
+                aria-hidden="true"
+              >
+                <circle cx="6" cy="5.2" r="4.4" fill="currentColor" />
+                <ellipse cx="6" cy="12.2" rx="3.2" ry="1.1" fill="currentColor" />
+              </svg>
+              <span className={styles["privyWord"]}>privy</span>
+            </span>
+          </p>
         </div>
       </div>
     </div>
