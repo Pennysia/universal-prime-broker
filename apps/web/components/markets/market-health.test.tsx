@@ -270,6 +270,8 @@ describe("health-types helpers", () => {
     );
     expect(shortSectorLabel("decentralized-exchange", "Decentralized Exchange (DEX)")).toBe("DEX");
     expect(shortSectorLabel("real-world-assets-rwa", "Real World Assets (RWA)")).toBe("RWA");
+    expect(shortSectorLabel("smart-contract-platform", "Smart Contract Platform")).toBe("Smart L1");
+    expect(shortSectorLabel("tokenized-stock", "Tokenized Stock")).toBe("xStocks");
     expect(sectorBarScaleMax([0.4, -0.8, 1.1, 1.5, 2.2, 75.5])).toBe(2.5);
   });
 });
@@ -319,7 +321,7 @@ describe("MarketHealthTerminal & MarketsHub SSR markup", () => {
       />,
     );
 
-    expect(html).toContain("24/7 Live");
+    expect(html).toContain("24/7 live · CoinGecko");
     expect(html).toContain("All Crypto");
     expect(html).toContain("Solana");
     expect(html).toContain("RWA");
@@ -345,9 +347,9 @@ describe("MarketHealthTerminal & MarketsHub SSR markup", () => {
     expect(html.match(/Clear (industry|submarket) filter/g)).toHaveLength(1);
   });
 
-  it("mounts MarketHealthTerminal cleanly inside MarketsHub above existing intelligence sections", () => {
+  it("mounts MarketHealthTerminal cleanly inside MarketsHub Overview tab", () => {
     const html = markup(<MarketsHub initialHealth={SAMPLE_HEALTH} initialIntelligence={null} />);
-    expect(html).toContain("Health map");
+    expect(html).toContain(">Overview</button>");
     expect(html).toContain("Market map");
     expect(html).toContain("Trending #1");
     expect(html).not.toMatch(/ style\s*=/);

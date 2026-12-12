@@ -66,7 +66,7 @@ function TileVisual({
         y={tile.y}
         width={tile.width}
         height={tile.height}
-        rx={2}
+        rx={1.5}
         className={cx(styles["mapTileRect"], TONE_CLASS[tile.tone])}
       />
       {tile.labelTier !== "none" ? (
@@ -122,7 +122,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
         changeWindow: period,
         groupHeaderH: 20,
         groupGap: 6,
-        tileGap: 2,
+        tileGap: 1.5,
       }),
     [groups, metric, period],
   );
@@ -138,7 +138,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
           {activeSubmarket !== null ? (
             <button
               type="button"
-              className={styles["crumbChip"]}
+              className={styles["crumbBtn"]}
               onClick={props.onClearSubmarket}
               title="Back to all sectors"
             >
@@ -151,26 +151,35 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
         </div>
 
         <div className={styles["mapControls"]}>
-          <fieldset className={styles["scopeGroup"]} aria-label="Treemap tile sizing metric">
+          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap tile sizing metric">
             {METRICS.map(([id, text]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={metric === id}
-                className={cx(styles["scopeBtn"], metric === id && styles["scopeBtnActive"])}
+                className={cx(
+                  styles["inlineLinkBtn"],
+                  metric === id && styles["inlineLinkBtnActive"],
+                )}
                 onClick={() => props.onMetricChange(id)}
               >
                 {text}
               </button>
             ))}
           </fieldset>
-          <fieldset className={styles["scopeGroup"]} aria-label="Treemap color change period">
+          <span className={styles["controlDivider"]} aria-hidden="true">
+            ·
+          </span>
+          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap color change period">
             {PERIODS.map(([id, text]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={period === id}
-                className={cx(styles["scopeBtn"], period === id && styles["scopeBtnActive"])}
+                className={cx(
+                  styles["inlineLinkBtn"],
+                  period === id && styles["inlineLinkBtnActive"],
+                )}
                 onClick={() => props.onPeriodChange(id)}
               >
                 {text}
@@ -229,10 +238,6 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
 
                 {g.tiles.map((tile) => {
                   const pctText = formatSignedPct(tile.changePct);
-                  const cls = cx(
-                    styles["mapTileGroup"],
-                    readout?.id === tile.token.id && styles["mapTileSelected"],
-                  );
                   const href =
                     tile.token.tradeHref ?? `/markets?asset=${encodeURIComponent(tile.token.id)}`;
                   return (
@@ -240,7 +245,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                       key={tile.token.id}
                       href={href}
                       aria-label={`${tile.token.symbol} (${tile.token.name}) ${pctText}`}
-                      className={cls}
+                      className={styles["mapTileGroup"]}
                       onMouseEnter={() => setHovered(tile.token)}
                       onFocus={() => setHovered(tile.token)}
                       onClick={(e) => {

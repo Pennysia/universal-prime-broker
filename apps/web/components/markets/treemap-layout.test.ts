@@ -152,8 +152,8 @@ describe("layoutMarketMap", () => {
       token("orca", "ORCA", 12_000, 4_000, 2.4, { change1hPct: 0.8, change7dPct: 3.2 }),
     ]),
     group("meme", "Meme", [
-      token("bonk", "BONK", 30_000, 18_000, 9.1),
-      token("wif", "WIF", 18_000, 14_000, -3.4),
+      token("bonk", "BONK", 30_000, 28_000, 9.1),
+      token("wif", "WIF", 18_000, 22_000, -3.4),
     ]),
   ];
 
@@ -224,6 +224,87 @@ describe("layoutMarketMap", () => {
     expect(btc7d?.tone).toBe("up3");
     expect(eth1h?.tone).toBe("down1");
     expect(eth7d?.tone).toBe("up2");
+  });
+
+  it("damps mega-cap dominance (e.g. BTC) so smaller sectors stay readable while preserving monotonicity", () => {
+    const realistic: readonly TreemapGroupInput[] = [
+      group("l1", "Layer 1", [
+        token("btc", "BTC", 950e9, 25e9, 1.6),
+        token("eth", "ETH", 180e9, 10e9, 0.3),
+        token("sol", "SOL", 35e9, 3.2e9, 0.7),
+        token("bnb", "BNB", 80e9, 1.5e9, 1.2),
+        token("xrp", "XRP", 65e9, 2.0e9, -0.5),
+      ]),
+      group("stable", "Stablecoins", [
+        token("usdt", "USDT", 172e9, 37e9, 0.02),
+        token("usdc", "USDC", 60e9, 10e9, 0.01),
+        token("usds", "USDS", 8e9, 0.5e9, 0.0),
+      ]),
+      group("defi", "DeFi", [
+        token("hype", "HYPE", 14e9, 0.9e9, 3.1),
+        token("aave", "AAVE", 4e9, 0.4e9, 1.8),
+        token("jup", "JUP", 2.5e9, 0.3e9, 2.2),
+        token("ray", "RAY", 1.8e9, 0.25e9, -1.1),
+      ]),
+      group("rwa", "RWA", [
+        token("ondo", "ONDO", 3.5e9, 0.3e9, 2.5),
+        token("paxg", "PAXG", 2.2e9, 0.15e9, 0.6),
+        token("nvda", "NVDAx", 1.4e9, 0.1e9, 4.1),
+      ]),
+      group("meme", "Memes", [
+        token("doge", "DOGE", 22e9, 1.8e9, -1.4),
+        token("pepe", "PEPE", 4.5e9, 0.8e9, 5.2),
+        token("bonk", "BONK", 1.9e9, 0.4e9, 3.9),
+      ]),
+    ];
+
+    const W = 920;
+    const H = 560;
+    const laid = layoutMarketMap(realistic, {
+      width: W,
+      height: H,
+      metric: "marketCap",
+      groupHeaderH: 20,
+      groupGap: 6,
+      tileGap: 2,
+    });
+
+    expect(laid).toHaveLength(5);
+    assertPairwiseDisjoint(laid);
+
+    const l1 = laid.find((g) => g.group.id === "l1");
+    const btc = l1?.tiles.find((t) => t.token.id === "btc");
+    const eth = l1?.tiles.find((t) => t.token.id === "eth");
+    const sol = l1?.tiles.find((t) => t.token.id === "sol");
+    expect(btc).toBeDefined();
+    expect(eth).toBeDefined();
+    expect(sol).toBeDefined();
+    if (!btc || !eth || !sol) return;
+
+    // Raw token marketCapUsd is preserved untouched for display.
+    expect(btc.token.marketCapUsd).toBe(950e9);
+    expect(btc.weight).toBe(950e9);
+
+    // Damping keeps BTC well below 35% of the canvas (linear would give >55%).
+    const btcShare = (btc.width * btc.height) / (W * H);
+    expect(btcShare).toBeLessThan(0.35);
+    expect(btcShare).toBeGreaterThan(0.12);
+
+    // Monotonicity strictly holds: BTC > ETH > SOL in both raw cap and rendered area.
+    expect(btc.width * btc.height).toBeGreaterThan(eth.width * eth.height);
+    expect(eth.width * eth.height).toBeGreaterThan(sol.width * sol.height);
+
+    // Smaller sectors (DeFi, RWA, Memes) gain dramatic readability over linear shares.
+    const totalRawCap = realistic.reduce((acc, g) => acc + g.marketCapUsd, 0);
+    for (const sectorId of ["defi", "rwa", "meme"]) {
+      const g = laid.find((entry) => entry.group.id === sectorId);
+      expect(g).toBeDefined();
+      if (!g) continue;
+      const areaShare = (g.width * g.height) / (W * H);
+      const linearShare = g.group.marketCapUsd / totalRawCap;
+      expect(areaShare).toBeGreaterThan(linearShare * 3);
+      expect(areaShare).toBeGreaterThan(0.025);
+    }
   });
 
   it("fails closed on empty groups, non-positive bounds, and zero/null weights", () => {

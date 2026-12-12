@@ -23,7 +23,7 @@ export interface MarketHealthSectorsProps {
   readonly onToggleSubmarket: (sector: HealthSectorRow) => void;
 }
 
-/** Left column of the Market Health Terminal: diverging-bar Sectors card + Breadth card. */
+/** Left column of the Market Health Terminal: diverging-bar Sectors card + continuous Breadth card. */
 export function MarketHealthSectors({
   sectors,
   breadth,
@@ -47,11 +47,7 @@ export function MarketHealthSectors({
           <h2 id="mh-sectors-h" className={styles["cardTitle"]}>
             Sectors
           </h2>
-          {activeSubmarket !== null ? (
-            <span className={styles["cardHint"]}>Filtered</span>
-          ) : (
-            <span className={styles["cardHint"]}>24h</span>
-          )}
+          {activeSubmarket !== null ? <span className={styles["cardHint"]}>Filtered</span> : null}
         </div>
 
         {visible.length === 0 ? (
@@ -67,7 +63,7 @@ export function MarketHealthSectors({
               const label = shortSectorLabel(sector.id, sector.name);
               const mag =
                 pct !== null && Number.isFinite(pct) && pct !== 0
-                  ? Math.max(3, Math.min(BAR_HALF, (Math.abs(pct) / scaleMax) * BAR_HALF))
+                  ? Math.max(4, Math.min(BAR_HALF, (Math.abs(pct) / scaleMax) * BAR_HALF))
                   : 0;
               const rectX = tone === "up" ? BAR_HALF : BAR_HALF - mag;
 
@@ -99,11 +95,11 @@ export function MarketHealthSectors({
                       {mag > 0 ? (
                         <rect
                           x={rectX}
-                          y={1}
+                          y={0.5}
                           width={mag}
-                          height={BAR_VIEW_H - 2}
+                          height={BAR_VIEW_H - 1}
                           rx={2}
-                          className={tone === "up" ? styles["svgFillUp"] : styles["svgFillDown"]}
+                          className={tone === "up" ? styles["svgBarUp"] : styles["svgBarDown"]}
                         />
                       ) : null}
                     </svg>
@@ -162,20 +158,26 @@ export function MarketHealthSectors({
             breadth !== null ? `${up} advancing versus ${down} declining` : "Breadth loading"
           }
         >
-          <rect x={0} y={0} width={100} height={6} rx={3} className={styles["svgTrack"]} />
-          {upWidth > 0 ? (
-            <rect x={0} y={0} width={upWidth} height={6} rx={3} className={styles["svgFillUp"]} />
-          ) : null}
-          {downWidth > 0 ? (
-            <rect
-              x={upWidth}
-              y={0}
-              width={downWidth}
-              height={6}
-              rx={3}
-              className={styles["svgFillDown"]}
-            />
-          ) : null}
+          <defs>
+            <clipPath id="mh-breadth-clip">
+              <rect x={0} y={0} width={100} height={6} rx={3} />
+            </clipPath>
+          </defs>
+          <g clipPath="url(#mh-breadth-clip)">
+            <rect x={0} y={0} width={100} height={6} className={styles["svgTrack"]} />
+            {upWidth > 0 ? (
+              <rect x={0} y={0} width={upWidth} height={6} className={styles["svgBarUp"]} />
+            ) : null}
+            {downWidth > 0 ? (
+              <rect
+                x={upWidth}
+                y={0}
+                width={downWidth}
+                height={6}
+                className={styles["svgBarDown"]}
+              />
+            ) : null}
+          </g>
         </svg>
 
         <dl className={styles["breadthFoot"]}>

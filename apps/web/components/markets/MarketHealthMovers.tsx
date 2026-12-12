@@ -26,16 +26,16 @@ function MoverCard({
   columnLabel,
   mode,
   rows,
-  seeAllHref,
   loading,
+  onSeeAll,
 }: {
   readonly id: string;
   readonly title: string;
   readonly columnLabel: string;
   readonly mode: "change" | "volume";
   readonly rows: readonly HealthMoverRow[];
-  readonly seeAllHref: string;
   readonly loading: boolean;
+  readonly onSeeAll?: (() => void) | undefined;
 }) {
   const visible = rows.slice(0, 5);
   return (
@@ -44,9 +44,15 @@ function MoverCard({
         <h2 id={id} className={styles["cardTitle"]}>
           {title}
         </h2>
-        <a href={seeAllHref} className={styles["seeAllLink"]}>
-          See all →
-        </a>
+        {onSeeAll !== undefined ? (
+          <button type="button" className={styles["seeAllBtn"]} onClick={onSeeAll}>
+            See all →
+          </button>
+        ) : (
+          <a href="#universe" className={styles["seeAllLink"]}>
+            See all →
+          </a>
+        )}
       </div>
 
       {visible.length === 0 ? (
@@ -115,6 +121,7 @@ export interface MarketHealthMoversProps {
   readonly losers: readonly HealthMoverRow[];
   readonly mostActive: readonly HealthMoverRow[];
   readonly loading: boolean;
+  readonly onSeeAllUniverse?: (() => void) | undefined;
 }
 
 /** Bottom 3-up equal cards: Gainers, Losers, and Most active. */
@@ -123,6 +130,7 @@ export function MarketHealthMovers({
   losers,
   mostActive,
   loading,
+  onSeeAllUniverse,
 }: MarketHealthMoversProps) {
   return (
     <div className={styles["bottomGrid"]}>
@@ -132,8 +140,8 @@ export function MarketHealthMovers({
         columnLabel="Change"
         mode="change"
         rows={gainers}
-        seeAllHref="#movers"
         loading={loading}
+        onSeeAll={onSeeAllUniverse}
       />
       <MoverCard
         id="mh-losers-h"
@@ -141,8 +149,8 @@ export function MarketHealthMovers({
         columnLabel="Change"
         mode="change"
         rows={losers}
-        seeAllHref="#movers"
         loading={loading}
+        onSeeAll={onSeeAllUniverse}
       />
       <MoverCard
         id="mh-active-h"
@@ -150,8 +158,8 @@ export function MarketHealthMovers({
         columnLabel="Traded"
         mode="volume"
         rows={mostActive}
-        seeAllHref="#universe"
         loading={loading}
+        onSeeAll={onSeeAllUniverse}
       />
     </div>
   );

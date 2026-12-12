@@ -83,6 +83,7 @@ export interface SectorWire {
 export interface NewsArticleWire {
   readonly title: string;
   readonly url: string;
+  readonly imageUrl?: string | null;
   readonly sourceName: string | null;
   readonly author: string | null;
   readonly postedAt: number | null;
@@ -155,6 +156,19 @@ export function formatRelativeAge(postedAt: number | null, nowMs: number): strin
 
 export function safeHttpsHref(url: string): string | null {
   return url.startsWith("https://") ? url : null;
+}
+
+/** Validates CSP-allowed CoinGecko article cover image URLs. */
+export function safeNewsImageUrl(url: string | null | undefined): string | null {
+  if (typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (
+    trimmed.startsWith("https://assets.coingecko.com/") ||
+    trimmed.startsWith("https://coin-images.coingecko.com/")
+  ) {
+    return trimmed;
+  }
+  return null;
 }
 
 export function moverTokenHref(item: {

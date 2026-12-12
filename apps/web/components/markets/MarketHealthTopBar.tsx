@@ -26,7 +26,7 @@ export interface MarketHealthTopBarProps {
   readonly onClearSubmarket: () => void;
 }
 
-/** Top utility bar: live status pulse, scope switcher, drill-down breadcrumbs, and live benchmarks. */
+/** Whisper-quiet single-row utility bar: inline scope links, live feed label, breadcrumbs, and benchmarks. */
 export function MarketHealthTopBar({
   scope,
   industry,
@@ -54,38 +54,43 @@ export function MarketHealthTopBar({
   return (
     <div className={styles["topBar"]}>
       <div className={styles["topLeft"]}>
-        <span className={styles["liveBadge"]}>
-          <span className={styles["liveDot"]} aria-hidden="true" />
-          <span className={styles["liveStrong"]}>24/7 Live</span>
-          <span className={styles["liveSep"]} aria-hidden="true">
-            ·
-          </span>
-          <span>CoinGecko</span>
-        </span>
-
-        <fieldset className={styles["scopeGroup"]} aria-label="Market scope">
-          {HEALTH_SCOPES.map((item) => {
+        <fieldset className={styles["inlineScopeRow"]} aria-label="Market scope">
+          {HEALTH_SCOPES.map((item, idx) => {
             const active = scope === item.id;
             return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                className={cx(styles["scopeBtn"], active && styles["scopeBtnActive"])}
-                onClick={() => onSelectScope(item.id)}
-              >
-                {item.label}
-              </button>
+              <span key={item.id} className={styles["inlineScopeItem"]}>
+                {idx > 0 ? (
+                  <span className={styles["inlineSep"]} aria-hidden="true">
+                    ·
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  className={cx(styles["inlineLinkBtn"], active && styles["inlineLinkBtnActive"])}
+                  onClick={() => onSelectScope(item.id)}
+                >
+                  {item.label}
+                </button>
+              </span>
             );
           })}
         </fieldset>
 
+        <span className={styles["liveSep"]} aria-hidden="true">
+          ·
+        </span>
+        <span className={styles["liveMeta"]}>24/7 live · CoinGecko</span>
+
         {showIndustryChip || submarket !== null ? (
           <nav className={styles["crumbRow"]} aria-label="Active drill-down filter">
+            <span className={styles["liveSep"]} aria-hidden="true">
+              /
+            </span>
             {showIndustryChip && activeIndustryObj !== null ? (
               <button
                 type="button"
-                className={styles["crumbChip"]}
+                className={styles["crumbBtn"]}
                 onClick={() => onSelectIndustry(null)}
                 title="Clear industry filter"
               >
@@ -96,7 +101,7 @@ export function MarketHealthTopBar({
             {submarket !== null ? (
               <button
                 type="button"
-                className={styles["crumbChip"]}
+                className={styles["crumbBtn"]}
                 onClick={onClearSubmarket}
                 title="Clear submarket filter"
               >

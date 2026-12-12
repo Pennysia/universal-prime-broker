@@ -1,57 +1,164 @@
 "use client";
 
-import { formatRelativeAge, type NewsArticleWire, safeHttpsHref } from "./intelligence-types";
+import {
+  formatRelativeAge,
+  type NewsArticleWire,
+  safeHttpsHref,
+  safeNewsImageUrl,
+} from "./intelligence-types";
 import styles from "./MarketsHub.module.css";
 
 export interface MarketsNewsSectionProps {
   readonly news: readonly NewsArticleWire[];
   readonly nowMs: number;
+  readonly showEmpty?: boolean;
 }
 
-/** Latest crypto news & articles section (`#news`) backed by CoinGecko `/news`. */
-export function MarketsNewsSection({ news, nowMs }: MarketsNewsSectionProps) {
+function NewsCover({
+  imageUrl,
+  sourceName,
+}: {
+  readonly imageUrl: string | null;
+  readonly sourceName: string;
+}) {
+  if (imageUrl !== null) {
+    return (
+      <div className={styles["newsMediaWrap"]}>
+        {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+        <img
+          src={imageUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className={styles["newsCoverImg"]}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className={styles["newsMediaWrap"]} aria-hidden="true">
+      <svg
+        className={styles["newsCoverFallback"]}
+        viewBox="0 0 320 180"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <rect x={0} y={0} width={320} height={180} className={styles["newsFallbackBg"]} />
+        <line x1={0} y1={135} x2={320} y2={65} className={styles["newsFallbackLine"]} />
+        <line x1={0} y1={155} x2={320} y2={105} className={styles["newsFallbackLine"]} />
+        <text x={20} y={158} className={styles["newsFallbackText"]}>
+          {sourceName}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+/** Editorial photo newsroom (`#news`) backed by CoinGecko `/news`. */
+export function MarketsNewsSection({ news, nowMs, showEmpty = false }: MarketsNewsSectionProps) {
+  const articles = news
+    .map((article) => {
+      const href = safeHttpsHref(article.url);
+      if (href === null) return null;
+      return {
+        article,
+        href,
+        imageUrl: safeNewsImageUrl(article.imageUrl),
+        source: article.sourceName ?? "CoinGecko",
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  if (articles.length === 0) {
+    if (!showEmpty) return null;
+    return (
+      <section id="news" className={styles["section"]} aria-labelledby="news-heading">
+        <div className={styles["sectionHead"]}>
+          <h2 id="news-heading">Crypto news</h2>
+          <span className={styles["sectionHint"]}>
+            Curated by CoinGecko News API · articles open on original publisher
+          </span>
+        </div>
+        <p className={styles["emptyBox"]}>No live news articles returned right now.</p>
+      </section>
+    );
+  }
+
+  const [lead, ...rest] = articles;
+
   return (
     <section id="news" className={styles["section"]} aria-labelledby="news-heading">
       <div className={styles["sectionHead"]}>
-        <h2 id="news-heading">Latest crypto news</h2>
-        <span className={styles["sectionHint"]}>Live CoinGecko news feed</span>
+        <h2 id="news-heading">Crypto news</h2>
+        <span className={styles["sectionHint"]}>
+          Curated by CoinGecko News API · articles open on original publisher
+        </span>
       </div>
-      {news.length === 0 ? (
-        <p className={styles["emptyBox"]}>No live news articles returned right now.</p>
-      ) : (
-        <ul className={styles["newsGrid"]}>
-          {news.map((article) => {
-            const safeUrl = safeHttpsHref(article.url);
-            if (safeUrl === null) return null;
-            return (
-              <li key={safeUrl}>
-                <a
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles["newsCard"]}
-                >
-                  <span className={styles["newsMeta"]}>
-                    <span className={styles["newsSource"]}>
-                      {article.sourceName ?? "CoinGecko"}
-                    </span>
-                    <span>{formatRelativeAge(article.postedAt, nowMs)}</span>
+
+      {lead !== undefined ? (
+        <a
+          href={lead.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles["newsLead"]}
+        >
+          <div className={styles["newsLeadMedia"]}>
+            <NewsCover imageUrl={lead.imageUrl} sourceName={lead.source} />
+          </div>
+          <div className={styles["newsLeadBody"]}>
+            <div className={styles["newsMeta"]}>
+              <span className={styles["newsSource"]}>{lead.source}</span>
+              <span>{formatRelativeAge(lead.article.postedAt, nowMs)}</span>
+            </div>
+            <h3 className={styles["newsLeadTitle"]}>{lead.article.title}</h3>
+            {lead.article.relatedCoinIds.length > 0 ? (
+              <div className={styles["newsTagRow"]}>
+                {lead.article.relatedCoinIds.slice(0, 4).map((coin) => (
+                  <span key={coin} className={styles["newsTagPill"]}>
+                    {coin}
                   </span>
-                  <span className={styles["newsTitle"]}>{article.title}</span>
+                ))}
+              </div>
+            ) : null}
+            <div className={styles["newsFoot"]}>
+              <span>{lead.article.author ?? "Editorial"}</span>
+              <span className={styles["newsReadCta"]}>Read on {lead.source} ↗</span>
+            </div>
+          </div>
+        </a>
+      ) : null}
+
+      {rest.length > 0 ? (
+        <ul className={styles["newsPhotoGrid"]}>
+          {rest.map((item) => (
+            <li key={item.href}>
+              <a
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles["newsPhotoCard"]}
+              >
+                <NewsCover imageUrl={item.imageUrl} sourceName={item.source} />
+                <div className={styles["newsPhotoBody"]}>
+                  <span className={styles["newsMeta"]}>
+                    <span className={styles["newsSource"]}>{item.source}</span>
+                    <span>{formatRelativeAge(item.article.postedAt, nowMs)} ↗</span>
+                  </span>
+                  <span className={styles["newsPhotoTitle"]}>{item.article.title}</span>
                   <span className={styles["newsFoot"]}>
-                    {article.author ? <span>{article.author}</span> : null}
-                    {article.relatedCoinIds.length > 0 ? (
+                    <span>{item.article.author ?? item.source}</span>
+                    {item.article.relatedCoinIds.length > 0 ? (
                       <span className={styles["newsTags"]}>
-                        {article.relatedCoinIds.slice(0, 3).join(" · ")}
+                        {item.article.relatedCoinIds.slice(0, 2).join(" · ")}
                       </span>
                     ) : null}
                   </span>
-                </a>
-              </li>
-            );
-          })}
+                </div>
+              </a>
+            </li>
+          ))}
         </ul>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -25,6 +25,7 @@ export interface MarketHealthTerminalProps {
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialBalances?: WalletBalances | null;
   readonly initialMarket?: readonly TokenMarketData[];
+  readonly onSeeAllUniverse?: (() => void) | undefined;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -37,6 +38,7 @@ export function MarketHealthTerminal({
   initialHealth,
   initialBalances,
   initialMarket,
+  onSeeAllUniverse,
   fetchFn = defaultFetch,
 }: MarketHealthTerminalProps) {
   const [scope, setScope] = useState<MarketHealthScope>(initialHealth?.scope ?? "global");
@@ -201,6 +203,7 @@ export function MarketHealthTerminal({
         losers={health?.losers ?? []}
         mostActive={health?.mostActive ?? []}
         loading={loading}
+        onSeeAllUniverse={onSeeAllUniverse}
       />
     </section>
   );

@@ -7,6 +7,7 @@ import {
   type MarketIntelligenceWire,
   moverTokenHref,
   safeHttpsHref,
+  safeNewsImageUrl,
   type TokenUniverseWire,
   universeTokenHref,
 } from "./intelligence-types";
@@ -117,14 +118,25 @@ const SAMPLE_INTEL: MarketIntelligenceWire = {
     {
       title: "Solana DEX volume reaches weekly high",
       url: "https://www.coingecko.com/en/news/solana-dex",
+      imageUrl: "https://assets.coingecko.com/articles/images/solana-cover.jpg",
       sourceName: "CoinGecko News",
       author: "Editorial",
       postedAt: NOW - 45 * 60_000,
-      relatedCoinIds: ["solana"],
+      relatedCoinIds: ["solana", "jupiter"],
+    },
+    {
+      title: "Second editorial story with fallback cover",
+      url: "https://www.coingecko.com/en/news/second-story",
+      imageUrl: "https://evil.example.com/tracker.png",
+      sourceName: "Decrypt",
+      author: "Staff",
+      postedAt: NOW - 90 * 60_000,
+      relatedCoinIds: ["bitcoin"],
     },
     {
       title: "Unsafe protocol link should be dropped",
       url: "javascript:alert(1)",
+      imageUrl: null,
       sourceName: "Bad",
       author: null,
       postedAt: NOW,
@@ -189,12 +201,16 @@ const SAMPLE_UNIVERSE: TokenUniverseWire = {
   ],
 };
 
-describe("/markets CoinGecko Market Intelligence Hub", () => {
-  it("formats relative ages, validates https URLs, and maps token links cleanly", () => {
+describe("/markets tabbed CoinGecko Intelligence Hub", () => {
+  it("formats relative ages, validates https URLs & CoinGecko cover images, and maps token links", () => {
     expect(formatRelativeAge(NOW - 30 * 60_000, NOW)).toBe("30m ago");
     expect(formatRelativeAge(NOW - 3 * 3_600_000, NOW)).toBe("3h ago");
     expect(safeHttpsHref("https://coingecko.com/news")).toBe("https://coingecko.com/news");
     expect(safeHttpsHref("javascript:alert(1)")).toBeNull();
+    expect(safeNewsImageUrl("https://assets.coingecko.com/articles/images/a.jpg")).toBe(
+      "https://assets.coingecko.com/articles/images/a.jpg",
+    );
+    expect(safeNewsImageUrl("https://evil.example.com/x.jpg")).toBeNull();
     expect(moverTokenHref({ reviewedSymbol: "SOL", solanaMint: SOL_MINT })).toBe("/t/SOL");
     expect(moverTokenHref({ reviewedSymbol: null, solanaMint: ECO_MINT })).toBe(`/t/${ECO_MINT}`);
     const [first, second] = SAMPLE_UNIVERSE.tokens;
@@ -204,37 +220,80 @@ describe("/markets CoinGecko Market Intelligence Hub", () => {
     if (second !== undefined) expect(universeTokenHref(second)).toBe(`/t/${ECO_MINT}`);
   });
 
-  it("renders macro strip, SOL sentiment bar, sectors, movers, pools, universe, and safe news with zero inline styles", () => {
-    const html = markup(
+  it("renders sleek underline tabs and switches cleanly across Overview, Universe, DEX Pools, and News photo room", () => {
+    const overviewHtml = markup(
       <MarketsHub
+        initialTab="overview"
         initialIntelligence={SAMPLE_INTEL}
         initialUniverse={SAMPLE_UNIVERSE}
         nowMs={NOW}
       />,
     );
-    expect(html).toContain("<h1>Markets &amp; intelligence</h1>");
-    expect(html).toContain("215 Solana assets");
-    expect(html).toContain("$1.73T");
-    expect(html).toContain("BTC 54.1%");
-    expect(html).toContain("Hyperliquid");
-    expect(html).toContain("65.1% Bullish");
-    expect(html).toContain("Solana Ecosystem");
-    expect(html).toContain("SOL / USDC");
-    expect(html).toContain("1200B / 800S");
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain(`href="/t/${ECO_MINT}"`);
-    expect(html).toContain("Reviewed");
-    expect(html).toContain("Ecosystem");
-    expect(html).toContain("Perp");
-    expect(html).toContain("Solana DEX volume reaches weekly high");
-    expect(html).not.toContain("javascript:alert(1)");
-    expect(html).not.toMatch(/ style\s*=/);
+    expect(overviewHtml).toContain('role="tablist"');
+    expect(overviewHtml).toContain(">Overview</button>");
+    expect(overviewHtml).toContain(">Universe</button>");
+    expect(overviewHtml).toContain(">DEX Pools</button>");
+    expect(overviewHtml).toContain(">News</button>");
+    expect(overviewHtml).toContain("Market map");
+    expect(overviewHtml).not.toContain("65.1% Bullish");
+    expect(overviewHtml).not.toMatch(/ style\s*=/);
+
+    const universeHtml = markup(
+      <MarketsHub
+        initialTab="universe"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(universeHtml).toContain("$1.73T");
+    expect(universeHtml).toContain("BTC 54.1%");
+    expect(universeHtml).toContain("Hyperliquid");
+    expect(universeHtml).toContain("65.1% Bullish");
+    expect(universeHtml).toContain('href="/t/SOL"');
+    expect(universeHtml).toContain(`href="/t/${ECO_MINT}"`);
+    expect(universeHtml).toContain("Reviewed");
+    expect(universeHtml).toContain("Ecosystem");
+    expect(universeHtml).toContain("Perp");
+    expect(universeHtml).not.toMatch(/ style\s*=/);
+
+    const poolsHtml = markup(
+      <MarketsHub
+        initialTab="pools"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(poolsHtml).toContain("SOL / USDC");
+    expect(poolsHtml).toContain("1200B / 800S");
+    expect(poolsHtml).not.toContain("No live news articles");
+    expect(poolsHtml).not.toMatch(/ style\s*=/);
+
+    const newsHtml = markup(
+      <MarketsHub
+        initialTab="news"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(newsHtml).toContain("Crypto news");
+    expect(newsHtml).toContain("Curated by CoinGecko News API");
+    expect(newsHtml).toContain("Solana DEX volume reaches weekly high");
+    expect(newsHtml).toContain("https://assets.coingecko.com/articles/images/solana-cover.jpg");
+    expect(newsHtml).toContain("Read on CoinGecko News ↗");
+    expect(newsHtml).toContain("Second editorial story with fallback cover");
+    expect(newsHtml).not.toContain("evil.example.com");
+    expect(newsHtml).not.toContain("javascript:alert(1)");
+    expect(newsHtml).not.toMatch(/ style\s*=/);
   });
 
   it("renders /markets route page and includes /markets in sitemap.ts", () => {
     const html = markup(<MarketsPage />);
     expect(html).toContain('<main id="main" tabindex="-1">');
-    expect(html).toContain("<h1>Markets &amp; intelligence</h1>");
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain("Market map");
     expect(marketsMetadata.title).toContain("Markets");
     expect(html).not.toMatch(/ style\s*=/);
 

@@ -77,10 +77,14 @@ export interface SquarifiedBox<T> extends TreemapRect {
 }
 
 const EPS = 1e-6;
+/** Power-scale exponent used for visual treemap area damping (Finviz/Coin360 style). */
+export const TREEMAP_WEIGHT_EXPONENT = 0.56;
+
 const isPos = (n: number | null | undefined): n is number =>
   typeof n === "number" && Number.isFinite(n) && n > 0;
 const nonNeg = (n: number | undefined, fallback: number): number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : fallback;
+const dampedWeight = (raw: number): number => raw ** TREEMAP_WEIGHT_EXPONENT;
 
 /** Maps a percentage change into a 7-step diverging market heat tone. */
 export function treemapTone(changePct: number | null | undefined): TreemapTone {
@@ -229,19 +233,27 @@ export function layoutMarketMap<
 
   const weightedGroups: WeightedItem<{
     readonly group: G;
-    readonly tokens: readonly WeightedItem<T>[];
+    readonly rawSum: number;
+    readonly tokens: readonly WeightedItem<{ readonly token: T; readonly rawWeight: number }>[];
   }>[] = [];
   for (const group of groups) {
-    const weightedTokens: WeightedItem<T>[] = [];
-    let sum = 0;
+    const weightedTokens: WeightedItem<{ readonly token: T; readonly rawWeight: number }>[] = [];
+    let dampedSum = 0;
+    let rawSum = 0;
     for (const token of group.tokens as readonly T[]) {
       const raw = metric === "volume" ? token.volume24hUsd : token.marketCapUsd;
       if (!isPos(raw)) continue;
-      weightedTokens.push({ item: token, weight: raw });
-      sum += raw;
+      const layoutW = dampedWeight(raw);
+      if (!isPos(layoutW)) continue;
+      weightedTokens.push({ item: { token, rawWeight: raw }, weight: layoutW });
+      dampedSum += layoutW;
+      rawSum += raw;
     }
-    if (weightedTokens.length > 0 && isPos(sum)) {
-      weightedGroups.push({ item: { group, tokens: weightedTokens }, weight: sum });
+    if (weightedTokens.length > 0 && isPos(dampedSum)) {
+      weightedGroups.push({
+        item: { group, rawSum, tokens: weightedTokens },
+        weight: dampedSum,
+      });
     }
   }
   if (weightedGroups.length === 0) return [];
@@ -263,11 +275,11 @@ export function layoutMarketMap<
     for (const tBox of squarify(gBox.item.tokens, inner)) {
       const tRect = insetRect(tBox, inner, tileGap);
       if (tRect.width <= EPS || tRect.height <= EPS) continue;
-      const changePct = tokenChangePct(tBox.item, changeWindow);
+      const changePct = tokenChangePct(tBox.item.token, changeWindow);
       tiles.push({
         ...tRect,
-        token: tBox.item,
-        weight: tBox.weight,
+        token: tBox.item.token,
+        weight: tBox.item.rawWeight,
         changePct,
         labelTier: treemapLabelTier(tRect.width, tRect.height),
         tone: treemapTone(changePct),
@@ -276,7 +288,7 @@ export function layoutMarketMap<
     results.push({
       ...rect,
       group: gBox.item.group,
-      weight: gBox.weight,
+      weight: gBox.item.rawSum,
       headerHeight,
       tone: treemapTone(gBox.item.group.change24hPct),
       tiles,
