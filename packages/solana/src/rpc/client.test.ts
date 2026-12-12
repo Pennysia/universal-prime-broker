@@ -168,4 +168,31 @@ describe("createRpc", () => {
     expect(timers.pending()).toBe(0);
     expect(() => setup({}, { rpcRps: 0 })).toThrow(RangeError);
   });
+
+  it("forwards fallbackUrl through createRpc on primary HTTP 429", async () => {
+    const clock = fixedClock();
+    const timers = fakeTimers(clock);
+    const seen: string[] = [];
+    const client = createRpc({
+      url: testUrl("https://primary.test/?api-key=PRIMARY-KEY"),
+      fallbackUrl: testUrl("https://backup.test/?api-key=BACKUP-KEY"),
+      fetch: async (input) => {
+        const target = String(input);
+        seen.push(new URL(target).origin);
+        if (target.startsWith("https://primary.test/")) {
+          return new Response("limit", { status: 429 });
+        }
+        return new Response('{"jsonrpc":"2.0","id":1,"result":123}', {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+      clock,
+      timers,
+      log: captureLog(),
+    });
+    expect(await client.getSlot()).toBe(123n);
+    expect(seen).toEqual(["https://primary.test", "https://backup.test"]);
+    expect(client.counters()).toEqual({ calls: 1, rateLimited: 0, errors: 0 });
+  });
 });

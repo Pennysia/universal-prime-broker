@@ -119,7 +119,13 @@ export async function createApp(
     wire(
       log,
       "rpc",
-      () => createRpc({ ...base, url: config.solana.rpcUrl, rpcRps: config.solana.rpcRps }),
+      () =>
+        createRpc({
+          ...base,
+          url: config.solana.rpcUrl,
+          fallbackUrl: config.solana.fallbackRpcUrl,
+          rpcRps: config.solana.rpcRps,
+        }),
       unwiredRpc,
     );
   const coingecko =

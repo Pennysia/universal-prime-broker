@@ -479,6 +479,7 @@ stops the start with a message naming the variable, never its value.
 | `COINGECKO_API_KEY` | unset (keyless) | A Demo or paid CoinGecko key |
 | `COINGECKO_PLAN` | `auto` | Which host the key belongs to: `auto`, `demo` or `pro` (`demo` and `pro` need a key) |
 | `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC (https, or http on localhost); may carry a key, never logged |
+| `SOLANA_RPC_FALLBACK_URL` | unset (no failover) | Optional secondary Solana JSON-RPC URL retried automatically on primary HTTP 429, 5xx, timeout, or unreachable; never logged |
 | `SOLANA_RPC_RPS` | unset (default safe profile) | Optional paid Solana RPC ceiling (`1`–`500` req/s); wired into `createRpc()` pacer |
 | `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
 | `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |

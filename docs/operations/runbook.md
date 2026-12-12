@@ -56,7 +56,7 @@ socket peer by default, folding IPv4-mapped IPv6 to IPv4 and grouping IPv6 clien
 | `TRUSTED_PROXY_CIDRS` | unset (loopback only) / `172.16.0.0/12,10.0.0.0/8` | Up to 32 comma-separated IPv4/IPv6 CIDRs of reverse proxies allowed to supply `X-Forwarded-For` and edge country headers alongside loopback (`127.0.0.0/8`, `::1`). Malformed CIDRs stop boot. Wired in `createApp()` (`packages/server/src/app.ts`) into `createRouter()`; untrusted peers fail closed and their forwarded headers are ignored. |
 | `GEO_BLOCKED_COUNTRIES` | unset (off) | Up to 64 comma-separated ISO 3166-1 alpha-2 country codes (e.g. `CU,IR,KP`) blocked on quote and order routes (`/api/v1/quote`, `/api/v1/orders*`) with HTTP `451` (`unavailable`, `reason: "geo_blocked"`) when `TRUSTED_PROXY_HOPS > 0` and a trusted proxy supplies `CF-IPCountry`, `X-Vercel-IP-Country`, or `X-Country` (`packages/server/src/http/geo.ts`, wired in `app.ts` / `router.ts`). Some keyed providers (Binance Wallet, LiquidMesh) also enforce their own server-IP and client-jurisdiction restrictions; see [providers.md](providers.md). |
 
-### Paid Solana RPC throughput (`SOLANA_RPC_RPS`)
+### Paid Solana RPC throughput and automatic failover (`SOLANA_RPC_RPS`, `SOLANA_RPC_FALLBACK_URL`)
 
 - The RPC pacer (`packages/solana/src/rpc/pace.ts`) enforces the conservative public profile over
   a `10 s` sliding window: `80` items overall (`8 req/s`) and `30` per method (`3 req/s`), while
@@ -65,10 +65,31 @@ socket peer by default, folding IPv4-mapped IPv6 to IPv4 and grouping IPv6 clien
   spacing on `getTransaction` when using the default `https://api.mainnet-beta.solana.com`.
 - Set `SOLANA_RPC_URL` to a dedicated HTTPS RPC (such as Helius) for production. Any non-default
   URL unlocks 10-item `getTransaction` batches for reports.
+- Set `SOLANA_RPC_FALLBACK_URL` to a second independent HTTPS Solana RPC endpoint (different vendor
+  or separate billing account) for automatic failover. In `packages/solana/src/rpc/transport.ts`,
+  when the primary returns HTTP `429`, HTTP `5xx`, JSON-RPC rate-limit (`429` / `-32429`), timeout,
+  or network unreachable, the transport transparently retries once against `SOLANA_RPC_FALLBACK_URL`
+  (never retrying caller aborts, HTTP `4xx`, or malformed bodies, and logging only URL origins).
 - `SOLANA_RPC_RPS` (`1`–`500`) is parsed and validated at boot (`packages/config/src/parse.ts`)
   and wired by `createApp()` into `createRpc()`, scaling the pacer to
   `overall = SOLANA_RPC_RPS * 10` per `10 s` and `perMethod = floor(overall * 0.5)`. Leave unset
   to keep the conservative default `80` / `30` per `10 s` profile.
+
+### Operator circuit breakers and perps risk controls
+
+Operator kill-switches and notional caps live in `.env` and take effect immediately on `server`
+restart (parsed and validated fail-closed in `packages/config/src/extensions.ts`):
+
+| Variable | Default | Operational effect |
+|---|---|---|
+| `OPS_ORDERS_PAUSED` | `false` | Emergency kill-switch (`true` or `1`). Refuses all new spot order builds fail-closed while leaving read-only quotes, status checks, and settlement of already-broadcast orders running. |
+| `OPS_PAUSED_SOURCES` | unset | Comma-separated spot provider IDs (e.g. `raydium,okx`) temporarily excluded from order execution during a venue incident without touching credentials. |
+| `OPS_MAX_ORDER_USD` | unset (no cap) | Maximum single-order USD notional cap; orders above this threshold are refused before transaction composition. |
+| `OPS_WALLET_DAILY_USD` | unset (no cap) | Rolling 24-hour per-wallet USD notional cap across executed orders. |
+| `PERPS_ENABLED` | `false` | Gates new perps position opens and order previews (`true` or `1` to enable). Keep `false` on spot-only deployments; emergency-toggle to `false` to halt new perp opens while users retain close/withdraw exit paths. |
+| `PERPS_ALLOWED_VENUES` | all | Comma-separated allowlist of enabled perps venues (`pacifica`, `phoenix`, `jupiter_perps`). |
+| `PERPS_MAX_LEVERAGE` | `20` | Hard leverage ceiling (`1`–`100`) enforced server-side on every perps preview and build. |
+| `PERPS_MAX_NOTIONAL_USD` | `100000` | Hard USD notional ceiling enforced server-side on every perps preview and build. |
 
 ## 2. Secret management, rotation, and zero-secret logging
 
@@ -109,8 +130,10 @@ them into `web`).
 | `INTERNAL_TOKEN` | Random string, **≥ 32 characters**, no whitespace (e.g. `openssl rand -base64 36`). Unset → `/internal/*` fails closed with `503`. Compared via SHA-256 + `timingSafeEqual`. | Generate a new token, update `.env` / secret store and monitoring scrapers, then restart `server` ([Section 4](#4-safe-restart-and-upgrade-procedure)). |
 | `COINGECKO_API_KEY` | Demo or paid Pro/Analyst key (`COINGECKO_PLAN=auto\|demo\|pro`). | Issue new key in CoinGecko dashboard, update `.env`, restart `server`, verify `/readyz` returns `200` with the expected plan badge, then revoke the old key. |
 | `SOLANA_RPC_URL` | HTTPS URL (e.g. `https://mainnet.helius-rpc.com/?api-key=<key>`). | Create a new key in your RPC provider dashboard (dual-key window), update `SOLANA_RPC_URL`, restart `server`, verify quotes/simulations and `/internal/status` RPC counters, then revoke the old key. |
+| `SOLANA_RPC_FALLBACK_URL` | Optional secondary HTTPS Solana RPC URL (wrapped in `SecretUrl`, never logged). | Rotate independently of `SOLANA_RPC_URL` using a separate provider/key; confirm failover behavior with a staging test or controlled primary pause before revoking the old key. |
 | `SENDER_URL` | Helius Sender URL keeping `swqos_only=true`, or `off`. Keyless allows `1 req/s` per IP (logs `boot.unwired` with `part: "sender_keyless"`); adding `&api-key=<key>` unlocks `50 req/s` (`20 ms` spacing). | Rotate alongside or independently of `SOLANA_RPC_URL` during a dual-key window, restart `server`, confirm `boot.config` shows the expected `sender` origin (never the key), then revoke the old key. |
-| Provider keys (`JUPITER_API_KEY`, `ZEROX_API_KEY`, `TITAN_API_KEY`, `OKX_*`, `DFLOW_API_KEY`, `BITGET_*`, `BINANCE_*`, `HASHFLOW_*`, `LIQUIDMESH_*`) | See [providers.md](providers.md) for required multi-part sets. Setting a secondary part (e.g. `OKX_API_SECRET`) without its primary `*_API_KEY` fails closed at boot. | Rotate using vendor dual-key support where available, update `.env`, restart `server`, confirm `boot.config` `providerKeys` lists the provider and `GET /api/v1/quote` returns healthy outcomes, then revoke the old key. |
+| Provider keys (`JUPITER_API_KEY`, `ZEROX_API_KEY`, `TITAN_API_KEY`, `OKX_*`, `DFLOW_API_KEY`, `BITGET_*`, `BINANCE_*`, `HASHFLOW_*`, `LIQUIDMESH_*`, `JUPITERZ_API_KEY`, `ONEINCH_API_KEY`, `DELORA_*`, `SUNRISE_API_KEY`) | See [providers.md](providers.md) for required multi-part sets. Setting a secondary part (e.g. `OKX_API_SECRET`) without its primary `*_API_KEY` fails closed at boot. | Rotate using vendor dual-key support where available, update `.env`, restart `server`, confirm `boot.config` `providerKeys` lists the provider and `GET /api/v1/quote` returns healthy outcomes, then revoke the old key. |
+| Optional extension keys (`PACIFICA_API_KEY`, `KORA_API_KEY`, `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`, `TOKENS_XYZ_API_KEY`) | Each optional feature fails closed when its credentials are missing or invalid. | Issue replacement credentials with the vendor (or generate a new VAPID P-256 keypair; note VAPID rotation requires clients to re-subscribe to push alerts), update `.env`, restart `server`, then revoke the old key. |
 
 ## 3. Health and monitoring guide
 
@@ -170,6 +193,28 @@ memory** and never write CoinGecko data to disk.
 - Any signed transaction already broadcast to Solana RPC or Helius Sender continues settling on
   chain independently. Users can verify final status in their wallet or a Solana explorer, and can
   run a fresh Audit report for their wallet once the API is back.
+- Order state and rate-limiter buckets when `ORDER_STORE_PATH` and `RATE_LIMIT_STORE_PATH` are
+  configured (below).
+
+### Optional durable JSONL store paths and backups (`ORDER_STORE_PATH`, `RATE_LIMIT_STORE_PATH`)
+
+By default both stores run in memory. For production deployments that want order tracking and
+rate-limit state to survive restarts:
+
+- **`ORDER_STORE_PATH`**: File path for an append-only JSONL write-ahead log (WAL) storing order
+  state transitions (`packages/server/src/services/orders/store.ts`). On startup, corrupt tail
+  lines are skipped and logged via `order.wal_corrupt_line` rather than crashing boot; write errors
+  log `order.wal_write_failed`. Never stores CoinGecko market payloads (Rule 13 compliant).
+- **`RATE_LIMIT_STORE_PATH`**: File path for periodic JSON snapshot persistence of client
+  rate-limiter buckets (`http.rate_limit_snapshot_corrupt` / `http.rate_limit_flush_failed` on
+  corrupt read or write failure).
+- **Volume & permissions:** Mount a dedicated writable volume (e.g. `/var/lib/upb`) owned by the
+  container's non-root UID with directory mode `0700` and file mode `0600`, while keeping the rest
+  of the container root filesystem `read_only: true`.
+- **Backups & compaction:** Snapshot `ORDER_STORE_PATH` daily (e.g. `cp --reflink=auto` or
+  atomic copy into encrypted off-host backup storage) and retain 30 days of archives for audit
+  reconciliation. Reports (`ReportStore`) and CoinGecko caches **never** touch disk and always
+  evict within 24 hours.
 
 ### Graceful drain and shutdown timeline
 
@@ -245,9 +290,13 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
    either add a Helius API key to `SENDER_URL` (keeping `swqos_only=true`) or temporarily set
    `SENDER_URL=off` and restart `server` to route exclusively through `SOLANA_RPC_URL` (this also
    removes the Sender tip from composed transactions).
-3. If the primary RPC endpoint is down, switch `SOLANA_RPC_URL` to a standby HTTPS Solana RPC
-   endpoint and restart `server`.
-4. Remind affected users that already-broadcast transactions can be verified on chain by signature
+3. If `SOLANA_RPC_FALLBACK_URL` is configured, transient primary `429` / `5xx` / timeout /
+   unreachable errors fail over automatically on a per-request basis (check `upstream.call` logs
+   for the fallback host origin). If the primary endpoint remains degraded, promote the standby
+   endpoint to `SOLANA_RPC_URL` and restart `server`.
+4. If both RPC endpoints are unavailable, enable `OPS_ORDERS_PAUSED=true` and restart `server` to
+   fail closed cleanly while keeping users informed.
+5. Remind affected users that already-broadcast transactions can be verified on chain by signature
    even if the server restarted during the outage.
 
 ---
@@ -278,8 +327,9 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
 2. If you are on a paid RPC, check your vendor dashboard for your plan's actual RPS / CU-per-second
    ceiling (remember `getTransactions` and `simulateTransaction` often cost higher CU weights than
    simple reads).
-3. If you see `429` responses on a paid RPC tier, lower `SOLANA_RPC_RPS` to stay below your
-   vendor's effective CU-weighted throughput ceiling (or upgrade your RPC plan).
+3. If you see `429` responses on a paid RPC tier, configure `SOLANA_RPC_FALLBACK_URL` pointing to
+   an independent RPC provider for immediate per-request failover, and lower `SOLANA_RPC_RPS` to
+   stay below your primary vendor's effective CU-weighted throughput ceiling (or upgrade your plan).
 4. Check for abusive client traffic flooding report creation (`POST /api/v1/reports`). Confirm
    `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` match your reverse-proxy topology (e.g. Docker
    bridge `172.16.0.0/12,10.0.0.0/8`) so clients are bucketed individually rather than collapsing
@@ -381,7 +431,44 @@ When `server` receives `SIGTERM` or `SIGINT` (`apps/server/src/main.ts` and `shu
      the live test: `UPB_LIVE=1 pnpm exec vitest run packages/sources/src/<id>/<id>.live.test.ts`
      for keyed providers, or `UPB_LIVE=1 pnpm exec vitest run packages/sources/src/providers.live.test.ts`
      for the three keyless providers (`jupiter`, `raptor`, `raydium`).
-2. **Fast isolation of a broken keyed provider:** Remove or empty all of that provider's env vars
-   in `.env` (remove every part, e.g. both `BITGET_API_KEY` and `BITGET_API_SECRET`, so boot does
-   not fail on an orphan secret) and restart `server`. The provider cleanly switches to `needs_key`
-   and all remaining providers keep serving quotes.
+2. **Fast isolation of a broken keyed provider:** Either add the provider ID to
+   `OPS_PAUSED_SOURCES` (immediate exclusion from execution) or remove/empty all of that provider's
+   env vars in `.env` (remove every part, e.g. both `BITGET_API_KEY` and `BITGET_API_SECRET`, so
+   boot does not fail on an orphan secret) and restart `server`. The provider cleanly switches to
+   `needs_key` and all remaining providers keep serving quotes.
+
+---
+
+## 6. Pre-launch production checklist
+
+Verify every item before exposing a production deployment to real user funds:
+
+1. **Repository & build gates green:** `pnpm lint && pnpm typecheck && pnpm test && pnpm smoke`
+   all pass with zero errors, and `git config core.hooksPath scripts/hooks` is active on operator
+   clones.
+2. **Secrets & internal access hardened:**
+   - `.env` is mode `0600`, excluded from git and Docker build contexts, and never mounted into `web`.
+   - `INTERNAL_TOKEN` is set to a random ≥ 32-character secret and `/internal/*` returns `404`
+     through Caddy from the public internet.
+3. **Solana RPC redundancy & landing configured:**
+   - `SOLANA_RPC_URL` points to a dedicated paid HTTPS Solana RPC (not the default public endpoint).
+   - `SOLANA_RPC_FALLBACK_URL` points to an independent secondary HTTPS Solana RPC for automatic
+     `429` / `5xx` / outage failover.
+   - `SOLANA_RPC_RPS` matches the primary plan's CU-weighted ceiling.
+   - `SENDER_URL` includes a keyed Helius Sender endpoint (keeping `swqos_only=true`), or is
+     explicitly set to `off`.
+4. **Commercial CoinGecko plan active (ADR 0004):** `COINGECKO_API_KEY` is a paid Pro/Analyst key
+   and `GET /readyz` reports `200` with the expected Analyst plan badge.
+5. **Proxy, geo, and operator risk controls reviewed:**
+   - `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` match the production edge/Caddy topology.
+   - `GEO_BLOCKED_COUNTRIES` reflects current compliance requirements.
+   - `OPS_ORDERS_PAUSED=false`, `OPS_MAX_ORDER_USD`, and `OPS_WALLET_DAILY_USD` are set to desired
+     launch limits.
+   - `PERPS_ENABLED`, `PERPS_ALLOWED_VENUES`, `PERPS_MAX_LEVERAGE`, and `PERPS_MAX_NOTIONAL_USD`
+     match launch policy.
+6. **Durable stores & backups ready (if enabled):** `ORDER_STORE_PATH` and `RATE_LIMIT_STORE_PATH`
+   point to a `0700` writable volume outside the read-only rootfs, with scheduled daily backups.
+7. **Post-boot smoke checks green:**
+   - `GET /healthz` (`200`), `GET /readyz` (`200`), and `/internal/status` (`200` via bearer token).
+   - `GET /api/v1/tokens`, `GET /api/v1/market`, `GET /api/v1/meta`, and a keyless `GET /api/v1/quote`
+     all return `200` with live data and valid nonce-based CSP headers on the web app.

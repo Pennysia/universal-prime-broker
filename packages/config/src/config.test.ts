@@ -50,6 +50,7 @@ describe("parseConfig", () => {
     const config = parseConfig({});
     expect(config.coingecko).toEqual({ key: null, plan: "auto" });
     expect(config.solana.rpcUrl.origin).toBe("https://api.mainnet-beta.solana.com");
+    expect(config.solana.fallbackRpcUrl).toBeNull();
     expect(config.solana.rpcRps).toBeNull();
     expect(config.solana.senderUrl?.origin).toBe("https://sender.helius-rpc.com");
     expect(config.server).toEqual({
@@ -101,6 +102,8 @@ describe("parseConfig", () => {
     [{ COINGECKO_PLAN: "demo" }, "COINGECKO_PLAN"],
     [{ SOLANA_RPC_URL: "http://rpc.example.com" }, "SOLANA_RPC_URL"],
     [{ SOLANA_RPC_URL: "not a url" }, "SOLANA_RPC_URL"],
+    [{ SOLANA_RPC_FALLBACK_URL: "http://rpc-backup.example.com" }, "SOLANA_RPC_FALLBACK_URL"],
+    [{ SOLANA_RPC_FALLBACK_URL: "not a url" }, "SOLANA_RPC_FALLBACK_URL"],
     [{ SENDER_URL: "ftp://sender.example.com" }, "SENDER_URL"],
     [{ INTERNAL_TOKEN: "short" }, "INTERNAL_TOKEN"],
     [{ JUPITER_API_KEY: "a b" }, "JUPITER_API_KEY"],
@@ -120,8 +123,13 @@ describe("parseConfig", () => {
   });
 
   it("allows http only on localhost", () => {
-    const config = parseConfig({ SOLANA_RPC_URL: "http://127.0.0.1:8899" });
+    const config = parseConfig({
+      SOLANA_RPC_URL: "http://127.0.0.1:8899",
+      SOLANA_RPC_FALLBACK_URL: "https://backup-rpc.example.com/?api-key=secret-token",
+    });
     expect(config.solana.rpcUrl.origin).toBe("http://127.0.0.1:8899");
+    expect(config.solana.fallbackRpcUrl?.origin).toBe("https://backup-rpc.example.com");
+    expect(`${config.solana.fallbackRpcUrl}`).toBe("https://backup-rpc.example.com/***");
   });
 
   it("parses paid RPC RPS, trusted proxy CIDRs and geo-blocked countries", () => {

@@ -9,6 +9,7 @@ export const CONFIG_KEYS = [
   "COINGECKO_API_KEY",
   "COINGECKO_PLAN",
   "SOLANA_RPC_URL",
+  "SOLANA_RPC_FALLBACK_URL",
   "SOLANA_RPC_RPS",
   "SENDER_URL",
   "JUPITER_API_KEY",
@@ -108,6 +109,7 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   COINGECKO_API_KEY: null,
   COINGECKO_PLAN: "auto",
   SOLANA_RPC_URL: "https://api.mainnet-beta.solana.com",
+  SOLANA_RPC_FALLBACK_URL: null,
   SOLANA_RPC_RPS: null,
   SENDER_URL: "https://sender.helius-rpc.com/fast?swqos_only=true",
   JUPITER_API_KEY: null,
@@ -210,7 +212,12 @@ export interface Config {
   /** Any NODE_ENV other than development or test (fail closed). */
   production: boolean;
   coingecko: { key: Secret | null; plan: CoinGeckoPlanSetting };
-  solana: { rpcUrl: SecretUrl; rpcRps: number | null; senderUrl: SecretUrl | null };
+  solana: {
+    rpcUrl: SecretUrl;
+    fallbackRpcUrl: SecretUrl | null;
+    rpcRps: number | null;
+    senderUrl: SecretUrl | null;
+  };
   /** null: the provider's key is unset. */
   providers: Readonly<Record<KeyedProvider, ProviderCredential | null>>;
   server: {

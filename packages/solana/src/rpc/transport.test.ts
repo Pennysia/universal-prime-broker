@@ -255,4 +255,103 @@ describe("createTransport", () => {
     expect(error.message).not.toContain("SECRET");
     expect(JSON.stringify(log.entries)).not.toContain("SECRET");
   });
+
+  describe("fallbackUrl failover", () => {
+    const FALLBACK = "https://fallback.test/?api-key=BACKUP-SECRET";
+    const FALLBACK_KEY = `POST ${FALLBACK}`;
+
+    function setupFailover(
+      primary: Parameters<typeof fixtureFetch>[0][string],
+      fallback: Parameters<typeof fixtureFetch>[0][string],
+    ) {
+      const clock = fixedClock();
+      const timers = fakeTimers(clock);
+      const log = captureLog();
+      const { fetch, calls } = fixtureFetch({
+        [KEY]: primary,
+        [FALLBACK_KEY]: fallback,
+      });
+      const transport = createTransport({
+        url: testUrl(),
+        fallbackUrl: testUrl(FALLBACK),
+        fetch,
+        clock,
+        timers,
+        log,
+        timeoutMs: 5_000,
+      });
+      return { transport, timers, log, calls };
+    }
+
+    it("fails over transparently on primary HTTP 429, 5xx, network error, and JSON-RPC -32429", async () => {
+      const ok = { json: { jsonrpc: "2.0", id: 1, result: 42 } };
+
+      for (const primary of [
+        { status: 429, body: "rate limited" },
+        { status: 503, body: "service unavailable" },
+        () => {
+          throw new Error("ECONNRESET");
+        },
+        { json: { jsonrpc: "2.0", id: 1, error: { code: -32429, message: "max usage" } } },
+      ]) {
+        const { transport, log, calls } = setupFailover(primary, ok);
+        const body = await transport.post(REQ, "getSlot");
+        expect(resultOf(body, "getSlot")).toBe(42);
+        expect(calls).toHaveLength(2);
+        expect(log.entries.at(-1)?.fields).toMatchObject({
+          host: "https://fallback.test",
+          endpoint: "getSlot",
+          outcome: "ok",
+        });
+        expect(JSON.stringify(log.entries)).not.toContain("SECRET");
+      }
+    });
+
+    it("fails over on primary timeout without leaking timers", async () => {
+      const { transport, timers, calls } = setupFailover(
+        (request) =>
+          new Promise<Response>((_resolve, reject) => {
+            request.signal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+        { json: { jsonrpc: "2.0", id: 1, result: 99 } },
+      );
+      const pending = transport.post(REQ, "getSlot");
+      timers.tick(5_000);
+      expect(resultOf(await pending, "getSlot")).toBe(99);
+      expect(calls).toHaveLength(2);
+      expect(timers.pending()).toBe(0);
+    });
+
+    it("does not fail over on HTTP 400, bad_response, or caller abort", async () => {
+      const ok = { json: { jsonrpc: "2.0", id: 1, result: 1 } };
+
+      const badReq = setupFailover({ status: 400, body: "bad request" }, ok);
+      expect((await failure(badReq.transport.post(REQ, "getSlot"))).status).toBe(400);
+      expect(badReq.calls).toHaveLength(1);
+
+      const badJson = setupFailover({ body: "<html>" }, ok);
+      expect((await failure(badJson.transport.post(REQ, "getSlot"))).kind).toBe("bad_response");
+      expect(badJson.calls).toHaveLength(1);
+
+      const aborted = new AbortController();
+      aborted.abort();
+      const cancelled = setupFailover({ status: 429, body: "rate limited" }, ok);
+      expect((await failure(cancelled.transport.post(REQ, "getSlot", aborted.signal))).kind).toBe(
+        "aborted",
+      );
+      expect(cancelled.calls).toHaveLength(0);
+    });
+
+    it("throws fallback error when both primary and fallback fail, never leaking keys", async () => {
+      const { transport, log, calls } = setupFailover(
+        { status: 429, body: "primary limit" },
+        { status: 502, body: "fallback down" },
+      );
+      const err = await failure(transport.post(REQ, "getSlot"));
+      expect([err.kind, err.status]).toEqual(["unreachable", 502]);
+      expect(calls).toHaveLength(2);
+      expect(err.message).not.toContain("SECRET");
+      expect(JSON.stringify(log.entries)).not.toContain("SECRET");
+    });
+  });
 });

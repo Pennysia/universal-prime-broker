@@ -172,6 +172,9 @@ export function parseConfig(env: Env): Config {
   const host = read(env, "API_HOST") ?? "";
   if (!/^[A-Za-z0-9.:[\]-]+$/.test(host)) throw new ConfigError("API_HOST", "not a host");
 
+  const fallbackRpcRaw = read(env, "SOLANA_RPC_FALLBACK_URL");
+  const fallbackRpcUrl =
+    fallbackRpcRaw === null ? null : url("SOLANA_RPC_FALLBACK_URL", fallbackRpcRaw);
   const rpcRpsRaw = read(env, "SOLANA_RPC_RPS");
   const rpcRps =
     rpcRpsRaw === null ? null : integer("SOLANA_RPC_RPS", rpcRpsRaw, 1, MAX_SOLANA_RPC_RPS);
@@ -186,6 +189,7 @@ export function parseConfig(env: Env): Config {
     coingecko: { key: coingeckoKey, plan },
     solana: {
       rpcUrl: url("SOLANA_RPC_URL", read(env, "SOLANA_RPC_URL") ?? ""),
+      fallbackRpcUrl,
       rpcRps,
       senderUrl: sender === "off" ? null : url("SENDER_URL", sender),
     },

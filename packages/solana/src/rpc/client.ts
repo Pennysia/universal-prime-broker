@@ -17,6 +17,8 @@ import { createTransport } from "./transport";
 
 export interface RpcOptions {
   url: SecretUrl;
+  /** Optional secondary RPC URL retried once when primary returns 429, 5xx, timeout, or unreachable. */
+  fallbackUrl?: SecretUrl | null;
   fetch: FetchFn;
   clock: Clock;
   log: Logger;
@@ -47,6 +49,7 @@ export function createRpc(options: RpcOptions): RpcClient {
   const { url, fetch, clock, log, timers } = options;
   const transport = createTransport({
     url,
+    ...(options.fallbackUrl === undefined ? {} : { fallbackUrl: options.fallbackUrl }),
     fetch,
     clock,
     log,
