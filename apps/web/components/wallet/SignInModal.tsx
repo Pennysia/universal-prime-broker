@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { cx } from "../../lib/ui/cx";
 import styles from "./SignInModal.module.css";
 
 export type SignInMethod = "google" | "apple" | "wallet";
@@ -145,8 +146,8 @@ export function SignInModalView(p: SignInModalViewProps) {
         <div className={styles["header"]}>
           <svg
             className={styles["brandMark"]}
-            width="40"
-            height="40"
+            width="44"
+            height="44"
             viewBox="80 84 350 348"
             aria-hidden="true"
           >
@@ -244,7 +245,7 @@ export function SignInModalView(p: SignInModalViewProps) {
             <button
               key={m.id}
               type="button"
-              className={styles["methodBtn"]}
+              className={cx(styles["methodBtn"], m.id === "google" && styles["methodBtnPrimary"])}
               disabled={off}
               onClick={() => p.onMethod(m.id)}
             >

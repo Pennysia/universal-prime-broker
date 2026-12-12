@@ -1,12 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { unixMs, wallet } from "@upb/core/model/amount";
 import { fixedClock } from "@upb/testkit/clock";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
-import { structure } from "../../lib/ui/testing";
+import { markup, structure } from "../../lib/ui/testing";
 import { walletErrorLine } from "../../lib/wallet/copy";
 import { type UsableWallet, usable } from "../../lib/wallet/discover";
 import { createWalletStore, WalletError, type WalletState } from "../../lib/wallet/store";
 import { fakeWallet } from "../../lib/wallet/testing";
+import { SignInModalView } from "./SignInModal";
 import { WalletButtonView } from "./WalletButton";
 import { WalletPicker } from "./WalletPicker";
 
@@ -135,5 +138,49 @@ describe("wallet signing error copy and store batch/message guards", () => {
     await expect(
       signer?.signAllTransactions([{ wire, expiresAt: unixMs(clock.now() + 5_000) }]),
     ).rejects.toBeInstanceOf(WalletError);
+  });
+});
+
+describe("SignInModalView", () => {
+  it("highlights Continue with Google with primary surface, breathable card sizing, and full-width legal footer", () => {
+    const html = markup(
+      <SignInModalView
+        open
+        step="choose"
+        email=""
+        code=""
+        busy={null}
+        error={null}
+        onEmailChange={noop}
+        onCodeChange={noop}
+        onSubmitEmail={noop}
+        onSubmitCode={noop}
+        onResendCode={noop}
+        onChangeEmail={noop}
+        onMethod={noop}
+        onClose={noop}
+      />,
+    );
+    expect(html).toContain('width="44" height="44"');
+    const buttons = html.split("</button>");
+    const googleBtn = buttons.find((b) => b.includes("Continue with Google")) ?? "";
+    const appleBtn = buttons.find((b) => b.includes("Continue with Apple")) ?? "";
+    const walletBtn = buttons.find((b) => b.includes("Continue with a wallet")) ?? "";
+    expect(googleBtn).toContain("methodBtnPrimary");
+    expect(appleBtn).not.toContain("methodBtnPrimary");
+    expect(walletBtn).not.toContain("methodBtnPrimary");
+    expect(html).toContain("Terms of Use");
+    expect(html).toContain("Privacy Notice");
+    expect(html).toContain("Protected by");
+    expect(html).toContain("privy");
+    expect(html).not.toMatch(/ style\s*=/);
+
+    const css = readFileSync(join(import.meta.dirname, "SignInModal.module.css"), "utf8");
+    expect(css).toContain("width: min(496px, 100%);");
+    expect(css).toContain("padding: 44px 40px 36px;");
+    expect(css).toContain(".methodBtnPrimary");
+    expect(css).toContain("background: var(--primary);");
+    expect(css).toContain("color: var(--on-primary);");
+    expect(css).not.toContain("36ch");
   });
 });
