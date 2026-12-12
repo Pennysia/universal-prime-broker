@@ -1253,6 +1253,55 @@
   width: 120px;
 }
 
+.colWatch {
+  width: 40px;
+  padding-right: 0;
+}
+
+.colRank {
+  width: 36px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sortHeadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.sortHeadBtn:hover,
+.sortHeadBtnActive {
+  color: var(--text);
+}
+
+.buyUp {
+  color: var(--positive);
+  font-weight: var(--weight-medium);
+}
+
+.buyMid {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+.buyDown {
+  color: var(--negative);
+  font-weight: var(--weight-medium);
+}
+
+.buyEmpty {
+  color: var(--text-muted);
+}
+
 /* Hairline token cards matching homepage Explore TokenCard */
 .cardGrid {
   display: grid;
@@ -1401,6 +1450,21 @@
   white-space: nowrap;
 }
 
+.cardMetaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cardMetaIcon {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.cardMetaLabel {
+  color: var(--text-faint);
+}
+
 .cardMetaSep {
   flex: none;
   width: 1px;
@@ -1516,7 +1580,17 @@
   }
 }
 
+@media (max-width: 1080px) {
+  .colHideMd {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
+  .colHideSm {
+    display: none;
+  }
+
   .stats4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

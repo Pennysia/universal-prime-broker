@@ -6,7 +6,7 @@ import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
 import { type ExploreSort, MarketSearch, SortMenu } from "./MarketTools";
 import { TokenCard } from "./TokenCard";
-import { TokenList } from "./TokenList";
+import { type ListColumnSort, nextListSort, sortTokensByColumn, TokenList } from "./TokenList";
 
 export type { ExploreSort };
 export type ExploreFilter = "all" | TokenCategory | "watchlist";
@@ -103,13 +103,14 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
   const [filter, setFilter] = useState<"all" | TokenCategory>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ExploreSort>("mcap");
+  const [columnSort, setColumnSort] = useState<ListColumnSort | null>(null);
   const [view, setView] = useState<ExploreView>(initialView);
   const [limit, setLimit] = useState(INITIAL_VISIBLE);
 
-  const visible = useMemo(
-    () => filterAndSortTokens(tokens, filter, query, sort),
-    [tokens, filter, query, sort],
-  );
+  const visible = useMemo(() => {
+    const base = filterAndSortTokens(tokens, filter, query, sort);
+    return columnSort === null ? base : sortTokensByColumn(base, columnSort);
+  }, [tokens, filter, query, sort, columnSort]);
 
   const showAll = query.trim() !== "" || filter !== "all";
   const shown = showAll ? visible : visible.slice(0, limit);
@@ -152,6 +153,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
             sort={sort}
             onSort={(next) => {
               setSort(next);
+              setColumnSort(null);
               setLimit(INITIAL_VISIBLE);
             }}
           />
@@ -217,7 +219,11 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
             ))}
           </div>
         ) : (
-          <TokenList tokens={shown} />
+          <TokenList
+            tokens={shown}
+            sort={columnSort}
+            onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
+          />
         )}
         {hasMore ? (
           <div className={styles["showMoreRow"]}>

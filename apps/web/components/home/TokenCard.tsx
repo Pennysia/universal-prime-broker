@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
+import {
+  type EnrichedToken,
+  formatCompact,
+  formatCompactCount,
+  formatUsd,
+} from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -11,7 +16,7 @@ export interface TokenCardProps {
   readonly token: EnrichedToken;
 }
 
-/** Storefront token card with 40px logo, verified badge, tabular price, compact meta row, and full-width DotSpark. */
+/** Storefront token card: 40px logo, verified badge, price, 24h % | Holders | MCap, and DotSpark. */
 export function TokenCard({ token }: TokenCardProps) {
   return (
     <div className={styles["wrap"]}>
@@ -51,25 +56,24 @@ export function TokenCard({ token }: TokenCardProps) {
             </span>
             <span className={styles["sep"]} aria-hidden="true" />
             <span className={styles["stat"]}>
-              <span className={styles["srOnly"]}>24h volume </span>
               <svg
                 className={styles["ico"]}
-                width="12"
+                width="13"
                 height="12"
-                viewBox="0 0 24 24"
+                viewBox="0 0 26 24"
                 aria-hidden="true"
               >
-                <path
-                  d="M12.6 1.8c.6 3.3 3.3 5.4 4.9 7.6 1.3 1.8 2 3.7 2 5.6A7.5 7.5 0 0 1 12 22.5 7.5 7.5 0 0 1 4.5 15c0-2.7 1.2-4.8 2.8-6.4.1 1.9.9 3.2 2.1 3.8-.4-3.9.9-7.6 3.2-10.6zM12 21a3.2 3.2 0 0 0 3.2-3.2c0-1.8-1.3-3-2.4-4.3-.4 1.5-1.4 2.4-2.6 2.9-.9.4-1.4 1.2-1.4 2.1A3.2 3.2 0 0 0 12 21z"
-                  fill="currentColor"
-                  fillRule="evenodd"
-                />
+                <circle cx="17.5" cy="8" r="3.4" fill="currentColor" opacity="0.6" />
+                <path d="M11.6 20.5a6 6 0 0 1 12 0z" fill="currentColor" opacity="0.6" />
+                <circle cx="9.5" cy="7.5" r="4" fill="currentColor" />
+                <path d="M2 21a7.5 7.5 0 0 1 15 0z" fill="currentColor" />
               </svg>
-              {formatCompact(token.volume24hUsd)}
+              {formatCompactCount(token.holders)}
+              <span className={styles["srOnly"]}> holders</span>
             </span>
             <span className={styles["sep"]} aria-hidden="true" />
             <span className={styles["stat"]}>
-              <span className={styles["srOnly"]}>Market cap </span>
+              <span className={styles["mcapLabel"]}>MCap</span>
               {formatCompact(token.marketCapUsd)}
             </span>
           </span>

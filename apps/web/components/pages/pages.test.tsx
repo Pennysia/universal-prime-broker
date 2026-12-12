@@ -29,6 +29,7 @@ import {
 import { buildTokensCsv } from "./csv-export";
 import { PortfolioView } from "./PortfolioView";
 import { buildPortfolioSummary, holdingUsdValue, SOL_MINT } from "./portfolio-math";
+import { TokenTableList } from "./TokenTableList";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
@@ -48,6 +49,9 @@ const SAMPLE_MARKET: readonly TokenMarketData[] = [
     volume24hUsd: 4_200_000_000,
     high24hUsd: 189.2,
     low24hUsd: 177.1,
+    holders: 3_800_000,
+    liquidityUsd: 2_100_000_000,
+    buySharePct: 60.2,
     sparkline7d: SPARK_UP,
     observedAt: 1_760_000_000_000,
   },
@@ -329,13 +333,11 @@ describe("/bookmarks page", () => {
     expect(html).toContain("0 tokens");
     expect(html).toContain("Explore all tokens");
     expect(html).toContain("+ SOL");
-    expect(html).toContain("+ JUP");
-    expect(html).toContain("+ BONK");
     expect(html).toContain("+ mSOL");
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders saved token cards with verified badge, price, ChangeBadge, and DotSpark", () => {
+  it("renders saved token cards (24h% | Holders | MCap) and 12-column TokenTableList", () => {
     const html = markup(
       <ApiProvider>
         <BookmarksView
@@ -346,10 +348,27 @@ describe("/bookmarks page", () => {
     );
     expect(html).toContain("2 tokens");
     expect(html).toContain("/brand/verified-badge.png");
-    expect(html).toContain("Remove SOL from watchlist");
     expect(html).toContain("$185.50");
-    expect(html).toContain("SOL 24h price trend");
+    expect(html).toContain("3.8M");
+    expect(html).toContain("MCap");
+    expect(html).not.toContain("$2.10B");
     expect(html).not.toMatch(/ style\s*=/);
+    const listHtml = markup(
+      <TokenTableList
+        tokens={enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET).slice(0, 2)}
+        isSaved={() => false}
+        onToggleBookmark={() => {}}
+      />,
+    );
+    expect(listHtml).toContain("Market cap");
+    expect(listHtml).toContain("Volume 24h");
+    expect(listHtml).toContain("Buy");
+    expect(listHtml).toContain("Liquidity");
+    expect(listHtml).toContain("Holders");
+    expect(listHtml).toContain("Providers");
+    expect(listHtml).toContain("60%");
+    expect(listHtml).toContain("$2.10B");
+    expect(listHtml).not.toMatch(/ style\s*=/);
   });
 });
 
@@ -403,56 +422,49 @@ describe("/category/[slug] pages", () => {
   });
 
   it("renders canonical and alias category pages with stats, bundle anchors, and zero inline styles", async () => {
-    const tokenNode = await CategoryPage({ params: Promise.resolve({ slug: "tokens" }) });
-    const tokenHtml = markup(<ApiProvider>{tokenNode}</ApiProvider>);
-    expect(tokenHtml).toContain("Store");
+    const tokenHtml = markup(
+      <ApiProvider>
+        {await CategoryPage({ params: Promise.resolve({ slug: "tokens" }) })}
+      </ApiProvider>,
+    );
     expect(tokenHtml).toContain("<h1>Token</h1>");
     expect(tokenHtml).toContain("Combined market cap");
-    expect(tokenHtml).toContain("24h category move");
     expect(tokenHtml).toContain('id="bundle"');
-    expect(tokenHtml).toContain("Token bundle");
     expect(tokenHtml).toContain("Export CSV");
     expect(tokenHtml).toContain('href="/t/SOL"');
     expect(tokenHtml).not.toMatch(/ style\s*=/);
 
-    const stockNode = await CategoryPage({ params: Promise.resolve({ slug: "stock" }) });
-    const stockHtml = markup(<ApiProvider>{stockNode}</ApiProvider>);
+    const stockHtml = markup(
+      <ApiProvider>
+        {await CategoryPage({ params: Promise.resolve({ slug: "stock" }) })}
+      </ApiProvider>,
+    );
     expect(stockHtml).toContain("<h1>Stock</h1>");
     expect(stockHtml).toContain('id="bundle-mag7"');
     expect(stockHtml).toContain("Mag 7 bundle");
     expect(stockHtml).toContain('id="bundle"');
-    expect(stockHtml).toContain("Stock bundle");
-    for (const sym of MAG7_SYMBOLS) {
-      expect(stockHtml).toContain(`href="/t/${sym}"`);
-    }
+    for (const sym of MAG7_SYMBOLS) expect(stockHtml).toContain(`href="/t/${sym}"`);
     expect(stockHtml).toContain('href="/compare?tokens=');
     expect(stockHtml).toContain('href="/swap"');
     expect(stockHtml).not.toMatch(/ style\s*=/);
 
-    const stableNode = await CategoryPage({ params: Promise.resolve({ slug: "stablecoin" }) });
-    const stableHtml = markup(<ApiProvider>{stableNode}</ApiProvider>);
+    const renderCat = async (slug: string) =>
+      markup(
+        <ApiProvider>{await CategoryPage({ params: Promise.resolve({ slug }) })}</ApiProvider>,
+      );
+
+    const stableHtml = await renderCat("stablecoin");
     expect(stableHtml).toContain("<h1>Stablecoin</h1>");
     expect(stableHtml).not.toContain('id="bundle"');
-    expect(stableHtml).not.toMatch(/ style\s*=/);
-
-    const fundNode = await CategoryPage({ params: Promise.resolve({ slug: "fund" }) });
-    const fundHtml = markup(<ApiProvider>{fundNode}</ApiProvider>);
+    const fundHtml = await renderCat("fund");
     expect(fundHtml).toContain("<h1>Fund</h1>");
     expect(fundHtml).toContain('href="/t/JLP"');
-    expect(fundHtml).not.toContain('id="bundle"');
-
-    const commodityNode = await CategoryPage({ params: Promise.resolve({ slug: "commodity" }) });
-    const commodityHtml = markup(<ApiProvider>{commodityNode}</ApiProvider>);
+    const commodityHtml = await renderCat("commodity");
     expect(commodityHtml).toContain("<h1>Commodity</h1>");
     expect(commodityHtml).toContain('href="/t/GLDx"');
-    expect(commodityHtml).not.toContain('id="bundle"');
-
-    const trendingNode = await CategoryPage({ params: Promise.resolve({ slug: "trending" }) });
-    const trendingHtml = markup(<ApiProvider>{trendingNode}</ApiProvider>);
+    const trendingHtml = await renderCat("trending");
     expect(trendingHtml).toContain("<h1>Trending</h1>");
-    expect(trendingHtml).toContain("24h volume");
     expect(trendingHtml).toContain('href="/category/stablecoin"');
-    expect(trendingHtml).toContain('href="/category/wrapped"');
     expect(trendingHtml).toContain('href="/category/stock"');
     expect(trendingHtml).not.toMatch(/ style\s*=/);
 

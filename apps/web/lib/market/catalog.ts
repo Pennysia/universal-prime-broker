@@ -36,13 +36,21 @@ export interface TokenMarketData {
   readonly volume24hUsd: number | null;
   readonly high24hUsd: number | null;
   readonly low24hUsd: number | null;
+  readonly holders?: number | null | undefined;
+  readonly liquidityUsd?: number | null | undefined;
+  readonly buySharePct?: number | null | undefined;
   readonly sparkline7d: readonly number[] | null;
   readonly observedAt: number | null;
 }
 
-export interface EnrichedToken extends TokenInfo, Omit<TokenMarketData, "mint"> {
+export interface EnrichedToken
+  extends TokenInfo,
+    Omit<TokenMarketData, "mint" | "holders" | "liquidityUsd" | "buySharePct"> {
   readonly category: TokenCategory;
   readonly categoryLabel: string;
+  readonly holders: number | null;
+  readonly liquidityUsd: number | null;
+  readonly buySharePct: number | null;
   readonly sparkline24h: readonly number[] | null;
 }
 
@@ -84,6 +92,9 @@ export function enrichTokens(
       volume24hUsd: market?.volume24hUsd ?? null,
       high24hUsd: market?.high24hUsd ?? null,
       low24hUsd: market?.low24hUsd ?? null,
+      holders: market?.holders ?? null,
+      liquidityUsd: market?.liquidityUsd ?? null,
+      buySharePct: market?.buySharePct ?? null,
       sparkline7d,
       sparkline24h,
       observedAt: market?.observedAt ?? null,
@@ -127,6 +138,20 @@ export function formatCompact(n: number | null | undefined): string {
     return `${sign}$${scaled.toFixed(scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2)}${suffix}`;
   }
   return `${sign}$${abs.toFixed(abs >= 100 ? 0 : 2)}`;
+}
+
+/** Formats a non-currency count into compact notation (3.8M, 248K, 31.6K, 834, or —). */
+export function formatCompactCount(n: number | null | undefined): string {
+  if (!isFiniteNum(n)) return "—";
+  const sign = n < 0 ? "−" : "";
+  const abs = Math.abs(n);
+  for (const [divisor, suffix] of COMPACT_UNITS) {
+    if (abs < divisor) continue;
+    const scaled = abs / divisor;
+    const digits = scaled >= 100 ? 0 : 1;
+    return `${sign}${scaled.toFixed(digits)}${suffix}`;
+  }
+  return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
 }
 
 /** Formats a signed percentage change (+4.21%, -1.08%, 0.00%, or —). */

@@ -129,6 +129,11 @@
   display: block;
 }
 
+.mcapLabel {
+  color: var(--text-faint);
+  font-weight: var(--weight-medium);
+}
+
 .sep {
   flex: none;
   width: 1px;

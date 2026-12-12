@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
+import {
+  type EnrichedToken,
+  formatCompact,
+  formatCompactCount,
+  formatUsd,
+} from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
@@ -43,13 +48,31 @@ export function StarButton({ symbol, saved, onToggle, className }: StarButtonPro
   );
 }
 
+function HoldersIcon() {
+  return (
+    <svg
+      className={styles["cardMetaIcon"]}
+      width="13"
+      height="12"
+      viewBox="0 0 26 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <circle cx="9.5" cy="7.5" r="4" />
+      <path d="M2 20.5c0-3.8 3.2-6.5 7.5-6.5s7.5 2.7 7.5 6.5v1H2v-1z" />
+      <circle cx="18.5" cy="8.5" r="3" />
+      <path d="M18.5 14c2.9 0 5.5 1.9 5.5 5v2.5h-5.2v-1c0-2.1-.9-4.1-2.4-5.5.6-.6 1.3-1 2.1-1z" />
+    </svg>
+  );
+}
+
 export interface TokenCardProps {
   readonly token: EnrichedToken;
   readonly saved: boolean;
   readonly onToggleBookmark: (mint: string) => void;
 }
 
-/** Hairline Pennysia token card matching homepage Explore: 40px logo, live metrics, and full-bleed DotSpark. */
+/** Hairline Pennysia token card matching homepage Explore: 40px logo, price, 24h% | Holders | MCap, DotSpark. */
 export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
   const href = tokenPath(token.symbol);
   const sparkValues = token.sparkline24h ?? token.sparkline7d;
@@ -77,13 +100,20 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
 
         <div className={styles["cardMetrics"]}>
           <span className={styles["cardPrice"]}>{formatUsd(token.priceUsd)}</span>
-          <ChangeBadge value={token.change24hPct} variant="pill" />
         </div>
 
         <div className={styles["cardMetaRow"]}>
-          <span>Vol {formatCompact(token.volume24hUsd)}</span>
+          <ChangeBadge value={token.change24hPct} variant="arrow" />
           <span className={styles["cardMetaSep"]} aria-hidden="true" />
-          <span>MCap {formatCompact(token.marketCapUsd)}</span>
+          <span className={styles["cardMetaItem"]} title="Holders">
+            <HoldersIcon />
+            <span>{formatCompactCount(token.holders)}</span>
+          </span>
+          <span className={styles["cardMetaSep"]} aria-hidden="true" />
+          <span className={styles["cardMetaItem"]} title="Market cap">
+            <span className={styles["cardMetaLabel"]}>MCap</span>
+            <span>{formatCompact(token.marketCapUsd)}</span>
+          </span>
         </div>
 
         <div className={styles["cardSparkWrap"]}>

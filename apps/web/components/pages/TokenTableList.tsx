@@ -1,7 +1,14 @@
 "use client";
 
+import { DASH } from "@upb/core/format";
 import Link from "next/link";
-import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
+import { useMemo, useState } from "react";
+import {
+  type EnrichedToken,
+  formatCompact,
+  formatCompactCount,
+  formatUsd,
+} from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
@@ -11,6 +18,16 @@ import styles from "./pages.module.css";
 import { StarButton } from "./TokenCard";
 
 export type ViewMode = "grid" | "list";
+type TableSortKey = "change24h" | "marketCap" | "volume" | "buy" | "liquidity" | "holders";
+
+const SORT_COLS: readonly (readonly [TableSortKey, string, string | undefined])[] = [
+  ["change24h", "24h%", undefined],
+  ["marketCap", "Market cap", undefined],
+  ["volume", "Volume 24h", styles["colHideSm"]],
+  ["buy", "Buy", styles["colHideMd"]],
+  ["liquidity", "Liquidity", styles["colHideMd"]],
+  ["holders", "Holders", styles["colHideMd"]],
+];
 
 /** Segmented Grid / List switcher matching homepage Explore. */
 export function LayoutToggle({
@@ -68,52 +85,150 @@ export function LayoutToggle({
   );
 }
 
-/** Shared hairline token list table used by Category and Watchlist pages. */
+function sortMetricOf(token: EnrichedToken, key: TableSortKey): number | null {
+  switch (key) {
+    case "change24h":
+      return token.change24hPct;
+    case "marketCap":
+      return token.marketCapUsd;
+    case "volume":
+      return token.volume24hUsd;
+    case "buy":
+      return token.buySharePct;
+    case "liquidity":
+      return token.liquidityUsd;
+    case "holders":
+      return token.holders;
+  }
+}
+
+function buyShareTone(pct: number | null): string | undefined {
+  if (pct === null || !Number.isFinite(pct)) return styles["buyEmpty"];
+  if (pct >= 55) return styles["buyUp"];
+  if (pct >= 45) return styles["buyMid"];
+  return styles["buyDown"];
+}
+
+function formatBuyShare(pct: number | null): string {
+  if (pct === null || !Number.isFinite(pct)) return DASH;
+  return `${Math.round(pct)}%`;
+}
+
+function SortHead({
+  label,
+  col,
+  activeKey,
+  dir,
+  onSort,
+  className,
+}: {
+  readonly label: string;
+  readonly col: TableSortKey;
+  readonly activeKey: TableSortKey | null;
+  readonly dir: "desc" | "asc";
+  readonly onSort: (key: TableSortKey) => void;
+  readonly className?: string | undefined;
+}) {
+  const active = activeKey === col;
+  return (
+    <th
+      scope="col"
+      className={cx(styles["num"], className)}
+      aria-sort={active ? (dir === "desc" ? "descending" : "ascending") : "none"}
+    >
+      <button
+        type="button"
+        className={cx(styles["sortHeadBtn"], active && styles["sortHeadBtnActive"])}
+        onClick={() => onSort(col)}
+      >
+        <span>{label}</span>
+        {active ? <span aria-hidden="true">{dir === "desc" ? "↓" : "↑"}</span> : null}
+      </button>
+    </th>
+  );
+}
+
+/** 12-column hairline token list table matching homepage Explore (Category & Watchlist pages). */
 export function TokenTableList({
   tokens,
   isSaved,
   onToggleBookmark,
-  show7d = true,
 }: {
   readonly tokens: readonly EnrichedToken[];
   readonly isSaved: (mint: string) => boolean;
   readonly onToggleBookmark: (mint: string) => void;
   readonly show7d?: boolean;
 }) {
+  const [sortKey, setSortKey] = useState<TableSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+
+  const handleSort = (next: TableSortKey) => {
+    if (sortKey === next) {
+      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+    } else {
+      setSortKey(next);
+      setSortDir("desc");
+    }
+  };
+
+  const rows = useMemo(() => {
+    if (sortKey === null) return tokens;
+    const mult = sortDir === "desc" ? -1 : 1;
+    return [...tokens].sort((a, b) => {
+      const av = sortMetricOf(a, sortKey);
+      const bv = sortMetricOf(b, sortKey);
+      if (av === null && bv === null) return a.symbol.localeCompare(b.symbol);
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return av === bv ? a.symbol.localeCompare(b.symbol) : (av - bv) * mult;
+    });
+  }, [tokens, sortKey, sortDir]);
+
   return (
     <div className={styles["tableWrap"]}>
       <table className={styles["table"]}>
         <thead>
           <tr>
+            <th scope="col" className={styles["colWatch"]}>
+              <span className={styles["srOnly"]}>Watchlist</span>
+            </th>
+            <th scope="col" className={styles["colRank"]}>
+              #
+            </th>
             <th scope="col">Token</th>
             <th scope="col" className={styles["num"]}>
               Price
             </th>
-            <th scope="col" className={styles["num"]}>
-              24h
+            {SORT_COLS.map(([col, label, cls]) => (
+              <SortHead
+                key={col}
+                label={label}
+                col={col}
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+                className={cls}
+              />
+            ))}
+            <th scope="col" className={cx(styles["num"], styles["colHideSm"])}>
+              Chart
             </th>
-            {show7d ? (
-              <th scope="col" className={styles["num"]}>
-                7d
-              </th>
-            ) : null}
-            <th scope="col" className={styles["num"]}>
-              24h Volume
-            </th>
-            <th scope="col" className={styles["num"]}>
-              Market Cap
-            </th>
-            <th scope="col" className={styles["num"]}>
-              Trend
-            </th>
-            <th scope="col" className={styles["num"]}>
-              Watch
+            <th scope="col" className={cx(styles["num"], styles["colHideMd"])}>
+              Providers
             </th>
           </tr>
         </thead>
         <tbody>
-          {tokens.map((token) => (
+          {rows.map((token, idx) => (
             <tr key={token.mint}>
+              <td className={styles["colWatch"]}>
+                <StarButton
+                  symbol={token.symbol}
+                  saved={isSaved(token.mint)}
+                  onToggle={() => onToggleBookmark(token.mint)}
+                />
+              </td>
+              <td className={styles["colRank"]}>{idx + 1}</td>
               <td>
                 <Link href={tokenPath(token.symbol)} className={styles["tokenCell"]}>
                   <TokenLogo
@@ -134,14 +249,22 @@ export function TokenTableList({
               <td className={styles["num"]}>
                 <ChangeBadge value={token.change24hPct} variant="arrow" />
               </td>
-              {show7d ? (
-                <td className={styles["num"]}>
-                  <ChangeBadge value={token.change7dPct} variant="arrow" />
-                </td>
-              ) : null}
-              <td className={styles["num"]}>{formatCompact(token.volume24hUsd)}</td>
               <td className={styles["num"]}>{formatCompact(token.marketCapUsd)}</td>
-              <td className={cx(styles["num"], styles["sparkCell"])}>
+              <td className={cx(styles["num"], styles["colHideSm"])}>
+                {formatCompact(token.volume24hUsd)}
+              </td>
+              <td
+                className={cx(styles["num"], styles["colHideMd"], buyShareTone(token.buySharePct))}
+              >
+                {formatBuyShare(token.buySharePct)}
+              </td>
+              <td className={cx(styles["num"], styles["colHideMd"])}>
+                {formatCompact(token.liquidityUsd)}
+              </td>
+              <td className={cx(styles["num"], styles["colHideMd"])}>
+                {formatCompactCount(token.holders)}
+              </td>
+              <td className={cx(styles["num"], styles["sparkCell"], styles["colHideSm"])}>
                 <DotSpark
                   values={token.sparkline24h ?? token.sparkline7d}
                   change={token.change24hPct}
@@ -149,13 +272,7 @@ export function TokenTableList({
                   label={`${token.symbol} 24h trend`}
                 />
               </td>
-              <td className={styles["num"]}>
-                <StarButton
-                  symbol={token.symbol}
-                  saved={isSaved(token.mint)}
-                  onToggle={() => onToggleBookmark(token.mint)}
-                />
-              </td>
+              <td className={cx(styles["num"], styles["colHideMd"], styles["buyEmpty"])}>{DASH}</td>
             </tr>
           ))}
         </tbody>

@@ -5,7 +5,7 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import HomePage from "../../app/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
-import { enrichTokens } from "../../lib/market/catalog";
+import { enrichTokens, formatCompactCount } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
 import { Explore, filterAndSortTokens } from "./Explore";
 import { selectFeaturedTokens } from "./FeaturedTokenCard";
@@ -15,6 +15,8 @@ import {
   resolveIntelTokenHref,
 } from "./HeroIntelCards";
 import { StorefrontView } from "./Storefront";
+import { TokenCard } from "./TokenCard";
+import { nextListSort, sortTokensByColumn } from "./TokenList";
 
 const SAMPLE_SPARK = Array.from({ length: 30 }, (_, i) => 100 + i * 0.8);
 const DOWN_SPARK = Array.from({ length: 30 }, (_, i) => 120 - i * 0.6);
@@ -23,11 +25,39 @@ function sampleMarket(): MarketSnapshot {
   const bySym = new Map(REVIEWED_TOKENS.map((t) => [t.symbol, t]));
   const observedAt = 1_740_000_000_000 as UnixMs;
   const spec = [
-    ["SOL", 184.5, 0.4, 4.25, 9.1, 88e9, 4.2e9, 188, 175, SAMPLE_SPARK],
-    ["JUP", 0.92, 0.1, 6.4, 12.2, 2.6e9, 310e6, 0.95, 0.86, SAMPLE_SPARK],
-    ["RAY", 3.45, -0.3, -2.15, -5.4, 1e9, 180e6, 3.6, 3.38, DOWN_SPARK],
-    ["USDC", 1.0, 0, 0.01, 0.02, 42e9, 6.5e9, 1.001, 0.999, SAMPLE_SPARK],
-    ["BONK", 0.000024, -0.9, -4.8, -8.1, 1.8e9, 240e6, 0.000026, 0.000023, DOWN_SPARK],
+    ["SOL", 184.5, 0.4, 4.25, 9.1, 88e9, 4.2e9, 188, 175, 3_800_000, 17_000_000, 60, SAMPLE_SPARK],
+    ["JUP", 0.92, 0.1, 6.4, 12.2, 2.6e9, 310e6, 0.95, 0.86, 248_000, 4_400_000, 49, SAMPLE_SPARK],
+    ["RAY", 3.45, -0.3, -2.15, -5.4, 1e9, 180e6, 3.6, 3.38, 88_900, 2_900_000, 36, DOWN_SPARK],
+    [
+      "USDC",
+      1.0,
+      0,
+      0.01,
+      0.02,
+      42e9,
+      6.5e9,
+      1.001,
+      0.999,
+      2_300_000,
+      50_000_000,
+      null,
+      SAMPLE_SPARK,
+    ],
+    [
+      "BONK",
+      0.000024,
+      -0.9,
+      -4.8,
+      -8.1,
+      1.8e9,
+      240e6,
+      0.000026,
+      0.000023,
+      31_600,
+      3_800_000,
+      42,
+      DOWN_SPARK,
+    ],
   ] as const;
 
   return {
@@ -44,6 +74,9 @@ function sampleMarket(): MarketSnapshot {
         volume24hUsd,
         high24hUsd,
         low24hUsd,
+        holders,
+        liquidityUsd,
+        buySharePct,
         sparkline7d,
       ]) => {
         const tok = bySym.get(sym);
@@ -59,6 +92,9 @@ function sampleMarket(): MarketSnapshot {
                 volume24hUsd,
                 high24hUsd,
                 low24hUsd,
+                holders,
+                liquidityUsd,
+                buySharePct,
                 sparkline7d,
                 observedAt,
               },
@@ -367,22 +403,61 @@ describe("HeroIntelCards helpers", () => {
 });
 
 describe("Explore", () => {
-  it("renders the tabular list view with all columns and links to /t/[symbol]", () => {
+  it("renders TokenCard with 24h %, two-people holders icon, MCap, and no liquidity", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
+    const sol = tokens.find((t) => t.symbol === "SOL");
+    expect(sol).toBeDefined();
+    if (!sol) return;
+    const html = markup(<TokenCard token={sol} />);
+    hasAll(html, ['viewBox="0 0 26 24"', "3.8M", "MCap", "$88.0B", "$184.50", 'href="/t/SOL"']);
+    expect(html).not.toContain("$17.0M");
+    expect(html).not.toMatch(/ style\s*=/);
+    expect([
+      formatCompactCount(3_800_000),
+      formatCompactCount(248_000),
+      formatCompactCount(31_600),
+      formatCompactCount(834),
+      formatCompactCount(null),
+    ]).toEqual(["3.8M", "248K", "31.6K", "834", "—"]);
+  });
+
+  it("renders the 12-column sortable list view with Buy %, Liquidity, Holders, and links", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
     const html = markup(<Explore tokens={tokens} initialView="list" />);
-
-    expect(html).toContain("<table");
-    expect(html).toContain(">Token<");
-    expect(html).toContain(">Price<");
-    expect(html).toContain(">24h<");
-    expect(html).toContain(">7d<");
-    expect(html).toContain(">24h Volume<");
-    expect(html).toContain(">Market Cap<");
-    expect(html).toContain(">7d Trend<");
-    expect(html).toContain(">Watchlist<");
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain("$184.50");
+    hasAll(html, [
+      ">#<",
+      ">Token<",
+      ">Price<",
+      ">24h%<",
+      ">Market cap<",
+      ">Volume 24h<",
+      ">Buy<",
+      ">Liquidity<",
+      ">Holders<",
+      ">Chart<",
+      ">Providers<",
+      'aria-label="Sort by Market cap"',
+      'aria-label="Sort by Buy"',
+      'aria-label="Sort by Liquidity"',
+      'aria-label="Sort by Holders"',
+      'href="/t/SOL"',
+      "$184.50",
+      "60%",
+      "49%",
+      "36%",
+      "$17.0M",
+      "3.8M",
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
+    const s1 = nextListSort(null, "holders");
+    const s2 = nextListSort(s1, "holders");
+    expect([s1, s2, nextListSort(s2, "holders")]).toEqual([
+      { key: "holders", dir: "desc" },
+      { key: "holders", dir: "asc" },
+      null,
+    ]);
+    const byBuy = sortTokensByColumn(tokens, { key: "buyShare", dir: "desc" });
+    expect([byBuy[0]?.symbol, byBuy.at(-1)?.buySharePct]).toEqual(["SOL", null]);
   });
 
   it("filters by category, search, and watchlist and sorts missing values last", () => {
@@ -395,17 +470,9 @@ describe("Explore", () => {
     expect(byCap.at(-1)?.marketCapUsd).toBeNull();
 
     const stables = filterAndSortTokens(tokens, "stable", "", "name", new Set());
-    expect(stables.map((t) => t.symbol)).toEqual([
-      "CASH",
-      "EURC",
-      "USDG",
-      "JupUSD",
-      "PYUSD",
-      "USDT",
-      "USDC",
-      "USDS",
-      "USD1",
-    ]);
+    expect(stables.map((t) => t.symbol).join(",")).toBe(
+      "CASH,EURC,USDG,JupUSD,PYUSD,USDT,USDC,USDS,USD1",
+    );
 
     const search = filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set());
     expect(search.map((t) => t.symbol)).toEqual(["BONK", "USELESS"]);
