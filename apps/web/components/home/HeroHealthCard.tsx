@@ -16,8 +16,8 @@ import {
 } from "./extras/MarketHealthPreviewMap";
 import styles from "./HeroHealthCard.module.css";
 
-const MAP_W = 368;
-const MAP_H = 112;
+const MAP_W = 380;
+const MAP_H = 132;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   up3: styles["tileUp3"],
@@ -40,7 +40,7 @@ export interface HeroHealthCardProps {
   readonly initialHealth?: MarketHealthWire | null;
 }
 
-/** Compact live Market Health treemap card rendered at the top of HeroSideRail. */
+/** Borderless compact live Market Health treemap rendered above Trending in HeroSideRail. */
 export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
   const [health, setHealth] = useState<MarketHealthWire | null>(() =>
     initialHealth !== undefined ? initialHealth : getCachedGlobalHealth(),
@@ -71,37 +71,33 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
     [health],
   );
 
-  const breadth = health?.breadth ?? null;
-  const total = breadth ? breadth.upCount + breadth.downCount + breadth.flatCount : 0;
-  const upW = total > 0 && breadth ? Math.round((breadth.upCount / total) * MAP_W) : 0;
-  const downW = total > 0 && breadth ? Math.round((breadth.downCount / total) * MAP_W) : 0;
+  const tiles = layout.flatMap((g) => g.tiles);
 
   return (
     <Link href="/markets" className={styles["card"]} prefetch={false}>
-      <div className={styles["head"]}>
-        <span className={styles["title"]}>
-          <span>Market health</span>
-          <span className={styles["chev"]} aria-hidden="true">
-            ›
-          </span>
+      <span className={styles["head"]}>
+        <svg
+          className={styles["headIcon"]}
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 12h4l3-7 4 14 3-7h4" />
+        </svg>
+        <span className={styles["title"]}>Market health</span>
+        <span className={styles["chev"]} aria-hidden="true">
+          ›
         </span>
-        <span className={styles["breadth"]}>
-          {breadth && total > 0 ? (
-            <>
-              <span className={styles["up"]}>{breadth.upCount} up</span>
-              <span className={styles["sep"]} aria-hidden="true">
-                ·
-              </span>
-              <span className={styles["down"]}>{breadth.downCount} down</span>
-            </>
-          ) : (
-            <span className={styles["muted"]}>—</span>
-          )}
-        </span>
-      </div>
+      </span>
 
       <div className={styles["mapWrap"]}>
-        {layout.length === 0 ? (
+        {tiles.length === 0 ? (
           <div className={styles["skeleton"]} aria-hidden="true" />
         ) : (
           <svg
@@ -111,71 +107,70 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
             role="img"
             aria-label="Live market health treemap colored by 24-hour performance"
           >
-            {layout.map((g) => (
-              <g key={g.group.id}>
-                {g.tiles.map((tile) => {
-                  const cxPos = tile.x + tile.width / 2;
-                  const cyPos = tile.y + tile.height / 2;
-                  const showPct = tile.width >= 44 && tile.height >= 28;
-                  const showSym = tile.width >= 26 && tile.height >= 16;
-                  const large = tile.width >= 76 && tile.height >= 42;
-                  return (
-                    <g key={tile.token.id}>
-                      <rect
-                        x={tile.x}
-                        y={tile.y}
-                        width={tile.width}
-                        height={tile.height}
-                        rx={2}
-                        className={cx(styles["tileRect"], TONE_FILL[tile.tone])}
-                      />
-                      {showSym ? (
-                        <text
-                          x={cxPos}
-                          y={showPct ? cyPos - 4 : cyPos}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className={large ? styles["symLg"] : styles["symSm"]}
-                        >
-                          {tile.token.symbol}
-                        </text>
-                      ) : null}
+            <defs>
+              {tiles.map((tile, i) => (
+                <clipPath key={tile.token.id} id={`hhc-t-${i}`}>
+                  <rect
+                    x={tile.x + 1}
+                    y={tile.y + 1}
+                    width={Math.max(0, tile.width - 2)}
+                    height={Math.max(0, tile.height - 2)}
+                  />
+                </clipPath>
+              ))}
+            </defs>
+            {tiles.map((tile, i) => {
+              const cxPos = tile.x + tile.width / 2;
+              const cyPos = tile.y + tile.height / 2;
+              const pctText = formatSignedPct(tile.changePct);
+              const showSym =
+                tile.width >= Math.max(30, tile.token.symbol.length * 6.4 + 8) && tile.height >= 18;
+              const showPct =
+                showSym &&
+                tile.width >= Math.max(46, pctText.length * 5.6 + 8) &&
+                tile.height >= 30;
+              const large =
+                tile.width >= Math.max(76, tile.token.symbol.length * 8 + 14) && tile.height >= 42;
+              return (
+                <g key={tile.token.id}>
+                  <rect
+                    x={tile.x}
+                    y={tile.y}
+                    width={tile.width}
+                    height={tile.height}
+                    rx={2}
+                    className={cx(styles["tileRect"], TONE_FILL[tile.tone])}
+                  />
+                  {showSym ? (
+                    <g clipPath={`url(#hhc-t-${i})`}>
+                      <text
+                        x={cxPos}
+                        y={showPct ? cyPos - 4 : cyPos}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className={large ? styles["symLg"] : styles["symSm"]}
+                      >
+                        {tile.token.symbol}
+                      </text>
                       {showPct ? (
                         <text
                           x={cxPos}
-                          y={cyPos + (large ? 9 : 7.5)}
+                          y={cyPos + (large ? 9.5 : 8)}
                           textAnchor="middle"
                           dominantBaseline="central"
                           className={styles["tilePct"]}
                         >
-                          {formatSignedPct(tile.changePct)}
+                          {pctText}
                         </text>
                       ) : null}
                     </g>
-                  );
-                })}
-              </g>
-            ))}
+                  ) : null}
+                </g>
+              );
+            })}
           </svg>
         )}
       </div>
-
-      <svg className={styles["breadthBar"]} viewBox={`0 0 ${MAP_W} 3`} aria-hidden="true">
-        <rect x={0} y={0} width={MAP_W} height={3} rx={1.5} className={styles["barTrack"]} />
-        {upW > 0 ? (
-          <rect x={0} y={0} width={upW} height={3} rx={1.5} className={styles["barUp"]} />
-        ) : null}
-        {downW > 0 ? (
-          <rect
-            x={MAP_W - downW}
-            y={0}
-            width={downW}
-            height={3}
-            rx={1.5}
-            className={styles["barDown"]}
-          />
-        ) : null}
-      </svg>
     </Link>
   );
 }

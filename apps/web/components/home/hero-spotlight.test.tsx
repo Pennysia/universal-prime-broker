@@ -266,6 +266,7 @@ describe("HeroSideRail", () => {
       [
         ["BTC", 1.8e12, 2.4],
         ["SOL", 88e9, 4.2],
+        ["FIGR_HELOC", 1e9, 0.1],
       ] as const
     ).map(([s, m, c]) => ({ id: s, symbol: s, name: s, change24hPct: c, marketCapUsd: m }));
     const sampleHealth = {
@@ -273,7 +274,15 @@ describe("HeroSideRail", () => {
       mapGroups: [{ id: "l1", name: "L1", marketCapUsd: 2e12, tokens: groupTokens }],
     } as unknown as MarketHealthWire;
     const liveHtml = markup(<HeroHealthCard initialHealth={sampleHealth} />);
-    hasAll(liveHtml, ["Market health", "118 up", "48 down", "BTC", "SOL", 'viewBox="0 0 368 112"']);
+    hasAll(liveHtml, [
+      "Market health",
+      'href="/markets"',
+      "M3 12h4l3-7 4 14 3-7h4",
+      "BTC",
+      "SOL",
+      'viewBox="0 0 380 132"',
+    ]);
+    hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);
     expect(liveHtml).not.toMatch(/ style\s*=/);
   });
 });
