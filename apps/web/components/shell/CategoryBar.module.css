@@ -1,6 +1,6 @@
 .bar {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   height: var(--catbar-h);
   margin-top: var(--catbar-gap);
 }
@@ -9,17 +9,20 @@
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  height: 100%;
   display: flex;
+  align-items: center;
 }
 
 .scroll {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  height: 100%;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 18px;
-  padding-bottom: var(--catbar-foot);
+  padding-bottom: 0;
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -32,7 +35,7 @@
 .group {
   flex: none;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--space-3);
 }
 
@@ -68,20 +71,22 @@
 .row {
   flex: 1;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 20px;
 }
 
 .tab {
   flex: none;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: calc(-1 * var(--catbar-foot));
-  padding: 10px 0 var(--catbar-foot);
+  margin-bottom: 0;
+  padding: 6px 0;
   color: var(--text-muted);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
+  line-height: 1;
   white-space: nowrap;
   text-decoration: none;
   transition: color var(--dur-1) var(--ease);
@@ -156,12 +161,12 @@
 .edgeArrow {
   position: absolute;
   top: 0;
-  bottom: 1px;
+  bottom: 0;
   z-index: 1;
   display: flex;
   align-items: center;
   width: 56px;
-  padding: 0 0 calc(var(--catbar-foot) + 2px);
+  padding: 0;
   border: 0;
   color: var(--text);
   cursor: pointer;
