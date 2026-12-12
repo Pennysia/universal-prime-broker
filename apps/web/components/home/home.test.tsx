@@ -260,7 +260,6 @@ describe("HomePage", () => {
       "Solana breadth",
       "Market health",
       ">Trending<",
-      "Explore all",
       'href="/markets"',
       'href="/category/trending"',
       'aria-label="Show Featured token"',
@@ -302,6 +301,7 @@ describe("HomePage", () => {
       "No Pennysia fee",
       "—",
     ]);
+    expect(html).not.toContain("Explore all");
     expect(html).not.toContain("Today&#x27;s Stats");
     expect(html).not.toContain("Sector indices");
     expect(html).not.toContain(">67 tokens<");

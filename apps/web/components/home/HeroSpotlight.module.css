@@ -464,10 +464,11 @@
 }
 
 .hotSection {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 .hotHead {
@@ -568,31 +569,6 @@
   font-size: var(--text-md);
   line-height: 1;
   text-align: right;
-}
-
-.exploreBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--control-h);
-  margin-top: auto;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--well);
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  transition:
-    background var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
-}
-
-.exploreBtn:hover {
-  background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--text);
-  text-decoration: none;
 }
 
 @media (prefers-color-scheme: dark) {

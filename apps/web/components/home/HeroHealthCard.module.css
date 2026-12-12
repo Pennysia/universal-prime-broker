@@ -1,4 +1,5 @@
 .card {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -45,8 +46,9 @@
 }
 
 .mapWrap {
+  flex: 1;
   width: 100%;
-  height: 132px;
+  min-height: 188px;
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -54,12 +56,13 @@
 .mapSvg {
   display: block;
   width: 100%;
-  height: 132px;
+  height: 100%;
 }
 
 .skeleton {
   width: 100%;
-  height: 132px;
+  height: 100%;
+  min-height: 188px;
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
@@ -174,4 +177,22 @@
 
 :global(:root[data-theme="dark"]) .tileDown3 {
   fill: #712f2c;
+}
+
+@media (max-width: 1040px) {
+  .card {
+    flex: none;
+  }
+
+  .mapWrap {
+    flex: none;
+    height: 180px;
+    min-height: 180px;
+  }
+
+  .mapSvg,
+  .skeleton {
+    height: 180px;
+    min-height: 180px;
+  }
 }

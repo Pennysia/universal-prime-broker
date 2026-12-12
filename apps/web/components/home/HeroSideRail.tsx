@@ -144,10 +144,6 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
           ))}
         </ol>
       </section>
-
-      <Link href="/markets" className={styles["exploreBtn"]} prefetch={false}>
-        Explore all
-      </Link>
     </aside>
   );
 }
