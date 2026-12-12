@@ -1,6 +1,10 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { type ReactNode, useRef } from "react";
+import { cx } from "../../lib/ui/cx";
 import styles from "./AppHeader.module.css";
 import { BrandMenu } from "./BrandMenu";
+import { useHeaderScroll } from "./useHeaderScroll";
 
 export interface AppHeaderProps {
   /** Middle column (centered GlobalSearch). */
@@ -12,12 +16,20 @@ export interface AppHeaderProps {
 }
 
 /**
- * Sticky Pennysia topbar: BrandMenu on the left, centered search in the middle,
- * actions on the right, and the category bar flush on the bottom hairline.
+ * Sticky Pennysia topbar: slides out smoothly on downward scroll and reveals on upward scroll,
+ * with BrandMenu on the left, centered search in the middle, actions on the right, and
+ * CategoryBar flush on the bottom hairline.
  */
 export function AppHeader({ search, nav, actions }: AppHeaderProps) {
+  const headerRef = useRef<HTMLElement>(null);
+  const hidden = useHeaderScroll(headerRef);
+
   return (
-    <header className={styles["header"]}>
+    <header
+      ref={headerRef}
+      className={cx(styles["header"], hidden && styles["headerHidden"])}
+      data-hidden={hidden ? "true" : undefined}
+    >
       <div className={styles["wrap"]}>
         <div className={styles["card"]}>
           <div className={styles["main"]}>

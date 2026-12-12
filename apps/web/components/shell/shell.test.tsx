@@ -14,6 +14,7 @@ import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
+import { nextHeaderHidden } from "./useHeaderScroll";
 
 function constructedMeta(): MetaView {
   const decoded = decode(MetaViewSchema, JSON.stringify(META_EXAMPLE));
@@ -182,5 +183,64 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(layoutSource).not.toContain("Announcement");
     expect(layoutSource).not.toContain("ANNOUNCE_COOKIE");
     expect(layoutSource).toContain("await connection()");
+  });
+});
+
+describe("nextHeaderHidden", () => {
+  it("stays visible near top and on negative iOS rubber-band overscroll", () => {
+    expect(
+      nextHeaderHidden(true, { scrollY: 64, lastY: 20, accumDelta: 0, pinned: false }),
+    ).toEqual({ hidden: false, accumDelta: 0 });
+    expect(
+      nextHeaderHidden(true, { scrollY: -24, lastY: 0, accumDelta: 0, pinned: false }),
+    ).toEqual({ hidden: false, accumDelta: 0 });
+  });
+
+  it("hides on downward scroll past threshold and reveals immediately on upward scroll", () => {
+    expect(
+      nextHeaderHidden(false, { scrollY: 140, lastY: 120, accumDelta: 0, pinned: false }),
+    ).toEqual({ hidden: true, accumDelta: 0 });
+
+    const step1 = nextHeaderHidden(false, {
+      scrollY: 100,
+      lastY: 94,
+      accumDelta: 0,
+      pinned: false,
+    });
+    expect(step1).toEqual({ hidden: false, accumDelta: 6 });
+    const step2 = nextHeaderHidden(step1.hidden, {
+      scrollY: 107,
+      lastY: 100,
+      accumDelta: step1.accumDelta,
+      pinned: false,
+    });
+    expect(step2).toEqual({ hidden: true, accumDelta: 0 });
+
+    expect(
+      nextHeaderHidden(true, { scrollY: 130, lastY: 140, accumDelta: 0, pinned: false }),
+    ).toEqual({ hidden: false, accumDelta: 0 });
+  });
+
+  it("ignores tiny jitter and stays visible whenever pinned is true", () => {
+    const j1 = nextHeaderHidden(false, { scrollY: 200, lastY: 197, accumDelta: 0, pinned: false });
+    expect(j1).toEqual({ hidden: false, accumDelta: 3 });
+    const j2 = nextHeaderHidden(j1.hidden, {
+      scrollY: 198,
+      lastY: 200,
+      accumDelta: j1.accumDelta,
+      pinned: false,
+    });
+    expect(j2).toEqual({ hidden: false, accumDelta: -2 });
+    const j3 = nextHeaderHidden(j2.hidden, {
+      scrollY: 201,
+      lastY: 198,
+      accumDelta: j2.accumDelta,
+      pinned: false,
+    });
+    expect(j3).toEqual({ hidden: false, accumDelta: 3 });
+
+    expect(
+      nextHeaderHidden(false, { scrollY: 400, lastY: 300, accumDelta: 20, pinned: true }),
+    ).toEqual({ hidden: false, accumDelta: 0 });
   });
 });
