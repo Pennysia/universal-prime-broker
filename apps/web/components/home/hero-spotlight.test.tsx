@@ -229,8 +229,8 @@ describe("HeroSideRail", () => {
     expect(html).toContain(">Trending<");
     expect(html).not.toContain("Hot tokens");
     expect(html).toContain('href="/category/trending"');
-    expect(html).toContain("$6.85B today");
-    expect(html).toContain("$3.18B today");
+    expect(html).toContain("$6.85B vol");
+    expect(html).toContain("$3.18B vol");
     expect(html).not.toContain("$3,200");
     expect(html).not.toContain("$184.50");
     expect(html).toContain('href="/t/ETH"');
@@ -427,8 +427,8 @@ describe("TopDiscoverStrip", () => {
     expect(html).toContain(">Hot<");
     expect(html).toContain(">Top Gainers<");
     expect(html).toContain(">Newly Listed<");
-    expect(html).toContain("$380B");
-    expect(html).toContain("$88.0B");
+    expect(html).toContain("$380B mcap");
+    expect(html).toContain("$88.0B mcap");
     expect(html).toContain("6.10%");
     expect(html).toContain("5.40%");
     expect(html).toContain('viewBox="0 0 26 24"');

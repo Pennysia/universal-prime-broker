@@ -162,7 +162,9 @@ function ReviewedDiscoverCard(p: {
                 <span className={styles["right"]}>
                   {p.metric === "mcap" ? (
                     <span className={styles["mcap"]} title="Market cap">
-                      {formatCompact(token.marketCapUsd)}
+                      {token.marketCapUsd !== null
+                        ? `${formatCompact(token.marketCapUsd)} mcap`
+                        : "—"}
                     </span>
                   ) : (
                     <ChangeBadge

@@ -153,7 +153,7 @@ export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedTok
                   <span className={styles["hotSym"]}>{token.symbol}</span>
                 </span>
                 <span className={styles["hotVol"]}>
-                  {token.volume24hUsd !== null ? `${formatCompact(token.volume24hUsd)} today` : "—"}
+                  {token.volume24hUsd !== null ? `${formatCompact(token.volume24hUsd)} vol` : "—"}
                 </span>
                 <svg
                   className={styles["flameIcon"]}
