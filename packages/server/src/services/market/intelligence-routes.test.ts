@@ -23,6 +23,11 @@ function setup(opts: { failGlobal?: boolean } = {}) {
     cache,
     tokens: REVIEWED_TOKENS,
     getPerpVenues: async () => new Map([["SOL", ["pacifica", "phoenix", "jupiter_perps"]]]),
+    getPerpMaxLeverage: async () =>
+      new Map([
+        ["SOL", 20],
+        ["JUP", 10],
+      ]),
     coingecko: {
       globalMarket: async () =>
         opts.failGlobal
@@ -239,7 +244,13 @@ describe("market pro routes (intelligence, universe, profile)", () => {
       totalCount: number;
       reviewedCount: number;
       ecosystemCount: number;
-      tokens: { symbol: string; tier: string; hasPerp: boolean; perpVenues: string[] }[];
+      tokens: {
+        symbol: string;
+        tier: string;
+        hasPerp: boolean;
+        maxPerpLeverage: number | null;
+        perpVenues: string[];
+      }[];
     };
     expect(body.reviewedCount).toBe(REVIEWED_TOKENS.length);
     expect(body.ecosystemCount).toBe(1);
@@ -248,8 +259,11 @@ describe("market pro routes (intelligence, universe, profile)", () => {
     expect(sol).toMatchObject({
       tier: "reviewed",
       hasPerp: true,
+      maxPerpLeverage: 20,
       perpVenues: ["pacifica", "phoenix", "jupiter_perps"],
     });
+    const usdc = body.tokens.find((t) => t.symbol === "USDC");
+    expect(usdc?.maxPerpLeverage).toBeNull();
 
     const filtered = await app.fetch("/api/v1/tokens/universe?q=rocket&limit=10");
     expect(filtered.status).toBe(200);

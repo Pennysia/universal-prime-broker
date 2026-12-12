@@ -50,11 +50,8 @@ export function observeOrderStore(inner: OrderStore): ObservedOrders {
   const recorded = new Set<string>();
 
   const index = (order: StoredOrder) => {
-    let bucket = byWallet.get(order.taker);
-    if (bucket === undefined) {
-      bucket = new Map();
-      byWallet.set(order.taker, bucket);
-    }
+    const bucket = byWallet.get(order.taker) ?? new Map<string, StoredOrder>();
+    byWallet.set(order.taker, bucket);
     bucket.set(order.id, order);
     if (bucket.size > MAX_ORDERS_PER_WALLET) {
       const oldest = bucket.keys().next().value;
@@ -102,9 +99,7 @@ export function observeOrderStore(inner: OrderStore): ObservedOrders {
     store,
     delivery,
     ordersForWallet(wallet, now) {
-      const bucket = byWallet.get(wallet);
-      if (bucket === undefined) return [];
-      return [...bucket.values()]
+      return [...(byWallet.get(wallet)?.values() ?? [])]
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((order) => viewOf(order, now));
     },
@@ -144,27 +139,33 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     cache,
   } = input;
   const ext = config.extensions;
-  const pacificaApiKey = ext.perps.pacificaApiKey;
+  const perpsBase = { fetchFn, clock, cache, pacificaApiKey: ext.perps.pacificaApiKey };
+  const perpsVenues = createPerpsVenueRegistry({ ...perpsBase, rpc });
+  const perpsOrderbook = createPerpsOrderbookLoader(perpsBase);
+  const perpsAccount = createPerpsAccountLoader({ ...perpsBase, venues: perpsVenues });
+  const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
 
-  const perpsVenues = createPerpsVenueRegistry({ fetchFn, clock, cache, rpc, pacificaApiKey });
-  const perpsOrderbook = createPerpsOrderbookLoader({ fetchFn, clock, cache, pacificaApiKey });
-  const perpsAccount = createPerpsAccountLoader({
-    fetchFn,
-    clock,
-    cache,
-    venues: perpsVenues,
-    pacificaApiKey,
-  });
+  const allowedPerpsVenues = ext.perps.allowedVenues.filter((v): v is PerpsVenueId =>
+    VALID_PERPS_VENUES.has(v),
+  );
+  const perpsConfig: PerpsGuardrailConfig = {
+    perpsEnabled: ext.perps.enabled,
+    allowedVenues: allowedPerpsVenues.length > 0 ? allowedPerpsVenues : DEFAULT_PERPS_VENUES,
+    maxLeverage: ext.perps.maxLeverage ?? 20,
+    maxNotionalUsd: ext.perps.maxNotionalUsd ?? 100_000,
+  };
+  const allowedVenueSet = new Set<string>(perpsConfig.allowedVenues);
+  const listPerps = (signal?: AbortSignal) =>
+    perpsVenues.listAll(signal ?? new AbortController().signal);
 
   const marketProRoutes = createMarketProRoutes({
-    coingecko: coingecko as CoinGecko & Partial<CoinGeckoExtras>,
+    coingecko: cgExtras,
     cache,
     clock,
     tokens: REVIEWED_TOKENS,
     async getPerpVenues(signal) {
-      const results = await perpsVenues.listAll(signal ?? new AbortController().signal);
       const map = new Map<string, string[]>();
-      for (const r of results) {
+      for (const r of await listPerps(signal)) {
         if (!r.ok) continue;
         for (const m of r.markets) {
           const list = map.get(m.symbol) ?? [];
@@ -174,9 +175,21 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       }
       return map;
     },
+    async getPerpMaxLeverage(signal) {
+      const map = new Map<string, number>();
+      for (const r of await listPerps(signal)) {
+        if (!r.ok || !allowedVenueSet.has(r.venue)) continue;
+        for (const m of r.markets) {
+          const cap = Math.floor(Math.min(m.maxLeverage, perpsConfig.maxLeverage));
+          if (!Number.isFinite(cap) || cap < 2) continue;
+          const sym = m.symbol.trim().toUpperCase();
+          map.set(sym, Math.max(map.get(sym) ?? 0, cap));
+        }
+      }
+      return map;
+    },
   });
 
-  const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
   const market = createMarketIntelligenceService({
     coingecko: cgExtras,
     coingeckoKey: config.coingecko.key,
@@ -248,16 +261,6 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     tokensXyzApiKey: ext.launchpad.tokensXyzApiKey,
   });
   const launchpadRoutes = createLaunchpadRoutes({ feed: launchpadFeed });
-
-  const allowedPerpsVenues = ext.perps.allowedVenues.filter((v): v is PerpsVenueId =>
-    VALID_PERPS_VENUES.has(v),
-  );
-  const perpsConfig: PerpsGuardrailConfig = {
-    perpsEnabled: ext.perps.enabled,
-    allowedVenues: allowedPerpsVenues.length > 0 ? allowedPerpsVenues : DEFAULT_PERPS_VENUES,
-    maxLeverage: ext.perps.maxLeverage ?? 20,
-    maxNotionalUsd: ext.perps.maxNotionalUsd ?? 100_000,
-  };
   const perpsRoutes = createPerpsRoutes({
     venues: perpsVenues,
     config: perpsConfig,
@@ -273,7 +276,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     clock,
     log,
     random,
-    pacificaApiKey,
+    pacificaApiKey: ext.perps.pacificaApiKey,
   });
 
   return {

@@ -21,6 +21,7 @@ import { createIntelligenceLoader, type MarketIntelligenceResponse } from "./int
 import { createProfileLoader, type TokenProfileResponse } from "./profile";
 import {
   createUniverseLoader,
+  type PerpMaxLeverageMapLoader,
   type PerpVenuesMapLoader,
   type TokenUniverseResponse,
 } from "./universe";
@@ -128,6 +129,7 @@ export interface MarketProRoutesDeps {
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
   readonly getPerpVenues?: PerpVenuesMapLoader;
+  readonly getPerpMaxLeverage?: PerpMaxLeverageMapLoader;
 }
 
 export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRoute[] {
@@ -144,6 +146,9 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     clock: deps.clock,
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
     ...(deps.getPerpVenues === undefined ? {} : { getPerpVenues: deps.getPerpVenues }),
+    ...(deps.getPerpMaxLeverage === undefined
+      ? {}
+      : { getPerpMaxLeverage: deps.getPerpMaxLeverage }),
   });
 
   const profile = createProfileLoader({

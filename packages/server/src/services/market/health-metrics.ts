@@ -69,6 +69,7 @@ function toMover(t: EnrichedHealthToken): HealthMoverRow {
     volume24hUsd: t.volume24hUsd,
     marketCapUsd: t.marketCapUsd,
     tradeHref: t.tradeHref,
+    maxPerpLeverage: t.maxPerpLeverage,
   };
 }
 
@@ -147,11 +148,8 @@ export function buildWatchlist(
       badges.push(`Vol/MCap ${pct}%`);
       score += 14 + Math.min(15, pct / 10);
     }
-    if (t.hasPerp) {
-      badges.push("Perps live");
-      score += 6;
-    }
     if (badges.length === 0) continue;
+    if (t.maxPerpLeverage !== null) score += 3;
     if (t.tradeHref !== null) score += 3;
     scored.push({
       score,
@@ -164,6 +162,7 @@ export function buildWatchlist(
         change24hPct: t.change24hPct,
         volume24hUsd: t.volume24hUsd,
         tradeHref: t.tradeHref,
+        maxPerpLeverage: t.maxPerpLeverage,
         badges: badges.slice(0, 3),
       },
     });

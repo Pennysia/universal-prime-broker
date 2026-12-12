@@ -47,16 +47,24 @@ function matchTradable(
   id: string,
   symbol: string,
   lookup: TradeLookup,
-): { tradeHref: string | null; hasPerp: boolean; solanaMint: string | null } {
+): {
+  tradeHref: string | null;
+  hasPerp: boolean;
+  maxPerpLeverage: number | null;
+  solanaMint: string | null;
+} {
   const aliasSym = BENCHMARK_ALIASES[id];
   const matched =
     lookup.byCgId.get(id) ??
     (aliasSym !== undefined ? lookup.bySymbol.get(aliasSym.toUpperCase()) : undefined) ??
     lookup.bySymbol.get(symbol.toUpperCase());
-  if (matched === undefined) return { tradeHref: null, hasPerp: false, solanaMint: null };
+  if (matched === undefined) {
+    return { tradeHref: null, hasPerp: false, maxPerpLeverage: null, solanaMint: null };
+  }
   return {
     tradeHref: `/t/${encodeURIComponent(matched.symbol)}`,
     hasPerp: matched.hasPerp,
+    maxPerpLeverage: matched.maxPerpLeverage,
     solanaMint: matched.mint,
   };
 }
@@ -83,6 +91,7 @@ export function enrichCategoryCoin(
     low24hUsd: coin.low24hUsd,
     tradeHref: trade.tradeHref,
     hasPerp: trade.hasPerp,
+    maxPerpLeverage: trade.maxPerpLeverage,
     solanaMint: trade.solanaMint,
     submarketId: slice.categoryId,
     submarketName: slice.name,
@@ -112,6 +121,7 @@ export function enrichUniverseToken(
     low24hUsd: u.low24hUsd,
     tradeHref: `/t/${encodeURIComponent(u.symbol)}`,
     hasPerp: u.hasPerp,
+    maxPerpLeverage: u.maxPerpLeverage,
     solanaMint: u.mint,
     submarketId: slice.categoryId,
     submarketName: slice.name,

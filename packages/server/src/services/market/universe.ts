@@ -39,6 +39,7 @@ export interface UniverseToken {
   readonly low24hUsd: number | null;
   readonly sparkline7d: readonly number[] | null;
   readonly hasPerp: boolean;
+  readonly maxPerpLeverage: number | null;
   readonly perpVenues: readonly string[];
 }
 
@@ -55,6 +56,10 @@ export type PerpVenuesMapLoader = (
   signal?: AbortSignal,
 ) => Promise<ReadonlyMap<string, readonly string[]>>;
 
+export type PerpMaxLeverageMapLoader = (
+  signal?: AbortSignal,
+) => Promise<ReadonlyMap<string, number>>;
+
 export interface UniverseLoaderDeps {
   readonly coingecko: Partial<
     Pick<CoinGeckoExtras, "coinMarkets" | "solanaPlatformIndex" | "solanaEcosystem">
@@ -63,6 +68,7 @@ export interface UniverseLoaderDeps {
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
   readonly getPerpVenues?: PerpVenuesMapLoader;
+  readonly getPerpMaxLeverage?: PerpMaxLeverageMapLoader;
 }
 
 export interface UniverseLoader {
@@ -80,6 +86,18 @@ function perpLookup(
   const mapped = resolvePerpSymbol(symbol);
   const key = (mapped ?? symbol).trim().toUpperCase();
   return perpsBySymbol.get(key) ?? [];
+}
+
+function perpLeverageLookup(
+  symbol: string,
+  leverageBySymbol: ReadonlyMap<string, number>,
+): number | null {
+  const mapped = resolvePerpSymbol(symbol);
+  const key = (mapped ?? symbol).trim().toUpperCase();
+  const raw = leverageBySymbol.get(key);
+  if (raw === undefined || !Number.isFinite(raw)) return null;
+  const floored = Math.floor(raw);
+  return floored >= 2 ? floored : null;
 }
 
 function matchesQuery(token: UniverseToken, q: string): boolean {
@@ -106,7 +124,7 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       .map((t) => t.coingeckoId)
       .filter((id): id is string => id !== null);
 
-    const [ecoRes, platRes, revMarketsRes, perpsMap] = await Promise.all([
+    const [ecoRes, platRes, revMarketsRes, perpsMap, perpLevMap] = await Promise.all([
       cg.solanaEcosystem ? cg.solanaEcosystem("interactive").catch(() => null) : null,
       cg.solanaPlatformIndex ? cg.solanaPlatformIndex("interactive").catch(() => null) : null,
       cg.coinMarkets && reviewedIds.length > 0
@@ -115,6 +133,9 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       deps.getPerpVenues
         ? deps.getPerpVenues(signal).catch(() => new Map<string, readonly string[]>())
         : Promise.resolve(new Map<string, readonly string[]>()),
+      deps.getPerpMaxLeverage
+        ? deps.getPerpMaxLeverage(signal).catch(() => new Map<string, number>())
+        : Promise.resolve(new Map<string, number>()),
     ]);
 
     const ecoList: readonly EcosystemCoin[] = ecoRes?.ok ? ecoRes.value : [];
@@ -134,6 +155,7 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       const m = t.coingeckoId !== null ? revMarkets.get(t.coingeckoId) : undefined;
       const eco = t.coingeckoId !== null ? ecoById.get(t.coingeckoId) : undefined;
       const venues = perpLookup(t.symbol, perpsMap);
+      const maxPerpLeverage = perpLeverageLookup(t.symbol, perpLevMap);
       merged.push({
         mint: t.mint,
         symbol: t.symbol,
@@ -154,6 +176,7 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
         low24hUsd: m?.low24hUsd ?? eco?.low24hUsd ?? null,
         sparkline7d: m?.sparkline7d ?? eco?.sparkline7d ?? null,
         hasPerp: venues.length > 0,
+        maxPerpLeverage,
         perpVenues: venues,
       });
     }
@@ -166,6 +189,7 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       seenMints.add(solMint);
       ecosystemCount += 1;
       const venues = perpLookup(c.symbol, perpsMap);
+      const maxPerpLeverage = perpLeverageLookup(c.symbol, perpLevMap);
       merged.push({
         mint: solMint,
         symbol: c.symbol,
@@ -186,6 +210,7 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
         low24hUsd: c.low24hUsd,
         sparkline7d: c.sparkline7d,
         hasPerp: venues.length > 0,
+        maxPerpLeverage,
         perpVenues: venues,
       });
     }

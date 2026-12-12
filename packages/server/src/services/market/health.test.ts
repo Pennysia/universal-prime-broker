@@ -101,6 +101,11 @@ function setup(opts: { failAll?: boolean } = {}) {
     cache,
     tokens: REVIEWED_TOKENS,
     getPerpVenues: async () => new Map([["SOL", ["pacifica", "jupiter_perps"]]]),
+    getPerpMaxLeverage: async () =>
+      new Map([
+        ["SOL", 20],
+        ["JUP", 10],
+      ]),
     coingecko: {
       globalMarket: async () =>
         opts.failAll
@@ -293,10 +298,19 @@ describe("GET /api/v1/market/health", () => {
     expect(body.breadth.bigGainersCount).toBe(3); // SOL, JUP, BONK
     expect(body.breadth.bigLosersCount).toBe(1); // DOGE
 
-    // Watchlist badges include authentic Trending #1, Hot pool, Near ATH, Vol/MCap, Perps live.
+    // Watchlist badges include authentic Trending #1, Hot pool, Near ATH — NEVER "Perps live".
     const solWatch = body.watchlist.find((w) => w.id === "solana");
     expect(solWatch?.badges).toContain("Trending #1");
     expect(solWatch?.badges).toContain("Hot pool");
+    expect(solWatch?.maxPerpLeverage).toBe(20);
+    expect(body.watchlist.every((w) => !w.badges.includes("Perps live"))).toBe(true);
+
+    // Map tokens & movers carry exact usable maxPerpLeverage (null when unavailable).
+    const solTile = l1?.tokens.find((t) => t.id === "solana");
+    expect(solTile?.maxPerpLeverage).toBe(20);
+    expect(l1?.tokens.find((t) => t.id === "bitcoin")?.maxPerpLeverage).toBeNull();
+    const jupMover = body.gainers.find((m) => m.symbol === "JUP");
+    expect(jupMover?.maxPerpLeverage).toBe(10);
 
     // Movers sorted accurately.
     expect(body.gainers[0]?.symbol).toBe("BONK");

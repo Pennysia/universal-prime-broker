@@ -59,6 +59,7 @@ export interface HealthMapToken {
   readonly athChangePct: number | null;
   readonly tradeHref: string | null;
   readonly hasPerp: boolean;
+  readonly maxPerpLeverage: number | null;
   readonly submarketId: string;
   readonly submarketName: string;
   readonly industryId: string;
@@ -83,6 +84,7 @@ export interface HealthWatchItem {
   readonly change24hPct: number | null;
   readonly volume24hUsd: number | null;
   readonly tradeHref: string | null;
+  readonly maxPerpLeverage: number | null;
   readonly badges: readonly string[];
 }
 
@@ -96,6 +98,7 @@ export interface HealthMoverRow {
   readonly volume24hUsd: number | null;
   readonly marketCapUsd: number | null;
   readonly tradeHref: string | null;
+  readonly maxPerpLeverage: number | null;
 }
 
 export interface MarketHealthWire {
