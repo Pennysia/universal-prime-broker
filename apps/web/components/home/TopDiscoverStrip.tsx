@@ -157,7 +157,7 @@ function ReviewedDiscoverCard(p: {
                     symbol={token.symbol}
                     size={24}
                   />
-                  <span className={styles["name"]}>{token.name}</span>
+                  <span className={styles["name"]}>{token.symbol}</span>
                 </span>
                 <span className={styles["right"]}>
                   {p.metric === "mcap" ? (
@@ -257,7 +257,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
                 {newRows.map((tok) => {
                   const reviewed = byMint.get(tok.mint);
                   const href = reviewed ? tokenPath(reviewed.symbol) : "/new-tokens";
-                  const label = tok.name.trim() || tok.symbol;
+                  const label = reviewed?.symbol ?? (tok.symbol.trim() || tok.name);
                   const holders = tok.holders ?? reviewed?.holders ?? null;
                   return (
                     <li key={`${tok.mint}-${tok.poolAddress}`}>

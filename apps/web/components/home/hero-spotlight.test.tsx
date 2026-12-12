@@ -427,6 +427,10 @@ describe("TopDiscoverStrip", () => {
     expect(html).toContain(">Hot<");
     expect(html).toContain(">Top Gainers<");
     expect(html).toContain(">Newly Listed<");
+    expect(html).toContain(">ETH<");
+    expect(html).toContain(">HYPE<");
+    expect(html).toContain(">NOVA<");
+    expect(html).toContain(">ORBIT<");
     expect(html).toContain("$380B mcap");
     expect(html).toContain("$88.0B mcap");
     expect(html).toContain("6.10%");
@@ -436,11 +440,12 @@ describe("TopDiscoverStrip", () => {
     expect(html).toContain("120K");
     expect(html).toContain("1.2K");
     expect(html).toContain("$145K");
-    expect(html).toContain("Nova Pool");
+    expect(html).not.toContain("Nova Pool");
     expect(html).not.toContain("$3,200");
     expect(html).not.toContain("$184.50");
     expect(html).not.toContain("$0.0425");
     expect(html).not.toContain("$1.25");
+    expect(html).not.toContain("SIXTH");
     expect(html).not.toContain("Sixth Ignored");
     expect(html).not.toContain("Stocks");
     expect(html).not.toContain("Crypto");
