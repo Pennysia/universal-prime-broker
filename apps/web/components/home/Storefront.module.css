@@ -1,7 +1,7 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 88px;
+  gap: 52px;
 }
 
 .srOnly {
@@ -15,6 +15,6 @@
 
 @media (max-width: 760px) {
   .stack {
-    gap: 56px;
+    gap: 36px;
   }
 }
