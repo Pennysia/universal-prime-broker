@@ -195,6 +195,7 @@
 }
 
 @media (max-width: 760px) {
+  .groupIcon,
   .edgeArrow {
     display: none;
   }

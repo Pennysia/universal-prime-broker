@@ -6,15 +6,18 @@ import { cx } from "../../lib/ui/cx";
 import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
+import { MarketsDiscoverStrip } from "./MarketsDiscoverStrip";
 import styles from "./MarketsHub.module.css";
 import { MarketsNewsSection } from "./MarketsNewsSection";
 import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
+import type { LaunchpadToken, NewTokensResponse } from "./types";
 
-export type MarketsSectionId = "overview" | "universe" | "pools" | "news";
+export type MarketsSectionId = "overview" | "discover" | "universe" | "pools" | "news";
 
 const MARKETS_SECTIONS: readonly { readonly id: MarketsSectionId; readonly label: string }[] = [
   { id: "overview", label: "Overview" },
+  { id: "discover", label: "Discover" },
   { id: "universe", label: "Universe" },
   { id: "pools", label: "DEX Pools" },
   { id: "news", label: "News" },
@@ -22,6 +25,7 @@ const MARKETS_SECTIONS: readonly { readonly id: MarketsSectionId; readonly label
 
 const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   overview: "overview",
+  discover: "discover",
   universe: "universe",
   pools: "pools",
   news: "news",
@@ -30,14 +34,15 @@ const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
 const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#overview": "overview",
   "#health": "overview",
+  "#discover": "discover",
   "#universe": "universe",
   "#pools": "pools",
-  "#trending": "pools",
+  "#trending": "discover",
   "#movers": "overview",
   "#news": "news",
 };
 
-/** Parses `?tab=...` or `#universe`/`#pools`/`#trending`/`#news` anchor links into a section id. */
+/** Parses `?tab=...` or `#discover`/`#universe`/`#pools`/`#news` anchor links into a section id. */
 export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
   const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
   const fromQuery = VALID_SECTIONS[rawTab];
@@ -51,15 +56,17 @@ export interface MarketsHubProps {
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
+  readonly initialNewTokens?: readonly LaunchpadToken[] | null;
   readonly nowMs?: number;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` Scrollable Curated Overview (Health Map, Universe, DEX Pools, News) with scroll-spy tabs. */
+/** `/markets` Scrollable Curated Overview (Health Map, Discover, Universe, DEX Pools, News). */
 export function MarketsHub({
   initialHealth,
   initialIntelligence,
   initialUniverse,
+  initialNewTokens,
   nowMs,
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
@@ -68,23 +75,33 @@ export function MarketsHub({
     initialIntelligence ?? null,
   );
   const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
+  const [newTokens, setNewTokens] = useState<readonly LaunchpadToken[] | null>(
+    initialNewTokens ?? null,
+  );
   const [loading, setLoading] = useState(
     initialIntelligence === undefined && initialUniverse === undefined,
+  );
+  const [loadingNew, setLoadingNew] = useState(
+    initialNewTokens === undefined &&
+      initialIntelligence === undefined &&
+      initialUniverse === undefined,
   );
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
+      setLoadingNew(true);
       setError(null);
       const init: RequestInit =
         signal === undefined
           ? { headers: { accept: "application/json" } }
           : { headers: { accept: "application/json" }, signal };
       try {
-        const [intelRes, uniRes] = await Promise.all([
+        const [intelRes, uniRes, newRes] = await Promise.all([
           fetchFn("/api/v1/market/intelligence", init).catch(() => null),
           fetchFn("/api/v1/tokens/universe?limit=250", init).catch(() => null),
+          fetchFn("/api/v1/new-tokens?filter=all", init).catch(() => null),
         ]);
         if (signal?.aborted) return;
 
@@ -103,11 +120,20 @@ export function MarketsHub({
             loadedAny = true;
           }
         }
+        if (newRes?.ok) {
+          const body = (await newRes.json().catch(() => null)) as NewTokensResponse | null;
+          if (body !== null && Array.isArray(body.tokens)) {
+            setNewTokens(body.tokens);
+          }
+        }
         if (!loadedAny) {
           setError("Live market intelligence feeds are temporarily unavailable.");
         }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+          setLoadingNew(false);
+        }
       }
     },
     [fetchFn],
@@ -117,17 +143,13 @@ export function MarketsHub({
     setActiveSection(id);
     if (typeof document === "undefined") return;
     const el = document.getElementById(id);
-    if (el !== null) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (el !== null) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const target = parseMarketsSectionFromUrl(window.location.search, window.location.hash);
-    if (target !== null && target !== "overview") {
-      scrollToSection(target);
-    }
+    if (target !== null && target !== "overview") scrollToSection(target);
   }, [scrollToSection]);
 
   useEffect(() => {
@@ -202,6 +224,14 @@ export function MarketsHub({
       ) : null}
 
       <div className={styles["sectionsStack"]}>
+        <MarketsDiscoverStrip
+          universe={universe}
+          newTokens={newTokens}
+          loadingUniverse={loading}
+          loadingNew={loadingNew}
+          nowMs={effectiveNow}
+        />
+
         <MarketsUniverseTable universe={universe} loading={loading} previewLimit={10} />
 
         <section

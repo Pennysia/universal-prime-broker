@@ -14,11 +14,37 @@ import {
 } from "./intelligence-types";
 import { MarketsHub, parseMarketsSectionFromUrl } from "./MarketsHub";
 import { NewsScreen } from "./NewsScreen";
+import type { LaunchpadToken } from "./types";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const ECO_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
 const POOL_ADDR = "8sLbNZoA1cfnvMJLPfp98ZLAnFSYCFApfJKMbiXNLwxj";
 const NOW = 1_760_000_000_000;
+
+function makeNewTokens(count: number): readonly LaunchpadToken[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    mint: `${ECO_MINT.slice(0, 38)}n${idx}`,
+    symbol: `NEW${idx + 1}`,
+    name: `New Token ${idx + 1}`,
+    poolAddress: `${POOL_ADDR.slice(0, 36)}n${idx}`,
+    dex: "pumpswap",
+    program: "spl-token",
+    priceUsd: "0.0125",
+    liquidityUsd: 85_000 - idx * 5_000,
+    volume24hUsd: 240_000,
+    fdvUsd: 1_200_000,
+    top10HoldersPct: 18,
+    mintAuthority: null,
+    freezeAuthority: null,
+    extensions: null,
+    advisoryStatus: "none",
+    createdAt: NOW - (idx + 1) * 600_000,
+    observedAt: NOW,
+    fetchedAt: NOW,
+    source: { id: "geckoterminal", endpoint: "new_pools" },
+    gates: { passed: true, grade: "pass", flags: [], reasons: [] },
+  }));
+}
 
 function makeNews(count: number): MarketIntelligenceWire["news"] {
   const base = Array.from({ length: count }, (_, idx) => ({
@@ -167,27 +193,43 @@ describe("/markets scrollable overview & /news editorial page", () => {
     if (first !== undefined) expect(universeTokenHref(first)).toBe("/t/SOL");
     if (second !== undefined) expect(universeTokenHref(second)).toBe(`/t/${second.mint}`);
 
+    expect(parseMarketsSectionFromUrl("?tab=discover", "")).toBe("discover");
     expect(parseMarketsSectionFromUrl("?tab=news", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=universe", "")).toBe("universe");
+    expect(parseMarketsSectionFromUrl("", "#discover")).toBe("discover");
     expect(parseMarketsSectionFromUrl("", "#pools")).toBe("pools");
-    expect(parseMarketsSectionFromUrl("", "#trending")).toBe("pools");
+    expect(parseMarketsSectionFromUrl("", "#trending")).toBe("discover");
     expect(parseMarketsSectionFromUrl("", "#news")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=invalid", "")).toBeNull();
   });
 
-  it("renders all 4 curated sections together on /markets with preview limits, All news link, and zero inline styles", () => {
+  it("renders all 5 curated sections together on /markets with Discover (Trending/Hot/New top 5), preview limits, and zero inline styles", () => {
     const html = markup(
       <MarketsHub
         initialIntelligence={SAMPLE_INTEL}
         initialUniverse={SAMPLE_UNIVERSE}
+        initialNewTokens={makeNewTokens(7)}
         nowMs={NOW}
       />,
     );
     // Scroll-to section nav
     expect(html).toContain(">Overview</button>");
+    expect(html).toContain(">Discover</button>");
     expect(html).toContain(">Universe</button>");
     expect(html).toContain(">DEX Pools</button>");
     expect(html).toContain(">News</button>");
+
+    // Discover 3-column strip (Trending | Hot | New capped at top 5)
+    expect(html).toContain('id="discover"');
+    expect(html).toContain('href="/category/trending"');
+    expect(html).toContain("All trending →");
+    expect(html).toContain('href="/category/hot"');
+    expect(html).toContain("All hot →");
+    expect(html).toContain('href="/new-tokens"');
+    expect(html).toContain("All new →");
+    expect(html).toContain("NEW1");
+    expect(html).toContain("NEW5");
+    expect(html).not.toContain("NEW6");
 
     // All 4 sections present simultaneously on /markets
     expect(html).toContain('id="overview"');
