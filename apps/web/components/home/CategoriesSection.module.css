@@ -28,32 +28,6 @@
   color: var(--text);
 }
 
-.actionBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--control-h-sm);
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-  flex: none;
-  transition:
-    background var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
-}
-
-.actionBtn:hover {
-  background: var(--surface);
-  border-color: var(--text-muted);
-  text-decoration: none;
-}
-
 /* Desktop: 8 equal columns across one horizontal row; <=1220px: scroll-snap strip. */
 .strip {
   position: relative;
@@ -81,15 +55,16 @@
 .card {
   position: relative;
   width: 100%;
+  min-height: 132px;
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
-  padding: 18px 14px 16px;
+  padding: 22px 14px 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
@@ -120,7 +95,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -143,11 +118,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tight);
   line-height: 1.25;
-  color: var(--ink-2);
+  color: var(--text);
   text-align: center;
   transition: color var(--dur-1) var(--ease);
 }
@@ -193,10 +168,6 @@
 .item:hover .card {
   border-color: var(--border-strong);
   transform: translateY(-2px);
-}
-
-.item:hover .label {
-  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

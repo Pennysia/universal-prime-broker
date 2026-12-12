@@ -17,14 +17,45 @@
   overflow: hidden;
   container: tcard / inline-size;
   transition:
+    background var(--dur-1) var(--ease),
     border-color var(--dur-2) var(--ease),
     box-shadow var(--dur-2) var(--ease);
+}
+
+.edge .card {
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .edge .card {
+    border-right: 0;
+    background: transparent;
+  }
 }
 
 .wrap:hover .card {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-2);
   text-decoration: none;
+}
+
+.edge:hover .card {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .edge:hover .card {
+    border-color: var(--border);
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 .bookmark {
@@ -198,19 +229,6 @@
 }
 
 @media (max-width: 760px) {
-  .edge .card {
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .edge:hover .card {
-    border-color: var(--border);
-    box-shadow: none;
-  }
-
   .edge .head {
     padding: 16px calc(var(--gutter) + 38px) 0 var(--gutter);
   }

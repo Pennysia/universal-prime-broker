@@ -19,9 +19,6 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
         <h2 id="categories-heading" className={styles["heading"]}>
           Categories.
         </h2>
-        <Link href="/markets#universe" className={styles["actionBtn"]} prefetch={false}>
-          View all →
-        </Link>
       </div>
 
       <div className={styles["strip"]}>
@@ -42,7 +39,9 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
               </span>
 
               <span className={styles["volBlock"]}>
-                <span className={styles["volVal"]}>{formatCompact(row.volume24h)}</span>
+                <span className={styles["volVal"]}>
+                  {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                </span>
                 <ChangeBadge
                   value={row.volumeChange24h}
                   variant="arrow"

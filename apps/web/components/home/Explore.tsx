@@ -253,7 +253,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
         </div>
       </div>
 
-      <div className={styles["frame"]}>
+      <div className={cx(styles["frame"], view === "grid" && styles["frameGrid"])}>
         {shown.length === 0 ? (
           <p className={styles["empty"]}>
             {query.trim() !== ""

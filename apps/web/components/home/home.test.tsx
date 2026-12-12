@@ -279,8 +279,6 @@ describe("HomePage", () => {
       'aria-label="Previous news story"',
       'aria-label="Next news story"',
       ">Categories.<",
-      'href="/markets#universe"',
-      "View all →",
       ">Hot<",
       "Top Gainers",
       "Newly Listed",
@@ -346,13 +344,13 @@ describe("StorefrontView", () => {
       "$11.4B",
       "2 up",
       "2 down",
-      ...["SOL", "JUP", "RAY", "BONK", "2h ago", "$4.20B vol", "$4.69B", "18.40%", "12.50%"],
+      ...["SOL", "JUP", "RAY", "BONK", "2h ago", "$4.20B vol", "$4.69B vol", "18.40%", "12.50%"],
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
       ...['href="/markets"', 'href="/perps"', 'href="/report"', 'role="img"'],
     ]);
-    expect(html.indexOf("$4.69B")).toBeLessThan(html.indexOf(">Token<"));
+    expect(html.indexOf("$4.69B vol")).toBeLessThan(html.indexOf(">Token<"));
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);
   });

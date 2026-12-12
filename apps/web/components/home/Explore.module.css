@@ -383,10 +383,21 @@
   background: var(--surface);
 }
 
+.frameGrid {
+  margin-inline: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  overflow: hidden;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
+  gap: 0;
+  margin-right: -1px;
+  margin-bottom: -1px;
 }
 
 .empty {
@@ -464,7 +475,8 @@
     width: min(220px, calc(100vw - 140px));
   }
 
-  .frame {
+  .frame,
+  .frameGrid {
     margin-inline: calc(-1 * var(--gutter));
     padding: 0;
     border-radius: 0;
@@ -478,6 +490,8 @@
   .grid {
     grid-template-columns: 1fr;
     gap: 0;
+    margin-right: 0;
+    margin-bottom: 0;
   }
 
   .empty {
@@ -486,6 +500,20 @@
 
   .showMoreRow {
     padding: var(--space-4) var(--gutter);
+  }
+}
+
+.frameGrid .showMoreRow {
+  padding: var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+@media (max-width: 760px) {
+  .frameGrid .showMoreRow {
+    padding: var(--space-4) var(--gutter);
+    border-top: 0;
+    background: transparent;
   }
 }
 
