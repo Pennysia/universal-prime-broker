@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { decode } from "@upb/core/contract/codec";
 import { META_EXAMPLE } from "@upb/core/contract/examples/meta";
 import { type MetaView, MetaViewSchema } from "@upb/core/contract/meta";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import {
   BOOKMARKS_KEY,
@@ -15,7 +16,12 @@ import { markup, structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
 import { BrandMenu } from "./BrandMenu";
 import { CategoryBar } from "./CategoryBar";
-import { resolveCategoryTabHref } from "./category-tabs";
+import {
+  FULL_WATCHLIST_HREF,
+  resolveCategoryTabHref,
+  resolveWatchlistChips,
+  WATCHLIST_SLOTS,
+} from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
 import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
@@ -268,14 +274,33 @@ describe("nextHeaderHidden", () => {
 });
 
 describe("default watchlist and popup backdrop standardization", () => {
-  it("seeds 5 iconic Solana tokens by default for fresh users and SSR, and honors explicit empty state", () => {
-    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "ETH", "cbBTC", "JUP", "BONK"]);
-    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(5);
+  it("seeds 3 default tokens (SOL, USDT, cbBTC), caps navbar chips at 5 with More -> /bookmarks, and honors empty state", () => {
+    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "USDT", "cbBTC"]);
+    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(3);
+    expect(WATCHLIST_SLOTS).toBe(5);
+    expect(FULL_WATCHLIST_HREF).toBe("/bookmarks");
+
     const ssrIds = readBookmarks();
-    expect(ssrIds.size).toBe(5);
+    expect(ssrIds.size).toBe(3);
     for (const mint of DEFAULT_WATCHLIST_MINTS) {
       expect(ssrIds.has(mint)).toBe(true);
     }
+
+    const mints7 = REVIEWED_TOKENS.slice(0, 7).map((t) => t.mint);
+    const three = resolveWatchlistChips(new Set(mints7.slice(0, 3)));
+    expect(three.overflow).toBe(false);
+    expect(three.shown).toHaveLength(3);
+    const four = resolveWatchlistChips(new Set(mints7.slice(0, 4)));
+    expect(four.overflow).toBe(false);
+    expect(four.shown).toHaveLength(4);
+    const five = resolveWatchlistChips(new Set(mints7.slice(0, 5)));
+    expect(five.overflow).toBe(true);
+    expect(five.savedCount).toBe(5);
+    expect(five.shown).toHaveLength(5);
+    const seven = resolveWatchlistChips(new Set(mints7));
+    expect(seven.overflow).toBe(true);
+    expect(seven.savedCount).toBe(7);
+    expect(seven.shown).toHaveLength(5);
 
     const storage = new Map<string, string>();
     const events: string[] = [];
@@ -296,22 +321,27 @@ describe("default watchlist and popup backdrop standardization", () => {
       },
     });
     try {
-      expect(readBookmarks().size).toBe(5);
+      expect(readBookmarks().size).toBe(3);
       for (const mint of DEFAULT_WATCHLIST_MINTS) {
         toggleBookmark(mint);
       }
       expect(storage.get(BOOKMARKS_KEY)).toBe("[]");
       expect(readBookmarks().size).toBe(0);
-      expect(events).toHaveLength(5);
+      expect(events).toHaveLength(3);
 
       storage.delete(BOOKMARKS_KEY);
-      expect(readBookmarks().size).toBe(5);
+      expect(readBookmarks().size).toBe(3);
     } finally {
       Object.defineProperty(globalThis, "window", {
         configurable: true,
         value: prevWindow,
       });
     }
+
+    const defaultBarHtml = markup(<CategoryBar pathname="/" />);
+    expect(defaultBarHtml).toContain('href="/#explore"');
+    expect(defaultBarHtml).toContain("Add");
+    expect(defaultBarHtml).not.toContain('href="/bookmarks"');
   });
 
   it("applies the canonical lighter overlay and blur token across all 6 modal backdrops", () => {

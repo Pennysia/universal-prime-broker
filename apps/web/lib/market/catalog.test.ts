@@ -377,11 +377,11 @@ describe("marketPulse, biggestMovers, and categoryIndex", () => {
 });
 
 describe("bookmarks store", () => {
-  it("returns the 5 default watchlist tokens safely on the server without window", () => {
-    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "ETH", "cbBTC", "JUP", "BONK"]);
-    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(5);
+  it("returns the 3 default watchlist tokens safely on the server without window", () => {
+    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "USDT", "cbBTC"]);
+    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(3);
     const ids = readBookmarks();
-    expect(ids.size).toBe(5);
+    expect(ids.size).toBe(3);
     for (const mint of DEFAULT_WATCHLIST_MINTS) {
       expect(ids.has(mint)).toBe(true);
     }

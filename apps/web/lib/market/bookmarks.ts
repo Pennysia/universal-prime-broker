@@ -11,7 +11,7 @@ import { useCallback, useSyncExternalStore } from "react";
 export const BOOKMARKS_KEY = "upb.bookmarks";
 export const BOOKMARKS_EVENT = "upb:bookmarks";
 
-export const DEFAULT_WATCHLIST_SYMBOLS = ["SOL", "ETH", "cbBTC", "JUP", "BONK"] as const;
+export const DEFAULT_WATCHLIST_SYMBOLS = ["SOL", "USDT", "cbBTC"] as const;
 
 const MINT_BY_SYMBOL = new Map<string, string>(
   REVIEWED_TOKENS.map((token) => [token.symbol, token.mint]),
@@ -77,7 +77,7 @@ function subscribe(onStoreChange: () => void): () => void {
   };
 }
 
-/** Reads the current bookmarked mints from localStorage (defaults to 5 seeded tokens when unset or on the server). */
+/** Reads the current bookmarked mints from localStorage (defaults to 3 seeded tokens when unset or on the server). */
 export function readBookmarks(): ReadonlySet<string> {
   return getSnapshot();
 }

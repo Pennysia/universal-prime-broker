@@ -1,10 +1,10 @@
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { TOKEN_CATEGORIES, type TokenCategory, tokenCategory } from "../../lib/market/catalog";
 
-/** Up to 7 bookmarked tokens plus Add (<= 7 saved) or More (8+ saved). */
-export const WATCHLIST_SLOTS = 8;
+/** Up to 5 bookmarked tokens plus Add (< 5 saved) or More (5+ saved -> /bookmarks). */
+export const WATCHLIST_SLOTS = 5;
 export const ADD_TO_WATCHLIST_HREF = "/#explore";
-export const FULL_WATCHLIST_HREF = "/portfolio?tab=watchlist";
+export const FULL_WATCHLIST_HREF = "/bookmarks";
 
 export const TOKEN_BY_MINT = new Map<string, (typeof REVIEWED_TOKENS)[number]>(
   REVIEWED_TOKENS.map((t) => [t.mint, t]),
@@ -20,7 +20,7 @@ export function resolveWatchlistChips(ids: ReadonlySet<string>) {
   return {
     savedCount: saved.length,
     overflow,
-    shown: overflow ? saved.slice(0, WATCHLIST_SLOTS - 1) : saved,
+    shown: saved.slice(0, WATCHLIST_SLOTS),
   };
 }
 
