@@ -151,9 +151,12 @@ export function loadVapidConfig(input: VapidRawInput | null | undefined): VapidC
 export function generateVapidConfig(subject: string): VapidConfig {
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
+  const rawPriv = ecdh.getPrivateKey();
+  const paddedPriv =
+    rawPriv.length < 32 ? Buffer.concat([Buffer.alloc(32 - rawPriv.length), rawPriv]) : rawPriv;
   const config = loadVapidConfig({
     publicKey: toB64Url(ecdh.getPublicKey()),
-    privateKey: toB64Url(ecdh.getPrivateKey()),
+    privateKey: toB64Url(paddedPriv),
     subject,
   });
   if (config === null) throw new RangeError("generateVapidConfig: invalid subject");

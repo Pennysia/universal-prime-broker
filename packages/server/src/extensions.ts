@@ -2,8 +2,7 @@
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Config } from "@upb/config/schema";
-import { toDecimalString } from "@upb/core/decimal";
-import type { Mint, UnixMs, Wallet } from "@upb/core/model/amount";
+import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import type { OrderView } from "@upb/core/model/order";
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
@@ -11,10 +10,11 @@ import { createSender } from "@upb/solana/send/sender";
 import type { Rpc } from "@upb/solana/types";
 import type { ProviderRegistry } from "@upb/sources/types";
 import type { OrderStore, StoredOrder } from "./apis";
+import { makeMarketPriceLookup, mountPrimeExtensions } from "./extensions-prime";
 import type { AnyRoute } from "./http/types";
 import type { RandomFn, SwrCacheFactory } from "./module";
 import { createDeliveryTracker, type DeliveryTracker } from "./services/account/delivery";
-import { createAccountRoutes, type MarketPriceQuote } from "./services/account/routes";
+import { createAccountRoutes } from "./services/account/routes";
 import { createAlertRoutes } from "./services/alerts/routes";
 import { AlertStore } from "./services/alerts/store";
 import { loadVapidConfig } from "./services/alerts/vapid";
@@ -206,6 +206,9 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ? null
       : createSender({ url: config.solana.senderUrl, fetch: fetchFn, clock, log, timers });
 
+  const getWalletOrders = (wallet: Wallet) =>
+    input.observedOrders.ordersForWallet(wallet, clock.now());
+  const getMarketPrices = makeMarketPriceLookup(coingecko);
   const accountRoutes = createAccountRoutes({
     rpc,
     sender,
@@ -213,24 +216,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     random,
     tokens: REVIEWED_TOKENS,
     delivery: input.observedOrders.delivery,
-    getWalletOrders: (wallet) => input.observedOrders.ordersForWallet(wallet, clock.now()),
-    async getMarketPrices(mints) {
-      const map = new Map<Mint, MarketPriceQuote>();
-      if (mints.length === 0) return map;
-      const prices = await coingecko.shopPrices(mints);
-      for (const mint of mints) {
-        const obs = prices.get(mint);
-        if (obs === undefined || obs === null) continue;
-        const usd = Number(toDecimalString(obs.value.value, 18));
-        map.set(mint, {
-          priceUsd: Number.isFinite(usd) && usd > 0 ? usd : null,
-          change24hPct: null,
-          observedAt: obs.observedAt,
-          source: obs.source.id,
-        });
-      }
-      return map;
-    },
+    getWalletOrders,
+    getMarketPrices,
   });
 
   const { vapidPublicKey, vapidPrivateKey, vapidSubject } = ext.alerts;
@@ -284,6 +271,15 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     pacificaApiKey: ext.perps.pacificaApiKey,
   });
 
+  const primeRoutes = mountPrimeExtensions({
+    ...input,
+    fetchFn,
+    coingecko: cgExtras,
+    perpsAccount,
+    getMarketPrices,
+    getWalletOrders,
+  });
+
   return {
     routes: [
       ...marketProRoutes,
@@ -293,6 +289,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...launchpadRoutes,
       ...perpsRoutes,
       ...perpsOrderRoutes,
+      ...primeRoutes,
     ],
     stop: () => market.closeStreams(),
   };
