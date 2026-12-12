@@ -184,6 +184,38 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     summary: "Solana routing API aggregating major AMMs and concentrated liquidity pools.",
     site: "https://sunrise.trade",
   },
+  lifi: {
+    name: "LI.FI",
+    category: "aggregator",
+    kindLabel: "Meta-aggregator",
+    keyed: false,
+    summary:
+      "Solana and cross-chain meta-aggregator routing over reviewed Solana routers and bridges.",
+    site: "https://li.fi",
+    x: "lifiprotocol",
+    docs: "https://docs.li.fi",
+  },
+  relay: {
+    name: "Relay",
+    category: "aggregator",
+    kindLabel: "Intent router",
+    keyed: false,
+    summary:
+      "Solver and intent execution router delivering atomic Solana instructions and cross-chain fills.",
+    site: "https://relay.link",
+    x: "RelayProtocol",
+    docs: "https://docs.relay.link",
+  },
+  debridge: {
+    name: "deBridge DLN",
+    category: "aggregator",
+    kindLabel: "Intent network",
+    keyed: false,
+    summary: "Same-chain Solana swap and cross-chain intent liquidity network.",
+    site: "https://debridge.finance",
+    x: "deBridgeFinance",
+    docs: "https://docs.debridge.finance",
+  },
 };
 
 export const PROVIDER_PROFILES: readonly ProviderProfile[] = PROVIDER_ORDER.map((id) => ({

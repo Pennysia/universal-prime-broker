@@ -199,4 +199,46 @@ export const PROVIDER_FACTS: Readonly<Record<ProviderId, readonly ProviderFact[]
       text: "Verified against the Sunrise program allowlist and simulated with Pennysia's floor check.",
     },
   ],
+  lifi: [
+    {
+      label: "Access",
+      text: "Works without an API key; an optional key (LIFI_API_KEY) raises rate limits.",
+    },
+    {
+      label: "Routing",
+      text: "Meta-aggregates reviewed Solana swap routers and bridges, surfacing the strongest atomic route.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia extracts the allowlisted swap instruction, checks signers, and enforces your floor on-chain.",
+    },
+  ],
+  relay: [
+    {
+      label: "Access",
+      text: "Works without an API key; an optional key (RELAY_API_KEY) raises rate limits.",
+    },
+    {
+      label: "Routing",
+      text: "Solver and intent router returning atomic Solana swap instructions and address lookup tables.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Foreign signers and unknown programs are refused; Pennysia appends its own minimum-output guard.",
+    },
+  ],
+  debridge: [
+    {
+      label: "Access",
+      text: "Keyless public DLN same-chain Solana estimation and transaction endpoints.",
+    },
+    {
+      label: "Fee handling",
+      text: "Zero platform fee requested; ranked strictly by net output after network fees and rent.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Pennysia decodes the transaction, extracts the allowlisted swap instruction, and enforces your floor on-chain.",
+    },
+  ],
 };

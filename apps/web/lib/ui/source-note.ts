@@ -45,6 +45,12 @@ export function sourceName(id: SourceId): string {
       return "Delora";
     case "sunrise":
       return "Sunrise";
+    case "lifi":
+      return "LI.FI";
+    case "relay":
+      return "Relay";
+    case "debridge":
+      return "deBridge DLN";
   }
 }
 
