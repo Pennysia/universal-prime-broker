@@ -39,14 +39,14 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
               </span>
 
               <span className={styles["volBlock"]}>
-                <span className={styles["volVal"]}>
-                  {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
-                </span>
                 <ChangeBadge
                   value={row.volumeChange24h}
                   variant="arrow"
                   className={styles["volChange"] ?? ""}
                 />
+                <span className={styles["volVal"]}>
+                  {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                </span>
               </span>
             </span>
 
