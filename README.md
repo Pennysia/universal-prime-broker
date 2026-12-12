@@ -504,6 +504,9 @@ stops the start with a message naming the variable, never its value.
 | `DELORA_API_KEY` | unset (off) | Optional Delora swap API key (requires `DELORA_PROJECT_ID`) |
 | `DELORA_PROJECT_ID` | unset (off) | Public Delora integrator/project ID (needs `DELORA_API_KEY`) |
 | `SUNRISE_API_KEY` | unset (off) | Optional Sunrise swap API key (Bearer token) |
+| `LIFI_API_KEY` | unset (keyless) | Optional LI.FI API key (`x-lifi-api-key`) for higher rate limits on Solana & cross-chain swaps |
+| `RELAY_API_KEY` | unset (keyless) | Optional Relay.link API key (`x-api-key`) for higher rate limits on Solana & cross-chain intents |
+| `MAYAN_API_KEY` | unset (keyless) | Optional Mayan Finance API key for higher cross-chain Swift rate limits |
 | `API_HOST` | `127.0.0.1` | Address the API binds to |
 | `API_PORT` | `4020` | Port the API listens on (`1`–`65535`) |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxy hops whose `X-Forwarded-For` to trust (`0`–`5`) |
@@ -535,6 +538,10 @@ stops the start with a message naming the variable, never its value.
 | `KORA_MAX_LAMPORTS` | unset | Maximum SOL lamports sponsored per gasless transaction |
 | `KORA_DAILY_LAMPORTS` | unset | Global UTC-daily SOL lamports budget for gasless transactions |
 | `KORA_PER_WALLET_DAILY_LAMPORTS` | unset | Per-wallet UTC-daily SOL lamports cap for gasless transactions |
+| `PRIVY_APP_ID` | unset | Optional server-side Privy App ID for unified account verification and Solana gas sponsorship |
+| `PRIVY_APP_SECRET` | unset | Optional server-side Privy App Secret (never exposed to browser) |
+| `PRIVY_SPONSOR_ENABLED` | `false` | Enable Privy native Solana gas sponsorship on embedded wallets (`true`/`1`) |
+| `PRIVY_FEE_PAYER_ADDRESS` | unset | Optional Solana base58 fee-payer address used when co-signing Privy-sponsored transactions |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | unset (Wallet Standard only) | Optional Privy App ID (public identifier) enabling email, Google, Apple embedded Solana wallets alongside browser wallets |
 | `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |

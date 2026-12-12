@@ -127,7 +127,7 @@ describe("planView", () => {
 
 describe("providerViews", () => {
   it("lists every provider in order; an off provider needs a key unless it has a keyless tier", () => {
-    const keyless = ["jupiter", "raptor", "raydium"];
+    const keyless = ["jupiter", "raptor", "raydium", "lifi", "relay", "debridge"];
     expect(providerViews(unwiredProviders())).toEqual(
       PROVIDER_ORDER.map((id) => ({ id, enabled: false, needsKey: !keyless.includes(id) })),
     );

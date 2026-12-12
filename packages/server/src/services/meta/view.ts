@@ -45,6 +45,9 @@ const KEYED_WHEN_OFF: Readonly<Record<ProviderId, boolean>> = {
   oneinch: true,
   delora: true,
   sunrise: true,
+  lifi: false,
+  relay: false,
+  debridge: false,
 };
 
 /** Every known provider in PROVIDER_ORDER, on or off. */

@@ -130,6 +130,18 @@ export function parseExtensionsConfig(env: Env, fail: MakeError): ExtensionsConf
       read(env, "KORA_PER_WALLET_DAILY_LAMPORTS"),
       fail,
     ),
+    privySponsorEnabled: parseBool(
+      "PRIVY_SPONSOR_ENABLED",
+      read(env, "PRIVY_SPONSOR_ENABLED"),
+      fail,
+    ),
+    privyAppId: read(env, "PRIVY_APP_ID"),
+    privyAppSecret: parseSecret("PRIVY_APP_SECRET", read(env, "PRIVY_APP_SECRET"), fail),
+    privyFeePayerAddress: read(env, "PRIVY_FEE_PAYER_ADDRESS"),
+  };
+
+  const intents = {
+    mayanApiKey: parseSecret("MAYAN_API_KEY", read(env, "MAYAN_API_KEY"), fail),
   };
 
   return {
@@ -139,5 +151,6 @@ export function parseExtensionsConfig(env: Env, fail: MakeError): ExtensionsConf
     launchpad: { tokensXyzApiKey },
     perps,
     gasless,
+    intents,
   };
 }

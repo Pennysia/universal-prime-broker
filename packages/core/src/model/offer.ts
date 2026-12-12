@@ -21,9 +21,12 @@ export type ProviderId =
   | "jupiterz"
   | "oneinch"
   | "delora"
-  | "sunrise";
-/** aggregator: routes over pools; rfq: a market maker signs a firm price (Hashflow). */
-export type ProviderKind = "aggregator" | "rfq";
+  | "sunrise"
+  | "lifi"
+  | "relay"
+  | "debridge";
+/** aggregator: routes over pools; rfq: market maker signs firm price; intent: solver/cross-chain; amm: direct on-chain. */
+export type ProviderKind = "aggregator" | "rfq" | "intent" | "amm";
 
 export const PROVIDER_ORDER: readonly ProviderId[] = [
   "jupiter",
@@ -41,6 +44,9 @@ export const PROVIDER_ORDER: readonly ProviderId[] = [
   "oneinch",
   "delora",
   "sunrise",
+  "lifi",
+  "relay",
+  "debridge",
 ];
 
 export interface QuoteRequest {

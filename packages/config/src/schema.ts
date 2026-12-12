@@ -33,6 +33,9 @@ export const CONFIG_KEYS = [
   "DELORA_API_KEY",
   "DELORA_PROJECT_ID",
   "SUNRISE_API_KEY",
+  "LIFI_API_KEY",
+  "RELAY_API_KEY",
+  "MAYAN_API_KEY",
   "API_HOST",
   "API_PORT",
   "TRUSTED_PROXY_HOPS",
@@ -64,6 +67,10 @@ export const CONFIG_KEYS = [
   "KORA_MAX_LAMPORTS",
   "KORA_DAILY_LAMPORTS",
   "KORA_PER_WALLET_DAILY_LAMPORTS",
+  "PRIVY_APP_ID",
+  "PRIVY_APP_SECRET",
+  "PRIVY_SPONSOR_ENABLED",
+  "PRIVY_FEE_PAYER_ADDRESS",
 ] as const;
 
 /** Read only by apps/web/next.config.ts. */
@@ -100,6 +107,8 @@ export const PROVIDER_VARS = {
   oneinch: { key: "ONEINCH_API_KEY" },
   delora: { key: "DELORA_API_KEY", project: "DELORA_PROJECT_ID" },
   sunrise: { key: "SUNRISE_API_KEY" },
+  lifi: { key: "LIFI_API_KEY" },
+  relay: { key: "RELAY_API_KEY" },
 } as const satisfies Partial<Record<ProviderId, CredentialVars>>;
 
 export type KeyedProvider = keyof typeof PROVIDER_VARS;
@@ -133,6 +142,9 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   DELORA_API_KEY: null,
   DELORA_PROJECT_ID: null,
   SUNRISE_API_KEY: null,
+  LIFI_API_KEY: null,
+  RELAY_API_KEY: null,
+  MAYAN_API_KEY: null,
   API_HOST: "127.0.0.1",
   API_PORT: "4020",
   TRUSTED_PROXY_HOPS: "0",
@@ -164,6 +176,10 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   KORA_MAX_LAMPORTS: null,
   KORA_DAILY_LAMPORTS: null,
   KORA_PER_WALLET_DAILY_LAMPORTS: null,
+  PRIVY_APP_ID: null,
+  PRIVY_APP_SECRET: null,
+  PRIVY_SPONSOR_ENABLED: null,
+  PRIVY_FEE_PAYER_ADDRESS: null,
 };
 
 export const WEB_DEFAULTS = { API_ORIGIN: "http://127.0.0.1:4020" } as const;
@@ -205,6 +221,13 @@ export interface ExtensionsConfig {
     maxLamports: bigint | null;
     dailyLamports: bigint | null;
     perWalletDailyLamports: bigint | null;
+    privySponsorEnabled: boolean;
+    privyAppId: string | null;
+    privyAppSecret: Secret | null;
+    privyFeePayerAddress: string | null;
+  };
+  intents: {
+    mayanApiKey: Secret | null;
   };
 }
 
