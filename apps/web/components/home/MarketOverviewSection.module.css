@@ -7,13 +7,12 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
   gap: var(--space-5) var(--space-6);
   align-items: stretch;
 }
 
 .col {
-  grid-column: 1 / span 2;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -21,7 +20,6 @@
 }
 
 .newsCol {
-  grid-column: 3;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -145,11 +143,6 @@
   .grid {
     grid-template-columns: 1fr;
     gap: var(--space-5);
-  }
-
-  .col,
-  .newsCol {
-    grid-column: auto;
   }
 }
 
