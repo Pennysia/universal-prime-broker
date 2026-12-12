@@ -25,6 +25,17 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
         {rows.map((row) => (
           <Link key={row.id} href={row.href} className={styles["item"]} prefetch={false}>
             <span className={styles["card"]}>
+              <span className={styles["volBlock"]}>
+                <ChangeBadge
+                  value={row.volumeChange24h}
+                  variant="arrow"
+                  className={styles["volChange"] ?? ""}
+                />
+                <span className={styles["volVal"]}>
+                  {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                </span>
+              </span>
+
               <span className={styles["logoStack"]} aria-hidden="true">
                 {row.leaders.slice(0, 3).map((leader) => (
                   <span key={leader.mint} className={styles["logoItem"]}>
@@ -36,17 +47,6 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
                     />
                   </span>
                 ))}
-              </span>
-
-              <span className={styles["volBlock"]}>
-                <ChangeBadge
-                  value={row.volumeChange24h}
-                  variant="arrow"
-                  className={styles["volChange"] ?? ""}
-                />
-                <span className={styles["volVal"]}>
-                  {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
-                </span>
               </span>
             </span>
 

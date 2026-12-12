@@ -350,8 +350,11 @@ describe("StorefrontView", () => {
       'rel="noopener noreferrer"',
       ...['href="/markets"', 'href="/perps"', 'href="/report"', 'role="img"'],
     ]);
-    expect(html.indexOf("18.40%")).toBeLessThan(html.indexOf("$4.69B vol"));
-    expect(html.indexOf("$4.69B vol")).toBeLessThan(html.indexOf(">Token<"));
+    const volIdx = html.indexOf("$4.69B vol");
+    const logoIdx = html.indexOf('width="32"', volIdx);
+    expect(html.indexOf("18.40%")).toBeLessThan(volIdx);
+    expect(logoIdx).toBeGreaterThan(volIdx);
+    expect(logoIdx).toBeLessThan(html.indexOf(">Token<"));
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);
   });
