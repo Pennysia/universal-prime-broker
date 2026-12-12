@@ -13,24 +13,25 @@ import styles from "./TopDiscoverStrip.module.css";
 const TOP_LIMIT = 5;
 const NEW_CACHE_MS = 60_000;
 
-let cachedNew: { readonly tokens: readonly LaunchpadToken[]; readonly fetchedAt: number } | null =
-  null;
+let cachedNew: { tokens: readonly LaunchpadToken[]; fetchedAt: number } | null = null;
 let newInFlight: Promise<readonly LaunchpadToken[] | null> | null = null;
 
-function loadNewTokens(): Promise<readonly LaunchpadToken[] | null> {
-  if (cachedNew !== null && Date.now() - cachedNew.fetchedAt < NEW_CACHE_MS) {
-    return Promise.resolve(cachedNew.tokens);
-  }
-  if (newInFlight !== null) return newInFlight;
+/** Returns cached live launchpad tokens if still fresh, otherwise null. */
+export function getCachedNewTokens(): readonly LaunchpadToken[] | null {
+  return cachedNew && Date.now() - cachedNew.fetchedAt < NEW_CACHE_MS ? cachedNew.tokens : null;
+}
+
+/** Fetches `/api/v1/new-tokens?filter=all` with 60s cache and single-flight deduplication. */
+export function loadNewTokens(): Promise<readonly LaunchpadToken[] | null> {
+  const fresh = getCachedNewTokens();
+  if (fresh) return Promise.resolve(fresh);
+  if (newInFlight) return newInFlight;
   newInFlight = fetch("/api/v1/new-tokens?filter=all", { headers: { accept: "application/json" } })
     .then(async (res) => {
-      if (!res.ok) return null;
-      const body: unknown = await res.json();
-      if (typeof body !== "object" || body === null) return null;
-      const tokens = (body as Partial<NewTokensResponse>).tokens;
-      if (!Array.isArray(tokens)) return null;
-      cachedNew = { tokens, fetchedAt: Date.now() };
-      return tokens;
+      const body = res.ok ? ((await res.json()) as Partial<NewTokensResponse> | null) : null;
+      if (!Array.isArray(body?.tokens)) return null;
+      cachedNew = { tokens: body.tokens, fetchedAt: Date.now() };
+      return body.tokens;
     })
     .catch(() => null)
     .finally(() => {
@@ -102,10 +103,31 @@ function CardHead(p: { href: string; kind: keyof typeof ICON_PATHS; title: strin
   );
 }
 
-function HoldersIcon() {
+/** Hook returning live launchpad tokens with 60s memory cache (deterministic when `initial` is passed). */
+export function useLiveNewTokens(initial?: readonly LaunchpadToken[] | null) {
+  const [tokens, setTokens] = useState(() =>
+    initial !== undefined ? initial : getCachedNewTokens(),
+  );
+  const [loading, setLoading] = useState(() => initial === undefined && !getCachedNewTokens());
+  useEffect(() => {
+    if (initial !== undefined) return;
+    let active = true;
+    void loadNewTokens().then((rows) => {
+      if (!active) return;
+      if (rows !== null) setTokens(rows);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initial]);
+  return { tokens, loading };
+}
+
+export function HoldersIcon({ className }: { readonly className?: string }) {
   return (
     <svg
-      className={styles["metricIcon"]}
+      className={className ?? styles["metricIcon"]}
       width="13"
       height="12"
       viewBox="0 0 26 24"
@@ -120,10 +142,10 @@ function HoldersIcon() {
   );
 }
 
-function DropIcon() {
+export function DropIcon({ className }: { readonly className?: string }) {
   return (
     <svg
-      className={styles["metricIcon"]}
+      className={className ?? styles["metricIcon"]}
       width="12"
       height="12"
       viewBox="0 0 24 24"
@@ -190,26 +212,7 @@ export interface TopDiscoverStripProps {
 
 /** 3-card discovery strip (Hot by MCap, Top Gainers by 24h %, Newly Listed by Holders + Liquidity). */
 export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripProps) {
-  const [liveNew, setLiveNew] = useState<readonly LaunchpadToken[] | null>(() =>
-    initialNewTokens !== undefined ? initialNewTokens : (cachedNew?.tokens ?? null),
-  );
-  const [loadingNew, setLoadingNew] = useState(
-    () => initialNewTokens === undefined && cachedNew === null,
-  );
-
-  useEffect(() => {
-    if (initialNewTokens !== undefined) return;
-    let active = true;
-    void loadNewTokens().then((rows) => {
-      if (!active) return;
-      if (rows !== null) setLiveNew(rows);
-      setLoadingNew(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [initialNewTokens]);
-
+  const { tokens: liveNew, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
   const { hot, gainers, byMint } = useMemo(
     () => ({
       hot: selectHotByMarketCapTop5(tokens),
@@ -218,9 +221,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
     }),
     [tokens],
   );
-
   const newRows = (liveNew ?? []).slice(0, TOP_LIMIT);
-
   return (
     <section className={styles["strip"]} aria-label="Discover markets">
       <div className={styles["grid"]}>
@@ -256,12 +257,13 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
               <ul className={styles["list"]}>
                 {newRows.map((tok) => {
                   const reviewed = byMint.get(tok.mint);
-                  const href = reviewed ? tokenPath(reviewed.symbol) : "/new-tokens";
-                  const label = reviewed?.symbol ?? (tok.symbol.trim() || tok.name);
                   const holders = tok.holders ?? reviewed?.holders ?? null;
                   return (
                     <li key={`${tok.mint}-${tok.poolAddress}`}>
-                      <Link href={href} className={styles["row"]}>
+                      <Link
+                        href={reviewed ? tokenPath(reviewed.symbol) : "/new-tokens"}
+                        className={styles["row"]}
+                      >
                         <span className={styles["left"]}>
                           <TokenLogo
                             url={reviewed?.logoUrl ?? null}
@@ -269,7 +271,9 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
                             symbol={tok.symbol}
                             size={24}
                           />
-                          <span className={styles["name"]}>{label}</span>
+                          <span className={styles["name"]}>
+                            {reviewed?.symbol ?? (tok.symbol.trim() || tok.name)}
+                          </span>
                         </span>
                         <span className={styles["right"]}>
                           <span className={styles["metricChip"]} title="Holders">

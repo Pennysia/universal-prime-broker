@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
-import {
-  formatSignedPct,
-  type HealthMapGroup,
-  type MarketHealthWire,
-} from "../markets/health-types";
+import { formatSignedPct, type MarketHealthWire, shortSectorLabel } from "../markets/health-types";
 import { layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
 import {
   compactMapGroups,
@@ -16,8 +12,8 @@ import {
 } from "./extras/MarketHealthPreviewMap";
 import styles from "./HeroHealthCard.module.css";
 
-const MAP_W = 460;
-const MAP_H = 172;
+const MAP_W = 920;
+const MAP_H = 220;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   up3: styles["tileUp3"],
@@ -29,18 +25,11 @@ const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   down3: styles["tileDown3"],
 };
 
-function curateHeroGroups(groups: readonly HealthMapGroup[]): readonly HealthMapGroup[] {
-  return compactMapGroups(groups)
-    .slice(0, 4)
-    .map((g) => ({ ...g, tokens: g.tokens.slice(0, 4) }))
-    .filter((g) => g.tokens.length > 0);
-}
-
 export interface HeroHealthCardProps {
   readonly initialHealth?: MarketHealthWire | null;
 }
 
-/** Borderless compact live Market Health treemap rendered above Trending in HeroSideRail. */
+/** Wide 2-column live Market Health treemap rendered beneath HeroSpotlight's slide switcher. */
 export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
   const [health, setHealth] = useState<MarketHealthWire | null>(() =>
     initialHealth !== undefined ? initialHealth : getCachedGlobalHealth(),
@@ -59,13 +48,13 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
 
   const layout = useMemo(
     () =>
-      layoutMarketMap(curateHeroGroups(health?.mapGroups ?? []), {
+      layoutMarketMap(compactMapGroups(health?.mapGroups ?? []), {
         width: MAP_W,
         height: MAP_H,
         metric: "marketCap",
         changeWindow: "24h",
-        groupHeaderH: 0,
-        groupGap: 3,
+        groupHeaderH: 17,
+        groupGap: 5,
         tileGap: 1.5,
       }),
     [health],
@@ -108,6 +97,11 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
             aria-label="Live market health treemap colored by 24-hour performance"
           >
             <defs>
+              {layout.map((g, gi) => (
+                <clipPath key={`g-${g.group.id}`} id={`hhc-g-${gi}`}>
+                  <rect x={g.x} y={g.y} width={Math.max(0, g.width)} height={g.headerHeight + 2} />
+                </clipPath>
+              ))}
               {tiles.map((tile, i) => (
                 <clipPath key={tile.token.id} id={`hhc-t-${i}`}>
                   <rect
@@ -119,6 +113,19 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                 </clipPath>
               ))}
             </defs>
+            {layout.map((g, gi) =>
+              g.headerHeight > 0 && g.width >= 44 ? (
+                <text
+                  key={`lbl-${g.group.id}`}
+                  x={g.x + 2}
+                  y={g.y + 11.5}
+                  clipPath={`url(#hhc-g-${gi})`}
+                  className={styles["groupLabel"]}
+                >
+                  {shortSectorLabel(g.group.id, g.group.name)}
+                </text>
+              ) : null,
+            )}
             {tiles.map((tile, i) => {
               const cxPos = tile.x + tile.width / 2;
               const cyPos = tile.y + tile.height / 2;
@@ -130,7 +137,7 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                 tile.width >= Math.max(46, pctText.length * 5.6 + 8) &&
                 tile.height >= 30;
               const large =
-                tile.width >= Math.max(76, tile.token.symbol.length * 8 + 14) && tile.height >= 42;
+                tile.width >= Math.max(84, tile.token.symbol.length * 8 + 14) && tile.height >= 44;
               return (
                 <g key={tile.token.id}>
                   <rect

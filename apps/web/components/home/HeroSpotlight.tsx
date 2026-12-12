@@ -14,6 +14,7 @@ import { cx } from "../../lib/ui/cx";
 import { ChangeBadge } from "../visuals/Change";
 import { FeaturedTokenCard } from "./FeaturedTokenCard";
 import { BiggestMovesCard } from "./HeroCards";
+import { HeroHealthCard } from "./HeroHealthCard";
 import {
   formatRelativeAge,
   type HeroIntelligenceData,
@@ -259,6 +260,9 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
             <span>{nextLabel}</span>
             <span aria-hidden="true">›</span>
           </button>
+        </div>
+        <div className={s["healthWrap"]}>
+          <HeroHealthCard />
         </div>
       </div>
       <HeroSideRail tokens={p.tokens} />

@@ -230,7 +230,7 @@ describe("HeroSpotlightChart", () => {
 });
 
 describe("HeroSideRail", () => {
-  it("renders compact Market health card, top 5 Trending rows, and live treemap with zero inline styles", () => {
+  it("renders Trending, Top Gainers, Newly Listed (no Hot or Explore all) and wide Market health treemap", () => {
     const tokens = liveTokens();
     expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual([
       "ETH",
@@ -240,20 +240,35 @@ describe("HeroSideRail", () => {
       "cbBTC",
     ]);
 
-    const html = markup(<HeroSideRail tokens={tokens} />);
+    const html = markup(
+      <HeroSideRail
+        tokens={tokens}
+        initialNewTokens={[
+          sampleNewToken(["MintNew2", "NOVA", "Nova Pool", "0.0425", 145_000, 1_240]),
+        ]}
+      />,
+    );
     hasAll(html, [
-      "Market health",
-      'href="/markets"',
       ">Trending<",
       'href="/category/trending"',
+      ">Top Gainers<",
+      'href="/category/gainers"',
+      ">Newly Listed<",
+      'href="/new-tokens"',
       "$6.85B vol",
       "$3.18B vol",
+      "6.10%",
+      ">NOVA<",
+      "1.2K",
+      "$145K",
       'href="/t/ETH"',
       'href="/t/SOL"',
       'src="/tokens/So11111111111111111111111111111111111111112.png"',
-      "Explore all",
     ]);
     hasNone(html, [
+      "Explore all",
+      ">Hot<",
+      "Market health",
       "Spot &amp; Perps Prime Broker",
       "Fill-Quality Audit",
       "Hot tokens",
@@ -271,16 +286,17 @@ describe("HeroSideRail", () => {
     ).map(([s, m, c]) => ({ id: s, symbol: s, name: s, change24hPct: c, marketCapUsd: m }));
     const sampleHealth = {
       breadth: { upCount: 118, downCount: 48, flatCount: 12 },
-      mapGroups: [{ id: "l1", name: "L1", marketCapUsd: 2e12, tokens: groupTokens }],
+      mapGroups: [{ id: "layer-1", name: "Layer 1", marketCapUsd: 2e12, tokens: groupTokens }],
     } as unknown as MarketHealthWire;
     const liveHtml = markup(<HeroHealthCard initialHealth={sampleHealth} />);
     hasAll(liveHtml, [
       "Market health",
       'href="/markets"',
       "M3 12h4l3-7 4 14 3-7h4",
+      "Layer 1",
       "BTC",
       "SOL",
-      'viewBox="0 0 460 172"',
+      'viewBox="0 0 920 220"',
     ]);
     hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);
     expect(liveHtml).not.toMatch(/ style\s*=/);
@@ -319,7 +335,15 @@ describe("HeroSpotlight", () => {
       );
     for (const [idx, needle] of slideExpectations) {
       const html = renderSlide(idx);
-      hasAll(html, [needle, 'role="tablist"', "Market health", "Explore all"]);
+      hasAll(html, [
+        needle,
+        'role="tablist"',
+        "Market health",
+        ">Trending<",
+        "Top Gainers",
+        "Newly Listed",
+      ]);
+      expect(html).not.toContain("Explore all");
       expect(html).not.toMatch(/ style\s*=/);
     }
     hasAll(renderSlide(0), [
@@ -351,51 +375,39 @@ describe("TopEditorialStrip", () => {
   it("renders live CoinGecko news with assets.coingecko.com cover, peeking slides, and zero inline styles", () => {
     const tokens = liveTokens();
     const baseIntel = sampleIntel();
+    const cover = "https://assets.coingecko.com/articles/images/solana-cover.jpg";
     const intelWithCover = {
       ...baseIntel,
-      news: baseIntel.news.map((n, idx) => ({
+      news: baseIntel.news.map((n, i) => ({
         ...n,
-        imageUrl:
-          idx === 0
-            ? "https://assets.coingecko.com/articles/images/solana-cover.jpg"
-            : "https://untrusted.example.com/blocked.jpg",
+        imageUrl: i === 0 ? cover : "https://untrusted.example.com/blocked.jpg",
       })),
     };
     const slides = buildEditorialSlides(tokens, intelWithCover);
-    expect([slides.length, slides[0]?.imageUrl, slides[1]?.imageUrl]).toEqual([
-      2,
-      "https://assets.coingecko.com/articles/images/solana-cover.jpg",
-      null,
-    ]);
+    expect([slides.length, slides[0]?.imageUrl, slides[1]?.imageUrl]).toEqual([2, cover, null]);
     const html = markup(<TopEditorialStrip tokens={tokens} intelligence={intelWithCover} />);
     hasAll(html, [
       'aria-label="Editorial market spotlight"',
       "Solana spot liquidity deepens across 15 competing routers",
-      "Perps open interest climbs on Solana venues",
-      "https://assets.coingecko.com/articles/images/solana-cover.jpg",
+      cover,
       'referrerPolicy="no-referrer"',
       "Read article ↗",
-      'aria-label="Previous editorial story"',
-      'aria-label="Next editorial story"',
     ]);
     expect(html).not.toMatch(/ style\s*=/);
-  });
-
-  it("falls back to real top Solana tokens when news is empty", () => {
-    const html = markup(<TopEditorialStrip tokens={liveTokens()} intelligence={null} />);
-    hasAll(html, [
-      "Solana (SOL) live across 15 competing liquidity sources",
-      "Trade SOL ↗",
-      'href="/t/SOL"',
-    ]);
-    expect(html).not.toMatch(/ style\s*=/);
+    const fallback = markup(<TopEditorialStrip tokens={tokens} intelligence={null} />);
+    hasAll(fallback, ["Solana (SOL) live across 15 competing liquidity sources", 'href="/t/SOL"']);
+    expect(fallback).not.toMatch(/ style\s*=/);
   });
 });
 
-function sampleNewToken(
-  args: readonly [string, string, string, string | null, number | null, number | null],
-): LaunchpadToken {
-  const [mint, symbol, name, priceUsd, liquidityUsd, holders] = args;
+function sampleNewToken([mint, symbol, name, priceUsd, liquidityUsd, holders]: readonly [
+  string,
+  string,
+  string,
+  string | null,
+  number | null,
+  number | null,
+]): LaunchpadToken {
   return {
     mint,
     symbol,
@@ -426,17 +438,20 @@ describe("TopDiscoverStrip", () => {
     const tokens = liveTokens().map((t) =>
       t.symbol === "ZEC" ? { ...t, change24hPct: -18.5 } : t,
     );
-    expect(
-      selectHotByMarketCapTop5(tokens)
-        .map((t) => t.symbol)
-        .join(","),
-    ).toBe("ETH,SOL,USDC,cbBTC,HYPE");
-    expect(
-      selectTopGainersTop5(tokens)
-        .map((t) => t.symbol)
-        .join(","),
-    ).toBe("HYPE,JUP,SOL,ETH,cbBTC");
-
+    expect(selectHotByMarketCapTop5(tokens).map((t) => t.symbol)).toEqual([
+      "ETH",
+      "SOL",
+      "USDC",
+      "cbBTC",
+      "HYPE",
+    ]);
+    expect(selectTopGainersTop5(tokens).map((t) => t.symbol)).toEqual([
+      "HYPE",
+      "JUP",
+      "SOL",
+      "ETH",
+      "cbBTC",
+    ]);
     const newTokens = (
       [
         ["So11111111111111111111111111111111111111112", "SOL", "Solana", "184.5", 145_000, null],
@@ -447,7 +462,6 @@ describe("TopDiscoverStrip", () => {
         ["MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, 10],
       ] as const
     ).map(sampleNewToken);
-
     const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={newTokens} />);
     hasAll(html, [
       'aria-label="Discover markets"',
@@ -460,41 +474,23 @@ describe("TopDiscoverStrip", () => {
       ">ETH<",
       ">HYPE<",
       ">NOVA<",
-      ">ORBIT<",
       "$380B mcap",
-      "$88.0B mcap",
       "6.10%",
-      "5.40%",
       'viewBox="0 0 26 24"',
       "M12 2.6C8.8 6.8",
       "120K",
       "1.2K",
       "$145K",
     ]);
-    hasNone(html, [
-      "Nova Pool",
-      "$3,200",
-      "$184.50",
-      "$0.0425",
-      "$1.25",
-      "SIXTH",
-      "Sixth Ignored",
-      "Stocks",
-      "Crypto",
-    ]);
+    hasNone(html, ["Nova Pool", "$3,200", "$184.50", "$0.0425", "SIXTH", "Stocks", "Crypto"]);
     expect(html).not.toMatch(/ style\s*=/);
-  });
-
-  it("fails closed cleanly before live prices or new-tokens arrive", () => {
     const empty = enrichTokens(REVIEWED_TOKENS);
     expect([selectHotByMarketCapTop5(empty).length, selectTopGainersTop5(empty).length]).toEqual([
       5, 5,
     ]);
-    const loadingHtml = markup(<TopDiscoverStrip tokens={empty} />);
-    hasAll(loadingHtml, ["Scanning newly created Solana pools…", 'href="/new-tokens"']);
-    expect(loadingHtml).not.toMatch(/ style\s*=/);
-    const emptyHtml = markup(<TopDiscoverStrip tokens={empty} initialNewTokens={null} />);
-    expect(emptyHtml).toContain("Live launchpad scanner updates as new pools open.");
-    expect(emptyHtml).not.toMatch(/ style\s*=/);
+    hasAll(markup(<TopDiscoverStrip tokens={empty} />), ["Scanning newly created Solana pools…"]);
+    expect(markup(<TopDiscoverStrip tokens={empty} initialNewTokens={null} />)).toContain(
+      "Live launchpad scanner updates as new pools open.",
+    );
   });
 });

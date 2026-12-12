@@ -260,7 +260,6 @@ describe("HomePage", () => {
       "Solana breadth",
       "Market health",
       ">Trending<",
-      "Explore all",
       'href="/markets"',
       'href="/category/trending"',
       'aria-label="Show Featured token"',
@@ -276,7 +275,6 @@ describe("HomePage", () => {
       'aria-label="Previous news page"',
       'aria-label="Next news page"',
       'aria-label="Show news page 1"',
-      ">Hot<",
       "Top Gainers",
       "Newly Listed",
       'width="32"',
@@ -309,7 +307,10 @@ describe("HomePage", () => {
     expect(html).not.toMatch(/ style\s*=/);
     const order = [
       html.indexOf("Market pulse"),
-      html.indexOf('aria-label="Discover markets"'),
+      html.indexOf("Market health"),
+      html.indexOf(">Trending<"),
+      html.indexOf("Top Gainers"),
+      html.indexOf("Newly Listed"),
       html.indexOf(">Categories.<"),
       html.indexOf(">News.<"),
       html.indexOf("Curated Bundles"),

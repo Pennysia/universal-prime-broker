@@ -1,39 +1,59 @@
+"use client";
+
 import type { ProviderView } from "@upb/core/contract/meta";
 import Link from "next/link";
-import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
+import type { ReactNode } from "react";
+import { useMemo } from "react";
+import { type EnrichedToken, formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES, providerPath, tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import type { LaunchpadToken } from "../markets/types";
 import { ProviderLogo } from "../ui/ProviderLogo";
 import { TokenLogo } from "../ui/TokenLogo";
+import { ChangeBadge } from "../visuals/Change";
 import { CardFrame, StatTiles } from "./HeroCards";
 import cardStyles from "./HeroCards.module.css";
-import { HeroHealthCard } from "./HeroHealthCard";
 import styles from "./HeroSpotlight.module.css";
+import { DropIcon, HoldersIcon, selectTopGainersTop5, useLiveNewTokens } from "./TopDiscoverStrip";
 
 const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
+const TOP_LIMIT = 5;
 const VENUE_STATS = [
   ["Spot providers", `${PROVIDER_PROFILES.length}`],
   ["Direct AMMs", "12"],
   ["Perps venues", "3 · 199 mkts"],
 ] as const;
 
+const RAIL_ICON_PATHS = {
+  trending:
+    "M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z",
+  gainers: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6z",
+  new: "M12 2.5 14.4 9l6.6 2.4-6.6 2.4L12 20.5l-2.4-6.7L3 11.4 9.6 9 12 2.5z",
+} as const;
+const RAIL_ICON_CLS = {
+  trending: styles["hotHeadIcon"],
+  gainers: styles["gainersHeadIcon"],
+  new: styles["newHeadIcon"],
+} as const;
+
 /** Picks top 5 non-stable tokens by 24h volume, falling back to flagship symbols before load. */
 export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken[] {
   const nonStables = tokens.filter((t) => t.category !== "stable");
   const withVol = nonStables.filter((t) => t.volume24hUsd !== null && t.volume24hUsd > 0);
-  if (withVol.length >= 5) {
-    return [...withVol].sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)).slice(0, 5);
+  if (withVol.length >= TOP_LIMIT) {
+    return [...withVol]
+      .sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0))
+      .slice(0, TOP_LIMIT);
   }
-  const picked: EnrichedToken[] = [];
-  for (const sym of FALLBACK_HOT_SYMBOLS) {
-    const match = nonStables.find((t) => t.symbol.toUpperCase() === sym);
-    if (match) picked.push(match);
-  }
+  const picked = FALLBACK_HOT_SYMBOLS.flatMap((sym) => {
+    const m = nonStables.find((t) => t.symbol.toUpperCase() === sym);
+    return m ? [m] : [];
+  });
   for (const t of nonStables) {
-    if (picked.length >= 5) break;
+    if (picked.length >= TOP_LIMIT) break;
     if (!picked.some((p) => p.mint === t.mint)) picked.push(t);
   }
-  return picked.slice(0, 5);
+  return picked.slice(0, TOP_LIMIT);
 }
 
 /** Slide 5 overview showing 15 spot providers, 12 direct AMMs, and 3 perps venues (199 markets). */
@@ -81,73 +101,187 @@ export function LiquidityPerpsSlide({
   );
 }
 
-/** Right-hand 400px Hero side rail with compact Market health map, ranked Trending tokens, and Explore all CTA. */
-export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedToken[] }) {
-  const hot = selectHotTokens(tokens);
+function RailSection(p: {
+  id: string;
+  href: string;
+  kind: keyof typeof RAIL_ICON_PATHS;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={styles["railSection"]} aria-labelledby={p.id}>
+      <Link href={p.href} className={styles["hotHead"]} prefetch={false}>
+        <svg
+          className={RAIL_ICON_CLS[p.kind]}
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d={RAIL_ICON_PATHS[p.kind]} />
+        </svg>
+        <h2 id={p.id} className={styles["hotTitle"]}>
+          {p.title}
+        </h2>
+        <span className={styles["hotChev"]} aria-hidden="true">
+          ›
+        </span>
+      </Link>
+      <div className={styles["railCard"]}>{p.children}</div>
+    </section>
+  );
+}
+
+function RailRow(p: {
+  href: string;
+  url: string | null;
+  mint: string;
+  symbol: string;
+  label?: string;
+  right: ReactNode;
+}) {
+  return (
+    <Link href={p.href} className={styles["railRow"]} prefetch={false}>
+      <span className={styles["hotToken"]}>
+        <TokenLogo url={p.url} mint={p.mint} symbol={p.symbol} size={24} />
+        <span className={styles["hotSym"]}>{p.label ?? p.symbol}</span>
+      </span>
+      <span className={styles["railRight"]}>{p.right}</span>
+    </Link>
+  );
+}
+
+export interface HeroSideRailProps {
+  readonly tokens: readonly EnrichedToken[];
+  readonly initialNewTokens?: readonly LaunchpadToken[] | null;
+}
+
+/** Right-column Hero rail stacking Trending, Top Gainers, and Newly Listed cards (zero dividers). */
+export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
+  const { tokens: liveNew, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
+  const { trending, gainers, byMint } = useMemo(
+    () => ({
+      trending: selectHotTokens(tokens),
+      gainers: selectTopGainersTop5(tokens),
+      byMint: new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t])),
+    }),
+    [tokens],
+  );
+  const newRows = (liveNew ?? []).slice(0, TOP_LIMIT);
+  const flame = (
+    <svg
+      className={styles["flameIcon"]}
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12.5 2.2c.7 3.4 3.4 5.5 5 7.7 1.2 1.7 2 3.6 2 5.5a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.8 2.8-6.4.1 1.9.8 3.2 2.1 3.8-.5-3.9.9-7.5 3.1-10.6Z" />
+    </svg>
+  );
 
   return (
-    <aside className={styles["rail"]} aria-label="Market health and trending tokens">
-      <HeroHealthCard />
-
-      <section className={styles["hotSection"]} aria-labelledby="trending-tokens-title">
-        <Link href="/category/trending" className={styles["hotHead"]} prefetch={false}>
-          <svg
-            className={styles["hotHeadIcon"]}
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z" />
-          </svg>
-          <h2 id="trending-tokens-title" className={styles["hotTitle"]}>
-            Trending
-          </h2>
-          <span className={styles["hotChev"]} aria-hidden="true">
-            ›
-          </span>
-        </Link>
-
-        <ol className={styles["hotList"]}>
-          {hot.map((token, idx) => (
-            <li key={token.mint}>
-              <Link href={tokenPath(token.symbol)} className={styles["hotRow"]} prefetch={false}>
-                <span className={styles["hotRank"]}>{idx + 1}</span>
-                <span className={styles["hotToken"]}>
-                  <TokenLogo
-                    url={token.logoUrl}
-                    mint={token.mint}
-                    symbol={token.symbol}
-                    size={20}
-                  />
-                  <span className={styles["hotSym"]}>{token.symbol}</span>
-                </span>
-                <span className={styles["hotVol"]}>
-                  {token.volume24hUsd !== null ? `${formatCompact(token.volume24hUsd)} vol` : "—"}
-                </span>
-                <svg
-                  className={styles["flameIcon"]}
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12.5 2.2c.7 3.4 3.4 5.5 5 7.7 1.2 1.7 2 3.6 2 5.5a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.8 2.8-6.4.1 1.9.8 3.2 2.1 3.8-.5-3.9.9-7.5 3.1-10.6Z" />
-                </svg>
-                <span className={styles["hotRowChev"]} aria-hidden="true">
-                  ›
-                </span>
-              </Link>
+    <aside className={styles["rail"]} aria-label="Market highlights">
+      <RailSection
+        id="trending-tokens-title"
+        href="/category/trending"
+        kind="trending"
+        title="Trending"
+      >
+        <ol className={styles["railList"]}>
+          {trending.map((t) => (
+            <li key={t.mint}>
+              <RailRow
+                href={tokenPath(t.symbol)}
+                url={t.logoUrl}
+                mint={t.mint}
+                symbol={t.symbol}
+                right={
+                  <>
+                    <span className={styles["hotVol"]}>
+                      {t.volume24hUsd !== null ? `${formatCompact(t.volume24hUsd)} vol` : "—"}
+                    </span>
+                    {flame}
+                  </>
+                }
+              />
             </li>
           ))}
         </ol>
-      </section>
+      </RailSection>
 
-      <Link href="/markets" className={styles["exploreBtn"]} prefetch={false}>
-        Explore all
-      </Link>
+      <RailSection
+        id="gainers-tokens-title"
+        href="/category/gainers"
+        kind="gainers"
+        title="Top Gainers"
+      >
+        <ul className={styles["railList"]}>
+          {gainers.map((t) => (
+            <li key={t.mint}>
+              <RailRow
+                href={tokenPath(t.symbol)}
+                url={t.logoUrl}
+                mint={t.mint}
+                symbol={t.symbol}
+                right={
+                  <ChangeBadge
+                    value={t.change24hPct}
+                    variant="arrow"
+                    className={styles["railChange"] ?? ""}
+                  />
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      </RailSection>
+
+      <RailSection id="new-tokens-title" href="/new-tokens" kind="new" title="Newly Listed">
+        {newRows.length === 0 ? (
+          <div className={styles["railEmpty"]}>
+            <p className={styles["railEmptyText"]}>
+              {loadingNew
+                ? "Scanning newly created Solana pools…"
+                : "Live launchpad scanner updates as new pools open."}
+            </p>
+            <Link href="/new-tokens" className={styles["railEmptyLink"]}>
+              Open new-tokens scanner →
+            </Link>
+          </div>
+        ) : (
+          <ul className={styles["railList"]}>
+            {newRows.map((tok) => {
+              const rev = byMint.get(tok.mint);
+              return (
+                <li key={`${tok.mint}-${tok.poolAddress}`}>
+                  <RailRow
+                    href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
+                    url={rev?.logoUrl ?? null}
+                    mint={tok.mint}
+                    symbol={tok.symbol}
+                    label={rev?.symbol ?? (tok.symbol.trim() || tok.name)}
+                    right={
+                      <>
+                        <span className={styles["metricChip"]} title="Holders">
+                          <HoldersIcon className={styles["metricIcon"] ?? ""} />
+                          <span>{formatCompactCount(tok.holders ?? rev?.holders ?? null)}</span>
+                        </span>
+                        <span className={styles["metricChip"]} title="Liquidity">
+                          <DropIcon className={styles["metricIcon"] ?? ""} />
+                          <span>{formatCompact(tok.liquidityUsd)}</span>
+                        </span>
+                      </>
+                    }
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </RailSection>
     </aside>
   );
 }

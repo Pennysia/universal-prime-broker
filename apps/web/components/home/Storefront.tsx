@@ -13,7 +13,6 @@ import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
-import { TopDiscoverStrip } from "./TopDiscoverStrip";
 import editorialStyles from "./TopEditorialStrip.module.css";
 import { TrustSection } from "./TrustSection";
 
@@ -86,7 +85,6 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           meta={meta}
           intelligence={intelligence}
         />
-        <TopDiscoverStrip tokens={tokens} />
       </div>
       <MarketOverviewSection tokens={tokens} intelligence={intelligence} />
       <BundleCards tokens={tokens} />
