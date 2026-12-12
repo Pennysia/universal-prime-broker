@@ -4,7 +4,7 @@ import { MarketsHub } from "../../components/markets/MarketsHub";
 export const metadata: Metadata = {
   title: "Markets & intelligence · Pennysia",
   description:
-    "Global crypto macro, SOL community sentiment, 24h top movers, trending Solana DEX pools, live crypto news, and 200+ Solana ecosystem tokens powered by CoinGecko API.",
+    "4-level Market Health Terminal (market, industry, submarket, token treemap), sector breadth, SOL sentiment, trending Solana DEX pools, live crypto news, and 200+ Solana tokens powered by CoinGecko API.",
 };
 
 export default function MarketsPage() {

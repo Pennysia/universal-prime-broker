@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
+import { MarketHealthTerminal } from "./MarketHealthTerminal";
 import styles from "./MarketsHub.module.css";
 import { MarketsMacroStrip } from "./MarketsMacroStrip";
 import { MarketsMoversNews } from "./MarketsMoversNews";
@@ -11,14 +13,16 @@ import { MarketsUniverseTable } from "./MarketsUniverseTable";
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
+  readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly nowMs?: number;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` CoinGecko Market Intelligence Hub: macro, sentiment, movers, pools, universe & news. */
+/** `/markets` Market Health Terminal & CoinGecko Market Intelligence Hub. */
 export function MarketsHub({
+  initialHealth,
   initialIntelligence,
   initialUniverse,
   nowMs,
@@ -81,6 +85,12 @@ export function MarketsHub({
   }, [initialIntelligence, initialUniverse, loadAll]);
 
   const effectiveNow = nowMs ?? intelligence?.observedAt ?? universe?.observedAt ?? 0;
+  const resolvedInitialHealth =
+    initialHealth !== undefined
+      ? initialHealth
+      : initialIntelligence !== undefined || initialUniverse !== undefined
+        ? null
+        : undefined;
 
   return (
     <article className={styles["page"]}>
@@ -93,21 +103,24 @@ export function MarketsHub({
             ) : null}
           </div>
           <p className={styles["lede"]}>
-            Global crypto macro, SOL community sentiment, top 24h movers, trending Solana DEX pools,
-            live crypto news, and our expanded 200+ Solana ecosystem universe.
+            Live market health map across global crypto, Solana, and tokenized RWA sectors — plus
+            SOL sentiment, trending DEX pools, news, and our 200+ Solana ecosystem universe.
           </p>
         </div>
 
         <div className={styles["headerActions"]}>
           <nav className={styles["jumpNav"]} aria-label="Jump to section">
+            <a href="#health" className={styles["jumpLink"]}>
+              Health map
+            </a>
+            <a href="#universe" className={styles["jumpLink"]}>
+              Universe
+            </a>
             <a href="#movers" className={styles["jumpLink"]}>
               Movers
             </a>
             <a href="#trending" className={styles["jumpLink"]}>
               Trending
-            </a>
-            <a href="#universe" className={styles["jumpLink"]}>
-              Universe
             </a>
             <a href="#news" className={styles["jumpLink"]}>
               News
@@ -124,6 +137,11 @@ export function MarketsHub({
         </div>
       </header>
 
+      <MarketHealthTerminal
+        fetchFn={fetchFn}
+        {...(resolvedInitialHealth === undefined ? {} : { initialHealth: resolvedInitialHealth })}
+      />
+
       {error !== null ? (
         <p className={styles["warnBox"]} role="alert">
           {error}
@@ -135,8 +153,8 @@ export function MarketsHub({
       <MarketsMoversNews intelligence={intelligence} nowMs={effectiveNow} />
 
       <p className={styles["footNote"]}>
-        Macro, sentiment, sectors, trending pools, ecosystem markets, and news powered by CoinGecko
-        API. Missing values appear as — and are never synthesized.{" "}
+        Market health map, sectors, breadth, sentiment, trending pools, ecosystem markets, and news
+        powered by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
         <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
