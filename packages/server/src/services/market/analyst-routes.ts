@@ -2,7 +2,7 @@
  * CoinGecko Analyst Pro market routes:
  * - `GET /api/v1/market/derivatives` (top exchanges + top 40 perp contracts by OI)
  * - `GET /api/v1/market/pools/top` (top 20 deepest Solana DEX pools)
- * - `GET /api/v1/tokens/:key/holders` (Solana top holders concentration for reviewed symbol or mint)
+ * - `GET /api/v1/tokens/:key/top-holders` (Solana top holders concentration for reviewed symbol or mint)
  * Every route declares `access: "public"`, uses memory-only SWR <= 24 h, and fails closed.
  */
 import type { DerivativeExchange, DerivativeTicker } from "@upb/coingecko/endpoints/derivatives";
@@ -25,7 +25,7 @@ import type { SwrCacheFactory } from "../../module";
 
 export const DERIVATIVES_PATH = "/api/v1/market/derivatives";
 export const TOP_POOLS_PATH = "/api/v1/market/pools/top";
-export const TOKEN_HOLDERS_PATH = "/api/v1/tokens/:key/holders";
+export const TOKEN_HOLDERS_PATH = "/api/v1/tokens/:key/top-holders";
 
 export interface DerivativesRouteResponse {
   readonly exchanges: readonly DerivativeExchange[];

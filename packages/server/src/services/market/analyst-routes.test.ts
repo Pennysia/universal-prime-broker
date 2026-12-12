@@ -154,7 +154,7 @@ describe("CoinGecko Analyst Pro routes (derivatives, top pools, token holders)",
     expect(pBody.pools[0]?.dex).toBe("orca");
 
     // Case-insensitive reviewed symbol resolution.
-    const hSym = await app.fetch("/api/v1/tokens/sol/holders");
+    const hSym = await app.fetch("/api/v1/tokens/sol/top-holders");
     expect(hSym.status).toBe(200);
     const hSymBody = (await hSym.json()) as TokenHoldersRouteResponse;
     expect(hSymBody).toMatchObject({
@@ -166,13 +166,13 @@ describe("CoinGecko Analyst Pro routes (derivatives, top pools, token holders)",
     expect(hSymBody.holders).toHaveLength(1);
 
     // Direct base58 Solana mint resolution.
-    const hMint = await app.fetch(`/api/v1/tokens/${CUSTOM_MINT}/holders`);
+    const hMint = await app.fetch(`/api/v1/tokens/${CUSTOM_MINT}/top-holders`);
     expect(hMint.status).toBe(200);
     const hMintBody = (await hMint.json()) as TokenHoldersRouteResponse;
     expect(hMintBody.mint).toBe(CUSTOM_MINT);
 
     // Invalid symbol/mint returns HTTP 400.
-    const bad = await app.fetch("/api/v1/tokens/not-a-valid-key!/holders");
+    const bad = await app.fetch("/api/v1/tokens/not-a-valid-key!/top-holders");
     expect(bad.status).toBe(400);
   });
 
@@ -189,7 +189,7 @@ describe("CoinGecko Analyst Pro routes (derivatives, top pools, token holders)",
     expect(pRes.headers.get("cache-control")).toBe("no-store");
     expect(await pRes.json()).toMatchObject({ pools: [] });
 
-    const hRes = await app.fetch("/api/v1/tokens/SOL/holders");
+    const hRes = await app.fetch("/api/v1/tokens/SOL/top-holders");
     expect(hRes.status).toBe(200);
     expect(hRes.headers.get("cache-control")).toBe("no-store");
     expect(await hRes.json()).toEqual({

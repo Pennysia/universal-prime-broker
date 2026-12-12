@@ -2,7 +2,7 @@
  * Composition helper mounting Prime Broker routes onto the API server:
  * - Cross-chain & Solana intent routing (`GET /api/v1/intents/chains`, `GET /api/v1/intents/quote`)
  * - Unified Prime Broker account (`GET /api/v1/account/prime`)
- * - CoinGecko Analyst Pro market endpoints (`derivatives`, `pools/top`, `tokens/:key/holders`)
+ * - CoinGecko Analyst Pro market endpoints (`derivatives`, `pools/top`, `tokens/:key/top-holders`)
  */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
