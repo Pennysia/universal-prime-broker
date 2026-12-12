@@ -324,8 +324,9 @@
   height: 320px;
   padding: 18px 20px 0;
   overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
   color: var(--text);
   text-decoration: none;
   font-variant-numeric: tabular-nums;
@@ -395,11 +396,11 @@
   font-size: var(--text-sm);
 }
 
-.bcardSpark {
+.bcard .bcardSpark {
   display: block;
   flex: none;
   width: calc(100% + 40px);
-  height: 64px;
+  height: 76px;
   margin: 10px -20px 0;
   border: 0;
   border-radius: 0;
@@ -522,6 +523,16 @@
   .bcard {
     transition: none;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .bcard {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .bcard {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 @media (max-width: 760px) {

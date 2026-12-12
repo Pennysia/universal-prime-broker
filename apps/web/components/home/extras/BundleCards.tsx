@@ -185,7 +185,7 @@ export function BundleCards({ tokens }: BundleCardsProps) {
             <DotSpark
               values={bundle.spark24h}
               change={bundle.change24hPct}
-              size="mini"
+              size="card"
               className={styles["bcardSpark"] ?? ""}
               label={`${bundle.title} 24-hour basket trend`}
             />
