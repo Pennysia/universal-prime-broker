@@ -15,9 +15,6 @@ import {
 import {
   errorText,
   isCaptchaError,
-  isMissingPasskeyError,
-  type PasskeyFlowPatch,
-  runPasskeyContinue,
   selectActiveWallet,
   signPrivyAllTransactions,
   signPrivyMessage,
@@ -89,11 +86,9 @@ describe("isInAppBrowser", () => {
 });
 
 describe("Privy login methods", () => {
-  it("enables biometric passkeys in both standard and in-app browser login flows", () => {
-    expect(PRIVY_LOGIN_METHODS).toContain("passkey");
-    expect(PRIVY_LOGIN_METHODS).toContain("google");
-    expect(PRIVY_IN_APP_LOGIN_METHODS).toContain("passkey");
-    expect(PRIVY_IN_APP_LOGIN_METHODS).not.toContain("google");
+  it("enables email, Google, Apple, and wallet without passkey, omitting Google in-app", () => {
+    expect(PRIVY_LOGIN_METHODS).toEqual(["email", "google", "apple", "wallet"]);
+    expect(PRIVY_IN_APP_LOGIN_METHODS).toEqual(["email", "apple", "wallet"]);
   });
 });
 
@@ -288,7 +283,7 @@ describe("SignInModalView", () => {
     expect(markup(<SignInModalView {...baseProps} open={false} />)).toBe("");
   });
 
-  it("renders Email above the or divider and Google, Apple, Passkey, and Wallet in order below with zero inline styles", () => {
+  it("renders Email above the or divider and Google, Apple, and Wallet in order below without passkey or inline styles", () => {
     const html = markup(<SignInModalView {...baseProps} />);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
@@ -298,27 +293,17 @@ describe("SignInModalView", () => {
     expect(html).toContain(">or<");
     expect(html).toContain("Continue with Google");
     expect(html).toContain("Continue with Apple");
-    expect(html).toContain("Continue with passkey");
     expect(html).toContain("Continue with a wallet");
-    expect(html).not.toContain("I have a passkey");
-    expect(html).not.toContain("Create passkey");
+    expect(html.toLowerCase()).not.toContain("passkey");
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain("Protected by Privy");
     expect(html.indexOf("your@email.com")).toBeLessThan(html.indexOf(">or<"));
     expect(html.indexOf(">or<")).toBeLessThan(html.indexOf("Continue with Google"));
     expect(html.indexOf("Continue with Google")).toBeLessThan(html.indexOf("Continue with Apple"));
-    expect(html.indexOf("Continue with Apple")).toBeLessThan(html.indexOf("Continue with passkey"));
-    expect(html.indexOf("Continue with passkey")).toBeLessThan(
+    expect(html.indexOf("Continue with Apple")).toBeLessThan(
       html.indexOf("Continue with a wallet"),
     );
-    expect(html).not.toMatch(/ style\s*=/);
-  });
-
-  it("renders the inline one-click passkey creation fallback when passkeyFallback is true", () => {
-    const html = markup(<SignInModalView {...baseProps} passkeyFallback />);
-    expect(html).toContain("No passkey found on this device");
-    expect(html).toContain("Create a new passkey");
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -343,12 +328,7 @@ describe("SignInModalView", () => {
 });
 
 describe("privy-helpers", () => {
-  it("handles passkey errors, captcha errors, errorText, and active wallet selection", () => {
-    expect(isMissingPasskeyError(new Error("No passkey found for this origin"))).toBe(true);
-    expect(isMissingPasskeyError("credential not_found")).toBe(true);
-    expect(isMissingPasskeyError(new Error("Unrecognized credential"))).toBe(true);
-    expect(isMissingPasskeyError(new Error("The operation was aborted by user"))).toBe(false);
-    expect(isMissingPasskeyError("exited_auth_flow")).toBe(false);
+  it("handles captcha errors, errorText, and active wallet selection", () => {
     expect(isCaptchaError(new Error("Turnstile verification failed"))).toBe(true);
     expect(isCaptchaError("network_error")).toBe(false);
     expect(errorText(new Error("Specific error"), "fallback")).toBe("Specific error");
@@ -361,64 +341,6 @@ describe("privy-helpers", () => {
     expect(selectActiveWallet(true, undefined, [ext, emb])).toBe(emb);
     expect(selectActiveWallet(true, undefined, [ext])).toBe(ext);
     expect(selectActiveWallet(true, undefined, [])).toBeNull();
-  });
-
-  it("runPasskeyContinue marks known on login, auto-falls back to signup on missing credential, and shows inline prompt when chained signup fails", async () => {
-    let known = false;
-    const patches: PasskeyFlowPatch[] = [];
-    await runPasskeyContinue({
-      loginWithPasskey: async () => undefined,
-      signupWithPasskey: async () => {
-        throw new Error("should not run");
-      },
-      patch: (u) => patches.push(u),
-      markKnown: () => {
-        known = true;
-      },
-    });
-    expect(known).toBe(true);
-    expect(patches).toEqual([{ busy: "passkey", error: null, passkeyFallback: false }]);
-
-    let signedUp = false;
-    const fallbackPatches: PasskeyFlowPatch[] = [];
-    await runPasskeyContinue({
-      loginWithPasskey: async () => {
-        throw new Error("No passkey found");
-      },
-      signupWithPasskey: async () => {
-        signedUp = true;
-      },
-      patch: (u) => fallbackPatches.push(u),
-      markKnown: () => undefined,
-    });
-    expect(signedUp).toBe(true);
-    expect(fallbackPatches).toContainEqual({ busy: "passkey-signup" });
-
-    const gesturePatches: PasskeyFlowPatch[] = [];
-    await runPasskeyContinue({
-      loginWithPasskey: async () => {
-        throw new Error("No credential found");
-      },
-      signupWithPasskey: async () => {
-        throw new Error("NotAllowedError: user activation required");
-      },
-      patch: (u) => gesturePatches.push(u),
-      markKnown: () => undefined,
-    });
-    expect(gesturePatches.at(-1)).toEqual({ busy: null, error: null, passkeyFallback: true });
-
-    const cancelPatches: PasskeyFlowPatch[] = [];
-    await runPasskeyContinue({
-      loginWithPasskey: async () => {
-        throw new Error("User rejected the request");
-      },
-      signupWithPasskey: async () => {
-        throw new Error("should not run");
-      },
-      patch: (u) => cancelPatches.push(u),
-      markKnown: () => undefined,
-    });
-    expect(cancelPatches.at(-1)).toEqual({ busy: null });
   });
 
   it("signPrivyMessage verifies 64-byte signature and maps rejections and disconnects", async () => {

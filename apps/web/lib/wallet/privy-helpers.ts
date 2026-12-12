@@ -7,26 +7,7 @@ import { type Wallet, wallet as walletAddress } from "@upb/core/model/amount";
 import { base58Decode } from "@upb/core/model/base58";
 import type { SignInModalViewProps } from "../../components/wallet/SignInModal";
 import { PRIVY_LOGIN_METHODS } from "./privy-config";
-
-export type PrivyModalState = Pick<
-  SignInModalViewProps,
-  "open" | "step" | "email" | "code" | "busy" | "error"
-> & {
-  readonly passkeyFallback: boolean;
-};
-
-export const CLOSED_PRIVY_MODAL: PrivyModalState = {
-  open: false,
-  step: "choose",
-  email: "",
-  code: "",
-  busy: null,
-  error: null,
-  passkeyFallback: false,
-};
-
 import {
-  isUserRejection,
   isValidSignature,
   mapSignError,
   type SignTransactionItem,
@@ -35,11 +16,21 @@ import {
   WalletError,
 } from "./signing";
 
-export const SOLANA_MAINNET_CHAIN = "solana:mainnet" as const;
-export const PASSKEY_KNOWN_KEY = "pennysia:passkey-known";
+export type PrivyModalState = Pick<
+  SignInModalViewProps,
+  "open" | "step" | "email" | "code" | "busy" | "error"
+>;
 
-const MISSING_PASSKEY_RE =
-  /not.?found|no.?passkey|no.?credential|unrecognized|unknown|invalid.?credential|not.?registered|does not exist/i;
+export const CLOSED_PRIVY_MODAL: PrivyModalState = {
+  open: false,
+  step: "choose",
+  email: "",
+  code: "",
+  busy: null,
+  error: null,
+};
+
+export const SOLANA_MAINNET_CHAIN = "solana:mainnet" as const;
 
 export function isEmbeddedWallet(w: { standardWallet: { name: string } }): boolean {
   return w.standardWallet.name === "Privy";
@@ -98,74 +89,8 @@ export function errorText(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function isMissingPasskeyError(err: unknown): boolean {
-  return MISSING_PASSKEY_RE.test(errorText(err, String(err)));
-}
-
 export function isCaptchaError(err: unknown): boolean {
   return /captcha|turnstile/i.test(errorText(err, ""));
-}
-
-export function markPasskeyKnown(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(PASSKEY_KNOWN_KEY, "1");
-  } catch {
-    // Storage unavailable; skip non-sensitive browser hint.
-  }
-}
-
-export function isPasskeyKnown(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(PASSKEY_KNOWN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export interface PasskeyFlowPatch {
-  readonly busy?: "passkey" | "passkey-signup" | null;
-  readonly error?: string | null;
-  readonly passkeyFallback?: boolean;
-}
-
-export interface PasskeyFlowDeps {
-  readonly loginWithPasskey: () => Promise<unknown>;
-  readonly signupWithPasskey: () => Promise<unknown>;
-  readonly patch: (update: PasskeyFlowPatch) => void;
-  readonly markKnown?: () => void;
-  readonly isKnown?: () => boolean;
-}
-
-/** Smart single-button passkey flow: tries login first, falls back to signup or inline prompt. */
-export async function runPasskeyContinue({
-  loginWithPasskey,
-  signupWithPasskey,
-  patch,
-  markKnown = markPasskeyKnown,
-  isKnown = isPasskeyKnown,
-}: PasskeyFlowDeps): Promise<void> {
-  patch({ busy: "passkey", error: null, passkeyFallback: false });
-  try {
-    await loginWithPasskey();
-    markKnown();
-  } catch (err) {
-    const msg = errorText(err, String(err));
-    if (msg === "exited_auth_flow" || isUserRejection(err)) return patch({ busy: null });
-    if (isMissingPasskeyError(err)) {
-      try {
-        patch({ busy: "passkey-signup" });
-        await signupWithPasskey();
-        markKnown();
-        return;
-      } catch (signupErr) {
-        if (isUserRejection(signupErr)) return patch({ busy: null });
-        return patch({ busy: null, error: null, passkeyFallback: true });
-      }
-    }
-    patch({ busy: null, error: msg, passkeyFallback: !isKnown() });
-  }
 }
 
 /** Signs one transaction via Privy and enforces expiry + exact server message bytes. */

@@ -289,39 +289,6 @@
   opacity: 0.55;
 }
 
-.passkeyPrompt {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.45;
-  text-align: center;
-}
-
-.passkeyCreateBtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font-size: inherit;
-  font-weight: var(--weight-bold);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.passkeyCreateBtn:hover:not(:disabled) {
-  text-decoration-color: currentColor;
-}
-
-.passkeyCreateBtn:disabled {
-  opacity: 0.5;
-}
-
 .icon {
   flex: none;
   display: block;

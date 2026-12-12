@@ -25,8 +25,8 @@ export function isInAppBrowser(userAgent: string): boolean {
 }
 
 /**
- * Privy login methods: includes WebAuthn passkeys (Face ID / Touch ID / Windows Hello)
- * alongside email, OAuth, and external Solana wallets. In-app webviews omit Google OAuth.
+ * Privy login methods: email, OAuth (Google / Apple), and external Solana wallets.
+ * In-app webviews omit Google OAuth.
  */
-export const PRIVY_LOGIN_METHODS = ["passkey", "email", "google", "apple", "wallet"] as const;
-export const PRIVY_IN_APP_LOGIN_METHODS = ["passkey", "email", "apple", "wallet"] as const;
+export const PRIVY_LOGIN_METHODS = ["email", "google", "apple", "wallet"] as const;
+export const PRIVY_IN_APP_LOGIN_METHODS = ["email", "apple", "wallet"] as const;

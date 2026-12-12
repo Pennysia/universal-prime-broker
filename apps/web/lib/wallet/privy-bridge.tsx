@@ -5,9 +5,7 @@ import {
   useLogin,
   useLoginWithEmail,
   useLoginWithOAuth,
-  useLoginWithPasskey,
   usePrivy,
-  useSignupWithPasskey,
 } from "@privy-io/react-auth";
 import {
   useExportWallet,
@@ -29,10 +27,8 @@ import {
   CLOSED_PRIVY_MODAL,
   errorText,
   isEmbeddedWallet,
-  markPasskeyKnown,
   type PrivyModalState,
   type PrivySnapshot,
-  runPasskeyContinue,
   selectActiveWallet,
   signPrivyAllTransactions,
   signPrivyMessage,
@@ -65,18 +61,11 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const [authError, setAuthError] = useState<string | null>(null);
   const [modal, setModal] = useState<PrivyModalState>(CLOSED_PRIVY_MODAL);
   const patch = useCallback((p: Partial<PrivyModalState>) => setModal((m) => ({ ...m, ...p })), []);
-  const closeModal = useCallback(
-    () => patch({ open: false, busy: null, error: null, passkeyFallback: false }),
-    [patch],
-  );
+  const closeModal = useCallback(() => patch({ open: false, busy: null, error: null }), [patch]);
   const onDone = useCallback(() => {
     setAuthError(null);
     closeModal();
   }, [closeModal]);
-  const onPasskeyDone = useCallback(() => {
-    markPasskeyKnown();
-    onDone();
-  }, [onDone]);
   const onFail = useCallback((err: unknown) => {
     const text = String(err);
     const skip = text === "exited_auth_flow" || isUserRejection(err);
@@ -95,8 +84,6 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   });
   const { sendCode, loginWithCode } = useLoginWithEmail(cbs);
   const { initOAuth } = useLoginWithOAuth(cbs);
-  const { loginWithPasskey } = useLoginWithPasskey({ onComplete: onPasskeyDone });
-  const { signupWithPasskey } = useSignupWithPasskey({ onComplete: onPasskeyDone });
   const { wallets } = useWallets();
   const { signTransaction: privySign } = useSignTransaction();
   const { signMessage: privySignMessage } = useSignMessage();
@@ -127,19 +114,12 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
 
   const openSignIn = useCallback(() => {
     setAuthError(null);
-    patch({
-      open: true,
-      step: "choose",
-      code: "",
-      busy: null,
-      error: null,
-      passkeyFallback: false,
-    });
+    patch({ open: true, step: "choose", code: "", busy: null, error: null });
   }, [patch]);
 
   const runAction = useCallback(
     async (kind: SignInBusy, fn: () => Promise<unknown>) => {
-      patch({ busy: kind, error: null, passkeyFallback: false });
+      patch({ busy: kind, error: null });
       try {
         await fn();
       } catch (err) {
@@ -147,11 +127,6 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       }
     },
     [onFail, patch],
-  );
-
-  const onPasskeyContinue = useCallback(
-    () => runPasskeyContinue({ loginWithPasskey, signupWithPasskey, patch }),
-    [loginWithPasskey, signupWithPasskey, patch],
   );
 
   const onSubmitEmail = useCallback(
@@ -177,9 +152,6 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
         latest.current.login({ loginMethods: ["wallet"] });
         return;
       }
-      if (method === "passkey") return void onPasskeyContinue();
-      if (method === "passkey-signup")
-        return void runAction("passkey-signup", () => signupWithPasskey());
       if (
         method === "google" &&
         typeof navigator !== "undefined" &&
@@ -189,7 +161,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       }
       void runAction(method, () => initOAuth({ provider: method }));
     },
-    [closeModal, initOAuth, onPasskeyContinue, signupWithPasskey, runAction, patch],
+    [closeModal, initOAuth, runAction, patch],
   );
 
   const signOut = useCallback(async () => {
