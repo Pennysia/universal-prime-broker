@@ -348,10 +348,10 @@ describe("StorefrontView", () => {
     ]);
     const catStart = html.indexOf(">Categories.<");
     const logoIdx = html.indexOf('width="32"', catStart);
-    const volIdx = html.indexOf("$4.69B vol", logoIdx);
+    const labelIdx = html.indexOf(">Token<", logoIdx);
+    const volIdx = html.indexOf("$4.69B vol", labelIdx);
     const pctIdx = html.indexOf("18.40%", volIdx);
-    expect([catStart, logoIdx, volIdx, pctIdx].every((i) => i > -1)).toBe(true);
-    expect(pctIdx).toBeLessThan(html.indexOf(">Token<", pctIdx));
+    expect([catStart, logoIdx, labelIdx, volIdx, pctIdx].every((i) => i > -1)).toBe(true);
     expect(chunkNewsPages([1, 2, 3, 4, 5, 6, 7], 3).map((p) => p.length)).toEqual([3, 3, 1]);
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);

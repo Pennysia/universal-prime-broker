@@ -3,6 +3,8 @@
 .col {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  height: 100%;
   gap: 14px;
   min-width: 0;
 }
@@ -117,6 +119,7 @@
   justify-content: space-between;
   gap: 10px;
   flex: 1;
+  min-width: 0;
   min-height: 112px;
   padding: 14px 16px;
   border: 1px solid var(--border);
@@ -167,6 +170,7 @@
 }
 
 .kicker {
+  min-width: 0;
   font-size: 11px;
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-caps);

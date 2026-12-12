@@ -12,7 +12,7 @@ export interface MarketOverviewSectionProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Combined 2-column homepage band pairing 4x2 Categories (left) with 3-stacked News carousel (right). */
+/** Combined 3-column homepage band: full-bleed 4x2 Categories (2 cols) + narrower News (1 col). */
 export function MarketOverviewSection({ tokens, intelligence = null }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
 
@@ -30,40 +30,40 @@ export function MarketOverviewSection({ tokens, intelligence = null }: MarketOve
             <div className={styles["catGrid"]}>
               {rows.map((row) => (
                 <Link key={row.id} href={row.href} className={styles["catItem"]} prefetch={false}>
-                  <span className={styles["catCard"]}>
-                    <span className={styles["logoStack"]} aria-hidden="true">
-                      {row.leaders.slice(0, 3).map((leader) => (
-                        <span key={leader.mint} className={styles["logoItem"]}>
-                          <TokenLogo
-                            url={leader.logoUrl}
-                            mint={leader.mint}
-                            symbol={leader.symbol}
-                            size={32}
-                          />
-                        </span>
-                      ))}
-                    </span>
-
-                    <span className={styles["volBlock"]}>
-                      <span className={styles["volVal"]}>
-                        {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                  <span className={styles["logoStack"]} aria-hidden="true">
+                    {row.leaders.slice(0, 3).map((leader) => (
+                      <span key={leader.mint} className={styles["logoItem"]}>
+                        <TokenLogo
+                          url={leader.logoUrl}
+                          mint={leader.mint}
+                          symbol={leader.symbol}
+                          size={32}
+                        />
                       </span>
-                      <ChangeBadge
-                        value={row.volumeChange24h}
-                        variant="arrow"
-                        className={styles["volChange"] ?? ""}
-                      />
-                    </span>
+                    ))}
                   </span>
 
                   <span className={styles["catLabel"]}>{row.label}</span>
+
+                  <span className={styles["volBlock"]}>
+                    <span className={styles["volVal"]}>
+                      {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                    </span>
+                    <ChangeBadge
+                      value={row.volumeChange24h}
+                      variant="arrow"
+                      className={styles["volChange"] ?? ""}
+                    />
+                  </span>
                 </Link>
               ))}
             </div>
           </div>
         </div>
 
-        <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+        <div className={styles["newsCol"]}>
+          <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+        </div>
       </div>
     </section>
   );
