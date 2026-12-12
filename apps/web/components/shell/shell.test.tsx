@@ -4,6 +4,13 @@ import { decode } from "@upb/core/contract/codec";
 import { META_EXAMPLE } from "@upb/core/contract/examples/meta";
 import { type MetaView, MetaViewSchema } from "@upb/core/contract/meta";
 import { describe, expect, it } from "vitest";
+import {
+  BOOKMARKS_KEY,
+  DEFAULT_WATCHLIST_MINTS,
+  DEFAULT_WATCHLIST_SYMBOLS,
+  readBookmarks,
+  toggleBookmark,
+} from "../../lib/market/bookmarks";
 import { markup, structure } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
 import { BrandMenu } from "./BrandMenu";
@@ -102,7 +109,6 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/compare"',
       'href="/providers"',
       'href="/report"',
-      'href="/t/SOL"',
     ]) {
       expect(html).not.toContain(movedHref);
     }
@@ -115,7 +121,13 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(html).toContain(">Trending</a>");
     expect(html).toContain(">Hot</a>");
     expect(html).toContain(">New</a>");
-    expect(html).not.toContain("<img");
+    const watchlistIdx = html.indexOf('aria-label="Watchlist"');
+    expect(watchlistIdx).toBeGreaterThan(0);
+    expect(html.slice(0, watchlistIdx)).not.toContain("<img");
+    const watchlistHtml = html.slice(watchlistIdx);
+    for (const symbol of DEFAULT_WATCHLIST_SYMBOLS) {
+      expect(watchlistHtml).toContain(`href="/t/${symbol}"`);
+    }
     expect(html).not.toMatch(/ style\s*=/);
 
     const marketHtml = markup(<CategoryBar pathname="/markets" />);
@@ -245,5 +257,74 @@ describe("nextHeaderHidden", () => {
     expect(
       nextHeaderHidden(false, { scrollY: 400, lastY: 300, accumDelta: 20, pinned: true }),
     ).toEqual({ hidden: false, accumDelta: 0 });
+  });
+});
+
+describe("default watchlist and popup backdrop standardization", () => {
+  it("seeds 5 iconic Solana tokens by default for fresh users and SSR, and honors explicit empty state", () => {
+    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "ETH", "cbBTC", "JUP", "BONK"]);
+    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(5);
+    const ssrIds = readBookmarks();
+    expect(ssrIds.size).toBe(5);
+    for (const mint of DEFAULT_WATCHLIST_MINTS) {
+      expect(ssrIds.has(mint)).toBe(true);
+    }
+
+    const storage = new Map<string, string>();
+    const events: string[] = [];
+    const prevWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (key: string) => storage.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            storage.set(key, value);
+          },
+        },
+        dispatchEvent: (event: Event) => {
+          events.push(event.type);
+          return true;
+        },
+      },
+    });
+    try {
+      expect(readBookmarks().size).toBe(5);
+      for (const mint of DEFAULT_WATCHLIST_MINTS) {
+        toggleBookmark(mint);
+      }
+      expect(storage.get(BOOKMARKS_KEY)).toBe("[]");
+      expect(readBookmarks().size).toBe(0);
+      expect(events).toHaveLength(5);
+
+      storage.delete(BOOKMARKS_KEY);
+      expect(readBookmarks().size).toBe(5);
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: prevWindow,
+      });
+    }
+  });
+
+  it("applies the canonical lighter overlay and blur token across all 6 modal backdrops", () => {
+    const tokens = readFileSync(join(import.meta.dirname, "../../styles/tokens.css"), "utf8");
+    expect(tokens).toContain("--overlay: rgb(10 10 10 / 0.2);");
+    expect(tokens).toContain("--overlay: rgb(0 0 0 / 0.3);");
+    expect(tokens).toContain("--overlay-blur: 4px;");
+
+    const backdrops = [
+      "../wallet/SignInModal.module.css",
+      "./IntroButton.module.css",
+      "../account/Account.module.css",
+      "../token/TokenPickerDialog.module.css",
+      "../token/depth/Depth.module.css",
+      "../report/FillDrawer.module.css",
+    ];
+    for (const rel of backdrops) {
+      const css = readFileSync(join(import.meta.dirname, rel), "utf8");
+      expect(css, rel).toContain("background: var(--overlay);");
+      expect(css, rel).toContain("backdrop-filter: blur(var(--overlay-blur));");
+    }
   });
 });

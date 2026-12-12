@@ -1,6 +1,6 @@
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
-import { readBookmarks } from "./bookmarks";
+import { DEFAULT_WATCHLIST_MINTS, DEFAULT_WATCHLIST_SYMBOLS, readBookmarks } from "./bookmarks";
 import {
   biggestMovers,
   CATEGORY_BY_SYMBOL,
@@ -377,8 +377,13 @@ describe("marketPulse, biggestMovers, and categoryIndex", () => {
 });
 
 describe("bookmarks store", () => {
-  it("returns an empty set safely on the server without window", () => {
+  it("returns the 5 default watchlist tokens safely on the server without window", () => {
+    expect(DEFAULT_WATCHLIST_SYMBOLS).toEqual(["SOL", "ETH", "cbBTC", "JUP", "BONK"]);
+    expect(DEFAULT_WATCHLIST_MINTS).toHaveLength(5);
     const ids = readBookmarks();
-    expect(ids.size).toBe(0);
+    expect(ids.size).toBe(5);
+    for (const mint of DEFAULT_WATCHLIST_MINTS) {
+      expect(ids.has(mint)).toBe(true);
+    }
   });
 });

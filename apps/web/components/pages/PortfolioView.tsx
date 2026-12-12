@@ -160,6 +160,8 @@ export function PortfolioView({
         connectedAddress={connectedAddress}
         summary={summary}
         perpPositionsCount={perpPositionsCount}
+        savedTokens={savedTokens}
+        onToggleBookmark={(mint) => liveBookmarks.toggle(mint)}
         onDeposit={() => setDepositOpen(true)}
         onWithdraw={() => setWithdrawOpen(true)}
       />

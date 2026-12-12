@@ -33,8 +33,7 @@ export function HoldingsPanel({ connected, summary, loadError }: HoldingsPanelPr
     >
       {!connected ? (
         <p className={styles["mutedText"]}>
-          Connect a wallet from the panel on the right to see your live Solana holdings and order
-          history.
+          Sign in from the top bar to see your live Solana holdings and order history.
         </p>
       ) : loadError && summary === null ? (
         <p className={styles["notice"]} role="alert">

@@ -38,6 +38,11 @@ const TEST_WALLET = wallet("11111111111111111111111111111111");
 const SPARK_UP = Array.from({ length: 30 }, (_, i) => 100 + i * 0.5);
 const SPARK_DOWN = Array.from({ length: 30 }, (_, i) => 100 - i * 0.3);
 
+function expectAll(html: string, items: readonly string[]) {
+  for (const item of items) expect(html).toContain(item);
+  expect(html).not.toMatch(/ style\s*=/);
+}
+
 const SAMPLE_MARKET: readonly TokenMarketData[] = [
   {
     mint: SOL_MINT,
@@ -92,18 +97,20 @@ describe("/compare page and helpers", () => {
   });
 
   it("renders /compare page with ?tokens=SOL,JUP and zero inline styles", async () => {
-    const node = await ComparePage({
-      searchParams: Promise.resolve({ tokens: "SOL,JUP" }),
-    });
-    const html = markup(<ApiProvider>{node}</ApiProvider>);
-    expect(html).toContain("<h1>Compare tokens</h1>");
-    expect(html).toContain("2 / 4 selected");
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain('href="/t/JUP"');
-    expect(html).toContain("24h High / Low");
-    expect(html).toContain("SPL Token");
-    expect(html).toContain("Trade →");
-    expect(html).not.toMatch(/ style\s*=/);
+    const html = markup(
+      <ApiProvider>
+        {await ComparePage({ searchParams: Promise.resolve({ tokens: "SOL,JUP" }) })}
+      </ApiProvider>,
+    );
+    expectAll(html, [
+      "<h1>Compare tokens</h1>",
+      "2 / 4 selected",
+      'href="/t/SOL"',
+      'href="/t/JUP"',
+      "24h High / Low",
+      "SPL Token",
+      "Trade →",
+    ]);
   });
 
   it("renders CompareView with live market curves and fail-closed dashes", () => {
@@ -112,13 +119,14 @@ describe("/compare page and helpers", () => {
         <CompareView initialSymbols={["SOL", "JUP", "RAY"]} initialMarket={SAMPLE_MARKET} />
       </ApiProvider>,
     );
-    expect(html).toContain("7-day normalized comparison of SOL, JUP");
-    expect(html).toContain("Rank by market cap");
-    expect(html).toContain("#1");
-    expect(html).toContain("$185.50");
-    expect(html).toContain("$0.9200");
-    expect(html).toContain("—");
-    expect(html).not.toMatch(/ style\s*=/);
+    expectAll(html, [
+      "7-day normalized comparison of SOL, JUP",
+      "Rank by market cap",
+      "#1",
+      "$185.50",
+      "$0.9200",
+      "—",
+    ]);
   });
 });
 
@@ -166,18 +174,21 @@ describe("/portfolio page and bigint valuation", () => {
     expect(summary.unpricedCount).toBe(1);
   });
 
-  it("renders disconnected /portfolio page with WalletButton and zero inline styles", async () => {
+  it("renders disconnected /portfolio page with right-column Watchlist card and zero inline styles", async () => {
     const node = await PortfolioPage({ searchParams: Promise.resolve({}) });
     const html = markup(
       <ApiProvider>
         <WalletProvider>{node}</WalletProvider>
       </ApiProvider>,
     );
-    expect(html).toContain("<h1>Portfolio</h1>");
-    expect(html).toContain("Connect a wallet to view your holdings");
-    expect(html).toContain("zero custody");
-    expect(html).toContain("Connect");
-    expect(html).not.toMatch(/ style\s*=/);
+    expectAll(html, [
+      "<h1>Portfolio</h1>",
+      'aria-label="Watchlist"',
+      'href="/bookmarks"',
+      "Manage →",
+      "Sign in from the top bar to see your live Solana holdings and order history.",
+    ]);
+    expect(html).not.toContain("Connect a wallet to view your holdings");
   });
 
   it("renders connected PortfolioView with Fill Report link, holdings table, and Watchlist tab", () => {
@@ -206,21 +217,22 @@ describe("/portfolio page and bigint valuation", () => {
         </WalletProvider>
       </ApiProvider>,
     );
-    expect(holdingsHtml).toContain("Run Fill Report →");
-    expect(holdingsHtml).toContain(`/report?wallet=${TEST_WALLET}`);
-    expect(holdingsHtml).toContain("Total reviewed value");
-    expect(holdingsHtml).toContain("24h weighted");
-    expect(holdingsHtml).toContain("Allocation by category");
-    expect(holdingsHtml).toContain("Watchlist top movers (24h)");
-    expect(holdingsHtml).toContain("Fill-Quality Audit");
-    expect(holdingsHtml).toContain("Audit fills →");
-    expect(holdingsHtml).toContain("Cash (USDC)");
-    expect(holdingsHtml).toContain("$500");
-    expect(holdingsHtml).toContain("Deposit");
-    expect(holdingsHtml).toContain("Withdraw");
-    expect(holdingsHtml).toContain("3 SOL");
-    expect(holdingsHtml).toContain("Swap →");
-    expect(holdingsHtml).not.toMatch(/ style\s*=/);
+    expectAll(holdingsHtml, [
+      "Run Fill Report →",
+      `/report?wallet=${TEST_WALLET}`,
+      "Total reviewed value",
+      "24h weighted",
+      "Allocation by category",
+      "Watchlist top movers (24h)",
+      "Fill-Quality Audit",
+      "Audit fills →",
+      "Cash (USDC)",
+      "$500",
+      "Deposit",
+      "Withdraw",
+      "3 SOL",
+      "Swap →",
+    ]);
 
     const watchlistHtml = markup(
       <ApiProvider>
@@ -234,10 +246,7 @@ describe("/portfolio page and bigint valuation", () => {
         </WalletProvider>
       </ApiProvider>,
     );
-    expect(watchlistHtml).toContain("Trade →");
-    expect(watchlistHtml).toContain("SOL 24h trend");
-    expect(watchlistHtml).toContain("JUP 24h trend");
-    expect(watchlistHtml).not.toMatch(/ style\s*=/);
+    expectAll(watchlistHtml, ["Trade →", "SOL 24h trend", "JUP 24h trend"]);
 
     const samplePerps: PerpsAccountWire = {
       wallet: TEST_WALLET,
@@ -310,31 +319,39 @@ describe("/portfolio page and bigint valuation", () => {
         </WalletProvider>
       </ApiProvider>,
     );
-    expect(positionsHtml).toContain("Total unified equity");
-    expect(positionsHtml).toContain("Perp margin &amp; PnL");
-    expect(positionsHtml).toContain("$1,200.50");
-    expect(positionsHtml).toContain("+$45.25");
-    expect(positionsHtml).toContain("BTC-PERP");
-    expect(positionsHtml).toContain('href="/t/cbBTC?leverage=5"');
-    expect(positionsHtml).toContain('href="/t/BONK?leverage=5"');
-    expect(positionsHtml).toContain("Manage / Trade →");
-    expect(positionsHtml).not.toMatch(/ style\s*=/);
+    expectAll(positionsHtml, [
+      "Total unified equity",
+      "Perp margin &amp; PnL",
+      "$1,200.50",
+      "+$45.25",
+      "BTC-PERP",
+      'href="/t/cbBTC?leverage=5"',
+      'href="/t/BONK?leverage=5"',
+      "Manage / Trade →",
+    ]);
   });
 });
 
 describe("/bookmarks page", () => {
-  it("renders empty state with quick bookmark buttons and zero inline styles", () => {
-    const html = markup(
+  it("renders empty state with quick bookmark buttons and default BookmarksPage with zero inline styles", () => {
+    const emptyHtml = markup(
+      <ApiProvider>
+        <BookmarksView initialBookmarks={new Set()} />
+      </ApiProvider>,
+    );
+    expectAll(emptyHtml, [
+      "<h1>Watchlist</h1>",
+      "0 tokens",
+      "Explore all tokens",
+      "+ SOL",
+      "+ mSOL",
+    ]);
+    const pageHtml = markup(
       <ApiProvider>
         <BookmarksPage />
       </ApiProvider>,
     );
-    expect(html).toContain("<h1>Watchlist</h1>");
-    expect(html).toContain("0 tokens");
-    expect(html).toContain("Explore all tokens");
-    expect(html).toContain("+ SOL");
-    expect(html).toContain("+ mSOL");
-    expect(html).not.toMatch(/ style\s*=/);
+    expectAll(pageHtml, ["<h1>Watchlist</h1>"]);
   });
 
   it("renders saved token cards (24h% | Holders | MCap) and 12-column TokenTableList", () => {
@@ -346,13 +363,8 @@ describe("/bookmarks page", () => {
         />
       </ApiProvider>,
     );
-    expect(html).toContain("2 tokens");
-    expect(html).toContain("/brand/verified-badge.png");
-    expect(html).toContain("$185.50");
-    expect(html).toContain("3.8M");
-    expect(html).toContain("MCap");
+    expectAll(html, ["2 tokens", "/brand/verified-badge.png", "$185.50", "3.8M", "MCap"]);
     expect(html).not.toContain("$2.10B");
-    expect(html).not.toMatch(/ style\s*=/);
     const listHtml = markup(
       <TokenTableList
         tokens={enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET).slice(0, 2)}
@@ -360,15 +372,16 @@ describe("/bookmarks page", () => {
         onToggleBookmark={() => {}}
       />,
     );
-    expect(listHtml).toContain("Market cap");
-    expect(listHtml).toContain("Volume 24h");
-    expect(listHtml).toContain("Buy");
-    expect(listHtml).toContain("Liquidity");
-    expect(listHtml).toContain("Holders");
-    expect(listHtml).toContain("Providers");
-    expect(listHtml).toContain("60%");
-    expect(listHtml).toContain("$2.10B");
-    expect(listHtml).not.toMatch(/ style\s*=/);
+    expectAll(listHtml, [
+      "Market cap",
+      "Volume 24h",
+      "Buy",
+      "Liquidity",
+      "Holders",
+      "Providers",
+      "60%",
+      "$2.10B",
+    ]);
   });
 });
 
@@ -422,51 +435,38 @@ describe("/category/[slug] pages", () => {
   });
 
   it("renders canonical and alias category pages with stats, bundle anchors, and zero inline styles", async () => {
-    const tokenHtml = markup(
-      <ApiProvider>
-        {await CategoryPage({ params: Promise.resolve({ slug: "tokens" }) })}
-      </ApiProvider>,
-    );
-    expect(tokenHtml).toContain("<h1>Token</h1>");
-    expect(tokenHtml).toContain("Combined market cap");
-    expect(tokenHtml).toContain('id="bundle"');
-    expect(tokenHtml).toContain("Export CSV");
-    expect(tokenHtml).toContain('href="/t/SOL"');
-    expect(tokenHtml).not.toMatch(/ style\s*=/);
-
-    const stockHtml = markup(
-      <ApiProvider>
-        {await CategoryPage({ params: Promise.resolve({ slug: "stock" }) })}
-      </ApiProvider>,
-    );
-    expect(stockHtml).toContain("<h1>Stock</h1>");
-    expect(stockHtml).toContain('id="bundle-mag7"');
-    expect(stockHtml).toContain("Mag 7 bundle");
-    expect(stockHtml).toContain('id="bundle"');
-    for (const sym of MAG7_SYMBOLS) expect(stockHtml).toContain(`href="/t/${sym}"`);
-    expect(stockHtml).toContain('href="/compare?tokens=');
-    expect(stockHtml).toContain('href="/swap"');
-    expect(stockHtml).not.toMatch(/ style\s*=/);
-
     const renderCat = async (slug: string) =>
       markup(
         <ApiProvider>{await CategoryPage({ params: Promise.resolve({ slug }) })}</ApiProvider>,
       );
 
+    expectAll(await renderCat("tokens"), [
+      "<h1>Token</h1>",
+      "Combined market cap",
+      'id="bundle"',
+      "Export CSV",
+      'href="/t/SOL"',
+    ]);
+    expectAll(await renderCat("stock"), [
+      "<h1>Stock</h1>",
+      'id="bundle-mag7"',
+      "Mag 7 bundle",
+      'id="bundle"',
+      'href="/compare?tokens=',
+      'href="/swap"',
+      ...MAG7_SYMBOLS.map((sym) => `href="/t/${sym}"`),
+    ]);
+
     const stableHtml = await renderCat("stablecoin");
-    expect(stableHtml).toContain("<h1>Stablecoin</h1>");
+    expectAll(stableHtml, ["<h1>Stablecoin</h1>"]);
     expect(stableHtml).not.toContain('id="bundle"');
-    const fundHtml = await renderCat("fund");
-    expect(fundHtml).toContain("<h1>Fund</h1>");
-    expect(fundHtml).toContain('href="/t/JLP"');
-    const commodityHtml = await renderCat("commodity");
-    expect(commodityHtml).toContain("<h1>Commodity</h1>");
-    expect(commodityHtml).toContain('href="/t/GLDx"');
-    const trendingHtml = await renderCat("trending");
-    expect(trendingHtml).toContain("<h1>Trending</h1>");
-    expect(trendingHtml).toContain('href="/category/stablecoin"');
-    expect(trendingHtml).toContain('href="/category/stock"');
-    expect(trendingHtml).not.toMatch(/ style\s*=/);
+    expectAll(await renderCat("fund"), ["<h1>Fund</h1>", 'href="/t/JLP"']);
+    expectAll(await renderCat("commodity"), ["<h1>Commodity</h1>", 'href="/t/GLDx"']);
+    expectAll(await renderCat("trending"), [
+      "<h1>Trending</h1>",
+      'href="/category/stablecoin"',
+      'href="/category/stock"',
+    ]);
 
     const def = resolveCategorySlug("hot");
     expect(def).not.toBeNull();
@@ -476,9 +476,7 @@ describe("/category/[slug] pages", () => {
           <CategoryView category={def} initialMarket={SAMPLE_MARKET} />
         </ApiProvider>,
       );
-      expect(hotHtml).toContain("<h1>Hot</h1>");
-      expect(hotHtml).toContain("$185.50");
-      expect(hotHtml).not.toMatch(/ style\s*=/);
+      expectAll(hotHtml, ["<h1>Hot</h1>", "$185.50"]);
     }
 
     const meta = await categoryMetadata({ params: Promise.resolve({ slug: "unknown" }) });

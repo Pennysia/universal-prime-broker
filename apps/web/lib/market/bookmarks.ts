@@ -5,18 +5,35 @@
  * through `useSyncExternalStore` and a custom window event.
  */
 
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { useCallback, useSyncExternalStore } from "react";
 
 export const BOOKMARKS_KEY = "upb.bookmarks";
 export const BOOKMARKS_EVENT = "upb:bookmarks";
 
+export const DEFAULT_WATCHLIST_SYMBOLS = ["SOL", "ETH", "cbBTC", "JUP", "BONK"] as const;
+
+const MINT_BY_SYMBOL = new Map<string, string>(
+  REVIEWED_TOKENS.map((token) => [token.symbol, token.mint]),
+);
+
+export const DEFAULT_WATCHLIST_MINTS: readonly string[] = Object.freeze(
+  DEFAULT_WATCHLIST_SYMBOLS.flatMap((symbol) => {
+    const mint = MINT_BY_SYMBOL.get(symbol);
+    return mint === undefined ? [] : [mint];
+  }),
+);
+
+const DEFAULT_SET: ReadonlySet<string> = new Set(DEFAULT_WATCHLIST_MINTS);
 const EMPTY_SET: ReadonlySet<string> = new Set();
 
-let cachedRaw: string | null = null;
-let cachedSet: ReadonlySet<string> = EMPTY_SET;
+const UNINITIALIZED = Symbol("bookmarks-uninitialized");
+let cachedRaw: string | null | typeof UNINITIALIZED = UNINITIALIZED;
+let cachedSet: ReadonlySet<string> = DEFAULT_SET;
 
 function parseRaw(raw: string | null): ReadonlySet<string> {
-  if (!raw) return EMPTY_SET;
+  if (raw === null) return DEFAULT_SET;
+  if (raw === "") return EMPTY_SET;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return EMPTY_SET;
@@ -28,12 +45,12 @@ function parseRaw(raw: string | null): ReadonlySet<string> {
 }
 
 function getSnapshot(): ReadonlySet<string> {
-  if (typeof window === "undefined") return EMPTY_SET;
+  if (typeof window === "undefined") return DEFAULT_SET;
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(BOOKMARKS_KEY);
   } catch {
-    return EMPTY_SET;
+    return DEFAULT_SET;
   }
   if (raw === cachedRaw) return cachedSet;
   cachedRaw = raw;
@@ -42,7 +59,7 @@ function getSnapshot(): ReadonlySet<string> {
 }
 
 function getServerSnapshot(): ReadonlySet<string> {
-  return EMPTY_SET;
+  return DEFAULT_SET;
 }
 
 function subscribe(onStoreChange: () => void): () => void {
@@ -60,7 +77,7 @@ function subscribe(onStoreChange: () => void): () => void {
   };
 }
 
-/** Reads the current bookmarked mints from localStorage (empty on the server). */
+/** Reads the current bookmarked mints from localStorage (defaults to 5 seeded tokens when unset or on the server). */
 export function readBookmarks(): ReadonlySet<string> {
   return getSnapshot();
 }

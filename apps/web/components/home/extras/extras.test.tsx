@@ -229,7 +229,7 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     expect(html).toContain('href="/t/SOL"');
     expect(html).toContain("$180.00");
     expect(html).toContain("verified-badge.png");
-    expect(html).toContain('aria-label="Add SOL to watchlist"');
+    expect(html).toContain('aria-label="Remove SOL from watchlist"');
     expect(html).toContain('role="img"');
     expect(html).not.toMatch(/ style\s*=/);
   });
