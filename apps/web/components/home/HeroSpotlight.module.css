@@ -461,66 +461,6 @@
   min-width: 0;
 }
 
-.promoGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.promoPrimary,
-.promoAccent {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 18px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  text-decoration: none;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    background var(--dur-1) var(--ease);
-}
-
-.promoPrimary {
-  background: linear-gradient(135deg, var(--surface) 0%, var(--well) 100%);
-}
-
-.promoAccent {
-  background: linear-gradient(180deg, rgb(88 86 214 / 0.09) 0%, var(--well) 65%);
-}
-
-.promoPrimary:hover,
-.promoAccent:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.promoTitleRow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.promoIcon {
-  color: var(--promo-violet);
-  flex: none;
-}
-
-.promoTitle {
-  font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.25;
-}
-
-.promoSub {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-}
-
 .hotSection {
   display: flex;
   flex-direction: column;
@@ -657,26 +597,10 @@
   :global(:root:not([data-theme="light"])) .stage {
     background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
   }
-
-  :global(:root:not([data-theme="light"])) .promoPrimary {
-    background: linear-gradient(135deg, rgb(34 42 58 / 0.85) 0%, var(--well) 100%);
-  }
-
-  :global(:root:not([data-theme="light"])) .promoAccent {
-    background: linear-gradient(180deg, rgb(99 88 214 / 0.22) 0%, var(--well) 68%);
-  }
 }
 
 :global(:root[data-theme="dark"]) .stage {
   background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-}
-
-:global(:root[data-theme="dark"]) .promoPrimary {
-  background: linear-gradient(135deg, rgb(34 42 58 / 0.85) 0%, var(--well) 100%);
-}
-
-:global(:root[data-theme="dark"]) .promoAccent {
-  background: linear-gradient(180deg, rgb(99 88 214 / 0.22) 0%, var(--well) 68%);
 }
 
 @media (max-width: 1040px) {

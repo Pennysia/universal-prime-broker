@@ -4,7 +4,9 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
+import type { MarketHealthWire } from "../markets/health-types";
 import type { LaunchpadToken } from "../markets/types";
+import { HeroHealthCard } from "./HeroHealthCard";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSideRail, selectHotTokens } from "./HeroSideRail";
 import { HERO_SLIDE_LABELS, HeroSpotlight, resolveSwipeDelta } from "./HeroSpotlight";
@@ -20,6 +22,14 @@ const UP_SERIES = [100, 102, 104, 103, 107, 109];
 const STRONG_UP = [50, 52, 54, 55, 57, 58];
 const MIXED_SERIES = [200, 198, 202, 205, 206, 208];
 const DOWN_SERIES = [10, 9.8, 9.6, 9.5, 9.4, 9.2];
+
+function hasAll(html: string, expected: readonly string[]) {
+  for (const s of expected) expect(html).toContain(s);
+}
+
+function hasNone(html: string, forbidden: readonly string[]) {
+  for (const s of forbidden) expect(html).not.toContain(s);
+}
 
 function liveTokens() {
   const bySym = new Map(REVIEWED_TOKENS.map((t) => [t.symbol, t]));
@@ -75,9 +85,11 @@ function sampleMeta(): MetaView {
     },
     capabilities: { orders: true, sender: false, secondCandles: false },
     providers: [
-      { id: "jupiter", enabled: true, needsKey: false },
-      { id: "raydium", enabled: true, needsKey: false },
-      { id: "raptor", enabled: true, needsKey: false },
+      ...(["jupiter", "raydium", "raptor"] as const).map((id) => ({
+        id,
+        enabled: true,
+        needsKey: false,
+      })),
       { id: "titan", enabled: false, needsKey: true },
     ],
     attribution: [],
@@ -91,6 +103,26 @@ function sampleMeta(): MetaView {
 
 function sampleIntel(): HeroIntelligenceData {
   const observedAt = 1_740_000_000_000;
+  const coin = (
+    id: string,
+    symbol: string,
+    name: string,
+    priceUsd: number,
+    change24hPct: number,
+    volume24hUsd: number,
+    solanaMint: string | null,
+    reviewedSymbol: string | null,
+  ) => ({
+    id,
+    symbol,
+    name,
+    logoUrl: null,
+    priceUsd,
+    change24hPct,
+    volume24hUsd,
+    solanaMint,
+    reviewedSymbol,
+  });
   return {
     global: {
       totalMarketCapUsd: 1.73e12,
@@ -102,43 +134,30 @@ function sampleIntel(): HeroIntelligenceData {
     },
     solSentiment: { upPct: 81.2, downPct: 18.8 },
     gainers: [
-      {
-        id: "jupiter-exchange-solana",
-        symbol: "JUP",
-        name: "Jupiter",
-        logoUrl: null,
-        priceUsd: 0.92,
-        change24hPct: 14.5,
-        volume24hUsd: 310e6,
-        solanaMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-        reviewedSymbol: "JUP",
-      },
+      coin(
+        "jupiter-exchange-solana",
+        "JUP",
+        "Jupiter",
+        0.92,
+        14.5,
+        310e6,
+        "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "JUP",
+      ),
     ],
-    losers: [
-      {
-        id: "zcash",
-        symbol: "ZEC",
-        name: "Zcash",
-        logoUrl: null,
-        priceUsd: 52,
-        change24hPct: -4.2,
-        volume24hUsd: 665e6,
-        solanaMint: null,
-        reviewedSymbol: null,
-      },
-    ],
+    losers: [coin("zcash", "ZEC", "Zcash", 52, -4.2, 665e6, null, null)],
     trending: {
       coins: [
-        {
-          id: "solana",
-          symbol: "SOL",
-          name: "Solana",
-          logoUrl: null,
-          priceUsd: 184.5,
-          change24hPct: 4.25,
-          solanaMint: "So11111111111111111111111111111111111111112",
-          reviewedSymbol: "SOL",
-        },
+        coin(
+          "solana",
+          "SOL",
+          "Solana",
+          184.5,
+          4.25,
+          3.2e9,
+          "So11111111111111111111111111111111111111112",
+          "SOL",
+        ),
       ],
     },
     trendingPools: [
@@ -187,22 +206,23 @@ describe("HeroSpotlightChart", () => {
     expect(series[0]?.lastPct).toBeCloseTo(16, 1);
 
     const html = markup(<HeroSpotlightChart tokens={tokens} />);
-    expect(html).toContain('role="img"');
-    expect(html).toContain('stroke-dasharray="2 4"');
-    expect(html).toContain("SOL");
-    expect(html).toContain("+16.0%");
-    expect(html).toContain("ETH");
-    expect(html).toContain("+9.0%");
-    expect(html).toContain("cbBTC");
-    expect(html).toContain("HYPE");
-    expect(html).toContain("7d ago");
-    expect(html).toContain("Now");
+    hasAll(html, [
+      'role="img"',
+      'stroke-dasharray="2 4"',
+      "SOL",
+      "+16.0%",
+      "ETH",
+      "+9.0%",
+      "cbBTC",
+      "HYPE",
+      "7d ago",
+      "Now",
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
   });
 
   it("fails closed without fake chart paths when fewer than 2 sparklines are loaded", () => {
-    const empty = enrichTokens(REVIEWED_TOKENS);
-    const html = markup(<HeroSpotlightChart tokens={empty} />);
+    const html = markup(<HeroSpotlightChart tokens={enrichTokens(REVIEWED_TOKENS)} />);
     expect(html).toContain("7-day flagship return comparison loads with live market data —");
     expect(html).not.toContain("<path");
     expect(html).not.toMatch(/ style\s*=/);
@@ -210,7 +230,7 @@ describe("HeroSpotlightChart", () => {
 });
 
 describe("HeroSideRail", () => {
-  it("ranks top 5 non-stable tokens by 24h volume and links promos, hot rows, and Explore all", () => {
+  it("renders compact Market health card, top 5 Trending rows, and live treemap with zero inline styles", () => {
     const tokens = liveTokens();
     expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual([
       "ETH",
@@ -221,24 +241,40 @@ describe("HeroSideRail", () => {
     ]);
 
     const html = markup(<HeroSideRail tokens={tokens} />);
-    expect(html).toContain("Spot &amp; Perps Prime Broker");
-    expect(html).toContain("15 spot sources · 199 live perps markets · 0% fee");
-    expect(html).toContain('href="/perps"');
-    expect(html).toContain("Fill-Quality Audit");
-    expect(html).toContain('href="/report"');
-    expect(html).toContain(">Trending<");
-    expect(html).not.toContain("Hot tokens");
-    expect(html).toContain('href="/category/trending"');
-    expect(html).toContain("$6.85B vol");
-    expect(html).toContain("$3.18B vol");
-    expect(html).not.toContain("$3,200");
-    expect(html).not.toContain("$184.50");
-    expect(html).toContain('href="/t/ETH"');
-    expect(html).toContain('href="/t/SOL"');
-    expect(html).toContain('src="/tokens/So11111111111111111111111111111111111111112.png"');
-    expect(html).toContain("Explore all");
-    expect(html).toContain('href="/markets"');
+    hasAll(html, [
+      "Market health",
+      'href="/markets"',
+      ">Trending<",
+      'href="/category/trending"',
+      "$6.85B vol",
+      "$3.18B vol",
+      'href="/t/ETH"',
+      'href="/t/SOL"',
+      'src="/tokens/So11111111111111111111111111111111111111112.png"',
+      "Explore all",
+    ]);
+    hasNone(html, [
+      "Spot &amp; Perps Prime Broker",
+      "Fill-Quality Audit",
+      "Hot tokens",
+      "$3,200",
+      "$184.50",
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
+
+    const groupTokens = (
+      [
+        ["BTC", 1.8e12, 2.4],
+        ["SOL", 88e9, 4.2],
+      ] as const
+    ).map(([s, m, c]) => ({ id: s, symbol: s, name: s, change24hPct: c, marketCapUsd: m }));
+    const sampleHealth = {
+      breadth: { upCount: 118, downCount: 48, flatCount: 12 },
+      mapGroups: [{ id: "l1", name: "L1", marketCapUsd: 2e12, tokens: groupTokens }],
+    } as unknown as MarketHealthWire;
+    const liveHtml = markup(<HeroHealthCard initialHealth={sampleHealth} />);
+    hasAll(liveHtml, ["Market health", "118 up", "48 down", "BTC", "SOL", 'viewBox="0 0 368 112"']);
+    expect(liveHtml).not.toMatch(/ style\s*=/);
   });
 });
 
@@ -261,8 +297,8 @@ describe("HeroSpotlight", () => {
       [5, "3/15"],
     ];
 
-    for (const [idx, needle] of slideExpectations) {
-      const html = markup(
+    const renderSlide = (idx: number) =>
+      markup(
         <HeroSpotlight
           tokens={tokens}
           pulse={pulse}
@@ -272,39 +308,33 @@ describe("HeroSpotlight", () => {
           initialSlide={idx}
         />,
       );
-      expect(html).toContain(needle);
-      expect(html).toContain('role="tablist"');
-      expect(html).toContain("Explore all");
+    for (const [idx, needle] of slideExpectations) {
+      const html = renderSlide(idx);
+      hasAll(html, [needle, 'role="tablist"', "Explore all"]);
       expect(html).not.toMatch(/ style\s*=/);
     }
-
-    const slide0 = markup(
-      <HeroSpotlight
-        tokens={tokens}
-        pulse={pulse}
-        movers={movers}
-        meta={meta}
-        intelligence={intelligence}
-        initialSlide={0}
-      />,
-    );
-    expect(slide0).toContain('aria-label="Previous: Liquidity &amp; Perps"');
-    expect(slide0).toContain('aria-label="Next: Featured token"');
-    expect(slide0).toContain("CoinGecko · 1h ago");
-    expect(slide0).toContain("CoinDesk · 1d ago");
-    expect(slide0).toContain("7D · CoinGecko");
+    hasAll(renderSlide(0), [
+      'aria-label="Previous: Liquidity &amp; Perps"',
+      'aria-label="Next: Featured token"',
+      "CoinGecko · 1h ago",
+      "CoinDesk · 1d ago",
+      "7D · CoinGecko",
+    ]);
   });
 
   it("resolves horizontal swipe gestures while ignoring vertical scroll and small taps", () => {
-    expect(resolveSwipeDelta(-40, 0)).toBe(1);
-    expect(resolveSwipeDelta(-84, 20)).toBe(1);
-    expect(resolveSwipeDelta(40, 0)).toBe(-1);
-    expect(resolveSwipeDelta(90, -25)).toBe(-1);
-    expect(resolveSwipeDelta(-39, 0)).toBe(0);
-    expect(resolveSwipeDelta(24, 5)).toBe(0);
-    expect(resolveSwipeDelta(-45, 45)).toBe(0);
-    expect(resolveSwipeDelta(50, -60)).toBe(0);
-    expect(resolveSwipeDelta(0, 120)).toBe(0);
+    const cases: readonly (readonly [number, number, number])[] = [
+      [-40, 0, 1],
+      [-84, 20, 1],
+      [40, 0, -1],
+      [90, -25, -1],
+      [-39, 0, 0],
+      [24, 5, 0],
+      [-45, 45, 0],
+      [50, -60, 0],
+      [0, 120, 0],
+    ];
+    for (const [dx, dy, expected] of cases) expect(resolveSwipeDelta(dx, dy)).toBe(expected);
   });
 });
 
@@ -323,42 +353,40 @@ describe("TopEditorialStrip", () => {
       })),
     };
     const slides = buildEditorialSlides(tokens, intelWithCover);
-    expect(slides).toHaveLength(2);
-    expect(slides[0]?.imageUrl).toBe(
+    expect([slides.length, slides[0]?.imageUrl, slides[1]?.imageUrl]).toEqual([
+      2,
       "https://assets.coingecko.com/articles/images/solana-cover.jpg",
-    );
-    expect(slides[1]?.imageUrl).toBeNull();
-
+      null,
+    ]);
     const html = markup(<TopEditorialStrip tokens={tokens} intelligence={intelWithCover} />);
-    expect(html).toContain('aria-label="Editorial market spotlight"');
-    expect(html).toContain("Solana spot liquidity deepens across 15 competing routers");
-    expect(html).toContain("Perps open interest climbs on Solana venues");
-    expect(html).toContain("https://assets.coingecko.com/articles/images/solana-cover.jpg");
-    expect(html).toContain('referrerPolicy="no-referrer"');
-    expect(html).toContain("Read article ↗");
-    expect(html).toContain('aria-label="Previous editorial story"');
-    expect(html).toContain('aria-label="Next editorial story"');
+    hasAll(html, [
+      'aria-label="Editorial market spotlight"',
+      "Solana spot liquidity deepens across 15 competing routers",
+      "Perps open interest climbs on Solana venues",
+      "https://assets.coingecko.com/articles/images/solana-cover.jpg",
+      'referrerPolicy="no-referrer"',
+      "Read article ↗",
+      'aria-label="Previous editorial story"',
+      'aria-label="Next editorial story"',
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
   });
 
   it("falls back to real top Solana tokens when news is empty", () => {
-    const tokens = liveTokens();
-    const html = markup(<TopEditorialStrip tokens={tokens} intelligence={null} />);
-    expect(html).toContain("Solana (SOL) live across 15 competing liquidity sources");
-    expect(html).toContain("Trade SOL ↗");
-    expect(html).toContain('href="/t/SOL"');
+    const html = markup(<TopEditorialStrip tokens={liveTokens()} intelligence={null} />);
+    hasAll(html, [
+      "Solana (SOL) live across 15 competing liquidity sources",
+      "Trade SOL ↗",
+      'href="/t/SOL"',
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
 
 function sampleNewToken(
-  mint: string,
-  symbol: string,
-  name: string,
-  priceUsd: string | null,
-  liquidityUsd: number | null,
-  holders: number | null,
+  args: readonly [string, string, string, string | null, number | null, number | null],
 ): LaunchpadToken {
+  const [mint, symbol, name, priceUsd, liquidityUsd, holders] = args;
   return {
     mint,
     symbol,
@@ -389,79 +417,72 @@ describe("TopDiscoverStrip", () => {
     const tokens = liveTokens().map((t) =>
       t.symbol === "ZEC" ? { ...t, change24hPct: -18.5 } : t,
     );
-    expect(selectHotByMarketCapTop5(tokens).map((t) => t.symbol)).toEqual([
-      "ETH",
-      "SOL",
-      "USDC",
-      "cbBTC",
-      "HYPE",
-    ]);
-    expect(selectTopGainersTop5(tokens).map((t) => t.symbol)).toEqual([
-      "HYPE",
-      "JUP",
-      "SOL",
-      "ETH",
-      "cbBTC",
-    ]);
+    expect(
+      selectHotByMarketCapTop5(tokens)
+        .map((t) => t.symbol)
+        .join(","),
+    ).toBe("ETH,SOL,USDC,cbBTC,HYPE");
+    expect(
+      selectTopGainersTop5(tokens)
+        .map((t) => t.symbol)
+        .join(","),
+    ).toBe("HYPE,JUP,SOL,ETH,cbBTC");
 
-    const newTokens: readonly LaunchpadToken[] = [
-      sampleNewToken(
-        "So11111111111111111111111111111111111111112",
-        "SOL",
-        "Solana",
-        "184.5",
-        145_000,
-        null,
-      ),
-      sampleNewToken("MintNew2", "NOVA", "Nova Pool", "0.0425", null, 1_240),
-      sampleNewToken("MintNew3", "ORBIT", "Orbit", "1.25", 92_000, 480),
-      sampleNewToken("MintNew4", "PULSE", "Pulse", "0.008", 41_000, null),
-      sampleNewToken("MintNew5", "KITE", "Kite", "0.19", 28_000, 95),
-      sampleNewToken("MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, 10),
-    ];
+    const newTokens = (
+      [
+        ["So11111111111111111111111111111111111111112", "SOL", "Solana", "184.5", 145_000, null],
+        ["MintNew2", "NOVA", "Nova Pool", "0.0425", null, 1_240],
+        ["MintNew3", "ORBIT", "Orbit", "1.25", 92_000, 480],
+        ["MintNew4", "PULSE", "Pulse", "0.008", 41_000, null],
+        ["MintNew5", "KITE", "Kite", "0.19", 28_000, 95],
+        ["MintNew6", "SIXTH", "Sixth Ignored", "5.00", 10_000, 10],
+      ] as const
+    ).map(sampleNewToken);
 
     const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={newTokens} />);
-    expect(html).toContain('aria-label="Discover markets"');
-    expect(html).toContain('href="/category/hot"');
-    expect(html).toContain('href="/new-tokens"');
-    expect(html).toContain(">Hot<");
-    expect(html).toContain(">Top Gainers<");
-    expect(html).toContain(">Newly Listed<");
-    expect(html).toContain(">ETH<");
-    expect(html).toContain(">HYPE<");
-    expect(html).toContain(">NOVA<");
-    expect(html).toContain(">ORBIT<");
-    expect(html).toContain("$380B mcap");
-    expect(html).toContain("$88.0B mcap");
-    expect(html).toContain("6.10%");
-    expect(html).toContain("5.40%");
-    expect(html).toContain('viewBox="0 0 26 24"');
-    expect(html).toContain("M12 2.6C8.8 6.8");
-    expect(html).toContain("120K");
-    expect(html).toContain("1.2K");
-    expect(html).toContain("$145K");
-    expect(html).not.toContain("Nova Pool");
-    expect(html).not.toContain("$3,200");
-    expect(html).not.toContain("$184.50");
-    expect(html).not.toContain("$0.0425");
-    expect(html).not.toContain("$1.25");
-    expect(html).not.toContain("SIXTH");
-    expect(html).not.toContain("Sixth Ignored");
-    expect(html).not.toContain("Stocks");
-    expect(html).not.toContain("Crypto");
+    hasAll(html, [
+      'aria-label="Discover markets"',
+      'href="/category/hot"',
+      'href="/new-tokens"',
+      ">Hot<",
+      ">Top Gainers<",
+      ">Newly Listed<",
+      ">ETH<",
+      ">HYPE<",
+      ">NOVA<",
+      ">ORBIT<",
+      "$380B mcap",
+      "$88.0B mcap",
+      "6.10%",
+      "5.40%",
+      'viewBox="0 0 26 24"',
+      "M12 2.6C8.8 6.8",
+      "120K",
+      "1.2K",
+      "$145K",
+    ]);
+    hasNone(html, [
+      "Nova Pool",
+      "$3,200",
+      "$184.50",
+      "$0.0425",
+      "$1.25",
+      "SIXTH",
+      "Sixth Ignored",
+      "Stocks",
+      "Crypto",
+    ]);
     expect(html).not.toMatch(/ style\s*=/);
   });
 
   it("fails closed cleanly before live prices or new-tokens arrive", () => {
     const empty = enrichTokens(REVIEWED_TOKENS);
-    expect(selectHotByMarketCapTop5(empty)).toHaveLength(5);
-    expect(selectTopGainersTop5(empty)).toHaveLength(5);
-
+    expect([selectHotByMarketCapTop5(empty).length, selectTopGainersTop5(empty).length]).toEqual([
+      5, 5,
+    ]);
     const loadingHtml = markup(<TopDiscoverStrip tokens={empty} />);
-    expect(loadingHtml).toContain("Scanning newly created Solana pools…");
-    expect(loadingHtml).toContain('href="/new-tokens"');
+    hasAll(loadingHtml, ["Scanning newly created Solana pools…", 'href="/new-tokens"']);
     expect(loadingHtml).not.toMatch(/ style\s*=/);
-
     const emptyHtml = markup(<TopDiscoverStrip tokens={empty} initialNewTokens={null} />);
     expect(emptyHtml).toContain("Live launchpad scanner updates as new pools open.");
     expect(emptyHtml).not.toMatch(/ style\s*=/);

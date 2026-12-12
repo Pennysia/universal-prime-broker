@@ -7,6 +7,7 @@ import { ProviderLogo } from "../ui/ProviderLogo";
 import { TokenLogo } from "../ui/TokenLogo";
 import { CardFrame, StatTiles } from "./HeroCards";
 import cardStyles from "./HeroCards.module.css";
+import { HeroHealthCard } from "./HeroHealthCard";
 import styles from "./HeroSpotlight.module.css";
 
 const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
@@ -80,43 +81,13 @@ export function LiquidityPerpsSlide({
   );
 }
 
-/** Right-hand 340px Hero side rail with calm promo cards, ranked Hot tokens, and Explore all CTA. */
+/** Right-hand 400px Hero side rail with compact Market health map, ranked Trending tokens, and Explore all CTA. */
 export function HeroSideRail({ tokens }: { readonly tokens: readonly EnrichedToken[] }) {
   const hot = selectHotTokens(tokens);
 
   return (
-    <aside className={styles["rail"]} aria-label="Featured highlights and trending tokens">
-      <div className={styles["promoGroup"]}>
-        <Link href="/perps" className={styles["promoPrimary"]} prefetch={false}>
-          <span className={styles["promoTitle"]}>Spot &amp; Perps Prime Broker</span>
-          <span className={styles["promoSub"]}>
-            15 spot sources · 199 live perps markets · 0% fee
-          </span>
-        </Link>
-
-        <Link href="/report" className={styles["promoAccent"]} prefetch={false}>
-          <span className={styles["promoTitleRow"]}>
-            <svg
-              className={styles["promoIcon"]}
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 3l2.2 5.2L19.5 10l-5.3 1.8L12 17l-2.2-5.2L4.5 10l5.3-1.8L12 3z" />
-            </svg>
-            <span className={styles["promoTitle"]}>Fill-Quality Audit</span>
-          </span>
-          <span className={styles["promoSub"]}>
-            Score past Solana swaps against real market candles
-          </span>
-        </Link>
-      </div>
+    <aside className={styles["rail"]} aria-label="Market health and trending tokens">
+      <HeroHealthCard />
 
       <section className={styles["hotSection"]} aria-labelledby="trending-tokens-title">
         <Link href="/category/trending" className={styles["hotHead"]} prefetch={false}>
