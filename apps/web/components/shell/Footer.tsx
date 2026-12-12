@@ -8,6 +8,12 @@ export interface FooterLink {
   readonly label: string;
 }
 
+export interface FooterDisclaimer {
+  readonly href: string;
+  readonly label: string;
+  readonly text: string;
+}
+
 /** Site-wide legal disclosure routes linked from the footer. */
 export const LEGAL_LINKS: readonly FooterLink[] = [
   { href: "/terms", label: "Terms" },
@@ -42,14 +48,17 @@ export function Footer({
   legalLinks,
   navLinks,
   notice,
+  disclaimer,
 }: {
   lines: readonly AttributionLine[] | null;
   legalLinks?: readonly FooterLink[];
   navLinks?: readonly FooterLink[];
   notice?: string;
+  disclaimer?: FooterDisclaimer;
 }) {
   const hasExtras =
     notice !== undefined ||
+    disclaimer !== undefined ||
     (navLinks !== undefined && navLinks.length > 0) ||
     (legalLinks !== undefined && legalLinks.length > 0);
   if (!hasExtras) {
@@ -86,6 +95,14 @@ export function Footer({
             ))}
           </div>
         </div>
+        {disclaimer !== undefined ? (
+          <p className={styles["disclaimer"]}>
+            <Link href={disclaimer.href} className={styles["disclaimerLead"]}>
+              {disclaimer.label}
+            </Link>{" "}
+            {disclaimer.text}
+          </p>
+        ) : null}
       </div>
     </footer>
   );

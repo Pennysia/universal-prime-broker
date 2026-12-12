@@ -25,15 +25,16 @@ describe("Footer legal links", () => {
     expect(html).toContain('<a href="/privacy">Privacy</a>');
   });
 
-  it("omits legal links when legalLinks is empty or omitted", () => {
+  it("omits legal links and disclaimer when omitted", () => {
     const omitted = structure(<Footer lines={null} />);
     const empty = structure(<Footer lines={null} legalLinks={[]} />);
     expect(omitted).not.toContain('href="/terms"');
     expect(omitted).not.toContain('href="/privacy"');
+    expect(omitted).not.toContain("IMPORTANT DISCLAIMER:");
     expect(empty).toBe(omitted);
   });
 
-  it("SiteFooter links to /terms and /privacy with the fallback attribution before meta loads", () => {
+  it("SiteFooter links to /terms, /privacy, and renders the IMPORTANT DISCLAIMER disclosure", () => {
     const html = structure(
       <ApiProvider>
         <SiteFooter />
@@ -42,6 +43,12 @@ describe("Footer legal links", () => {
     expect(html).toContain('href="https://www.coingecko.com/en/api/"');
     expect(html).toContain('<a href="/terms">Terms</a>');
     expect(html).toContain('<a href="/privacy">Privacy</a>');
+    expect(html).toContain('<a href="/terms">IMPORTANT DISCLAIMER:</a>');
+    expect(html).toContain("non-custodial software interface");
+    expect(html).toContain("spot swap or perpetuals transaction");
+    expect(html).toContain("irreversible");
+    expect(html).toContain("substantial risk of loss");
+    expect(html).not.toMatch(/ style\s*=/);
   });
 });
 
