@@ -14,6 +14,7 @@ import {
   type HeroIntelligenceData,
   resolveIntelTokenHref,
 } from "./HeroIntelCards";
+import { chunkNewsPages } from "./MarketNewsPanel";
 import { StorefrontView } from "./Storefront";
 import { TokenCard } from "./TokenCard";
 import { nextListSort, sortTokensByColumn } from "./TokenList";
@@ -257,12 +258,9 @@ describe("HomePage", () => {
       "24h spot volume",
       "SOL dominance",
       "Solana breadth",
-      "Spot &amp; Perps Prime Broker",
-      "Fill-Quality Audit",
+      "Market health",
       ">Trending<",
       "Explore all",
-      'href="/perps"',
-      'href="/report"',
       'href="/markets"',
       'href="/category/trending"',
       'aria-label="Show Featured token"',
@@ -271,14 +269,13 @@ describe("HomePage", () => {
       'aria-label="Show Market news"',
       'aria-label="Show Liquidity &amp; Perps"',
       'aria-label="Market overview"',
-      ">Market health.<",
-      "Full market →",
+      ">Categories.<",
       ">News.<",
       'href="/news"',
       "All news →",
-      'aria-label="Previous news story"',
-      'aria-label="Next news story"',
-      ">Categories.<",
+      'aria-label="Previous news page"',
+      'aria-label="Next news page"',
+      'aria-label="Show news page 1"',
       ">Hot<",
       "Top Gainers",
       "Newly Listed",
@@ -313,9 +310,8 @@ describe("HomePage", () => {
     const order = [
       html.indexOf("Market pulse"),
       html.indexOf('aria-label="Discover markets"'),
-      html.indexOf(">Market health.<"),
-      html.indexOf(">News.<"),
       html.indexOf(">Categories.<"),
+      html.indexOf(">News.<"),
       html.indexOf("Curated Bundles"),
       html.indexOf('id="explore"'),
       html.indexOf("Built to be relied on"),
@@ -348,7 +344,7 @@ describe("StorefrontView", () => {
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
-      ...['href="/markets"', 'href="/perps"', 'href="/report"', 'role="img"'],
+      ...['href="/markets"', 'href="/news"', 'role="img"'],
     ]);
     const catStart = html.indexOf(">Categories.<");
     const logoIdx = html.indexOf('width="32"', catStart);
@@ -356,6 +352,7 @@ describe("StorefrontView", () => {
     const pctIdx = html.indexOf("18.40%", volIdx);
     expect([catStart, logoIdx, volIdx, pctIdx].every((i) => i > -1)).toBe(true);
     expect(pctIdx).toBeLessThan(html.indexOf(">Token<", pctIdx));
+    expect(chunkNewsPages([1, 2, 3, 4, 5, 6, 7], 3).map((p) => p.length)).toEqual([3, 3, 1]);
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);
   });

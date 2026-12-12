@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
-import { type EnrichedToken, formatPct, formatUsd } from "../../lib/market/catalog";
+import { type EnrichedToken, formatPct } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { formatRelativeAge, type HeroIntelligenceData, type HeroIntelNews } from "./HeroIntelCards";
@@ -22,50 +22,50 @@ export interface MarketNewsSlide {
   readonly headline: string;
   readonly href: string;
   readonly external: boolean;
-  readonly ctaLabel: string;
   readonly imageUrl: string | null;
-  readonly fallbackSym: string;
-  readonly fallbackSub: string;
-  readonly stats: readonly NewsTokenStat[];
+  readonly stat: NewsTokenStat | null;
 }
 
-const DOT_CLS = [styles["dotS1"], styles["dotS2"]] as const;
-const FALLBACK_SYMS = ["CBBTC", "SOL", "ETH", "JUP"] as const;
+export const NEWS_PER_PAGE = 3;
+const MAX_NEWS_SLIDES = 9;
+const FALLBACK_SYMS = ["CBBTC", "SOL", "ETH", "JUP", "RAY", "BONK"] as const;
 const CG_IMG = /^https:\/\/(?:assets|coin-images)\.coingecko\.com\//;
 
-function matchTokens(tokens: readonly EnrichedToken[], ids: readonly string[]): EnrichedToken[] {
+function matchLeadToken(
+  tokens: readonly EnrichedToken[],
+  ids: readonly string[],
+): EnrichedToken | null {
   const byKey = new Map<string, EnrichedToken>();
   for (const t of tokens) {
     if (t.coingeckoId) byKey.set(t.coingeckoId.toLowerCase(), t);
     byKey.set(t.symbol.toUpperCase(), t);
   }
-  const out: EnrichedToken[] = [];
-  const add = (t: EnrichedToken | undefined) => {
-    if (t && out.length < 2 && !out.some((x) => x.mint === t.mint)) out.push(t);
-  };
   for (const id of ids) {
     const k = id.toLowerCase();
     const btc = k === "bitcoin" ? (byKey.get("CBBTC") ?? byKey.get("WBTC")) : undefined;
-    add(byKey.get(k) ?? btc ?? byKey.get(id.toUpperCase()));
+    const hit = byKey.get(k) ?? btc ?? byKey.get(id.toUpperCase());
+    if (hit) return hit;
   }
-  for (const sym of FALLBACK_SYMS) add(byKey.get(sym));
-  return out;
+  for (const sym of FALLBACK_SYMS) {
+    const hit = byKey.get(sym);
+    if (hit) return hit;
+  }
+  return tokens[0] ?? null;
 }
 
-/** Builds up to 6 live CoinGecko news slides (falling back to top live Solana tokens). */
+/** Builds up to 9 live CoinGecko news items (falling back to top live Solana tokens). */
 export function buildNewsSlides(
   tokens: readonly EnrichedToken[],
   intelligence: HeroIntelligenceData | null,
 ): MarketNewsSlide[] {
   const news = (intelligence?.news ?? [])
     .filter((a): a is NewsWithImage => a.url.startsWith("https://"))
-    .slice(0, 6);
+    .slice(0, MAX_NEWS_SLIDES);
   const refMs = intelligence?.observedAt ?? 0;
 
   if (news.length > 0) {
     return news.map((a) => {
-      const matched = matchTokens(tokens, a.relatedCoinIds);
-      const lead = matched[0];
+      const lead = matchLeadToken(tokens, a.relatedCoinIds);
       const age = formatRelativeAge(a.postedAt, refMs);
       const src = a.sourceName ?? "CoinGecko";
       return {
@@ -74,36 +74,43 @@ export function buildNewsSlides(
         headline: a.title,
         href: a.url,
         external: true,
-        ctaLabel: "Read article ↗",
         imageUrl: a.imageUrl && CG_IMG.test(a.imageUrl) ? a.imageUrl : null,
-        fallbackSym: lead?.symbol ?? "SOL",
-        fallbackSub: lead
-          ? `${formatUsd(lead.priceUsd)} · ${formatPct(lead.change24hPct)}`
-          : "Live market update",
-        stats: matched.map((t) => ({ symbol: t.symbol, change24hPct: t.change24hPct })),
+        stat: lead ? { symbol: lead.symbol, change24hPct: lead.change24hPct } : null,
       };
     });
   }
 
-  const featured = matchTokens(tokens, ["solana", "ethereum"]);
-  const extra = tokens.filter(
-    (t) => t.category !== "stable" && !featured.some((f) => f.mint === t.mint),
-  );
-  return [...featured, ...extra].slice(0, 4).map((t) => ({
+  const picked: EnrichedToken[] = [];
+  for (const sym of FALLBACK_SYMS) {
+    const hit = tokens.find((t) => t.symbol.toUpperCase() === sym);
+    if (hit && !picked.some((p) => p.mint === hit.mint)) picked.push(hit);
+  }
+  for (const t of tokens) {
+    if (picked.length >= 6) break;
+    if (t.category !== "stable" && !picked.some((p) => p.mint === t.mint)) picked.push(t);
+  }
+  return picked.slice(0, 6).map((t) => ({
     id: t.mint,
     kicker: `SOLANA ${t.categoryLabel.toUpperCase()} · LIVE`,
     headline: `${t.name} (${t.symbol}) live routing across competing Solana liquidity sources`,
     href: tokenPath(t.symbol),
     external: false,
-    ctaLabel: `Trade ${t.symbol} ↗`,
     imageUrl: null,
-    fallbackSym: t.symbol,
-    fallbackSub: `${formatUsd(t.priceUsd)} · ${formatPct(t.change24hPct)}`,
-    stats: [{ symbol: t.symbol, change24hPct: t.change24hPct }],
+    stat: { symbol: t.symbol, change24hPct: t.change24hPct },
   }));
 }
 
-function StoryLink(p: {
+/** Splits news stories into fixed-size carousel pages (default 3 stacked stories per page). */
+export function chunkNewsPages<T>(items: readonly T[], size = NEWS_PER_PAGE): (readonly T[])[] {
+  const step = Math.max(1, size);
+  const pages: (readonly T[])[] = [];
+  for (let i = 0; i < items.length; i += step) {
+    pages.push(items.slice(i, i + step));
+  }
+  return pages;
+}
+
+function CapsuleLink(p: {
   readonly slide: MarketNewsSlide;
   readonly className?: string | undefined;
   readonly children: ReactNode;
@@ -124,17 +131,17 @@ export interface MarketNewsPanelProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Equal-height swipeable live News panel paired alongside Market Health. */
+/** Transparent-frame 3-stacked image-overlay news carousel paired beside Categories. */
 export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanelProps) {
-  const slides = buildNewsSlides(tokens, intelligence);
-  const count = slides.length;
+  const pages = chunkNewsPages(buildNewsSlides(tokens, intelligence), NEWS_PER_PAGE);
+  const count = pages.length;
   const [nav, setNav] = useState<{ idx: number; dir: "next" | "prev" | null }>({
     idx: 0,
     dir: null,
   });
   const stageRef = useRef<HTMLDivElement>(null);
   const active = count > 0 ? ((nav.idx % count) + count) % count : 0;
-  const slide = slides[active];
+  const currentStories = pages[active] ?? [];
 
   const step = (delta: number) => {
     if (count <= 1) return;
@@ -155,8 +162,8 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
     else if (e.key === "ArrowRight") step(1);
   };
 
-  const bodyCls = cx(
-    styles["slideBody"],
+  const stackCls = cx(
+    styles["capsuleStack"],
     nav.dir === "next" && styles["slideInNext"],
     nav.dir === "prev" && styles["slideInPrev"],
   );
@@ -174,58 +181,59 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
 
       <div className={styles["panel"]}>
         <div ref={stageRef} className={styles["stage"]} role="tabpanel" aria-label="Market news">
-          {slide ? (
-            <div key={slide.id} className={bodyCls}>
-              <StoryLink slide={slide} className={styles["coverLink"]}>
-                {slide.imageUrl ? (
-                  // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
-                  <img
-                    src={slide.imageUrl}
-                    alt=""
-                    className={styles["coverImg"]}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className={styles["coverFallback"]}>
-                    <span className={styles["fallbackSym"]}>{slide.fallbackSym}</span>
-                    <span className={styles["fallbackSub"]}>{slide.fallbackSub}</span>
-                  </div>
-                )}
-              </StoryLink>
+          <div key={active} className={stackCls}>
+            {currentStories.map((slide) => {
+              const hasImg = slide.imageUrl !== null;
+              const isUp = slide.stat !== null && (slide.stat.change24hPct ?? 0) >= 0;
+              return (
+                <CapsuleLink
+                  key={slide.id}
+                  slide={slide}
+                  className={cx(styles["capsule"], hasImg && styles["capsuleImg"])}
+                >
+                  {slide.imageUrl ? (
+                    <>
+                      {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+                      <img
+                        src={slide.imageUrl}
+                        alt=""
+                        className={styles["bgImg"]}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                      <span className={styles["scrim"]} aria-hidden="true" />
+                    </>
+                  ) : null}
 
-              <div className={styles["copy"]}>
-                <span className={styles["kicker"]}>{slide.kicker}</span>
-                <StoryLink slide={slide} className={styles["headline"]}>
-                  {slide.headline}
-                </StoryLink>
-              </div>
-
-              <div className={styles["storyFoot"]}>
-                <div className={styles["statRow"]}>
-                  {slide.stats.map((st, idx) => (
-                    <span key={st.symbol} className={styles["statPill"]}>
-                      <span className={cx(styles["statDot"], DOT_CLS[idx])} aria-hidden="true" />
-                      <span className={styles["statSym"]}>{st.symbol}</span>
-                      <span
-                        className={cx(
-                          styles["statPct"],
-                          st.change24hPct !== null && st.change24hPct >= 0
-                            ? styles["toneUp"]
-                            : styles["toneDown"],
-                        )}
-                      >
-                        {formatPct(st.change24hPct)}
+                  <span className={styles["capTop"]}>
+                    <span className={styles["kicker"]}>{slide.kicker}</span>
+                    <span className={styles["capRight"]}>
+                      {slide.stat ? (
+                        <span className={styles["statPill"]}>
+                          <span className={styles["statSym"]}>{slide.stat.symbol}</span>
+                          {slide.stat.change24hPct !== null ? (
+                            <span
+                              className={cx(
+                                styles["statPct"],
+                                isUp ? styles["toneUp"] : styles["toneDown"],
+                              )}
+                            >
+                              {formatPct(slide.stat.change24hPct)}
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                      <span className={styles["extIcon"]} aria-hidden="true">
+                        ↗
                       </span>
                     </span>
-                  ))}
-                </div>
-                <StoryLink slide={slide} className={styles["ctaLink"]}>
-                  {slide.ctaLabel}
-                </StoryLink>
-              </div>
-            </div>
-          ) : null}
+                  </span>
+
+                  <span className={styles["headline"]}>{slide.headline}</span>
+                </CapsuleLink>
+              );
+            })}
+          </div>
         </div>
 
         <div className={styles["navFoot"]}>
@@ -233,7 +241,7 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
             type="button"
             className={styles["navBtn"]}
             onClick={() => step(-1)}
-            aria-label="Previous news story"
+            aria-label="Previous news page"
             disabled={count <= 1}
           >
             <span aria-hidden="true">‹</span>
@@ -243,16 +251,16 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
           <div
             className={styles["dots"]}
             role="tablist"
-            aria-label="News stories"
+            aria-label="News pages"
             onKeyDown={onTabsKey}
           >
-            {slides.map((s, i) => (
+            {pages.map((page, i) => (
               <button
-                key={s.id}
+                key={page[0]?.id ?? i}
                 type="button"
                 role="tab"
                 aria-selected={i === active}
-                aria-label={`Show news story ${i + 1}`}
+                aria-label={`Show news page ${i + 1}`}
                 className={styles["dotBtn"]}
                 onClick={() => goTo(i)}
               >
@@ -265,7 +273,7 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
             type="button"
             className={styles["navBtn"]}
             onClick={() => step(1)}
-            aria-label="Next news story"
+            aria-label="Next news page"
             disabled={count <= 1}
           >
             <span>Next</span>

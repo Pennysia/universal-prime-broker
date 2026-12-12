@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
-import { CategoriesSection } from "./CategoriesSection";
 import { Explore } from "./Explore";
 import { BundleCards } from "./extras/BundleCards";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -90,7 +89,6 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
         <TopDiscoverStrip tokens={tokens} />
       </div>
       <MarketOverviewSection tokens={tokens} intelligence={intelligence} />
-      <CategoriesSection tokens={tokens} />
       <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
