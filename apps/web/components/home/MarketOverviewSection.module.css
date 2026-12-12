@@ -1,0 +1,410 @@
+/* Combined 2-column homepage overview: equal-height Market health treemap + Categories table. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--well);
+  overflow: hidden;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  min-height: 60px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.headRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.benchmarks {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.benchItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.benchSep {
+  margin-right: 3px;
+  color: var(--text-faint);
+}
+
+.benchSym {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.benchPct {
+  font-weight: var(--weight-medium);
+}
+
+.headBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.headBtn:hover {
+  background: var(--surface);
+  border-color: var(--text-muted);
+  text-decoration: none;
+}
+
+/* Left panel body: clickable SVG market map filling equal height. */
+.mapLink {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 290px;
+  padding: var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.mapLink:hover {
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.mapWrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 258px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.mapWrap > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* Left panel footer: compact Breadth summary + pure-SVG advancing/declining bar. */
+.healthFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.breadthStats {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.breadthLabel {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.breadthPair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.breadthNum {
+  font-weight: var(--weight-bold);
+}
+
+.breadthWord {
+  color: var(--text-muted);
+}
+
+.breadthSvg {
+  display: block;
+  flex: 1;
+  min-width: 56px;
+  max-width: 180px;
+  height: 5px;
+}
+
+.breadthTotal {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.toneUp {
+  color: var(--positive);
+}
+
+.toneDown {
+  color: var(--negative);
+}
+
+.toneFlat {
+  color: var(--text-muted);
+}
+
+.svgTrack {
+  fill: var(--surface-raised);
+}
+
+.svgUp {
+  fill: var(--positive);
+}
+
+.svgDown {
+  fill: var(--negative);
+}
+
+/* Right panel: compact column sub-header + 8 evenly distributed category rows. */
+.catHead,
+.catRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(86px, 0.85fr) minmax(60px, auto) minmax(
+      64px,
+      auto
+    ) 14px;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: 20px;
+}
+
+.catHead {
+  padding-block: 9px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+.numHead {
+  text-align: right;
+}
+
+.catList {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.catRow {
+  flex: 1;
+  min-height: 44px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.catRow:last-child {
+  border-bottom: 0;
+}
+
+.catRow:hover {
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.catId {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.logoStack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.logoItem {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--well);
+}
+
+.logoItem + .logoItem {
+  margin-left: -6px;
+}
+
+.catLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.catCount {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.catHealth {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.catBarSvg {
+  display: block;
+  flex: 1;
+  min-width: 34px;
+  max-width: 56px;
+  height: 5px;
+}
+
+.catRatio {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.catMcap {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.catChange {
+  display: inline-flex;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.change {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.catChev {
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+  text-align: right;
+  transition:
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.catRow:hover .catChev {
+  color: var(--text);
+  transform: translateX(2px);
+}
+
+@media (max-width: 1180px) {
+  .benchmarks {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .panelHead {
+    padding: 14px 16px;
+    min-height: 54px;
+  }
+
+  .mapLink {
+    min-height: 230px;
+    padding: var(--space-3);
+  }
+
+  .mapWrap {
+    min-height: 206px;
+  }
+
+  .healthFoot {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    gap: var(--space-2);
+  }
+
+  .catHead,
+  .catRow {
+    grid-template-columns: minmax(0, 1fr) minmax(56px, auto) minmax(60px, auto) 12px;
+    gap: var(--space-2);
+    padding-inline: 16px;
+  }
+
+  .catHealthCol,
+  .catHealth {
+    display: none;
+  }
+}

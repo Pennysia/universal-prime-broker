@@ -7,12 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
-import { CategoryCards } from "./CategoryCards";
 import { Explore } from "./Explore";
 import { BundleCards } from "./extras/BundleCards";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
-import { MarketHealthPreview } from "./MarketHealthPreview";
+import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
 import { TopEditorialStrip } from "./TopEditorialStrip";
 import editorialStyles from "./TopEditorialStrip.module.css";
@@ -89,8 +88,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           intelligence={intelligence}
         />
       </div>
-      <MarketHealthPreview />
-      <CategoryCards tokens={tokens} />
+      <MarketOverviewSection tokens={tokens} />
       <BundleCards tokens={tokens} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
