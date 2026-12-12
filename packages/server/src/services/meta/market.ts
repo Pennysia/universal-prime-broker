@@ -17,6 +17,7 @@ import type { TokenInfo, UnixMs } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import type { Route } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
+import type { JupiterStatsLoader, JupiterTokenStats } from "./jupiter-stats";
 import { wire } from "./wire";
 
 export const MARKET_CACHE_NAME = "meta.market";
@@ -35,6 +36,9 @@ function emptyTokenMarket(token: TokenInfo): TokenMarket {
     volume24hUsd: null,
     high24hUsd: null,
     low24hUsd: null,
+    holders: null,
+    liquidityUsd: null,
+    buySharePct: null,
     sparkline7d: null,
     observedAt: null,
   };
@@ -48,8 +52,19 @@ function emptySnapshot(tokens: readonly TokenInfo[], fetchedAt: UnixMs): MarketS
   };
 }
 
-function mapToken(token: TokenInfo, item: CoinMarketItem | undefined): TokenMarket {
-  if (item === undefined) return emptyTokenMarket(token);
+function mapToken(
+  token: TokenInfo,
+  item: CoinMarketItem | undefined,
+  jup: JupiterTokenStats | undefined,
+): TokenMarket {
+  if (item === undefined) {
+    return {
+      ...emptyTokenMarket(token),
+      holders: jup?.holders ?? null,
+      liquidityUsd: jup?.liquidityUsd ?? null,
+      buySharePct: jup?.buySharePct ?? null,
+    };
+  }
   return {
     mint: token.mint,
     priceUsd: item.priceUsd,
@@ -60,6 +75,9 @@ function mapToken(token: TokenInfo, item: CoinMarketItem | undefined): TokenMark
     volume24hUsd: item.volume24hUsd,
     high24hUsd: item.high24hUsd,
     low24hUsd: item.low24hUsd,
+    holders: jup?.holders ?? null,
+    liquidityUsd: jup?.liquidityUsd ?? null,
+    buySharePct: jup?.buySharePct ?? null,
     sparkline7d: item.sparkline7d,
     observedAt: item.observedAt,
   };
@@ -80,16 +98,18 @@ export interface MarketRouteDeps {
   cache: SwrCacheFactory;
   clock: Clock;
   tokens: readonly TokenInfo[];
+  loadJupiterStats?: JupiterStatsLoader;
 }
 
 export function marketRoute(deps: MarketRouteDeps): Route<unknown, unknown, unknown> {
-  const { coingecko, clock, tokens } = deps;
+  const { coingecko, clock, tokens, loadJupiterStats } = deps;
   const swr = deps.cache.create<MarketSnapshot>(MARKET_CACHE_NAME, {
     freshMs: MARKET_FRESH_MS,
     staleMs: MARKET_STALE_MS,
     maxEntries: 1,
   });
   const ids = tokens.map((t) => t.coingeckoId).filter((id): id is string => id !== null);
+  const mints = tokens.map((t) => t.mint);
 
   return {
     method: "GET",
@@ -104,14 +124,20 @@ export function marketRoute(deps: MarketRouteDeps): Route<unknown, unknown, unkn
         return degradedResponse(emptySnapshot(tokens, clock.now()));
       }
       try {
-        const snapshot = await swr.get(CACHE_KEY, async () => {
-          const result = await coinMarkets(ids, "interactive");
+        const snapshot = await swr.get(CACHE_KEY, async (signal) => {
+          const [result, jupStats] = await Promise.all([
+            coinMarkets(ids, "interactive"),
+            loadJupiterStats !== undefined
+              ? loadJupiterStats(mints, signal).catch(() => new Map<string, JupiterTokenStats>())
+              : Promise.resolve(new Map<string, JupiterTokenStats>()),
+          ]);
           if (!result.ok) throw new Error(`coingecko markets: ${result.reason}`);
           return {
             tokens: tokens.map((token) =>
               mapToken(
                 token,
                 token.coingeckoId === null ? undefined : result.value.get(token.coingeckoId),
+                jupStats.get(token.mint),
               ),
             ),
             fetchedAt: clock.now(),

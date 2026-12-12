@@ -4,6 +4,7 @@ import type { MetaInfo } from "../../apis";
 import type { Route } from "../../http/types";
 import type { AppModule, ModuleContext } from "../../module";
 import { balancesRoute } from "./balances";
+import { createJupiterStatsLoader } from "./jupiter-stats";
 import { marketRoute } from "./market";
 import { createRentBook } from "./rent";
 import { tokensRoute } from "./tokens";
@@ -82,6 +83,11 @@ export const metaModule: AppModule<"meta"> = {
           cache: ctx.cache,
           clock: ctx.clock,
           tokens: REVIEWED_TOKENS,
+          loadJupiterStats: createJupiterStatsLoader({
+            fetch: (input, init) => globalThis.fetch(input, init),
+            apiKey: ctx.config.providers.jupiter?.key ?? null,
+            timers: ctx.timers,
+          }),
         }),
         balancesRoute({
           rpc: ctx.rpc,

@@ -12,6 +12,11 @@ import { describe, expect, it } from "vitest";
 import { routeHarness } from "../../http/testing";
 import { createCacheFactory } from "../../infra/cache";
 import { unwiredCoinGecko } from "../../infra/unwired";
+import {
+  createJupiterStatsLoader,
+  type JupiterStatsLoader,
+  parseJupiterTokenStats,
+} from "./jupiter-stats";
 import { MARKET_FRESH_MS, marketRoute } from "./market";
 
 const SOL_ITEM: CoinMarketItem = {
@@ -28,7 +33,7 @@ const SOL_ITEM: CoinMarketItem = {
   observedAt: unixMs(Date.UTC(2026, 11, 11, 12, 0)),
 };
 
-function setup(coinMarkets?: MarketsLoader) {
+function setup(coinMarkets?: MarketsLoader, loadJupiterStats?: JupiterStatsLoader) {
   const clock = fixedClock();
   const log = captureLog();
   const timers = fakeTimers(clock);
@@ -37,10 +42,16 @@ function setup(coinMarkets?: MarketsLoader) {
     ...unwiredCoinGecko(clock),
     ...(coinMarkets === undefined ? {} : { coinMarkets }),
   };
-  const route = marketRoute({ coingecko, cache, clock, tokens: REVIEWED_TOKENS });
+  const route = marketRoute({
+    coingecko,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+    ...(loadJupiterStats === undefined ? {} : { loadJupiterStats }),
+  });
   const app = routeHarness([route], { clock, log, timers });
   const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
-  return { app, clock, log, flush };
+  return { app, clock, log, timers, flush };
 }
 
 describe("GET /api/v1/market", () => {
@@ -75,6 +86,9 @@ describe("GET /api/v1/market", () => {
       volume24hUsd: 3_400_000_000,
       high24hUsd: 158.0,
       low24hUsd: 149.2,
+      holders: null,
+      liquidityUsd: null,
+      buySharePct: null,
       sparkline7d: [140.1, 145.2, 152.4],
       observedAt: SOL_ITEM.observedAt,
     });
@@ -151,5 +165,98 @@ describe("GET /api/v1/market", () => {
     const ok = decode(MarketSnapshotSchema, await okRes.text());
     expect(ok.ok && ok.value.source).toBe("coingecko");
     expect(ok.ok && ok.value.tokens[0]?.priceUsd).toBe(152.4);
+  });
+
+  it("attaches Jupiter Token API v2 holders, liquidityUsd, and buySharePct in parallel and fails closed on Jupiter outage", async () => {
+    const solMint = REVIEWED_TOKENS[0]?.mint;
+    if (solMint === undefined) throw new Error("expected reviewed tokens");
+
+    const parsed = parseJupiterTokenStats([
+      {
+        id: solMint,
+        holderCount: 3_820_662,
+        liquidity: 1_027_261_702.5,
+        stats24h: { buyVolume: 600, sellVolume: 400 },
+      },
+      {
+        id: "bad-numbers",
+        holderCount: -5,
+        liquidity: Number.NaN,
+        stats24h: { buyVolume: 0, sellVolume: 0 },
+      },
+    ]);
+    expect(parsed.get(solMint)).toEqual({
+      holders: 3_820_662,
+      liquidityUsd: 1_027_261_702.5,
+      buySharePct: 60,
+    });
+    expect(parsed.get("bad-numbers")).toEqual({
+      holders: null,
+      liquidityUsd: null,
+      buySharePct: null,
+    });
+
+    const seenHeaders: Record<string, string>[] = [];
+    const seenUrls: string[] = [];
+    const loader = createJupiterStatsLoader({
+      apiKey: {
+        reveal: () => "test-jup-key",
+        toString: () => "[redacted]",
+        toJSON: () => "[redacted]",
+      },
+      fetch: async (input, init) => {
+        seenUrls.push(String(input));
+        seenHeaders.push((init?.headers as Record<string, string>) ?? {});
+        return new Response(
+          JSON.stringify([
+            {
+              id: solMint,
+              holderCount: 3_820_662,
+              liquidity: 1_027_261_702.5,
+              stats24h: { buyVolume: 650, sellVolume: 350 },
+            },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+
+    const { app } = setup(
+      async () => ({ ok: true, value: new Map([["solana", SOL_ITEM]]) }),
+      loader,
+    );
+    const res = await app.fetch("/api/v1/market");
+    expect(res.status).toBe(200);
+    expect(seenUrls).toHaveLength(1);
+    expect(seenHeaders[0]?.["x-api-key"]).toBe("test-jup-key");
+    const decoded = decode(MarketSnapshotSchema, await res.text());
+    if (!decoded.ok) throw new Error(decoded.issues.join("; "));
+    expect(decoded.value.tokens[0]).toMatchObject({
+      mint: solMint,
+      priceUsd: 152.4,
+      holders: 3_820_662,
+      liquidityUsd: 1_027_261_702.5,
+      buySharePct: 65,
+    });
+
+    // When Jupiter fails (503/network), /api/v1/market still answers 200 with CoinGecko data and null stats.
+    const failingLoader = createJupiterStatsLoader({
+      fetch: async () => new Response("error", { status: 503 }),
+    });
+    const degradedJup = setup(
+      async () => ({ ok: true, value: new Map([["solana", SOL_ITEM]]) }),
+      failingLoader,
+    );
+    const okRes = await degradedJup.app.fetch("/api/v1/market");
+    expect(okRes.status).toBe(200);
+    const okDecoded = decode(MarketSnapshotSchema, await okRes.text());
+    if (!okDecoded.ok) throw new Error(okDecoded.issues.join("; "));
+    expect(okDecoded.value.source).toBe("coingecko");
+    expect(okDecoded.value.tokens[0]).toMatchObject({
+      priceUsd: 152.4,
+      holders: null,
+      liquidityUsd: null,
+      buySharePct: null,
+    });
   });
 });
