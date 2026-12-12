@@ -86,8 +86,8 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
           intelligence={intelligence}
         />
       </div>
-      <MarketOverviewSection tokens={tokens} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+      <MarketOverviewSection tokens={tokens} />
       <Explore tokens={tokens} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
     </div>
