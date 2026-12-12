@@ -12,7 +12,7 @@ export interface MarketOverviewSectionProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Combined 3-column homepage band: full-bleed 4x2 Categories (2 cols) + narrower News (1 col). */
+/** Combined 3-column homepage band: 8 separate flat Categories cards (2 cols) + News (1 col). */
 export function MarketOverviewSection({ tokens, intelligence = null }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
 
@@ -26,10 +26,10 @@ export function MarketOverviewSection({ tokens, intelligence = null }: MarketOve
             </h2>
           </div>
 
-          <div className={styles["panel"]}>
-            <div className={styles["catGrid"]}>
-              {rows.map((row) => (
-                <Link key={row.id} href={row.href} className={styles["catItem"]} prefetch={false}>
+          <div className={styles["catGrid"]}>
+            {rows.map((row) => (
+              <Link key={row.id} href={row.href} className={styles["catItem"]} prefetch={false}>
+                <span className={styles["catCard"]}>
                   <span className={styles["logoStack"]} aria-hidden="true">
                     {row.leaders.slice(0, 3).map((leader) => (
                       <span key={leader.mint} className={styles["logoItem"]}>
@@ -43,8 +43,6 @@ export function MarketOverviewSection({ tokens, intelligence = null }: MarketOve
                     ))}
                   </span>
 
-                  <span className={styles["catLabel"]}>{row.label}</span>
-
                   <span className={styles["volBlock"]}>
                     <span className={styles["volVal"]}>
                       {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
@@ -55,9 +53,11 @@ export function MarketOverviewSection({ tokens, intelligence = null }: MarketOve
                       className={styles["volChange"] ?? ""}
                     />
                   </span>
-                </Link>
-              ))}
-            </div>
+                </span>
+
+                <span className={styles["catLabel"]}>{row.label}</span>
+              </Link>
+            ))}
           </div>
         </div>
 

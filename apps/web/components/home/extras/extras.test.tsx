@@ -308,7 +308,6 @@ describe("BundleCards", () => {
       "A whole basket in one checkout.",
       "Mag 7 bundle",
       "7 tokens",
-      "See bundle ›",
       'href="/category/stock#bundle-mag7"',
       'aria-label="Next bundles"',
       ...["Token", "Wrapped", "LST", "Meme", "Stock"].map((n) => `${n} bundle`),
@@ -316,6 +315,7 @@ describe("BundleCards", () => {
     ]) {
       expect(html).toContain(s);
     }
+    expect(html).not.toContain("See bundle");
     expect(html).not.toContain('href="/t/SOL"');
     expect(html).not.toContain("Compare basket");
     expect(html).not.toMatch(/ style\s*=/);

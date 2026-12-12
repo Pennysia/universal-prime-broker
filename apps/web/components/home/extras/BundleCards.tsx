@@ -212,10 +212,6 @@ export function BundleCards({ tokens }: BundleCardsProps) {
             <span className={styles["srOnly"]}>
               {listNames(bundle.members.map((m) => m.symbol))}
             </span>
-
-            <span className={styles["bcardFoot"]}>
-              <span className={styles["bcardCta"]}>See bundle ›</span>
-            </span>
           </Link>
         </li>
       ))}

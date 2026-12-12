@@ -184,7 +184,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 
 .railTitle {
@@ -308,7 +308,7 @@
   font-size: var(--text-xs);
 }
 
-/* Bundles rail: 300x320 single-link basket cards with logos-only display shelf. */
+/* Bundles rail: 300x276 single-link basket cards with logos-only display shelf. */
 .bundleItem {
   flex: none;
   display: flex;
@@ -321,8 +321,8 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  height: 320px;
-  padding: 18px 20px 0;
+  height: 276px;
+  padding: 18px 20px 18px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -471,25 +471,6 @@
 .art35 {
   width: 35px;
   height: 35px;
-}
-
-.bcardFoot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: 22px -20px 0;
-  padding: 14px 20px 16px;
-}
-
-.bcardCta {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-.bcard:hover .bcardCta {
-  text-decoration: underline;
 }
 
 .srOnly {
