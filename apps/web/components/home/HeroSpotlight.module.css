@@ -19,7 +19,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  margin-top: 16px;
+  margin-top: 8px;
   min-height: 0;
   min-width: 0;
 }
@@ -482,6 +482,11 @@
   min-width: 0;
 }
 
+.railSection + .railSection {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
 .hotHead {
   display: inline-flex;
   align-items: center;
@@ -531,7 +536,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border: 0;
   border-radius: var(--radius-lg);
   background: transparent;
