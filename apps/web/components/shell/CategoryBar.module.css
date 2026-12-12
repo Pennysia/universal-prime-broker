@@ -90,9 +90,11 @@
     border-color var(--dur-1) var(--ease);
 }
 
-.tab:hover {
-  color: var(--text);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--text);
+    text-decoration: none;
+  }
 }
 
 .tabOn,
@@ -128,11 +130,18 @@
     color var(--dur-1) var(--ease);
 }
 
-.chip:hover,
 .chipOn {
   background: var(--surface-raised);
   color: var(--text);
   text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: var(--surface-raised);
+    color: var(--text);
+    text-decoration: none;
+  }
 }
 
 .chip:focus-visible {

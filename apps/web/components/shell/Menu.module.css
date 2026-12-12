@@ -82,9 +82,14 @@
   transition: background var(--dur-1) var(--ease);
 }
 
-.menuBtn:hover,
 .menuBtn[aria-expanded="true"] {
   background: var(--surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menuBtn:hover {
+    background: var(--surface);
+  }
 }
 
 @keyframes menuRise {
@@ -181,9 +186,11 @@
   transition: background var(--dur-1) var(--ease);
 }
 
-.item:hover {
-  background: var(--surface);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .item:hover {
+    background: var(--surface);
+    text-decoration: none;
+  }
 }
 
 .rich {

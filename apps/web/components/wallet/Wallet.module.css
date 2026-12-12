@@ -22,9 +22,11 @@
     border-color var(--dur-1) var(--ease);
 }
 
-.button:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-raised);
+  }
 }
 
 .button:disabled {
@@ -146,8 +148,10 @@
   transition: background-color var(--dur-1) var(--ease);
 }
 
-.ghostButton:hover {
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .ghostButton:hover {
+    background: var(--surface);
+  }
 }
 
 .ghostButton:disabled {
@@ -170,12 +174,19 @@
   white-space: nowrap;
   transition:
     background-color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
+    border-color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
 }
 
-.primaryButton:hover {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
+.primaryButton:active:not(:disabled) {
+  opacity: 0.86;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
 }
 
 .primaryButton:disabled {

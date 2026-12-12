@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useRef } from "react";
+import { triggerHaptic } from "../../lib/ui/haptics";
 
 export const SWIPE_MIN_PX = 40;
 const SWIPE_RATIO = 1.15;
@@ -27,10 +28,11 @@ export function useStageSwipe(
     let pt: { x: number; y: number; lx: number; ly: number; touch: boolean } | null = null;
     let swiped = false;
 
-    const finish = (dx: number, dy: number) => {
+    const finish = (dx: number, dy: number, fromTouch: boolean) => {
       const d = resolveSwipeDelta(dx, dy);
       if (d !== 0) {
         swiped = true;
+        if (fromTouch) triggerHaptic("selection");
         cbRef.current(d);
       }
       pt = null;
@@ -61,7 +63,7 @@ export function useStageSwipe(
           if (pt?.touch && t) [pt.lx, pt.ly] = [t.clientX, t.clientY];
         } else if (ty === "touchend" && pt?.touch) {
           const t = (e as TouchEvent).changedTouches[0];
-          finish((t ? t.clientX : pt.lx) - pt.x, (t ? t.clientY : pt.ly) - pt.y);
+          finish((t ? t.clientX : pt.lx) - pt.x, (t ? t.clientY : pt.ly) - pt.y, true);
         } else if (ty === "pointerdown") {
           const p = e as PointerEvent;
           if (p.pointerType === "mouse" && p.button === 0) {
@@ -74,7 +76,7 @@ export function useStageSwipe(
           !pt.touch &&
           (e as PointerEvent).pointerType === "mouse"
         ) {
-          finish((e as PointerEvent).clientX - pt.x, (e as PointerEvent).clientY - pt.y);
+          finish((e as PointerEvent).clientX - pt.x, (e as PointerEvent).clientY - pt.y, false);
         }
       },
     };

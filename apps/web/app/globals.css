@@ -26,6 +26,30 @@ html {
 }
 
 html,
+body,
+a,
+button,
+input,
+select,
+textarea,
+summary,
+label,
+[role="button"],
+[role="tab"],
+[role="menuitem"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+summary,
+[role="button"],
+[role="tab"],
+[role="menuitem"] {
+  touch-action: manipulation;
+}
+
+html,
 body {
   margin: 0;
   padding: 0;
@@ -89,10 +113,12 @@ a {
   transition: color var(--dur-1) var(--ease);
 }
 
-a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
 }
 
 :focus-visible {
