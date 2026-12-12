@@ -96,26 +96,54 @@ export const PERPS_VENUE_META: readonly {
   {
     id: "pacifica",
     name: "Pacifica",
-    kind: "Hybrid L2 CLOB",
+    kind: "Solana-native · Hybrid L2 CLOB",
     summary:
       "High-throughput Solana perpetual orderbook with live L2 depth and cross/isolated margin.",
   },
   {
     id: "phoenix",
     name: "Phoenix Perps",
-    kind: "On-chain CLOB",
+    kind: "Solana-native · On-chain CLOB",
     summary: "Orderbook perpetual markets with transparent L2 depth and risk-factored margin.",
   },
   {
     id: "jupiter_perps",
     name: "Jupiter Perps",
-    kind: "JLP Pool Perps",
+    kind: "Solana-native · JLP Pool Perps",
     summary:
       "Oracle-priced SOL, ETH, and BTC perpetual liquidity backed directly by on-chain JLP custody.",
   },
+  {
+    id: "hyperliquid",
+    name: "Hyperliquid",
+    kind: "Omnichain · L1 CLOB",
+    summary:
+      "High-liquidity perpetual orderbook with live L2 depth, hourly funding, and broad asset coverage.",
+  },
+  {
+    id: "orderly",
+    name: "Orderly",
+    kind: "Omnichain · Shared CLOB",
+    summary:
+      "Cross-chain omnichain perpetual orderbook aggregating liquidity across EVM and Solana markets.",
+  },
+  {
+    id: "lighter",
+    name: "Lighter",
+    kind: "Omnichain · ZK CLOB",
+    summary:
+      "Verifiable zero-knowledge perpetual orderbook with low-fee execution and transparent margin tiers.",
+  },
+  {
+    id: "aster",
+    name: "Aster",
+    kind: "Omnichain · Multi-chain CLOB",
+    summary:
+      "Multi-chain perpetual exchange with live L2 orderbook depth and deep USDT-quoted pairs.",
+  },
 ];
 
-/** Layers 2 & 3 of the `/providers` hub: 12 Direct On-Chain Solana AMMs + 3 Live Perps Venues. */
+/** Layers 2 & 3 of the `/providers` hub: 12 Direct On-Chain Solana AMMs + 7 Live Perps Venues. */
 export function ExecutionLayers({
   perpsVenues,
 }: {

@@ -186,9 +186,11 @@ export function PerpsOrderbookPanel({
           <fieldset className={styles["obVenueBar"]} aria-label="Orderbook venue">
             {(
               [
-                ["all", "Consolidated"],
+                ["all", "All"],
                 ["pacifica", "Pacifica"],
                 ["phoenix", "Phoenix"],
+                ["hyperliquid", "Hyperliquid"],
+                ["aster", "Aster"],
               ] as const
             ).map(([key, label]) => (
               <button

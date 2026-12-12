@@ -45,7 +45,15 @@ export function offerGroupOf(provider: ProviderId): Exclude<OfferFilterGroup, "a
   return PROVIDER_GROUP[provider];
 }
 
-export type PerpsVenueId = "pacifica" | "phoenix" | "jupiter_perps";
+export type PerpsVenueId =
+  | "pacifica"
+  | "phoenix"
+  | "jupiter_perps"
+  | "hyperliquid"
+  | "orderly"
+  | "lighter"
+  | "aster";
+export type L2PerpsVenueId = "pacifica" | "phoenix" | "hyperliquid" | "aster";
 export type PerpsSide = "long" | "short";
 
 export interface PerpsMarketItem {
@@ -152,10 +160,18 @@ export function perpSymbolFor(symbol: string): string {
   return PERP_SYMBOL_MAP[upper] ?? upper;
 }
 
+const VENUE_DISPLAY_NAMES: Readonly<Record<PerpsVenueId, string>> = {
+  pacifica: "Pacifica",
+  phoenix: "Phoenix Perps",
+  jupiter_perps: "Jupiter Perps",
+  hyperliquid: "Hyperliquid",
+  orderly: "Orderly",
+  lighter: "Lighter",
+  aster: "Aster",
+};
+
 export function venueDisplayName(venue: PerpsVenueId): string {
-  if (venue === "pacifica") return "Pacifica";
-  if (venue === "phoenix") return "Phoenix Perps";
-  return "Jupiter Perps";
+  return VENUE_DISPLAY_NAMES[venue];
 }
 
 /** Parses a positive integer string digit-by-digit; null when invalid. */

@@ -3,8 +3,15 @@
  * order previews, and launchpad new-token safety-gate responses.
  */
 
-export type PerpsVenueId = "pacifica" | "phoenix" | "jupiter_perps";
-export type L2PerpsVenueId = "pacifica" | "phoenix";
+export type PerpsVenueId =
+  | "pacifica"
+  | "phoenix"
+  | "jupiter_perps"
+  | "hyperliquid"
+  | "orderly"
+  | "lighter"
+  | "aster";
+export type L2PerpsVenueId = "pacifica" | "phoenix" | "hyperliquid" | "aster";
 export type PerpsSide = "long" | "short";
 
 export interface PerpsSourceRef {

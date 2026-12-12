@@ -7,7 +7,14 @@ import { DASH, formatUsd, MINUS } from "@upb/core/format";
 import type { UsdE18 } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 
-export type PerpsAccountVenueId = "pacifica" | "phoenix" | "jupiter_perps";
+export type PerpsAccountVenueId =
+  | "pacifica"
+  | "phoenix"
+  | "jupiter_perps"
+  | "hyperliquid"
+  | "orderly"
+  | "lighter"
+  | "aster";
 export type PerpsAccountSide = "long" | "short";
 
 export interface PerpsAccountPositionWire {
@@ -143,6 +150,10 @@ export const PERPS_ACCOUNT_VENUE_LABELS: Readonly<Record<PerpsAccountVenueId, st
   pacifica: "Pacifica",
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
+  hyperliquid: "Hyperliquid",
+  orderly: "Orderly",
+  lighter: "Lighter",
+  aster: "Aster",
 };
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
