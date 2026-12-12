@@ -89,6 +89,7 @@ describe("GET /api/v1/market", () => {
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      volumeChange24hPct: null,
       sparkline7d: [140.1, 145.2, 152.4],
       observedAt: SOL_ITEM.observedAt,
     });
@@ -176,24 +177,38 @@ describe("GET /api/v1/market", () => {
         id: solMint,
         holderCount: 3_820_662,
         liquidity: 1_027_261_702.5,
-        stats24h: { buyVolume: 600, sellVolume: 400 },
+        stats24h: { buyVolume: 600, sellVolume: 400, volumeChange: 14.25 },
+      },
+      {
+        id: "neg-vol",
+        holderCount: 500,
+        liquidity: 120_000,
+        stats24h: { buyVolume: 300, sellVolume: 700, volumeChange: -22.8 },
       },
       {
         id: "bad-numbers",
         holderCount: -5,
         liquidity: Number.NaN,
-        stats24h: { buyVolume: 0, sellVolume: 0 },
+        stats24h: { buyVolume: 0, sellVolume: 0, volumeChange: Number.NaN },
       },
     ]);
     expect(parsed.get(solMint)).toEqual({
       holders: 3_820_662,
       liquidityUsd: 1_027_261_702.5,
       buySharePct: 60,
+      volumeChange24hPct: 14.25,
+    });
+    expect(parsed.get("neg-vol")).toEqual({
+      holders: 500,
+      liquidityUsd: 120_000,
+      buySharePct: 30,
+      volumeChange24hPct: -22.8,
     });
     expect(parsed.get("bad-numbers")).toEqual({
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      volumeChange24hPct: null,
     });
 
     const seenHeaders: Record<string, string>[] = [];
@@ -213,7 +228,7 @@ describe("GET /api/v1/market", () => {
               id: solMint,
               holderCount: 3_820_662,
               liquidity: 1_027_261_702.5,
-              stats24h: { buyVolume: 650, sellVolume: 350 },
+              stats24h: { buyVolume: 650, sellVolume: 350, volumeChange: -8.4 },
             },
           ]),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -237,6 +252,7 @@ describe("GET /api/v1/market", () => {
       holders: 3_820_662,
       liquidityUsd: 1_027_261_702.5,
       buySharePct: 65,
+      volumeChange24hPct: -8.4,
     });
 
     // When Jupiter fails (503/network), /api/v1/market still answers 200 with CoinGecko data and null stats.
@@ -257,6 +273,7 @@ describe("GET /api/v1/market", () => {
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      volumeChange24hPct: null,
     });
   });
 });

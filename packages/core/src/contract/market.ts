@@ -19,6 +19,7 @@ export interface TokenMarket {
   holders?: number | null | undefined;
   liquidityUsd?: number | null | undefined;
   buySharePct?: number | null | undefined;
+  volumeChange24hPct?: number | null | undefined;
   sparkline7d: number[] | null;
   observedAt: UnixMs | null;
 }
@@ -45,6 +46,7 @@ export const TokenMarketSchema: WireSchema<TokenMarket> = v.object({
   holders: v.optional(NullableFiniteSchema),
   liquidityUsd: v.optional(NullableFiniteSchema),
   buySharePct: v.optional(NullableFiniteSchema),
+  volumeChange24hPct: v.optional(NullableFiniteSchema),
   sparkline7d: v.nullable(v.pipe(v.array(FiniteNumberSchema), v.maxLength(500))),
   observedAt: v.nullable(UnixMsSchema),
 });

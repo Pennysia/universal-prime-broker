@@ -13,6 +13,7 @@ export interface JupiterTokenStats {
   readonly holders: number | null;
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
+  readonly volumeChange24hPct: number | null;
 }
 
 export type JupiterStatsLoader = (
@@ -29,8 +30,13 @@ export interface JupiterStatsLoaderOptions {
 const rec = (v: unknown): Record<string, unknown> | null =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
-const nonNegNum = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+const finiteNum = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+const nonNegNum = (v: unknown): number | null => {
+  const n = finiteNum(v);
+  return n !== null && n >= 0 ? n : null;
+};
 
 const nonNegInt = (v: unknown): number | null => {
   const n = nonNegNum(v);
@@ -57,6 +63,7 @@ export function parseJupiterTokenStats(json: unknown): Map<string, JupiterTokenS
       holders: nonNegInt(item["holderCount"]),
       liquidityUsd: nonNegNum(item["liquidity"]),
       buySharePct,
+      volumeChange24hPct: finiteNum(stats24h?.["volumeChange"]),
     });
   }
   return out;
