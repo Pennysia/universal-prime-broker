@@ -7,7 +7,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: var(--space-5) var(--space-6);
   align-items: stretch;
 }
