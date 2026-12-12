@@ -1,4 +1,4 @@
-/* Aligned 72/28 homepage band: 3x2 Curated Bundles grid (left) + 2x4 Categories grid (right). */
+/* Aligned 72/28 homepage band: 3x2 Curated Bundles grid (left) + borderless Categories list (right). */
 
 .section {
   display: flex;
@@ -43,57 +43,60 @@
   white-space: nowrap;
 }
 
-.catGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 12px 10px;
+.catList {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .catItem {
-  position: relative;
+  flex: 1;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100%;
-  gap: 6px;
   min-width: 0;
+}
+
+.catItem:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.catRow {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-1) var(--ease);
 }
 
-.catItem:hover {
+.catRow:hover {
+  background: var(--surface);
   text-decoration: none;
 }
 
-.catCard {
-  position: relative;
-  width: 100%;
-  flex: 1;
-  min-height: 112px;
-  display: flex;
-  flex-direction: column;
+.catLeft {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
   gap: 10px;
   min-width: 0;
-  padding: 14px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
-  font-variant-numeric: tabular-nums;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    transform var(--dur-1) var(--ease);
 }
 
 .logoStack {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 32px;
+  justify-content: flex-start;
+  width: 76px;
+  flex: none;
 }
 
 .logoItem {
@@ -103,19 +106,51 @@
 }
 
 .logoItem + .logoItem {
-  margin-left: -9px;
+  margin-left: -10px;
+}
+
+.catInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.catLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.catMeta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.catRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
 }
 
 .volBlock {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
+  align-items: flex-end;
+  gap: 2px;
 }
 
 .volVal {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1.2;
@@ -128,17 +163,18 @@
   font-weight: var(--weight-bold);
 }
 
-.catLabel {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.catChev {
+  color: var(--text-faint);
   font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.25;
+  line-height: 1;
+  transition:
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.catRow:hover .catChev {
   color: var(--text);
-  text-align: center;
+  transform: translateX(2px);
 }
 
 @media (max-width: 1020px) {
@@ -147,45 +183,25 @@
     gap: var(--space-5);
   }
 
-  .catGrid {
-    grid-template-rows: auto;
-  }
-
-  .catCard {
-    min-height: 120px;
+  .catRow {
+    min-height: 62px;
   }
 }
 
-@media (max-width: 560px) {
-  .catGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 10px;
+@media (max-width: 760px) {
+  .catRow {
+    margin: 0;
+    padding: 10px 4px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .catCard {
+  .catRow,
+  .catChev {
     transition: none;
   }
-}
 
-.catItem:hover .catCard {
-  border-color: var(--border-strong);
-  transform: translateY(-2px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .catItem:hover .catCard {
+  .catRow:hover .catChev {
     transform: none;
   }
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .catCard {
-    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-  }
-}
-
-:global(:root[data-theme="dark"]) .catCard {
-  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
