@@ -27,7 +27,7 @@
 
 .main {
   display: grid;
-  grid-template-columns: 1fr minmax(240px, 520px) 1fr;
+  grid-template-columns: 1fr minmax(260px, 560px) 1fr;
   grid-template-areas: "logo search account";
   column-gap: var(--space-6);
   align-items: center;
@@ -37,7 +37,7 @@
 
 @media (min-width: 961px) {
   .main {
-    grid-template-columns: 1fr minmax(320px, 520px) 1fr;
+    grid-template-columns: 1fr minmax(360px, 560px) 1fr;
   }
 }
 
@@ -61,13 +61,13 @@
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
 }
 
 .sep {
   flex: none;
   width: 1px;
-  height: 20px;
+  height: 22px;
   background: var(--border);
 }
 

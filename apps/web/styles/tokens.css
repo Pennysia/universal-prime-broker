@@ -120,10 +120,10 @@
   --card-gap: 6px;
   --frame-pad: calc(var(--gutter) - var(--card-gap));
   --search-gap: 6px;
-  --topbar-h: 48px;
-  --catbar-gap: 4px;
-  --catbar-foot: 8px;
-  --catbar-h: calc(40px + var(--catbar-foot));
+  --topbar-h: 60px;
+  --catbar-gap: 6px;
+  --catbar-foot: 12px;
+  --catbar-h: calc(34px + var(--catbar-foot));
   --header-h: calc(
     var(--card-gap) +
     var(--search-gap) +

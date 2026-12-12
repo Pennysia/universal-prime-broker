@@ -139,7 +139,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                             url={token.logoUrl}
                             mint={token.mint}
                             symbol={token.symbol}
-                            size={18}
+                            size={20}
                           />
                         </span>
                       ))}
@@ -152,7 +152,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
 
           <section className={styles["group"]} aria-label="Type">
             <span className={styles["groupIcon"]} title="Type" aria-hidden="true">
-              <LineIcon className={styles["groupIconSvg"]} size={14}>
+              <LineIcon className={styles["groupIconSvg"]} size={15}>
                 <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
                 <circle cx="16.8" cy="7.2" r="3.3" />
                 <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
@@ -176,7 +176,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
 
           <section className={styles["group"]} aria-label="Watchlist">
             <span className={styles["groupIcon"]} title="Watchlist" aria-hidden="true">
-              <LineIcon className={styles["groupIconSvg"]} size={14}>
+              <LineIcon className={styles["groupIconSvg"]} size={15}>
                 <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
               </LineIcon>
             </span>
@@ -195,7 +195,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                       url={token.logoUrl}
                       mint={token.mint}
                       symbol={token.symbol}
-                      size={18}
+                      size={20}
                     />
                     {token.symbol}
                   </Link>
@@ -211,7 +211,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                 }
                 prefetch={false}
               >
-                <LineIcon className={styles["addIcon"]} size={18}>
+                <LineIcon className={styles["addIcon"]} size={20}>
                   <circle cx="12" cy="12" r="10" strokeDasharray="3 2.6" />
                   {overflow ? (
                     <>

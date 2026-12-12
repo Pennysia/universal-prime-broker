@@ -181,8 +181,8 @@ export function GlobalSearchView({
       <label className={styles["pill"]} htmlFor={inputId}>
         <svg
           className={styles["icon"]}
-          width="18"
-          height="18"
+          width="17"
+          height="17"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

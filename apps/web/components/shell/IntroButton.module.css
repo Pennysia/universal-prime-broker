@@ -1,14 +1,14 @@
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: var(--control-h-sm);
-  padding: 0;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;

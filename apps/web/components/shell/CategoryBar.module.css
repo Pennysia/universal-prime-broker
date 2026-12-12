@@ -18,7 +18,7 @@
   min-width: 0;
   display: flex;
   align-items: stretch;
-  gap: var(--space-4);
+  gap: 18px;
   padding-bottom: var(--catbar-foot);
   overflow-x: auto;
   scrollbar-width: none;
@@ -41,16 +41,19 @@
   flex: none;
   align-self: center;
   width: 1px;
-  height: 20px;
+  height: 16px;
   margin-right: var(--space-1);
   background: var(--border);
 }
 
 .groupIcon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   align-self: center;
-  padding: 5px 7px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border-radius: var(--radius-xs);
   background: var(--surface-raised);
   color: var(--text-muted);
@@ -73,12 +76,12 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   margin-bottom: calc(-1 * var(--catbar-foot));
-  padding-bottom: var(--catbar-foot);
+  padding: 10px 0 var(--catbar-foot);
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   text-decoration: none;
@@ -95,6 +98,7 @@
 .tabOn,
 .tabOn:hover {
   color: var(--text);
+  font-weight: var(--weight-bold);
   border-bottom-color: var(--primary);
 }
 
@@ -126,14 +130,14 @@
   align-self: center;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
+  gap: 7px;
+  height: 30px;
   padding: 0 10px 0 5px;
   margin: 0 -10px 0 -5px;
   border-bottom: 0;
   border-radius: var(--radius-pill);
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   text-decoration: none;

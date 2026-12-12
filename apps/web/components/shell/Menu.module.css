@@ -5,7 +5,7 @@
 .brandBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: var(--control-h);
   padding: 0 6px 0 0;
   border: 0;
@@ -18,13 +18,13 @@
 .logoLight {
   display: block;
   width: auto;
-  height: 32px;
+  height: 36px;
 }
 
 .logoDark {
   display: none;
   width: auto;
-  height: 32px;
+  height: 36px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,8 +65,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -322,7 +322,7 @@
 @media (max-width: 760px) {
   .logoLight,
   .logoDark {
-    height: 28px;
+    height: 30px;
   }
 
   .menuLeft,
