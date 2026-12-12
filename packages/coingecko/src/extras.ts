@@ -5,6 +5,7 @@
  * coin fundamentals/sentiment, and Solana ecosystem universe indexers.
  */
 import type { CoinProfileLoader } from "./endpoints/coin-profile";
+import type { DerivativesLoader } from "./endpoints/derivatives";
 import type {
   DefiLoader,
   GlobalLoader,
@@ -19,7 +20,9 @@ import type {
 import type { MarketChartLoader } from "./endpoints/market-chart";
 import type { CategoryMarketsLoader } from "./endpoints/market-health";
 import type { MarketsLoader } from "./endpoints/markets";
+import type { SolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
 import type { SolanaEcosystemLoader, SolanaPlatformIndexLoader } from "./endpoints/solana-universe";
+import type { TopHoldersLoader } from "./endpoints/top-holders";
 import type { TradesLoader } from "./endpoints/trades";
 import type { WalletTradesLoader } from "./endpoints/wallet-trades";
 
@@ -40,4 +43,7 @@ export interface CoinGeckoExtras {
   coinProfile?: CoinProfileLoader;
   solanaPlatformIndex?: SolanaPlatformIndexLoader;
   solanaEcosystem?: SolanaEcosystemLoader;
+  derivatives?: DerivativesLoader;
+  solanaTopHolders?: TopHoldersLoader;
+  solanaTopPools?: SolanaPoolsMegafilterLoader;
 }
