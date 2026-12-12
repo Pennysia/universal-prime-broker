@@ -16,6 +16,7 @@ export const NEWS_TTL_MS = 10 * 60_000;
 export const TRENDING_POOLS_TTL_MS = 3 * 60_000;
 
 const CG_IMAGE_PREFIX = "https://coin-images.coingecko.com/";
+const CG_ASSETS_PREFIX = "https://assets.coingecko.com/";
 
 export interface CategorySector {
   readonly id: string;
@@ -29,6 +30,7 @@ export interface CategorySector {
 export interface NewsArticle {
   readonly title: string;
   readonly url: string;
+  readonly imageUrl: string | null;
   readonly sourceName: string | null;
   readonly author: string | null;
   readonly postedAt: UnixMs | null;
@@ -87,6 +89,12 @@ function httpsUrl(v: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function newsImageUrl(v: unknown): string | null {
+  const safe = httpsUrl(v);
+  if (safe === null) return null;
+  return safe.startsWith(CG_ASSETS_PREFIX) || safe.startsWith(CG_IMAGE_PREFIX) ? safe : null;
 }
 
 function parseIsoMs(v: unknown): UnixMs | null {
@@ -167,6 +175,7 @@ export function parseNews(json: unknown): NewsArticle[] | null {
     out.push({
       title,
       url,
+      imageUrl: newsImageUrl(item["image"]) ?? newsImageUrl(item["thumb_2x"]),
       sourceName: str(item["source_name"]),
       author: str(item["author"]),
       postedAt: parseIsoMs(item["posted_at"]),

@@ -143,10 +143,23 @@ describe("coingecko intelligence & feed endpoints", () => {
       {
         title: "Solana Volume Surges",
         url: "https://blockonomi.com/solana-volume",
+        image: "https://assets.coingecko.com/articles/images/1234/large/solana.jpg",
         source_name: "Blockonomi",
         author: "Alex",
         posted_at: "2026-12-11T20:00:00Z",
         related_coin_ids: ["solana"],
+      },
+      {
+        title: "Untrusted Image Stripped",
+        url: "https://blockonomi.com/other",
+        image: "https://evil.example.com/tracker.jpg",
+        source_name: "Blockonomi",
+      },
+      {
+        title: "Non-HTTPS Image Stripped",
+        url: "https://blockonomi.com/other-2",
+        image: "http://assets.coingecko.com/articles/images/9/large/bad.jpg",
+        source_name: "Blockonomi",
       },
       {
         title: "Insecure Link Dropped",
@@ -154,8 +167,13 @@ describe("coingecko intelligence & feed endpoints", () => {
         source_name: "Bad",
       },
     ]);
-    expect(articles).toHaveLength(1);
-    expect(articles?.[0]?.title).toBe("Solana Volume Surges");
+    expect(articles).toHaveLength(3);
+    expect(articles?.[0]).toMatchObject({
+      title: "Solana Volume Surges",
+      imageUrl: "https://assets.coingecko.com/articles/images/1234/large/solana.jpg",
+    });
+    expect(articles?.[1]?.imageUrl).toBeNull();
+    expect(articles?.[2]?.imageUrl).toBeNull();
 
     const pools = parseTrendingPools({
       data: [

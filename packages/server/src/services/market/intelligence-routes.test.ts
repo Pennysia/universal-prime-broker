@@ -107,6 +107,7 @@ function setup(opts: { failGlobal?: boolean } = {}) {
           {
             title: "Solana DEX volume rises",
             url: "https://blockonomi.com/solana",
+            imageUrl: "https://assets.coingecko.com/articles/images/42/large/solana.jpg",
             sourceName: "Blockonomi",
             author: null,
             postedAt: NOW,
@@ -210,7 +211,7 @@ describe("market pro routes (intelligence, universe, profile)", () => {
         coins: { id: string; reviewedSymbol: string | null; solanaMint: string | null }[];
       };
       sectors: { id: string }[];
-      news: { title: string }[];
+      news: { title: string; imageUrl: string | null }[];
       source: string;
     };
     expect(body.global).toBeNull(); // failed section fails closed without breaking response
@@ -223,7 +224,10 @@ describe("market pro routes (intelligence, universe, profile)", () => {
       solanaMint: SOL_MINT,
     });
     expect(body.sectors[0]?.id).toBe("solana-ecosystem");
-    expect(body.news[0]?.title).toBe("Solana DEX volume rises");
+    expect(body.news[0]).toMatchObject({
+      title: "Solana DEX volume rises",
+      imageUrl: "https://assets.coingecko.com/articles/images/42/large/solana.jpg",
+    });
     expect(body.source).toBe("coingecko");
   });
 

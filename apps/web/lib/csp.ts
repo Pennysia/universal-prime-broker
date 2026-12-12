@@ -8,6 +8,7 @@
 
 export const IMAGE_HOSTS = [
   "https://coin-images.coingecko.com",
+  "https://assets.coingecko.com",
   "https://assets.geckoterminal.com",
 ] as const;
 
