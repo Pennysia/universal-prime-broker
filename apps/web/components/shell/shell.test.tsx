@@ -112,7 +112,10 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(html.indexOf('title="Discover"')).toBeLessThan(html.indexOf(">Trending<"));
     expect(html).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
     expect(html).not.toMatch(/aria-current="page"[^>]*>Trending</);
-    expect(html).toContain(">New<span");
+    expect(html).toContain(">Trending</a>");
+    expect(html).toContain(">Hot</a>");
+    expect(html).toContain(">New</a>");
+    expect(html).not.toContain("<img");
     expect(html).not.toMatch(/ style\s*=/);
 
     const marketHtml = markup(<CategoryBar pathname="/markets" />);

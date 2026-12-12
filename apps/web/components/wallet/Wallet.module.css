@@ -136,7 +136,7 @@
   height: 40px;
   padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text);
   font-size: var(--text-md);
@@ -161,7 +161,7 @@
   height: 40px;
   padding: 0 20px;
   border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--primary);
   color: var(--on-primary);
   font-size: var(--text-base);

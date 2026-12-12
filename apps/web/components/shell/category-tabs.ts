@@ -56,12 +56,6 @@ const TOKEN_BY_KEY = new Map<string, (typeof REVIEWED_TOKENS)[number]>(
   ]),
 );
 
-const pickBadges = (symbols: readonly string[]) =>
-  symbols.flatMap((s) => {
-    const t = TOKEN_BY_KEY.get(s.toLowerCase());
-    return t === undefined ? [] : [t];
-  });
-
 export const PRIMARY_TABS = [
   { href: "/", label: "Home" },
   { href: "/markets", label: "Market" },
@@ -69,9 +63,9 @@ export const PRIMARY_TABS = [
 ] as const;
 
 export const DISCOVER_TABS = [
-  { href: "/category/trending", label: "Trending", badges: pickBadges(["SOL", "USDC", "JUP"]) },
-  { href: "/category/hot", label: "Hot", badges: pickBadges(["BONK", "WIF", "PYTH"]) },
-  { href: "/new-tokens", label: "New", badges: pickBadges(["PUMP", "ORE", "PENGU"]) },
+  { href: "/category/trending", label: "Trending" },
+  { href: "/category/hot", label: "Hot" },
+  { href: "/new-tokens", label: "New" },
 ] as const;
 
 export const TYPE_TABS = TOKEN_CATEGORIES.map((category) => ({

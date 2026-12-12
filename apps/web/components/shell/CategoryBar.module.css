@@ -107,24 +107,6 @@
   outline-offset: -2px;
 }
 
-.badgeStack {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 2px;
-}
-
-.badgeItem {
-  flex: none;
-  display: inline-flex;
-  margin-left: -6px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--bg);
-}
-
-.badgeItem:first-child {
-  margin-left: 0;
-}
-
 .chip {
   flex: none;
   align-self: center;

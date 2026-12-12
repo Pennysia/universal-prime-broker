@@ -129,20 +129,6 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                   prefetch={false}
                 >
                   {tab.label}
-                  {tab.badges.length > 0 ? (
-                    <span className={styles["badgeStack"]} aria-hidden="true">
-                      {tab.badges.map((token) => (
-                        <span key={token.mint} className={styles["badgeItem"]}>
-                          <TokenLogo
-                            url={token.logoUrl}
-                            mint={token.mint}
-                            symbol={token.symbol}
-                            size={20}
-                          />
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
                 </Link>
               ))}
             </div>
