@@ -12,10 +12,13 @@ import {
   ADD_TO_WATCHLIST_HREF,
   DISCOVER_TABS,
   FULL_WATCHLIST_HREF,
+  handleRowWheel,
+  MARKETS_TAB_EVENT,
+  PRIMARY_TABS,
   resolveCategoryTabHref,
-  TOKEN_BY_MINT,
+  resolveWatchlistChips,
+  stepRowScroll,
   TYPE_TABS,
-  WATCHLIST_SLOTS,
 } from "./category-tabs";
 
 function LineIcon({
@@ -59,19 +62,7 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
     const el = rowRef.current;
     if (el === null) return;
     measure();
-    const onWheel = (event: WheelEvent) => {
-      if (event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (
-        max <= 0 ||
-        (event.deltaY < 0 && el.scrollLeft <= 0) ||
-        (event.deltaY > 0 && el.scrollLeft >= max)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      el.scrollLeft = Math.max(0, Math.min(max, el.scrollLeft + event.deltaY));
-    };
+    const onWheel = (event: WheelEvent) => handleRowWheel(el, event);
     el.addEventListener("scroll", measure, { passive: true });
     el.addEventListener("wheel", onWheel, { passive: false });
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
@@ -83,43 +74,89 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
     };
   }, [rowRef, measure]);
 
-  const step = (dir: -1 | 1) => {
-    const el = rowRef.current;
-    if (el === null) return;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    el.scrollBy({
-      left: dir * Math.round(el.clientWidth * 0.7),
-      behavior: calm ? "auto" : "smooth",
-    });
-  };
-  return { more, step };
+  return { more, step: (dir: -1 | 1) => stepRowScroll(rowRef.current, dir) };
 }
 
 /**
- * Second header row: Discover (Trending, Hot, New), Type (8 canonical token categories),
- * and Watchlist (bookmarked tokens + Add / More), flush on the header's bottom hairline.
+ * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, New),
+ * Type (8 canonical token categories), and Watchlist (bookmarked tokens + Add / More),
+ * flush on the header's bottom hairline.
  */
-export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | null }) {
+export function CategoryBar({
+  pathname: pathnameProp,
+  search: searchProp,
+  hash: hashProp,
+}: {
+  pathname?: string | null;
+  search?: string;
+  hash?: string;
+}) {
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const { ids } = useBookmarks();
   const rowRef = useRef<HTMLDivElement>(null);
   const { more, step } = useHorizontalRow(rowRef);
+  const [loc, setLoc] = useState({ search: searchProp ?? "", hash: hashProp ?? "" });
 
-  const savedTokens = Array.from(ids).flatMap((mint) => {
-    const token = TOKEN_BY_MINT.get(mint);
-    return token === undefined ? [] : [token];
-  });
-  const overflow = savedTokens.length >= WATCHLIST_SLOTS;
-  const shown = overflow ? savedTokens.slice(0, WATCHLIST_SLOTS - 1) : savedTokens;
+  useEffect(() => {
+    if (searchProp !== undefined || hashProp !== undefined) {
+      setLoc({ search: searchProp ?? "", hash: hashProp ?? "" });
+      return;
+    }
+    const sync = () =>
+      setLoc(
+        pathname === null
+          ? { search: "", hash: "" }
+          : { search: window.location.search, hash: window.location.hash },
+      );
+    const onTab = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      setLoc({ search: detail === "news" ? "?tab=news" : "", hash: "" });
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener(MARKETS_TAB_EVENT, onTab);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener(MARKETS_TAB_EVENT, onTab);
+    };
+  }, [pathname, searchProp, hashProp]);
+
+  const { savedCount, overflow, shown } = resolveWatchlistChips(ids);
   const active = shown.some((t) => tokenPath(t.symbol) === pathname)
     ? pathname
-    : resolveCategoryTabHref(pathname);
+    : resolveCategoryTabHref(pathname, loc.search, loc.hash);
+
+  const onPrimaryClick = (href: string) => {
+    if (pathname !== "/markets" || !href.startsWith("/markets")) return;
+    const nextTab = href === "/markets?tab=news" ? "news" : "overview";
+    setLoc({ search: nextTab === "news" ? "?tab=news" : "", hash: "" });
+    window.dispatchEvent(new CustomEvent(MARKETS_TAB_EVENT, { detail: nextTab }));
+  };
 
   return (
     <nav className={styles["bar"]} aria-label="Categories">
       <div className={styles["edgeWrap"]}>
         <div className={styles["scroll"]} ref={rowRef}>
+          <section className={styles["group"]} aria-label="Primary">
+            <div className={styles["row"]}>
+              {PRIMARY_TABS.map((tab) => (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={cx(styles["tab"], tab.href === active && styles["tabOn"])}
+                  aria-current={tab.href === active ? "page" : undefined}
+                  prefetch={false}
+                  onClick={() => onPrimaryClick(tab.href)}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+
           <section className={styles["group"]} aria-label="Discover">
             <div className={styles["row"]}>
               {DISCOVER_TABS.map((tab) => (
@@ -205,9 +242,7 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                 href={overflow ? FULL_WATCHLIST_HREF : ADD_TO_WATCHLIST_HREF}
                 className={cx(styles["chip"], styles["addChip"])}
                 aria-label={
-                  overflow
-                    ? `Your whole watchlist (${savedTokens.length} tokens)`
-                    : "Add to watchlist"
+                  overflow ? `Your whole watchlist (${savedCount} tokens)` : "Add to watchlist"
                 }
                 prefetch={false}
               >

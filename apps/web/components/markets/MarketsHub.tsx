@@ -13,6 +13,7 @@ import { MarketsNewsSection } from "./MarketsNewsSection";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
 
 export type MarketsTab = "overview" | "universe" | "pools" | "news";
+export const MARKETS_TAB_EVENT = "upb:markets-tab";
 
 const MARKETS_TABS: readonly { readonly id: MarketsTab; readonly label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -43,6 +44,12 @@ export function parseMarketsTabFromUrl(search: string, hash: string): MarketsTab
   if (fromQuery !== undefined) return fromQuery;
   const fromHash = HASH_TO_TAB[hash.trim().toLowerCase()];
   return fromHash ?? null;
+}
+
+/** Validates the `detail` payload of a `"upb:markets-tab"` CustomEvent. */
+export function parseMarketsTabEventDetail(detail: unknown): MarketsTab | null {
+  if (typeof detail !== "string") return null;
+  return VALID_TABS[detail.trim().toLowerCase()] ?? null;
 }
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
@@ -117,8 +124,25 @@ export function MarketsHub({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const fromUrl = parseMarketsTabFromUrl(window.location.search, window.location.hash);
-    if (fromUrl !== null) setTab(fromUrl);
+    const syncFromLocation = (fallbackOverview: boolean) => {
+      const fromUrl = parseMarketsTabFromUrl(window.location.search, window.location.hash);
+      if (fromUrl !== null) setTab(fromUrl);
+      else if (fallbackOverview) setTab("overview");
+    };
+    syncFromLocation(false);
+    const onPopOrHash = () => syncFromLocation(true);
+    const onTabEvent = (event: Event) => {
+      const next = parseMarketsTabEventDetail((event as CustomEvent<unknown>).detail);
+      if (next !== null) setTab(next);
+    };
+    window.addEventListener("popstate", onPopOrHash);
+    window.addEventListener("hashchange", onPopOrHash);
+    window.addEventListener(MARKETS_TAB_EVENT, onTabEvent);
+    return () => {
+      window.removeEventListener("popstate", onPopOrHash);
+      window.removeEventListener("hashchange", onPopOrHash);
+      window.removeEventListener(MARKETS_TAB_EVENT, onTabEvent);
+    };
   }, []);
 
   const selectTab = (next: MarketsTab) => {
@@ -129,6 +153,7 @@ export function MarketsHub({
     else url.searchParams.set("tab", next);
     url.hash = "";
     window.history.replaceState(null, "", url);
+    window.dispatchEvent(new CustomEvent(MARKETS_TAB_EVENT, { detail: next }));
   };
 
   useEffect(() => {

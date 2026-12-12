@@ -11,7 +11,12 @@ import {
   type TokenUniverseWire,
   universeTokenHref,
 } from "./intelligence-types";
-import { MarketsHub, parseMarketsTabFromUrl } from "./MarketsHub";
+import {
+  MARKETS_TAB_EVENT,
+  MarketsHub,
+  parseMarketsTabEventDetail,
+  parseMarketsTabFromUrl,
+} from "./MarketsHub";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const ECO_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
@@ -227,6 +232,11 @@ describe("/markets tabbed CoinGecko Intelligence Hub", () => {
     expect(parseMarketsTabFromUrl("", "#movers")).toBe("pools");
     expect(parseMarketsTabFromUrl("", "#universe")).toBe("universe");
     expect(parseMarketsTabFromUrl("?tab=invalid", "")).toBeNull();
+    expect(MARKETS_TAB_EVENT).toBe("upb:markets-tab");
+    expect(parseMarketsTabEventDetail("news")).toBe("news");
+    expect(parseMarketsTabEventDetail("overview")).toBe("overview");
+    expect(parseMarketsTabEventDetail("bogus")).toBeNull();
+    expect(parseMarketsTabEventDetail(null)).toBeNull();
   });
 
   it("renders sleek underline tabs and switches cleanly across Overview, Universe, DEX Pools, and News photo room", () => {

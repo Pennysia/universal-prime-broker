@@ -71,11 +71,14 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders Discover, all 8 canonical Type tabs, and Watchlist without unbookmarked tokens or app-page links", () => {
+  it("renders Primary (Home, Market, News) leftmost before Discover, all 8 Type tabs, and Watchlist", () => {
     const html = markup(<CategoryBar pathname="/" />);
     for (const href of [
       'href="/"',
+      'href="/markets"',
+      'href="/markets?tab=news"',
       'href="/category/trending"',
+      'href="/category/hot"',
       'href="/new-tokens"',
       'href="/category/token"',
       'href="/category/stablecoin"',
@@ -99,12 +102,29 @@ describe("CategoryBar and RootLayout shell", () => {
     ]) {
       expect(html).not.toContain(movedHref);
     }
-    expect(html).toContain('aria-current="page"');
+    expect(html.indexOf(">Home<")).toBeLessThan(html.indexOf(">Market<"));
+    expect(html.indexOf(">Market<")).toBeLessThan(html.indexOf(">News<"));
+    expect(html.indexOf(">News<")).toBeLessThan(html.indexOf(">Trending<"));
+    expect(html).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
+    expect(html).not.toMatch(/aria-current="page"[^>]*>Trending</);
     expect(html).toContain(">New<span");
     expect(html).not.toMatch(/ style\s*=/);
+
+    const marketHtml = markup(<CategoryBar pathname="/markets" />);
+    expect(marketHtml).toMatch(/aria-current="page"[^>]*href="\/markets"[^>]*>Market</);
+    const newsHtml = markup(<CategoryBar pathname="/markets" search="?tab=news" />);
+    expect(newsHtml).toMatch(/aria-current="page"[^>]*href="\/markets\?tab=news"[^>]*>News</);
   });
 
-  it("resolves canonical slugs, legacy aliases, and token pages to their active Type tab", () => {
+  it("resolves Primary, Discover, canonical slugs, legacy aliases, and token pages to their active tab", () => {
+    expect(resolveCategoryTabHref("/")).toBe("/");
+    expect(resolveCategoryTabHref(null)).toBe("/");
+    expect(resolveCategoryTabHref("/markets")).toBe("/markets");
+    expect(resolveCategoryTabHref("/markets", "?tab=news")).toBe("/markets?tab=news");
+    expect(resolveCategoryTabHref("/markets", "", "#news")).toBe("/markets?tab=news");
+    expect(resolveCategoryTabHref("/category/trending")).toBe("/category/trending");
+    expect(resolveCategoryTabHref("/category/hot")).toBe("/category/hot");
+    expect(resolveCategoryTabHref("/new-tokens")).toBe("/new-tokens");
     expect(resolveCategoryTabHref("/category/tokens")).toBe("/category/token");
     expect(resolveCategoryTabHref("/category/stables")).toBe("/category/stablecoin");
     expect(resolveCategoryTabHref("/category/stablecoins")).toBe("/category/stablecoin");
