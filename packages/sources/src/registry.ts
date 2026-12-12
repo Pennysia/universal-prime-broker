@@ -13,6 +13,7 @@ import { BITGET_ENTRY } from "./bitget/entry";
 import { DEBRIDGE_ENTRY } from "./debridge/entry";
 import { DELORA_ENTRY } from "./delora/entry";
 import { DFLOW_ENTRY } from "./dflow/entry";
+import { DIRECT_AMM_ENTRY } from "./direct-amm/entry";
 import { HASHFLOW_ENTRY } from "./hashflow/entry";
 import { createJupiterProvider } from "./jupiter/provider";
 import { JUPITER_RULES } from "./jupiter/rules";
@@ -95,6 +96,7 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
   LIFI_ENTRY,
   RELAY_ENTRY,
   DEBRIDGE_ENTRY,
+  DIRECT_AMM_ENTRY,
 ]);
 
 export interface ProviderAvailability {

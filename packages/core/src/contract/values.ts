@@ -45,6 +45,7 @@ export const ProviderIdSchema = picklistOf<ProviderId>({
   lifi: true,
   relay: true,
   debridge: true,
+  direct_amm: true,
 });
 
 export const SourceIdSchema = picklistOf<SourceId>({
@@ -69,6 +70,7 @@ export const SourceIdSchema = picklistOf<SourceId>({
   lifi: true,
   relay: true,
   debridge: true,
+  direct_amm: true,
 });
 
 export const PlanIdSchema = picklistOf<PlanId>({ keyless: true, demo: true, analyst: true });

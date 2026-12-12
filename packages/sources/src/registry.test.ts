@@ -1,6 +1,7 @@
 import { address } from "@solana/kit";
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
+import { DIRECT_AMM_RULES } from "@upb/solana/amm/registry";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
@@ -87,11 +88,13 @@ describe("createProviderRegistry", () => {
       ["lifi", "aggregator", false, false],
       ["relay", "intent", false, false],
       ["debridge", "intent", false, false],
+      ["direct_amm", "amm", false, false],
     ]);
     expect(registry.get("raptor")?.id).toBe("raptor");
     expect(registry.get("lifi")?.id).toBe("lifi");
     expect(registry.get("relay")?.id).toBe("relay");
     expect(registry.get("debridge")?.id).toBe("debridge");
+    expect(registry.get("direct_amm")?.id).toBe("direct_amm");
     expect(registry.get("zerox")).toBeNull();
     expect(registry.rules()).toEqual([
       ...JUPITER_RULES,
@@ -100,6 +103,7 @@ describe("createProviderRegistry", () => {
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
+      ...DIRECT_AMM_RULES,
     ]);
   });
 
@@ -112,6 +116,7 @@ describe("createProviderRegistry", () => {
       "lifi",
       "relay",
       "debridge",
+      "direct_amm",
     ]);
   });
 
@@ -119,7 +124,7 @@ describe("createProviderRegistry", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists all 18 providers: keyless enabled and keyed as needsKey without credentials", () => {
+  it("lists all 19 providers: keyless enabled and keyed as needsKey without credentials", () => {
     expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
     expect(providerAvailability(keyless)).toEqual([
       { id: "jupiter", enabled: true, needsKey: false },
@@ -140,10 +145,11 @@ describe("createProviderRegistry", () => {
       { id: "lifi", enabled: true, needsKey: false },
       { id: "relay", enabled: true, needsKey: false },
       { id: "debridge", enabled: true, needsKey: false },
+      { id: "direct_amm", enabled: true, needsKey: false },
     ]);
   });
 
-  it("enables all 18 providers in PROVIDER_ORDER when every credential is complete", () => {
+  it("enables all 19 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
@@ -182,6 +188,7 @@ describe("createProviderRegistry", () => {
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
+      ...DIRECT_AMM_RULES,
     ]);
   });
 });
@@ -211,6 +218,7 @@ describe("buildRegistry", () => {
       "lifi",
       "relay",
       "debridge",
+      "direct_amm",
     ]);
     expect(registry.rules()).toContain(RULE);
   });

@@ -24,7 +24,8 @@ export type ProviderId =
   | "sunrise"
   | "lifi"
   | "relay"
-  | "debridge";
+  | "debridge"
+  | "direct_amm";
 /** aggregator: routes over pools; rfq: market maker signs firm price; intent: solver/cross-chain; amm: direct on-chain. */
 export type ProviderKind = "aggregator" | "rfq" | "intent" | "amm";
 
@@ -47,6 +48,7 @@ export const PROVIDER_ORDER: readonly ProviderId[] = [
   "lifi",
   "relay",
   "debridge",
+  "direct_amm",
 ];
 
 export interface QuoteRequest {

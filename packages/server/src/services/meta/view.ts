@@ -48,6 +48,7 @@ const KEYED_WHEN_OFF: Readonly<Record<ProviderId, boolean>> = {
   lifi: false,
   relay: false,
   debridge: false,
+  direct_amm: false,
 };
 
 /** Every known provider in PROVIDER_ORDER, on or off. */

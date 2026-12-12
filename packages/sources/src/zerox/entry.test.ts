@@ -71,6 +71,7 @@ describe("ZEROX_ENTRY", () => {
       "lifi",
       "relay",
       "debridge",
+      "direct_amm",
     ]);
     expect(registry.rules()).toContainEqual(ZEROX_RULES[0]);
   });
