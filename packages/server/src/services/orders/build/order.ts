@@ -22,6 +22,7 @@ import type { ProviderRegistry } from "@upb/sources/types";
 import type { OrderStore, QuoteApi } from "../../../apis";
 import type { RandomFn } from "../../../module";
 import type { ContextBook } from "../context";
+import type { LegResolver } from "./mint-leg";
 import { prepare } from "./pipeline";
 import { requote } from "./requote";
 import type { BlockhashReader } from "./rpc-cache";
@@ -45,6 +46,7 @@ export interface BuildDeps {
   senderOn: boolean;
   rent(size: number): Promise<Lamports>;
   latestBlockhash?: BlockhashReader;
+  resolveLeg?: LegResolver;
   store: Pick<OrderStore, "put">;
   contexts: Pick<ContextBook, "put">;
 }
@@ -65,8 +67,10 @@ export async function buildOrder(
   const quoted = quote.loadQuotedOffer(request.quoteId, request.offerId, call.now);
   if (quoted === null) throw new ApiError("quote_expired", "The quote has expired");
   const { offer } = quoted;
-  const sell = legOf(offer.sell.mint);
-  const buy = legOf(offer.out.mint);
+  const sell =
+    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.sell.mint) : legOf(offer.sell.mint);
+  const buy =
+    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.out.mint) : legOf(offer.out.mint);
   const { provider, parts } = await requote(deps.providers, quoted, request.taker, {
     fetch: deps.fetch,
     clock: deps.clock,

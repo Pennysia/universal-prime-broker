@@ -1,11 +1,4 @@
-/**
- * Composition helper mounting the extended backend routes onto the API server:
- * - Market & token intelligence (charts, pools, trades, holders, depth, SSE stream)
- * - Account, portfolio, order history CSV, delivery accuracy, and sign-only withdraw
- * - Web Push VAPID price alerts
- * - New-token launchpad scanner & safety gates
- * - Solana perps multi-venue comparison & order guardrails
- */
+/** Composition helper mounting extended backend routes (market, account, alerts, launchpad, perps). */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Config } from "@upb/config/schema";
@@ -31,6 +24,7 @@ import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { viewOf } from "./services/orders/view";
 import { createPerpsAccountLoader } from "./services/perps/account";
+import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
 import type { PerpsGuardrailConfig, PerpsVenueId } from "./services/perps/types";
@@ -150,26 +144,16 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     cache,
   } = input;
   const ext = config.extensions;
+  const pacificaApiKey = ext.perps.pacificaApiKey;
 
-  const perpsVenues = createPerpsVenueRegistry({
-    fetchFn,
-    clock,
-    cache,
-    rpc,
-    pacificaApiKey: ext.perps.pacificaApiKey,
-  });
-  const perpsOrderbook = createPerpsOrderbookLoader({
-    fetchFn,
-    clock,
-    cache,
-    pacificaApiKey: ext.perps.pacificaApiKey,
-  });
+  const perpsVenues = createPerpsVenueRegistry({ fetchFn, clock, cache, rpc, pacificaApiKey });
+  const perpsOrderbook = createPerpsOrderbookLoader({ fetchFn, clock, cache, pacificaApiKey });
   const perpsAccount = createPerpsAccountLoader({
     fetchFn,
     clock,
     cache,
     venues: perpsVenues,
-    pacificaApiKey: ext.perps.pacificaApiKey,
+    pacificaApiKey,
   });
 
   const marketProRoutes = createMarketProRoutes({
@@ -280,6 +264,17 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     orderbook: perpsOrderbook,
     account: perpsAccount,
   });
+  const perpsOrderRoutes = createPerpsOrderRoutes({
+    venues: perpsVenues,
+    config: perpsConfig,
+    rpc,
+    sender,
+    fetchFn,
+    clock,
+    log,
+    random,
+    pacificaApiKey,
+  });
 
   return {
     routes: [
@@ -289,9 +284,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...alertRoutes,
       ...launchpadRoutes,
       ...perpsRoutes,
+      ...perpsOrderRoutes,
     ],
-    stop() {
-      market.closeStreams();
-    },
+    stop: () => market.closeStreams(),
   };
 }

@@ -1,0 +1,175 @@
+/**
+ * Non-custodial Perps order builder (`POST /api/v1/perps/orders/build`).
+ * Dispatches Pacifica off-chain signing messages (`kind: "message"`) and compiles/simulates
+ * Solana v0 transactions (`kind: "transaction"`) with strict zero-approval checks.
+ */
+import { createHash } from "node:crypto";
+import { unixMs } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
+import type { Clock, FetchFn, Logger } from "@upb/core/model/runtime";
+import { hasForbiddenTokenApproval } from "@upb/solana/perps/pacifica";
+import { setComputeUnitLimit, setComputeUnitPrice } from "@upb/solana/tx/builders";
+import { compileV0 } from "@upb/solana/tx/compile";
+import { writableAccounts } from "@upb/solana/tx/policy/check";
+import { unsignedTransaction } from "@upb/solana/tx/serialize";
+import type { Address, Ix, Rpc } from "@upb/solana/types";
+import type { RandomFn } from "../../module";
+import { buildPacificaMessages } from "./order-build-pacifica";
+import { buildVenueInstructions } from "./order-build-tx";
+import { PERPS_TICKET_TTL_MS, type PerpsOrderStore } from "./order-store";
+import type { PerpsOrderBuildRequest, PerpsOrderBuildResponse } from "./order-types";
+import { normalizeBookSymbol } from "./orderbook";
+import type { PerpsGuardrailConfig } from "./types";
+import type { PerpsVenueRegistry } from "./venues";
+
+export interface PerpsOrderBuildDeps {
+  readonly venues: PerpsVenueRegistry;
+  readonly config: PerpsGuardrailConfig;
+  readonly store: PerpsOrderStore;
+  readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction">;
+  readonly fetchFn: FetchFn;
+  readonly clock: Clock;
+  readonly log: Logger;
+  readonly random: RandomFn;
+  readonly phoenixBaseUrl?: string;
+}
+
+const newOrderId = (random: RandomFn): string =>
+  `po_${Buffer.from(random(12)).toString("base64url")}`;
+
+export async function buildPerpsOrder(
+  deps: PerpsOrderBuildDeps,
+  req: PerpsOrderBuildRequest,
+  signal: AbortSignal,
+): Promise<PerpsOrderBuildResponse> {
+  const now = deps.clock.now();
+  if (req.action === "open" && !deps.config.perpsEnabled) {
+    throw new ApiError("unavailable", "Perpetuals opens are paused", { reason: "perps_disabled" });
+  }
+  if (!deps.config.allowedVenues.includes(req.venue)) {
+    throw new ApiError("policy_refused", `Venue '${req.venue}' is not enabled`, {
+      code: "venue_not_allowed",
+    });
+  }
+
+  const symbolUpper = req.symbol.trim().toUpperCase();
+  const bookSymbol = normalizeBookSymbol(symbolUpper) ?? symbolUpper;
+  const walletAddr = req.wallet as Address;
+  const orderId = newOrderId(deps.random);
+  const expiresAt = unixMs(now + PERPS_TICKET_TTL_MS);
+
+  if (req.venue === "pacifica" && req.action !== "deposit") {
+    const { messages, review } = await buildPacificaMessages({
+      req,
+      symbolUpper,
+      bookSymbol,
+      now,
+      venues: deps.venues,
+      config: deps.config,
+      random: deps.random,
+      signal,
+    });
+    deps.store.put({
+      orderId,
+      venue: "pacifica",
+      action: req.action,
+      symbol: symbolUpper,
+      wallet: req.wallet,
+      kind: "message",
+      messages,
+      review,
+      createdAt: now,
+      expiresAt,
+      status: "built",
+      venueOrderId: null,
+      signature: null,
+      updatedAt: now,
+    });
+    deps.log.info("order.perps_built", { venue: "pacifica", action: req.action, kind: "message" });
+    return {
+      orderId,
+      venue: "pacifica",
+      action: req.action,
+      kind: "message",
+      messages: messages.map(({ id, type, signingBytesB64, summary }) => ({
+        id,
+        type,
+        signingBytesB64,
+        summary,
+      })),
+      expiresAt,
+      review,
+    };
+  }
+
+  const { venueIxs, review } = await buildVenueInstructions({
+    req,
+    symbolUpper,
+    walletAddr,
+    now,
+    venues: deps.venues,
+    config: deps.config,
+    fetchFn: deps.fetchFn,
+    random: deps.random,
+    ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),
+    signal,
+  });
+  const ixs: Ix[] = [setComputeUnitLimit(200_000), setComputeUnitPrice(5_000n), ...venueIxs];
+
+  if (hasForbiddenTokenApproval(ixs)) {
+    throw new ApiError("policy_refused", "Token approvals are never permitted", {
+      code: "approval",
+    });
+  }
+
+  const bh = await deps.rpc.getLatestBlockhash();
+  const keepStatic = new Set<Address>();
+  for (const ix of ixs) {
+    keepStatic.add(ix.programAddress);
+    for (const a of ix.accounts) keepStatic.add(a.address);
+  }
+  const compiled = compileV0({
+    payer: walletAddr,
+    instructions: ixs,
+    blockhash: bh.blockhash,
+    tables: [],
+    keepStatic,
+  });
+  const wire = unsignedTransaction(compiled.message);
+  const sim = await deps.rpc.simulateTransaction(wire, writableAccounts(ixs));
+  if (sim.err !== null) {
+    throw new ApiError("simulation_failed", "Perps transaction failed simulation", {
+      reason: "simulation_error",
+    });
+  }
+
+  const messageHash = createHash("sha256").update(compiled.message).digest("hex");
+  deps.store.put({
+    orderId,
+    venue: req.venue,
+    action: req.action,
+    symbol: symbolUpper,
+    wallet: req.wallet,
+    kind: "transaction",
+    txMessage: compiled.message,
+    messageHash,
+    review,
+    createdAt: now,
+    expiresAt,
+    status: "built",
+    venueOrderId: null,
+    signature: null,
+    updatedAt: now,
+  });
+  deps.log.info("order.perps_built", { venue: req.venue, action: req.action, kind: "transaction" });
+  return {
+    orderId,
+    venue: req.venue,
+    action: req.action,
+    kind: "transaction",
+    transactionB64: Buffer.from(wire).toString("base64"),
+    messageHash,
+    expiresAt,
+    review,
+  };
+}

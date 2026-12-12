@@ -68,6 +68,8 @@ export const DECLARED_EVENTS = {
   "coingecko.second_candles_refused": [],
   "order.built": ["provider", "checks"],
   "order.sent": ["outcome", "rpc", "sender"],
+  "order.perps_built": ["venue", "action", "kind"],
+  "order.perps_submitted": ["venue", "action", "status"],
   "order.on_chain": ["state"],
   "order.receipt_unread": ["reads"],
   "order.receipt_refused": ["reason"],

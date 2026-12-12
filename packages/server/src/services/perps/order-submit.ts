@@ -1,0 +1,184 @@
+/**
+ * Non-custodial Perps order submitter (`POST /api/v1/perps/orders/:id/submit`).
+ * - For `kind: "message"` (Pacifica): verifies every Ed25519 signature over the exact stored
+ *   canonical signing bytes against the wallet's public key, then relays to Pacifica REST.
+ * - For `kind: "transaction"` (Jupiter Perps / Phoenix / Pacifica deposit): verifies exact
+ *   stored message bytes & Ed25519 signature via `verifySigned`, then sends our own serialization.
+ */
+import { base58Decode, base58Encode } from "@upb/core/model/base58";
+import { ApiError } from "@upb/core/model/errors";
+import type { Clock, FetchFn, Logger, Secret } from "@upb/core/model/runtime";
+import { buildPacificaSignedBody, verifyEd25519Message } from "@upb/solana/perps/pacifica";
+import type { Sender } from "@upb/solana/send/sender";
+import { signedTransaction } from "@upb/solana/tx/serialize";
+import { SIGNATURE_BYTES, verifySigned } from "@upb/solana/tx/verify-signed";
+import type { Address, Rpc } from "@upb/solana/types";
+import type { PerpsOrderStore } from "./order-store";
+import type { PerpsOrderSubmitRequest, PerpsOrderSubmitResponse } from "./order-types";
+import { PACIFICA_BASE_URL } from "./venues";
+
+export interface PerpsOrderSubmitDeps {
+  readonly store: PerpsOrderStore;
+  readonly rpc: Pick<Rpc, "sendTransaction">;
+  readonly sender?: Sender | null;
+  readonly fetchFn: FetchFn;
+  readonly clock: Clock;
+  readonly log: Logger;
+  readonly pacificaBaseUrl?: string;
+  readonly pacificaApiKey?: Secret | null;
+}
+
+function decodeSignature64(raw: string): Uint8Array | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  const b58 = base58Decode(trimmed);
+  if (b58 !== null && b58.length === SIGNATURE_BYTES) return b58;
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(trimmed)) {
+    const b64 = Buffer.from(trimmed, "base64");
+    if (b64.length === SIGNATURE_BYTES) return new Uint8Array(b64);
+  }
+  return null;
+}
+
+export async function submitPerpsOrder(
+  deps: PerpsOrderSubmitDeps,
+  orderId: string,
+  body: PerpsOrderSubmitRequest,
+  signal: AbortSignal,
+): Promise<PerpsOrderSubmitResponse> {
+  const ticket = deps.store.get(orderId);
+  if (ticket === null) {
+    throw new ApiError("not_found", "Perps order ticket not found");
+  }
+  const now = deps.clock.now();
+  if (now >= ticket.expiresAt) {
+    throw new ApiError("quote_expired", "Perps order ticket has expired");
+  }
+  if (ticket.status !== "built") {
+    throw new ApiError("order_state", `Perps order is already ${ticket.status}`);
+  }
+
+  const walletAddr = ticket.wallet as Address;
+
+  if (ticket.kind === "message") {
+    if (!("signatures" in body) || !Array.isArray(body.signatures)) {
+      throw new ApiError("bad_request", "Expected signatures array for message ticket");
+    }
+    const storedMsgs = ticket.messages ?? [];
+    if (storedMsgs.length === 0) {
+      throw new ApiError("internal", "Ticket missing signing messages");
+    }
+
+    const sigById = new Map<string, string>();
+    for (const s of body.signatures) sigById.set(s.id, s.signature);
+
+    const verified: { msg: (typeof storedMsgs)[number]; sig58: string }[] = [];
+
+    for (const msg of storedMsgs) {
+      const rawSig = sigById.get(msg.id);
+      if (rawSig === undefined) {
+        throw new ApiError("bad_request", `Missing signature for message '${msg.id}'`);
+      }
+      const sigBytes = decodeSignature64(rawSig);
+      if (sigBytes === null) {
+        throw new ApiError("signature_invalid", `Invalid 64-byte signature for '${msg.id}'`);
+      }
+      const ok = await verifyEd25519Message(msg.signingBytes, sigBytes, walletAddr);
+      if (!ok) {
+        throw new ApiError("signature_invalid", `Ed25519 signature invalid for '${msg.id}'`);
+      }
+      verified.push({ msg, sig58: base58Encode(sigBytes) });
+    }
+
+    const base = deps.pacificaBaseUrl ?? PACIFICA_BASE_URL;
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      accept: "application/json",
+    };
+    if (deps.pacificaApiKey != null) {
+      headers["PF-API-KEY"] = deps.pacificaApiKey.reveal();
+    }
+
+    let venueOrderId: string | null = null;
+    let lastSig: string | null = null;
+
+    for (const { msg, sig58 } of verified) {
+      lastSig = sig58;
+      const res = await deps.fetchFn(`${base}${msg.endpoint}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(buildPacificaSignedBody(msg.payload, ticket.wallet, sig58)),
+        signal,
+      });
+      if (!res.ok) {
+        deps.store.complete(orderId, { status: "failed" });
+        throw new ApiError("upstream_unavailable", `Pacifica rejected ${msg.type} (${res.status})`);
+      }
+      const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const data =
+        json !== null && typeof json["data"] === "object" && json["data"] !== null
+          ? (json["data"] as Record<string, unknown>)
+          : json;
+      const rawOrderId = data?.["order_id"];
+      if (typeof rawOrderId === "string" || typeof rawOrderId === "number") {
+        venueOrderId = String(rawOrderId);
+      }
+    }
+
+    const finalStatus: "submitted" | "filled" =
+      ticket.action === "open" || ticket.action === "close" ? "filled" : "submitted";
+    deps.store.complete(orderId, {
+      status: finalStatus,
+      venueOrderId,
+      signature: lastSig,
+    });
+    deps.log.info("order.perps_submitted", {
+      venue: ticket.venue,
+      action: ticket.action,
+      status: finalStatus,
+    });
+    return {
+      orderId,
+      venue: ticket.venue,
+      status: finalStatus,
+      venueOrderId,
+      signature: lastSig,
+    };
+  }
+
+  // Transaction ticket: verify exact stored message bytes & send our own serialization.
+  if (!("signedTransaction" in body) || typeof body.signedTransaction !== "string") {
+    throw new ApiError("bad_request", "Expected signedTransaction for transaction ticket");
+  }
+  if (ticket.txMessage === undefined) {
+    throw new ApiError("internal", "Ticket missing stored transaction message");
+  }
+  const clientWire = new Uint8Array(Buffer.from(body.signedTransaction.trim(), "base64"));
+  const sig = await verifySigned(clientWire, ticket.txMessage, walletAddr);
+  const ourWire = signedTransaction(sig, ticket.txMessage);
+  const sig58 = base58Encode(sig);
+
+  if (deps.sender != null) {
+    try {
+      await deps.sender.send(ourWire);
+    } catch {
+      await deps.rpc.sendTransaction(ourWire);
+    }
+  } else {
+    await deps.rpc.sendTransaction(ourWire);
+  }
+
+  deps.store.complete(orderId, { status: "submitted", signature: sig58 });
+  deps.log.info("order.perps_submitted", {
+    venue: ticket.venue,
+    action: ticket.action,
+    status: "submitted",
+  });
+  return {
+    orderId,
+    venue: ticket.venue,
+    status: "submitted",
+    venueOrderId: null,
+    signature: sig58,
+  };
+}

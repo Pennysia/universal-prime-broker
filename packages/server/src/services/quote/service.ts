@@ -19,7 +19,7 @@ import { fanOut, HARD_DEADLINE_MS } from "./fanout";
 import { quoteFees } from "./fees";
 import { loadReference } from "./reference";
 import type { RentBook } from "./rent";
-import { type Pair, requirePair } from "./request";
+import { type AsyncTokenLookup, type Pair, requirePair, requirePairAsync } from "./request";
 
 export interface QuoteServiceDeps {
   fetch: FetchFn;
@@ -31,6 +31,8 @@ export interface QuoteServiceDeps {
   coingecko: Pick<CoinGecko, "shopPrices">;
   rent: Pick<RentBook, "now">;
   senderOn: boolean;
+  /** Optional dynamic token resolver for verified Solana ecosystem tokens beyond REVIEWED_TOKENS. */
+  resolveToken?: AsyncTokenLookup;
 }
 
 export interface QuoteService extends QuoteApi {
@@ -92,7 +94,10 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
 
   return {
     async quote(request): Promise<QuoteBook> {
-      const pair = requirePair(request);
+      const pair =
+        deps.resolveToken !== undefined
+          ? await requirePairAsync(request, deps.resolveToken)
+          : requirePair(request);
       const entry = await cache.get(quoteKey(request), () => load(request, pair));
       return entry.book;
     },

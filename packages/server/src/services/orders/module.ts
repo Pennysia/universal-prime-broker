@@ -6,6 +6,7 @@ import type { FetchFn } from "@upb/core/model/runtime";
 import { createSender } from "@upb/solana/send/sender";
 import type { AppModule } from "../../module";
 import { createOrdersApi } from "./api";
+import { createLegResolver } from "./build/mint-leg";
 import { buildOrder } from "./build/order";
 import { createBlockhashCache, createRentCache } from "./build/rpc-cache";
 import { createContextBook } from "./context";
@@ -33,6 +34,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
       });
       const rent = createRentCache(ctx.rpc, ctx.clock);
       const latestBlockhash = createBlockhashCache(ctx.rpc, ctx.clock);
+      const resolveLeg = createLegResolver(ctx.rpc, ctx.clock);
       const senderUrl = ctx.config.solana.senderUrl;
       const sender =
         senderUrl === null
@@ -58,6 +60,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               senderOn: sender !== null,
               rent,
               latestBlockhash,
+              resolveLeg,
               store: ctx.stores.orders,
               contexts,
             },

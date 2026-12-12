@@ -48,6 +48,26 @@ export function requirePair(
   return result.pair;
 }
 
+export type AsyncTokenLookup = (mint: Mint) => Promise<TokenInfo | null>;
+
+/** Async pair lookup supporting both reviewed and verified on-chain Solana ecosystem tokens. */
+export async function requirePairAsync(
+  request: Pick<QuoteRequest, "sell" | "buy">,
+  lookup: AsyncTokenLookup,
+): Promise<Pair> {
+  if (request.sell === request.buy) {
+    throw new ApiError("bad_request", "pair refused", { reason: "same_mint" });
+  }
+  const [sell, buy] = await Promise.all([lookup(request.sell), lookup(request.buy)]);
+  if (sell === null) {
+    throw new ApiError("bad_request", "pair refused", { reason: "sell_not_reviewed" });
+  }
+  if (buy === null) {
+    throw new ApiError("bad_request", "pair refused", { reason: "buy_not_reviewed" });
+  }
+  return { sell, buy };
+}
+
 /** The minimum the user signs for a quoted out: floorAfterSlippage, rounded down. */
 export function ourFloor(out: Raw, request: Pick<QuoteRequest, "slippageBps">): Raw {
   return floorAfterSlippage(out, request.slippageBps);

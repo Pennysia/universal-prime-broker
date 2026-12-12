@@ -1,3 +1,5 @@
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
+import type { CoinGecko } from "@upb/coingecko/types";
 import { encode } from "@upb/core/contract/codec";
 import { QuoteBookSchema } from "@upb/core/contract/quote";
 import type { QuoteRequest } from "@upb/core/model/offer";
@@ -9,9 +11,10 @@ import type { AppModule } from "../../module";
 import { createRentBook } from "./rent";
 import { QUOTE_QUERY } from "./request";
 import { createQuoteService } from "./service";
+import { createTokenResolver } from "./token-resolver";
 
-export const QUOTE_GLOBAL_LIMIT = { perMinute: 120, concurrency: 12 } as const;
-export const QUOTE_WALLET_LIMIT = { perMinute: 30, burst: 10 } as const;
+export const QUOTE_GLOBAL_LIMIT = { perMinute: 240, concurrency: 20 } as const;
+export const QUOTE_WALLET_LIMIT = { perMinute: 90, burst: 25 } as const;
 
 export interface QuoteModuleOptions {
   /** The fetch providers call through. */
@@ -30,6 +33,11 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         log: ctx.log,
         name: "quote.rent",
       });
+      const resolver = createTokenResolver({
+        rpc: ctx.rpc,
+        coingecko: ctx.coingecko as CoinGecko & Partial<CoinGeckoExtras>,
+        clock: ctx.clock,
+      });
       const service = createQuoteService({
         fetch: options.fetch,
         clock: ctx.clock,
@@ -40,6 +48,7 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         coingecko: ctx.coingecko,
         rent,
         senderOn: ctx.config.solana.senderUrl !== null,
+        resolveToken: (m) => resolver.resolve(m),
       });
       const walletLimiter = createRateLimiter({ clock: ctx.clock });
 
@@ -48,7 +57,7 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         path: "/api/v1/quote",
         access: "public",
         limit: {
-          perClient: { perMinute: 30, burst: 10 },
+          perClient: { perMinute: 90, burst: 25 },
           global: QUOTE_GLOBAL_LIMIT,
         },
         query: QUOTE_QUERY,
