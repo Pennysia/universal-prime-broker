@@ -1,18 +1,19 @@
 "use client";
 
 /**
- * Pure-SVG chart canvas for `MultiRangeChart`:
- * - Dot-matrix mode (default): 6px-pitch 8-level LED dot field (`buildPixelDotField`).
- * - Candlestick mode: crisp OHLCV candles with wicks and subtle volume bars.
- * - Right-aligned Y-axis ticks + colored current-value pill, bottom X-axis timestamps, crosshair.
+ * Pure-SVG unified multi-series chart canvas: LED dot-matrix or OHLCV candles, bottom directional
+ * volume bars, dotted overlay lines, crosshair + snapped hover dots, and `<ChartHoverBubble />`.
  */
 
 import type { PointerEvent } from "react";
+import { buildHoverRows, ChartHoverBubble, nearestPointIndex } from "./ChartHoverBubble";
+import { ChartPriceMarks } from "./ChartPriceMarks";
 import {
   BASE_Y,
   buildCandleGeometry,
   type ChartGeometry,
   formatAxisValue,
+  type OverlayGeometry,
   PAD_LEFT,
   PAD_TOP,
   PLOT_H,
@@ -22,18 +23,28 @@ import {
   SVG_W,
   Y_AXIS_W,
 } from "./chart-geometry";
+import { VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
-import { buildPixelDotField, pixelDotOpacity, pixelDotWidth } from "./pixel-dots";
-import { type ChartMetric, type ChartMode, type ChartRange, formatAxisTime } from "./types";
+import {
+  type ChartMode,
+  type ChartRange,
+  formatAxisTime,
+  formatCandleTime,
+  type SeriesPoint,
+} from "./types";
 
 export { buildCandleGeometry, type ChartGeometry };
 
 export interface MultiRangeChartPlotProps {
   readonly symbol: string;
   readonly range: ChartRange;
-  readonly metric: ChartMetric;
   readonly mode: ChartMode;
+  readonly priceOn: boolean;
   readonly geometry: ChartGeometry;
+  readonly overlays: OverlayGeometry;
+  readonly volumePoints: readonly SeriesPoint[];
+  readonly volumePeriodMs: number | null;
+  readonly volumeOn: boolean;
   readonly toneColor: string;
   readonly activeIdx: number | null;
   readonly onHoverIndex: (idx: number | null) => void;
@@ -42,9 +53,13 @@ export interface MultiRangeChartPlotProps {
 export function MultiRangeChartPlot({
   symbol,
   range,
-  metric,
   mode,
+  priceOn,
   geometry,
+  overlays,
+  volumePoints,
+  volumePeriodMs,
+  volumeOn,
   toneColor,
   activeIdx,
   onHoverIndex,
@@ -55,14 +70,10 @@ export function MultiRangeChartPlot({
       ? (geometry.points[activeIdx] ?? null)
       : (geometry.points[total - 1] ?? null);
 
-  const dotField =
-    mode === "dots"
-      ? buildPixelDotField(
-          geometry.points,
-          { x: PAD_LEFT, y: PAD_TOP, width: PLOT_W, height: PLOT_H },
-          6,
-        )
-      : null;
+  const hasVolume = overlays.volumeBars.length > 0;
+  const hasLineOverlays = overlays.lines.length > 0;
+  const priceColor = hasLineOverlays ? "var(--chart-price)" : toneColor;
+  const dotHeight = hasVolume ? Math.round(PLOT_H * (1 - VOLUME_LIFT)) : PLOT_H;
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
     if (total < 2) return;
@@ -70,14 +81,37 @@ export function MultiRangeChartPlot({
     if (rect.width <= 0) return;
     const svgX = ((event.clientX - rect.left) / rect.width) * SVG_W;
     const clamped = Math.max(PAD_LEFT, Math.min(PAD_LEFT + PLOT_W, svgX));
-    const idx = Math.round(((clamped - PAD_LEFT) / PLOT_W) * (total - 1));
-    onHoverIndex(Math.max(0, Math.min(total - 1, idx)));
+    onHoverIndex(nearestPointIndex(geometry.points, clamped));
   };
+
+  const firstPrice = geometry.points[0]?.candle.o ?? geometry.points[0]?.candle.c ?? null;
+  const hoverChangePct =
+    activeIdx !== null && activePoint !== null && firstPrice !== null && firstPrice > 0
+      ? ((activePoint.candle.c - firstPrice) / firstPrice) * 100
+      : null;
+  const hoverRows =
+    activeIdx !== null && activePoint !== null
+      ? buildHoverRows(
+          overlays,
+          activeIdx,
+          activePoint.candle.t,
+          volumeOn,
+          volumePoints,
+          volumePeriodMs,
+        )
+      : [];
 
   const pillY = activePoint
     ? Math.max(PAD_TOP + 10, Math.min(BASE_Y - 10, activePoint.y))
     : PAD_TOP + 10;
-  const pillLabel = activePoint ? formatAxisValue(activePoint.candle.c, metric) : "—";
+  const pillLabel = activePoint ? formatAxisValue(activePoint.candle.c, "price") : "—";
+  const bubbleY =
+    activeIdx !== null && activePoint !== null
+      ? priceOn
+        ? activePoint.y
+        : (overlays.lines.map((l) => l.ys[activeIdx]).find((y) => y !== null && y !== undefined) ??
+          PAD_TOP + PLOT_H * 0.35)
+      : PAD_TOP;
 
   return (
     <div className={styles["plotWrap"]}>
@@ -85,7 +119,7 @@ export function MultiRangeChartPlot({
         className={styles["chartSvg"]}
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         role="img"
-        aria-label={`${symbol} ${range} ${metric === "mcap" ? "market cap" : "price"} chart`}
+        aria-label={`${symbol} ${range} price and market overlays chart`}
         onPointerMove={handlePointerMove}
         onPointerLeave={() => onHoverIndex(null)}
       >
@@ -102,85 +136,54 @@ export function MultiRangeChartPlot({
               strokeDasharray="2 4"
               vectorEffect="non-scaling-stroke"
             />
-            <text x={SVG_W - 4} y={tick.y + 3.5} textAnchor="end" className={styles["axisLabel"]}>
-              {formatAxisValue(tick.value, metric)}
-            </text>
+            {priceOn ? (
+              <text x={SVG_W - 4} y={tick.y + 3.5} textAnchor="end" className={styles["axisLabel"]}>
+                {formatAxisValue(tick.value, "price")}
+              </text>
+            ) : null}
           </g>
         ))}
 
-        {mode === "dots" && dotField !== null ? (
-          <>
-            {dotField.levels.map((d, lvl) =>
-              d ? (
-                <path
-                  // Fixed 8-bucket LED depth slots.
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed depth buckets 0..7.
-                  key={lvl}
-                  d={d}
-                  fill="none"
-                  stroke={toneColor}
-                  strokeWidth={pixelDotWidth(lvl)}
-                  strokeOpacity={pixelDotOpacity(lvl)}
-                  strokeLinecap="round"
-                />
-              ) : null,
-            )}
-            {dotField.end !== null ? (
-              <>
-                <circle
-                  cx={dotField.end.x}
-                  cy={dotField.end.y}
-                  r={7}
-                  fill={toneColor}
-                  fillOpacity={0.22}
-                />
-                <circle cx={dotField.end.x} cy={dotField.end.y} r={3.2} fill={toneColor} />
-              </>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {geometry.points.map((pt) =>
-              pt.volH > 0 ? (
-                <rect
-                  key={`v-${pt.candle.t}`}
-                  x={round1(pt.x - geometry.barW / 2)}
-                  y={round1(BASE_Y - pt.volH)}
-                  width={geometry.barW}
-                  height={pt.volH}
-                  fill="var(--border-strong)"
-                  fillOpacity={0.35}
-                />
-              ) : null,
-            )}
-            {geometry.points.map((pt) => {
-              const up = pt.candle.c >= pt.candle.o;
-              const fill = up ? "var(--chart-up)" : "var(--chart-down)";
-              const bodyTop = Math.min(pt.yOpen, pt.y);
-              const bodyH = Math.max(1.5, Math.abs(pt.y - pt.yOpen));
-              return (
-                <g key={pt.candle.t}>
-                  <line
-                    x1={pt.x}
-                    y1={pt.yHigh}
-                    x2={pt.x}
-                    y2={pt.yLow}
-                    stroke={fill}
-                    strokeWidth={1.2}
-                  />
-                  <rect
-                    x={round1(pt.x - geometry.barW / 2)}
-                    y={round1(bodyTop)}
-                    width={geometry.barW}
-                    height={round1(bodyH)}
-                    rx={1}
-                    fill={fill}
-                  />
-                </g>
-              );
-            })}
-          </>
-        )}
+        {overlays.volumeBars.map((bar) => (
+          <rect
+            key={bar.key}
+            x={bar.x}
+            y={bar.y}
+            width={bar.width}
+            height={bar.height}
+            rx={1}
+            fill={
+              bar.dir === "up"
+                ? "var(--chart-up)"
+                : bar.dir === "down"
+                  ? "var(--chart-down)"
+                  : "var(--chart-volume)"
+            }
+            fillOpacity={0.45}
+          />
+        ))}
+
+        {priceOn ? (
+          <ChartPriceMarks
+            mode={mode}
+            geometry={geometry}
+            priceColor={priceColor}
+            hasLineOverlays={hasLineOverlays}
+            dotHeight={dotHeight}
+          />
+        ) : null}
+
+        {overlays.lines.map((line) => (
+          <path
+            key={line.id}
+            d={line.path}
+            fill="none"
+            stroke={line.color}
+            strokeWidth={3}
+            strokeDasharray="0 6"
+            strokeLinecap="round"
+          />
+        ))}
 
         {activeIdx !== null && activePoint !== null ? (
           <>
@@ -194,28 +197,45 @@ export function MultiRangeChartPlot({
               strokeDasharray="3 3"
               vectorEffect="non-scaling-stroke"
             />
-            <line
-              x1={PAD_LEFT}
-              y1={activePoint.y}
-              x2={PAD_LEFT + PLOT_W}
-              y2={activePoint.y}
-              stroke="var(--chart-cursor)"
-              strokeWidth={1}
-              strokeDasharray="3 3"
-              vectorEffect="non-scaling-stroke"
-            />
-            <circle
-              cx={activePoint.x}
-              cy={activePoint.y}
-              r={4}
-              fill={toneColor}
-              stroke="var(--raised)"
-              strokeWidth={2}
+            {priceOn ? (
+              <circle
+                cx={activePoint.x}
+                cy={activePoint.y}
+                r={4.5}
+                fill={priceColor}
+                stroke="var(--raised)"
+                strokeWidth={2}
+              />
+            ) : null}
+            {overlays.lines.map((line) => {
+              const ly = line.ys[activeIdx];
+              if (ly === null || ly === undefined) return null;
+              return (
+                <circle
+                  key={`dot-${line.id}`}
+                  cx={activePoint.x}
+                  cy={ly}
+                  r={4}
+                  fill={line.color}
+                  stroke="var(--raised)"
+                  strokeWidth={1.5}
+                />
+              );
+            })}
+            <ChartHoverBubble
+              crossX={activePoint.x}
+              crossY={bubbleY}
+              priceOn={priceOn}
+              mode={mode}
+              candle={activePoint.candle}
+              timeLabel={formatCandleTime(activePoint.candle.t, range)}
+              changePct={hoverChangePct}
+              rows={hoverRows}
             />
           </>
         ) : null}
 
-        {activePoint !== null ? (
+        {priceOn && activePoint !== null ? (
           <g>
             <rect
               x={PAD_LEFT + PLOT_W + 6}
@@ -223,7 +243,7 @@ export function MultiRangeChartPlot({
               width={Y_AXIS_W - 8}
               height={20}
               rx={5}
-              fill={toneColor}
+              fill={priceColor}
             />
             <text
               x={PAD_LEFT + PLOT_W + 6 + (Y_AXIS_W - 8) / 2}

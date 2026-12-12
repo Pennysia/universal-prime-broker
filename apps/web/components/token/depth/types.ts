@@ -22,6 +22,22 @@ export interface SeriesPoint {
   readonly v: number;
 }
 
+export interface PricePoint {
+  readonly t: number;
+  readonly p: number;
+}
+
+export interface ChartOverlays {
+  readonly marketCap?: readonly SeriesPoint[];
+  readonly supply?: readonly SeriesPoint[];
+  readonly volume?: readonly SeriesPoint[];
+  readonly volumePeriodMs: number | null;
+  readonly volumeSource: "geckoterminal" | "coingecko" | null;
+  readonly holders?: readonly SeriesPoint[];
+  readonly liquidity?: readonly SeriesPoint[];
+  readonly traders?: readonly SeriesPoint[];
+}
+
 export interface CandlePoint {
   readonly t: number;
   readonly o: number;
@@ -36,7 +52,9 @@ export interface TokenChartResponse {
   readonly range: ChartRange;
   readonly poolAddress: string | null;
   readonly candles: readonly CandlePoint[];
+  readonly priceSeries?: readonly PricePoint[];
   readonly marketCapSeries?: readonly SeriesPoint[];
+  readonly overlays?: ChartOverlays;
   readonly source: "geckoterminal" | "coingecko" | null;
   readonly observedAt: UnixMs | null;
   readonly reason: string | null;
@@ -211,17 +229,13 @@ export function formatRawBalance(raw: string | null | undefined, decimals: numbe
   }
 }
 
-/** Formats price impact in integer basis points using `@upb/core/format` (`bps` or `%`). */
 export function formatImpactBps(impactBps: number | null | undefined): string {
   if (impactBps === null || impactBps === undefined || !Number.isFinite(impactBps)) return DASH;
-  const centi = BigInt(Math.round(impactBps * 100)) as CentiBps;
-  return formatBps(centi);
+  return formatBps(BigInt(Math.round(impactBps * 100)) as CentiBps);
 }
 
-/** Formats a percentage share (0..100) with two decimals, or em dash when non-finite. */
 export function formatSharePct(pct: number | null | undefined): string {
-  if (pct === null || pct === undefined || !Number.isFinite(pct)) return DASH;
-  return `${pct.toFixed(2)}%`;
+  return pct === null || pct === undefined || !Number.isFinite(pct) ? DASH : `${pct.toFixed(2)}%`;
 }
 
 /** Formats a past timestamp relative to `nowMs` (`14 s ago`, `3 min ago`, `5 h ago`, `2 d ago`). */
@@ -230,9 +244,7 @@ export function formatTimeAgo(timestampMs: number | null | undefined, nowMs: num
     return DASH;
   }
   const diff = Math.max(0, nowMs - timestampMs);
-  if (diff >= 48 * 3_600_000) {
-    return `${Math.floor(diff / 86_400_000)} d ago`;
-  }
+  if (diff >= 48 * 3_600_000) return `${Math.floor(diff / 86_400_000)} d ago`;
   const age = formatAge(diff, "exact");
   return age === DASH ? DASH : `${age} ago`;
 }
@@ -263,29 +275,23 @@ export function formatAxisTime(tsMs: number, range: ChartRange): string {
     return `${h12}:${pad2(d.getUTCMinutes())} ${suffix}`;
   }
   if (range === "ALL") return `${mon} '${String(d.getUTCFullYear()).slice(-2)}`;
-  if (range === "1Y") return `${mon} ${day}`;
   return `${mon} ${day}`;
 }
 
-/** SolanaFM explorer link for a validated Solana address. */
 export function solanafmUrl(address: string): string | null {
   return isAddress(address) ? `${SOLANAFM_ORIGIN}/address/${address}` : null;
 }
 
-/** GeckoTerminal token page link for a validated Solana mint. */
 export function geckoTokenUrl(mint: string): string | null {
   return isAddress(mint) ? `${GECKOTERMINAL_ORIGIN}/solana/tokens/${mint}` : null;
 }
 
-/** Decodes a URL-safe base64 VAPID public key into bytes without parseInt. */
+/** Decodes a URL-safe base64 VAPID public key into bytes. */
 export function base64UrlToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64Url.length % 4)) % 4);
   const standard = `${base64Url}${padding}`.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(standard);
-  const buffer = new ArrayBuffer(binary.length);
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }

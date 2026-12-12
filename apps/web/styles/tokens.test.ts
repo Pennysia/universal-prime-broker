@@ -33,6 +33,8 @@ describe("design tokens", () => {
       "--primary",
       "--on-primary",
       "--accent",
+      "--chart-price",
+      "--chart-volume",
     ]) {
       expect(defined.has(name), name).toBe(true);
     }

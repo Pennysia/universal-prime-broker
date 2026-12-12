@@ -325,6 +325,211 @@
   fill: var(--on-primary);
 }
 
+.overlaysFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.overlaysBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.overlayCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+.overlayCheck:hover,
+.overlayCheckOn {
+  color: var(--text);
+}
+
+.overlayCheck input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.overlayCheck:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.overlayCheckIdle,
+.overlayCheckIdle:hover {
+  color: var(--text-muted);
+  opacity: 0.58;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--chart-axis);
+}
+
+.swatchPrice {
+  background: var(--chart-price);
+}
+
+.swatchUp {
+  background: var(--chart-up);
+}
+
+.swatchDown {
+  background: var(--chart-down);
+}
+
+.swatchMarketCap {
+  background: var(--chart-s5);
+}
+
+.swatchHolders {
+  background: var(--chart-s1);
+}
+
+.swatchSupply {
+  background: var(--chart-s2);
+}
+
+.swatchVolume {
+  width: 8px;
+  height: 10px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--chart-up) 0 3px,
+    transparent 3px 5px,
+    var(--chart-down) 5px 8px
+  );
+}
+
+.swatchLiquidity {
+  background: var(--chart-s3);
+}
+
+.swatchTraders {
+  background: var(--chart-s4);
+}
+
+.overlayCheckIdle .swatch {
+  background: var(--chart-axis);
+}
+
+.sourceCredit a {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.sourceCredit a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.hoverBubble {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hoverValue {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+}
+
+.hoverMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.hoverUp {
+  color: var(--chart-up);
+  font-weight: var(--weight-medium);
+}
+
+.hoverDown {
+  color: var(--chart-down);
+  font-weight: var(--weight-medium);
+}
+
+.hoverOhlc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hoverRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.hoverRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.hoverRow dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.hoverRow dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
 /* ------------------------------------ TokenOrderbook ------------------------------------ */
 
 .obPane {

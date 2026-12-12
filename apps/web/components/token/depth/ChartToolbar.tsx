@@ -2,14 +2,14 @@
 
 /**
  * Chart toolbar row for `MultiRangeChart`:
- * - Left: `Price ▾` / `Market cap` selector + `1H 1D 1W 1M 1Y All` timeframe pills
+ * - Left: `1H 1D 1W 1M 1Y All` timeframe tabs with hover/focus preloading (`onPreviewRange`)
  * - Right: `Compare +` link + Dot-matrix / Candlestick mode toggle + Orderbook split-pane toggle
  */
 
 import Link from "next/link";
 import { cx } from "../../../lib/ui/cx";
 import styles from "./Depth.module.css";
-import { CHART_RANGES, type ChartMetric, type ChartMode, type ChartRange } from "./types";
+import { CHART_RANGES, type ChartMode, type ChartRange } from "./types";
 
 export const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
   "1H": "1H",
@@ -22,43 +22,28 @@ export const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
 
 export interface ChartToolbarProps {
   readonly symbol: string;
-  readonly metric: ChartMetric;
   readonly range: ChartRange;
   readonly mode: ChartMode;
   readonly orderbookOpen: boolean;
-  readonly onMetricChange: (next: ChartMetric) => void;
   readonly onRangeChange: (next: ChartRange) => void;
+  readonly onPreviewRange?: (next: ChartRange) => void;
   readonly onModeChange: (next: ChartMode) => void;
   readonly onToggleOrderbook: () => void;
 }
 
 export function ChartToolbar({
   symbol,
-  metric,
   range,
   mode,
   orderbookOpen,
-  onMetricChange,
   onRangeChange,
+  onPreviewRange,
   onModeChange,
   onToggleOrderbook,
 }: ChartToolbarProps) {
   return (
     <div className={styles["chartToolbar"]}>
       <div className={styles["toolbarLeft"]}>
-        <label className={styles["metricSelectWrap"]}>
-          <span className={styles["srOnly"]}>Chart metric</span>
-          <select
-            className={styles["metricSelect"]}
-            aria-label="Chart metric"
-            value={metric}
-            onChange={(e) => onMetricChange(e.target.value === "mcap" ? "mcap" : "price")}
-          >
-            <option value="price">Price</option>
-            <option value="mcap">Market cap</option>
-          </select>
-        </label>
-
         <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">
           {CHART_RANGES.map((option) => (
             <button
@@ -68,6 +53,8 @@ export function ChartToolbar({
               aria-selected={range === option}
               className={cx(styles["rangeTab"], range === option && styles["rangeTabActive"])}
               onClick={() => onRangeChange(option)}
+              onPointerEnter={onPreviewRange ? () => onPreviewRange(option) : undefined}
+              onFocus={onPreviewRange ? () => onPreviewRange(option) : undefined}
             >
               {RANGE_LABELS[option]}
             </button>
@@ -114,8 +101,7 @@ export function ChartToolbar({
             className={cx(styles["iconToggle"], mode === "candles" && styles["iconToggleOn"])}
             aria-pressed={mode === "candles"}
             aria-label="Candlestick chart"
-            title={metric === "mcap" ? "Candlesticks available for Price" : "Candlestick chart"}
-            disabled={metric === "mcap"}
+            title="Candlestick chart"
             onClick={() => onModeChange("candles")}
           >
             <svg

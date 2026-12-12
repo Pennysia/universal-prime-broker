@@ -51,6 +51,8 @@
   --promo-amber: #b25000;
 
   /* Charts (pure SVG attribute tokens). */
+  --chart-price: var(--text);
+  --chart-volume: var(--chart-axis);
   --chart-up: var(--positive);
   --chart-down: var(--negative);
   --chart-axis: #8d8d8d;

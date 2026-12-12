@@ -45,6 +45,30 @@ const SAMPLE_CHART: TokenChartResponse = {
     { t: NOW_MS - 3_600_000, o: 146, h: 151, l: 145, c: 149.5, v: 920_000 },
     { t: NOW_MS, o: 149.5, h: 155, l: 148, c: 154, v: 1_100_000 },
   ],
+  priceSeries: [
+    { t: NOW_MS - 3_600_000 * 3, p: 142 },
+    { t: NOW_MS - 3_600_000 * 2, p: 146 },
+    { t: NOW_MS - 3_600_000, p: 149.5 },
+    { t: NOW_MS, p: 154 },
+  ],
+  overlays: {
+    volume: [
+      { t: NOW_MS - 3_600_000 * 3, v: 500_000 },
+      { t: NOW_MS - 3_600_000 * 2, v: 750_000 },
+      { t: NOW_MS - 3_600_000, v: 920_000 },
+      { t: NOW_MS, v: 1_100_000 },
+    ],
+    volumePeriodMs: 3_600_000,
+    volumeSource: "geckoterminal",
+    marketCap: [
+      { t: NOW_MS - 3_600_000 * 3, v: 84_000_000_000 },
+      { t: NOW_MS, v: 91_000_000_000 },
+    ],
+    supply: [
+      { t: NOW_MS - 3_600_000 * 3, v: 591_000_000 },
+      { t: NOW_MS, v: 591_500_000 },
+    ],
+  },
   source: "geckoterminal",
   observedAt: NOW_MS,
   reason: null,
@@ -154,7 +178,7 @@ const SAMPLE_ORDERBOOK: OrderbookResponse = {
 };
 
 describe("MultiRangeChart and TokenOrderbook", () => {
-  it("renders all 6 timeframe pills, metric selector, dot-matrix LED paths, Compare+, and pool source note", () => {
+  it("renders 6 timeframe pills, multi-series overlay checkboxes (Price+Volume on), dot-matrix LED paths, and volume bars", () => {
     const dots = buildPixelDotField(
       [
         { x: 10, y: 80 },
@@ -181,18 +205,27 @@ describe("MultiRangeChart and TokenOrderbook", () => {
       expect(html).toContain('role="tab"');
       expect(html).toContain(`>${tf}</button>`);
     }
+    for (const label of [
+      "Price",
+      "Market cap",
+      "Holders",
+      "Circulation",
+      "Volume",
+      "Liquidity",
+      "Traders",
+    ]) {
+      expect(html).toContain(`>${label}<`);
+    }
     expect(html).toContain("Compare");
     expect(html).toContain('aria-label="Dot matrix chart"');
     expect(html).toContain('aria-label="Candlestick chart"');
     expect(html).toContain('aria-label="Show orderbook"');
     expect(html).toContain("<svg");
     expect(html).toContain("<path");
-    expect(html).toContain("High $154.00");
-    expect(html).toContain("Low $142.00");
-    expect(html).toContain("10.00%");
-    expect(html).toContain("GeckoTerminal");
+    expect(html).toContain("<rect");
+    expect(html).toContain("Source: CoinGecko");
+    expect(html).toContain("Vol: GeckoTerminal");
     expect(html).toContain(`https://www.geckoterminal.com/solana/pools/${POOL_ADDR}`);
-    expect(html).toContain("4 candles");
     expect(html).not.toContain("Pacifica + Phoenix L2");
   });
 

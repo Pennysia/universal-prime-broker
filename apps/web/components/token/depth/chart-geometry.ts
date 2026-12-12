@@ -1,9 +1,24 @@
 /**
- * Pure SVG coordinate projection and tick generation for `MultiRangeChartPlot`.
+ * Pure SVG coordinate projection, tick generation, and multi-series overlay geometry
+ * (directional volume bars + independent-scale dotted lines) for `MultiRangeChartPlot`.
  */
 
 import { formatCompact, formatUsd } from "../../../lib/market/catalog";
-import type { CandlePoint, ChartMetric } from "./types";
+import {
+  alignSeries,
+  barDirection,
+  barsInView,
+  enoughToDraw,
+  liftDomain,
+  OVERLAYS,
+  type OverlayId,
+  overlayDomain,
+  overlayPointsOf,
+  SERIES_SLACK_MS,
+  VOLUME_HEIGHT,
+  VOLUME_LIFT,
+} from "./chart-overlays";
+import type { CandlePoint, ChartMetric, ChartOverlays, ChartRange, SeriesPoint } from "./types";
 
 export const SVG_W = 720;
 export const SVG_H = 264;
@@ -14,7 +29,6 @@ export const PAD_BOTTOM = 28;
 export const PLOT_W = SVG_W - PAD_LEFT - Y_AXIS_W;
 export const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
 export const BASE_Y = PAD_TOP + PLOT_H;
-const VOL_H = 28;
 const Y_TICKS = 5;
 const X_TICKS = 6;
 
@@ -36,9 +50,36 @@ export interface ChartGeometry {
   readonly areaPath: string;
   readonly min: number;
   readonly max: number;
+  readonly tStart: number;
+  readonly tEnd: number;
   readonly barW: number;
   readonly yTicks: readonly { readonly y: number; readonly value: number }[];
   readonly xTicks: readonly { readonly x: number; readonly t: number }[];
+}
+
+export interface PlottedVolumeBar {
+  readonly key: string;
+  readonly x: number;
+  readonly width: number;
+  readonly y: number;
+  readonly height: number;
+  readonly dir: "up" | "down" | null;
+  readonly v: number;
+}
+
+export interface PlottedOverlayLine {
+  readonly id: OverlayId;
+  readonly label: string;
+  readonly color: string;
+  readonly path: string;
+  readonly values: readonly (number | null)[];
+  readonly ys: readonly (number | null)[];
+}
+
+export interface OverlayGeometry {
+  readonly volumeBars: readonly PlottedVolumeBar[];
+  readonly lines: readonly PlottedOverlayLine[];
+  readonly notes: Readonly<Partial<Record<OverlayId, string>>>;
 }
 
 function buildLinePath(points: readonly PlottedCandle[]): string {
@@ -52,32 +93,73 @@ function buildLinePath(points: readonly PlottedCandle[]): string {
   return path;
 }
 
+function buildSegmentedPath(
+  xs: readonly number[],
+  ys: readonly (number | null)[],
+  step: boolean,
+): string {
+  let d = "";
+  let open = false;
+  let prevY: number | null = null;
+  for (let i = 0; i < xs.length; i += 1) {
+    const x = xs[i];
+    const y = ys[i];
+    if (x === undefined || y === null || y === undefined) {
+      open = false;
+      prevY = null;
+      continue;
+    }
+    if (!open) {
+      d += `M${x} ${y}`;
+      open = true;
+    } else if (step && prevY !== null && prevY !== y) {
+      d += `L${x} ${prevY}L${x} ${y}`;
+    } else {
+      d += `L${x} ${y}`;
+    }
+    prevY = y;
+  }
+  return d;
+}
+
 export function buildCandleGeometry(
   candles: readonly CandlePoint[],
   useHighLow = false,
+  lift = 0,
 ): ChartGeometry {
-  const minVal = useHighLow
+  const minRaw = useHighLow
     ? Math.min(...candles.map((c) => c.l))
     : Math.min(...candles.map((c) => c.c));
-  const maxVal = useHighLow
+  const maxRaw = useHighLow
     ? Math.max(...candles.map((c) => c.h))
     : Math.max(...candles.map((c) => c.c));
-  const span = maxVal - minVal;
-  const maxVol = candles.reduce((acc, c) => (c.v !== null && c.v > acc ? c.v : acc), 0);
+  const rawSpan = maxRaw - minRaw;
+  const pad = rawSpan > 0 ? rawSpan * 0.04 : Math.max(Math.abs(maxRaw) * 0.01, 1e-6);
+  const baseDomain: [number, number] = [minRaw - pad, maxRaw + pad];
+  const [domLo, domHi] = lift > 0 ? liftDomain(baseDomain, lift) : baseDomain;
+  const domSpan = domHi - domLo;
+
+  const tStart = candles[0]?.t ?? 0;
+  const tEnd = candles[candles.length - 1]?.t ?? tStart;
+  const tSpan = tEnd - tStart;
   const lastIdx = Math.max(1, candles.length - 1);
 
+  const toX = (t: number, idx: number): number =>
+    tSpan > 0
+      ? round1(PAD_LEFT + ((t - tStart) / tSpan) * PLOT_W)
+      : round1(PAD_LEFT + (idx / lastIdx) * PLOT_W);
   const toY = (v: number): number =>
-    span === 0
+    domSpan === 0
       ? round1(PAD_TOP + PLOT_H / 2)
-      : round1(PAD_TOP + (1 - (v - minVal) / span) * PLOT_H);
+      : round1(PAD_TOP + (1 - (v - domLo) / domSpan) * PLOT_H);
 
   const points: PlottedCandle[] = candles.map((candle, i) => ({
-    x: round1(PAD_LEFT + (i / lastIdx) * PLOT_W),
+    x: toX(candle.t, i),
     y: toY(candle.c),
     yOpen: toY(candle.o),
     yHigh: toY(candle.h),
     yLow: toY(candle.l),
-    volH: maxVol > 0 && candle.v !== null && candle.v > 0 ? round1((candle.v / maxVol) * VOL_H) : 0,
+    volH: 0,
     candle,
   }));
 
@@ -87,11 +169,12 @@ export function buildCandleGeometry(
   const areaPath = first && last ? `${linePath}L${last.x} ${BASE_Y}L${first.x} ${BASE_Y}Z` : "";
   const barW = Math.max(2, Math.min(8, round1(PLOT_W / Math.max(12, candles.length) - 1.5)));
 
+  const tickZoneH = lift > 0 ? PLOT_H * (1 - lift) : PLOT_H;
   const yTicks = Array.from({ length: Y_TICKS }, (_, idx) => {
     const frac = idx / (Y_TICKS - 1);
     return {
-      y: round1(PAD_TOP + frac * PLOT_H),
-      value: maxVal - frac * span,
+      y: round1(PAD_TOP + frac * tickZoneH),
+      value: maxRaw - frac * rawSpan,
     };
   });
 
@@ -102,9 +185,106 @@ export function buildCandleGeometry(
     return { x: pt ? pt.x : PAD_LEFT, t: pt ? pt.candle.t : 0 };
   });
 
-  return { points, linePath, areaPath, min: minVal, max: maxVal, barW, yTicks, xTicks };
+  return {
+    points,
+    linePath,
+    areaPath,
+    min: minRaw,
+    max: maxRaw,
+    tStart,
+    tEnd,
+    barW,
+    yTicks,
+    xTicks,
+  };
 }
 
-export function formatAxisValue(value: number, metric: ChartMetric): string {
+/** Projects active volume bars and independent-scale dotted overlay lines onto `geometry`. */
+export function buildOverlayGeometry(
+  geometry: ChartGeometry,
+  range: ChartRange,
+  activeIds: readonly OverlayId[],
+  overlays: ChartOverlays | undefined,
+  fallbackMarketCap?: readonly SeriesPoint[],
+): OverlayGeometry {
+  const times = geometry.points.map((pt) => pt.candle.t);
+  const xs = geometry.points.map((pt) => pt.x);
+  const rows = geometry.points.map((pt) => ({ t: pt.candle.t, c: pt.candle.c }));
+  const tSpan = geometry.tEnd - geometry.tStart;
+  const notes: Partial<Record<OverlayId, string>> = {};
+  const volumeBars: PlottedVolumeBar[] = [];
+
+  const volumeOn = activeIds.includes("volume");
+  if (volumeOn) {
+    const volPts = overlayPointsOf(overlays, "volume");
+    const periodMs = overlays?.volumePeriodMs ?? null;
+    if (volPts.length >= 2 && periodMs !== null && periodMs > 0 && tSpan > 0) {
+      const bars = barsInView(volPts, periodMs, geometry.tStart, geometry.tEnd);
+      const maxVol = bars.reduce((acc, b) => Math.max(b.v, acc), 0);
+      const bandH = PLOT_H * VOLUME_HEIGHT;
+      if (maxVol > 0 && bars.length > 0) {
+        for (const bar of bars) {
+          const x0 = PAD_LEFT + ((bar.x0 - geometry.tStart) / tSpan) * PLOT_W;
+          const x1 = PAD_LEFT + ((bar.x1 - geometry.tStart) / tSpan) * PLOT_W;
+          const rawW = Math.max(1.5, x1 - x0 - 1);
+          const height = bar.v > 0 ? Math.max(1.5, round1((bar.v / maxVol) * bandH)) : 0;
+          if (height <= 0) continue;
+          volumeBars.push({
+            key: `${bar.x0}-${bar.x1}`,
+            x: round1(x0),
+            width: round1(Math.min(18, rawW)),
+            y: round1(BASE_Y - height),
+            height,
+            dir: barDirection(rows, bar.x0, bar.x1),
+            v: bar.v,
+          });
+        }
+      } else {
+        notes.volume = "No volume data for this range";
+      }
+    } else {
+      notes.volume = "No volume data for this range";
+    }
+  }
+
+  const lift = volumeBars.length > 0 ? VOLUME_LIFT : 0;
+  const slackMs = SERIES_SLACK_MS[range];
+  const lines: PlottedOverlayLine[] = [];
+
+  for (const def of OVERLAYS) {
+    if (def.mark !== "line" || !activeIds.includes(def.id)) continue;
+    const pts = overlayPointsOf(overlays, def.id, fallbackMarketCap);
+    if (pts.length < 2) {
+      notes[def.id] = "Not enough history for this range";
+      continue;
+    }
+    const step = def.id === "supply";
+    const aligned = alignSeries(times, pts, slackMs, { step });
+    if (!enoughToDraw(times, aligned)) {
+      notes[def.id] = "Not enough history for this range";
+      continue;
+    }
+    const baseDom = overlayDomain(aligned);
+    if (baseDom === null) {
+      notes[def.id] = "Not enough history for this range";
+      continue;
+    }
+    const [lo, hi] = lift > 0 ? liftDomain(baseDom, lift) : baseDom;
+    const span = hi - lo;
+    const ys = aligned.map((val) =>
+      val === null ? null : round1(PAD_TOP + (1 - (val - lo) / span) * PLOT_H),
+    );
+    const path = buildSegmentedPath(xs, ys, step);
+    if (path.length === 0) {
+      notes[def.id] = "Not enough history for this range";
+      continue;
+    }
+    lines.push({ id: def.id, label: def.label, color: def.color, path, values: aligned, ys });
+  }
+
+  return { volumeBars, lines, notes };
+}
+
+export function formatAxisValue(value: number, metric: ChartMetric = "price"): string {
   return metric === "mcap" ? formatCompact(value) : formatUsd(value);
 }
