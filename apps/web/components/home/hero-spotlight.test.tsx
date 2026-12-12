@@ -8,6 +8,7 @@ import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSideRail, selectHotTokens } from "./HeroSideRail";
 import { HERO_SLIDE_LABELS, HeroSpotlight, resolveSwipeDelta } from "./HeroSpotlight";
 import { buildSpotlightSeries, HeroSpotlightChart } from "./HeroSpotlightChart";
+import { buildEditorialSlides, TopEditorialStrip } from "./TopEditorialStrip";
 
 const UP_SERIES = [100, 102, 104, 103, 107, 109];
 const STRONG_UP = [50, 52, 54, 55, 57, 58];
@@ -294,5 +295,48 @@ describe("HeroSpotlight", () => {
     expect(resolveSwipeDelta(-45, 45)).toBe(0);
     expect(resolveSwipeDelta(50, -60)).toBe(0);
     expect(resolveSwipeDelta(0, 120)).toBe(0);
+  });
+});
+
+describe("TopEditorialStrip", () => {
+  it("renders live CoinGecko news with assets.coingecko.com cover, peeking slides, and zero inline styles", () => {
+    const tokens = liveTokens();
+    const baseIntel = sampleIntel();
+    const intelWithCover = {
+      ...baseIntel,
+      news: baseIntel.news.map((n, idx) => ({
+        ...n,
+        imageUrl:
+          idx === 0
+            ? "https://assets.coingecko.com/articles/images/solana-cover.jpg"
+            : "https://untrusted.example.com/blocked.jpg",
+      })),
+    };
+    const slides = buildEditorialSlides(tokens, intelWithCover);
+    expect(slides).toHaveLength(2);
+    expect(slides[0]?.imageUrl).toBe(
+      "https://assets.coingecko.com/articles/images/solana-cover.jpg",
+    );
+    expect(slides[1]?.imageUrl).toBeNull();
+
+    const html = markup(<TopEditorialStrip tokens={tokens} intelligence={intelWithCover} />);
+    expect(html).toContain('aria-label="Editorial market spotlight"');
+    expect(html).toContain("Solana spot liquidity deepens across 15 competing routers");
+    expect(html).toContain("Perps open interest climbs on Solana venues");
+    expect(html).toContain("https://assets.coingecko.com/articles/images/solana-cover.jpg");
+    expect(html).toContain('referrerPolicy="no-referrer"');
+    expect(html).toContain("Read article ↗");
+    expect(html).toContain('aria-label="Previous editorial story"');
+    expect(html).toContain('aria-label="Next editorial story"');
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("falls back to real top Solana tokens when news is empty", () => {
+    const tokens = liveTokens();
+    const html = markup(<TopEditorialStrip tokens={tokens} intelligence={null} />);
+    expect(html).toContain("Solana (SOL) live across 15 competing liquidity sources");
+    expect(html).toContain("Trade SOL ↗");
+    expect(html).toContain('href="/t/SOL"');
+    expect(html).not.toMatch(/ style\s*=/);
   });
 });
