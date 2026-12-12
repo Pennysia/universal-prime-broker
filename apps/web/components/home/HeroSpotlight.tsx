@@ -216,16 +216,6 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
   return (
     <section className={s["grid"]} aria-label="Market spotlight">
       <div className={s["leftCol"]}>
-        <div
-          ref={stageRef}
-          className={s["stage"]}
-          role="tabpanel"
-          aria-label={HERO_SLIDE_LABELS[active] ?? "Market pulse"}
-        >
-          <div key={active} className={bodyCls}>
-            {slides[active]}
-          </div>
-        </div>
         <div className={s["navBar"]}>
           <button
             type="button"
@@ -260,6 +250,16 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
             <span>{nextLabel}</span>
             <span aria-hidden="true">›</span>
           </button>
+        </div>
+        <div
+          ref={stageRef}
+          className={s["stage"]}
+          role="tabpanel"
+          aria-label={HERO_SLIDE_LABELS[active] ?? "Market pulse"}
+        >
+          <div key={active} className={bodyCls}>
+            {slides[active]}
+          </div>
         </div>
         <div className={s["healthWrap"]}>
           <HeroHealthCard />
