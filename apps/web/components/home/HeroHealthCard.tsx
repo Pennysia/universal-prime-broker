@@ -155,7 +155,10 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                         y={showPct ? cyPos - 4 : cyPos}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        className={large ? styles["symLg"] : styles["symSm"]}
+                        className={cx(
+                          large ? styles["symLg"] : styles["symSm"],
+                          tile.tone !== "flat" && styles["tileInkLight"],
+                        )}
                       >
                         {tile.token.symbol}
                       </text>
@@ -165,7 +168,10 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                           y={cyPos + (large ? 9.5 : 8)}
                           textAnchor="middle"
                           dominantBaseline="central"
-                          className={styles["tilePct"]}
+                          className={cx(
+                            styles["tilePct"],
+                            tile.tone !== "flat" && styles["tilePctLight"],
+                          )}
                         >
                           {pctText}
                         </text>

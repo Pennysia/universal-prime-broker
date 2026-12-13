@@ -75,7 +75,7 @@ function TileVisual({
           y={showPct ? cyPos - 3 : cyPos}
           textAnchor="middle"
           dominantBaseline="central"
-          className={SYM_CLASS[tile.labelTier]}
+          className={cx(SYM_CLASS[tile.labelTier], tile.tone !== "flat" && styles["tileInkLight"])}
         >
           {tile.token.symbol}
         </text>
@@ -86,7 +86,10 @@ function TileVisual({
           y={cyPos + (tile.labelTier === "lg" ? 13 : 10)}
           textAnchor="middle"
           dominantBaseline="central"
-          className={tile.labelTier === "lg" ? styles["tilePctLg"] : styles["tilePctMd"]}
+          className={cx(
+            tile.labelTier === "lg" ? styles["tilePctLg"] : styles["tilePctMd"],
+            tile.tone !== "flat" && styles["tilePctLight"],
+          )}
         >
           {pctText}
         </text>

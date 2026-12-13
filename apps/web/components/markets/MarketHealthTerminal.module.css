@@ -433,17 +433,17 @@
   stroke-width: 1.5;
 }
 
-/* Light-mode refined institutional tints */
+/* Standardized CoinGecko green/red heatmap ramp for both light and dark modes */
 .tileUp3 {
-  fill: color-mix(in srgb, var(--positive) 28%, var(--surface));
+  fill: var(--positive);
 }
 
 .tileUp2 {
-  fill: color-mix(in srgb, var(--positive) 20%, var(--surface));
+  fill: color-mix(in srgb, var(--positive) 84%, #0f1712);
 }
 
 .tileUp1 {
-  fill: color-mix(in srgb, var(--positive) 12%, var(--surface));
+  fill: color-mix(in srgb, var(--positive) 68%, #0f1712);
 }
 
 .tileFlat {
@@ -451,74 +451,25 @@
 }
 
 .tileDown1 {
-  fill: color-mix(in srgb, var(--negative) 12%, var(--surface));
+  fill: color-mix(in srgb, var(--negative) 66%, #1c1010);
 }
 
 .tileDown2 {
-  fill: color-mix(in srgb, var(--negative) 20%, var(--surface));
+  fill: color-mix(in srgb, var(--negative) 82%, #1c1010);
 }
 
 .tileDown3 {
-  fill: color-mix(in srgb, var(--negative) 30%, var(--surface));
+  fill: var(--negative);
 }
 
-/* Dark-mode rich muted institutional crimson & forest heat fills */
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .tileUp1 {
-    fill: #1a3529;
-  }
-
-  :global(:root:not([data-theme="light"])) .tileUp2 {
-    fill: #1e4736;
-  }
-
-  :global(:root:not([data-theme="light"])) .tileUp3 {
-    fill: #275c45;
-  }
-
   :global(:root:not([data-theme="light"])) .tileFlat {
     fill: #242428;
   }
-
-  :global(:root:not([data-theme="light"])) .tileDown1 {
-    fill: #402221;
-  }
-
-  :global(:root:not([data-theme="light"])) .tileDown2 {
-    fill: #5b2725;
-  }
-
-  :global(:root:not([data-theme="light"])) .tileDown3 {
-    fill: #712f2c;
-  }
-}
-
-:global(:root[data-theme="dark"]) .tileUp1 {
-  fill: #1a3529;
-}
-
-:global(:root[data-theme="dark"]) .tileUp2 {
-  fill: #1e4736;
-}
-
-:global(:root[data-theme="dark"]) .tileUp3 {
-  fill: #275c45;
 }
 
 :global(:root[data-theme="dark"]) .tileFlat {
   fill: #242428;
-}
-
-:global(:root[data-theme="dark"]) .tileDown1 {
-  fill: #402221;
-}
-
-:global(:root[data-theme="dark"]) .tileDown2 {
-  fill: #5b2725;
-}
-
-:global(:root[data-theme="dark"]) .tileDown3 {
-  fill: #712f2c;
 }
 
 .tileSymLg {
@@ -554,6 +505,14 @@
   font-size: 9.5px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+.tileInkLight {
+  fill: #ffffff;
+}
+
+.tilePctLight {
+  fill: rgb(255 255 255 / 0.9);
 }
 
 .mapReadout {

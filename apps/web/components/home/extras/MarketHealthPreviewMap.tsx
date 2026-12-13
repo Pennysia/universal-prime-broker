@@ -145,7 +145,10 @@ export function MarketHealthPreviewMap({ groups }: { readonly groups: readonly H
                     y={showPct ? cyPos - 3.5 : cyPos}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    className={large ? styles["symLg"] : styles["symSm"]}
+                    className={cx(
+                      large ? styles["symLg"] : styles["symSm"],
+                      tile.tone !== "flat" && styles["tileInkLight"],
+                    )}
                   >
                     {tile.token.symbol}
                   </text>
@@ -156,7 +159,10 @@ export function MarketHealthPreviewMap({ groups }: { readonly groups: readonly H
                     y={cyPos + (large ? 11 : 9)}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    className={styles["tilePct"]}
+                    className={cx(
+                      styles["tilePct"],
+                      tile.tone !== "flat" && styles["tilePctLight"],
+                    )}
                   >
                     {formatSignedPct(tile.changePct)}
                   </text>
