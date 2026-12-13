@@ -1,8 +1,7 @@
 .shell {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding-top: calc(var(--section-gap) - var(--space-6));
+  gap: 24px;
   min-width: 0;
 }
 
@@ -173,7 +172,6 @@
 
 @media (max-width: 760px) {
   .shell {
-    gap: 24px;
-    padding-top: calc(var(--section-gap) - var(--space-5));
+    gap: 20px;
   }
 }

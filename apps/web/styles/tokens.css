@@ -129,6 +129,7 @@
   --content-width: 1680px;
   --gutter: 24px;
   --section-gap: 80px;
+  --page-top-gap: 40px;
   --card-gap: 6px;
   --frame-pad: calc(var(--gutter) - var(--card-gap));
   --search-gap: 6px;
@@ -157,6 +158,7 @@
   :root {
     --gutter: 16px;
     --section-gap: 56px;
+    --page-top-gap: 28px;
     --catbar-foot: 10px;
     --topbar-h: 52px;
     --header-stuck-h: calc(var(--card-gap) + var(--search-gap) + 60px + 1px);
