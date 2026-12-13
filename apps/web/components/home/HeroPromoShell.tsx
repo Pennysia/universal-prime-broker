@@ -111,7 +111,6 @@ export function HeroPromoShell({ promo, peek = false, children }: HeroPromoShell
     <div className={cx(styles["shell"], TONE_CLASS[promo.tone])} data-promo-tone={promo.tone}>
       <div className={styles["strip"]}>
         <div className={styles["stripLeft"]}>
-          <span className={styles["stripDot"]} aria-hidden="true" />
           <span className={styles["stripTitle"]}>{promo.headline}</span>
           <span className={styles["stripRule"]} aria-hidden="true" />
           <span className={styles["stripDesc"]}>{promo.description}</span>

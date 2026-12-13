@@ -1,4 +1,4 @@
-/* Theme-harmonized tinted outer shell wrapping each hero spotlight card. */
+/* Solid-top-to-transparent gradient outer shell wrapping each hero spotlight card. */
 
 .shell {
   display: flex;
@@ -7,17 +7,16 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 0 4px 4px;
-  border: 1px solid color-mix(in srgb, var(--promo-tone) 24%, var(--border));
+  padding: 0 2px 2px;
   border-radius: 20px;
   overflow: hidden;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--promo-tone) 15%, var(--surface)) 0%,
-    color-mix(in srgb, var(--promo-tone) 6%, var(--surface)) 58%,
-    var(--surface) 100%
+    var(--promo-tone) 0px,
+    var(--promo-tone) 64px,
+    color-mix(in srgb, var(--promo-tone) 42%, transparent) 52%,
+    transparent 100%
   );
-  box-shadow: var(--shadow-1);
 }
 
 .toneBlue {
@@ -54,29 +53,22 @@
   justify-content: space-between;
   gap: 12px;
   flex: none;
-  min-height: 42px;
-  padding: 0 18px;
+  min-height: 44px;
+  padding: 0 20px;
+  color: #ffffff;
 }
 
 .stripLeft {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-}
-
-.stripDot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--promo-tone) 86%, var(--text));
 }
 
 .stripTitle {
   flex: none;
-  color: color-mix(in srgb, var(--promo-tone) 68%, var(--text));
-  font-size: 15px;
+  color: #ffffff;
+  font-size: 16px;
   font-weight: var(--weight-bold);
   letter-spacing: -0.015em;
   line-height: 1;
@@ -86,12 +78,12 @@
 .stripRule {
   flex: none;
   width: 1px;
-  height: 14px;
-  background: color-mix(in srgb, var(--promo-tone) 22%, var(--border-strong));
+  height: 15px;
+  background: rgb(255 255 255 / 0.36);
 }
 
 .stripDesc {
-  color: var(--ink-2);
+  color: rgb(255 255 255 / 0.9);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   line-height: 1.2;
@@ -105,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: color-mix(in srgb, var(--promo-tone) 72%, var(--text));
+  color: #ffffff;
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   line-height: 1;
@@ -114,7 +106,7 @@
 }
 
 .stripCta:hover {
-  color: var(--text);
+  color: #ffffff;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -127,83 +119,50 @@
   flex-direction: column;
   overflow: hidden;
   padding: 20px 24px 16px;
-  border: 1px solid color-mix(in srgb, var(--promo-tone) 14%, var(--border));
-  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-top-color: transparent;
+  border-radius: 18px;
   background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
 }
 
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme="light"])) .shell {
-    border-color: color-mix(in srgb, var(--promo-tone) 28%, var(--border));
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--promo-tone) 24%, var(--surface)) 0%,
-      color-mix(in srgb, var(--promo-tone) 10%, var(--surface)) 54%,
-      var(--bg) 100%
+      color-mix(in srgb, var(--promo-tone) 84%, #000000) 0px,
+      color-mix(in srgb, var(--promo-tone) 76%, #000000) 64px,
+      color-mix(in srgb, var(--promo-tone) 32%, transparent) 52%,
+      transparent 100%
     );
   }
 
-  :global(:root:not([data-theme="light"])) .stripDot {
-    background: color-mix(in srgb, var(--promo-tone) 72%, #ffffff);
-  }
-
-  :global(:root:not([data-theme="light"])) .stripTitle {
-    color: color-mix(in srgb, var(--promo-tone) 24%, var(--text));
-  }
-
-  :global(:root:not([data-theme="light"])) .stripRule {
-    background: color-mix(in srgb, var(--promo-tone) 26%, var(--border-strong));
-  }
-
-  :global(:root:not([data-theme="light"])) .stripCta {
-    color: color-mix(in srgb, var(--promo-tone) 34%, var(--text));
-  }
-
   :global(:root:not([data-theme="light"])) .inner {
-    border-color: color-mix(in srgb, var(--promo-tone) 16%, var(--border));
     background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
   }
 }
 
 :global(:root[data-theme="dark"]) .shell {
-  border-color: color-mix(in srgb, var(--promo-tone) 28%, var(--border));
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--promo-tone) 24%, var(--surface)) 0%,
-    color-mix(in srgb, var(--promo-tone) 10%, var(--surface)) 54%,
-    var(--bg) 100%
+    color-mix(in srgb, var(--promo-tone) 84%, #000000) 0px,
+    color-mix(in srgb, var(--promo-tone) 76%, #000000) 64px,
+    color-mix(in srgb, var(--promo-tone) 32%, transparent) 52%,
+    transparent 100%
   );
 }
 
-:global(:root[data-theme="dark"]) .stripDot {
-  background: color-mix(in srgb, var(--promo-tone) 72%, #ffffff);
-}
-
-:global(:root[data-theme="dark"]) .stripTitle {
-  color: color-mix(in srgb, var(--promo-tone) 24%, var(--text));
-}
-
-:global(:root[data-theme="dark"]) .stripRule {
-  background: color-mix(in srgb, var(--promo-tone) 26%, var(--border-strong));
-}
-
-:global(:root[data-theme="dark"]) .stripCta {
-  color: color-mix(in srgb, var(--promo-tone) 34%, var(--text));
-}
-
 :global(:root[data-theme="dark"]) .inner {
-  border-color: color-mix(in srgb, var(--promo-tone) 16%, var(--border));
   background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 @media (max-width: 760px) {
   .strip {
-    min-height: 38px;
+    min-height: 40px;
     padding: 0 14px;
   }
 
   .stripTitle {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .inner {
