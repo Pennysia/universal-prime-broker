@@ -32,7 +32,7 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
             {rows.map((row) => (
               <li key={row.id} className={styles["catGridItem"]}>
                 <Link href={row.href} className={styles["catCard"]} prefetch={false}>
-                  <span className={styles["catCardTop"]}>
+                  <span className={styles["catLeft"]}>
                     <span className={styles["logoStack"]} aria-hidden="true">
                       {row.leaders.slice(0, 3).map((leader) => (
                         <span key={leader.mint} className={styles["logoItem"]}>
@@ -45,26 +45,27 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                         </span>
                       ))}
                     </span>
-                    <span className={styles["catCount"]}>
-                      {row.members.length} {row.members.length === 1 ? "token" : "tokens"}
+
+                    <span className={styles["catInfo"]}>
+                      <span className={styles["catTitleRow"]}>
+                        <span className={styles["catCardName"]}>{row.label}</span>
+                        <span className={styles["catCount"]}>
+                          {row.members.length} {row.members.length === 1 ? "token" : "tokens"}
+                        </span>
+                      </span>
+                      <span className={styles["volVal"]}>
+                        {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
+                      </span>
                     </span>
                   </span>
-
-                  <span className={styles["catCardName"]}>{row.label}</span>
 
                   <DotSpark
                     values={row.spark24h}
                     change={row.change24h}
-                    size="card"
+                    size="mini"
                     className={styles["catSpark"] ?? ""}
                     label={`${row.label} 24-hour category trend`}
                   />
-
-                  <span className={styles["catCardFoot"]}>
-                    <span className={styles["volVal"]}>
-                      {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
-                    </span>
-                  </span>
                 </Link>
               </li>
             ))}
