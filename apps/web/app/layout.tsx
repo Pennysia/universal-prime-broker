@@ -13,6 +13,7 @@ import { IntroButton } from "../components/shell/IntroButton";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
 import { GlobalSearch } from "../components/shell/search/GlobalSearch";
+import { WatchlistButton } from "../components/shell/WatchlistButton";
 import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
 import { parseTheme, THEME_COOKIE } from "../lib/ui/theme";
@@ -45,8 +46,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         search={<GlobalSearch />}
         actions={
           <>
+            <WatchlistButton />
             <IntroButton />
-            <span className={headerStyles["sep"]} aria-hidden="true" />
             <WalletButton />
             <SiteMenu />
           </>

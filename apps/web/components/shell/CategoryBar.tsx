@@ -3,19 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { useBookmarks } from "../../lib/market/bookmarks";
-import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
-import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./CategoryBar.module.css";
 import {
-  ADD_TO_WATCHLIST_HREF,
   DISCOVER_TABS,
-  FULL_WATCHLIST_HREF,
   handleRowWheel,
   PRIMARY_TABS,
   resolveCategoryTabHref,
-  resolveWatchlistChips,
   stepRowScroll,
   TYPE_TABS,
 } from "./category-tabs";
@@ -77,21 +71,15 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, Top Gainers, New),
- * Type (8 canonical token categories), and Watchlist (bookmarked tokens + Add / More),
- * flush on the header's bottom hairline.
+ * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, Top Gainers, Newly
+ * Listed), and Type (8 canonical token categories), flush on the header's bottom hairline.
  */
 export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | null }) {
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
-  const { ids } = useBookmarks();
   const rowRef = useRef<HTMLDivElement>(null);
   const { more, step } = useHorizontalRow(rowRef);
-
-  const { savedCount, overflow, shown } = resolveWatchlistChips(ids);
-  const active = shown.some((t) => tokenPath(t.symbol) === pathname)
-    ? pathname
-    : resolveCategoryTabHref(pathname);
+  const active = resolveCategoryTabHref(pathname);
 
   return (
     <nav className={styles["bar"]} aria-label="Categories">
@@ -155,58 +143,6 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
                   {tab.label}
                 </Link>
               ))}
-            </div>
-          </section>
-
-          <section className={styles["group"]} aria-label="Watchlist">
-            <span className={styles["groupIcon"]} title="Watchlist" aria-hidden="true">
-              <LineIcon className={styles["groupIconSvg"]} size={15}>
-                <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
-              </LineIcon>
-            </span>
-            <div className={styles["row"]}>
-              {shown.map((token) => {
-                const href = tokenPath(token.symbol);
-                return (
-                  <Link
-                    key={token.mint}
-                    href={href}
-                    className={cx(styles["chip"], href === active && styles["chipOn"])}
-                    aria-current={href === active ? "page" : undefined}
-                    prefetch={false}
-                  >
-                    <TokenLogo
-                      url={token.logoUrl}
-                      mint={token.mint}
-                      symbol={token.symbol}
-                      size={20}
-                    />
-                    {token.symbol}
-                  </Link>
-                );
-              })}
-              <Link
-                href={overflow ? FULL_WATCHLIST_HREF : ADD_TO_WATCHLIST_HREF}
-                className={cx(styles["chip"], styles["addChip"])}
-                aria-label={
-                  overflow ? `Your whole watchlist (${savedCount} tokens)` : "Add to watchlist"
-                }
-                prefetch={false}
-              >
-                <LineIcon className={styles["addIcon"]} size={20}>
-                  <circle cx="12" cy="12" r="10" strokeDasharray="3 2.6" />
-                  {overflow ? (
-                    <>
-                      <circle cx="7.6" cy="12" r="0.6" />
-                      <circle cx="12" cy="12" r="0.6" />
-                      <circle cx="16.4" cy="12" r="0.6" />
-                    </>
-                  ) : (
-                    <path d="M12 7.5v9M7.5 12h9" />
-                  )}
-                </LineIcon>
-                {overflow ? "More" : "Add"}
-              </Link>
             </div>
           </section>
         </div>

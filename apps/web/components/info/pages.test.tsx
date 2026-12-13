@@ -34,7 +34,7 @@ describe("Pennysia shell and showcase components", () => {
     expect(html).toContain("Welcome to Pennysia");
     expect(html).toContain('aria-label="Menu"');
     expect(html).toContain('aria-current="page"');
-    expect(html).toContain('href="/#explore"');
+    expect(html).toContain('href="/category/trending"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 

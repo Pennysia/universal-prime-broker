@@ -35,6 +35,7 @@ import {
   STATS_HIDE_Y,
   STATS_SHOW_Y,
 } from "./useHeaderScroll";
+import { WatchlistButtonView } from "./WatchlistButton";
 
 function constructedMeta(): MetaView {
   const decoded = decode(MetaViewSchema, JSON.stringify(META_EXAMPLE));
@@ -184,7 +185,7 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders Primary (Home, Market, News) leftmost before fire-icon Discover, all 8 Type tabs, and Watchlist", () => {
+  it("renders Primary (Home, Market, News) leftmost before Discover and all 8 Type tabs without Watchlist", () => {
     const html = markup(<CategoryBar pathname="/" />);
     for (const href of [
       'href="/"',
@@ -202,7 +203,6 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/category/stock"',
       'href="/category/fund"',
       'href="/category/commodity"',
-      'href="/#explore"',
     ]) {
       expect(html).toContain(href);
     }
@@ -228,19 +228,34 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(html.indexOf(">Trending<")).toBeLessThan(html.indexOf(">Hot<"));
     expect(html.indexOf(">Hot<")).toBeLessThan(html.indexOf(">Top Gainers<"));
     expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">Newly Listed<"));
-    const watchlistIdx = html.indexOf('aria-label="Watchlist"');
-    expect(watchlistIdx).toBeGreaterThan(0);
-    expect(html.slice(0, watchlistIdx)).not.toContain("<img");
-    const watchlistHtml = html.slice(watchlistIdx);
-    for (const symbol of DEFAULT_WATCHLIST_SYMBOLS) {
-      expect(watchlistHtml).toContain(`href="/t/${symbol}"`);
-    }
+    expect(html).not.toContain('aria-label="Watchlist"');
+    expect(html).not.toContain("<img");
     expect(html).not.toMatch(/ style\s*=/);
 
     const marketHtml = markup(<CategoryBar pathname="/markets" />);
     expect(marketHtml).toMatch(/aria-current="page"[^>]*href="\/markets"[^>]*>Market</);
     const newsHtml = markup(<CategoryBar pathname="/news" />);
     expect(newsHtml).toMatch(/aria-current="page"[^>]*href="\/news"[^>]*>News</);
+  });
+
+  it("renders WatchlistButton dropdown with all saved tokens and clear empty-state quick-add flow", () => {
+    const populated = markup(
+      <WatchlistButtonView initialOpen initialIds={DEFAULT_WATCHLIST_MINTS} />,
+    );
+    expect(populated).toContain('aria-label="Watchlist"');
+    expect(populated).toContain('role="dialog"');
+    expect(populated).toContain('href="/bookmarks"');
+    for (const symbol of DEFAULT_WATCHLIST_SYMBOLS) {
+      expect(populated).toContain(`href="/t/${symbol}"`);
+      expect(populated).toContain(`Remove ${symbol} from watchlist`);
+    }
+    expect(populated).not.toMatch(/ style\s*=/);
+
+    const empty = markup(<WatchlistButtonView initialOpen initialIds={[]} />);
+    expect(empty).toContain("Your watchlist is empty");
+    expect(empty).toContain("Add SOL to watchlist");
+    expect(empty).toContain('href="/markets"');
+    expect(empty).not.toMatch(/ style\s*=/);
   });
 
   it("resolves Primary, Discover, canonical slugs, legacy aliases, and token pages to their active tab", () => {
@@ -444,9 +459,11 @@ describe("default watchlist and popup backdrop standardization", () => {
     }
 
     const defaultBarHtml = markup(<CategoryBar pathname="/" />);
-    expect(defaultBarHtml).toContain('href="/#explore"');
-    expect(defaultBarHtml).toContain("Add");
+    expect(defaultBarHtml).not.toContain('aria-label="Watchlist"');
     expect(defaultBarHtml).not.toContain('href="/bookmarks"');
+    const dropdownHtml = markup(<WatchlistButtonView initialOpen />);
+    expect(dropdownHtml).toContain('href="/bookmarks"');
+    expect(dropdownHtml).toContain("+ Add more tokens");
   });
 
   it("applies the canonical lighter overlay and blur token across all 6 modal backdrops", () => {
