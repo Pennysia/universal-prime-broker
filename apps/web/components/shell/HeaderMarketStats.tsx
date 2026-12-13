@@ -22,6 +22,7 @@ interface StatCardSpec {
   readonly note?: ReactNode;
   readonly tone?: string | undefined;
   readonly href: string;
+  readonly wide?: boolean;
 }
 
 function formatInt(value: number | null | undefined): string | null {
@@ -37,16 +38,16 @@ function fearGreedTone(value: number): string | undefined {
 }
 
 /**
- * 8-card live macro stats strip at the top of the homepage Hero section:
- * Market Cap (+24h %), 24h Volume, Fear & Greed, DeFi Cap, DeFi 24h Vol, SOL Sentiment,
- * Coins, and Exchanges — 100% live CoinGecko + Alternative.me data, fail-closed per card.
+ * 7-card live macro stats strip at the top of the homepage Hero section:
+ * Market Cap (+24h %), 24h Volume, Fear & Greed, Crypto Sentiment, SOL Sentiment,
+ * Coins, and Exchanges — CoinGecko + Alternative.me live data, fail-closed per card.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const liveIntel = useMarketIntelligence(initialData);
   const intel = initialData !== undefined ? initialData : liveIntel;
   const g = intel?.global ?? null;
-  const defi = intel?.defi ?? null;
   const fg = intel?.fearGreed ?? null;
+  const cryptoUp = intel?.cryptoSentiment?.upPct ?? null;
   const solUp = intel?.solSentiment?.upPct ?? null;
 
   const cards: StatCardSpec[] = [];
@@ -65,6 +66,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
           />
         ) : undefined,
       href: "/markets",
+      wide: true,
     });
   }
 
@@ -90,20 +92,15 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     });
   }
 
-  if (defi?.defiMarketCapUsd != null) {
+  if (cryptoUp !== null && Number.isFinite(cryptoUp)) {
+    const bullish = cryptoUp >= 50;
+    const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
     cards.push({
-      id: "defi-cap",
-      label: "DeFi Cap",
-      value: formatCompact(defi.defiMarketCapUsd),
-      href: "/markets",
-    });
-  }
-
-  if (defi?.tradingVolume24hUsd != null) {
-    cards.push({
-      id: "defi-vol",
-      label: "DeFi 24h Vol",
-      value: formatCompact(defi.tradingVolume24hUsd),
+      id: "crypto-sent",
+      label: "Crypto Sentiment",
+      value: `${Math.round(cryptoUp)}%`,
+      note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
+      tone,
       href: "/markets",
     });
   }
@@ -147,7 +144,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     <section className={styles["strip"]} aria-label="Global market stats">
       <ul className={styles["grid"]}>
         {cards.map((card) => (
-          <li key={card.id} className={styles["item"]}>
+          <li key={card.id} className={cx(styles["item"], card.wide && styles["itemWide"])}>
             <Link href={card.href} className={styles["card"]} prefetch={false}>
               <span className={styles["valRow"]}>
                 <span className={cx(styles["val"], card.tone)}>{card.value}</span>

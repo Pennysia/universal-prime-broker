@@ -52,6 +52,10 @@ export interface MarketIntelligenceResponse {
   readonly global: GlobalMarketData | null;
   readonly defi: DefiMarketData | null;
   readonly fearGreed: FearGreedData | null;
+  readonly cryptoSentiment: {
+    readonly upPct: number | null;
+    readonly downPct: number | null;
+  } | null;
   readonly solSentiment: { readonly upPct: number | null; readonly downPct: number | null } | null;
   readonly gainers: readonly EnrichedMarketMover[];
   readonly losers: readonly EnrichedMarketMover[];
@@ -132,6 +136,29 @@ async function safe<T>(
   }
 }
 
+function computeCryptoSentiment(
+  entries: readonly (readonly [number | null, number | null])[],
+): { readonly upPct: number; readonly downPct: number } | null {
+  let wSum = 0;
+  let wTotal = 0;
+  let eqSum = 0;
+  let eqCount = 0;
+  for (const [up, weight] of entries) {
+    if (up === null || !Number.isFinite(up)) continue;
+    eqSum += up;
+    eqCount += 1;
+    if (weight !== null && Number.isFinite(weight) && weight > 0) {
+      wSum += up * weight;
+      wTotal += weight;
+    }
+  }
+  if (eqCount === 0) return null;
+  const raw = wTotal > 0 ? wSum / wTotal : eqSum / eqCount;
+  const upPct = Math.round(raw * 100) / 100;
+  const downPct = Math.round((100 - upPct) * 100) / 100;
+  return { upPct, downPct };
+}
+
 export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): IntelligenceLoader {
   const tokens = deps.tokens ?? REVIEWED_TOKENS;
   const reviewedByCgId = new Map<string, TokenInfo>();
@@ -151,58 +178,45 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
 
   async function build(): Promise<MarketIntelligenceResponse> {
     const cg = deps.coingecko;
-    const [global, defi, solProfile, movers, trending, pools, cats, news, platforms, fearGreed] =
-      await Promise.all([
-        safe(
-          cg.globalMarket
-            ? () => cg.globalMarket?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.defiMarket
-            ? () => cg.defiMarket?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.coinProfile
-            ? () =>
-                cg.coinProfile?.("solana", "interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.topMovers
-            ? () => cg.topMovers?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.trending
-            ? () => cg.trending?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.trendingSolanaPools
-            ? () =>
-                cg.trendingSolanaPools?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.categories
-            ? () => cg.categories?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.news
-            ? () => cg.news?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        safe(
-          cg.solanaPlatformIndex
-            ? () =>
-                cg.solanaPlatformIndex?.("interactive") ?? Promise.resolve({ ok: false as const })
-            : undefined,
-        ),
-        fearGreedLoader !== null ? fearGreedLoader.load().catch(() => null) : Promise.resolve(null),
-      ]);
+    const callCg = <T>(
+      fn:
+        | ((priority: "interactive") => Promise<{ ok: true; value: T } | { ok: false }>)
+        | undefined,
+    ) => safe(fn ? () => fn("interactive") : undefined);
+    const callProfile = (id: string) =>
+      safe(
+        cg.coinProfile
+          ? () => cg.coinProfile?.(id, "interactive") ?? Promise.resolve({ ok: false as const })
+          : undefined,
+      );
+
+    const [
+      global,
+      defi,
+      solProfile,
+      btcProfile,
+      ethProfile,
+      movers,
+      trending,
+      pools,
+      cats,
+      news,
+      platforms,
+      fearGreed,
+    ] = await Promise.all([
+      callCg(cg.globalMarket),
+      callCg(cg.defiMarket),
+      callProfile("solana"),
+      callProfile("bitcoin"),
+      callProfile("ethereum"),
+      callCg(cg.topMovers),
+      callCg(cg.trending),
+      callCg(cg.trendingSolanaPools),
+      callCg(cg.categories),
+      callCg(cg.news),
+      callCg(cg.solanaPlatformIndex),
+      fearGreedLoader !== null ? fearGreedLoader.load().catch(() => null) : Promise.resolve(null),
+    ]);
 
     const enrich = (id: string) => {
       const rev = reviewedByCgId.get(id);
@@ -232,6 +246,11 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       (solProfile.sentimentUpPct !== null || solProfile.sentimentDownPct !== null)
         ? { upPct: solProfile.sentimentUpPct, downPct: solProfile.sentimentDownPct }
         : null;
+    const cryptoSentiment = computeCryptoSentiment([
+      [btcProfile?.sentimentUpPct ?? null, global?.btcDominancePct ?? null],
+      [ethProfile?.sentimentUpPct ?? null, global?.ethDominancePct ?? null],
+      [solProfile?.sentimentUpPct ?? null, global?.solDominancePct ?? null],
+    ]);
     const sectors = cats !== null ? selectSectors(cats) : [];
     const articles = (news ?? []).slice(0, MAX_NEWS);
     const trendingPools = pools ?? [];
@@ -239,6 +258,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
     const hasAny =
       global !== null ||
       defi !== null ||
+      cryptoSentiment !== null ||
       solSentiment !== null ||
       gainers.length > 0 ||
       losers.length > 0 ||
@@ -251,6 +271,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       global,
       defi,
       fearGreed,
+      cryptoSentiment,
       solSentiment,
       gainers,
       losers,

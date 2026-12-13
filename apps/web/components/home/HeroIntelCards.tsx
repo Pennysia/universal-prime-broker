@@ -29,18 +29,6 @@ export interface HeroIntelFearGreed {
   readonly observedAt: number;
 }
 
-export interface HeroIntelMover {
-  readonly id: string;
-  readonly symbol: string;
-  readonly name: string;
-  readonly logoUrl: string | null;
-  readonly priceUsd: number | null;
-  readonly change24hPct: number | null;
-  readonly volume24hUsd: number | null;
-  readonly solanaMint: string | null;
-  readonly reviewedSymbol: string | null;
-}
-
 export interface HeroIntelTrendingCoin {
   readonly id: string;
   readonly symbol: string;
@@ -50,6 +38,10 @@ export interface HeroIntelTrendingCoin {
   readonly change24hPct: number | null;
   readonly solanaMint: string | null;
   readonly reviewedSymbol: string | null;
+}
+
+export interface HeroIntelMover extends HeroIntelTrendingCoin {
+  readonly volume24hUsd: number | null;
 }
 
 export interface HeroIntelPool {
@@ -78,12 +70,14 @@ export interface HeroIntelligenceData {
   readonly global: HeroIntelGlobal | null;
   readonly defi?: HeroIntelDefi | null;
   readonly fearGreed?: HeroIntelFearGreed | null;
+  readonly cryptoSentiment?: {
+    readonly upPct: number | null;
+    readonly downPct: number | null;
+  } | null;
   readonly solSentiment: { readonly upPct: number | null; readonly downPct: number | null } | null;
   readonly gainers: readonly HeroIntelMover[];
   readonly losers: readonly HeroIntelMover[];
-  readonly trending: {
-    readonly coins: readonly HeroIntelTrendingCoin[];
-  } | null;
+  readonly trending: { readonly coins: readonly HeroIntelTrendingCoin[] } | null;
   readonly trendingPools: readonly HeroIntelPool[];
   readonly news: readonly HeroIntelNews[];
   readonly observedAt: number;

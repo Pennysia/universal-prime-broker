@@ -87,7 +87,7 @@ describe("AppHeader", () => {
     expect(html).toContain('aria-label="Toggle color theme"');
   });
 
-  it("renders HeaderMarketStats as 8 live macro stat cards (no dominance) and fails closed on null", () => {
+  it("renders HeaderMarketStats as 7 live macro stat cards (Crypto + SOL sentiment, no DeFi or dominance)", () => {
     const html = markup(
       <HeaderMarketStats
         initialData={{
@@ -108,6 +108,7 @@ describe("AppHeader", () => {
             topCoinName: "Hyperliquid",
           },
           fearGreed: { value: 15, classification: "Extreme Fear", observedAt: 1_797_120_000_000 },
+          cryptoSentiment: { upPct: 64.4, downPct: 35.6 },
           solSentiment: { upPct: 58.2, downPct: 41.8 },
           gainers: [],
           losers: [],
@@ -128,10 +129,8 @@ describe("AppHeader", () => {
       ">15<",
       "Extreme Fear",
       ">Fear &amp; Greed<",
-      "$76.9B",
-      ">DeFi Cap<",
-      "$1.85B",
-      ">DeFi 24h Vol<",
+      "64%",
+      ">Crypto Sentiment<",
       "58%",
       "Bullish",
       ">SOL Sentiment<",
@@ -142,6 +141,8 @@ describe("AppHeader", () => {
     ]) {
       expect(html).toContain(expected);
     }
+    expect(html).not.toContain("DeFi Cap");
+    expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");
     expect(html).not.toContain("53.1%");
     expect(html).not.toMatch(/ style\s*=/);
