@@ -10,6 +10,7 @@ import { CategoryBar } from "../components/shell/CategoryBar";
 import { HapticFeedback } from "../components/shell/HapticFeedback";
 import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
+import { PrimaryNav } from "../components/shell/PrimaryNav";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
 import { GlobalSearch } from "../components/shell/search/GlobalSearch";
@@ -43,6 +44,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </a>
       <AppHeader
         stats={<HeaderMarketStats />}
+        primaryNav={<PrimaryNav />}
         search={<GlobalSearch />}
         actions={
           <>

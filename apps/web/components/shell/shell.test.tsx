@@ -26,6 +26,7 @@ import { Footer, footerLines } from "./Footer";
 import { HeaderMarketStats } from "./HeaderMarketStats";
 import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
+import { PrimaryNav } from "./PrimaryNav";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import {
@@ -102,7 +103,7 @@ describe("AppHeader", () => {
     expect(html).toContain('aria-label="Toggle color theme"');
   });
 
-  it("renders HeaderMarketStats as a single-row text ticker without dividers (no DeFi or dominance)", () => {
+  it("renders HeaderMarketStats as a single-row text ticker with floating vertical dividers (no DeFi or dominance)", () => {
     const html = markup(
       <HeaderMarketStats
         initialData={{
@@ -178,19 +179,27 @@ describe("AppHeader", () => {
     expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");
     expect(html).not.toContain("53.1%");
-    expect(html).not.toContain('<li class="_divItem');
+    expect(html).toContain('<li class="_divItem');
     expect(html).not.toMatch(/ style\s*=/);
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
   });
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders Primary (Home, Market, News) leftmost before Discover and all 8 Type tabs without Watchlist", () => {
-    const html = markup(<CategoryBar pathname="/" />);
+  it("renders PrimaryNav (Home, Market, News) beside logo and CategoryBar with only Discover and Type chunks", () => {
+    const primaryHtml = markup(<PrimaryNav pathname="/" />);
+    expect(primaryHtml.indexOf(">Home<")).toBeLessThan(primaryHtml.indexOf(">Market<"));
+    expect(primaryHtml.indexOf(">Market<")).toBeLessThan(primaryHtml.indexOf(">News<"));
+    expect(primaryHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
+    expect(markup(<PrimaryNav pathname="/markets" />)).toMatch(
+      /aria-current="page"[^>]*href="\/markets"[^>]*>Market</,
+    );
+    expect(markup(<PrimaryNav pathname="/news" />)).toMatch(
+      /aria-current="page"[^>]*href="\/news"[^>]*>News</,
+    );
+
+    const html = markup(<CategoryBar pathname="/category/trending" />);
     for (const href of [
-      'href="/"',
-      'href="/markets"',
-      'href="/news"',
       'href="/category/trending"',
       'href="/category/hot"',
       'href="/category/gainers"',
@@ -207,6 +216,9 @@ describe("CategoryBar and RootLayout shell", () => {
       expect(html).toContain(href);
     }
     for (const movedHref of [
+      'href="/"',
+      'href="/markets"',
+      'href="/news"',
       'href="/swap"',
       'href="/perps"',
       'href="/compare"',
@@ -215,27 +227,18 @@ describe("CategoryBar and RootLayout shell", () => {
     ]) {
       expect(html).not.toContain(movedHref);
     }
-    expect(html.indexOf(">Home<")).toBeLessThan(html.indexOf(">Market<"));
-    expect(html.indexOf(">Market<")).toBeLessThan(html.indexOf(">News<"));
-    expect(html.indexOf(">News<")).toBeLessThan(html.indexOf('title="Discover"'));
     expect(html.indexOf('title="Discover"')).toBeLessThan(html.indexOf(">Trending<"));
-    expect(html).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
-    expect(html).not.toMatch(/aria-current="page"[^>]*>Trending</);
-    expect(html).toContain(">Trending</a>");
+    expect(html).toMatch(/aria-current="page"[^>]*href="\/category\/trending"[^>]*>Trending</);
     expect(html).toContain(">Hot</a>");
     expect(html).toContain(">Top Gainers</a>");
     expect(html).toContain(">Newly Listed</a>");
     expect(html.indexOf(">Trending<")).toBeLessThan(html.indexOf(">Hot<"));
     expect(html.indexOf(">Hot<")).toBeLessThan(html.indexOf(">Top Gainers<"));
     expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">Newly Listed<"));
+    expect(html).not.toContain('aria-label="Primary"');
     expect(html).not.toContain('aria-label="Watchlist"');
     expect(html).not.toContain("<img");
     expect(html).not.toMatch(/ style\s*=/);
-
-    const marketHtml = markup(<CategoryBar pathname="/markets" />);
-    expect(marketHtml).toMatch(/aria-current="page"[^>]*href="\/markets"[^>]*>Market</);
-    const newsHtml = markup(<CategoryBar pathname="/news" />);
-    expect(newsHtml).toMatch(/aria-current="page"[^>]*href="\/news"[^>]*>News</);
   });
 
   it("renders WatchlistButton dropdown with all saved tokens and clear empty-state quick-add flow", () => {

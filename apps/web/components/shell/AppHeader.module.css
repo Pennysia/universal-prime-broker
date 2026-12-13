@@ -78,8 +78,41 @@
   grid-area: logo;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 22px;
   min-width: 0;
+}
+
+.primaryNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.primaryLink {
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.primaryLink:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.primaryLink:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.primaryLinkOn {
+  color: var(--text);
+  font-weight: var(--weight-bold);
 }
 
 .find {
@@ -139,6 +172,10 @@
   .main {
     grid-template-columns: 1fr minmax(170px, 240px) auto;
     column-gap: 10px;
+  }
+
+  .primaryNav {
+    display: none;
   }
 }
 

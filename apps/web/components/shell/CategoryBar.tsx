@@ -8,7 +8,6 @@ import styles from "./CategoryBar.module.css";
 import {
   DISCOVER_TABS,
   handleRowWheel,
-  PRIMARY_TABS,
   resolveCategoryTabHref,
   stepRowScroll,
   TYPE_TABS,
@@ -71,8 +70,8 @@ function useHorizontalRow(rowRef: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * Second header row: Primary (Home, Market, News), Discover (Trending, Hot, Top Gainers, Newly
- * Listed), and Type (8 canonical token categories), flush on the header's bottom hairline.
+ * Second header row: two chunks — Discover (Trending, Hot, Top Gainers, Newly Listed) and
+ * Type (8 canonical token categories) — spread across the full width with a divider between them.
  */
 export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | null }) {
   const hookPath = usePathname();
@@ -85,22 +84,6 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
     <nav className={styles["bar"]} aria-label="Categories">
       <div className={styles["edgeWrap"]}>
         <div className={styles["scroll"]} ref={rowRef}>
-          <section className={styles["group"]} aria-label="Primary">
-            <div className={styles["row"]}>
-              {PRIMARY_TABS.map((tab) => (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  className={cx(styles["tab"], tab.href === active && styles["tabOn"])}
-                  aria-current={tab.href === active ? "page" : undefined}
-                  prefetch={false}
-                >
-                  {tab.label}
-                </Link>
-              ))}
-            </div>
-          </section>
-
           <section className={styles["group"]} aria-label="Discover">
             <span className={styles["groupIcon"]} title="Discover" aria-hidden="true">
               <LineIcon className={styles["groupIconSvg"]} size={15}>
@@ -121,6 +104,8 @@ export function CategoryBar({ pathname: pathnameProp }: { pathname?: string | nu
               ))}
             </div>
           </section>
+
+          <span className={styles["chunkDiv"]} aria-hidden="true" />
 
           <section className={styles["group"]} aria-label="Type">
             <span className={styles["groupIcon"]} title="Type" aria-hidden="true">

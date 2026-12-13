@@ -21,7 +21,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 18px;
+  justify-content: space-between;
+  gap: 20px;
   padding-bottom: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -39,13 +40,11 @@
   gap: var(--space-3);
 }
 
-.group + .group::before {
-  content: "";
+.chunkDiv {
   flex: none;
   align-self: center;
   width: 1px;
   height: 16px;
-  margin-right: var(--space-1);
   background: var(--border);
 }
 

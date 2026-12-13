@@ -9,20 +9,22 @@ import { useAtPageTop, useHeaderScroll } from "./useHeaderScroll";
 export interface AppHeaderProps {
   /** Very top single-row global stats ticker bar. */
   stats?: ReactNode;
-  /** Middle column (centered GlobalSearch). */
+  /** Primary navigation links rendered immediately to the right of the brand logo. */
+  primaryNav?: ReactNode;
+  /** Middle column (right-aligned GlobalSearch). */
   search?: ReactNode;
   /** Second header row (flush CategoryBar or NavLinks). */
   nav?: ReactNode;
-  /** Right side of the topbar: Intro, separator, wallet, and site menu. */
+  /** Right side of the topbar: Intro, Watchlist, wallet, and site menu. */
   actions?: ReactNode;
 }
 
 /**
  * Sticky Pennysia topbar: slides out smoothly on mobile downward scroll and reveals on upward
- * scroll, with global market stats at the very top, BrandMenu on the left, centered search in the
- * middle, actions on the right, and CategoryBar flush below.
+ * scroll, with global market stats at the very top, BrandMenu + primary links on the left,
+ * search and actions on the right, and CategoryBar flush below.
  */
-export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
+export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
   const atTop = useAtPageTop();
@@ -48,6 +50,7 @@ export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
             <div className={styles["brand"]}>
               <BrandMenu />
               <span className={styles["srOnly"]}>Universal Prime Broker</span>
+              {primaryNav}
             </div>
             <div className={styles["find"]}>{search}</div>
             <div className={styles["actions"]}>{actions}</div>
