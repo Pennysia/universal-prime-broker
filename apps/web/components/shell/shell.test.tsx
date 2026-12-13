@@ -30,9 +30,10 @@ import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import {
   HEADER_MOBILE_MEDIA,
-  isAtPageTop,
   nextHeaderHidden,
-  STATS_TOP_THRESHOLD_PX,
+  nextStatsVisible,
+  STATS_HIDE_Y,
+  STATS_SHOW_Y,
 } from "./useHeaderScroll";
 
 function constructedMeta(): MetaView {
@@ -166,10 +167,12 @@ describe("AppHeader", () => {
     expect(html.indexOf("/tokens/So11111111111111111111111111111111111111112.png")).toBeLessThan(
       html.indexOf(">SOL Sentiment<"),
     );
-    expect(isAtPageTop(0)).toBe(true);
-    expect(isAtPageTop(STATS_TOP_THRESHOLD_PX)).toBe(true);
-    expect(isAtPageTop(STATS_TOP_THRESHOLD_PX + 1)).toBe(false);
-    expect(isAtPageTop(240)).toBe(false);
+    expect(nextStatsVisible(true, 0)).toBe(true);
+    expect(nextStatsVisible(true, STATS_HIDE_Y - 1)).toBe(true);
+    expect(nextStatsVisible(true, STATS_HIDE_Y)).toBe(false);
+    expect(nextStatsVisible(false, STATS_HIDE_Y - 1)).toBe(false);
+    expect(nextStatsVisible(false, STATS_SHOW_Y + 1)).toBe(false);
+    expect(nextStatsVisible(false, STATS_SHOW_Y)).toBe(true);
     expect(html).not.toContain("DeFi Cap");
     expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");

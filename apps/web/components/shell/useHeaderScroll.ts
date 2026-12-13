@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 export const HEADER_MOBILE_MEDIA = "(max-width: 760px)";
-export const STATS_TOP_THRESHOLD_PX = 8;
+export const STATS_SHOW_Y = 4;
+export const STATS_HIDE_Y = 48;
 export const HEADER_TOP_ZONE_PX = 64;
 export const HEADER_HIDE_MIN_Y = 80;
 export const HEADER_HIDE_DELTA_PX = 12;
@@ -136,31 +137,40 @@ export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boole
   return hidden;
 }
 
-/** Pure check: top stats ticker is only visible when scrolled to the very top of the page. */
-export function isAtPageTop(scrollY: number): boolean {
-  return scrollY <= STATS_TOP_THRESHOLD_PX;
+/**
+ * Pure hysteresis transition for the top navbar stats bar:
+ * - Visible at the top; hides once scrolled past STATS_HIDE_Y (larger than the 38px bar height so
+ *   collapsing the sticky row can never bounce scrollY back into the show zone).
+ * - Once hidden, stays hidden while scrolling down or up mid-page and only re-opens when
+ *   returned to the very top (scrollY <= STATS_SHOW_Y).
+ */
+export function nextStatsVisible(prevVisible: boolean, scrollY: number): boolean {
+  if (scrollY <= STATS_SHOW_Y) return true;
+  if (scrollY >= STATS_HIDE_Y) return false;
+  return prevVisible;
 }
 
-/** Tracks whether the viewport is at the very top of the page across all screen sizes. */
+/** Tracks whether the top navbar stats bar should be visible, with hysteresis against jitter. */
 export function useAtPageTop(): boolean {
   const pathname = usePathname();
-  const [atTop, setAtTop] = useState(true);
-  const atTopRef = useRef(true);
+  const [visible, setVisible] = useState(true);
+  const visibleRef = useRef(true);
 
   useEffect(() => {
-    const next = isAtPageTop(pathname === null ? 0 : window.scrollY);
-    atTopRef.current = next;
-    setAtTop(next);
+    const scrollY = pathname === null ? 0 : window.scrollY;
+    const next = scrollY <= STATS_SHOW_Y;
+    visibleRef.current = next;
+    setVisible(next);
   }, [pathname]);
 
   useEffect(() => {
     let frame = 0;
     const sync = () => {
       frame = 0;
-      const next = isAtPageTop(window.scrollY);
-      if (next !== atTopRef.current) {
-        atTopRef.current = next;
-        setAtTop(next);
+      const next = nextStatsVisible(visibleRef.current, window.scrollY);
+      if (next !== visibleRef.current) {
+        visibleRef.current = next;
+        setVisible(next);
       }
     };
     sync();
@@ -174,5 +184,5 @@ export function useAtPageTop(): boolean {
     };
   }, []);
 
-  return atTop;
+  return visible;
 }

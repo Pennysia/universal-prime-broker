@@ -3,12 +3,14 @@
   top: 0;
   z-index: 30;
   background: var(--bg);
+  overflow-anchor: none;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .header,
-  .statsRow {
+  .statsRow,
+  .statsInner {
     transition: none;
   }
 }
@@ -18,10 +20,11 @@
   grid-template-rows: 1fr;
   width: 100%;
   min-width: 0;
+  overflow-anchor: none;
   opacity: 1;
   transition:
-    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .statsRowHidden {
@@ -33,6 +36,12 @@
 .statsInner {
   overflow: hidden;
   min-height: 0;
+  transform: translateY(0);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.statsRowHidden .statsInner {
+  transform: translateY(-4px);
 }
 
 .wrap {
