@@ -45,6 +45,7 @@
 }
 
 .mapWrap {
+  position: relative;
   flex: 1;
   width: 100%;
   height: 290px;
@@ -69,14 +70,31 @@
 
 .groupLabel {
   fill: var(--text-muted);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: var(--weight-medium);
   pointer-events: none;
+}
+
+.tileGroup {
+  cursor: pointer;
 }
 
 .tileRect {
   stroke: var(--bg);
   stroke-width: 1;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    filter var(--dur-1) var(--ease);
+}
+
+.hasHover .tileRect:not(.tileActive) {
+  opacity: 0.78;
+}
+
+.tileActive {
+  stroke: var(--text);
+  stroke-width: 1.6;
+  filter: brightness(1.08);
 }
 
 /* Standardized CoinGecko green/red heatmap ramp for both light and dark modes. */
@@ -110,21 +128,21 @@
 
 .symLg {
   fill: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: var(--weight-bold);
   pointer-events: none;
 }
 
 .symSm {
   fill: var(--text);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: var(--weight-medium);
   pointer-events: none;
 }
 
 .tilePct {
   fill: var(--ink-2);
-  font-size: 8.5px;
+  font-size: 9px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -135,6 +153,104 @@
 
 .tilePctLight {
   fill: rgb(255 255 255 / 0.9);
+}
+
+.tip {
+  position: absolute;
+  top: 24px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 196px;
+  max-width: 260px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tipLeft {
+  left: 10px;
+}
+
+.tipRight {
+  right: 10px;
+}
+
+.tipHead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tipSym {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.tipName {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tipSector {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.tipPriceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tipPrice {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.tipPct {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.tipUp {
+  color: var(--positive);
+}
+
+.tipDown {
+  color: var(--negative);
+}
+
+.tipFlat {
+  color: var(--text-muted);
+}
+
+.tipMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 @media (prefers-color-scheme: dark) {

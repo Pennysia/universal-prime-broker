@@ -75,7 +75,7 @@ main {
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-6) var(--gutter) 64px;
+  padding: var(--space-4) var(--gutter) 64px;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -159,7 +159,7 @@ body:has([role="dialog"][aria-modal="true"]) {
 
 @media (max-width: 760px) {
   main {
-    padding: 20px var(--gutter) var(--space-7);
+    padding: 12px var(--gutter) var(--space-7);
     gap: var(--space-5);
   }
 
