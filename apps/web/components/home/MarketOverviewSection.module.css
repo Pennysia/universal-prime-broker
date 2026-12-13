@@ -7,7 +7,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.55fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr);
   gap: var(--space-5) var(--space-6);
   align-items: stretch;
 }
@@ -65,7 +65,7 @@
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  background: var(--surface);
   color: var(--text);
   text-decoration: none;
   font-variant-numeric: tabular-nums;
@@ -112,6 +112,10 @@
   margin-left: -10px;
 }
 
+.catCard .logoItem {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 .catCardName {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -126,7 +130,7 @@
 .catRight {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
   flex: none;
 }
 
@@ -304,12 +308,20 @@
 
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme="light"])) .catCard {
-    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+    background: var(--well);
+  }
+
+  :global(:root:not([data-theme="light"])) .catCard .logoItem {
+    box-shadow: 0 0 0 2px var(--well);
   }
 }
 
 :global(:root[data-theme="dark"]) .catCard {
-  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  background: var(--well);
+}
+
+:global(:root[data-theme="dark"]) .catCard .logoItem {
+  box-shadow: 0 0 0 2px var(--well);
 }
 
 @media (max-width: 1020px) {
@@ -341,7 +353,7 @@
   }
 
   .catRight {
-    gap: 10px;
+    gap: 14px;
   }
 
   .catCard .catSpark {
