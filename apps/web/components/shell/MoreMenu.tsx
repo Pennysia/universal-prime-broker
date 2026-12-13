@@ -49,19 +49,21 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         aria-label="More"
         onClick={toggle}
       >
-        <span className={navStyles["navIcon"]} aria-hidden="true">
-          <svg
-            width={iconSize}
-            height={iconSize}
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <circle cx="5" cy="12" r="1.8" />
-            <circle cx="12" cy="12" r="1.8" />
-            <circle cx="19" cy="12" r="1.8" />
-          </svg>
-        </span>
+        {bottom ? (
+          <span className={navStyles["navIcon"]} aria-hidden="true">
+            <svg
+              width={iconSize}
+              height={iconSize}
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </svg>
+          </span>
+        ) : null}
         <span className={navStyles["labelRow"]}>
           <span className={navStyles["navLabel"]}>More</span>
           <svg

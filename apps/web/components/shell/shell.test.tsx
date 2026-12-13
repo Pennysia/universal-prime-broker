@@ -181,7 +181,7 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(OPEN_INTRO_EVENT).toBe("pennysia:open-intro");
   });
 
-  it("renders no announcement banner, hides topbar border at top, and inverts stats bar theme", () => {
+  it("renders no announcement banner and hides topbar border at top", () => {
     const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
     const layoutSource = read("../../app/layout.tsx");
     expect(layoutSource).not.toContain("Announcement");
@@ -190,8 +190,6 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(read("./AppHeader.module.css")).toContain(
       ".topBarAtTop {\n  border-bottom-color: transparent;",
     );
-    expect(read("./HeaderMarketStats.module.css")).toContain("--bg: #0c0c0d;");
-    expect(read("./HeaderMarketStats.module.css")).toContain("--bg: #ffffff;");
   });
 });
 

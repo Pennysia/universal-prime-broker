@@ -84,9 +84,11 @@ function NavDropdown({
         aria-label={ariaLabel}
         onClick={toggle}
       >
-        <span className={styles["navIcon"]} aria-hidden="true">
-          {icon}
-        </span>
+        {bottom ? (
+          <span className={styles["navIcon"]} aria-hidden="true">
+            {icon}
+          </span>
+        ) : null}
         <span className={styles["labelRow"]}>
           <span className={styles["navLabel"]}>{label}</span>
           <svg
@@ -238,11 +240,13 @@ export function PrimaryNav({
         aria-current={active === "/markets" ? "page" : undefined}
         prefetch={false}
       >
-        <span className={styles["navIcon"]} aria-hidden="true">
-          <NavIcon size={iconSize}>
-            <path d="M4 18V6M4 18h16M8 14l3-4 3 2.5 5-6" />
-          </NavIcon>
-        </span>
+        {bottom ? (
+          <span className={styles["navIcon"]} aria-hidden="true">
+            <NavIcon size={iconSize}>
+              <path d="M4 18V6M4 18h16M8 14l3-4 3 2.5 5-6" />
+            </NavIcon>
+          </span>
+        ) : null}
         <span className={styles["navLabel"]}>Market</span>
       </Link>
 

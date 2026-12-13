@@ -90,19 +90,21 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
 
     const statsCss = readShell("./HeaderMarketStats.module.css");
-    expect(statsCss).toContain("--bg: #0c0c0d;");
-    expect(statsCss).toContain("--bg: #ffffff;");
-    expect(statsCss).toContain(':global(:root[data-theme="dark"]) .bar');
+    expect(statsCss).toContain("background: var(--bg);");
+    expect(statsCss).not.toContain("--bg: #0c0c0d;");
+    expect(statsCss).not.toContain("--bg: #ffffff;");
   });
 
-  it("renders PrimaryNav desktop header and mobile/tablet footer with More replacing News", () => {
+  it("renders PrimaryNav desktop header without nav icons and mobile/tablet footer with icons and More", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
     expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
     expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">Market<"));
     expect(headerHtml.indexOf(">Market<")).toBeLessThan(headerHtml.indexOf(">More<"));
     expect(headerHtml).not.toContain(">Home<");
     expect(headerHtml).not.toContain(">News<");
-    expect((headerHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
+    expect(headerHtml).not.toContain("navIcon");
+    // Only the 3 dropdown chevrons (Discover, Category, More) render SVGs on desktop.
+    expect((headerHtml.match(/<svg /g) ?? []).length).toBe(3);
     expect(headerHtml).not.toMatch(/ style\s*=/);
 
     const moreHtml = markup(<PrimaryNav pathname="/news" initialOpenMenu="more" />);
@@ -130,6 +132,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       expect(mobileHtml).toContain(s);
     }
     expect(mobileHtml).not.toContain(">News<");
+    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(5);
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
