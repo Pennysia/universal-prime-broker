@@ -7,7 +7,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   gap: var(--space-5) var(--space-6);
   align-items: stretch;
 }
@@ -304,24 +304,6 @@
 .bundleRow:hover .bundleChev {
   color: var(--text);
   transform: translateX(2px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .catCard {
-    background: var(--well);
-  }
-
-  :global(:root:not([data-theme="light"])) .catCard .logoItem {
-    box-shadow: 0 0 0 2px var(--well);
-  }
-}
-
-:global(:root[data-theme="dark"]) .catCard {
-  background: var(--well);
-}
-
-:global(:root[data-theme="dark"]) .catCard .logoItem {
-  box-shadow: 0 0 0 2px var(--well);
 }
 
 @media (max-width: 1020px) {
