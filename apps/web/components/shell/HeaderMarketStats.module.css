@@ -74,8 +74,9 @@
 
 .divItem {
   flex: none;
+  align-self: stretch;
   width: 1px;
-  height: 14px;
+  height: 100%;
   background: var(--border);
 }
 

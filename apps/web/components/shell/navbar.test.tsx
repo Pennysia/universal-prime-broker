@@ -93,6 +93,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
 
     const statsCss = readShell("./HeaderMarketStats.module.css");
     expect(statsCss).toContain("background: var(--bg);");
+    expect(statsCss).toContain("height: 100%;");
     expect(statsCss).toContain("@keyframes tickerLoop");
     expect(statsCss).toContain("animation-play-state: paused;");
     expect(statsCss).not.toContain("linear-gradient(180deg");
