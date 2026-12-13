@@ -296,7 +296,7 @@ describe("HeroSideRail", () => {
       "Layer 1",
       "BTC",
       "SOL",
-      'viewBox="0 0 920 220"',
+      'viewBox="0 0 920 290"',
     ]);
     hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);
     expect(liveHtml).not.toMatch(/ style\s*=/);

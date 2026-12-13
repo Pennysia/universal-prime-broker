@@ -13,7 +13,7 @@ import {
 import styles from "./HeroHealthCard.module.css";
 
 const MAP_W = 920;
-const MAP_H = 220;
+const MAP_H = 290;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   up3: styles["tileUp3"],
@@ -131,13 +131,13 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
               const cyPos = tile.y + tile.height / 2;
               const pctText = formatSignedPct(tile.changePct);
               const showSym =
-                tile.width >= Math.max(30, tile.token.symbol.length * 6.4 + 8) && tile.height >= 18;
+                tile.width >= Math.max(30, tile.token.symbol.length * 6.4 + 8) && tile.height >= 22;
               const showPct =
                 showSym &&
                 tile.width >= Math.max(46, pctText.length * 5.6 + 8) &&
-                tile.height >= 30;
+                tile.height >= 36;
               const large =
-                tile.width >= Math.max(84, tile.token.symbol.length * 8 + 14) && tile.height >= 44;
+                tile.width >= Math.max(84, tile.token.symbol.length * 8 + 14) && tile.height >= 50;
               return (
                 <g key={tile.token.id}>
                   <rect
