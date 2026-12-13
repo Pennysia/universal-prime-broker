@@ -20,6 +20,7 @@ import {
 } from "./endpoints/intelligence";
 import {
   createCategoriesLoader,
+  createGuidesLoader,
   createNewsLoader,
   createTrendingPoolsLoader,
 } from "./endpoints/intelligence-feed";
@@ -147,6 +148,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const topMovers = createTopMoversLoader(call, clock);
   const categories = createCategoriesLoader(call, clock);
   const news = createNewsLoader(call, clock);
+  const guides = createGuidesLoader(call, clock);
   const trendingSolanaPools = createTrendingPoolsLoader(call, clock);
   const coinProfile = createCoinProfileLoader(call, clock);
   const derivatives = createDerivativesLoader(call, clock);
@@ -251,6 +253,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     topMovers: (priority) => topMovers(priority),
     categories: (priority) => categories(priority),
     news: (priority) => news(priority),
+    guides: (priority) => guides(priority),
     trendingSolanaPools: (priority) => trendingSolanaPools(priority),
     coinProfile: (id, priority) => coinProfile(id, priority),
     solanaPlatformIndex: (priority) => solanaPlatformIndex(priority),

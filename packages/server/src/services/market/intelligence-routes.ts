@@ -119,6 +119,7 @@ export interface MarketProRoutesDeps {
       | "topMovers"
       | "categories"
       | "news"
+      | "guides"
       | "trendingSolanaPools"
       | "coinProfile"
       | "solanaPlatformIndex"

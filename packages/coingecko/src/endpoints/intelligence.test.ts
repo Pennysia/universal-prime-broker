@@ -19,8 +19,11 @@ import {
 import {
   CATEGORIES_TTL_MS,
   createCategoriesLoader,
+  createGuidesLoader,
   createNewsLoader,
   createTrendingPoolsLoader,
+  GUIDES_TTL_MS,
+  guidesRequest,
   NEWS_TTL_MS,
   parseCategories,
   parseNews,
@@ -252,7 +255,14 @@ describe("coingecko intelligence & feed endpoints", () => {
     expect((await createTopMoversLoader(call, clock)("interactive")).ok).toBe(true);
     expect((await createCategoriesLoader(call, clock)("interactive")).ok).toBe(true);
     expect((await createNewsLoader(call, clock)("interactive")).ok).toBe(true);
+    expect((await createGuidesLoader(call, clock)("interactive")).ok).toBe(true);
     expect((await createTrendingPoolsLoader(call, clock)("interactive")).ok).toBe(true);
+    expect(guidesRequest()).toEqual({
+      host: "coins",
+      path: "/news",
+      query: { coin_id: "solana", type: "guides", per_page: "12" },
+      endpoint: "CG news/guides",
+    });
 
     for (const ttl of [
       GLOBAL_TTL_MS,
@@ -261,6 +271,7 @@ describe("coingecko intelligence & feed endpoints", () => {
       MOVERS_TTL_MS,
       CATEGORIES_TTL_MS,
       NEWS_TTL_MS,
+      GUIDES_TTL_MS,
       TRENDING_POOLS_TTL_MS,
     ]) {
       expect(ttl).toBeLessThanOrEqual(24 * 60 * 60_000);

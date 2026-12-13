@@ -120,6 +120,20 @@ function setup(opts: { failGlobal?: boolean } = {}) {
           },
         ],
       }),
+      guides: async () => ({
+        ok: true,
+        value: [
+          {
+            title: "What Are Crypto Narratives? Top 10 Narratives for 2026",
+            url: "https://www.coingecko.com/learn/crypto-narratives",
+            imageUrl: "https://coin-images.coingecko.com/posts/images/864/large/narratives.png",
+            sourceName: "CoinGecko",
+            author: "Coingecko",
+            postedAt: NOW,
+            relatedCoinIds: ["solana", "bitcoin"],
+          },
+        ],
+      }),
       trendingSolanaPools: async () => ({ ok: true, value: [] }),
       solanaPlatformIndex: async () => ({
         ok: true,
@@ -217,6 +231,7 @@ describe("market pro routes (intelligence, universe, profile)", () => {
       };
       sectors: { id: string }[];
       news: { title: string; imageUrl: string | null }[];
+      articles: { title: string; url: string; imageUrl: string | null }[];
       source: string;
     };
     expect(body.global).toBeNull(); // failed section fails closed without breaking response
@@ -232,6 +247,11 @@ describe("market pro routes (intelligence, universe, profile)", () => {
     expect(body.news[0]).toMatchObject({
       title: "Solana DEX volume rises",
       imageUrl: "https://assets.coingecko.com/articles/images/42/large/solana.jpg",
+    });
+    expect(body.articles[0]).toMatchObject({
+      title: "What Are Crypto Narratives? Top 10 Narratives for 2026",
+      url: "https://www.coingecko.com/learn/crypto-narratives",
+      imageUrl: "https://coin-images.coingecko.com/posts/images/864/large/narratives.png",
     });
     expect(body.source).toBe("coingecko");
   });

@@ -58,7 +58,7 @@ function formatFriendlyAge(postedAt: number | null, nowMs: number): string {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-function matchHeadlineTokens(
+export function matchHeadlineTokens(
   headline: string,
   relatedIds: readonly string[],
   bySym: ReadonlyMap<string, EnrichedToken>,

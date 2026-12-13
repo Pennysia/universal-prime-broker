@@ -27,6 +27,7 @@ const INTEL_FRESH_MS = 60_000;
 const INTEL_STALE_MS = 5 * 60_000;
 const MAX_SECTORS = 12;
 const MAX_NEWS = 10;
+const MAX_ARTICLES = 8;
 
 const PRIORITY_SECTOR_IDS: readonly string[] = [
   "solana-ecosystem",
@@ -48,15 +49,14 @@ export interface EnrichedTrendingCoin extends TrendingCoin {
   readonly reviewedSymbol: string | null;
 }
 
+type SentimentSplit = { readonly upPct: number | null; readonly downPct: number | null };
+
 export interface MarketIntelligenceResponse {
   readonly global: GlobalMarketData | null;
   readonly defi: DefiMarketData | null;
   readonly fearGreed: FearGreedData | null;
-  readonly cryptoSentiment: {
-    readonly upPct: number | null;
-    readonly downPct: number | null;
-  } | null;
-  readonly solSentiment: { readonly upPct: number | null; readonly downPct: number | null } | null;
+  readonly cryptoSentiment: SentimentSplit | null;
+  readonly solSentiment: SentimentSplit | null;
   readonly gainers: readonly EnrichedMarketMover[];
   readonly losers: readonly EnrichedMarketMover[];
   readonly trending: {
@@ -66,6 +66,7 @@ export interface MarketIntelligenceResponse {
   readonly trendingPools: readonly TrendingSolanaPool[];
   readonly sectors: readonly CategorySector[];
   readonly news: readonly NewsArticle[];
+  readonly articles: readonly NewsArticle[];
   readonly observedAt: UnixMs;
   readonly source: "coingecko" | null;
 }
@@ -80,6 +81,7 @@ export interface IntelligenceLoaderDeps {
       | "topMovers"
       | "categories"
       | "news"
+      | "guides"
       | "trendingSolanaPools"
       | "coinProfile"
       | "solanaPlatformIndex"
@@ -183,12 +185,9 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
         | ((priority: "interactive") => Promise<{ ok: true; value: T } | { ok: false }>)
         | undefined,
     ) => safe(fn ? () => fn("interactive") : undefined);
+    const profileFn = cg.coinProfile;
     const callProfile = (id: string) =>
-      safe(
-        cg.coinProfile
-          ? () => cg.coinProfile?.(id, "interactive") ?? Promise.resolve({ ok: false as const })
-          : undefined,
-      );
+      safe(profileFn ? () => profileFn(id, "interactive") : undefined);
 
     const [
       global,
@@ -201,6 +200,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       pools,
       cats,
       news,
+      guides,
       platforms,
       fearGreed,
     ] = await Promise.all([
@@ -214,6 +214,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       callCg(cg.trendingSolanaPools),
       callCg(cg.categories),
       callCg(cg.news),
+      callCg(cg.guides),
       callCg(cg.solanaPlatformIndex),
       fearGreedLoader !== null ? fearGreedLoader.load().catch(() => null) : Promise.resolve(null),
     ]);
@@ -234,13 +235,12 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       ...m,
       ...enrich(m.id),
     }));
-    const enrichedTrending =
-      trending === null
-        ? null
-        : {
-            coins: trending.coins.map((c) => ({ ...c, ...enrich(c.id) })),
-            categories: trending.categories,
-          };
+    const enrichedTrending = trending
+      ? {
+          coins: trending.coins.map((c) => ({ ...c, ...enrich(c.id) })),
+          categories: trending.categories,
+        }
+      : null;
     const solSentiment =
       solProfile !== null &&
       (solProfile.sentimentUpPct !== null || solProfile.sentimentDownPct !== null)
@@ -252,7 +252,8 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       [solProfile?.sentimentUpPct ?? null, global?.solDominancePct ?? null],
     ]);
     const sectors = cats !== null ? selectSectors(cats) : [];
-    const articles = (news ?? []).slice(0, MAX_NEWS);
+    const newsItems = (news ?? []).slice(0, MAX_NEWS);
+    const featuredArticles = (guides ?? []).slice(0, MAX_ARTICLES);
     const trendingPools = pools ?? [];
 
     const hasAny =
@@ -265,7 +266,8 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       enrichedTrending !== null ||
       trendingPools.length > 0 ||
       sectors.length > 0 ||
-      articles.length > 0;
+      newsItems.length > 0 ||
+      featuredArticles.length > 0;
 
     return {
       global,
@@ -278,7 +280,8 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
       trending: enrichedTrending,
       trendingPools,
       sectors,
-      news: articles,
+      news: newsItems,
+      articles: featuredArticles,
       observedAt: deps.clock.now(),
       source: hasAny ? "coingecko" : null,
     };
@@ -287,9 +290,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
   return {
     async load() {
       const res = await swr.get("intel", () => build());
-      if (res.source === null) {
-        swr.delete("intel");
-      }
+      if (res.source === null) swr.delete("intel");
       return res;
     },
   };

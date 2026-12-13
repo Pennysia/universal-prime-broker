@@ -14,6 +14,7 @@ import type {
 } from "./endpoints/intelligence";
 import type {
   CategoriesLoader,
+  GuidesLoader,
   NewsLoader,
   TrendingPoolsLoader,
 } from "./endpoints/intelligence-feed";
@@ -39,6 +40,7 @@ export interface CoinGeckoExtras {
   topMovers?: TopMoversLoader;
   categories?: CategoriesLoader;
   news?: NewsLoader;
+  guides?: GuidesLoader;
   trendingSolanaPools?: TrendingPoolsLoader;
   coinProfile?: CoinProfileLoader;
   solanaPlatformIndex?: SolanaPlatformIndexLoader;

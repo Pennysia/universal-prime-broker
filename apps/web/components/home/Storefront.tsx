@@ -9,6 +9,7 @@ import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catal
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { Explore } from "./Explore";
+import { FeaturedArticlesPanel } from "./FeaturedArticlesPanel";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketNewsPanel } from "./MarketNewsPanel";
@@ -41,6 +42,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
       />
       <Explore tokens={tokens} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
+      <FeaturedArticlesPanel tokens={tokens} intelligence={intelligence} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />
     </div>
   );

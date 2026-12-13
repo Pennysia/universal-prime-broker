@@ -13,6 +13,7 @@ import type { CgPriority, CgResult } from "../types";
 
 export const CATEGORIES_TTL_MS = 10 * 60_000;
 export const NEWS_TTL_MS = 10 * 60_000;
+export const GUIDES_TTL_MS = 30 * 60_000;
 export const TRENDING_POOLS_TTL_MS = 3 * 60_000;
 
 const CG_IMAGE_PREFIX = "https://coin-images.coingecko.com/";
@@ -54,6 +55,7 @@ export type CategoriesLoader = (
   priority: CgPriority,
 ) => Promise<CgResult<readonly CategorySector[]>>;
 export type NewsLoader = (priority: CgPriority) => Promise<CgResult<readonly NewsArticle[]>>;
+export type GuidesLoader = (priority: CgPriority) => Promise<CgResult<readonly NewsArticle[]>>;
 export type TrendingPoolsLoader = (
   priority: CgPriority,
 ) => Promise<CgResult<readonly TrendingSolanaPool[]>>;
@@ -123,6 +125,14 @@ export const newsRequest = (): CgCallRequest => ({
   path: "/news",
   query: {},
   endpoint: "CG news",
+});
+
+/** CoinGecko Learn editorial guides (`type=guides` requires `coin_id`; verified live 2026-12-13). */
+export const guidesRequest = (coinId = "solana"): CgCallRequest => ({
+  host: "coins",
+  path: "/news",
+  query: { coin_id: coinId, type: "guides", per_page: "12" },
+  endpoint: "CG news/guides",
 });
 
 export const trendingPoolsRequest = (): CgCallRequest => ({
@@ -245,6 +255,9 @@ export const createCategoriesLoader = (call: CgCall, clock: Clock): CategoriesLo
 
 export const createNewsLoader = (call: CgCall, clock: Clock): NewsLoader =>
   makeCachedLoader(call, clock, NEWS_TTL_MS, newsRequest, parseNews);
+
+export const createGuidesLoader = (call: CgCall, clock: Clock): GuidesLoader =>
+  makeCachedLoader(call, clock, GUIDES_TTL_MS, () => guidesRequest("solana"), parseNews);
 
 export const createTrendingPoolsLoader = (call: CgCall, clock: Clock): TrendingPoolsLoader =>
   makeCachedLoader(call, clock, TRENDING_POOLS_TTL_MS, trendingPoolsRequest, parseTrendingPools);

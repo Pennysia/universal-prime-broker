@@ -60,6 +60,7 @@ export interface HeroIntelPool {
 export interface HeroIntelNews {
   readonly title: string;
   readonly url: string;
+  readonly imageUrl?: string | null;
   readonly sourceName: string | null;
   readonly author: string | null;
   readonly postedAt: number | null;
@@ -80,6 +81,7 @@ export interface HeroIntelligenceData {
   readonly trending: { readonly coins: readonly HeroIntelTrendingCoin[] } | null;
   readonly trendingPools: readonly HeroIntelPool[];
   readonly news: readonly HeroIntelNews[];
+  readonly articles?: readonly HeroIntelNews[];
   readonly observedAt: number;
   readonly source: "coingecko" | null;
 }
