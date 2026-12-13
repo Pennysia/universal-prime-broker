@@ -100,11 +100,10 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
 
         <div className={styles["cardMetrics"]}>
           <span className={styles["cardPrice"]}>{formatUsd(token.priceUsd)}</span>
+          <ChangeBadge value={token.change24hPct} variant="arrow" />
         </div>
 
         <div className={styles["cardMetaRow"]}>
-          <ChangeBadge value={token.change24hPct} variant="arrow" />
-          <span className={styles["cardMetaSep"]} aria-hidden="true" />
           <span className={styles["cardMetaItem"]} title="Market cap">
             <span className={styles["cardMetaLabel"]}>MCap</span>
             <span>{formatCompact(token.marketCapUsd)}</span>

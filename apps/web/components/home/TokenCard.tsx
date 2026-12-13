@@ -48,45 +48,40 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
           <data className={styles["price"]} value={token.priceUsd ?? undefined}>
             {formatUsd(token.priceUsd)}
           </data>
+          <ChangeBadge
+            value={token.change24hPct}
+            variant="arrow"
+            className={styles["change"] ?? ""}
+          />
         </span>
 
-        <span className={styles["bodyTop"]}>
-          <span className={styles["meta"]}>
-            <span className={styles["stat"]}>
-              <ChangeBadge
-                value={token.change24hPct}
-                variant="arrow"
-                className={styles["change"] ?? ""}
-              />
+        {!compact ? (
+          <span className={styles["bodyTop"]}>
+            <span className={styles["meta"]}>
+              <span className={styles["stat"]}>
+                <span className={styles["mcapLabel"]}>MCap</span>
+                {formatCompact(token.marketCapUsd)}
+              </span>
+              <span className={styles["sep"]} aria-hidden="true" />
+              <span className={styles["stat"]}>
+                <svg
+                  className={styles["ico"]}
+                  width="13"
+                  height="12"
+                  viewBox="0 0 26 24"
+                  aria-hidden="true"
+                >
+                  <circle cx="17.5" cy="8" r="3.4" fill="currentColor" opacity="0.6" />
+                  <path d="M11.6 20.5a6 6 0 0 1 12 0z" fill="currentColor" opacity="0.6" />
+                  <circle cx="9.5" cy="7.5" r="4" fill="currentColor" />
+                  <path d="M2 21a7.5 7.5 0 0 1 15 0z" fill="currentColor" />
+                </svg>
+                {formatCompactCount(token.holders)}
+                <span className={styles["srOnly"]}> holders</span>
+              </span>
             </span>
-            {!compact ? (
-              <>
-                <span className={styles["sep"]} aria-hidden="true" />
-                <span className={styles["stat"]}>
-                  <span className={styles["mcapLabel"]}>MCap</span>
-                  {formatCompact(token.marketCapUsd)}
-                </span>
-                <span className={styles["sep"]} aria-hidden="true" />
-                <span className={styles["stat"]}>
-                  <svg
-                    className={styles["ico"]}
-                    width="13"
-                    height="12"
-                    viewBox="0 0 26 24"
-                    aria-hidden="true"
-                  >
-                    <circle cx="17.5" cy="8" r="3.4" fill="currentColor" opacity="0.6" />
-                    <path d="M11.6 20.5a6 6 0 0 1 12 0z" fill="currentColor" opacity="0.6" />
-                    <circle cx="9.5" cy="7.5" r="4" fill="currentColor" />
-                    <path d="M2 21a7.5 7.5 0 0 1 15 0z" fill="currentColor" />
-                  </svg>
-                  {formatCompactCount(token.holders)}
-                  <span className={styles["srOnly"]}> holders</span>
-                </span>
-              </>
-            ) : null}
           </span>
-        </span>
+        ) : null}
 
         <DotSpark
           values={token.sparkline24h ?? token.sparkline7d}
