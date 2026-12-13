@@ -273,7 +273,7 @@ describe("HomePage", () => {
       'href="/news"',
       "Top Gainers",
       "Newly Listed",
-      'width="32"',
+      'width="28"',
       ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
         (slug) => `href="/category/${slug}"`,
       ),
@@ -350,7 +350,7 @@ describe("StorefrontView", () => {
       ...['href="/markets"', 'href="/news"', 'role="img"'],
     ]);
     const catStart = html.indexOf('aria-label="Token categories"');
-    const logoIdx = html.indexOf('width="32"', catStart);
+    const logoIdx = html.indexOf('width="28"', catStart);
     const labelIdx = html.indexOf(">Token<", logoIdx);
     const volIdx = html.indexOf("$4.69B vol", labelIdx);
     expect([catStart, logoIdx, labelIdx, volIdx].every((i) => i > -1)).toBe(true);

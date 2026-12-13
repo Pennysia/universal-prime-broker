@@ -40,7 +40,7 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                             url={leader.logoUrl}
                             mint={leader.mint}
                             symbol={leader.symbol}
-                            size={32}
+                            size={28}
                           />
                         </span>
                       ))}
@@ -95,7 +95,7 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                           url={member.logoUrl}
                           mint={member.mint}
                           symbol={member.symbol}
-                          size={32}
+                          size={28}
                         />
                       </span>
                     ))}
