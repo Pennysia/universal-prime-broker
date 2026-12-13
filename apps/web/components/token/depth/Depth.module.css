@@ -263,7 +263,7 @@
 }
 
 .chartTime {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -274,7 +274,7 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -340,16 +340,18 @@
 }
 
 .axisLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10.5px;
   fill: var(--chart-axis);
+  font-variant-numeric: tabular-nums;
 }
 
 .pricePillText {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10.5px;
   font-weight: var(--weight-bold);
   fill: var(--on-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .overlaysFooter {
@@ -895,9 +897,10 @@
 }
 
 .rankCell {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------ Depth Ladder ------------------------------------ */
@@ -1530,7 +1533,7 @@
 }
 
 .tvIndVal {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -1551,10 +1554,11 @@
 }
 
 .tvBadgeText {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10.5px;
   font-weight: var(--weight-bold);
   fill: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
 .tvZoomBar {
@@ -1580,7 +1584,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   font-weight: var(--weight-medium);
   cursor: pointer;

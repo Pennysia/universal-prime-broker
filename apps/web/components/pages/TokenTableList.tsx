@@ -247,7 +247,11 @@ export function TokenTableList({
                 {formatUsd(token.priceUsd)}
               </td>
               <td className={styles["num"]}>
-                <ChangeBadge value={token.change24hPct} variant="arrow" />
+                <ChangeBadge
+                  value={token.change24hPct}
+                  variant="arrow"
+                  className={styles["tableChange"] ?? ""}
+                />
               </td>
               <td className={styles["num"]}>{formatCompact(token.marketCapUsd)}</td>
               <td className={cx(styles["num"], styles["colHideSm"])}>

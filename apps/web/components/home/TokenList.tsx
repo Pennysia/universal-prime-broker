@@ -170,7 +170,11 @@ export function TokenList({ tokens, sort = null, onSort }: TokenListProps) {
                 {formatUsd(token.priceUsd)}
               </span>
               <span className={cx(styles["end"], styles["num"])}>
-                <ChangeBadge value={token.change24hPct} variant="arrow" />
+                <ChangeBadge
+                  value={token.change24hPct}
+                  variant="arrow"
+                  className={styles["change"] ?? ""}
+                />
               </span>
               <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
                 {formatCompact(token.marketCapUsd)}

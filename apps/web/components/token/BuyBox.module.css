@@ -646,8 +646,9 @@
 }
 
 .perpOrderMeta {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .perpDismiss {

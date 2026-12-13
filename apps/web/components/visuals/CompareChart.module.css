@@ -66,7 +66,7 @@
 }
 
 .return {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -84,7 +84,7 @@
 }
 
 .time {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -101,9 +101,10 @@
 }
 
 .axisLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   fill: var(--chart-axis);
+  font-variant-numeric: tabular-nums;
 }
 
 .emptyPlot {
