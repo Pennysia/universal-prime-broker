@@ -87,7 +87,7 @@ describe("AppHeader", () => {
     expect(html).toContain('aria-label="Toggle color theme"');
   });
 
-  it("renders HeaderMarketStats with Coins, Exchanges, Market Cap, 24h Vol, and Fear & Greed (no dominance)", () => {
+  it("renders HeaderMarketStats as 8 live macro stat cards (no dominance) and fails closed on null", () => {
     const html = markup(
       <HeaderMarketStats
         initialData={{
@@ -101,8 +101,14 @@ describe("AppHeader", () => {
             ethDominancePct: 9.89,
             solDominancePct: 1.9,
           },
+          defi: {
+            defiMarketCapUsd: 76.9e9,
+            tradingVolume24hUsd: 1.85e9,
+            defiDominancePct: 4.23,
+            topCoinName: "Hyperliquid",
+          },
           fearGreed: { value: 15, classification: "Extreme Fear", observedAt: 1_797_120_000_000 },
-          solSentiment: null,
+          solSentiment: { upPct: 58.2, downPct: 41.8 },
           gainers: [],
           losers: [],
           trending: null,
@@ -113,17 +119,29 @@ describe("AppHeader", () => {
         }}
       />,
     );
-    expect(html).toContain("Coins:");
-    expect(html).toContain("20,881");
-    expect(html).toContain("Exchanges:");
-    expect(html).toContain("1,527");
-    expect(html).toContain("Market Cap:");
-    expect(html).toContain("$1.82T");
-    expect(html).toContain("3.40%");
-    expect(html).toContain("24h Vol:");
-    expect(html).toContain("$53.8B");
-    expect(html).toContain("Fear &amp; Greed:");
-    expect(html).toContain("Extreme Fear (15)");
+    for (const expected of [
+      "$1.82T",
+      "3.40%",
+      ">Market Cap<",
+      "$53.8B",
+      ">24h Volume<",
+      ">15<",
+      "Extreme Fear",
+      ">Fear &amp; Greed<",
+      "$76.9B",
+      ">DeFi Cap<",
+      "$1.85B",
+      ">DeFi 24h Vol<",
+      "58%",
+      "Bullish",
+      ">SOL Sentiment<",
+      "20,881",
+      ">Coins<",
+      "1,527",
+      ">Exchanges<",
+    ]) {
+      expect(html).toContain(expected);
+    }
     expect(html).not.toContain("Dominance");
     expect(html).not.toContain("53.1%");
     expect(html).not.toMatch(/ style\s*=/);
