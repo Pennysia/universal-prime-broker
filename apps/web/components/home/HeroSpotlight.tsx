@@ -44,6 +44,7 @@ export interface HeroSpotlightProps {
   readonly meta: MetaView | null;
   readonly intelligence: HeroIntelligenceData | null;
   readonly initialSlide?: number;
+  readonly belowHealth?: ReactNode;
 }
 
 function MarketPulseSlide({
@@ -214,8 +215,8 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
   );
 
   return (
-    <section className={s["grid"]} aria-label="Market spotlight">
-      <div className={s["leftCol"]}>
+    <section className={s["hero"]} aria-label="Market spotlight">
+      <div className={s["stageWrap"]}>
         <div ref={stageRef} className={s["carousel"]}>
           <div className={cx(s["peekSlot"], s["peekLeft"])}>
             <div className={s["peekCard"]} aria-hidden="true" inert>
@@ -284,11 +285,16 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
             <span aria-hidden="true">›</span>
           </button>
         </div>
-        <div className={s["healthWrap"]}>
-          <HeroHealthCard />
-        </div>
       </div>
-      <HeroSideRail tokens={p.tokens} />
+      <div className={s["grid"]}>
+        <div className={s["leftCol"]}>
+          <div className={s["healthWrap"]}>
+            <HeroHealthCard />
+          </div>
+          {p.belowHealth}
+        </div>
+        <HeroSideRail tokens={p.tokens} />
+      </div>
     </section>
   );
 }

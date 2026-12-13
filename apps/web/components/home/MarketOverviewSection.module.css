@@ -1,15 +1,15 @@
-/* Balanced 50/50 homepage band: 2x4 Categories card grid (left) + 3x2 Bundles card grid (right). */
+/* Stacked left-column band: 2x4 Categories card grid above 3x2 Bundles card grid. */
 
 .section {
   display: flex;
   flex-direction: column;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-6);
-  align-items: stretch;
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
 }
 
 .col {
@@ -275,14 +275,11 @@
   transform: translateX(2px);
 }
 
-@media (max-width: 1120px) {
-  .grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-5);
-  }
-}
-
 @media (max-width: 640px) {
+  .stack {
+    gap: 28px;
+  }
+
   .catGrid {
     grid-template-columns: 1fr;
     gap: 8px;

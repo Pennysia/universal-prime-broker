@@ -13,14 +13,14 @@ export interface MarketOverviewSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Balanced 50/50 homepage band: 2x4 Categories card grid (left) + 3x2 Bundles card grid (right). */
+/** Stacked left-column band: 2x4 Categories card grid above 3x2 Bundles card grid. */
 export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
   const bundles = buildBundles(tokens).slice(0, MAX_BUNDLES);
 
   return (
     <section className={styles["section"]} aria-label="Market overview">
-      <div className={styles["grid"]}>
+      <div className={styles["stack"]}>
         <div className={styles["col"]}>
           <div className={styles["colHead"]}>
             <h2 id="categories-heading" className={styles["sectionTitle"]}>
