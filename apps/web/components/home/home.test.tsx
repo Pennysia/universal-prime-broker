@@ -312,10 +312,10 @@ describe("HomePage", () => {
       html.indexOf(">Trending<"),
       html.indexOf("Top Gainers"),
       html.indexOf("Newly Listed"),
-      html.indexOf(">News<"),
       html.indexOf("Curated Bundles"),
       html.indexOf(">Categories<"),
       html.indexOf('id="explore"'),
+      html.indexOf(">News<"),
       html.indexOf("Built to be relied on"),
     ];
     expect(order[0]).toBeGreaterThan(-1);
