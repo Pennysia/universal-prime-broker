@@ -86,7 +86,7 @@ describe("navigation", () => {
 });
 
 describe("AppHeader", () => {
-  it("renders the optional top stats row, brand logo, wordmark, navigation, and actions slot", () => {
+  it("renders the brand logo, wordmark, navigation, actions slot, and optional stats row below", () => {
     const html = structure(
       <AppHeader
         stats={<span>Global Stats</span>}
@@ -95,7 +95,7 @@ describe("AppHeader", () => {
       />,
     );
     expect(html).toContain("Global Stats");
-    expect(html.indexOf("Global Stats")).toBeLessThan(html.indexOf("Universal Prime Broker"));
+    expect(html.indexOf("Universal Prime Broker")).toBeLessThan(html.indexOf("Global Stats"));
     expect(html).toContain("/brand/logo-on-light.svg");
     expect(html).toContain("/brand/logo-on-dark.svg");
     expect(html).toContain("Universal Prime Broker");
@@ -186,12 +186,12 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders PrimaryNav with Home, Market, News, and dynamic Category & Discover dropdowns", () => {
+  it("renders PrimaryNav as Home -> Discover -> Category -> Market -> News with dynamic labels", () => {
     const homeHtml = markup(<PrimaryNav pathname="/" />);
-    expect(homeHtml.indexOf(">Home<")).toBeLessThan(homeHtml.indexOf(">Market<"));
+    expect(homeHtml.indexOf(">Home<")).toBeLessThan(homeHtml.indexOf(">Discover<"));
+    expect(homeHtml.indexOf(">Discover<")).toBeLessThan(homeHtml.indexOf(">Category<"));
+    expect(homeHtml.indexOf(">Category<")).toBeLessThan(homeHtml.indexOf(">Market<"));
     expect(homeHtml.indexOf(">Market<")).toBeLessThan(homeHtml.indexOf(">News<"));
-    expect(homeHtml.indexOf(">News<")).toBeLessThan(homeHtml.indexOf(">Category<"));
-    expect(homeHtml.indexOf(">Category<")).toBeLessThan(homeHtml.indexOf(">Discover<"));
     expect(homeHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
     expect(homeHtml).not.toMatch(/ style\s*=/);
 

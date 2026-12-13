@@ -129,19 +129,42 @@ export function PrimaryNav({ pathname: pathnameProp, initialOpenMenu }: PrimaryN
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
 
+  const homeTab = PRIMARY_TABS[0];
+  const trailingTabs = PRIMARY_TABS.slice(1);
+
   return (
     <nav className={styles["nav"]} aria-label="Primary">
-      {PRIMARY_TABS.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={cx(styles["link"], tab.href === active && styles["linkOn"])}
-          aria-current={tab.href === active ? "page" : undefined}
-          prefetch={false}
-        >
-          {tab.label}
-        </Link>
-      ))}
+      <Link
+        href={homeTab.href}
+        className={cx(styles["link"], homeTab.href === active && styles["linkOn"])}
+        aria-current={homeTab.href === active ? "page" : undefined}
+        prefetch={false}
+      >
+        {homeTab.label}
+      </Link>
+
+      <NavDropdown
+        defaultLabel="Discover"
+        ariaLabel="Discover"
+        items={DISCOVER_TABS}
+        activeHref={active}
+        initialOpen={initialOpenMenu === "discover"}
+        icon={
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3c.8 3.1 4.2 4.6 5.2 8.2.8 2.8-.6 6-3.2 7.5a5.8 5.8 0 0 1-8.2-5.2c0-2.1 1-4.1 2.2-5.6.2 1.6 1 2.6 2 3.1-.5-2.6.2-5.6 2-8z" />
+          </svg>
+        }
+      />
 
       <NavDropdown
         defaultLabel="Category"
@@ -169,28 +192,17 @@ export function PrimaryNav({ pathname: pathnameProp, initialOpenMenu }: PrimaryN
         }
       />
 
-      <NavDropdown
-        defaultLabel="Discover"
-        ariaLabel="Discover"
-        items={DISCOVER_TABS}
-        activeHref={active}
-        initialOpen={initialOpenMenu === "discover"}
-        icon={
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 3c.8 3.1 4.2 4.6 5.2 8.2.8 2.8-.6 6-3.2 7.5a5.8 5.8 0 0 1-8.2-5.2c0-2.1 1-4.1 2.2-5.6.2 1.6 1 2.6 2 3.1-.5-2.6.2-5.6 2-8z" />
-          </svg>
-        }
-      />
+      {trailingTabs.map((tab) => (
+        <Link
+          key={tab.href}
+          href={tab.href}
+          className={cx(styles["link"], tab.href === active && styles["linkOn"])}
+          aria-current={tab.href === active ? "page" : undefined}
+          prefetch={false}
+        >
+          {tab.label}
+        </Link>
+      ))}
     </nav>
   );
 }
