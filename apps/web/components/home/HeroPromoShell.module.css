@@ -1,4 +1,4 @@
-/* Institutional jewel two-tone top header strip above each hero spotlight card. */
+/* Institutional jewel two-tone gradient wrapping the top strip and upper 50% side borders. */
 
 .shell {
   display: flex;
@@ -7,10 +7,18 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 0;
+  padding: 0 2px 2px;
   border-radius: 20px;
   overflow: hidden;
-  background: transparent;
+  background: linear-gradient(
+    180deg,
+    var(--promo-tone) 0px,
+    var(--promo-tone-end) 48px,
+    color-mix(in srgb, var(--promo-tone-end) 88%, transparent) 24%,
+    color-mix(in srgb, var(--promo-tone-end) 36%, transparent) 44%,
+    transparent 58%,
+    transparent 100%
+  );
 }
 
 .toneBlue {
@@ -57,10 +65,12 @@
   min-height: 44px;
   padding: 0 20px;
   color: #ffffff;
-  border-radius: 20px 20px 0 0;
-  background:
-    linear-gradient(105deg, rgb(255 255 255 / 0.1) 0%, transparent 45%, rgb(0 0 0 / 0.16) 100%),
-    linear-gradient(180deg, var(--promo-tone) 0%, var(--promo-tone-end) 100%);
+  background: linear-gradient(
+    105deg,
+    rgb(255 255 255 / 0.1) 0%,
+    transparent 45%,
+    rgb(0 0 0 / 0.16) 100%
+  );
 }
 
 .stripLeft {
@@ -124,21 +134,25 @@
   flex-direction: column;
   overflow: hidden;
   padding: 20px 24px 16px;
-  border: 1px solid var(--border);
-  border-top: 0;
-  border-radius: 0 0 20px 20px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-top-color: transparent;
+  border-radius: 18px;
   background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .strip {
-    background:
-      linear-gradient(105deg, rgb(255 255 255 / 0.1) 0%, transparent 45%, rgb(0 0 0 / 0.16) 100%),
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0%,
-        color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 100%
-      );
+  :global(:root:not([data-theme="light"])) .shell {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0px,
+      color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 48px,
+      color-mix(in srgb, color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 82%, transparent)
+        24%,
+      color-mix(in srgb, color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 34%, transparent)
+        44%,
+      transparent 58%,
+      transparent 100%
+    );
   }
 
   :global(:root:not([data-theme="light"])) .inner {
@@ -146,14 +160,16 @@
   }
 }
 
-:global(:root[data-theme="dark"]) .strip {
-  background:
-    linear-gradient(105deg, rgb(255 255 255 / 0.1) 0%, transparent 45%, rgb(0 0 0 / 0.16) 100%),
-    linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0%,
-      color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 100%
-    );
+:global(:root[data-theme="dark"]) .shell {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0px,
+    color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 48px,
+    color-mix(in srgb, color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 82%, transparent) 24%,
+    color-mix(in srgb, color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 34%, transparent) 44%,
+    transparent 58%,
+    transparent 100%
+  );
 }
 
 :global(:root[data-theme="dark"]) .inner {
