@@ -1,4 +1,4 @@
-/* Aligned 72/28 homepage band: 2x4 Categories card grid (left) + borderless 6-bundle list (right). */
+/* Balanced 50/50 homepage band: 2x4 Categories card grid (left) + 3x2 Bundles card grid (right). */
 
 .section {
   display: flex;
@@ -7,7 +7,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5) var(--space-6);
   align-items: stretch;
 }
@@ -37,7 +37,26 @@
   white-space: nowrap;
 }
 
-/* Left column: slim horizontal 2x4 Categories card grid (chart on right) */
+/* Shared stacked token logos */
+.logoStack,
+.bundleLogos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: none;
+}
+
+.logoItem {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.logoItem + .logoItem {
+  margin-left: -12px;
+}
+
+/* Left 50%: slim horizontal 2x4 Categories card grid */
 .catGrid {
   flex: 1;
   display: grid;
@@ -59,10 +78,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
-  min-height: 88px;
-  padding: 18px;
+  min-height: 84px;
+  padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -89,38 +108,16 @@
 .catLeft {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   flex: 1;
-}
-
-.logoStack {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 76px;
-  flex: none;
-}
-
-.logoItem {
-  display: inline-flex;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg);
-}
-
-.logoItem + .logoItem {
-  margin-left: -10px;
-}
-
-.catCard .logoItem {
-  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .catCardName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1.2;
@@ -130,15 +127,15 @@
 .catRight {
   display: inline-flex;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
   flex: none;
 }
 
 .catCard .catSpark {
   display: block;
   flex: none;
-  width: 92px;
-  height: 34px;
+  width: clamp(54px, 4.4vw, 76px);
+  height: 30px;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -150,11 +147,11 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  min-width: 78px;
+  min-width: 68px;
 }
 
 .volVal {
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1.2;
@@ -170,80 +167,59 @@
   white-space: nowrap;
 }
 
-/* Right column: 6 bundles with hero-rail inner padding, transparent background, and no outer border */
-.bundleCard {
-  position: relative;
+/* Right 50%: 3 columns x 2 rows Bundles card grid */
+.bundleGrid {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-}
-
-.bundleList {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.bundleItem {
-  flex: 1;
+.bundleGridItem {
   display: flex;
   min-width: 0;
 }
 
-.bundleItem:not(:last-child) {
-  border-bottom: 1px solid var(--border);
-}
-
-.bundleRow {
+.bundleTile {
   position: relative;
   flex: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
-  min-height: 62px;
-  padding: 12px 8px;
-  margin: 0 -6px;
+  min-height: 180px;
+  padding: 16px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  color: inherit;
+  background: var(--surface);
+  color: var(--text);
   text-decoration: none;
   font-variant-numeric: tabular-nums;
-  transition: background var(--dur-1) var(--ease);
+  transition:
+    border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
 }
 
-.bundleRow:hover {
-  background: var(--surface);
+.bundleTile:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  color: var(--text);
   text-decoration: none;
 }
 
-.bundleLeft {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+.bundleTile:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
-.bundleLogos {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 76px;
-  flex: none;
-}
-
-.bundleInfo {
+.bundleTileHead {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -252,7 +228,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1.25;
@@ -266,17 +242,18 @@
   white-space: nowrap;
 }
 
-.bundleRight {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
+.bundleTileFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 .bundlePerf {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 2px;
 }
 
@@ -301,26 +278,19 @@
     transform var(--dur-1) var(--ease);
 }
 
-.bundleRow:hover .bundleChev {
+.bundleTile:hover .bundleChev {
   color: var(--text);
   transform: translateX(2px);
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1120px) {
   .grid {
     grid-template-columns: 1fr;
     gap: var(--space-5);
   }
 
-  .bundleRow {
-    min-height: 60px;
-  }
-}
-
-@media (max-width: 760px) {
-  .bundleRow {
-    margin: 0;
-    padding: 10px 4px;
+  .catCard .catSpark {
+    width: 84px;
   }
 }
 
@@ -331,6 +301,7 @@
   }
 
   .catCard {
+    min-height: 72px;
     padding: 12px 14px;
   }
 
@@ -343,19 +314,25 @@
     height: 28px;
   }
 
-  .catMetrics {
-    min-width: 68px;
+  .bundleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .bundleTile {
+    min-height: 156px;
+    padding: 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .catCard,
-  .bundleRow,
+  .bundleTile,
   .bundleChev {
     transition: none;
   }
 
-  .bundleRow:hover .bundleChev {
+  .bundleTile:hover .bundleChev {
     transform: none;
   }
 }

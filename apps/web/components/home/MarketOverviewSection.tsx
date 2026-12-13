@@ -13,7 +13,7 @@ export interface MarketOverviewSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Aligned 72/28 homepage band: 2x4 Categories card grid (left) + borderless 6-bundle list (right). */
+/** Balanced 50/50 homepage band: 2x4 Categories card grid (left) + 3x2 Bundles card grid (right). */
 export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
   const bundles = buildBundles(tokens).slice(0, MAX_BUNDLES);
@@ -80,49 +80,45 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
             </h2>
           </div>
 
-          <div className={styles["bundleCard"]}>
-            <ul className={styles["bundleList"]} aria-label="Curated Bundles">
-              {bundles.map((bundle) => (
-                <li key={bundle.id} className={styles["bundleItem"]}>
-                  <Link href={bundle.href} className={styles["bundleRow"]} prefetch={false}>
-                    <span className={styles["bundleLeft"]}>
-                      <span className={styles["bundleLogos"]} aria-hidden="true">
-                        {bundle.members.slice(0, 3).map((member) => (
-                          <span key={member.mint} className={styles["logoItem"]}>
-                            <TokenLogo
-                              url={member.logoUrl}
-                              mint={member.mint}
-                              symbol={member.symbol}
-                              size={32}
-                            />
-                          </span>
-                        ))}
-                      </span>
+          <ul className={styles["bundleGrid"]} aria-label="Curated Bundles">
+            {bundles.map((bundle) => (
+              <li key={bundle.id} className={styles["bundleGridItem"]}>
+                <Link href={bundle.href} className={styles["bundleTile"]} prefetch={false}>
+                  <span className={styles["bundleTileHead"]}>
+                    <span className={styles["bundleTitle"]}>{bundle.title}</span>
+                    <span className={styles["bundleMeta"]}>{bundle.members.length} tokens</span>
+                  </span>
 
-                      <span className={styles["bundleInfo"]}>
-                        <span className={styles["bundleTitle"]}>{bundle.title}</span>
-                        <span className={styles["bundleMeta"]}>{bundle.members.length} tokens</span>
-                      </span>
-                    </span>
-
-                    <span className={styles["bundleRight"]}>
-                      <span className={styles["bundlePerf"]}>
-                        <ChangeBadge
-                          value={bundle.change24hPct}
-                          variant="arrow"
-                          className={styles["bundlePct"] ?? ""}
+                  <span className={styles["bundleLogos"]} aria-hidden="true">
+                    {bundle.members.slice(0, 4).map((member) => (
+                      <span key={member.mint} className={styles["logoItem"]}>
+                        <TokenLogo
+                          url={member.logoUrl}
+                          mint={member.mint}
+                          symbol={member.symbol}
+                          size={32}
                         />
-                        <span className={styles["bundleSub"]}>24h price</span>
                       </span>
-                      <span className={styles["bundleChev"]} aria-hidden="true">
-                        ›
-                      </span>
+                    ))}
+                  </span>
+
+                  <span className={styles["bundleTileFoot"]}>
+                    <span className={styles["bundlePerf"]}>
+                      <ChangeBadge
+                        value={bundle.change24hPct}
+                        variant="arrow"
+                        className={styles["bundlePct"] ?? ""}
+                      />
+                      <span className={styles["bundleSub"]}>24h price</span>
                     </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+                    <span className={styles["bundleChev"]} aria-hidden="true">
+                      ›
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
