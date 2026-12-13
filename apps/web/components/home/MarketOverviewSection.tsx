@@ -53,6 +53,7 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                     values={row.spark24h}
                     change={row.change24h}
                     size="mini"
+                    grid={{ cols: 38, rows: 12, scale: 0.56 }}
                     className={styles["catSpark"] ?? ""}
                     label={`${row.label} 24-hour category trend`}
                   />

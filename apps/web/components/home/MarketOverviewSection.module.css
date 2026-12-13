@@ -76,7 +76,7 @@
   position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px auto;
+  grid-template-columns: minmax(0, 1fr) 116px auto;
   align-items: center;
   gap: 10px 18px;
   min-width: 0;
@@ -125,8 +125,8 @@
 
 .catCard .catSpark {
   display: block;
-  width: 72px;
-  height: 32px;
+  width: 116px;
+  height: 34px;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -275,6 +275,18 @@
   transform: translateX(2px);
 }
 
+@media (max-width: 1180px) {
+  .catCard {
+    grid-template-columns: minmax(0, 1fr) 92px auto;
+    gap: 10px 14px;
+  }
+
+  .catCard .catSpark {
+    width: 92px;
+    height: 32px;
+  }
+}
+
 @media (max-width: 640px) {
   .stack {
     gap: 28px;
@@ -286,15 +298,15 @@
   }
 
   .catCard {
-    grid-template-columns: minmax(0, 1fr) 64px auto;
+    grid-template-columns: minmax(0, 1fr) 84px auto;
     gap: 10px 14px;
     min-height: 72px;
     padding: 12px 14px;
   }
 
   .catCard .catSpark {
-    width: 64px;
-    height: 28px;
+    width: 84px;
+    height: 30px;
   }
 
   .bundleGrid {
