@@ -14,6 +14,19 @@ export const L2_PERPS_VENUES = ["pacifica", "phoenix", "hyperliquid", "aster"] a
 export type L2PerpsVenueId = (typeof L2_PERPS_VENUES)[number];
 
 export type PerpsSide = "long" | "short";
+export type PerpsExecutableAction = "open" | "close" | "deposit" | "withdraw";
+
+/** Canonical non-custodial execution actions supported per venue today. */
+export const PERPS_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecutableAction[]>> =
+  Object.freeze({
+    pacifica: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
+    jupiter_perps: Object.freeze(["open", "close"] as const),
+    phoenix: Object.freeze(["deposit", "withdraw"] as const),
+    hyperliquid: Object.freeze([] as const),
+    orderly: Object.freeze([] as const),
+    lighter: Object.freeze([] as const),
+    aster: Object.freeze([] as const),
+  });
 
 export interface PerpsSourceRef {
   readonly venue: PerpsVenueId;
@@ -34,12 +47,16 @@ export interface PerpsMarket {
   readonly maxLeverage: number;
   /** Minimum order notional in USD (decimal string). */
   readonly minNotionalUsd: string;
+  /** Minimum base-size lot increment (decimal string, e.g. "0.01" for SOL on Pacifica). */
+  readonly lotSize?: string | null;
   /** Taker fee in basis points; null fails closed in order previews. */
   readonly takerFeeBps: number | null;
   /** Maintenance margin ratio in basis points of notional (e.g. 50 = 0.5%, 200 = 2%). */
   readonly maintenanceMarginBps: number;
   readonly observedAt: UnixMs;
   readonly source: PerpsSourceRef;
+  /** Non-custodial actions currently executable on this venue. */
+  readonly executableActions?: readonly PerpsExecutableAction[];
 }
 
 export interface PerpsOrderInput {
@@ -75,6 +92,8 @@ export interface PerpsOrderPreview {
   readonly savingsBpsVsNext: number | null;
   readonly observedAt: UnixMs;
   readonly source: PerpsSourceRef;
+  /** Non-custodial actions currently executable on this venue. */
+  readonly executableActions?: readonly PerpsExecutableAction[];
 }
 
 export interface PerpsGuardrailsSummary {

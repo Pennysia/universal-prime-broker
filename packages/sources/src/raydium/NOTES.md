@@ -37,10 +37,13 @@ changes, and update this file in the same commit.
 ## POST /transaction/swap-base-in
 
 - Body: `{computeUnitPriceMicroLamports: "1000", swapResponse: <the whole compute envelope>,
-  txVersion: "V0", wallet, wrapSol: false, unwrapSol: false, inputAccount, outputAccount}`.
-  The docs say to send the `data` object; the whole envelope is what was accepted on
-  2026-12-11 (capture). Our unit price is irrelevant: Raydium's compute-budget instructions
-  are discarded.
+  txVersion: "V0", wallet, wrapSol: <sell === WSOL>, unwrapSol: false, [inputAccount], outputAccount}`.
+  Verified live 2026-12-14: when selling native SOL from a wallet with no existing wSOL ATA,
+  `wrapSol: false` fails with `REQ_OWNER_ACCOUNT_ERROR`; `wrapSol: true` (omitting `inputAccount`)
+  succeeds and emits router tag 5 (`wrap_sol`, 9 bytes) + tag 0 (`swap_base_in`) + tag 6
+  (`close_wsol`, 1 byte). Our decomposer discards tags 5 and 6 along with compute-budget
+  instructions and keeps only the verified `swap_base_in` instruction; our composer wraps and
+  unwraps SOL around Lighthouse guards.
 - Answer `{id, version, success, data: [{transaction: base64}]}`: `data` is an array, and
   "Multiple transactions may be returned if the swap requires setup" (trade-api.md,
   2026-12-11). More than one is refused (`unavailable`).

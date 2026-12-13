@@ -13,14 +13,15 @@ import {
 import type { UnixMs } from "@upb/core/model/amount";
 import { MAX_AGE_MS } from "@upb/core/model/observed";
 import { MAX_FUTURE_SKEW_MS } from "@upb/core/observed";
-import type {
-  PerpsGuardrailConfig,
-  PerpsGuardrailsSummary,
-  PerpsMarket,
-  PerpsOrderInput,
-  PerpsOrderPreview,
-  PerpsRefusalCode,
-  PerpsValidationResult,
+import {
+  PERPS_VENUE_ACTIONS,
+  type PerpsGuardrailConfig,
+  type PerpsGuardrailsSummary,
+  type PerpsMarket,
+  type PerpsOrderInput,
+  type PerpsOrderPreview,
+  type PerpsRefusalCode,
+  type PerpsValidationResult,
 } from "./types";
 
 const USD_SCALE = 6;
@@ -238,6 +239,7 @@ export function validatePerpsOrder(
       savingsBpsVsNext: null,
       observedAt: market.observedAt,
       source: market.source,
+      executableActions: PERPS_VENUE_ACTIONS[market.venue],
     },
   };
 }

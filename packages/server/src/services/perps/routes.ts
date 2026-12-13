@@ -15,6 +15,7 @@ import { type L2PerpsVenueId, normalizeBookSymbol, type PerpsOrderbookLoader } f
 import {
   ALL_PERPS_VENUES,
   L2_PERPS_VENUES,
+  PERPS_VENUE_ACTIONS,
   type PerpsGuardrailConfig,
   type PerpsMarket,
   type PerpsOrderInput,
@@ -152,14 +153,16 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       let okCount = 0;
 
       const venues = results.map((r) => {
-        if (!r.ok) return { venue: r.venue, ok: false as const, reason: r.reason };
+        const executableActions = PERPS_VENUE_ACTIONS[r.venue];
+        if (!r.ok)
+          return { venue: r.venue, ok: false as const, reason: r.reason, executableActions };
         okCount++;
         for (const market of r.markets) {
           const bucket = marketsBySymbol[market.symbol] ?? [];
           bucket.push(market);
           marketsBySymbol[market.symbol] = bucket;
         }
-        return { venue: r.venue, ok: true as const, count: r.markets.length };
+        return { venue: r.venue, ok: true as const, count: r.markets.length, executableActions };
       });
 
       if (okCount === 0) {

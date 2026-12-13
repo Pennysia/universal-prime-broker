@@ -56,6 +56,26 @@ export type PerpsVenueId =
   | "aster";
 export type L2PerpsVenueId = "pacifica" | "phoenix" | "hyperliquid" | "aster";
 export type PerpsSide = "long" | "short";
+export type PerpsExecutableAction = "open" | "close" | "deposit" | "withdraw";
+
+const DEFAULT_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecutableAction[]>> = {
+  pacifica: ["open", "close", "deposit", "withdraw"],
+  jupiter_perps: ["open", "close"],
+  phoenix: ["deposit", "withdraw"],
+  hyperliquid: [],
+  orderly: [],
+  lighter: [],
+  aster: [],
+};
+
+export function canExecutePerpsAction(
+  venue: PerpsVenueId,
+  action: PerpsExecutableAction,
+  preview?: Pick<PerpsPreviewItem, "executableActions"> | null,
+): boolean {
+  const list = preview?.executableActions ?? DEFAULT_VENUE_ACTIONS[venue];
+  return list.includes(action);
+}
 
 export interface PerpsMarketItem {
   readonly symbol: string;
@@ -92,6 +112,7 @@ export interface PerpsPreviewItem {
   readonly allInCostBps: number;
   readonly savingsBpsVsNext: number | null;
   readonly observedAt: UnixMs;
+  readonly executableActions?: readonly PerpsExecutableAction[];
 }
 
 export interface PerpsGuardrailsView {

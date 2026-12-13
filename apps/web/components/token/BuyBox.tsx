@@ -258,6 +258,7 @@ export function BuyBox(props: BuyBoxProps) {
           }}
           onSubmitOrder={perp.submitOrder}
           onDeposit={perp.depositMargin}
+          onWithdraw={perp.withdrawMargin}
           onClosePosition={perp.closePosition}
           onDismissExec={perp.dismissExec}
         />

@@ -13,6 +13,10 @@ export const RAYDIUM_ROUTER: Address = address("routeUGWgWzqBWFcrCfv8tritsqukccJ
 /** Router instruction tag 0: swap base in (`insId` 0 in the SDK's swapBaseInAutoAccount). */
 export const SWAP_BASE_IN = new Uint8Array([0]);
 
+/** Router SOL wrap/close helper tags emitted when `wrapSol: true` (discarded by our decomposer). */
+export const RAYDIUM_WRAP_SOL = { tag: 5, length: 9 } as const;
+export const RAYDIUM_CLOSE_WSOL = { tag: 6, length: 1 } as const;
+
 /** swap base in accounts by index (SDK order); per-hop accounts follow from index 7. */
 export const SWAP_BASE_IN_ACCOUNTS = {
   tokenProgram: 0,

@@ -8,11 +8,11 @@
 
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
-import { shortAddress, txUrl } from "../../lib/ui/links";
-import { ExternalLink } from "../ui/ExternalLink";
 import styles from "./BuyBox.module.css";
+import { PerpExecBanner, PerpPositionsList } from "./PerpExecStatus";
 import type { PerpExecState } from "./perp-exec";
 import {
+  canExecutePerpsAction,
   formatDecimalUsd,
   type PerpsGuardrailsView,
   type PerpsPositionItem,
@@ -41,6 +41,7 @@ export interface PerpTradeBoxProps {
   readonly onConnect: () => void;
   readonly onSubmitOrder: () => void;
   readonly onDeposit: (venue: PerpsVenueId) => void;
+  readonly onWithdraw?: (venue: PerpsVenueId) => void;
   readonly onClosePosition: (pos: PerpsPositionItem) => void;
   readonly onDismissExec: () => void;
 }
@@ -68,22 +69,29 @@ export function PerpTradeBox({
   onConnect,
   onSubmitOrder,
   onDeposit,
+  onWithdraw,
   onClosePosition,
   onDismissExec,
 }: PerpTradeBoxProps) {
   const active = previews.find((item) => item.venue === selectedVenue) ?? previews[0] ?? null;
+  const bestExec = previews.find((item) => canExecutePerpsAction(item.venue, "open", item)) ?? null;
   const sideLabel = side === "buy" ? "Long" : "Short";
   const busy =
     execState.phase === "building" ||
     execState.phase === "signing" ||
     execState.phase === "submitting";
   const perpsPaused = guardrails !== null && !guardrails.perpsEnabled;
+  const canOpenVenue = active !== null && canExecutePerpsAction(active.venue, "open", active);
   const canDeposit =
+    connected && !busy && active !== null && canExecutePerpsAction(active.venue, "deposit", active);
+  const canWithdraw =
     connected &&
     !busy &&
+    onWithdraw !== undefined &&
     active !== null &&
-    (active.venue === "pacifica" || active.venue === "phoenix");
-  const canSubmit = connected && !busy && !loading && active !== null && !perpsPaused;
+    canExecutePerpsAction(active.venue, "withdraw", active);
+  const canSubmit = connected && !busy && !loading && canOpenVenue && !perpsPaused;
+  const canSwitchToExec = !busy && active !== null && !canOpenVenue && bestExec !== null;
 
   const ctaLabel = !connected
     ? "Sign in to trade"
@@ -92,13 +100,14 @@ export function PerpTradeBox({
       : perpsPaused
         ? "Perps execution paused"
         : active !== null
-          ? `${sideLabel} ${symbol} ${leverage}x via ${venueDisplayName(active.venue)}`
+          ? canOpenVenue
+            ? `${sideLabel} ${symbol} ${leverage}x via ${venueDisplayName(active.venue)}`
+            : bestExec !== null
+              ? `Switch to ${venueDisplayName(bestExec.venue)} to trade`
+              : `${venueDisplayName(active.venue)} is quote-only`
           : loading
             ? "Quoting live perp venues…"
             : `Enter margin to ${sideLabel.toLowerCase()} ${symbol}`;
-
-  const doneTxHref =
-    execState.phase === "done" && execState.signature !== null ? txUrl(execState.signature) : null;
 
   return (
     <div className={styles["perpStack"]}>
@@ -201,56 +210,43 @@ export function PerpTradeBox({
         <button
           type="button"
           className={styles["perpCta"]}
-          disabled={connected ? !canSubmit : false}
-          onClick={connected ? onSubmitOrder : onConnect}
+          disabled={connected ? !(canSubmit || canSwitchToExec) : false}
+          onClick={
+            !connected
+              ? onConnect
+              : canSwitchToExec && bestExec !== null
+                ? () => onSelectVenue(bestExec.venue)
+                : onSubmitOrder
+          }
         >
           {ctaLabel}
         </button>
 
-        {canDeposit ? (
-          <button
-            type="button"
-            className={styles["perpSecondary"]}
-            onClick={() => onDeposit(active.venue)}
-          >
-            Deposit {collateralUsd || "0"} USDC to {venueDisplayName(active.venue)}
-          </button>
+        {canDeposit || canWithdraw ? (
+          <div className={styles["perpActions"]}>
+            {canDeposit ? (
+              <button
+                type="button"
+                className={styles["perpSecondary"]}
+                onClick={() => onDeposit(active.venue)}
+              >
+                Deposit {collateralUsd || "0"} USDC to {venueDisplayName(active.venue)}
+              </button>
+            ) : null}
+            {canWithdraw ? (
+              <button
+                type="button"
+                className={styles["perpSecondary"]}
+                onClick={() => onWithdraw(active.venue)}
+              >
+                Withdraw {collateralUsd || "0"} USDC from {venueDisplayName(active.venue)}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
-      {execState.phase === "signing" ? (
-        <p className={styles["perpStatus"]} role="status">
-          {execState.summary}
-        </p>
-      ) : null}
-
-      {execState.phase === "done" ? (
-        <div className={styles["perpSuccess"]} role="status">
-          <div className={styles["perpSuccessHead"]}>
-            <strong>Order submitted!</strong>
-            <button type="button" className={styles["perpDismiss"]} onClick={onDismissExec}>
-              Dismiss
-            </button>
-          </div>
-          <span>{execState.summary}</span>
-          {doneTxHref !== null && execState.signature !== null ? (
-            <ExternalLink href={doneTxHref} title={execState.signature}>
-              View on Solscan ({shortAddress(execState.signature)})
-            </ExternalLink>
-          ) : execState.venueOrderId !== null ? (
-            <span className={styles["perpOrderMeta"]}>Order ID: {execState.venueOrderId}</span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {execState.phase === "error" ? (
-        <div className={styles["perpErrorRow"]} role="alert">
-          <span>{execState.message}</span>
-          <button type="button" className={styles["perpDismiss"]} onClick={onDismissExec}>
-            Dismiss
-          </button>
-        </div>
-      ) : null}
+      <PerpExecBanner execState={execState} onDismiss={onDismissExec} />
 
       {guardrails !== null ? (
         <p className={styles["perpGuard"]}>
@@ -262,32 +258,13 @@ export function PerpTradeBox({
         </p>
       ) : null}
 
-      {positions.length > 0 ? (
-        <div className={styles["posBox"]}>
-          <span className={styles["posTitle"]}>Open {symbol} positions</span>
-          <ul className={styles["posList"]}>
-            {positions.map((pos) => (
-              <li key={`${pos.venue}-${pos.side}`} className={styles["posItem"]}>
-                <span>
-                  {venueDisplayName(pos.venue)} · {pos.side === "long" ? "Long" : "Short"}{" "}
-                  {pos.sizeBase}
-                </span>
-                <span className={styles["posRight"]}>
-                  <span>{formatDecimalUsd(pos.unrealizedPnlUsd)}</span>
-                  <button
-                    type="button"
-                    className={styles["posCloseBtn"]}
-                    disabled={busy || !connected}
-                    onClick={() => onClosePosition(pos)}
-                  >
-                    Close
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <PerpPositionsList
+        symbol={symbol}
+        positions={positions}
+        busy={busy}
+        connected={connected}
+        onClosePosition={onClosePosition}
+      />
     </div>
   );
 }

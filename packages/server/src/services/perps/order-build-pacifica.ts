@@ -28,6 +28,26 @@ function parseUsdRaw(text: string | undefined): bigint | null {
   return res.ok && res.value > 0n ? res.value : null;
 }
 
+/** Quantizes USD notional / mark price down to an exact integer multiple of `lotSize` (bigint). */
+export function quantizePacificaBase(
+  sizeE6: bigint,
+  markE6: bigint,
+  lotSize: string | null | undefined,
+): string | null {
+  if (sizeE6 <= 0n || markE6 <= 0n) return null;
+  if (lotSize != null && lotSize.trim() !== "") {
+    const lotE12 = parseDecimal(lotSize.trim(), 12, "truncate");
+    if (lotE12.ok && lotE12.value > 0n) {
+      const rawE12 = (sizeE6 * 1_000_000_000_000n) / markE6;
+      const lots = rawE12 / lotE12.value;
+      if (lots <= 0n) return null;
+      return toDecimalString(lots * lotE12.value, 12);
+    }
+  }
+  const baseE4 = (sizeE6 * 10_000n) / markE6;
+  return baseE4 > 0n ? toDecimalString(baseE4, 4) : null;
+}
+
 export async function buildPacificaMessages(params: {
   readonly req: PerpsOrderBuildRequest;
   readonly symbolUpper: string;
@@ -131,8 +151,11 @@ export async function buildPacificaMessages(params: {
     if (!sizeE6.ok || !markE6.ok || markE6.value <= 0n) {
       throw new ApiError("upstream_unavailable", "Invalid market mark price");
     }
-    const baseE4 = (sizeE6.value * 10_000n) / markE6.value;
-    const amount = req.sizeBase?.trim() || toDecimalString(baseE4 > 0n ? baseE4 : 1n, 4);
+    const quantized = quantizePacificaBase(sizeE6.value, markE6.value, market.lotSize);
+    const amount = req.sizeBase?.trim() || quantized;
+    if (amount === null) {
+      throw new ApiError("bad_request", `Order size is below Pacifica lot size for ${bookSymbol}`);
+    }
     const ordPayload = {
       type: "create_market_order",
       timestamp: now + 1,

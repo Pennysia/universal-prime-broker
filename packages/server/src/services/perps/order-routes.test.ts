@@ -7,6 +7,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { jsonPost, routeHarness } from "../../http/testing";
+import { quantizePacificaBase } from "./order-build-pacifica";
 import { createPerpsOrderRoutes } from "./order-routes";
 import type { PerpsOrderBuildResponse } from "./order-types";
 import { createPerpsVenueRegistry } from "./venues";
@@ -27,7 +28,7 @@ function setup(opts: { perpsEnabled?: boolean; simFail?: boolean } = {}) {
       return new Response(
         JSON.stringify({
           success: true,
-          data: [{ symbol: "SOL", max_leverage: 20, min_order_size: "10" }],
+          data: [{ symbol: "SOL", max_leverage: 20, min_order_size: "10", lot_size: "0.01" }],
         }),
         { status: 200 },
       );
@@ -158,6 +159,8 @@ describe("perps order build, submit, and status routes", () => {
     expect(built.kind).toBe("message");
     expect(built.messages).toHaveLength(2);
     expect(built.messages.map((m) => m.type)).toEqual(["update_leverage", "create_market_order"]);
+    // $500 / $60 = 8.3333... quantized down to Pacifica's 0.01 SOL lot_size -> "8.33".
+    expect(built.review.sizeBase).toBe("8.33");
 
     // Bad signature is rejected before any upstream relay.
     const badSub = await app.fetch(
@@ -297,5 +300,12 @@ describe("perps order build, submit, and status routes", () => {
       signature: base58Encode(sig),
     });
     expect(sentTxs).toHaveLength(1);
+  });
+
+  it("quantizes Pacifica order amounts to exact lot_size multiples and fails closed below one lot", () => {
+    expect(quantizePacificaBase(500_000_000n, 60_000_000n, "0.01")).toBe("8.33");
+    expect(quantizePacificaBase(500_000_000n, 2_345n, "1")).toBe("213219");
+    expect(quantizePacificaBase(500_000_000n, 60_000_000_000n, "0.00001")).toBe("0.00833");
+    expect(quantizePacificaBase(1_000_000n, 60_000_000_000n, "0.001")).toBeNull();
   });
 });

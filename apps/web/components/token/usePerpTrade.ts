@@ -11,6 +11,7 @@ import type { WalletSigner } from "../../lib/wallet/signing";
 import { clampLeverage, LEVERAGE_MIN } from "./LeverageControl";
 import { executePerpAction, type PerpExecState } from "./perp-exec";
 import {
+  canExecutePerpsAction,
   fetchPerpsMarketsCached,
   type PerpsAccountPayload,
   type PerpsGuardrailsView,
@@ -44,6 +45,7 @@ export interface PerpTradeState {
   readonly refreshPreview: () => void;
   readonly submitOrder: () => void;
   readonly depositMargin: (venue: PerpsVenueId) => void;
+  readonly withdrawMargin: (venue: PerpsVenueId) => void;
   readonly closePosition: (pos: PerpsPositionItem) => void;
   readonly dismissExec: () => void;
 }
@@ -155,10 +157,11 @@ export function usePerpTrade(
           setPreviews(payload.previews);
           setRefusals(payload.refusals);
           setGuardrails(payload.guardrails);
+          const bestExec = payload.previews.find((p) => canExecutePerpsAction(p.venue, "open", p));
           setSelectedVenue((prev) =>
             prev && payload.previews.some((p) => p.venue === prev)
               ? prev
-              : (payload.previews[0]?.venue ?? null),
+              : (bestExec?.venue ?? payload.previews[0]?.venue ?? null),
           );
           setLoading(false);
         })
@@ -199,10 +202,10 @@ export function usePerpTrade(
     execState.phase === "submitting";
 
   const submitOrder = useCallback(() => {
-    if (busy || signer === null) return;
     const active = previews.find((p) => p.venue === selectedVenue) ?? previews[0] ?? null;
     const clean = collateralUsd.trim();
-    if (active === null || !VALID_DECIMAL.test(clean)) return;
+    if (busy || signer === null || active === null || !VALID_DECIMAL.test(clean)) return;
+    if (!canExecutePerpsAction(active.venue, "open", active)) return;
     void executePerpAction(
       {
         venue: active.venue,
@@ -220,19 +223,13 @@ export function usePerpTrade(
     });
   }, [busy, signer, previews, selectedVenue, collateralUsd, perpSymbol, perpSide, leverage]);
 
-  const depositMargin = useCallback(
-    (venue: PerpsVenueId) => {
-      if (busy || signer === null) return;
+  const runMarginAction = useCallback(
+    (venue: PerpsVenueId, action: "deposit" | "withdraw") => {
+      if (busy || signer === null || !canExecutePerpsAction(venue, action)) return;
       const clean = collateralUsd.trim();
       if (!VALID_DECIMAL.test(clean) || /^0+(\.0+)?$/.test(clean)) return;
       void executePerpAction(
-        {
-          venue,
-          action: "deposit",
-          symbol: perpSymbol,
-          collateralUsd: clean,
-          wallet: signer.address,
-        },
+        { venue, action, symbol: perpSymbol, collateralUsd: clean, wallet: signer.address },
         signer,
         setExecState,
       ).then((res) => {
@@ -240,6 +237,14 @@ export function usePerpTrade(
       });
     },
     [busy, signer, collateralUsd, perpSymbol],
+  );
+  const depositMargin = useCallback(
+    (v: PerpsVenueId) => runMarginAction(v, "deposit"),
+    [runMarginAction],
+  );
+  const withdrawMargin = useCallback(
+    (v: PerpsVenueId) => runMarginAction(v, "withdraw"),
+    [runMarginAction],
   );
 
   const closePosition = useCallback(
@@ -283,6 +288,7 @@ export function usePerpTrade(
     refreshPreview: () => setNonce((n) => n + 1),
     submitOrder,
     depositMargin,
+    withdrawMargin,
     closePosition,
     dismissExec: () => setExecState({ phase: "idle" }),
   };

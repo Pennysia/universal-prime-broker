@@ -302,6 +302,24 @@ describe("decomposeRaydium", () => {
     expect(result).toMatchObject({ ok: false, reason });
   });
 
+  it("discards Raydium router SOL wrap (tag 5) and close (tag 6) helpers when selling native SOL", async () => {
+    const wrapped = altered((m) => ({
+      ...m,
+      instructions: [
+        {
+          programAddressIndex: 12,
+          accountIndices: [0, 1],
+          data: new Uint8Array([5, 0, 225, 245, 5, 0, 0, 0, 0]),
+        },
+        ...m.instructions,
+        { programAddressIndex: 12, accountIndices: [0, 1], data: new Uint8Array([6]) },
+      ],
+    }));
+    const { result } = await run(wrapped);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.parts.swap.data[0]).toBe(0);
+  });
+
   it("refuses a failed answer and a malformed transaction", async () => {
     expect((await run({ success: false, msg: "REQ_WALLET_ERROR" })).result).toMatchObject({
       reason: "msg_REQ_WALLET_ERROR",

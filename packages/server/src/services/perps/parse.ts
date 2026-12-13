@@ -91,6 +91,7 @@ export function parsePacificaMarkets(
 
     const fundingFrac = finiteNumber(p["funding"]);
     const oiUnits = positiveDecimal(p["open_interest"]);
+    const lotSize = positiveDecimal(m?.["lot_size"]);
     const maintBps = Math.max(50, Math.round(10_000 / (maxLeverage * 2)));
 
     markets.push({
@@ -102,6 +103,7 @@ export function parsePacificaMarkets(
       openInterestUsd: oiUnits === null ? null : multiplyUsd(oiUnits, markPriceUsd),
       maxLeverage,
       minNotionalUsd,
+      ...(lotSize !== null ? { lotSize } : {}),
       takerFeeBps: baseTakerFeeBps,
       maintenanceMarginBps: maintBps,
       observedAt: now,

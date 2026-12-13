@@ -9,6 +9,7 @@
 import type { Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Timers } from "@upb/core/model/runtime";
+import { WSOL_MINT } from "@upb/solana/constants";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { takerAccounts } from "../accounts";
 import { type HttpAnswer, type ProviderFailure, providerCall } from "../http-source";
@@ -102,7 +103,12 @@ export function createRaydiumProvider(options: RaydiumOptions): Provider {
         endpoint: "POST /transaction/swap-base-in",
         url: new URL("/transaction/swap-base-in", base),
         method: "POST",
-        body: raydiumTransactionBody(accounts.taker, accounts, compute.envelope),
+        body: raydiumTransactionBody(
+          accounts.taker,
+          accounts,
+          compute.envelope,
+          request.sell === WSOL_MINT,
+        ),
       });
       if (typeof answer === "string") return { ok: false, status: answer };
       if (!answer.ok) return { ok: false, status: answer.status };

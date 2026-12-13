@@ -22,6 +22,7 @@ import {
   SYSTEM_PROGRAM,
   TOKEN_2022_PROGRAM,
   TOKEN_PROGRAM,
+  WSOL_MINT,
 } from "@upb/solana/constants";
 import { fetchLookupTables } from "@upb/solana/rpc/alt";
 import type { AccountRole, Ix, Rpc } from "@upb/solana/types";
@@ -30,7 +31,14 @@ import type { ProviderFailure } from "../http-source";
 import { asRecord, decodeBase64, onlyTakerSigns, readU64, startsWith } from "../instruction";
 import { MAX_LOOKUP_TABLES } from "../route";
 import type { RaydiumCompute } from "./compute";
-import { RAYDIUM_ROUTER, SWAP_BASE_IN, SWAP_BASE_IN_ACCOUNTS, SWAP_BASE_IN_DATA } from "./program";
+import {
+  RAYDIUM_CLOSE_WSOL,
+  RAYDIUM_ROUTER,
+  RAYDIUM_WRAP_SOL,
+  SWAP_BASE_IN,
+  SWAP_BASE_IN_ACCOUNTS,
+  SWAP_BASE_IN_DATA,
+} from "./program";
 
 /** A serialised transaction is at most 1,232 bytes. */
 const MAX_TRANSACTION_BYTES = 1_232;
@@ -52,18 +60,27 @@ const bad = (reason: string): RaydiumDecompose => ({
   reason,
 });
 
-/** The body we send: the compute envelope back as is, our accounts, no wrapping, no referrer. */
-export function raydiumTransactionBody(taker: Address, accounts: TakerAccounts, envelope: unknown) {
+/**
+ * The body we send: the compute envelope back as is, our accounts, no referrer.
+ * When selling native SOL, pass `wrapSol: true` (omitting `inputAccount`) so Raydium builds
+ * even for wallets with no pre-existing wSOL ATA; our decomposer discards Raydium's wrap/close
+ * helpers and our composer wraps/unwraps around Lighthouse guards.
+ */
+export function raydiumTransactionBody(
+  taker: Address,
+  accounts: TakerAccounts,
+  envelope: unknown,
+  sellIsSol = false,
+) {
   return {
     // Required by the API; the composer discards Raydium's compute-budget instructions.
     computeUnitPriceMicroLamports: "1000",
     swapResponse: envelope,
     txVersion: "V0",
     wallet: taker,
-    // We wrap and unwrap SOL ourselves around the guards (design 3.5).
-    wrapSol: false,
+    wrapSol: sellIsSol,
     unwrapSol: false,
-    inputAccount: accounts.source,
+    ...(sellIsSol ? {} : { inputAccount: accounts.source }),
     outputAccount: accounts.destination,
   };
 }
@@ -146,6 +163,14 @@ async function resolveKeys(
   return { keys: [...keys, ...writable, ...readonly], tables };
 }
 
+/** Router SOL wrap/close helpers emitted when `wrapSol: true`; our composer writes its own. */
+function isDiscardableRouterSolWrap(data: Uint8Array): boolean {
+  return (
+    (data.length === RAYDIUM_WRAP_SOL.length && data[0] === RAYDIUM_WRAP_SOL.tag) ||
+    (data.length === RAYDIUM_CLOSE_WSOL.length && data[0] === RAYDIUM_CLOSE_WSOL.tag)
+  );
+}
+
 /** Instructions we drop: the composer writes its own budget and account creates. */
 function discardable(program: Address, data: Uint8Array): boolean {
   if (program === COMPUTE_BUDGET_PROGRAM) return true;
@@ -216,6 +241,7 @@ export async function decomposeRaydium(
       if (discardable(program, data)) continue;
       return bad("unexpected_instruction");
     }
+    if (request.sell === WSOL_MINT && isDiscardableRouterSolWrap(data)) continue;
     if (swap !== null) return bad("second_swap");
     const metas: Key[] = [];
     for (const index of compiled.accountIndices ?? []) {

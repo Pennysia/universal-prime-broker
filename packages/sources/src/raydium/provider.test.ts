@@ -105,9 +105,8 @@ describe("createRaydiumProvider", () => {
       swapResponse: computeJson(),
       txVersion: "V0",
       wallet: TAKER,
-      wrapSol: false,
+      wrapSol: true,
       unwrapSol: false,
-      inputAccount: accounts?.source,
       outputAccount: accounts?.destination,
     });
   });
