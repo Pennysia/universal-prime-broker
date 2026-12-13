@@ -158,7 +158,11 @@
 .browse {
   left: 50%;
   right: auto;
-  width: min(760px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
+  width: min(
+    1112px,
+    calc((100vw / var(--zoom)) - 2 * var(--gutter)),
+    max(760px, calc((100vw / var(--zoom)) - 2 * var(--gutter) - 520px))
+  );
   max-height: calc(
     (100dvh / var(--zoom)) -
     var(--header-active-h, var(--header-h)) -
