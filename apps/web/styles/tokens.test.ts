@@ -42,9 +42,10 @@ describe("design tokens", () => {
     expect(tokens).toContain("color-scheme: dark");
     expect(tokens).toContain(':root[data-theme="dark"]');
     expect(tokens).toContain(':root[data-theme="light"]');
-    // Standardized CoinMarketCap green/red semantic tokens across both light and dark modes.
+    // Standardized CoinMarketCap green/red and golden-amber bookmark tokens across both light and dark modes.
     expect((tokens.match(/--positive:\s*#16c784;/g) ?? []).length).toBe(3);
     expect((tokens.match(/--negative:\s*#ea3943;/g) ?? []).length).toBe(3);
+    expect((tokens.match(/--bookmark:\s*#f59e0b;/g) ?? []).length).toBe(3);
   });
 
   it("every var() in the web's CSS is a defined token", () => {

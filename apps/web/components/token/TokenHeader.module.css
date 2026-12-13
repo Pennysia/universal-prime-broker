@@ -132,11 +132,11 @@
 }
 
 .bookmarkOn {
-  color: var(--warn);
+  color: var(--bookmark);
 }
 
 .bookmarkOn:hover {
-  color: var(--warn);
+  color: var(--bookmark);
 }
 
 .stats {

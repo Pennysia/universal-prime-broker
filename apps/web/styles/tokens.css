@@ -37,6 +37,7 @@
   --safe-soft: #eaf5f3;
   --warn: #8a4b00;
   --warn-soft: #fdf3e1;
+  --bookmark: #f59e0b;
 
   /* Announcement row, brand attribution pill & institutional jewel hero wrappers. */
   --announce-bg: #18182b;
@@ -203,6 +204,7 @@
     --safe-soft: rgb(85 194 181 / 0.12);
     --warn: #f0b45a;
     --warn-soft: rgb(240 180 90 / 0.12);
+    --bookmark: #f59e0b;
     --announce-bg: #e1e5f0;
     --announce-ink: #18182b;
     --chart-axis: #7d7d82;
@@ -248,6 +250,7 @@
   --safe-soft: rgb(85 194 181 / 0.12);
   --warn: #f0b45a;
   --warn-soft: rgb(240 180 90 / 0.12);
+  --bookmark: #f59e0b;
   --announce-bg: #e1e5f0;
   --announce-ink: #18182b;
   --chart-axis: #7d7d82;

@@ -26,9 +26,9 @@
 }
 
 .active {
-  color: var(--warn);
+  color: var(--bookmark);
 }
 
 .active:hover {
-  color: var(--warn);
+  color: var(--bookmark);
 }

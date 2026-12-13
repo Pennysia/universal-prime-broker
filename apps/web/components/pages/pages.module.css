@@ -1564,7 +1564,11 @@
 }
 
 .starBtnActive {
-  color: var(--text);
+  color: var(--bookmark);
+}
+
+.starBtnActive:hover {
+  color: var(--bookmark);
 }
 
 .cardMetrics {
