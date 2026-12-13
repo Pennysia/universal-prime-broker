@@ -7,11 +7,10 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { DotSpark } from "../visuals/DotSpark";
+import { ResponsiveDotSpark } from "../visuals/ResponsiveDotSpark";
 import styles from "./FeaturedTokenCard.module.css";
 
 const PREFERRED_SYMBOLS = ["SOL", "JUP", "RAY"] as const;
-const HERO_DOT_GRID = { cols: 84, rows: 26, scale: 0.75 } as const;
 
 /** Picks top 3 non-stable tokens by 24h volume, falling back to SOL, JUP, RAY. */
 export function selectFeaturedTokens(tokens: readonly EnrichedToken[]): EnrichedToken[] {
@@ -131,12 +130,13 @@ export function FeaturedTokenCard({ tokens }: FeaturedTokenCardProps) {
 
       {hasChart && hi !== null && lo !== null ? (
         <figure className={styles["chartWrap"]}>
-          <DotSpark
+          <ResponsiveDotSpark
             key={current.mint}
             values={chart}
             change={current.change7dPct ?? current.change24hPct}
             size="hero"
-            grid={HERO_DOT_GRID}
+            defaultWidth={960}
+            defaultHeight={150}
             className={styles["chart"] ?? ""}
             label={`7-day price chart for ${current.name}: high ${formatUsd(hi)}, low ${formatUsd(lo)}`}
           />

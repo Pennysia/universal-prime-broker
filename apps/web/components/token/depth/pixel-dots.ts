@@ -1,9 +1,12 @@
 /**
  * Pure screen-space LED dot-matrix geometry for `/t/[symbol]` price & market-cap charts:
- * renders an 8-level brightness/size field on a fixed 6px square pitch beneath the active curve.
+ * shares the exact 8-level dot diameter, opacity curve, and pitch proportions of All Markets
+ * `TokenCard` (`DotSpark`).
  */
 
-export const PIXEL_DOT_LEVELS = 8;
+import { DOT_LEVELS, DOT_PITCH_X, DOT_SCALE, dotOpacity, dotSize } from "../../visuals/DotSpark";
+
+export const PIXEL_DOT_LEVELS = DOT_LEVELS;
 
 export interface PixelPoint {
   readonly x: number;
@@ -22,18 +25,14 @@ export interface PixelDotField {
   readonly end: PixelPoint | null;
 }
 
-/** Opacity per depth level (0 = bright curve line, 1..7 = soft LED fade to baseline). */
+/** Opacity per depth level matching All Markets TokenCard (1.0 on curve, 0.34 -> 0.05 fill). */
 export function pixelDotOpacity(level: number): number {
-  if (level <= 0) return 1;
-  const k = (level - 1) / Math.max(1, PIXEL_DOT_LEVELS - 2);
-  return Math.round((0.38 - k * 0.3) * 100) / 100;
+  return Math.round(dotOpacity(Math.max(0, level)) * 100) / 100;
 }
 
-/** Stroke width (dot diameter) per depth level on a 6px pitch. */
+/** Physical CSS-px dot diameter per depth level matching All Markets TokenCard (3.08px -> 0.98px). */
 export function pixelDotWidth(level: number): number {
-  if (level <= 0) return 3.6;
-  const k = (level - 1) / Math.max(1, PIXEL_DOT_LEVELS - 2);
-  return Math.round((2.6 - k * 0.9) * 10) / 10;
+  return Math.round(dotSize(Math.max(0, level)) * DOT_SCALE * 100) / 100;
 }
 
 /** Maps a grid row beneath `firstRow` into a depth bucket `0..levels-1`. */
@@ -50,17 +49,18 @@ export function dotDepthLevel(
 }
 
 /**
- * Generates zero-length SVG stroke paths (`M x y h 0`) grouped by depth level across a square
- * `pitch`-pixel grid inside `box`. Columns outside `[first.x, last.x]` remain empty.
+ * Generates zero-length SVG stroke paths (`M x y h 0`) grouped by depth level across a
+ * `pitchX × pitchY` viewBox grid inside `box`. Columns outside `[first.x, last.x]` remain empty.
  */
 export function buildPixelDotField(
   points: readonly PixelPoint[],
   box: PixelPlotBox,
-  pitch = 6,
+  pitchX = DOT_PITCH_X,
+  pitchY = pitchX,
 ): PixelDotField {
   const levels: string[] = Array.from({ length: PIXEL_DOT_LEVELS }, () => "");
-  const cols = Math.floor(box.width / pitch);
-  const rows = Math.floor(box.height / pitch);
+  const cols = Math.floor(box.width / pitchX);
+  const rows = Math.floor(box.height / pitchY);
   if (points.length < 2 || cols < 1 || rows < 1) return { levels, end: null };
 
   const first = points[0];
@@ -71,7 +71,7 @@ export function buildPixelDotField(
   let end: PixelPoint | null = null;
 
   for (let c = 0; c < cols; c += 1) {
-    const x = box.x + (c + 0.5) * pitch;
+    const x = box.x + (c + 0.5) * pitchX;
     if (x < first.x || x > last.x) continue;
 
     while (seg < points.length - 2) {
@@ -84,8 +84,8 @@ export function buildPixelDotField(
     let count = 0;
     for (let i = Math.max(0, seg - 1); i < points.length; i += 1) {
       const pt = points[i];
-      if (!pt || pt.x > x + pitch / 2) break;
-      if (pt.x >= x - pitch / 2) {
+      if (!pt || pt.x > x + pitchX / 2) break;
+      if (pt.x >= x - pitchX / 2) {
         sumY += pt.y;
         count += 1;
       }
@@ -95,15 +95,15 @@ export function buildPixelDotField(
     const b = points[seg + 1] ?? last;
     const frac = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
     const curveY = count > 0 ? sumY / count : a.y + (b.y - a.y) * frac;
-    const topRow = Math.min(rows - 1, Math.max(0, Math.round((curveY - box.y) / pitch - 0.5)));
+    const topRow = Math.min(rows - 1, Math.max(0, Math.round((curveY - box.y) / pitchY - 0.5)));
     const px = x.toFixed(1);
 
     for (let r = topRow; r < rows; r += 1) {
-      const py = (box.y + (r + 0.5) * pitch).toFixed(1);
+      const py = (box.y + (r + 0.5) * pitchY).toFixed(1);
       const bucket = dotDepthLevel(r, topRow, rows);
       levels[bucket] = `${levels[bucket] ?? ""}M${px} ${py}h0`;
     }
-    end = { x, y: box.y + (topRow + 0.5) * pitch };
+    end = { x, y: box.y + (topRow + 0.5) * pitchY };
   }
 
   return { levels, end };

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { markup, structure } from "../../../lib/ui/testing";
 import { MultiRangeChart } from "./MultiRangeChart";
 import { PriceAlertModal } from "./PriceAlertModal";
-import { buildPixelDotField, PIXEL_DOT_LEVELS } from "./pixel-dots";
+import { buildPixelDotField, PIXEL_DOT_LEVELS, pixelDotOpacity, pixelDotWidth } from "./pixel-dots";
 import { TokenDepthCard } from "./TokenDepthCard";
 import { TokenDepthTabs } from "./TokenDepthTabs";
 import { TokenHoldersCard } from "./TokenHoldersCard";
@@ -191,6 +191,10 @@ describe("MultiRangeChart and TokenOrderbook", () => {
     expect(dots.levels).toHaveLength(PIXEL_DOT_LEVELS);
     expect(dots.levels[0]).toMatch(/^M[\d.]+ [\d.]+h0/);
     expect(dots.end).not.toBeNull();
+    expect(pixelDotWidth(0)).toBeCloseTo(3.08, 2);
+    expect(pixelDotWidth(PIXEL_DOT_LEVELS - 1)).toBeCloseTo(0.98, 2);
+    expect(pixelDotOpacity(0)).toBe(1);
+    expect(pixelDotOpacity(1)).toBeCloseTo(0.34, 2);
 
     const html = markup(
       <MultiRangeChart
@@ -222,6 +226,7 @@ describe("MultiRangeChart and TokenOrderbook", () => {
     expect(html).toContain('aria-label="Show orderbook"');
     expect(html).toContain("<svg");
     expect(html).toContain("<path");
+    expect(html).toContain('vector-effect="non-scaling-stroke"');
     expect(html).toContain("<rect");
     expect(html).toContain("Source: CoinGecko");
     expect(html).toContain("Vol: GeckoTerminal");

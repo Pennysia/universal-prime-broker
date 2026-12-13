@@ -5,9 +5,12 @@
  * `MultiRangeChartPlot`.
  */
 
+import { DOT_CORE_WIDTH, DOT_HALO_WIDTH, DOT_PITCH_X, DOT_PITCH_Y } from "../../visuals/DotSpark";
 import { type ChartGeometry, PAD_LEFT, PAD_TOP, PLOT_W, round1 } from "./chart-geometry";
 import { buildPixelDotField, pixelDotOpacity, pixelDotWidth } from "./pixel-dots";
 import type { ChartMode } from "./types";
+
+const DEFAULT_SVG_SCALE = 960 / 720;
 
 export interface ChartPriceMarksProps {
   readonly mode: ChartMode;
@@ -15,6 +18,8 @@ export interface ChartPriceMarksProps {
   readonly priceColor: string;
   readonly hasLineOverlays: boolean;
   readonly dotHeight: number;
+  /** CSS-px / viewBox-unit scale ratio so screen dot density matches All Markets TokenCard. */
+  readonly svgScale?: number;
 }
 
 export function ChartPriceMarks({
@@ -23,12 +28,15 @@ export function ChartPriceMarks({
   priceColor,
   hasLineOverlays,
   dotHeight,
+  svgScale = DEFAULT_SVG_SCALE,
 }: ChartPriceMarksProps) {
   if (mode === "dots") {
+    const safeScale = Math.max(0.4, svgScale);
     const dotField = buildPixelDotField(
       geometry.points,
       { x: PAD_LEFT, y: PAD_TOP, width: PLOT_W, height: dotHeight },
-      6,
+      DOT_PITCH_X / safeScale,
+      DOT_PITCH_Y / safeScale,
     );
     return (
       <g opacity={hasLineOverlays ? 0.55 : 1}>
@@ -43,19 +51,29 @@ export function ChartPriceMarks({
               strokeWidth={pixelDotWidth(lvl)}
               strokeOpacity={pixelDotOpacity(lvl)}
               strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
             />
           ) : null,
         )}
         {dotField.end !== null ? (
           <>
-            <circle
-              cx={dotField.end.x}
-              cy={dotField.end.y}
-              r={7}
-              fill={priceColor}
-              fillOpacity={0.22}
+            <path
+              d={`M${dotField.end.x.toFixed(1)} ${dotField.end.y.toFixed(1)}h0`}
+              fill="none"
+              stroke={priceColor}
+              strokeWidth={DOT_HALO_WIDTH}
+              strokeOpacity={0.22}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
             />
-            <circle cx={dotField.end.x} cy={dotField.end.y} r={3.2} fill={priceColor} />
+            <path
+              d={`M${dotField.end.x.toFixed(1)} ${dotField.end.y.toFixed(1)}h0`}
+              fill="none"
+              stroke={priceColor}
+              strokeWidth={DOT_CORE_WIDTH}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
           </>
         ) : null}
       </g>

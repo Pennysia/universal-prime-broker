@@ -3,7 +3,7 @@
  * a zero-length round-cap stroke with non-scaling width so circles stay crisp at any aspect ratio.
  */
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { formatPct } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import styles from "./DotSpark.module.css";
@@ -12,6 +12,11 @@ export const DOT_COLS = 54;
 export const DOT_ROWS = 20;
 export const DOT_SCALE = 0.7;
 export const DOT_LEVELS = 8;
+/** Canonical center-to-center dot pitch (CSS px) from All Markets TokenCard (300×88 / 54×20). */
+export const DOT_PITCH_X = 5.55;
+export const DOT_PITCH_Y = 4.4;
+export const DOT_HALO_WIDTH = 13 * DOT_SCALE;
+export const DOT_CORE_WIDTH = 6.5 * DOT_SCALE;
 
 export type SparkSize = "card" | "mini" | "hero";
 
@@ -21,10 +26,19 @@ export interface DotGrid {
   readonly scale?: number;
 }
 
+/** Computes a DotGrid with the exact physical dot spacing and diameter of All Markets TokenCard. */
+export function dotGridForBox(widthPx: number, heightPx: number): DotGrid {
+  return {
+    cols: Math.max(12, Math.round(widthPx / DOT_PITCH_X)),
+    rows: Math.max(6, Math.round(heightPx / DOT_PITCH_Y)),
+    scale: DOT_SCALE,
+  };
+}
+
 const DEFAULT_GRID: Readonly<Record<SparkSize, DotGrid>> = {
   card: { cols: DOT_COLS, rows: DOT_ROWS, scale: DOT_SCALE },
   mini: { cols: 28, rows: 12, scale: 0.55 },
-  hero: { cols: 72, rows: 24, scale: 0.75 },
+  hero: dotGridForBox(960, 150),
 };
 
 /** Dot diameter at a depth level: 4.4 px on the line, tapering to 1.4 px at the bottom. */
@@ -118,6 +132,7 @@ export interface DotSparkProps {
   readonly grid?: DotGrid | undefined;
   readonly range?: readonly [number, number] | undefined;
   readonly className?: string | undefined;
+  readonly svgRef?: Ref<SVGSVGElement> | undefined;
   readonly children?: ReactNode;
 }
 
@@ -130,6 +145,7 @@ export function DotSpark({
   grid,
   range,
   className,
+  svgRef,
   children,
 }: DotSparkProps) {
   if (!values || values.length < 2) {
@@ -144,6 +160,7 @@ export function DotSpark({
 
   return (
     <svg
+      ref={svgRef}
       className={cx(styles["spark"], styles[size], className)}
       viewBox="0 0 300 100"
       preserveAspectRatio="none"

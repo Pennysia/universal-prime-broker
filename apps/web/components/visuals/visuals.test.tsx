@@ -5,7 +5,18 @@ import { markup } from "../../lib/ui/testing";
 import { ChangeBadge } from "./Change";
 import { CompareChart, normalizeCompareSeries } from "./CompareChart";
 import { DotMeter } from "./DotMeter";
-import { DOT_LEVELS, DotSpark, dotField, dotOpacity, dotSize, dotY } from "./DotSpark";
+import {
+  DOT_COLS,
+  DOT_LEVELS,
+  DOT_ROWS,
+  DOT_SCALE,
+  DotSpark,
+  dotField,
+  dotGridForBox,
+  dotOpacity,
+  dotSize,
+  dotY,
+} from "./DotSpark";
 import {
   buildPriceChartGeometry,
   formatRelativeHours,
@@ -33,6 +44,8 @@ describe("dotField and DotSpark", () => {
     expect(dotOpacity(0)).toBe(1);
     expect(dotOpacity(1)).toBeCloseTo(0.34, 5);
     expect(dotY(100, 100, 100)).toBe(72);
+    expect(dotGridForBox(300, 88)).toEqual({ cols: DOT_COLS, rows: DOT_ROWS, scale: DOT_SCALE });
+    expect(dotGridForBox(960, 150)).toEqual({ cols: 173, rows: 34, scale: DOT_SCALE });
   });
 
   it("renders green for positive change, red for negative, and an empty box when missing", () => {

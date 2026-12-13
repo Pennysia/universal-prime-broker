@@ -14,7 +14,7 @@ import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotMeter } from "../visuals/DotMeter";
-import { DotSpark } from "../visuals/DotSpark";
+import { ResponsiveDotSpark } from "../visuals/ResponsiveDotSpark";
 import styles from "./HeroCards.module.css";
 import {
   type HeroIntelligenceData,
@@ -22,7 +22,6 @@ import {
   resolveIntelTokenHref,
 } from "./HeroIntelCards";
 
-const LEAD_DOT_GRID = { cols: 40, rows: 10, scale: 0.6 } as const;
 const MOVE_DOTS = 8;
 const CORE_CATS = TOKEN_CATEGORIES.filter((c) => c.id !== "stable").slice(0, 5);
 
@@ -194,11 +193,12 @@ function MoverColumn(p: {
                 </span>
                 <ChangeBadge value={lead.change24hPct} variant="arrow" />
               </span>
-              <DotSpark
+              <ResponsiveDotSpark
                 values={lead.sparkline24h ?? lead.sparkline7d}
                 change={lead.change24hPct}
                 size="mini"
-                grid={LEAD_DOT_GRID}
+                defaultWidth={480}
+                defaultHeight={48}
                 className={styles["leadChart"] ?? ""}
                 label={`24-hour trend for ${lead.symbol}`}
               />

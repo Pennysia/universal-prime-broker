@@ -5,7 +5,8 @@
  * volume bars, dotted overlay lines, crosshair + snapped hover dots, and `<ChartHoverBubble />`.
  */
 
-import type { PointerEvent } from "react";
+import { type PointerEvent, useRef } from "react";
+import { useMeasuredWidth } from "../../visuals/ResponsiveDotSpark";
 import { buildHoverRows, ChartHoverBubble, nearestPointIndex } from "./ChartHoverBubble";
 import { ChartPriceMarks } from "./ChartPriceMarks";
 import {
@@ -64,6 +65,9 @@ export function MultiRangeChartPlot({
   activeIdx,
   onHoverIndex,
 }: MultiRangeChartPlotProps) {
+  const plotRef = useRef<HTMLDivElement>(null);
+  const plotWidth = useMeasuredWidth(plotRef, 960);
+  const svgScale = Math.max(0.4, plotWidth / SVG_W);
   const total = geometry.points.length;
   const activePoint =
     activeIdx !== null
@@ -114,7 +118,7 @@ export function MultiRangeChartPlot({
       : PAD_TOP;
 
   return (
-    <div className={styles["plotWrap"]}>
+    <div ref={plotRef} className={styles["plotWrap"]}>
       <svg
         className={styles["chartSvg"]}
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
@@ -170,6 +174,7 @@ export function MultiRangeChartPlot({
             priceColor={priceColor}
             hasLineOverlays={hasLineOverlays}
             dotHeight={dotHeight}
+            svgScale={svgScale}
           />
         ) : null}
 
