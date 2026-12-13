@@ -9,7 +9,7 @@ import type { SwrCacheFactory } from "../../module";
 const FNG_URL = "https://api.alternative.me/fng/?limit=1";
 const FNG_FRESH_MS = 10 * 60_000;
 const FNG_STALE_MS = 60 * 60_000;
-const FNG_TIMEOUT_MS = 2_500;
+const FNG_TIMEOUT_MS = 5_000;
 
 export interface FearGreedData {
   readonly value: number;

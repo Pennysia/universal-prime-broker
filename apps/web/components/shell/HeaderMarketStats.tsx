@@ -22,7 +22,6 @@ interface StatCardSpec {
   readonly note?: ReactNode;
   readonly tone?: string | undefined;
   readonly href: string;
-  readonly wide?: boolean;
 }
 
 function formatInt(value: number | null | undefined): string | null {
@@ -38,9 +37,10 @@ function fearGreedTone(value: number): string | undefined {
 }
 
 /**
- * 7-card live macro stats strip at the top of the homepage Hero section:
- * Market Cap (+24h %), 24h Volume, Fear & Greed, Crypto Sentiment, SOL Sentiment,
- * Coins, and Exchanges — CoinGecko + Alternative.me live data, fail-closed per card.
+ * Live macro stats strip at the top of the homepage Hero section, ordered by
+ * trader & market-explorer priority: Market Cap (+24h %), 24h Volume, Fear & Greed,
+ * SOL Sentiment, Crypto Sentiment, Coins, and Exchanges. Cards dynamically expand
+ * to fill the full row width regardless of how many upstream feeds are live.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const liveIntel = useMarketIntelligence(initialData);
@@ -66,7 +66,6 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
           />
         ) : undefined,
       href: "/markets",
-      wide: true,
     });
   }
 
@@ -92,19 +91,6 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     });
   }
 
-  if (cryptoUp !== null && Number.isFinite(cryptoUp)) {
-    const bullish = cryptoUp >= 50;
-    const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
-    cards.push({
-      id: "crypto-sent",
-      label: "Crypto Sentiment",
-      value: `${Math.round(cryptoUp)}%`,
-      note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
-      tone,
-      href: "/markets",
-    });
-  }
-
   if (solUp !== null && Number.isFinite(solUp)) {
     const bullish = solUp >= 50;
     const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
@@ -115,6 +101,19 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
       note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
       tone,
       href: "/t/SOL",
+    });
+  }
+
+  if (cryptoUp !== null && Number.isFinite(cryptoUp)) {
+    const bullish = cryptoUp >= 50;
+    const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
+    cards.push({
+      id: "crypto-sent",
+      label: "Crypto Sentiment",
+      value: `${Math.round(cryptoUp)}%`,
+      note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
+      tone,
+      href: "/markets",
     });
   }
 
@@ -140,11 +139,16 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   if (cards.length === 0) return null;
 
+  const isOdd = cards.length % 2 === 1;
+
   return (
     <section className={styles["strip"]} aria-label="Global market stats">
-      <ul className={styles["grid"]}>
-        {cards.map((card) => (
-          <li key={card.id} className={cx(styles["item"], card.wide && styles["itemWide"])}>
+      <ul className={cx(styles["grid"], !isOdd && styles["gridEven"])}>
+        {cards.map((card, index) => (
+          <li
+            key={card.id}
+            className={cx(styles["item"], isOdd && index === 0 && styles["itemWide"])}
+          >
             <Link href={card.href} className={styles["card"]} prefetch={false}>
               <span className={styles["valRow"]}>
                 <span className={cx(styles["val"], card.tone)}>{card.value}</span>

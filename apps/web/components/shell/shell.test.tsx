@@ -120,26 +120,34 @@ describe("AppHeader", () => {
         }}
       />,
     );
+    const orderedLabels = [
+      ">Market Cap<",
+      ">24h Volume<",
+      ">Fear &amp; Greed<",
+      ">SOL Sentiment<",
+      ">Crypto Sentiment<",
+      ">Coins<",
+      ">Exchanges<",
+    ];
     for (const expected of [
       "$1.82T",
       "3.40%",
-      ">Market Cap<",
       "$53.8B",
-      ">24h Volume<",
       ">15<",
       "Extreme Fear",
-      ">Fear &amp; Greed<",
-      "64%",
-      ">Crypto Sentiment<",
       "58%",
+      "64%",
       "Bullish",
-      ">SOL Sentiment<",
       "20,881",
-      ">Coins<",
       "1,527",
-      ">Exchanges<",
+      ...orderedLabels,
     ]) {
       expect(html).toContain(expected);
+    }
+    for (let i = 1; i < orderedLabels.length; i++) {
+      const prev = orderedLabels[i - 1] ?? "";
+      const curr = orderedLabels[i] ?? "";
+      expect(html.indexOf(prev)).toBeLessThan(html.indexOf(curr));
     }
     expect(html).not.toContain("DeFi Cap");
     expect(html).not.toContain("DeFi 24h Vol");
