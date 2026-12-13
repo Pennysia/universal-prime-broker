@@ -8,7 +8,6 @@ import { AppHeader } from "../components/shell/AppHeader";
 import headerStyles from "../components/shell/AppHeader.module.css";
 import { CategoryBar } from "../components/shell/CategoryBar";
 import { HapticFeedback } from "../components/shell/HapticFeedback";
-import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
@@ -41,7 +40,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <AppHeader
-        stats={<HeaderMarketStats />}
         search={<GlobalSearch />}
         actions={
           <>

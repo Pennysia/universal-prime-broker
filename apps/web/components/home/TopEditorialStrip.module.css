@@ -1,7 +1,7 @@
 .heroGroup {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 20px;
 }
 
 .strip {
@@ -362,7 +362,7 @@
 
 @media (max-width: 760px) {
   .heroGroup {
-    gap: 24px;
+    gap: 16px;
   }
 
   .track {

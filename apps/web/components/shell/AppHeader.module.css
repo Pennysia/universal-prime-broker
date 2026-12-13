@@ -27,12 +27,18 @@
 
 .main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(200px, 248px) auto;
-  grid-template-areas: "logo stats search account";
-  column-gap: 14px;
+  grid-template-columns: 1fr minmax(260px, 560px) 1fr;
+  grid-template-areas: "logo search account";
+  column-gap: var(--space-6);
   align-items: center;
   height: var(--topbar-h);
   margin-top: var(--search-gap);
+}
+
+@media (min-width: 961px) {
+  .main {
+    grid-template-columns: 1fr minmax(360px, 560px) 1fr;
+  }
 }
 
 .brand {
@@ -41,14 +47,6 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.stats {
-  grid-area: stats;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .find {
@@ -104,15 +102,10 @@
   top: var(--space-3);
 }
 
-@media (max-width: 940px) {
+@media (max-width: 900px) {
   .main {
     grid-template-columns: auto minmax(180px, 1fr) auto;
-    grid-template-areas: "logo search account";
     column-gap: var(--space-3);
-  }
-
-  .stats {
-    display: none;
   }
 }
 
@@ -128,10 +121,6 @@
     grid-template-areas: "logo search account";
     column-gap: 8px;
     height: 52px;
-  }
-
-  .stats {
-    display: none;
   }
 
   .actions {

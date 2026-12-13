@@ -27,11 +27,12 @@ function fearGreedTone(value: number): string | undefined {
 }
 
 /**
- * Compact live market ticker rendered to the right of the navbar logo:
+ * Full-width live market stats banner sitting at the very top of the hero section:
  * Coins, Exchanges, Market Cap (+24h %), 24h Vol, and Fear & Greed (fail-closed, zero dominance).
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
-  const intel = useMarketIntelligence(initialData);
+  const liveIntel = useMarketIntelligence(initialData);
+  const intel = initialData !== undefined ? initialData : liveIntel;
   const g = intel?.global ?? null;
   const fg = intel?.fearGreed ?? null;
 
@@ -45,55 +46,57 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   }
 
   return (
-    <Link
-      href="/markets"
-      className={styles["ticker"]}
-      aria-label="Global market stats"
-      prefetch={false}
-    >
-      {coins !== null ? (
-        <span className={cx(styles["item"], styles["hideLg"])}>
-          <span className={styles["label"]}>Coins:</span>
-          <span className={styles["val"]}>{coins}</span>
-        </span>
-      ) : null}
-
-      {exchanges !== null ? (
-        <span className={cx(styles["item"], styles["hideXl"])}>
-          <span className={styles["label"]}>Exchanges:</span>
-          <span className={styles["val"]}>{exchanges}</span>
-        </span>
-      ) : null}
-
-      {mcap !== null ? (
-        <span className={styles["item"]}>
-          <span className={styles["label"]}>Market Cap:</span>
-          <span className={styles["val"]}>{mcap}</span>
-          {g?.marketCapChange24hPct != null ? (
-            <ChangeBadge
-              value={g.marketCapChange24hPct}
-              variant="arrow"
-              className={styles["pct"] ?? ""}
-            />
-          ) : null}
-        </span>
-      ) : null}
-
-      {vol !== null ? (
-        <span className={cx(styles["item"], styles["hideMd"])}>
-          <span className={styles["label"]}>24h Vol:</span>
-          <span className={styles["val"]}>{vol}</span>
-        </span>
-      ) : null}
-
-      {fg !== null ? (
-        <span className={styles["item"]}>
-          <span className={styles["label"]}>Fear &amp; Greed:</span>
-          <span className={cx(styles["val"], fearGreedTone(fg.value))}>
-            {fg.classification} ({fg.value})
+    <div className={styles["banner"]}>
+      <Link
+        href="/markets"
+        className={styles["ticker"]}
+        aria-label="Global market stats"
+        prefetch={false}
+      >
+        {coins !== null ? (
+          <span className={styles["item"]}>
+            <span className={styles["label"]}>Coins:</span>
+            <span className={styles["val"]}>{coins}</span>
           </span>
-        </span>
-      ) : null}
-    </Link>
+        ) : null}
+
+        {exchanges !== null ? (
+          <span className={styles["item"]}>
+            <span className={styles["label"]}>Exchanges:</span>
+            <span className={styles["val"]}>{exchanges}</span>
+          </span>
+        ) : null}
+
+        {mcap !== null ? (
+          <span className={styles["item"]}>
+            <span className={styles["label"]}>Market Cap:</span>
+            <span className={styles["val"]}>{mcap}</span>
+            {g?.marketCapChange24hPct != null ? (
+              <ChangeBadge
+                value={g.marketCapChange24hPct}
+                variant="arrow"
+                className={styles["pct"] ?? ""}
+              />
+            ) : null}
+          </span>
+        ) : null}
+
+        {vol !== null ? (
+          <span className={styles["item"]}>
+            <span className={styles["label"]}>24h Vol:</span>
+            <span className={styles["val"]}>{vol}</span>
+          </span>
+        ) : null}
+
+        {fg !== null ? (
+          <span className={styles["item"]}>
+            <span className={styles["label"]}>Fear &amp; Greed:</span>
+            <span className={cx(styles["val"], fearGreedTone(fg.value))}>
+              {fg.classification} ({fg.value})
+            </span>
+          </span>
+        ) : null}
+      </Link>
+    </div>
   );
 }

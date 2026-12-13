@@ -8,6 +8,7 @@ import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
+import { HeaderMarketStats } from "../shell/HeaderMarketStats";
 import { Explore } from "./Explore";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
@@ -33,6 +34,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
     <div className={styles["stack"]}>
       <h1 className={styles["srOnly"]}>Pennysia — Solana Spot &amp; Perps Prime Broker</h1>
       <div className={editorialStyles["heroGroup"]}>
+        <HeaderMarketStats initialData={intelligence} />
         <HeroSpotlight
           tokens={tokens}
           pulse={pulse}
