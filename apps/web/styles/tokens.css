@@ -127,6 +127,7 @@
   /* Layout geometry. */
   --content-width: 1680px;
   --gutter: 24px;
+  --section-gap: 80px;
   --card-gap: 6px;
   --frame-pad: calc(var(--gutter) - var(--card-gap));
   --search-gap: 6px;
@@ -154,6 +155,7 @@
 @media (max-width: 760px) {
   :root {
     --gutter: 16px;
+    --section-gap: 56px;
     --catbar-foot: 10px;
     --topbar-h: 52px;
     --header-stuck-h: calc(var(--card-gap) + var(--search-gap) + 60px + 1px);

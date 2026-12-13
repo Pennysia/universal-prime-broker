@@ -1,7 +1,7 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 52px;
+  gap: var(--section-gap);
 }
 
 .srOnly {
@@ -11,10 +11,4 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-@media (max-width: 760px) {
-  .stack {
-    gap: 36px;
-  }
 }
