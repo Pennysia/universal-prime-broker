@@ -1,8 +1,16 @@
+.statsBar {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+
 .header {
   --header-active-h: var(--header-h);
+  flex: none;
   position: sticky;
   top: 0;
   z-index: 30;
+  width: 100%;
   background: var(--bg);
   overflow-anchor: none;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -14,40 +22,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .header,
-  .statsRow,
-  .statsInner,
   .topBar {
     transition: none;
   }
-}
-
-.statsRow {
-  display: grid;
-  grid-template-rows: 1fr;
-  width: 100%;
-  min-width: 0;
-  overflow-anchor: none;
-  opacity: 1;
-  transition:
-    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.statsRowHidden {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.statsInner {
-  overflow: hidden;
-  min-height: 0;
-  transform: translateY(0);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.statsRowHidden .statsInner {
-  transform: translateY(-4px);
 }
 
 .topBar {

@@ -30,43 +30,37 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
   const atTop = useAtPageTop();
 
   return (
-    <header
-      ref={headerRef}
-      className={cx(
-        styles["header"],
-        !atTop && styles["headerScrolled"],
-        hidden && styles["headerHidden"],
-      )}
-      data-hidden={hidden ? "true" : undefined}
-      data-at-top={atTop ? "true" : undefined}
-    >
-      {stats !== undefined ? (
-        <div
-          className={cx(styles["statsRow"], !atTop && styles["statsRowHidden"])}
-          aria-hidden={!atTop || undefined}
-          data-stats-hidden={!atTop ? "true" : undefined}
-        >
-          <div className={styles["statsInner"]}>{stats}</div>
-        </div>
-      ) : null}
-      <div className={cx(styles["topBar"], atTop && styles["topBarAtTop"])}>
-        <div className={styles["wrap"]}>
-          <div className={styles["card"]}>
-            <div className={styles["main"]}>
-              <div className={styles["brand"]}>
-                <BrandMenu />
-                <span className={styles["srOnly"]}>Universal Prime Broker</span>
+    <>
+      {stats !== undefined ? <div className={styles["statsBar"]}>{stats}</div> : null}
+      <header
+        ref={headerRef}
+        className={cx(
+          styles["header"],
+          !atTop && styles["headerScrolled"],
+          hidden && styles["headerHidden"],
+        )}
+        data-hidden={hidden ? "true" : undefined}
+        data-at-top={atTop ? "true" : undefined}
+      >
+        <div className={cx(styles["topBar"], atTop && styles["topBarAtTop"])}>
+          <div className={styles["wrap"]}>
+            <div className={styles["card"]}>
+              <div className={styles["main"]}>
+                <div className={styles["brand"]}>
+                  <BrandMenu />
+                  <span className={styles["srOnly"]}>Universal Prime Broker</span>
+                </div>
+                {primaryNav !== undefined ? (
+                  <div className={styles["primary"]}>{primaryNav}</div>
+                ) : null}
+                <div className={styles["find"]}>{search}</div>
+                <div className={styles["actions"]}>{actions}</div>
               </div>
-              {primaryNav !== undefined ? (
-                <div className={styles["primary"]}>{primaryNav}</div>
-              ) : null}
-              <div className={styles["find"]}>{search}</div>
-              <div className={styles["actions"]}>{actions}</div>
+              {nav !== undefined ? <div className={styles["subnav"]}>{nav}</div> : null}
             </div>
-            {nav !== undefined ? <div className={styles["subnav"]}>{nav}</div> : null}
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
