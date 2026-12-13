@@ -40,8 +40,9 @@ import {
   type RelayQuote,
 } from "./parse";
 
-export const RELAY_KEYLESS_PACE: Readonly<PaceLimits> = { intervalMs: 1_000, backOffMs: 10_000 };
-export const RELAY_KEYED_PACE: Readonly<PaceLimits> = { intervalMs: 250, backOffMs: 10_000 };
+export const RELAY_KEYLESS_PACE: Readonly<PaceLimits> = { intervalMs: 1_250, backOffMs: 10_000 };
+/** Relay `/quote/*` app tier allows 50 req/min (1 req / 1,200 ms); pace at 1,250 ms (~48 RPM). */
+export const RELAY_KEYED_PACE: Readonly<PaceLimits> = { intervalMs: 1_250, backOffMs: 10_000 };
 
 export interface RelayOptions {
   key: Secret | null;

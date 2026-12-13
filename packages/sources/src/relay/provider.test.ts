@@ -28,7 +28,7 @@ import {
   RELAY_NATIVE_SOL,
   RELAY_SOLANA_CHAIN_ID,
 } from "./parse";
-import { createRelayProvider, relayQuoteUrl } from "./provider";
+import { createRelayProvider, RELAY_KEYLESS_PACE, relayQuoteUrl } from "./provider";
 
 const TAKER = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
 const FOREIGN = address("5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1");
@@ -230,7 +230,7 @@ describe("createRelayProvider", () => {
     });
     expect(calls[0]?.request.headers.get("x-api-key")).toBeNull();
 
-    clock.advance(1_000);
+    clock.advance(RELAY_KEYLESS_PACE.intervalMs);
     const built = await provider.build(quoted.quote, TAKER, ctx);
     if (!built.ok) throw new Error(built.status);
     const sentBuildBody = (await calls[1]?.request.clone().json()) as Record<string, unknown>;
@@ -271,7 +271,7 @@ describe("createRelayProvider", () => {
     });
     const quoted = await provider.quote(REQUEST, ctx);
     if (!quoted.ok) throw new Error(quoted.status);
-    clock.advance(1_000);
+    clock.advance(RELAY_KEYLESS_PACE.intervalMs);
     const built = await provider.build(quoted.quote, TAKER, ctx);
     if (!built.ok) throw new Error(built.status);
     expect(built.parts.swap.programAddress).toBe(JUPITER_PROGRAM);
@@ -312,7 +312,7 @@ describe("createRelayProvider", () => {
     });
     const qWorse = await worse.provider.quote(REQUEST, worse.ctx);
     if (!qWorse.ok) throw new Error(qWorse.status);
-    worse.clock.advance(1_000);
+    worse.clock.advance(RELAY_KEYLESS_PACE.intervalMs);
     expect(await worse.provider.build(qWorse.quote, TAKER, worse.ctx)).toEqual({
       ok: false,
       status: "no_route",
@@ -325,7 +325,7 @@ describe("createRelayProvider", () => {
     });
     const qForeign = await foreign.provider.quote(REQUEST, foreign.ctx);
     if (!qForeign.ok) throw new Error(qForeign.status);
-    foreign.clock.advance(1_000);
+    foreign.clock.advance(RELAY_KEYLESS_PACE.intervalMs);
     expect(await foreign.provider.build(qForeign.quote, TAKER, foreign.ctx)).toEqual({
       ok: false,
       status: "invalid_response",
@@ -353,7 +353,7 @@ describe("createRelayProvider", () => {
       });
       const q = await s.provider.quote(REQUEST, s.ctx);
       if (!q.ok) throw new Error(q.status);
-      s.clock.advance(1_000);
+      s.clock.advance(RELAY_KEYLESS_PACE.intervalMs);
       expect(await s.provider.build(q.quote, TAKER, s.ctx)).toEqual({
         ok: false,
         status: "invalid_response",
