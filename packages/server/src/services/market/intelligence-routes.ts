@@ -128,6 +128,7 @@ export interface MarketProRoutesDeps {
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
+  readonly fetch?: typeof globalThis.fetch;
   readonly getPerpVenues?: PerpVenuesMapLoader;
   readonly getPerpMaxLeverage?: PerpMaxLeverageMapLoader;
 }
@@ -138,6 +139,7 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     cache: deps.cache,
     clock: deps.clock,
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
 
   const universe = createUniverseLoader({

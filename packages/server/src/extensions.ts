@@ -154,6 +154,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     coingecko: cgExtras,
     cache,
     clock,
+    fetch,
     tokens: REVIEWED_TOKENS,
     async getPerpVenues(signal) {
       const map = new Map<string, string[]>();

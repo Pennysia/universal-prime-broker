@@ -23,6 +23,7 @@ import {
   WATCHLIST_SLOTS,
 } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
+import { HeaderMarketStats } from "./HeaderMarketStats";
 import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
@@ -84,6 +85,49 @@ describe("AppHeader", () => {
     expect(html).toContain("Universal Prime Broker");
     expect(html).toContain('<a aria-current="page" href="/">Trade</a>');
     expect(html).toContain('aria-label="Toggle color theme"');
+  });
+
+  it("renders HeaderMarketStats with Coins, Exchanges, Market Cap, 24h Vol, and Fear & Greed (no dominance)", () => {
+    const html = markup(
+      <HeaderMarketStats
+        initialData={{
+          global: {
+            activeCryptocurrencies: 20_881,
+            marketsCount: 1_527,
+            totalMarketCapUsd: 1.819e12,
+            totalVolume24hUsd: 53.807e9,
+            marketCapChange24hPct: 3.4,
+            btcDominancePct: 53.1,
+            ethDominancePct: 9.89,
+            solDominancePct: 1.9,
+          },
+          fearGreed: { value: 15, classification: "Extreme Fear", observedAt: 1_797_120_000_000 },
+          solSentiment: null,
+          gainers: [],
+          losers: [],
+          trending: null,
+          trendingPools: [],
+          news: [],
+          observedAt: 1_797_120_000_000,
+          source: "coingecko",
+        }}
+      />,
+    );
+    expect(html).toContain("Coins:");
+    expect(html).toContain("20,881");
+    expect(html).toContain("Exchanges:");
+    expect(html).toContain("1,527");
+    expect(html).toContain("Market Cap:");
+    expect(html).toContain("$1.82T");
+    expect(html).toContain("3.40%");
+    expect(html).toContain("24h Vol:");
+    expect(html).toContain("$53.8B");
+    expect(html).toContain("Fear &amp; Greed:");
+    expect(html).toContain("Extreme Fear (15)");
+    expect(html).not.toContain("Dominance");
+    expect(html).not.toContain("53.1%");
+    expect(html).not.toMatch(/ style\s*=/);
+    expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
   });
 });
 

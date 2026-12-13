@@ -1,0 +1,87 @@
+.ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ticker:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.label {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.val {
+  color: var(--text);
+  font-weight: var(--weight-bold);
+}
+
+.pct {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.fgExtremeFear {
+  color: var(--negative);
+}
+
+.fgFear {
+  color: var(--warn);
+}
+
+.fgNeutral {
+  color: var(--ink-2);
+}
+
+.fgGreed {
+  color: var(--positive);
+}
+
+@media (max-width: 1240px) {
+  .ticker {
+    gap: 12px;
+    padding-left: 12px;
+  }
+
+  .hideXl {
+    display: none;
+  }
+}
+
+@media (max-width: 1140px) {
+  .hideLg {
+    display: none;
+  }
+}
+
+@media (max-width: 1040px) {
+  .hideMd {
+    display: none;
+  }
+}
+
+@media (max-width: 940px) {
+  .ticker {
+    display: none;
+  }
+}

@@ -139,8 +139,9 @@
 
 .pop {
   position: absolute;
-  left: 0;
   right: 0;
+  left: auto;
+  min-width: min(420px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
   top: calc(100% + var(--space-2));
   z-index: 50;
   display: flex;
@@ -154,12 +155,12 @@
 }
 
 .browse {
-  left: 50%;
-  right: auto;
-  width: min(760px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
+  right: 0;
+  left: auto;
+  width: min(720px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
   max-height: calc((100dvh / var(--zoom)) - var(--header-h) - var(--space-5));
   overflow: hidden;
-  transform: translateX(-50%);
+  transform: none;
   padding: 0;
 }
 
@@ -787,6 +788,7 @@
     top: auto;
     transform: none;
     width: 100%;
+    min-width: 0;
     max-height: none;
     flex: 1 1 auto;
     min-height: 0;

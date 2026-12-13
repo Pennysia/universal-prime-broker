@@ -7,7 +7,9 @@ import { BrandMenu } from "./BrandMenu";
 import { useHeaderScroll } from "./useHeaderScroll";
 
 export interface AppHeaderProps {
-  /** Middle column (centered GlobalSearch). */
+  /** Compact global market ticker rendered immediately to the right of the brand logo. */
+  stats?: ReactNode;
+  /** Compact GlobalSearch positioned right next to the actions cluster. */
   search?: ReactNode;
   /** Second header row (flush CategoryBar or NavLinks). */
   nav?: ReactNode;
@@ -16,11 +18,11 @@ export interface AppHeaderProps {
 }
 
 /**
- * Sticky Pennysia topbar: slides out smoothly on downward scroll and reveals on upward scroll,
- * with BrandMenu on the left, centered search in the middle, actions on the right, and
- * CategoryBar flush on the bottom hairline.
+ * Sticky Pennysia topbar: slides out smoothly on mobile downward scroll and reveals on upward
+ * scroll, with BrandMenu + market stats on the left, compact search next to actions on the right,
+ * and CategoryBar flush below.
  */
-export function AppHeader({ search, nav, actions }: AppHeaderProps) {
+export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
 
@@ -37,6 +39,7 @@ export function AppHeader({ search, nav, actions }: AppHeaderProps) {
               <BrandMenu />
               <span className={styles["srOnly"]}>Universal Prime Broker</span>
             </div>
+            <div className={styles["stats"]}>{stats}</div>
             <div className={styles["find"]}>{search}</div>
             <div className={styles["actions"]}>{actions}</div>
           </div>

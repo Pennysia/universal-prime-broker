@@ -12,6 +12,14 @@ export interface HeroIntelGlobal {
   readonly btcDominancePct: number | null;
   readonly ethDominancePct: number | null;
   readonly solDominancePct: number | null;
+  readonly activeCryptocurrencies?: number | null;
+  readonly marketsCount?: number | null;
+}
+
+export interface HeroIntelFearGreed {
+  readonly value: number;
+  readonly classification: string;
+  readonly observedAt: number;
 }
 
 export interface HeroIntelMover {
@@ -61,6 +69,7 @@ export interface HeroIntelNews {
 
 export interface HeroIntelligenceData {
   readonly global: HeroIntelGlobal | null;
+  readonly fearGreed?: HeroIntelFearGreed | null;
   readonly solSentiment: { readonly upPct: number | null; readonly downPct: number | null } | null;
   readonly gainers: readonly HeroIntelMover[];
   readonly losers: readonly HeroIntelMover[];

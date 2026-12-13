@@ -21,6 +21,7 @@ import type { TokenInfo, UnixMs } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { SwrCacheFactory } from "../../module";
+import { createFearGreedLoader, type FearGreedData } from "./fear-greed";
 
 const INTEL_FRESH_MS = 60_000;
 const INTEL_STALE_MS = 5 * 60_000;
@@ -50,6 +51,7 @@ export interface EnrichedTrendingCoin extends TrendingCoin {
 export interface MarketIntelligenceResponse {
   readonly global: GlobalMarketData | null;
   readonly defi: DefiMarketData | null;
+  readonly fearGreed: FearGreedData | null;
   readonly solSentiment: { readonly upPct: number | null; readonly downPct: number | null } | null;
   readonly gainers: readonly EnrichedMarketMover[];
   readonly losers: readonly EnrichedMarketMover[];
@@ -82,6 +84,7 @@ export interface IntelligenceLoaderDeps {
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
+  readonly fetch?: typeof globalThis.fetch;
 }
 
 export interface IntelligenceLoader {
@@ -141,10 +144,14 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
     staleMs: INTEL_STALE_MS,
     maxEntries: 2,
   });
+  const fearGreedLoader =
+    deps.fetch !== undefined
+      ? createFearGreedLoader({ fetch: deps.fetch, cache: deps.cache, clock: deps.clock })
+      : null;
 
   async function build(): Promise<MarketIntelligenceResponse> {
     const cg = deps.coingecko;
-    const [global, defi, solProfile, movers, trending, pools, cats, news, platforms] =
+    const [global, defi, solProfile, movers, trending, pools, cats, news, platforms, fearGreed] =
       await Promise.all([
         safe(
           cg.globalMarket
@@ -194,6 +201,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
                 cg.solanaPlatformIndex?.("interactive") ?? Promise.resolve({ ok: false as const })
             : undefined,
         ),
+        fearGreedLoader !== null ? fearGreedLoader.load().catch(() => null) : Promise.resolve(null),
       ]);
 
     const enrich = (id: string) => {
@@ -242,6 +250,7 @@ export function createIntelligenceLoader(deps: IntelligenceLoaderDeps): Intellig
     return {
       global,
       defi,
+      fearGreed,
       solSentiment,
       gainers,
       losers,
