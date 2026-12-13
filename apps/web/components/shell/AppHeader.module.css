@@ -31,11 +31,6 @@
   width: 100%;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
-  transition: border-bottom-color 200ms var(--ease);
-}
-
-.topBarAtTop {
-  border-bottom-color: transparent;
 }
 
 .wrap {

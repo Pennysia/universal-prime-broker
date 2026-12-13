@@ -176,12 +176,11 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(markup(<PrimaryNav pathname="/t/SOL" />)).toContain(">Discover<");
   });
 
-  it("hides topbar border-bottom at page top, prevents overscroll bounce, and anchors dropdowns to live height tokens", () => {
+  it("keeps topbar border-bottom visible, prevents overscroll bounce, and anchors dropdowns to live height tokens", () => {
     const headerHtml = markup(
       <AppHeader stats={<span>Stats</span>} primaryNav={<PrimaryNav pathname="/" />} />,
     );
     expect(headerHtml).toContain('data-at-top="true"');
-    expect(headerHtml).toContain("topBarAtTop");
     // Top stats ticker sits above sticky <header> in normal flow so scrolling never collapses layout height.
     expect(headerHtml.indexOf("Stats")).toBeLessThan(headerHtml.indexOf("<header"));
 
@@ -189,7 +188,8 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     const headerCss = readShell("./AppHeader.module.css");
     expect(headerCss).toContain("--header-active-h: var(--header-h);");
     expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");
-    expect(headerCss).toContain("border-bottom-color: transparent;");
+    expect(headerCss).toContain("border-bottom: 1px solid var(--border);");
+    expect(headerCss).not.toContain("border-bottom-color: transparent;");
     expect(headerCss).toContain(
       "grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 520px) minmax(0, 1fr);",
     );
