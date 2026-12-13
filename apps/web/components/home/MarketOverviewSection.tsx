@@ -2,7 +2,8 @@ import Link from "next/link";
 import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { BundleCards } from "./extras/BundleCards";
+import { DotSpark } from "../visuals/DotSpark";
+import { buildBundles } from "./extras/BundleCards";
 import { buildCategoryRows } from "./extras/category-panels";
 import styles from "./MarketOverviewSection.module.css";
 
@@ -10,17 +11,14 @@ export interface MarketOverviewSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Combined 72/28 homepage band: 3x2 Curated Bundles grid (left) + 8-row Categories list (right). */
+/** Aligned 72/28 homepage band: 4x2 Categories card grid (left) + borderless Bundles list (right). */
 export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
+  const bundles = buildBundles(tokens);
 
   return (
     <section className={styles["section"]} aria-label="Market overview">
       <div className={styles["grid"]}>
-        <div className={styles["bundlesCol"]}>
-          <BundleCards tokens={tokens} layout="grid" />
-        </div>
-
         <div className={styles["col"]}>
           <div className={styles["colHead"]}>
             <h2 id="categories-heading" className={styles["sectionTitle"]}>
@@ -28,11 +26,11 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
             </h2>
           </div>
 
-          <ul className={styles["catList"]} aria-label="Token categories">
+          <ul className={styles["catGrid"]} aria-label="Token categories">
             {rows.map((row) => (
-              <li key={row.id} className={styles["catItem"]}>
-                <Link href={row.href} className={styles["catRow"]} prefetch={false}>
-                  <span className={styles["catLeft"]}>
+              <li key={row.id} className={styles["catGridItem"]}>
+                <Link href={row.href} className={styles["catCard"]} prefetch={false}>
+                  <span className={styles["catCardTop"]}>
                     <span className={styles["logoStack"]} aria-hidden="true">
                       {row.leaders.slice(0, 3).map((leader) => (
                         <span key={leader.mint} className={styles["logoItem"]}>
@@ -45,27 +43,78 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                         </span>
                       ))}
                     </span>
-
-                    <span className={styles["catInfo"]}>
-                      <span className={styles["catLabel"]}>{row.label}</span>
-                      <span className={styles["catMeta"]}>
-                        {row.members.length} {row.members.length === 1 ? "token" : "tokens"}
-                      </span>
+                    <span className={styles["catCount"]}>
+                      {row.members.length} {row.members.length === 1 ? "token" : "tokens"}
                     </span>
                   </span>
 
-                  <span className={styles["catRight"]}>
-                    <span className={styles["volBlock"]}>
-                      <span className={styles["volVal"]}>
-                        {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
-                      </span>
-                      <ChangeBadge
-                        value={row.volumeChange24h}
-                        variant="arrow"
-                        className={styles["volChange"] ?? ""}
-                      />
+                  <span className={styles["catCardName"]}>{row.label}</span>
+
+                  <DotSpark
+                    values={row.spark24h}
+                    change={row.change24h}
+                    size="card"
+                    className={styles["catSpark"] ?? ""}
+                    label={`${row.label} 24-hour category trend`}
+                  />
+
+                  <span className={styles["catCardFoot"]}>
+                    <span className={styles["volVal"]}>
+                      {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
                     </span>
-                    <span className={styles["catChev"]} aria-hidden="true">
+                    <ChangeBadge
+                      value={row.volumeChange24h}
+                      variant="arrow"
+                      className={styles["volChange"] ?? ""}
+                    />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className={styles["col"]}>
+          <div className={styles["colHead"]}>
+            <h2 id="bundles-heading" className={styles["sectionTitle"]}>
+              Bundles
+            </h2>
+          </div>
+
+          <ul className={styles["bundleList"]} aria-label="Curated Bundles">
+            {bundles.map((bundle) => (
+              <li key={bundle.id} className={styles["bundleItem"]}>
+                <Link href={bundle.href} className={styles["bundleRow"]} prefetch={false}>
+                  <span className={styles["bundleLeft"]}>
+                    <span className={styles["bundleLogos"]} aria-hidden="true">
+                      {bundle.members.slice(0, 3).map((member) => (
+                        <span key={member.mint} className={styles["logoItem"]}>
+                          <TokenLogo
+                            url={member.logoUrl}
+                            mint={member.mint}
+                            symbol={member.symbol}
+                            size={32}
+                          />
+                        </span>
+                      ))}
+                    </span>
+
+                    <span className={styles["bundleInfo"]}>
+                      <span className={styles["bundleTitle"]}>{bundle.title}</span>
+                      <span className={styles["bundleMeta"]}>{bundle.members.length} tokens</span>
+                    </span>
+                  </span>
+
+                  <span className={styles["bundleRight"]}>
+                    <span className={styles["bundlePerf"]}>
+                      <ChangeBadge
+                        value={bundle.change24hPct}
+                        variant="arrow"
+                        className={styles["bundlePct"] ?? ""}
+                      />
+                      <span className={styles["bundleSub"]}>24h price</span>
+                    </span>
+                    <span className={styles["bundleChev"]} aria-hidden="true">
                       ›
                     </span>
                   </span>
