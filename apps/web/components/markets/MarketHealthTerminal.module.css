@@ -424,13 +424,12 @@
 .mapTileRect {
   stroke: var(--bg);
   stroke-width: 1;
-  transition: stroke var(--dur-1) var(--ease);
+  transition: filter var(--dur-1) var(--ease);
 }
 
 .mapTileGroup:hover .mapTileRect,
 .mapTileGroup:focus-visible .mapTileRect {
-  stroke: var(--text-muted);
-  stroke-width: 1.5;
+  filter: brightness(1.08);
 }
 
 /* Standardized CoinGecko green/red heatmap ramp for both light and dark modes */
