@@ -50,6 +50,7 @@
   --promo-red: #d70015;
   --promo-orange: #c93400;
   --promo-amber: #b25000;
+  --promo-tone: var(--promo-blue);
 
   /* Charts (pure SVG attribute tokens). */
   --chart-price: var(--text);
