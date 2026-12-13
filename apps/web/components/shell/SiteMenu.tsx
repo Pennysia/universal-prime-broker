@@ -42,14 +42,12 @@ function MenuIcon({ children }: { children: ReactNode }) {
 
 /** Two-column site menu (☰): personal navigation plus Intro (mobile), Dark mode, and language. */
 export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}) {
-  const { open, setOpen, toggle, ref } = usePopover();
   const [dark, setDark] = useState(false);
+  const { open, setOpen, toggle, ref, hoverProps } = usePopover({
+    hover: true,
+    onOpen: () => setDark(activeTheme() === "dark"),
+  });
   const shown = open || initialOpen;
-
-  const onToggleMenu = () => {
-    if (!open) setDark(activeTheme() === "dark");
-    toggle();
-  };
 
   const toggleDark = () => {
     const next: Theme = dark ? "light" : "dark";
@@ -60,14 +58,14 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
   const close = () => setOpen(false);
 
   return (
-    <div className={styles["anchor"]} ref={ref}>
+    <div className={styles["anchor"]} ref={ref} {...hoverProps}>
       <button
         type="button"
         className={styles["menuBtn"]}
         aria-label="Menu"
         aria-haspopup="menu"
         aria-expanded={shown}
-        onClick={onToggleMenu}
+        onClick={toggle}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

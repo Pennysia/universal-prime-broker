@@ -3,6 +3,15 @@
   display: inline-flex;
 }
 
+.anchor [aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: 100%;
+  height: 28px;
+}
+
 .button {
   display: inline-flex;
   align-items: center;

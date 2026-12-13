@@ -53,37 +53,45 @@
 
 .main {
   display: grid;
-  grid-template-columns: auto auto minmax(220px, 1fr) auto;
-  grid-template-areas: "logo primary search account";
-  column-gap: 20px;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 520px) minmax(0, 1fr);
+  grid-template-areas: "left search account";
+  column-gap: 24px;
   align-items: center;
   min-height: var(--topbar-h);
   margin-top: var(--search-gap);
   padding: 4px 0 14px;
 }
 
+.left {
+  grid-area: left;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
 .brand {
-  grid-area: logo;
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: none;
   min-width: 0;
 }
 
 .primary {
-  grid-area: primary;
   display: flex;
   align-items: center;
-  padding-left: 14px;
-  padding-right: 28px;
+  padding-left: 10px;
   min-width: 0;
 }
 
 .find {
   grid-area: search;
   min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 .actions {
@@ -134,12 +142,17 @@
 
 @media (max-width: 1279px) {
   .main {
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas: "left search account";
     column-gap: 10px;
   }
 
+  .left {
+    gap: 12px;
+  }
+
   .primary {
-    padding-right: 0;
+    padding-left: 4px;
   }
 }
 
@@ -151,7 +164,7 @@
 
   .main {
     grid-template-columns: 1fr auto auto;
-    grid-template-areas: "logo search account";
+    grid-template-areas: "left search account";
     column-gap: 8px;
     row-gap: 0;
     min-height: var(--topbar-h);

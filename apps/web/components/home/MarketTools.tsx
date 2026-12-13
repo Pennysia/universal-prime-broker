@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
 
@@ -59,31 +60,11 @@ interface PopoverMenuProps<T extends string> {
 }
 
 function PopoverMenu<T extends string>(p: PopoverMenuProps<T>) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const { open, setOpen, toggle, ref: rootRef, hoverProps } = usePopover({ hover: true });
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={rootRef} className={p.wrapClass}>
+    <div ref={rootRef} className={p.wrapClass} {...hoverProps}>
       <button
         ref={triggerRef}
         type="button"
@@ -91,7 +72,7 @@ function PopoverMenu<T extends string>(p: PopoverMenuProps<T>) {
         aria-label={p.triggerLabel}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={toggle}
       >
         {p.renderTrigger(open)}
       </button>

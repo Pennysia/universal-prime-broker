@@ -51,7 +51,7 @@ export function WatchlistButtonView({
   initialIds,
   tokens: tokensProp,
 }: WatchlistButtonProps = {}) {
-  const { open, setOpen, toggle: togglePopover, ref } = usePopover();
+  const { open, setOpen, toggle: togglePopover, ref, hoverProps } = usePopover({ hover: true });
   const { ids: liveIds, toggle: toggleBookmark } = useBookmarks();
 
   const shown = open || initialOpen;
@@ -83,7 +83,7 @@ export function WatchlistButtonView({
   const close = () => setOpen(false);
 
   return (
-    <div className={styles["anchor"]} ref={ref}>
+    <div className={styles["anchor"]} ref={ref} {...hoverProps}>
       <button
         type="button"
         className={cx(styles["trigger"], shown && styles["triggerOpen"])}

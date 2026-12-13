@@ -63,14 +63,18 @@ function NavDropdown({
   readonly bottom: boolean;
   readonly initialOpen?: boolean;
 }) {
-  const { open, setOpen, toggle, ref } = usePopover();
+  const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
   const shown = open || initialOpen;
   const activeItem = items.find((item) => item.href === activeHref);
   const label = activeItem?.label ?? defaultLabel;
   const isActive = activeItem !== undefined;
 
   return (
-    <div className={cx(styles["anchor"], bottom && styles["anchorBottom"])} ref={ref}>
+    <div
+      className={cx(styles["anchor"], bottom && styles["anchorBottom"])}
+      ref={ref}
+      {...hoverProps}
+    >
       <button
         type="button"
         className={cx(
@@ -153,9 +157,9 @@ function NavDropdown({
 }
 
 /**
- * Primary navigation with icons on every item:
- * - Desktop header (`variant="header"`): Discover, Category, Market, and More (4-column menu
- *   including News; clicking the plain logo returns Home).
+ * Primary navigation:
+ * - Desktop header (`variant="header"`): Discover, Category, and More (4-column menu including
+ *   Markets & News; clicking the plain logo returns Home), keeping the Search bar centered.
  * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, Market, and More.
  */
 export function PrimaryNav({
@@ -230,25 +234,25 @@ export function PrimaryNav({
         }
       />
 
-      <Link
-        href="/markets"
-        className={cx(
-          styles["link"],
-          bottom && styles["tabItem"],
-          active === "/markets" && styles["linkOn"],
-        )}
-        aria-current={active === "/markets" ? "page" : undefined}
-        prefetch={false}
-      >
-        {bottom ? (
+      {bottom ? (
+        <Link
+          href="/markets"
+          className={cx(
+            styles["link"],
+            styles["tabItem"],
+            active === "/markets" && styles["linkOn"],
+          )}
+          aria-current={active === "/markets" ? "page" : undefined}
+          prefetch={false}
+        >
           <span className={styles["navIcon"]} aria-hidden="true">
             <NavIcon size={iconSize}>
               <path d="M4 18V6M4 18h16M8 14l3-4 3 2.5 5-6" />
             </NavIcon>
           </span>
-        ) : null}
-        <span className={styles["navLabel"]}>Market</span>
-      </Link>
+          <span className={styles["navLabel"]}>Market</span>
+        </Link>
+      ) : null}
 
       <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
     </nav>

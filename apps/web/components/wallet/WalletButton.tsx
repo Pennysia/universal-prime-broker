@@ -88,7 +88,7 @@ export function WalletButton() {
   const state = useWallet();
   const wallets = useWallets();
   const auth = useWalletAuth();
-  const popover = usePopover();
+  const popover = usePopover({ hover: true });
   const [copied, setCopied] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -99,7 +99,10 @@ export function WalletButton() {
 
   if (auth.mode === "privy") {
     return (
-      <div ref={popover.ref}>
+      <div
+        ref={popover.ref}
+        {...(state.status === "connected" && state.address !== null ? popover.hoverProps : {})}
+      >
         <PrivyWalletButtonView
           state={state}
           auth={auth}

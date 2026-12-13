@@ -11,6 +11,7 @@
 
 .link,
 .dropBtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -27,6 +28,15 @@
   text-decoration: none;
   cursor: pointer;
   transition: color var(--dur-1) var(--ease);
+}
+
+.dropBtn[aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  top: 100%;
+  height: 28px;
 }
 
 .link:hover,
@@ -196,6 +206,10 @@
 
   .tabItem.linkOn {
     font-weight: var(--weight-bold);
+  }
+
+  .tabItem[aria-expanded="true"]::after {
+    display: none;
   }
 
   .tabItem .labelRow {

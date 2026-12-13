@@ -18,24 +18,30 @@ export interface MoreMenuProps {
   readonly initialOpen?: boolean;
 }
 
-function isMoreRoute(pathname: string | null | undefined): boolean {
-  return Boolean(pathname && MORE_ROUTE_RE.test(pathname));
+function isMoreRoute(pathname: string | null | undefined, includeMarkets: boolean): boolean {
+  if (!pathname) return false;
+  if (includeMarkets && (pathname === "/markets" || pathname.startsWith("/markets/"))) return true;
+  return MORE_ROUTE_RE.test(pathname);
 }
 
 /**
  * Topbar & bottom-footer "More" dropdown housing the four-column Pennysia navigation menu
- * (Explore including News, Learn, Data, and Help and community) plus the bottom promise bar.
+ * (Explore including Markets & News, Learn, Data, and Help and community) plus promise bar.
  */
 export function MoreMenu({ pathname, bottom = false, initialOpen = false }: MoreMenuProps = {}) {
-  const { open, setOpen, toggle, ref } = usePopover();
+  const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
   const shown = open || initialOpen;
-  const isActive = isMoreRoute(pathname);
+  const isActive = isMoreRoute(pathname, !bottom);
   const close = () => setOpen(false);
   const iconSize = bottom ? 19 : 15;
   const chevSize = bottom ? 10 : 12;
 
   return (
-    <div className={cx(navStyles["anchor"], bottom && navStyles["anchorBottom"])} ref={ref}>
+    <div
+      className={cx(navStyles["anchor"], bottom && navStyles["anchorBottom"])}
+      ref={ref}
+      {...hoverProps}
+    >
       <button
         type="button"
         className={cx(

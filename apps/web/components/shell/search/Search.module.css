@@ -139,8 +139,9 @@
 
 .pop {
   position: absolute;
-  left: auto;
-  right: 0;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
   top: calc(100% + 19px);
   z-index: 50;
   display: flex;
@@ -155,8 +156,8 @@
 }
 
 .browse {
-  left: auto;
-  right: 0;
+  left: 50%;
+  right: auto;
   width: min(760px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
   max-height: calc(
     (100dvh / var(--zoom)) -
@@ -164,7 +165,7 @@
     var(--space-5)
   );
   overflow: hidden;
-  transform: none;
+  transform: translateX(-50%);
   padding: 0;
 }
 

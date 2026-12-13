@@ -99,21 +99,22 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
-  it("renders PrimaryNav desktop header without nav icons and mobile/tablet footer with icons and More", () => {
+  it("renders PrimaryNav desktop header (Discover, Category, More with Markets inside) and 5-tab mobile footer", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
     expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
-    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">Market<"));
-    expect(headerHtml.indexOf(">Market<")).toBeLessThan(headerHtml.indexOf(">More<"));
+    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">More<"));
     expect(headerHtml).not.toContain(">Home<");
+    expect(headerHtml).not.toContain(">Market<");
     expect(headerHtml).not.toContain(">News<");
     expect(headerHtml).not.toContain("navIcon");
     // Only the 3 dropdown chevrons (Discover, Category, More) render SVGs on desktop.
     expect((headerHtml.match(/<svg /g) ?? []).length).toBe(3);
     expect(headerHtml).not.toMatch(/ style\s*=/);
 
-    const moreHtml = markup(<PrimaryNav pathname="/news" initialOpenMenu="more" />);
+    const moreHtml = markup(<PrimaryNav pathname="/markets" initialOpenMenu="more" />);
     for (const s of [
       'aria-label="More"',
+      'href="/markets"',
       'href="/news"',
       'href="/swap"',
       'href="/perps"',
@@ -121,6 +122,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     ]) {
       expect(moreHtml).toContain(s);
     }
+    expect(moreHtml).toContain("linkOn");
 
     const mobileHtml = markup(
       <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
@@ -186,6 +188,9 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(headerCss).toContain("--header-active-h: var(--header-h);");
     expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");
     expect(headerCss).toContain("border-bottom-color: transparent;");
+    expect(headerCss).toContain(
+      "grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 520px) minmax(0, 1fr);",
+    );
     expect(headerCss).not.toContain("grid-template-rows: 0fr;");
 
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
@@ -204,6 +209,11 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       "top: calc(var(--header-active-h, var(--header-h)) - 1px);",
     );
     expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 19px);");
+    expect(readShell("./search/Search.module.css")).toContain("transform: translateX(-50%);");
     expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 23px);");
+    const popoverSrc = readShell("../../lib/trade/use-popover.ts");
+    expect(popoverSrc).toContain("if (hover && hoveredRef.current) return;");
+    expect(popoverSrc).toContain("onPointerEnter");
+    expect(popoverSrc).toContain("onPointerLeave");
   });
 });
