@@ -50,10 +50,16 @@
   display: inline-flex;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--surface);
+  transition: box-shadow var(--dur-1) var(--ease);
 }
 
 .logoItem + .logoItem {
   margin-left: -10px;
+}
+
+.catCard:hover .logoItem,
+.bundleTile:hover .logoItem {
+  box-shadow: 0 0 0 2px var(--surface-raised);
 }
 
 /* Left 50%: slim horizontal 2x4 Categories card grid */
@@ -82,20 +88,17 @@
   min-width: 0;
   min-height: 84px;
   padding: 14px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
   font-variant-numeric: tabular-nums;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    box-shadow var(--dur-2) var(--ease);
+  transition: background var(--dur-1) var(--ease);
 }
 
 .catCard:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  background: var(--surface-raised);
   color: var(--text);
   text-decoration: none;
 }
@@ -181,20 +184,17 @@
   min-width: 0;
   min-height: 180px;
   padding: 16px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
   font-variant-numeric: tabular-nums;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    box-shadow var(--dur-2) var(--ease);
+  transition: background var(--dur-1) var(--ease);
 }
 
 .bundleTile:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  background: var(--surface-raised);
   color: var(--text);
   text-decoration: none;
 }
@@ -319,6 +319,7 @@
 @media (prefers-reduced-motion: reduce) {
   .catCard,
   .bundleTile,
+  .logoItem,
   .bundleChev {
     transition: none;
   }
