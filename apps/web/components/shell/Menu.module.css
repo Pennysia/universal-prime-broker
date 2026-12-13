@@ -119,6 +119,11 @@
   width: min(1000px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
 }
 
+.menuMore {
+  left: -240px;
+  width: min(920px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
+}
+
 .menuRight {
   right: 0;
   width: min(480px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));

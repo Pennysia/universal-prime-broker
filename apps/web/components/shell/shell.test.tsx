@@ -186,20 +186,29 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders PrimaryNav as Home -> Discover -> Category -> Market -> News with icons and mobile bottom bar", () => {
-    const homeHtml = markup(<PrimaryNav pathname="/" />);
-    expect(homeHtml.indexOf(">Home<")).toBeLessThan(homeHtml.indexOf(">Discover<"));
-    expect(homeHtml.indexOf(">Discover<")).toBeLessThan(homeHtml.indexOf(">Category<"));
-    expect(homeHtml.indexOf(">Category<")).toBeLessThan(homeHtml.indexOf(">Market<"));
-    expect(homeHtml.indexOf(">Market<")).toBeLessThan(homeHtml.indexOf(">News<"));
-    expect(homeHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>.*Home/);
-    expect((homeHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
-    expect(homeHtml).not.toMatch(/ style\s*=/);
+  it("renders PrimaryNav header (Discover, Category, Market, More) and keeps Home & News in mobile bottom bar", () => {
+    const headerHtml = markup(<PrimaryNav pathname="/" />);
+    expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
+    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">Market<"));
+    expect(headerHtml.indexOf(">Market<")).toBeLessThan(headerHtml.indexOf(">More<"));
+    expect(headerHtml).not.toContain(">Home<");
+    expect(headerHtml).not.toContain(">News<");
+    expect((headerHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
+    expect(headerHtml).not.toMatch(/ style\s*=/);
+
+    const moreHtml = markup(<PrimaryNav pathname="/news" initialOpenMenu="more" />);
+    expect(moreHtml).toContain('aria-label="More"');
+    expect(moreHtml).toContain('href="/news"');
+    expect(moreHtml).toContain('href="/swap"');
+    expect(moreHtml).toContain('href="/perps"');
+    expect(moreHtml).toContain("Help and community");
 
     const mobileHtml = markup(
       <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
     );
     expect(mobileHtml).toContain('aria-label="Mobile navigation"');
+    expect(mobileHtml).toContain(">Home<");
+    expect(mobileHtml).toContain(">News<");
     expect(mobileHtml).toContain("Stablecoin");
     expect(mobileHtml).toContain('href="/category/meme"');
     expect(mobileHtml).not.toMatch(/ style\s*=/);
@@ -278,21 +287,26 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/t/GLDx")).toBe("/category/commodity");
   });
 
-  it("includes Home, Markets, Swap, Perps, Fill Report, Compare, and Providers in BrandMenu Explore column", () => {
-    const brandSource = readFileSync(join(import.meta.dirname, "BrandMenu.tsx"), "utf8");
+  it("renders BrandMenu as a plain homepage link and moves the 4-column Explore menu (with News) into MoreMenu", () => {
+    const brandHtml = markup(<BrandMenu />);
+    expect(brandHtml).toContain('href="/"');
+    expect(brandHtml).not.toContain('aria-haspopup="menu"');
+
+    const moreSource = readFileSync(join(import.meta.dirname, "MoreMenu.tsx"), "utf8");
     for (const href of [
       'href="/"',
       'href="/markets"',
+      'href="/news"',
       'href="/swap"',
       'href="/perps"',
       'href="/report"',
       'href="/compare"',
       'href="/providers"',
     ]) {
-      expect(brandSource).toContain(href);
+      expect(moreSource).toContain(href);
     }
-    expect(brandSource).toContain("Macro, sentiment, news & 200+ Solana assets");
-    expect(brandSource).toContain("Help and community");
+    expect(moreSource).toContain("Macro, sentiment, news & 200+ Solana assets");
+    expect(moreSource).toContain("Help and community");
   });
 
   it("renders mobile monogram SVG in BrandMenu and mobile Intro item in SiteMenu dispatching OPEN_INTRO_EVENT", () => {
@@ -407,19 +421,19 @@ describe("default watchlist and popup backdrop standardization", () => {
     }
 
     const mints7 = REVIEWED_TOKENS.slice(0, 7).map((t) => t.mint);
-    const three = resolveWatchlistChips(new Set(mints7.slice(0, 3)));
-    expect(three.overflow).toBe(false);
-    expect(three.shown).toHaveLength(3);
-    const four = resolveWatchlistChips(new Set(mints7.slice(0, 4)));
-    expect(four.overflow).toBe(false);
-    expect(four.shown).toHaveLength(4);
+    expect(resolveWatchlistChips(new Set(mints7.slice(0, 3)))).toMatchObject({
+      overflow: false,
+      savedCount: 3,
+    });
+    expect(resolveWatchlistChips(new Set(mints7.slice(0, 4)))).toMatchObject({
+      overflow: false,
+      savedCount: 4,
+    });
     const five = resolveWatchlistChips(new Set(mints7.slice(0, 5)));
     expect(five.overflow).toBe(true);
-    expect(five.savedCount).toBe(5);
     expect(five.shown).toHaveLength(5);
     const seven = resolveWatchlistChips(new Set(mints7));
-    expect(seven.overflow).toBe(true);
-    expect(seven.savedCount).toBe(7);
+    expect(seven).toMatchObject({ overflow: true, savedCount: 7 });
     expect(seven.shown).toHaveLength(5);
 
     const storage = new Map<string, string>();
@@ -430,9 +444,7 @@ describe("default watchlist and popup backdrop standardization", () => {
       value: {
         localStorage: {
           getItem: (key: string) => storage.get(key) ?? null,
-          setItem: (key: string, value: string) => {
-            storage.set(key, value);
-          },
+          setItem: (key: string, value: string) => storage.set(key, value),
         },
         dispatchEvent: (event: Event) => {
           events.push(event.type);
@@ -442,20 +454,14 @@ describe("default watchlist and popup backdrop standardization", () => {
     });
     try {
       expect(readBookmarks().size).toBe(3);
-      for (const mint of DEFAULT_WATCHLIST_MINTS) {
-        toggleBookmark(mint);
-      }
+      for (const mint of DEFAULT_WATCHLIST_MINTS) toggleBookmark(mint);
       expect(storage.get(BOOKMARKS_KEY)).toBe("[]");
       expect(readBookmarks().size).toBe(0);
       expect(events).toHaveLength(3);
-
       storage.delete(BOOKMARKS_KEY);
       expect(readBookmarks().size).toBe(3);
     } finally {
-      Object.defineProperty(globalThis, "window", {
-        configurable: true,
-        value: prevWindow,
-      });
+      Object.defineProperty(globalThis, "window", { configurable: true, value: prevWindow });
     }
 
     const defaultBarHtml = markup(<CategoryBar pathname="/" />);
