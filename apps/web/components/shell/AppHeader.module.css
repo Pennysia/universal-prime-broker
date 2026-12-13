@@ -7,14 +7,32 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .header {
+  .header,
+  .statsRow {
     transition: none;
   }
 }
 
 .statsRow {
+  display: grid;
+  grid-template-rows: 1fr;
   width: 100%;
   min-width: 0;
+  opacity: 1;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.statsRowHidden {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.statsInner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .wrap {

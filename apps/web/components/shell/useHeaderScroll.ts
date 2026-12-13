@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 export const HEADER_MOBILE_MEDIA = "(max-width: 760px)";
+export const STATS_TOP_THRESHOLD_PX = 8;
 export const HEADER_TOP_ZONE_PX = 64;
 export const HEADER_HIDE_MIN_Y = 80;
 export const HEADER_HIDE_DELTA_PX = 12;
@@ -133,4 +134,45 @@ export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boole
   }, [headerRef]);
 
   return hidden;
+}
+
+/** Pure check: top stats ticker is only visible when scrolled to the very top of the page. */
+export function isAtPageTop(scrollY: number): boolean {
+  return scrollY <= STATS_TOP_THRESHOLD_PX;
+}
+
+/** Tracks whether the viewport is at the very top of the page across all screen sizes. */
+export function useAtPageTop(): boolean {
+  const pathname = usePathname();
+  const [atTop, setAtTop] = useState(true);
+  const atTopRef = useRef(true);
+
+  useEffect(() => {
+    const next = isAtPageTop(pathname === null ? 0 : window.scrollY);
+    atTopRef.current = next;
+    setAtTop(next);
+  }, [pathname]);
+
+  useEffect(() => {
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      const next = isAtPageTop(window.scrollY);
+      if (next !== atTopRef.current) {
+        atTopRef.current = next;
+        setAtTop(next);
+      }
+    };
+    sync();
+    const onScroll = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(sync);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return atTop;
 }

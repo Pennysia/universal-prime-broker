@@ -4,7 +4,7 @@ import { type ReactNode, useRef } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./AppHeader.module.css";
 import { BrandMenu } from "./BrandMenu";
-import { useHeaderScroll } from "./useHeaderScroll";
+import { useAtPageTop, useHeaderScroll } from "./useHeaderScroll";
 
 export interface AppHeaderProps {
   /** Very top single-row global stats ticker bar. */
@@ -25,6 +25,7 @@ export interface AppHeaderProps {
 export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
+  const atTop = useAtPageTop();
 
   return (
     <header
@@ -32,7 +33,15 @@ export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
       className={cx(styles["header"], hidden && styles["headerHidden"])}
       data-hidden={hidden ? "true" : undefined}
     >
-      {stats !== undefined ? <div className={styles["statsRow"]}>{stats}</div> : null}
+      {stats !== undefined ? (
+        <div
+          className={cx(styles["statsRow"], !atTop && styles["statsRowHidden"])}
+          aria-hidden={!atTop || undefined}
+          data-stats-hidden={!atTop ? "true" : undefined}
+        >
+          <div className={styles["statsInner"]}>{stats}</div>
+        </div>
+      ) : null}
       <div className={styles["wrap"]}>
         <div className={styles["card"]}>
           <div className={styles["main"]}>

@@ -28,7 +28,12 @@ import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
-import { HEADER_MOBILE_MEDIA, nextHeaderHidden } from "./useHeaderScroll";
+import {
+  HEADER_MOBILE_MEDIA,
+  isAtPageTop,
+  nextHeaderHidden,
+  STATS_TOP_THRESHOLD_PX,
+} from "./useHeaderScroll";
 
 function constructedMeta(): MetaView {
   const decoded = decode(MetaViewSchema, JSON.stringify(META_EXAMPLE));
@@ -129,13 +134,13 @@ describe("AppHeader", () => {
       />,
     );
     const orderedLabels = [
-      ">Market Cap<",
-      ">24h Volume<",
-      ">Fear &amp; Greed<",
-      ">SOL Sentiment<",
-      ">Crypto Sentiment<",
       ">Coins<",
       ">Exchanges<",
+      ">Market Cap<",
+      ">24h Volume<",
+      ">Crypto Sentiment<",
+      ">SOL Sentiment<",
+      ">Fear &amp; Greed<",
     ];
     for (const expected of [
       "$1.82T",
@@ -148,6 +153,7 @@ describe("AppHeader", () => {
       "Bullish",
       "20,881",
       "1,527",
+      "/tokens/So11111111111111111111111111111111111111112.png",
       ...orderedLabels,
     ]) {
       expect(html).toContain(expected);
@@ -157,6 +163,13 @@ describe("AppHeader", () => {
       const curr = orderedLabels[i] ?? "";
       expect(html.indexOf(prev)).toBeLessThan(html.indexOf(curr));
     }
+    expect(html.indexOf("/tokens/So11111111111111111111111111111111111111112.png")).toBeLessThan(
+      html.indexOf(">SOL Sentiment<"),
+    );
+    expect(isAtPageTop(0)).toBe(true);
+    expect(isAtPageTop(STATS_TOP_THRESHOLD_PX)).toBe(true);
+    expect(isAtPageTop(STATS_TOP_THRESHOLD_PX + 1)).toBe(false);
+    expect(isAtPageTop(240)).toBe(false);
     expect(html).not.toContain("DeFi Cap");
     expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");
