@@ -59,11 +59,11 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                     />
 
                     <span className={styles["catMetrics"]}>
-                      <span className={styles["volVal"]}>
-                        {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
-                      </span>
                       <span className={styles["catCount"]}>
                         {row.members.length} {row.members.length === 1 ? "token" : "tokens"}
+                      </span>
+                      <span className={styles["volVal"]}>
+                        {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
                       </span>
                     </span>
                   </span>
