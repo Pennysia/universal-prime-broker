@@ -38,19 +38,27 @@
   --warn: #8a4b00;
   --warn-soft: #fdf3e1;
 
-  /* Announcement row, brand attribution pill & Apple-style promo shells. */
+  /* Announcement row, brand attribution pill & institutional jewel hero wrappers. */
   --announce-bg: #18182b;
   --announce-ink: #ffffff;
   --brand-badge-bg: #141416;
   --brand-badge-hover: #242428;
-  --promo-blue: #0071e3;
-  --promo-green: #16c784;
-  --promo-violet: #5856d6;
-  --promo-teal: #0071a4;
-  --promo-red: #ea3943;
-  --promo-orange: #c93400;
-  --promo-amber: #b25000;
+  --promo-blue: #2563c9;
+  --promo-blue-end: #1b4999;
+  --promo-green: #12875f;
+  --promo-green-end: #0c694b;
+  --promo-violet: #5b4ec4;
+  --promo-violet-end: #423799;
+  --promo-teal: #0e7c8c;
+  --promo-teal-end: #0a5d6e;
+  --promo-red: #c83745;
+  --promo-red-end: #9c2635;
+  --promo-orange: #bc531f;
+  --promo-orange-end: #913b15;
+  --promo-amber: #ab6912;
+  --promo-amber-end: #844f0d;
   --promo-tone: var(--promo-blue);
+  --promo-tone-end: var(--promo-blue-end);
 
   /* Charts (pure SVG attribute tokens). */
   --chart-price: var(--text);

@@ -1,4 +1,4 @@
-/* Solid-top-to-transparent gradient outer shell wrapping each hero spotlight card. */
+/* Institutional jewel two-tone gradient outer shell wrapping each hero spotlight card. */
 
 .shell {
   display: flex;
@@ -12,39 +12,46 @@
   overflow: hidden;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--promo-tone) 72%, #2c2f36) 0px,
-    color-mix(in srgb, var(--promo-tone) 66%, #3a3d45) 64px,
-    color-mix(in srgb, var(--promo-tone) 26%, transparent) 50%,
+    var(--promo-tone) 0px,
+    var(--promo-tone-end) 56px,
+    color-mix(in srgb, var(--promo-tone-end) 46%, transparent) 52%,
     transparent 100%
   );
 }
 
 .toneBlue {
   --promo-tone: var(--promo-blue);
+  --promo-tone-end: var(--promo-blue-end);
 }
 
 .toneGreen {
   --promo-tone: var(--promo-green);
+  --promo-tone-end: var(--promo-green-end);
 }
 
 .toneViolet {
   --promo-tone: var(--promo-violet);
+  --promo-tone-end: var(--promo-violet-end);
 }
 
 .toneTeal {
   --promo-tone: var(--promo-teal);
+  --promo-tone-end: var(--promo-teal-end);
 }
 
 .toneRed {
   --promo-tone: var(--promo-red);
+  --promo-tone-end: var(--promo-red-end);
 }
 
 .toneOrange {
   --promo-tone: var(--promo-orange);
+  --promo-tone-end: var(--promo-orange-end);
 }
 
 .toneAmber {
   --promo-tone: var(--promo-amber);
+  --promo-tone-end: var(--promo-amber-end);
 }
 
 .strip {
@@ -56,6 +63,12 @@
   min-height: 44px;
   padding: 0 20px;
   color: #ffffff;
+  background: linear-gradient(
+    105deg,
+    rgb(255 255 255 / 0.1) 0%,
+    transparent 45%,
+    rgb(0 0 0 / 0.16) 100%
+  );
 }
 
 .stripLeft {
@@ -129,9 +142,9 @@
   :global(:root:not([data-theme="light"])) .shell {
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--promo-tone) 56%, #1c1d22) 0px,
-      color-mix(in srgb, var(--promo-tone) 48%, #18191d) 64px,
-      color-mix(in srgb, var(--promo-tone) 22%, transparent) 50%,
+      color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0px,
+      color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 56px,
+      color-mix(in srgb, var(--promo-tone-end) 42%, transparent) 52%,
       transparent 100%
     );
   }
@@ -144,9 +157,9 @@
 :global(:root[data-theme="dark"]) .shell {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--promo-tone) 56%, #1c1d22) 0px,
-    color-mix(in srgb, var(--promo-tone) 48%, #18191d) 64px,
-    color-mix(in srgb, var(--promo-tone) 22%, transparent) 50%,
+    color-mix(in oklab, var(--promo-tone) 88%, #0c0c0d) 0px,
+    color-mix(in oklab, var(--promo-tone-end) 86%, #0c0c0d) 56px,
+    color-mix(in srgb, var(--promo-tone-end) 42%, transparent) 52%,
     transparent 100%
   );
 }
