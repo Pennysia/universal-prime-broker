@@ -46,8 +46,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         search={<GlobalSearch />}
         actions={
           <>
-            <WatchlistButton />
             <IntroButton />
+            <WatchlistButton />
             <WalletButton />
             <SiteMenu />
           </>

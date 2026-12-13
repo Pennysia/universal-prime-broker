@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { cx } from "../../lib/ui/cx";
@@ -42,7 +42,7 @@ function fearGreedTone(value: number): string | undefined {
 /**
  * Single-row live macro stats ticker at the very top of the navbar:
  * Coins, Exchanges, Market Cap (+24h %), 24h Volume, Crypto Sentiment, SOL Sentiment
- * (with Solana logo), and Fear & Greed — text-only with full-height vertical dividers.
+ * (with Solana logo), and Fear & Greed — spread evenly across full width without dividers.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const liveIntel = useMarketIntelligence(initialData);
@@ -146,18 +146,15 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     <section className={styles["bar"]} aria-label="Global market stats">
       <div className={styles["inner"]}>
         <ul className={styles["list"]}>
-          {stats.map((stat, index) => (
-            <Fragment key={stat.id}>
-              {index > 0 ? <li className={styles["divItem"]} aria-hidden="true" /> : null}
-              <li className={styles["item"]}>
-                <Link href={stat.href} className={styles["link"]} prefetch={false}>
-                  {stat.icon}
-                  <span className={styles["label"]}>{stat.label}</span>
-                  <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
-                  {stat.note}
-                </Link>
-              </li>
-            </Fragment>
+          {stats.map((stat) => (
+            <li key={stat.id} className={styles["item"]}>
+              <Link href={stat.href} className={styles["link"]} prefetch={false}>
+                {stat.icon}
+                <span className={styles["label"]}>{stat.label}</span>
+                <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
+                {stat.note}
+              </Link>
+            </li>
           ))}
         </ul>
       </div>

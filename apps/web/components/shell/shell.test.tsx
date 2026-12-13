@@ -102,7 +102,7 @@ describe("AppHeader", () => {
     expect(html).toContain('aria-label="Toggle color theme"');
   });
 
-  it("renders HeaderMarketStats as a single-row text ticker with vertical dividers (no DeFi or dominance)", () => {
+  it("renders HeaderMarketStats as a single-row text ticker without dividers (no DeFi or dominance)", () => {
     const html = markup(
       <HeaderMarketStats
         initialData={{
@@ -178,7 +178,7 @@ describe("AppHeader", () => {
     expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");
     expect(html).not.toContain("53.1%");
-    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('<li class="_divItem');
     expect(html).not.toMatch(/ style\s*=/);
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
   });

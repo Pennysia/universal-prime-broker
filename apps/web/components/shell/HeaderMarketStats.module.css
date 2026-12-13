@@ -39,14 +39,6 @@
   flex: none;
 }
 
-.divItem {
-  flex: none;
-  align-self: stretch;
-  width: 1px;
-  height: 100%;
-  background: var(--border);
-}
-
 .link {
   display: inline-flex;
   align-items: center;
