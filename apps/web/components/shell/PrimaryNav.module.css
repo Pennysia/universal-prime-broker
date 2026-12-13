@@ -163,6 +163,12 @@
     padding: 6px max(6px, calc((100% - 640px) / 2)) calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--bg);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .navBottomHidden {
+    transform: translateY(calc(100% + 1px));
+    will-change: transform;
   }
 
   .anchorBottom {
@@ -216,7 +222,8 @@
   .link,
   .dropBtn,
   .chev,
-  .item {
+  .item,
+  .navBottom {
     transition: none;
   }
 }

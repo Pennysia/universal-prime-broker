@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { DISCOVER_TABS, resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
 import styles from "./PrimaryNav.module.css";
+import { useHeaderScroll } from "./useHeaderScroll";
 
 interface NavDropdownItem {
   readonly href: string;
@@ -162,11 +163,20 @@ export function PrimaryNav({
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
   const bottom = variant === "bottom";
+  const navRef = useRef<HTMLElement>(null);
+  const scrollHidden = useHeaderScroll(navRef);
+  const bottomHidden = bottom && scrollHidden;
   const iconSize = bottom ? 19 : 15;
 
   return (
     <nav
-      className={cx(styles["nav"], bottom && styles["navBottom"])}
+      ref={navRef}
+      className={cx(
+        styles["nav"],
+        bottom && styles["navBottom"],
+        bottomHidden && styles["navBottomHidden"],
+      )}
+      data-hidden={bottomHidden ? "true" : undefined}
       aria-label={bottom ? "Mobile navigation" : "Primary"}
     >
       <Link

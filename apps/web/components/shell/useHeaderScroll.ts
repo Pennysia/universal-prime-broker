@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-export const HEADER_MOBILE_MEDIA = "(max-width: 760px)";
+export const HEADER_MOBILE_MEDIA = "(max-width: 1024px)";
 export const STATS_SHOW_Y = 4;
 export const STATS_HIDE_Y = 48;
 export const HEADER_TOP_ZONE_PX = 64;
@@ -60,7 +60,7 @@ function isHeaderPinned(el: HTMLElement | null): boolean {
   return active !== null && active.tagName === "INPUT" && el.contains(active);
 }
 
-/** Tracks mobile (<= 760px) scroll direction via rAF-throttled listener to slide-hide/reveal header. */
+/** Tracks mobile/tablet (<= 1024px) scroll direction via rAF-throttled listener to slide-hide/reveal bars. */
 export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boolean {
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);

@@ -377,13 +377,19 @@ describe("nextHeaderHidden", () => {
     ).toEqual({ hidden: false, accumDelta: 0 });
   });
 
-  it("scopes navbar scroll-hide strictly to mobile viewports (<= 760px)", () => {
-    expect(HEADER_MOBILE_MEDIA).toBe("(max-width: 760px)");
-    const css = readFileSync(join(import.meta.dirname, "AppHeader.module.css"), "utf8");
-    const mobileIdx = css.indexOf("@media (max-width: 760px)");
-    expect(mobileIdx).toBeGreaterThan(0);
-    expect(css.slice(0, mobileIdx)).not.toContain(".headerHidden");
-    expect(css.slice(mobileIdx)).toContain(".headerHidden");
+  it("scopes top and footer navbar scroll-hide strictly to tablet/mobile viewports (<= 1024px)", () => {
+    expect(HEADER_MOBILE_MEDIA).toBe("(max-width: 1024px)");
+    const headerCss = readFileSync(join(import.meta.dirname, "AppHeader.module.css"), "utf8");
+    const headerIdx = headerCss.indexOf("@media (max-width: 1024px)");
+    expect(headerIdx).toBeGreaterThan(0);
+    expect(headerCss.slice(0, headerIdx)).not.toContain(".headerHidden");
+    expect(headerCss.slice(headerIdx)).toContain(".headerHidden");
+
+    const navCss = readFileSync(join(import.meta.dirname, "PrimaryNav.module.css"), "utf8");
+    const navIdx = navCss.indexOf("@media (max-width: 1024px)");
+    expect(navIdx).toBeGreaterThan(0);
+    expect(navCss.slice(0, navIdx)).not.toContain(".navBottomHidden");
+    expect(navCss.slice(navIdx)).toContain(".navBottomHidden");
   });
 });
 
