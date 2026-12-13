@@ -34,7 +34,8 @@ export const LIFI_BASE_URL = "https://li.quest";
 /** Non-system Solana address used for indicative quotes when no wallet is connected. */
 export const LIFI_INDICATIVE_TAKER = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
 export const LIFI_PACE_KEYLESS = { intervalMs: 1_000, backOffMs: 10_000 } as const;
-export const LIFI_PACE_KEYED = { intervalMs: 250, backOffMs: 10_000 } as const;
+/** Keyed tier paced at <= ~92 RPM (650 ms) to stay safely inside 100 RPM API-key quotas. */
+export const LIFI_PACE_KEYED = { intervalMs: 650, backOffMs: 10_000 } as const;
 
 export interface LifiOptions {
   readonly key?: Secret | null;
