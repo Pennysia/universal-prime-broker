@@ -20,6 +20,7 @@ import { MobileBuyBar } from "./depth/TokenUtilityBar";
 import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
+import { TokenBreadcrumb } from "./TokenBreadcrumb";
 import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { TokenOffersPanel } from "./TokenOffersPanel";
@@ -51,7 +52,6 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const tier = initialProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
-
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
       {vm.event !== null ? (
@@ -81,6 +81,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
 
   return (
     <div className={styles["shell"]}>
+      <TokenBreadcrumb symbol={token.symbol} name={token.name} />
       <div className={styles["product"]}>
         <div className={cx(styles["topRow"], orderbookOpen && styles["topRowOpen"])}>
           <section className={styles["topCard"]} aria-label={`${token.name} market overview`}>
