@@ -24,7 +24,7 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
         <div className={styles["col"]}>
           <div className={styles["colHead"]}>
             <h2 id="categories-heading" className={styles["sectionTitle"]}>
-              Categories.
+              Categories
             </h2>
           </div>
 

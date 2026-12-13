@@ -17,7 +17,7 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
     <section className={styles["section"]} aria-labelledby="categories-heading">
       <div className={styles["head"]}>
         <h2 id="categories-heading" className={styles["heading"]}>
-          Categories.
+          Categories
         </h2>
       </div>
 

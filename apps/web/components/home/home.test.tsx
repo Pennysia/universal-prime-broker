@@ -268,10 +268,9 @@ describe("HomePage", () => {
       'aria-label="Show Market news"',
       'aria-label="Show Liquidity &amp; Perps"',
       'aria-label="Market overview"',
-      ">Categories.<",
-      ">News.<",
+      ">Categories<",
+      ">News<",
       'href="/news"',
-      "All news →",
       'aria-label="Previous news page"',
       'aria-label="Next news page"',
       'aria-label="Show news page 1"',
@@ -304,6 +303,9 @@ describe("HomePage", () => {
     expect(html).not.toContain("Sector indices");
     expect(html).not.toContain(">67 tokens<");
     expect(html).toContain("67 tokens · 19 sources");
+    expect(html).not.toContain("All news");
+    expect(html).not.toContain(">Categories.<");
+    expect(html).not.toContain(">News.<");
     expect(html).not.toMatch(/ style\s*=/);
     const order = [
       html.indexOf("Market pulse"),
@@ -311,9 +313,9 @@ describe("HomePage", () => {
       html.indexOf(">Trending<"),
       html.indexOf("Top Gainers"),
       html.indexOf("Newly Listed"),
-      html.indexOf(">News.<"),
+      html.indexOf(">News<"),
       html.indexOf("Curated Bundles"),
-      html.indexOf(">Categories.<"),
+      html.indexOf(">Categories<"),
       html.indexOf('id="explore"'),
       html.indexOf("Built to be relied on"),
     ];

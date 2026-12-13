@@ -255,11 +255,13 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
   return (
     <section className={s["section"]} aria-labelledby="market-news-heading">
       <div className={s["head"]}>
-        <h2 id="market-news-heading" className={s["sectionTitle"]}>
-          News.
-        </h2>
-        <Link href="/news" className={s["sectionBtn"]} prefetch={false}>
-          All news →
+        <Link href="/news" className={s["headLink"]} prefetch={false}>
+          <h2 id="market-news-heading" className={s["sectionTitle"]}>
+            News
+          </h2>
+          <span className={s["chev"]} aria-hidden="true">
+            ›
+          </span>
         </Link>
       </div>
       <div ref={stageRef} className={s["stage"]} role="tabpanel" aria-label="Market news">
