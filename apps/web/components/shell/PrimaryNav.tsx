@@ -160,7 +160,7 @@ function NavDropdown({
  * Primary navigation:
  * - Desktop header (`variant="header"`): Discover, Category, and More (4-column menu including
  *   Markets & News; clicking the plain logo returns Home), keeping the Search bar centered.
- * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, Market, and More.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, and More.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -233,26 +233,6 @@ export function PrimaryNav({
           </NavIcon>
         }
       />
-
-      {bottom ? (
-        <Link
-          href="/markets"
-          className={cx(
-            styles["link"],
-            styles["tabItem"],
-            active === "/markets" && styles["linkOn"],
-          )}
-          aria-current={active === "/markets" ? "page" : undefined}
-          prefetch={false}
-        >
-          <span className={styles["navIcon"]} aria-hidden="true">
-            <NavIcon size={iconSize}>
-              <path d="M4 18V6M4 18h16M8 14l3-4 3 2.5 5-6" />
-            </NavIcon>
-          </span>
-          <span className={styles["navLabel"]}>Market</span>
-        </Link>
-      ) : null}
 
       <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
     </nav>

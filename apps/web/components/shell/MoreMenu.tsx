@@ -8,7 +8,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(markets|news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -18,10 +18,8 @@ export interface MoreMenuProps {
   readonly initialOpen?: boolean;
 }
 
-function isMoreRoute(pathname: string | null | undefined, includeMarkets: boolean): boolean {
-  if (!pathname) return false;
-  if (includeMarkets && (pathname === "/markets" || pathname.startsWith("/markets/"))) return true;
-  return MORE_ROUTE_RE.test(pathname);
+function isMoreRoute(pathname: string | null | undefined): boolean {
+  return Boolean(pathname && MORE_ROUTE_RE.test(pathname));
 }
 
 /**
@@ -31,7 +29,7 @@ function isMoreRoute(pathname: string | null | undefined, includeMarkets: boolea
 export function MoreMenu({ pathname, bottom = false, initialOpen = false }: MoreMenuProps = {}) {
   const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
   const shown = open || initialOpen;
-  const isActive = isMoreRoute(pathname, !bottom);
+  const isActive = isMoreRoute(pathname);
   const close = () => setOpen(false);
   const iconSize = bottom ? 19 : 15;
   const chevSize = bottom ? 10 : 12;

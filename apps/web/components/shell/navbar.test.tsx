@@ -99,7 +99,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
-  it("renders PrimaryNav desktop header (Discover, Category, More with Markets inside) and 5-tab mobile footer", () => {
+  it("renders PrimaryNav desktop header (Discover, Category, More) and 4-tab mobile footer (Home..More)", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
     expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
     expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">More<"));
@@ -130,22 +130,24 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     for (const s of [
       'aria-label="Mobile navigation"',
       ">Home<",
-      ">Market<",
       ">More<",
       "Stablecoin",
       'href="/category/meme"',
     ]) {
       expect(mobileHtml).toContain(s);
     }
+    expect(mobileHtml).not.toContain(">Market<");
     expect(mobileHtml).not.toContain(">News<");
-    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(5);
+    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(4);
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
-      <PrimaryNav pathname="/news" variant="bottom" initialOpenMenu="more" />,
+      <PrimaryNav pathname="/markets" variant="bottom" initialOpenMenu="more" />,
     );
     expect(mobileMoreHtml).toContain("menuMoreBottom");
+    expect(mobileMoreHtml).toContain('href="/markets"');
     expect(mobileMoreHtml).toContain('href="/news"');
+    expect(mobileMoreHtml).toContain("linkOn");
 
     const stableHtml = markup(
       <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
