@@ -85,7 +85,7 @@
 .thumbWrap {
   aspect-ratio: 16 / 9;
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--surface);
 }
@@ -110,7 +110,7 @@
   height: 100%;
   padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(135deg, var(--surface) 0%, var(--well) 100%);
   color: var(--text-muted);
   font-size: var(--text-xs);

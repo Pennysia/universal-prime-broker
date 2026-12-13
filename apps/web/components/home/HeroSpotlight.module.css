@@ -604,7 +604,7 @@
   min-width: 0;
   padding: 16px 18px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 
