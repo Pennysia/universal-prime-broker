@@ -9,7 +9,7 @@ export const SEARCH_FEED_TABS: readonly { readonly feed: SearchFeed; readonly la
   { feed: "hot", label: "Hot" },
   { feed: "gainers", label: "Top Gainers" },
   { feed: "losers", label: "Top Losers" },
-  { feed: "new", label: "New" },
+  { feed: "new", label: "Newly Listed" },
 ];
 
 export const CARDS_PER_FEED = 8;

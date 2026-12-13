@@ -279,8 +279,8 @@
 .cards {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(210px, 1fr);
-  gap: var(--space-3);
+  grid-auto-columns: minmax(256px, 1fr);
+  gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -808,5 +808,10 @@
     right: 0;
     transform: none;
     width: auto;
+  }
+
+  .cards {
+    grid-auto-columns: minmax(232px, 1fr);
+    gap: 10px;
   }
 }

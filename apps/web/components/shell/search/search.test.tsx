@@ -166,9 +166,9 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
       "Hot",
       "Top Gainers",
       "Top Losers",
-      "New",
+      "Newly Listed",
     ]);
-    const order = ["Trending", "Hot", "Top Gainers", "Top Losers", "New"].map((label) =>
+    const order = ["Trending", "Hot", "Top Gainers", "Top Losers", "Newly Listed"].map((label) =>
       html.indexOf(`>${label}<`),
     );
     expect(order.every((i) => i > 0)).toBe(true);
@@ -450,7 +450,7 @@ describe("5-tab discovery feeds and lazy New tokens cache", () => {
     const populatedHtml = markup(
       <GlobalSearchView initialOpen initialFeed="new" initialNewTokens={sampleNew} />,
     );
-    expect(populatedHtml).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>New</);
+    expect(populatedHtml).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Newly Listed</);
     expect(populatedHtml).toContain('href="/t/SOL"');
     expect(populatedHtml).toContain(`href="/t/${freshMint}"`);
     expect(populatedHtml).toContain("$148.25");

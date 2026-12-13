@@ -34,7 +34,7 @@ export interface SearchBrowseProps {
 
 /**
  * Focused-and-empty search dropdown: 5 discovery tabs (Trending, Hot, Top Gainers, Top Losers,
- * New) with horizontal card strip, Recently searched & viewed lists, and keyboard hints.
+ * Newly Listed) with horizontal card strip, Recently searched & viewed lists, and keyboard hints.
  */
 export function SearchBrowse({
   id,
