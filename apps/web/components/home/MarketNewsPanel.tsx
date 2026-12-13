@@ -215,7 +215,7 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
       <div className={s["head"]}>
         <Link href="/news" className={s["headLink"]} prefetch={false}>
           <h2 id="market-news-heading" className={s["sectionTitle"]}>
-            News
+            Latest News
           </h2>
           <span className={s["chev"]} aria-hidden="true">
             ›

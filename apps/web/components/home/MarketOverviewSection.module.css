@@ -1,4 +1,4 @@
-/* Aligned 72/28 homepage band: 4x2 Categories card grid (left) + borderless Bundles list (right). */
+/* Aligned 72/28 homepage band: 4x2 Categories card grid (left) + 6-bundle card list (right). */
 
 .section {
   display: flex;
@@ -58,9 +58,9 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 16px;
+  padding: 18px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
@@ -131,17 +131,6 @@
   color: var(--text);
 }
 
-.catCard .catSpark {
-  display: block;
-  flex: none;
-  width: calc(100% + 12px);
-  height: 52px;
-  margin: 2px -6px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
 .catCardFoot {
   margin-top: auto;
   display: flex;
@@ -160,7 +149,19 @@
   white-space: nowrap;
 }
 
-/* Right column: borderless hairline-separated Bundles list */
+/* Right column: 6 bundles wrapped in one card with hero-rail inner padding */
+.bundleCard {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+}
+
 .bundleList {
   display: flex;
   flex-direction: column;
@@ -189,7 +190,7 @@
   gap: 12px;
   min-width: 0;
   padding: 10px 8px;
-  margin: 0 -8px;
+  margin: 0 -6px;
   border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
@@ -284,12 +285,14 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .catCard {
+  :global(:root:not([data-theme="light"])) .catCard,
+  :global(:root:not([data-theme="light"])) .bundleCard {
     background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
   }
 }
 
-:global(:root[data-theme="dark"]) .catCard {
+:global(:root[data-theme="dark"]) .catCard,
+:global(:root[data-theme="dark"]) .bundleCard {
   background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 

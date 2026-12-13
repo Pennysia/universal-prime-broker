@@ -128,10 +128,10 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(html).toContain(">Trending</a>");
     expect(html).toContain(">Hot</a>");
     expect(html).toContain(">Top Gainers</a>");
-    expect(html).toContain(">New</a>");
+    expect(html).toContain(">Newly Listed</a>");
     expect(html.indexOf(">Trending<")).toBeLessThan(html.indexOf(">Hot<"));
     expect(html.indexOf(">Hot<")).toBeLessThan(html.indexOf(">Top Gainers<"));
-    expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">New<"));
+    expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">Newly Listed<"));
     const watchlistIdx = html.indexOf('aria-label="Watchlist"');
     expect(watchlistIdx).toBeGreaterThan(0);
     expect(html.slice(0, watchlistIdx)).not.toContain("<img");

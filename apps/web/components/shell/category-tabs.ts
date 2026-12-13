@@ -66,7 +66,7 @@ export const DISCOVER_TABS = [
   { href: "/category/trending", label: "Trending" },
   { href: "/category/hot", label: "Hot" },
   { href: "/category/gainers", label: "Top Gainers" },
-  { href: "/new-tokens", label: "New" },
+  { href: "/new-tokens", label: "Newly Listed" },
 ] as const;
 
 export const TYPE_TABS = TOKEN_CATEGORIES.map((category) => ({

@@ -269,7 +269,7 @@ describe("HomePage", () => {
       'aria-label="Show Liquidity &amp; Perps"',
       'aria-label="Market overview"',
       ">Categories<",
-      ">News<",
+      ">Latest News<",
       'href="/news"',
       "Top Gainers",
       "Newly Listed",
@@ -316,7 +316,7 @@ describe("HomePage", () => {
       html.indexOf(">Bundles<"),
       html.indexOf("Curated Bundles"),
       html.indexOf('id="explore"'),
-      html.indexOf(">News<"),
+      html.indexOf(">Latest News<"),
       html.indexOf("Built to be relied on"),
     ];
     expect(order[0]).toBeGreaterThan(-1);
