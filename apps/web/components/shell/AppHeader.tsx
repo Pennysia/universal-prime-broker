@@ -35,20 +35,22 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
       className={cx(styles["header"], hidden && styles["headerHidden"])}
       data-hidden={hidden ? "true" : undefined}
     >
-      <div className={styles["wrap"]}>
-        <div className={styles["card"]}>
-          <div className={styles["main"]}>
-            <div className={styles["brand"]}>
-              <BrandMenu />
-              <span className={styles["srOnly"]}>Universal Prime Broker</span>
+      <div className={styles["topBar"]}>
+        <div className={styles["wrap"]}>
+          <div className={styles["card"]}>
+            <div className={styles["main"]}>
+              <div className={styles["brand"]}>
+                <BrandMenu />
+                <span className={styles["srOnly"]}>Universal Prime Broker</span>
+              </div>
+              {primaryNav !== undefined ? (
+                <div className={styles["primary"]}>{primaryNav}</div>
+              ) : null}
+              <div className={styles["find"]}>{search}</div>
+              <div className={styles["actions"]}>{actions}</div>
             </div>
-            {primaryNav !== undefined ? (
-              <div className={styles["primary"]}>{primaryNav}</div>
-            ) : null}
-            <div className={styles["find"]}>{search}</div>
-            <div className={styles["actions"]}>{actions}</div>
+            {nav !== undefined ? <div className={styles["subnav"]}>{nav}</div> : null}
           </div>
-          {nav !== undefined ? <div className={styles["subnav"]}>{nav}</div> : null}
         </div>
       </div>
       {stats !== undefined ? (

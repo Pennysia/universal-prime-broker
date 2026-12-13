@@ -332,7 +332,7 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1279px) {
   .brandBtn {
     gap: 4px;
     padding: 0 2px 0 0;
@@ -348,7 +348,9 @@
   .logoMarkMobile {
     display: block;
   }
+}
 
+@media (max-width: 760px) {
   .menuLeft,
   .menuRight {
     width: min(320px, calc(100vw - 2 * var(--gutter)));

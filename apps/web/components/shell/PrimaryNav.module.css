@@ -1,7 +1,7 @@
 .nav {
   display: inline-flex;
   align-items: center;
-  gap: 20px;
+  gap: 28px;
   min-width: 0;
 }
 
@@ -119,11 +119,17 @@
   color: var(--text);
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1279px) {
+  .nav {
+    gap: 22px;
+  }
+}
+
+@media (max-width: 900px) {
   .nav {
     width: 100%;
-    gap: 16px;
-    padding-bottom: 6px;
+    gap: 18px;
+    padding-bottom: 2px;
   }
 }
 

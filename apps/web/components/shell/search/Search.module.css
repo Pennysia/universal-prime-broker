@@ -164,16 +164,6 @@
   padding: 0;
 }
 
-@media (max-width: 1180px) and (min-width: 761px) {
-  .browse {
-    position: fixed;
-    left: 50%;
-    right: auto;
-    top: calc(var(--header-h) + var(--space-1));
-    transform: translateX(-50%);
-  }
-}
-
 .body {
   flex: 1 1 auto;
   min-height: 0;
@@ -717,7 +707,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1279px) {
   .wrap {
     flex: none;
     width: auto;
@@ -751,11 +741,12 @@
     inset: 0;
     z-index: 70;
     width: 100%;
-    height: 100dvh;
+    height: calc(100dvh / var(--zoom));
     background: var(--bg);
     display: flex;
     flex-direction: column;
-    padding: 14px 16px 20px;
+    align-items: center;
+    padding: 18px 20px 24px;
     overflow: hidden;
   }
 
@@ -768,6 +759,8 @@
     align-items: center;
     gap: 10px;
     flex: none;
+    width: 100%;
+    max-width: 760px;
   }
 
   .wrapOpen .mobileCancel {
@@ -798,6 +791,7 @@
     top: auto;
     transform: none;
     width: 100%;
+    max-width: 760px;
     min-width: 0;
     max-height: none;
     flex: 1 1 auto;
@@ -818,11 +812,18 @@
     left: 0;
     right: 0;
     transform: none;
-    width: auto;
+    width: 100%;
   }
 
   .cards {
     grid-auto-columns: minmax(232px, 1fr);
     gap: 10px;
+  }
+}
+
+@media (max-width: 760px) {
+  .wrapOpen {
+    height: 100dvh;
+    padding: 14px 16px 20px;
   }
 }
