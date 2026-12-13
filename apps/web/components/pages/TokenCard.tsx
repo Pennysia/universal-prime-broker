@@ -48,6 +48,21 @@ export function StarButton({ symbol, saved, onToggle, className }: StarButtonPro
   );
 }
 
+function FlameIcon() {
+  return (
+    <svg
+      className={styles["cardMetaIcon"]}
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12.5 2.2c.7 3.4 3.4 5.5 5 7.7 1.2 1.7 2 3.6 2 5.5a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.8 2.8-6.4.1 1.9.8 3.2 2.1 3.8-.5-3.9.9-7.5 3.1-10.6Z" />
+    </svg>
+  );
+}
+
 function HoldersIcon() {
   return (
     <svg
@@ -107,6 +122,11 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
           <span className={styles["cardMetaItem"]} title="Market cap">
             <span className={styles["cardMetaLabel"]}>MCap</span>
             <span>{formatCompact(token.marketCapUsd)}</span>
+          </span>
+          <span className={styles["cardMetaSep"]} aria-hidden="true" />
+          <span className={styles["cardMetaItem"]} title="24h volume">
+            <FlameIcon />
+            <span>{formatCompact(token.volume24hUsd)}</span>
           </span>
           <span className={styles["cardMetaSep"]} aria-hidden="true" />
           <span className={styles["cardMetaItem"]} title="Holders">
