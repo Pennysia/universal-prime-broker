@@ -21,6 +21,7 @@ import {
   MarketNewsCard,
   TrendingPoolsCard,
 } from "./HeroIntelCards";
+import { HeroNavBar } from "./HeroNavBar";
 import { HeroPromoShell, resolveHeroPromos } from "./HeroPromoShell";
 import { HeroSideRail, LiquidityPerpsSlide } from "./HeroSideRail";
 import styles from "./HeroSpotlight.module.css";
@@ -187,19 +188,18 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
   const { idx: active, dir } = nav;
   const prev = (active - 1 + n) % n;
   const next = (active + 1) % n;
-  const prevLabel = HERO_SLIDE_LABELS[prev] ?? "Previous";
-  const nextLabel = HERO_SLIDE_LABELS[next] ?? "Next";
+  const [prevLabel, nextLabel] = [
+    HERO_SLIDE_LABELS[prev] ?? "Previous",
+    HERO_SLIDE_LABELS[next] ?? "Next",
+  ];
   const goTo = (i: number, d: "next" | "prev") => setNav({ idx: ((i % n) + n) % n, dir: d });
-
   useStageSwipe(stageRef, (d) =>
     setNav((c) => ({ idx: (c.idx + d + n) % n, dir: d > 0 ? "next" : "prev" })),
   );
-
   const onTabsKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowLeft") goTo(prev, "prev");
     else if (e.key === "ArrowRight") goTo(next, "next");
   };
-
   const promos = resolveHeroPromos(p.tokens, p.pulse, p.intelligence);
   const slides: readonly ReactNode[] = [
     <MarketPulseSlide key="0" tokens={p.tokens} pulse={p.pulse} intelligence={p.intelligence} />,
@@ -250,41 +250,16 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
           </div>
           {renderPeek("right", next, nextLabel)}
         </div>
-        <div className={s["navBar"]}>
-          <button
-            type="button"
-            className={s["navBtn"]}
-            onClick={() => goTo(prev, "prev")}
-            aria-label={`Previous: ${prevLabel}`}
-          >
-            <span aria-hidden="true">‹</span>
-            <span>{prevLabel}</span>
-          </button>
-          <div className={s["dots"]} role="tablist" aria-label="Hero slides" onKeyDown={onTabsKey}>
-            {HERO_SLIDE_LABELS.map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected={i === active}
-                aria-label={`Show ${label}`}
-                className={s["dotBtn"]}
-                onClick={() => goTo(i, i >= active ? "next" : "prev")}
-              >
-                <span className={cx(s["dotPill"], i === active && s["dotActive"])} />
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className={cx(s["navBtn"], s["navBtnNext"])}
-            onClick={() => goTo(next, "next")}
-            aria-label={`Next: ${nextLabel}`}
-          >
-            <span>{nextLabel}</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        </div>
+        <HeroNavBar
+          labels={HERO_SLIDE_LABELS}
+          active={active}
+          prev={prev}
+          next={next}
+          prevLabel={prevLabel}
+          nextLabel={nextLabel}
+          onGoTo={goTo}
+          onTabsKey={onTabsKey}
+        />
       </div>
       <div className={s["grid"]}>
         <div className={s["leftCol"]}>
