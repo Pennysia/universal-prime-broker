@@ -55,6 +55,14 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
           />
         </span>
 
+        <DotSpark
+          values={token.sparkline24h ?? token.sparkline7d}
+          change={token.change24hPct}
+          size="card"
+          className={styles["spark"] ?? ""}
+          label={`24-hour trend for ${token.name}`}
+        />
+
         {!compact ? (
           <span className={styles["bodyTop"]}>
             <span className={styles["meta"]}>
@@ -66,8 +74,8 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
               <span className={styles["stat"]} title="24h volume">
                 <svg
                   className={styles["ico"]}
-                  width="12"
-                  height="12"
+                  width="13"
+                  height="13"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -81,8 +89,8 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
               <span className={styles["stat"]}>
                 <svg
                   className={styles["ico"]}
-                  width="13"
-                  height="12"
+                  width="14"
+                  height="13"
                   viewBox="0 0 26 24"
                   aria-hidden="true"
                 >
@@ -97,14 +105,6 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
             </span>
           </span>
         ) : null}
-
-        <DotSpark
-          values={token.sparkline24h ?? token.sparkline7d}
-          change={token.change24hPct}
-          size="card"
-          className={styles["spark"] ?? ""}
-          label={`24-hour trend for ${token.name}`}
-        />
       </Link>
       <BookmarkButton mint={token.mint} symbol={token.symbol} className={styles["bookmark"]} />
     </div>

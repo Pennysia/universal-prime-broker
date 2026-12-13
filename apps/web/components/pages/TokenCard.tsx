@@ -115,7 +115,21 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
 
         <div className={styles["cardMetrics"]}>
           <span className={styles["cardPrice"]}>{formatUsd(token.priceUsd)}</span>
-          <ChangeBadge value={token.change24hPct} variant="arrow" />
+          <ChangeBadge
+            value={token.change24hPct}
+            variant="arrow"
+            className={styles["cardChange"] ?? ""}
+          />
+        </div>
+
+        <div className={styles["cardSparkWrap"]}>
+          <DotSpark
+            values={sparkValues}
+            change={token.change24hPct}
+            size="card"
+            className={styles["cardSpark"]}
+            label={`${token.symbol} 24h price trend`}
+          />
         </div>
 
         <div className={styles["cardMetaRow"]}>
@@ -133,16 +147,6 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
             <HoldersIcon />
             <span>{formatCompactCount(token.holders)}</span>
           </span>
-        </div>
-
-        <div className={styles["cardSparkWrap"]}>
-          <DotSpark
-            values={sparkValues}
-            change={token.change24hPct}
-            size="card"
-            className={styles["cardSpark"]}
-            label={`${token.symbol} 24h price trend`}
-          />
         </div>
       </Link>
 
