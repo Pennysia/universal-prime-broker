@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns:
     28px 32px minmax(150px, 2fr) minmax(100px, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.9fr)
-    minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 0.9fr) minmax(0, 0.75fr) minmax(136px, 1.25fr)
+    minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 0.9fr) minmax(0, 0.75fr) minmax(116px, 1.05fr)
     minmax(0, 0.8fr);
   column-gap: var(--space-4);
   align-items: center;
@@ -153,12 +153,13 @@
 .sparkCell {
   display: flex;
   justify-content: flex-end;
+  padding-left: var(--space-3);
 }
 
 .spark {
   display: block;
-  width: 120px;
-  height: 36px;
+  width: 88px;
+  height: 34px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -172,7 +173,7 @@
   .row {
     grid-template-columns:
       28px 32px minmax(140px, 2fr) minmax(100px, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.9fr)
-      minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 0.9fr) minmax(136px, 1.25fr);
+      minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 0.9fr) minmax(116px, 1.05fr);
   }
 }
 
@@ -183,8 +184,8 @@
 
   .row {
     grid-template-columns: 28px 32px minmax(140px, 2fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(
-        136px,
-        1fr
+        104px,
+        0.95fr
       );
   }
 }
