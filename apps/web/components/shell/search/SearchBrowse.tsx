@@ -170,7 +170,7 @@ export function SearchBrowse({
               <div className={styles["cards"]} ref={rowRef}>
                 {cards.map((token) => (
                   <div key={token.mint} className={styles["cardSlot"]}>
-                    <TokenCard token={token} />
+                    <TokenCard token={token} compact />
                   </div>
                 ))}
               </div>

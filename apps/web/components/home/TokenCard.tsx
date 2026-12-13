@@ -17,10 +17,12 @@ export interface TokenCardProps {
   readonly token: EnrichedToken;
   /** Render as full-width edge-to-edge divider-separated row on mobile (`<= 760px`). */
   readonly edgeToEdge?: boolean;
+  /** Omit MCap and Holders (used inside the search dropdown strip: price, 24h %, and chart only). */
+  readonly compact?: boolean;
 }
 
-/** Storefront token card: 40px logo, verified badge, price, 24h % | MCap | Holders, and DotSpark. */
-export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
+/** Storefront token card: 40px logo, verified badge, price, 24h % (plus optional MCap/Holders), and DotSpark. */
+export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenCardProps) {
   return (
     <div className={cx(styles["wrap"], edgeToEdge && styles["edge"])}>
       <Link href={tokenPath(token.symbol)} className={styles["card"]} prefetch={false}>
@@ -57,28 +59,32 @@ export function TokenCard({ token, edgeToEdge = false }: TokenCardProps) {
                 className={styles["change"] ?? ""}
               />
             </span>
-            <span className={styles["sep"]} aria-hidden="true" />
-            <span className={styles["stat"]}>
-              <span className={styles["mcapLabel"]}>MCap</span>
-              {formatCompact(token.marketCapUsd)}
-            </span>
-            <span className={styles["sep"]} aria-hidden="true" />
-            <span className={styles["stat"]}>
-              <svg
-                className={styles["ico"]}
-                width="13"
-                height="12"
-                viewBox="0 0 26 24"
-                aria-hidden="true"
-              >
-                <circle cx="17.5" cy="8" r="3.4" fill="currentColor" opacity="0.6" />
-                <path d="M11.6 20.5a6 6 0 0 1 12 0z" fill="currentColor" opacity="0.6" />
-                <circle cx="9.5" cy="7.5" r="4" fill="currentColor" />
-                <path d="M2 21a7.5 7.5 0 0 1 15 0z" fill="currentColor" />
-              </svg>
-              {formatCompactCount(token.holders)}
-              <span className={styles["srOnly"]}> holders</span>
-            </span>
+            {!compact ? (
+              <>
+                <span className={styles["sep"]} aria-hidden="true" />
+                <span className={styles["stat"]}>
+                  <span className={styles["mcapLabel"]}>MCap</span>
+                  {formatCompact(token.marketCapUsd)}
+                </span>
+                <span className={styles["sep"]} aria-hidden="true" />
+                <span className={styles["stat"]}>
+                  <svg
+                    className={styles["ico"]}
+                    width="13"
+                    height="12"
+                    viewBox="0 0 26 24"
+                    aria-hidden="true"
+                  >
+                    <circle cx="17.5" cy="8" r="3.4" fill="currentColor" opacity="0.6" />
+                    <path d="M11.6 20.5a6 6 0 0 1 12 0z" fill="currentColor" opacity="0.6" />
+                    <circle cx="9.5" cy="7.5" r="4" fill="currentColor" />
+                    <path d="M2 21a7.5 7.5 0 0 1 15 0z" fill="currentColor" />
+                  </svg>
+                  {formatCompactCount(token.holders)}
+                  <span className={styles["srOnly"]}> holders</span>
+                </span>
+              </>
+            ) : null}
           </span>
         </span>
 

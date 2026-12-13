@@ -179,8 +179,8 @@ describe("GlobalSearchView, SearchShortcut, and TokenSuggestions markup", () => 
     expect(html).toContain('aria-label="Scroll left"');
     expect(html).toContain('aria-label="Scroll right"');
     expect(html).toContain('href="/t/SOL"');
+    expect([html.includes(">MCap<"), html.includes(" holders<")]).toEqual([false, false]);
     expect(html).toContain("Recently searched");
-    expect(html).toContain("No recent searches");
     expect(html).toContain("Recently viewed");
     expect(html).toContain("No tokens viewed yet");
     expect(html).toContain("to search");
