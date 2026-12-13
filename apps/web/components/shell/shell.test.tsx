@@ -78,8 +78,16 @@ describe("navigation", () => {
 });
 
 describe("AppHeader", () => {
-  it("renders the brand logo, wordmark, navigation, and actions slot", () => {
-    const html = structure(<AppHeader nav={<NavLinks pathname="/" />} actions={<ThemeToggle />} />);
+  it("renders the optional top stats row, brand logo, wordmark, navigation, and actions slot", () => {
+    const html = structure(
+      <AppHeader
+        stats={<span>Global Stats</span>}
+        nav={<NavLinks pathname="/" />}
+        actions={<ThemeToggle />}
+      />,
+    );
+    expect(html).toContain("Global Stats");
+    expect(html.indexOf("Global Stats")).toBeLessThan(html.indexOf("Universal Prime Broker"));
     expect(html).toContain("/brand/logo-on-light.svg");
     expect(html).toContain("/brand/logo-on-dark.svg");
     expect(html).toContain("Universal Prime Broker");
@@ -87,7 +95,7 @@ describe("AppHeader", () => {
     expect(html).toContain('aria-label="Toggle color theme"');
   });
 
-  it("renders HeaderMarketStats as 7 live macro stat cards (Crypto + SOL sentiment, no DeFi or dominance)", () => {
+  it("renders HeaderMarketStats as a single-row text ticker with vertical dividers (no DeFi or dominance)", () => {
     const html = markup(
       <HeaderMarketStats
         initialData={{
@@ -153,6 +161,7 @@ describe("AppHeader", () => {
     expect(html).not.toContain("DeFi 24h Vol");
     expect(html).not.toContain("Dominance");
     expect(html).not.toContain("53.1%");
+    expect(html).toContain('aria-hidden="true"');
     expect(html).not.toMatch(/ style\s*=/);
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
   });

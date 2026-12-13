@@ -35,7 +35,7 @@ export interface TokenLogoProps {
   symbol: string | null;
   /** Optional mint address: serves the self-hosted PNG when present in LOCAL_TOKEN_LOGOS. */
   mint?: string | null;
-  size?: 16 | 18 | 20 | 22 | 24 | 32 | 40 | 44;
+  size?: 16 | 18 | 20 | 22 | 24 | 28 | 32 | 40 | 44;
 }
 
 /** A token's self-hosted logo or allowed-host logo, or its initial in a circle. */

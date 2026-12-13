@@ -37,10 +37,9 @@ function fearGreedTone(value: number): string | undefined {
 }
 
 /**
- * Live macro stats strip at the top of the homepage Hero section, ordered by
+ * Single-row live macro stats ticker at the very top of the navbar, ordered by
  * trader & market-explorer priority: Market Cap (+24h %), 24h Volume, Fear & Greed,
- * SOL Sentiment, Crypto Sentiment, Coins, and Exchanges. Cards dynamically expand
- * to fill the full row width regardless of how many upstream feeds are live.
+ * SOL Sentiment, Crypto Sentiment, Coins, and Exchanges — text-only with vertical dividers.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const liveIntel = useMarketIntelligence(initialData);
@@ -50,10 +49,10 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const cryptoUp = intel?.cryptoSentiment?.upPct ?? null;
   const solUp = intel?.solSentiment?.upPct ?? null;
 
-  const cards: StatCardSpec[] = [];
+  const stats: StatCardSpec[] = [];
 
   if (g?.totalMarketCapUsd != null) {
-    cards.push({
+    stats.push({
       id: "mcap",
       label: "Market Cap",
       value: formatCompact(g.totalMarketCapUsd),
@@ -70,7 +69,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   }
 
   if (g?.totalVolume24hUsd != null) {
-    cards.push({
+    stats.push({
       id: "vol",
       label: "24h Volume",
       value: formatCompact(g.totalVolume24hUsd),
@@ -79,7 +78,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   }
 
   if (fg !== null) {
-    cards.push({
+    stats.push({
       id: "fg",
       label: "Fear & Greed",
       value: `${fg.value}`,
@@ -94,7 +93,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   if (solUp !== null && Number.isFinite(solUp)) {
     const bullish = solUp >= 50;
     const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
-    cards.push({
+    stats.push({
       id: "sol-sent",
       label: "SOL Sentiment",
       value: `${Math.round(solUp)}%`,
@@ -107,7 +106,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   if (cryptoUp !== null && Number.isFinite(cryptoUp)) {
     const bullish = cryptoUp >= 50;
     const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
-    cards.push({
+    stats.push({
       id: "crypto-sent",
       label: "Crypto Sentiment",
       value: `${Math.round(cryptoUp)}%`,
@@ -119,7 +118,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   const coins = formatInt(g?.activeCryptocurrencies);
   if (coins !== null) {
-    cards.push({
+    stats.push({
       id: "coins",
       label: "Coins",
       value: coins,
@@ -129,7 +128,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   const exchanges = formatInt(g?.marketsCount);
   if (exchanges !== null) {
-    cards.push({
+    stats.push({
       id: "exchanges",
       label: "Exchanges",
       value: exchanges,
@@ -137,28 +136,24 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     });
   }
 
-  if (cards.length === 0) return null;
-
-  const isOdd = cards.length % 2 === 1;
+  if (stats.length === 0) return null;
 
   return (
-    <section className={styles["strip"]} aria-label="Global market stats">
-      <ul className={cx(styles["grid"], !isOdd && styles["gridEven"])}>
-        {cards.map((card, index) => (
-          <li
-            key={card.id}
-            className={cx(styles["item"], isOdd && index === 0 && styles["itemWide"])}
-          >
-            <Link href={card.href} className={styles["card"]} prefetch={false}>
-              <span className={styles["valRow"]}>
-                <span className={cx(styles["val"], card.tone)}>{card.value}</span>
-                {card.note}
-              </span>
-              <span className={styles["label"]}>{card.label}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <section className={styles["bar"]} aria-label="Global market stats">
+      <div className={styles["inner"]}>
+        <ul className={styles["list"]}>
+          {stats.map((stat, index) => (
+            <li key={stat.id} className={styles["item"]}>
+              {index > 0 ? <span className={styles["div"]} aria-hidden="true" /> : null}
+              <Link href={stat.href} className={styles["link"]} prefetch={false}>
+                <span className={styles["label"]}>{stat.label}</span>
+                <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
+                {stat.note}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

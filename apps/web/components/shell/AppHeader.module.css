@@ -12,6 +12,11 @@
   }
 }
 
+.statsRow {
+  width: 100%;
+  min-width: 0;
+}
+
 .wrap {
   display: flex;
   flex-direction: column;

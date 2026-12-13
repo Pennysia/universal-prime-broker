@@ -8,14 +8,12 @@ import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
-import { HeaderMarketStats } from "../shell/HeaderMarketStats";
 import { Explore } from "./Explore";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
 import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketNewsPanel } from "./MarketNewsPanel";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
-import editorialStyles from "./TopEditorialStrip.module.css";
 import { TrustSection } from "./TrustSection";
 
 export interface StorefrontViewProps {
@@ -33,17 +31,14 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
   return (
     <div className={styles["stack"]}>
       <h1 className={styles["srOnly"]}>Pennysia — Solana Spot &amp; Perps Prime Broker</h1>
-      <div className={editorialStyles["heroGroup"]}>
-        <HeaderMarketStats initialData={intelligence} />
-        <HeroSpotlight
-          tokens={tokens}
-          pulse={pulse}
-          movers={movers}
-          meta={meta}
-          intelligence={intelligence}
-          belowHealth={<MarketOverviewSection tokens={tokens} />}
-        />
-      </div>
+      <HeroSpotlight
+        tokens={tokens}
+        pulse={pulse}
+        movers={movers}
+        meta={meta}
+        intelligence={intelligence}
+        belowHealth={<MarketOverviewSection tokens={tokens} />}
+      />
       <Explore tokens={tokens} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />

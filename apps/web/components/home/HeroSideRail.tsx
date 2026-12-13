@@ -146,7 +146,7 @@ function RailRow(p: {
     <Link href={p.href} className={styles["railRow"]} prefetch={false}>
       <span className={styles["hotToken"]}>
         <span className={styles["railRank"]}>{p.rank}</span>
-        <TokenLogo url={p.url} mint={p.mint} symbol={p.symbol} size={24} />
+        <TokenLogo url={p.url} mint={p.mint} symbol={p.symbol} size={28} />
         <span className={styles["hotSym"]}>{p.label ?? p.symbol}</span>
       </span>
       <span className={styles["railRight"]}>{p.right}</span>

@@ -7,6 +7,8 @@ import { BrandMenu } from "./BrandMenu";
 import { useHeaderScroll } from "./useHeaderScroll";
 
 export interface AppHeaderProps {
+  /** Very top single-row global stats ticker bar. */
+  stats?: ReactNode;
   /** Middle column (centered GlobalSearch). */
   search?: ReactNode;
   /** Second header row (flush CategoryBar or NavLinks). */
@@ -17,10 +19,10 @@ export interface AppHeaderProps {
 
 /**
  * Sticky Pennysia topbar: slides out smoothly on mobile downward scroll and reveals on upward
- * scroll, with BrandMenu on the left, centered search in the middle, actions on the right, and
- * CategoryBar flush below.
+ * scroll, with global market stats at the very top, BrandMenu on the left, centered search in the
+ * middle, actions on the right, and CategoryBar flush below.
  */
-export function AppHeader({ search, nav, actions }: AppHeaderProps) {
+export function AppHeader({ stats, search, nav, actions }: AppHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
 
@@ -30,6 +32,7 @@ export function AppHeader({ search, nav, actions }: AppHeaderProps) {
       className={cx(styles["header"], hidden && styles["headerHidden"])}
       data-hidden={hidden ? "true" : undefined}
     >
+      {stats !== undefined ? <div className={styles["statsRow"]}>{stats}</div> : null}
       <div className={styles["wrap"]}>
         <div className={styles["card"]}>
           <div className={styles["main"]}>
