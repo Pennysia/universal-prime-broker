@@ -53,3 +53,38 @@
 .pending {
   color: var(--warn);
 }
+
+.postFooter {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+}
+
+.verdictGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.postLinks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.postLink {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.postLink:hover {
+  text-decoration: underline;
+}

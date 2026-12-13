@@ -7,6 +7,7 @@ import type { Offer } from "@upb/core/model/offer";
 import type { RankedBy } from "@upb/core/rank";
 import { useId, useState } from "react";
 import type { TokenMarketData } from "../../lib/market/catalog";
+import { computeOrderUsd } from "../../lib/market/token-intel";
 import type { CtaAction, CtaState, RiskTick as Tick } from "../../lib/trade/cta";
 import type { TradeInputs } from "../../lib/trade/store";
 import { cx } from "../../lib/ui/cx";
@@ -18,6 +19,7 @@ import styles from "./BuyBox.module.css";
 import { BuyBoxDetails } from "./BuyBoxDetails";
 import { LEVERAGE_MIN, LeverageButton, LeveragePanel } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
+import { PreTradeAlertsStrip } from "./PreTradeAlertsStrip";
 import { SpotAmountWell } from "./SpotAmountWell";
 import { TokenPickerDialog } from "./TokenPickerDialog";
 import type { PerpTradeState } from "./usePerpTrade";
@@ -58,13 +60,7 @@ export interface BuyBoxProps {
   readonly onTouch: () => void;
 }
 
-/**
- * Unified Spot & Perpetual Trade Card:
- * - Header: `Spot ⓘ` (at 1x) or `Perp · Nx ⓘ` (at > 1x)
- * - Row: sliding `Buy/Long | Sell/Short` toggle beside the interactive `1x` leverage button
- * - Spot mode (1x): exact-bytes swap quoting, bigint balance shortcuts, `You get`, `RiskTick`, CTA
- * - Perp mode (> 1x): cross-venue margin & preview calculator inside the same card
- */
+/** Unified Spot (1x) & Perpetual (>1x) Trade Card with live CoinGecko pre-trade alerts. */
 export function BuyBox(props: BuyBoxProps) {
   const {
     token,
@@ -80,13 +76,19 @@ export function BuyBox(props: BuyBoxProps) {
   } = props;
   const [levOpen, setLevOpen] = useState(false);
   const levPanelId = useId();
-
   const leverage = perp?.leverage ?? LEVERAGE_MIN;
   const maxLeverage = perp?.maxLeverage ?? LEVERAGE_MIN;
   const isSpot = leverage <= LEVERAGE_MIN;
-
   const payToken = side === "buy" ? counterToken : token;
   const getToken = side === "buy" ? token : counterToken;
+  const orderUsd = computeOrderUsd(
+    isSpot,
+    inputs.amount,
+    marketByMint.get(payToken.mint)?.priceUsd ?? null,
+    perp?.collateralUsd,
+    leverage,
+  );
+  const vsMarketCentiBps = isSpot ? (offer?.vsMarket.costCentiBps ?? null) : null;
 
   const handleSide = (next: TradeSide) => {
     if (next === side || locked) return;
@@ -191,6 +193,17 @@ export function BuyBox(props: BuyBoxProps) {
           onClose={() => setLevOpen(false)}
         />
       ) : null}
+
+      <PreTradeAlertsStrip
+        mint={token.mint}
+        symbol={token.symbol}
+        orderUsd={orderUsd}
+        slippageBps={inputs.slippageBps}
+        change24hPct={marketByMint.get(token.mint)?.change24hPct ?? null}
+        isPerp={!isSpot}
+        leverage={isSpot ? 1 : leverage}
+        vsMarketCentiBps={vsMarketCentiBps}
+      />
 
       {isSpot ? (
         <>

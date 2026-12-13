@@ -12,7 +12,6 @@ import { Receipt } from "../trade/Receipt";
 import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
 import { TokenDepthCard } from "./depth/TokenDepthCard";
-import { TokenHoldersCard } from "./depth/TokenHoldersCard";
 import { TokenOrderbook } from "./depth/TokenOrderbook";
 import { TokenPoolsTable } from "./depth/TokenPoolsTable";
 import { TokenTradesTable } from "./depth/TokenTradesTable";
@@ -21,6 +20,7 @@ import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
+import { TokenSafetyStack } from "./TokenGtScoreCard";
 import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { TokenOffersPanel } from "./TokenOffersPanel";
@@ -213,7 +213,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             pools={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
             trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
             safety={<TokenSafetyPanel token={token} tier={tier} />}
-            safetyExtra={<TokenHoldersCard mint={token.mint} symbol={token.symbol} />}
+            safetyExtra={<TokenSafetyStack mint={token.mint} symbol={token.symbol} />}
             orders={myOrdersPanel}
           />
         </div>

@@ -124,6 +124,7 @@ export interface MarketProRoutesDeps {
       | "coinProfile"
       | "solanaPlatformIndex"
       | "solanaEcosystem"
+      | "solanaTokenInfo"
     >
   >;
   readonly cache: SwrCacheFactory;

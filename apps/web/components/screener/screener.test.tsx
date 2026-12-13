@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { markup } from "../../lib/ui/testing";
+import { ScreenerTerminal } from "./ScreenerTerminal";
+import {
+  buildScreenerApiUrl,
+  SCREENER_PRESETS,
+  type ScreenedPoolWire,
+  summarizeScreenedPools,
+} from "./screener-types";
+import { DEFAULT_TOKEN_FILTERS, filterAndSortUniverseTokens } from "./screener-universe-filter";
+
+const SAMPLE_POOLS: readonly ScreenedPoolWire[] = [
+  {
+    poolAddress: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+    name: "SOL / USDC",
+    dex: "orca",
+    priceUsd: 185.4,
+    change5mPct: 0.3,
+    change1hPct: 5.5,
+    change6hPct: 2.1,
+    change24hPct: 7.4,
+    volume24hUsd: 45_000_000,
+    reserveUsd: 15_000_000,
+    fdvUsd: 88_000_000_000,
+    marketCapUsd: 82_000_000_000,
+    buys24h: 6800,
+    sells24h: 3200,
+    buyers24h: 3000,
+    sellers24h: 1800,
+    poolCreatedAt: "2024-01-01T00:00:00Z",
+    baseTokenMint: "So11111111111111111111111111111111111111112",
+    quoteTokenMint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    reviewedSymbol: "SOL",
+    buyPressurePct: 68,
+    turnoverRatio: 3,
+    ageHours: 500,
+    signals: [
+      { code: "buy_flow", label: "Buy flow", tone: "positive" },
+      { code: "deep_liq", label: "Deep liq", tone: "positive" },
+    ],
+  },
+];
+
+describe("Solana Trading Screener page and pure filter helpers", () => {
+  it("builds normalized API URLs for presets and custom filters", () => {
+    const first = SCREENER_PRESETS[0];
+    expect(first).toBeDefined();
+    if (!first) return;
+    const url = buildScreenerApiUrl(first.defaults);
+    expect(url).toContain("/api/v1/market/screener?");
+    expect(url).toContain("preset=quality_momentum");
+    expect(url).toContain("goodGtScore=true");
+    expect(url).toContain("volMin=100000");
+    expect(url).toContain("liqMin=50000");
+
+    const summary = summarizeScreenedPools(SAMPLE_POOLS);
+    expect(summary).toEqual({
+      count: 1,
+      totalVolume24hUsd: 45_000_000,
+      totalReserveUsd: 15_000_000,
+      avgBuyPressurePct: 68,
+      signalCount: 2,
+    });
+  });
+
+  it("renders pool screener mode with presets, KPIs, flow SVG, signals, Risk button, and zero inline styles", () => {
+    const html = markup(<ScreenerTerminal initialPools={SAMPLE_POOLS} />);
+    for (const text of [
+      "Solana Trading Screener",
+      "Quality Momentum",
+      "Fresh Launches (&lt;24h)",
+      "Early Gems",
+      "SOL / USDC",
+      "Buy flow",
+      "Deep liq",
+      "68%",
+      "Risk",
+      "Trade →",
+      "Data provided by",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("filters and sorts Solana ecosystem tokens accurately in Token Screener mode", () => {
+    const tokens = [
+      {
+        mint: "So11111111111111111111111111111111111111112",
+        symbol: "SOL",
+        name: "Solana",
+        tier: "reviewed" as const,
+        decimals: 9,
+        program: "spl-token" as const,
+        logoUrl: null,
+        coingeckoId: "solana",
+        priceUsd: 185,
+        change1hPct: 0.8,
+        change24hPct: 6.5,
+        change7dPct: 14.2,
+        volume24hUsd: 4_000_000_000,
+        marketCapUsd: 80_000_000_000,
+        marketCapRank: 5,
+        high24hUsd: 190,
+        low24hUsd: 175,
+        sparkline7d: [170, 175, 185],
+        hasPerp: true,
+        perpVenues: ["jupiter"],
+        maxPerpLeverage: 50,
+      },
+      {
+        mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        symbol: "BONK",
+        name: "Bonk",
+        tier: "ecosystem" as const,
+        decimals: 5,
+        program: "spl-token" as const,
+        logoUrl: null,
+        coingeckoId: "bonk",
+        priceUsd: 0.00003,
+        change1hPct: -1.1,
+        change24hPct: -12.4,
+        change7dPct: -5,
+        volume24hUsd: 400_000_000,
+        marketCapUsd: 2_000_000_000,
+        marketCapRank: 55,
+        high24hUsd: 0.000035,
+        low24hUsd: 0.000028,
+        sparkline7d: [3.2, 3.1, 3.0],
+        hasPerp: false,
+        perpVenues: [],
+        maxPerpLeverage: null,
+      },
+    ];
+
+    const hotOnly = filterAndSortUniverseTokens(tokens, {
+      ...DEFAULT_TOKEN_FILTERS,
+      hotTurnover: true,
+    });
+    expect(hotOnly.map((t) => t.symbol)).toEqual(["BONK"]);
+
+    const perpsGainers = filterAndSortUniverseTokens(tokens, {
+      ...DEFAULT_TOKEN_FILTERS,
+      venue: "perps",
+      move: "strong_gainers",
+    });
+    expect(perpsGainers.map((t) => t.symbol)).toEqual(["SOL"]);
+
+    const html = markup(
+      <ScreenerTerminal
+        initialMode="tokens"
+        initialPools={[]}
+        initialUniverse={{
+          tokens,
+          reviewedCount: 1,
+          ecosystemCount: 1,
+          totalCount: 2,
+          observedAt: 1_797_000_000_000,
+          source: "coingecko",
+        }}
+      />,
+    );
+    expect(html).toContain("BONK");
+    expect(html).toContain("SOL");
+    expect(html).toContain("50x");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+});

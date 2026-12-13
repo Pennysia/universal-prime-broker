@@ -1,0 +1,219 @@
+/**
+ * Pure presets, query schema, pool signal enrichment, and pre-trade risk intelligence logic
+ * for `/api/v1/market/screener` and `/api/v1/tokens/:key/intel`.
+ * Every signal is derived strictly from observed CoinGecko data; missing fields stay null.
+ */
+import {
+  SCREENER_DEXES,
+  SCREENER_SORTS,
+  type ScreenerCheck,
+  type ScreenerDex,
+  type ScreenerSort,
+  type SolanaPoolScreenerQuery,
+} from "@upb/coingecko/endpoints/pools-screener";
+import type { Schema } from "../../http/types";
+
+export const SCREENER_PRESET_IDS = [
+  "quality_momentum",
+  "fresh_launches",
+  "high_activity",
+  "deep_liquidity",
+  "top_gainers",
+  "early_gems",
+  "custom",
+] as const;
+export type ScreenerPresetId = (typeof SCREENER_PRESET_IDS)[number];
+
+export const PRESET_QUERIES: Readonly<Record<ScreenerPresetId, SolanaPoolScreenerQuery>> = {
+  quality_momentum: {
+    sort: "h24_volume_usd_desc",
+    volume24hUsdMin: 100_000,
+    reserveUsdMin: 50_000,
+    checks: ["good_gt_score"],
+  },
+  fresh_launches: {
+    sort: "pool_created_at_desc",
+    poolCreatedHourMax: 24,
+    volume24hUsdMin: 25_000,
+    reserveUsdMin: 10_000,
+  },
+  high_activity: {
+    sort: "h24_tx_count_desc",
+    reserveUsdMin: 25_000,
+  },
+  deep_liquidity: {
+    sort: "reserve_in_usd_desc",
+    reserveUsdMin: 250_000,
+  },
+  top_gainers: {
+    sort: "h24_price_change_percentage_desc",
+    volume24hUsdMin: 50_000,
+    reserveUsdMin: 25_000,
+  },
+  early_gems: {
+    sort: "h24_volume_usd_desc",
+    fdvUsdMin: 100_000,
+    fdvUsdMax: 25_000_000,
+    volume24hUsdMin: 50_000,
+    checks: ["good_gt_score"],
+  },
+  custom: { sort: "h24_volume_usd_desc" },
+};
+
+const PRESET_SET: ReadonlySet<string> = new Set(SCREENER_PRESET_IDS);
+const SORT_SET: ReadonlySet<string> = new Set(SCREENER_SORTS);
+const DEX_SET: ReadonlySet<string> = new Set(SCREENER_DEXES);
+const ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  "preset",
+  "sort",
+  "dexes",
+  "fdvMin",
+  "fdvMax",
+  "liqMin",
+  "liqMax",
+  "volMin",
+  "ageMaxHours",
+  "txMin",
+  "goodGtScore",
+  "onCoingecko",
+  "page",
+]);
+
+export interface ParsedScreenerRouteQuery {
+  readonly preset: ScreenerPresetId;
+  readonly query: SolanaPoolScreenerQuery;
+}
+
+function parsePosNum(raw: unknown, name: string, max: number): number | undefined | string {
+  if (raw === undefined || raw === "") return undefined;
+  if (typeof raw !== "string" || !/^\d+(\.\d+)?$/.test(raw.trim())) {
+    return `${name} must be a positive number`;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1 || n > max) return `${name} out of range`;
+  return n;
+}
+
+function parsePage(raw: unknown): number | undefined | string {
+  if (raw === undefined || raw === "") return undefined;
+  if (typeof raw !== "string" || !/^[1-5]$/.test(raw.trim())) {
+    return "page must be an integer between 1 and 5";
+  }
+  return Number.parseInt(raw.trim(), 10);
+}
+
+function parseBool(raw: unknown, name: string): boolean | undefined | string {
+  if (raw === undefined || raw === "") return undefined;
+  if (raw === "true" || raw === "1") return true;
+  if (raw === "false" || raw === "0") return false;
+  return `${name} must be true or false`;
+}
+
+export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const r = input as Record<string, unknown>;
+    for (const k of Object.keys(r)) {
+      if (!ALLOWED_KEYS.has(k)) return { ok: false, issues: [`unknown query parameter: ${k}`] };
+    }
+    const rawPreset = r["preset"];
+    let preset: ScreenerPresetId = "quality_momentum";
+    if (rawPreset !== undefined && rawPreset !== "") {
+      if (typeof rawPreset !== "string" || !PRESET_SET.has(rawPreset)) {
+        return { ok: false, issues: ["invalid screener preset"] };
+      }
+      preset = rawPreset as ScreenerPresetId;
+    }
+
+    const base = PRESET_QUERIES[preset];
+    let sort: ScreenerSort | undefined = base.sort;
+    if (r["sort"] !== undefined && r["sort"] !== "") {
+      if (typeof r["sort"] !== "string" || !SORT_SET.has(r["sort"])) {
+        return { ok: false, issues: ["invalid sort parameter"] };
+      }
+      sort = r["sort"] as ScreenerSort;
+    }
+
+    let dexes: ScreenerDex[] | undefined;
+    if (r["dexes"] !== undefined && r["dexes"] !== "") {
+      if (typeof r["dexes"] !== "string" || r["dexes"].length > 200) {
+        return { ok: false, issues: ["invalid dexes parameter"] };
+      }
+      const parts = r["dexes"]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const p of parts) {
+        if (!DEX_SET.has(p)) return { ok: false, issues: [`unsupported dex: ${p}`] };
+      }
+      if (parts.length > 0) dexes = parts as ScreenerDex[];
+    }
+
+    const fdvMin = parsePosNum(r["fdvMin"], "fdvMin", 1e13);
+    const fdvMax = parsePosNum(r["fdvMax"], "fdvMax", 1e13);
+    const liqMin = parsePosNum(r["liqMin"], "liqMin", 1e12);
+    const liqMax = parsePosNum(r["liqMax"], "liqMax", 1e12);
+    const volMin = parsePosNum(r["volMin"], "volMin", 1e12);
+    const ageMax = parsePosNum(r["ageMaxHours"], "ageMaxHours", 8_760);
+    const txMin = parsePosNum(r["txMin"], "txMin", 10_000_000);
+    const pageRaw = parsePage(r["page"]);
+    const goodGt = parseBool(r["goodGtScore"], "goodGtScore");
+    const onCg = parseBool(r["onCoingecko"], "onCoingecko");
+
+    for (const v of [
+      fdvMin,
+      fdvMax,
+      liqMin,
+      liqMax,
+      volMin,
+      ageMax,
+      txMin,
+      pageRaw,
+      goodGt,
+      onCg,
+    ]) {
+      if (typeof v === "string") return { ok: false, issues: [v] };
+    }
+    const fdvUsdMin = (fdvMin as number | undefined) ?? base.fdvUsdMin;
+    const fdvUsdMax = (fdvMax as number | undefined) ?? base.fdvUsdMax;
+    if (fdvUsdMin !== undefined && fdvUsdMax !== undefined && fdvUsdMin > fdvUsdMax) {
+      return { ok: false, issues: ["fdvMin cannot exceed fdvMax"] };
+    }
+    const reserveUsdMin = (liqMin as number | undefined) ?? base.reserveUsdMin;
+    const reserveUsdMax = liqMax as number | undefined;
+    if (
+      reserveUsdMin !== undefined &&
+      reserveUsdMax !== undefined &&
+      reserveUsdMin > reserveUsdMax
+    ) {
+      return { ok: false, issues: ["liqMin cannot exceed liqMax"] };
+    }
+
+    const checkSet = new Set<ScreenerCheck>(base.checks ?? []);
+    if (goodGt === true) checkSet.add("good_gt_score");
+    else if (goodGt === false) checkSet.delete("good_gt_score");
+    if (onCg === true) checkSet.add("on_coingecko");
+    else if (onCg === false) checkSet.delete("on_coingecko");
+
+    const query: SolanaPoolScreenerQuery = {
+      ...(sort === undefined ? {} : { sort }),
+      ...(dexes === undefined ? {} : { dexes }),
+      ...(fdvUsdMin === undefined ? {} : { fdvUsdMin }),
+      ...(fdvUsdMax === undefined ? {} : { fdvUsdMax }),
+      ...(reserveUsdMin === undefined ? {} : { reserveUsdMin }),
+      ...(reserveUsdMax === undefined ? {} : { reserveUsdMax }),
+      ...(((volMin as number | undefined) ?? base.volume24hUsdMin) === undefined
+        ? {}
+        : { volume24hUsdMin: (volMin as number | undefined) ?? base.volume24hUsdMin }),
+      ...(((ageMax as number | undefined) ?? base.poolCreatedHourMax) === undefined
+        ? {}
+        : { poolCreatedHourMax: (ageMax as number | undefined) ?? base.poolCreatedHourMax }),
+      ...(txMin === undefined ? {} : { txCount24hMin: txMin as number }),
+      ...(checkSet.size > 0 ? { checks: [...checkSet] } : {}),
+      page: pageRaw === undefined ? 1 : (pageRaw as number),
+    };
+    return { ok: true, value: { preset, query } };
+  },
+};

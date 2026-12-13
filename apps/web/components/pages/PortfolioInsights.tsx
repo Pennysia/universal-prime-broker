@@ -4,8 +4,10 @@ import Link from "next/link";
 import type { EnrichedToken, TokenCategory } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import type { PerpsAccountWire } from "../account/perps-account-api";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
+import { PortfolioAnalytics } from "./PortfolioAnalytics";
 import styles from "./pages.module.css";
 import type { PortfolioSummary } from "./portfolio-math";
 
@@ -24,13 +26,17 @@ export interface PortfolioInsightsProps {
   readonly summary: PortfolioSummary | null;
   readonly savedTokens: readonly EnrichedToken[];
   readonly connectedAddress: string;
+  readonly perpsAccount?: PerpsAccountWire | null;
+  readonly solChange24hPct?: number | null;
 }
 
-/** 8-Category Allocation SVG Bar, Watchlist Top Movers, and Fill-Quality Audit CTA for /portfolio. */
+/** 8-Category Allocation SVG Bar, Portfolio Risk Analytics, Watchlist Top Movers, and Audit CTA. */
 export function PortfolioInsights({
   summary,
   savedTokens,
   connectedAddress,
+  perpsAccount = null,
+  solChange24hPct = null,
 }: PortfolioInsightsProps) {
   const allocations = summary?.allocations ?? [];
   const watchlistMovers = [...savedTokens]
@@ -84,6 +90,13 @@ export function PortfolioInsights({
           </ul>
         </section>
       ) : null}
+
+      <PortfolioAnalytics
+        summary={summary}
+        perpsAccount={perpsAccount}
+        savedTokens={savedTokens}
+        solChange24hPct={solChange24hPct}
+      />
 
       <div className={styles["insightsRow"]}>
         {watchlistMovers.length > 0 ? (

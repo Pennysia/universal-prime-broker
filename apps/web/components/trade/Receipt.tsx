@@ -1,6 +1,7 @@
 import { SOL_DECIMALS, SOL_MINT } from "@upb/core/fees";
 import type { Raw } from "@upb/core/model/amount";
 import type { FillRow } from "@upb/core/model/report";
+import Link from "next/link";
 import { feeDecimals, feeLabel, feeNote, feeSymbol, keyedFees } from "../../lib/report/ladder";
 import { unpricedLabel, unpricedTitle } from "../../lib/report/reasons";
 import { type BeforeFill, marketBeforeFill, receiptLadder } from "../../lib/trade/receipt";
@@ -43,11 +44,23 @@ function vsMarketWhy(before: BeforeFill): string {
   return "No reference";
 }
 
+/** Post-trade execution quality grade derived from CoinGecko candle reference bps. */
+function executionVerdict(
+  vsMarketCentiBps: bigint | null,
+): { label: string; tone: "positive" | "neutral" | "warn" } | null {
+  if (vsMarketCentiBps === null) return null;
+  if (vsMarketCentiBps <= 0n) return { label: "Beat market", tone: "positive" };
+  if (vsMarketCentiBps <= 2500n) return { label: "Tight fill", tone: "positive" };
+  if (vsMarketCentiBps <= 7500n) return { label: "Fair fill", tone: "neutral" };
+  return { label: "High impact", tone: "warn" };
+}
+
 /** The receipt: the gross ladder, fees apart, net, and the two market rows. */
 export function Receipt({ row, bookMarketOut = null }: ReceiptProps) {
   const unit = { decimals: row.buy.decimals, symbol: row.buy.symbol };
   const before = marketBeforeFill(row);
   const reference = row.reference;
+  const verdict = before.kind === "priced" ? executionVerdict(row.cost.vsMarketCentiBps) : null;
   return (
     <Card title="Receipt" aside={before.kind === "priced" ? undefined : <Status before={before} />}>
       <table className={styles["ladder"]} aria-label="Receipt">
@@ -149,6 +162,20 @@ export function Receipt({ row, bookMarketOut = null }: ReceiptProps) {
           </tr>
         </tbody>
       </table>
+      <div className={styles["postFooter"]}>
+        <div className={styles["verdictGroup"]}>
+          {verdict !== null ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : null}
+          <span>Post-trade review</span>
+        </div>
+        <div className={styles["postLinks"]}>
+          <Link href="/report" className={styles["postLink"]}>
+            Audit wallet fills →
+          </Link>
+          <Link href="/portfolio" className={styles["postLink"]}>
+            Portfolio analytics →
+          </Link>
+        </div>
+      </div>
     </Card>
   );
 }

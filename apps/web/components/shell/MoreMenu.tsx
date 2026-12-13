@@ -8,7 +8,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(markets|news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(markets|screener|news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -127,6 +127,13 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
+                  href="/screener"
+                  label="Screener"
+                  hint="Filter Solana pools & tokens by GT Score"
+                  icon={<path d="M3 5h18l-7 8v6l-4-2v-4z" />}
+                  onSelect={close}
+                />
+                <RichLink
                   href="/news"
                   label="News"
                   hint="Live crypto headlines and market briefings"
@@ -172,14 +179,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   href="/providers"
                   label="Providers"
                   hint="Every exchange and aggregator we ask"
-                  icon={
-                    <>
-                      <rect x="3" y="4" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="4" width="7" height="7" rx="1.5" />
-                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                    </>
-                  }
+                  icon={<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />}
                   onSelect={close}
                 />
               </fieldset>
@@ -198,12 +198,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   href="/how-it-works#fees"
                   label="Fees"
                   hint="What an order costs you"
-                  icon={
-                    <>
-                      <path d="M20 12l-8 8-8-8V4h8z" />
-                      <circle cx="8" cy="8" r="1.2" />
-                    </>
-                  }
+                  icon={<path d="M20 12l-8 8-8-8V4h8zM8 8h.01" />}
                   onSelect={close}
                 />
                 <RichLink
@@ -228,10 +223,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   label="Data and methodology"
                   hint="Where every number comes from"
                   icon={
-                    <>
-                      <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
-                      <path d="M7.5 15h9" />
-                    </>
+                    <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 15h9" />
                   }
                   onSelect={close}
                 />

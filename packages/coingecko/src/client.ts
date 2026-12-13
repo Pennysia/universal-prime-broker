@@ -29,10 +29,12 @@ import { createCategoryMarketsLoader } from "./endpoints/market-health";
 import { createMarketsLoader } from "./endpoints/markets";
 import { createPoolsLoader } from "./endpoints/pools";
 import { createSolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
+import { createSolanaPoolScreenerLoader } from "./endpoints/pools-screener";
 import {
   createSolanaEcosystemLoader,
   createSolanaPlatformIndexLoader,
 } from "./endpoints/solana-universe";
+import { createSolanaTokenInfoLoader } from "./endpoints/token-info";
 import { createTopHoldersLoader } from "./endpoints/top-holders";
 import { createTradesLoader } from "./endpoints/trades";
 import { createWalletTradesLoader } from "./endpoints/wallet-trades";
@@ -154,6 +156,8 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const derivatives = createDerivativesLoader(call, clock);
   const solanaTopHolders = createTopHoldersLoader(call, clock);
   const solanaTopPools = createSolanaPoolsMegafilterLoader(call, clock);
+  const solanaPoolScreener = createSolanaPoolScreenerLoader(call, clock);
+  const solanaTokenInfo = createSolanaTokenInfoLoader(call, clock);
   // `/coins/list?include_platform=true` is ~3.6 MiB (exceeds http.ts's 2 MiB default cap).
   const largeCall: CgCall = async (req, priority) => {
     const p = profile();
@@ -261,6 +265,8 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     derivatives,
     solanaTopHolders,
     solanaTopPools,
+    solanaPoolScreener,
+    solanaTokenInfo,
     async priceFill(input) {
       const p = profile();
       // Report routes answer 503 until the plan resolves; this guards a race only.

@@ -107,6 +107,10 @@ export function PortfolioView({
     () => (activeBalances ? buildPortfolioSummary(activeBalances, enriched) : null),
     [activeBalances, enriched],
   );
+  const solChange24hPct = useMemo(
+    () => enriched.find((t) => t.symbol === "SOL")?.change24hPct ?? null,
+    [enriched],
+  );
   const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
 
   const switchTab = (next: PortfolioTab) => {
@@ -156,6 +160,7 @@ export function PortfolioView({
             perpsLoading={perpsLoading}
             savedTokens={savedTokens}
             connectedAddress={connectedAddress}
+            solChange24hPct={solChange24hPct}
           />
         </div>
       ) : null}

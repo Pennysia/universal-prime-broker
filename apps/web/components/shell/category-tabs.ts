@@ -63,6 +63,7 @@ export const PRIMARY_TABS = [
 ] as const;
 
 export const DISCOVER_TABS = [
+  { href: "/screener", label: "Screener" },
   { href: "/category/trending", label: "Trending" },
   { href: "/category/hot", label: "Hot" },
   { href: "/category/gainers", label: "Top Gainers" },
@@ -109,6 +110,7 @@ const SLUG_TO_HREF: Readonly<Record<string, string>> = {
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
+  if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
   if (path === "/news" || path.startsWith("/news/")) return "/news";
   if (path === "/category/trending") return "/category/trending";
   if (path === "/category/hot") return "/category/hot";

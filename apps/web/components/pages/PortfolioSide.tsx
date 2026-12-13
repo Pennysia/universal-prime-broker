@@ -24,6 +24,7 @@ export interface UnifiedSummaryStripProps {
   readonly perpsLoading: boolean;
   readonly savedTokens: readonly EnrichedToken[];
   readonly connectedAddress: string;
+  readonly solChange24hPct?: number | null;
 }
 
 /** Unified Prime Broker account summary strip combining Spot equity, 24h move, Perp margin & PnL, and Cash. */
@@ -33,6 +34,7 @@ export function UnifiedSummaryStrip({
   perpsLoading,
   savedTokens,
   connectedAddress,
+  solChange24hPct = null,
 }: UnifiedSummaryStripProps) {
   const unifiedEquityText = computeUnifiedEquityText(
     summary?.totalReviewedUsd ?? null,
@@ -111,6 +113,8 @@ export function UnifiedSummaryStrip({
         summary={summary}
         savedTokens={savedTokens}
         connectedAddress={connectedAddress}
+        perpsAccount={perpsAccount}
+        solChange24hPct={solChange24hPct}
       />
     </section>
   );

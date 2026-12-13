@@ -57,7 +57,9 @@ export interface TokenProfileResponse {
 }
 
 export interface ProfileLoaderDeps {
-  readonly coingecko: Partial<Pick<CoinGeckoExtras, "coinProfile" | "solanaPlatformIndex">>;
+  readonly coingecko: Partial<
+    Pick<CoinGeckoExtras, "coinProfile" | "solanaPlatformIndex" | "solanaTokenInfo">
+  >;
   readonly universe?: UniverseLoader;
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
@@ -77,6 +79,10 @@ interface ResolvedTarget {
   program: "spl-token" | "token-2022" | null;
   logoUrl: string | null;
   coingeckoId: string | null;
+  description?: string | null;
+  website?: string | null;
+  x?: string | null;
+  fromOnchain?: boolean;
 }
 
 function mergeProfile(
@@ -110,15 +116,15 @@ function mergeProfile(
     marketCapUsd: cg?.marketCapUsd ?? null,
     fdvUsd: cg?.fdvUsd ?? null,
     volume24hUsd: cg?.volume24hUsd ?? null,
-    description: cg?.description ?? null,
+    description: cg?.description ?? target.description ?? null,
     links: cg?.links ?? {
-      website: null,
-      x: null,
+      website: target.website ?? null,
+      x: target.x ?? null,
       coingecko:
         cgId !== null ? `https://www.coingecko.com/en/coins/${encodeURIComponent(cgId)}` : null,
     },
     observedAt,
-    source: cg !== null ? "coingecko" : "catalog",
+    source: cg !== null || target.fromOnchain === true ? "coingecko" : "catalog",
   };
 }
 
@@ -158,20 +164,44 @@ export function createProfileLoader(deps: ProfileLoaderDeps): ProfileLoader {
       };
     }
 
-    if (isAddress(key) && deps.coingecko.solanaPlatformIndex !== undefined) {
-      const idx = await deps.coingecko.solanaPlatformIndex("interactive").catch(() => null);
-      const found = idx?.ok ? idx.value.byMint.get(toMint(key) as Mint) : undefined;
-      if (found !== undefined) {
-        return {
-          tier: "ecosystem",
-          mint: key,
-          symbol: found.symbol,
-          name: found.name,
-          decimals: null,
-          program: null,
-          logoUrl: null,
-          coingeckoId: found.id,
-        };
+    if (isAddress(key)) {
+      if (deps.coingecko.solanaPlatformIndex !== undefined) {
+        const idx = await deps.coingecko.solanaPlatformIndex("interactive").catch(() => null);
+        const found = idx?.ok ? idx.value.byMint.get(toMint(key) as Mint) : undefined;
+        if (found !== undefined) {
+          return {
+            tier: "ecosystem",
+            mint: key,
+            symbol: found.symbol,
+            name: found.name,
+            decimals: null,
+            program: null,
+            logoUrl: null,
+            coingeckoId: found.id,
+          };
+        }
+      }
+      if (deps.coingecko.solanaTokenInfo !== undefined) {
+        const infoRes = await deps.coingecko.solanaTokenInfo
+          .load(toMint(key) as Mint, "interactive")
+          .catch(() => null);
+        const info = infoRes?.ok ? infoRes.value : null;
+        if (info !== null && info.symbol !== null && info.name !== null) {
+          return {
+            tier: "ecosystem",
+            mint: key,
+            symbol: info.symbol,
+            name: info.name,
+            decimals: info.decimals,
+            program: null,
+            logoUrl: info.imageUrl,
+            coingeckoId: info.coingeckoCoinId,
+            description: info.description,
+            website: info.websites[0] ?? null,
+            x: info.twitterHandle !== null ? `https://x.com/${info.twitterHandle}` : null,
+            fromOnchain: true,
+          };
+        }
       }
       return null;
     }

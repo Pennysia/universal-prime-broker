@@ -22,7 +22,9 @@ import type { MarketChartLoader } from "./endpoints/market-chart";
 import type { CategoryMarketsLoader } from "./endpoints/market-health";
 import type { MarketsLoader } from "./endpoints/markets";
 import type { SolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
+import type { SolanaPoolScreenerLoader } from "./endpoints/pools-screener";
 import type { SolanaEcosystemLoader, SolanaPlatformIndexLoader } from "./endpoints/solana-universe";
+import type { SolanaTokenInfoLoader } from "./endpoints/token-info";
 import type { TopHoldersLoader } from "./endpoints/top-holders";
 import type { TradesLoader } from "./endpoints/trades";
 import type { WalletTradesLoader } from "./endpoints/wallet-trades";
@@ -48,4 +50,6 @@ export interface CoinGeckoExtras {
   derivatives?: DerivativesLoader;
   solanaTopHolders?: TopHoldersLoader;
   solanaTopPools?: SolanaPoolsMegafilterLoader;
+  solanaPoolScreener?: SolanaPoolScreenerLoader;
+  solanaTokenInfo?: SolanaTokenInfoLoader;
 }

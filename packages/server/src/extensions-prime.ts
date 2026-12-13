@@ -24,6 +24,7 @@ import { INTENT_SOLVERS } from "./services/intents/chains";
 import { createIntentRoutes } from "./services/intents/routes";
 import { createIntentRouter } from "./services/intents/solvers";
 import { createAnalystRoutes } from "./services/market/analyst-routes";
+import { createScreenerRoutes } from "./services/market/screener-routes";
 import { ALL_PERPS_VENUES } from "./services/perps/types";
 
 const MAX_PORTFOLIO_PRICE_AGE_MS = 300_000;
@@ -56,7 +57,7 @@ export interface PrimeExtensionsParams {
   readonly fetchFn: FetchFn;
   readonly timers: Timers;
   readonly rpc: Rpc;
-  readonly coingecko: Partial<CoinGeckoExtras>;
+  readonly coingecko: Partial<CoinGeckoExtras> & Partial<Pick<CoinGecko, "tokenPools">>;
   readonly providers: ProviderRegistry;
   readonly cache: SwrCacheFactory;
   readonly perpsAccount: PrimePerpsAccountLoader;
@@ -110,6 +111,12 @@ export function mountPrimeExtensions(params: PrimeExtensionsParams): readonly An
     clock,
     tokens: REVIEWED_TOKENS,
   });
+  const screenerRoutes = createScreenerRoutes({
+    coingecko,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+  });
 
-  return [...intentRoutes, primeAccountRoute, ...analystRoutes];
+  return [...intentRoutes, primeAccountRoute, ...analystRoutes, ...screenerRoutes];
 }

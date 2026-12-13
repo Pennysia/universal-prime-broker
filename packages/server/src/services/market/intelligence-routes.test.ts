@@ -11,6 +11,7 @@ import { createMarketProRoutes } from "./intelligence-routes";
 const NOW = unixMs(1_797_000_000_000);
 const SOL_MINT = mint("So11111111111111111111111111111111111111112");
 const ECO_MINT = mint("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
+const ONCHAIN_MINT = mint("3FKrq6mVxQ3NfSWry63MDb3gsQympsBW8pNYRX2XsfPK");
 
 function setup(opts: { failGlobal?: boolean } = {}) {
   const clock = fixedClock(NOW);
@@ -201,6 +202,37 @@ function setup(opts: { failGlobal?: boolean } = {}) {
               },
             }
           : { ok: false, reason: "not_found", retryAt: null },
+      solanaTokenInfo: {
+        async load(targetMint) {
+          if (targetMint !== ONCHAIN_MINT) {
+            return { ok: false, reason: "not_found", retryAt: null };
+          }
+          return {
+            ok: true,
+            value: {
+              mint: ONCHAIN_MINT,
+              name: "Fresh Onchain Gem",
+              symbol: "GEM",
+              decimals: 6,
+              coingeckoCoinId: null,
+              gtScore: 78,
+              gtScoreDetails: null,
+              mintAuthority: "no",
+              freezeAuthority: "no",
+              isHoneypot: "no",
+              holdersCount: 1400,
+              holderDistribution: null,
+              imageUrl: "https://coin-images.coingecko.com/coins/images/1/large/gem.png",
+              websites: ["https://gem.example/"],
+              twitterHandle: "gem_sol",
+              telegramHandle: null,
+              discordUrl: null,
+              description: "Freshly launched Solana DEX token.",
+              observedAt: NOW,
+            },
+          };
+        },
+      },
     },
   });
 
@@ -314,6 +346,18 @@ describe("market pro routes (intelligence, universe, profile)", () => {
       mint: ECO_MINT,
       symbol: "ROCKET",
       coingeckoId: "eco-rocket",
+    });
+
+    const byOnchainMint = await app.fetch(`/api/v1/tokens/${ONCHAIN_MINT}/profile`);
+    expect(byOnchainMint.status).toBe(200);
+    expect(await byOnchainMint.json()).toMatchObject({
+      tier: "ecosystem",
+      mint: ONCHAIN_MINT,
+      symbol: "GEM",
+      name: "Fresh Onchain Gem",
+      decimals: 6,
+      coingeckoId: null,
+      source: "coingecko",
     });
 
     const missing = await app.fetch("/api/v1/tokens/definitely-unknown-coin-xyz/profile");
