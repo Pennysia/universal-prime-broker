@@ -96,8 +96,8 @@ export function TokenHeader({
                 {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
                 <img
                   src="/brand/verified-badge.png"
-                  width={16}
-                  height={16}
+                  width={19}
+                  height={19}
                   alt="Verified"
                   className={styles["verified"]}
                 />

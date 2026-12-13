@@ -95,8 +95,8 @@ export function FeaturedTokenCard({ tokens }: FeaturedTokenCardProps) {
                 <img
                   className={styles["verifiedIcon"]}
                   src="/brand/verified-badge.png"
-                  width={15}
-                  height={15}
+                  width={18}
+                  height={18}
                   alt=""
                 />
                 Verified

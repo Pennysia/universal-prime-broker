@@ -158,8 +158,8 @@ export function TokenList({ tokens, sort = null, onSort }: TokenListProps) {
                     <img
                       className={styles["verified"]}
                       src="/brand/verified-badge.png"
-                      width={13}
-                      height={13}
+                      width={17}
+                      height={17}
                       alt="Verified"
                     />
                   </span>

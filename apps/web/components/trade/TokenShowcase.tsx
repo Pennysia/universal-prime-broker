@@ -161,8 +161,8 @@ export function TokenShowcase() {
                       <img
                         className={styles["verified"]}
                         src="/brand/verified-badge.png"
-                        width={15}
-                        height={15}
+                        width={18}
+                        height={18}
                         alt="Verified"
                       />
                     </span>

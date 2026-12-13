@@ -26,7 +26,7 @@ export function CopyAddress({ address }: { address: string }) {
       aria-label={`Copy address ${address}`}
       onClick={onCopy}
     >
-      <span className={styles["mono"]}>{copied ? "Copied" : shortAddress(address)}</span>
+      <span className={styles["mono"]}>{copied ? "Copied" : shortAddress(address, 6)}</span>
       <svg
         width="13"
         height="13"

@@ -32,9 +32,9 @@ export function poolUrl(pool: string): string | null {
   return isAddress(pool) ? `${GECKOTERMINAL}/solana/pools/${pool}` : null;
 }
 
-/** "So11…1112": an address shortened for a table cell. */
-export function shortAddress(text: string): string {
-  return text.length <= 10 ? text : `${text.slice(0, 4)}…${text.slice(-4)}`;
+/** "So11…1112" (or "So1111…111112" with edge = 6): an address shortened for display. */
+export function shortAddress(text: string, edge = 4): string {
+  return text.length <= edge * 2 + 2 ? text : `${text.slice(0, edge)}…${text.slice(-edge)}`;
 }
 
 /** True for an absolute https URL with no credentials. */

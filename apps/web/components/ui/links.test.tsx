@@ -4,6 +4,7 @@ import { base58Encode } from "@upb/core/model/base58";
 import { describe, expect, it } from "vitest";
 import { accountUrl, isSafeHref, poolUrl, shortAddress, tokenUrl, txUrl } from "../../lib/ui/links";
 import { markup, structure } from "../../lib/ui/testing";
+import { CopyAddress } from "./CopyAddress";
 import { ExternalLink } from "./ExternalLink";
 import { isAllowedLogo, LOCAL_TOKEN_LOGOS, TokenLogo } from "./TokenLogo";
 
@@ -27,9 +28,12 @@ describe("URL builders", () => {
     expect(actual).toBe(expected);
   });
 
-  it("shortens addresses for table cells", () => {
+  it("shortens addresses for table cells and copyable mint pills", () => {
     expect(shortAddress(SOL)).toBe("So11…1112");
+    expect(shortAddress(SOL, 6)).toBe("So1111…111112");
     expect(shortAddress("short")).toBe("short");
+    expect(shortAddress("short", 6)).toBe("short");
+    expect(markup(<CopyAddress address={SOL} />)).toContain("So1111…111112");
   });
 
   it.each([

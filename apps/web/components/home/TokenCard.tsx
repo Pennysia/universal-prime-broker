@@ -35,8 +35,8 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
               <img
                 className={styles["verified"]}
                 src="/brand/verified-badge.png"
-                width={15}
-                height={15}
+                width={18}
+                height={18}
                 alt="Verified"
               />
             </span>
