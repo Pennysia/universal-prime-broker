@@ -2,6 +2,7 @@ import Link from "next/link";
 import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
+import { DotSpark } from "../visuals/DotSpark";
 import { buildBundles } from "./extras/BundleCards";
 import { buildCategoryRows } from "./extras/category-panels";
 import styles from "./MarketOverviewSection.module.css";
@@ -12,7 +13,7 @@ export interface MarketOverviewSectionProps {
   readonly tokens: readonly EnrichedToken[];
 }
 
-/** Aligned 72/28 homepage band: 4x2 Categories card grid (left) + 6-bundle card list (right). */
+/** Aligned 72/28 homepage band: 2x4 Categories card grid (left) + borderless 6-bundle list (right). */
 export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
   const rows = buildCategoryRows(tokens);
   const bundles = buildBundles(tokens).slice(0, MAX_BUNDLES);
@@ -50,6 +51,14 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                   </span>
 
                   <span className={styles["catCardName"]}>{row.label}</span>
+
+                  <DotSpark
+                    values={row.spark24h}
+                    change={row.change24h}
+                    size="card"
+                    className={styles["catSpark"] ?? ""}
+                    label={`${row.label} 24-hour category trend`}
+                  />
 
                   <span className={styles["catCardFoot"]}>
                     <span className={styles["volVal"]}>

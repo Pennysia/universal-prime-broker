@@ -1,4 +1,4 @@
-/* Aligned 72/28 homepage band: 4x2 Categories card grid (left) + 6-bundle card list (right). */
+/* Aligned 72/28 homepage band: 2x4 Categories card grid (left) + borderless 6-bundle list (right). */
 
 .section {
   display: flex;
@@ -37,11 +37,11 @@
   white-space: nowrap;
 }
 
-/* Left column: 4x2 Categories card grid */
+/* Left column: 2x4 Categories card grid */
 .catGrid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -131,6 +131,17 @@
   color: var(--text);
 }
 
+.catCard .catSpark {
+  display: block;
+  flex: none;
+  width: calc(100% + 12px);
+  height: 54px;
+  margin: 2px -6px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .catCardFoot {
   margin-top: auto;
   display: flex;
@@ -149,7 +160,7 @@
   white-space: nowrap;
 }
 
-/* Right column: 6 bundles wrapped in one card with hero-rail inner padding */
+/* Right column: 6 bundles with hero-rail inner padding, transparent background, and no outer border */
 .bundleCard {
   position: relative;
   flex: 1;
@@ -157,9 +168,9 @@
   flex-direction: column;
   min-width: 0;
   padding: 8px 14px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  background: transparent;
 }
 
 .bundleList {
@@ -285,21 +296,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .catCard,
-  :global(:root:not([data-theme="light"])) .bundleCard {
+  :global(:root:not([data-theme="light"])) .catCard {
     background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
   }
 }
 
-:global(:root[data-theme="dark"]) .catCard,
-:global(:root[data-theme="dark"]) .bundleCard {
+:global(:root[data-theme="dark"]) .catCard {
   background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-}
-
-@media (max-width: 1180px) {
-  .catGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1020px) {
