@@ -62,11 +62,6 @@ export function MarketOverviewSection({ tokens }: MarketOverviewSectionProps) {
                     <span className={styles["volVal"]}>
                       {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
                     </span>
-                    <ChangeBadge
-                      value={row.volumeChange24h}
-                      variant="arrow"
-                      className={styles["volChange"] ?? ""}
-                    />
                   </span>
                 </Link>
               </li>

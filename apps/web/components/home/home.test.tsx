@@ -343,7 +343,7 @@ describe("StorefrontView", () => {
       "$11.4B",
       "2 up",
       "2 down",
-      ...["SOL", "JUP", "RAY", "BONK", "2h ago", "$4.20B vol", "$4.69B vol", "18.40%", "12.50%"],
+      ...["SOL", "JUP", "RAY", "BONK", "2h ago", "$4.20B vol", "$4.69B vol"],
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
@@ -353,8 +353,9 @@ describe("StorefrontView", () => {
     const logoIdx = html.indexOf('width="32"', catStart);
     const labelIdx = html.indexOf(">Token<", logoIdx);
     const volIdx = html.indexOf("$4.69B vol", labelIdx);
-    const pctIdx = html.indexOf("18.40%", volIdx);
-    expect([catStart, logoIdx, labelIdx, volIdx, pctIdx].every((i) => i > -1)).toBe(true);
+    expect([catStart, logoIdx, labelIdx, volIdx].every((i) => i > -1)).toBe(true);
+    expect(html).not.toContain("18.40%");
+    expect(html).not.toContain("12.50%");
     expect(buildNewsSlides([], sampleIntelligence()).length).toBeLessThanOrEqual(NEWS_LIMIT);
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);

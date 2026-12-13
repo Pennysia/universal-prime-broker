@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { type EnrichedToken, formatCompact } from "../../lib/market/catalog";
 import { TokenLogo } from "../ui/TokenLogo";
-import { ChangeBadge } from "../visuals/Change";
 import styles from "./CategoriesSection.module.css";
 import { buildCategoryRows } from "./extras/category-panels";
 
@@ -42,11 +41,6 @@ export function CategoriesSection({ tokens }: CategoriesSectionProps) {
                 <span className={styles["volVal"]}>
                   {row.volume24h !== null ? `${formatCompact(row.volume24h)} vol` : "—"}
                 </span>
-                <ChangeBadge
-                  value={row.volumeChange24h}
-                  variant="arrow"
-                  className={styles["volChange"] ?? ""}
-                />
               </span>
             </span>
 
