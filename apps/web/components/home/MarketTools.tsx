@@ -27,7 +27,7 @@ function Icon(p: {
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }) {
-  const s = p.size ?? 18;
+  const s = p.size ?? 20;
   return (
     <svg
       className={p.className}

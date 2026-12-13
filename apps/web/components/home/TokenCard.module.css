@@ -57,7 +57,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 16px 52px 0 16px;
+  padding: 16px 56px 0 16px;
   min-width: 0;
 }
 
@@ -218,7 +218,7 @@
 
 @media (max-width: 760px) {
   .edge .head {
-    padding: 16px calc(var(--gutter) + 38px) 0 var(--gutter);
+    padding: 16px calc(var(--gutter) + 42px) 0 var(--gutter);
   }
 
   .edge .priceRow {

@@ -24,8 +24,8 @@ export function BookmarkButton({ mint, symbol, className }: BookmarkButtonProps)
       onClick={() => toggle(mint)}
     >
       <svg
-        width="16"
-        height="16"
+        width="19"
+        height="19"
         viewBox="0 0 24 24"
         fill={saved ? "currentColor" : "none"}
         stroke="currentColor"
