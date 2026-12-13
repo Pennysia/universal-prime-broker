@@ -186,14 +186,23 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders PrimaryNav as Home -> Discover -> Category -> Market -> News with dynamic labels", () => {
+  it("renders PrimaryNav as Home -> Discover -> Category -> Market -> News with icons and mobile bottom bar", () => {
     const homeHtml = markup(<PrimaryNav pathname="/" />);
     expect(homeHtml.indexOf(">Home<")).toBeLessThan(homeHtml.indexOf(">Discover<"));
     expect(homeHtml.indexOf(">Discover<")).toBeLessThan(homeHtml.indexOf(">Category<"));
     expect(homeHtml.indexOf(">Category<")).toBeLessThan(homeHtml.indexOf(">Market<"));
     expect(homeHtml.indexOf(">Market<")).toBeLessThan(homeHtml.indexOf(">News<"));
-    expect(homeHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
+    expect(homeHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>.*Home/);
+    expect((homeHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
     expect(homeHtml).not.toMatch(/ style\s*=/);
+
+    const mobileHtml = markup(
+      <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
+    );
+    expect(mobileHtml).toContain('aria-label="Mobile navigation"');
+    expect(mobileHtml).toContain("Stablecoin");
+    expect(mobileHtml).toContain('href="/category/meme"');
+    expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const stableHtml = markup(
       <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
@@ -215,7 +224,7 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(trendingHtml).toContain('href="/new-tokens"');
 
     const newHtml = markup(<PrimaryNav pathname="/new-tokens" />);
-    expect(newHtml).toContain("<span>Newly Listed</span>");
+    expect(newHtml).toContain(">Newly Listed</span>");
     expect(newHtml).toContain(">Category<");
 
     const tokenHtml = markup(<PrimaryNav pathname="/t/SOL" />);

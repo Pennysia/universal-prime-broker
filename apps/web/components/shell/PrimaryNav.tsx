@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { usePopover } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
-import { DISCOVER_TABS, PRIMARY_TABS, resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
+import { DISCOVER_TABS, resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
 import styles from "./PrimaryNav.module.css";
 
 interface NavDropdownItem {
@@ -15,6 +15,8 @@ interface NavDropdownItem {
 
 export interface PrimaryNavProps {
   readonly pathname?: string | null;
+  /** Render inline in the desktop/tablet header or as the fixed mobile bottom tab bar. */
+  readonly variant?: "header" | "bottom";
   /** Opens a dropdown immediately (used in unit tests). */
   readonly initialOpenMenu?: "category" | "discover";
 }
@@ -24,12 +26,31 @@ function resolveNavActive(pathname: string | null): string | null {
   return resolveCategoryTabHref(pathname);
 }
 
+function NavIcon({ children, size }: { readonly children: ReactNode; readonly size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
 function NavDropdown({
   defaultLabel,
   ariaLabel,
   icon,
   items,
   activeHref,
+  bottom,
   initialOpen = false,
 }: {
   readonly defaultLabel: string;
@@ -37,6 +58,7 @@ function NavDropdown({
   readonly icon: ReactNode;
   readonly items: readonly NavDropdownItem[];
   readonly activeHref: string | null;
+  readonly bottom: boolean;
   readonly initialOpen?: boolean;
 }) {
   const { open, setOpen, toggle, ref } = usePopover();
@@ -46,11 +68,12 @@ function NavDropdown({
   const isActive = activeItem !== undefined;
 
   return (
-    <div className={styles["anchor"]} ref={ref}>
+    <div className={cx(styles["anchor"], bottom && styles["anchorBottom"])} ref={ref}>
       <button
         type="button"
         className={cx(
           styles["dropBtn"],
+          bottom && styles["tabItem"],
           isActive && styles["linkOn"],
           shown && styles["dropBtnOpen"],
         )}
@@ -59,28 +82,34 @@ function NavDropdown({
         aria-label={ariaLabel}
         onClick={toggle}
       >
-        <span className={styles["dropIcon"]} aria-hidden="true">
+        <span className={styles["navIcon"]} aria-hidden="true">
           {icon}
         </span>
-        <span>{label}</span>
-        <svg
-          className={cx(styles["chev"], shown && styles["chevOpen"])}
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className={styles["navLabel"]}>{label}</span>
+        {bottom ? null : (
+          <svg
+            className={cx(styles["chev"], shown && styles["chevOpen"])}
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        )}
       </button>
 
       {shown ? (
-        <div className={styles["menu"]} role="menu" aria-label={ariaLabel}>
+        <div
+          className={cx(styles["menu"], bottom && styles["menuBottom"])}
+          role="menu"
+          aria-label={ariaLabel}
+        >
           {items.map((item) => {
             const current = item.href === activeHref;
             return (
@@ -120,27 +149,42 @@ function NavDropdown({
 }
 
 /**
- * Topbar primary navigation beside the logo: Home, Market, News, Category dropdown (8 token
- * categories), and Discover dropdown (Trending, Hot, Top Gainers, Newly Listed). Each dropdown
- * adopts the active item's label when on a route inside that menu and reverts otherwise.
+ * Primary navigation (Home, Discover, Category, Market, News) with icons on every item.
+ * Renders beside the logo on desktop/tablet (`variant="header"`) and as the fixed bottom footer
+ * tab bar on mobile (`variant="bottom"`).
  */
-export function PrimaryNav({ pathname: pathnameProp, initialOpenMenu }: PrimaryNavProps = {}) {
+export function PrimaryNav({
+  pathname: pathnameProp,
+  variant = "header",
+  initialOpenMenu,
+}: PrimaryNavProps = {}) {
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
-
-  const homeTab = PRIMARY_TABS[0];
-  const trailingTabs = PRIMARY_TABS.slice(1);
+  const bottom = variant === "bottom";
+  const iconSize = bottom ? 19 : 15;
 
   return (
-    <nav className={styles["nav"]} aria-label="Primary">
+    <nav
+      className={cx(styles["nav"], bottom && styles["navBottom"])}
+      aria-label={bottom ? "Mobile navigation" : "Primary"}
+    >
       <Link
-        href={homeTab.href}
-        className={cx(styles["link"], homeTab.href === active && styles["linkOn"])}
-        aria-current={homeTab.href === active ? "page" : undefined}
+        href="/"
+        className={cx(
+          styles["link"],
+          bottom && styles["tabItem"],
+          active === "/" && styles["linkOn"],
+        )}
+        aria-current={active === "/" ? "page" : undefined}
         prefetch={false}
       >
-        {homeTab.label}
+        <span className={styles["navIcon"]} aria-hidden="true">
+          <NavIcon size={iconSize}>
+            <path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />
+          </NavIcon>
+        </span>
+        <span className={styles["navLabel"]}>Home</span>
       </Link>
 
       <NavDropdown
@@ -148,21 +192,12 @@ export function PrimaryNav({ pathname: pathnameProp, initialOpenMenu }: PrimaryN
         ariaLabel="Discover"
         items={DISCOVER_TABS}
         activeHref={active}
+        bottom={bottom}
         initialOpen={initialOpenMenu === "discover"}
         icon={
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
+          <NavIcon size={iconSize}>
             <path d="M12 3c.8 3.1 4.2 4.6 5.2 8.2.8 2.8-.6 6-3.2 7.5a5.8 5.8 0 0 1-8.2-5.2c0-2.1 1-4.1 2.2-5.6.2 1.6 1 2.6 2 3.1-.5-2.6.2-5.6 2-8z" />
-          </svg>
+          </NavIcon>
         }
       />
 
@@ -171,38 +206,53 @@ export function PrimaryNav({ pathname: pathnameProp, initialOpenMenu }: PrimaryN
         ariaLabel="Category"
         items={TYPE_TABS}
         activeHref={active}
+        bottom={bottom}
         initialOpen={initialOpenMenu === "category"}
         icon={
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
+          <NavIcon size={iconSize}>
             <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
             <circle cx="16.8" cy="7.2" r="3.3" />
             <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
             <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25" />
-          </svg>
+          </NavIcon>
         }
       />
 
-      {trailingTabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={cx(styles["link"], tab.href === active && styles["linkOn"])}
-          aria-current={tab.href === active ? "page" : undefined}
-          prefetch={false}
-        >
-          {tab.label}
-        </Link>
-      ))}
+      <Link
+        href="/markets"
+        className={cx(
+          styles["link"],
+          bottom && styles["tabItem"],
+          active === "/markets" && styles["linkOn"],
+        )}
+        aria-current={active === "/markets" ? "page" : undefined}
+        prefetch={false}
+      >
+        <span className={styles["navIcon"]} aria-hidden="true">
+          <NavIcon size={iconSize}>
+            <path d="M4 18V6M4 18h16M8 14l3-4 3 2.5 5-6" />
+          </NavIcon>
+        </span>
+        <span className={styles["navLabel"]}>Market</span>
+      </Link>
+
+      <Link
+        href="/news"
+        className={cx(
+          styles["link"],
+          bottom && styles["tabItem"],
+          active === "/news" && styles["linkOn"],
+        )}
+        aria-current={active === "/news" ? "page" : undefined}
+        prefetch={false}
+      >
+        <span className={styles["navIcon"]} aria-hidden="true">
+          <NavIcon size={iconSize}>
+            <path d="M5 5h11a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1zm12 4h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3" />
+          </NavIcon>
+        </span>
+        <span className={styles["navLabel"]}>News</span>
+      </Link>
     </nav>
   );
 }

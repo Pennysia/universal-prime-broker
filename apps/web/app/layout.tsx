@@ -57,6 +57,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {children}
       <HapticFeedback />
       <SiteFooter />
+      <PrimaryNav variant="bottom" />
     </>
   );
 

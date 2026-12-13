@@ -9,6 +9,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .header,
+  .topBar,
   .statsRow,
   .statsInner {
     transition: none;
@@ -46,8 +47,13 @@
 
 .topBar {
   width: 100%;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
   background: var(--bg);
+  transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.topBarScrolled {
+  border-bottom-color: var(--border);
 }
 
 .wrap {
@@ -65,9 +71,9 @@
 
 .main {
   display: grid;
-  grid-template-columns: auto 1fr minmax(220px, 320px) auto;
+  grid-template-columns: auto auto minmax(220px, 1fr) auto;
   grid-template-areas: "logo primary search account";
-  column-gap: 14px;
+  column-gap: 20px;
   align-items: center;
   min-height: var(--topbar-h);
   margin-top: var(--search-gap);
@@ -175,13 +181,15 @@
 
   .main {
     grid-template-columns: 1fr auto auto;
-    grid-template-rows: 52px auto;
-    grid-template-areas:
-      "logo search account"
-      "primary primary primary";
+    grid-template-rows: 52px;
+    grid-template-areas: "logo search account";
     column-gap: 6px;
-    row-gap: 4px;
-    padding-bottom: 10px;
+    row-gap: 0;
+    padding-bottom: 8px;
+  }
+
+  .primary {
+    display: none;
   }
 
   .actions {

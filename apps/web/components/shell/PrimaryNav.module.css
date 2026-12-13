@@ -5,6 +5,10 @@
   min-width: 0;
 }
 
+.navBottom {
+  display: none;
+}
+
 .link,
 .dropBtn {
   display: inline-flex;
@@ -50,11 +54,17 @@
   align-items: center;
 }
 
-.dropIcon {
+.navIcon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
+}
+
+.navLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chev {
@@ -121,7 +131,7 @@
 
 @media (max-width: 1279px) {
   .nav {
-    gap: 22px;
+    gap: 20px;
   }
 }
 
@@ -134,26 +144,59 @@
 }
 
 @media (max-width: 760px) {
-  .nav {
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .link,
-  .dropBtn {
-    font-size: var(--text-md);
-  }
-
-  .dropIcon {
-    display: none;
-  }
-
-  .menu {
+  .navBottom {
     position: fixed;
-    top: calc(var(--header-h) + 4px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    width: 100%;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .anchorBottom {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tabItem {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 4px 2px;
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    line-height: 1.1;
+  }
+
+  .tabItem.linkOn {
+    font-weight: var(--weight-bold);
+  }
+
+  .tabItem .navLabel {
+    max-width: 100%;
+  }
+
+  .menuBottom {
+    position: fixed;
+    top: auto;
+    bottom: calc(66px + env(safe-area-inset-bottom));
     left: 12px;
     right: 12px;
     min-width: 0;
+    max-height: 60dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

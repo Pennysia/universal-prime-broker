@@ -153,6 +153,7 @@
   :root {
     --gutter: 16px;
     --catbar-foot: 10px;
+    --header-h: calc(var(--statsbar-h) + var(--card-gap) + var(--search-gap) + 60px);
   }
 }
 

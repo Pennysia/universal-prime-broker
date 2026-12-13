@@ -111,6 +111,6 @@
 
 @media (max-width: 760px) {
   .footer {
-    padding: var(--space-5) var(--gutter) var(--space-6);
+    padding: var(--space-5) var(--gutter) calc(84px + env(safe-area-inset-bottom));
   }
 }
