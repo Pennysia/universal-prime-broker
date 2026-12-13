@@ -2,6 +2,7 @@ import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
+import { DIRECT_VENUE_IDS } from "../direct/entries";
 import {
   buildRegistry,
   PROVIDER_ENTRIES,
@@ -71,7 +72,7 @@ describe("ZEROX_ENTRY", () => {
       "lifi",
       "relay",
       "debridge",
-      "direct_amm",
+      ...DIRECT_VENUE_IDS,
     ]);
     expect(registry.rules()).toContainEqual(ZEROX_RULES[0]);
   });

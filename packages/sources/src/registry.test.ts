@@ -1,7 +1,6 @@
 import { address } from "@solana/kit";
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import type { ProviderCredential, Secret } from "@upb/core/model/runtime";
-import { DIRECT_AMM_RULES } from "@upb/solana/amm/registry";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
@@ -9,6 +8,7 @@ import { BINANCE_RULES } from "./binance/rules";
 import { BITGET_RULES } from "./bitget/rules";
 import { DELORA_RULES } from "./delora/program";
 import { DFLOW_RULES } from "./dflow/rules";
+import { DIRECT_VENUE_IDS, rulesForDirectVenue } from "./direct/entries";
 import { HASHFLOW_RULES } from "./hashflow/rules";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { JUPITERZ_RULES } from "./jupiterz/program";
@@ -78,6 +78,17 @@ const TEST_ED25519_SEED = Buffer.from(
 const keyed: ProviderEntry = { id: "dflow", key: "required", create: () => fake("dflow") };
 const keylessEntries = PROVIDER_ENTRIES.filter((e) => e.key !== "required");
 
+const ALL_DIRECT_RULES = DIRECT_VENUE_IDS.flatMap((id) => rulesForDirectVenue(id));
+const KEYLESS_IDS = [
+  "jupiter",
+  "raptor",
+  "raydium",
+  "lifi",
+  "relay",
+  "debridge",
+  ...DIRECT_VENUE_IDS,
+];
+
 describe("createProviderRegistry", () => {
   it("serves keyless providers in provider order with their rules", () => {
     const registry = createProviderRegistry(keyless, deps);
@@ -88,13 +99,14 @@ describe("createProviderRegistry", () => {
       ["lifi", "aggregator", false, false],
       ["relay", "intent", false, false],
       ["debridge", "intent", false, false],
-      ["direct_amm", "amm", false, false],
+      ...DIRECT_VENUE_IDS.map((id) => [id, "amm", false, false]),
     ]);
     expect(registry.get("raptor")?.id).toBe("raptor");
     expect(registry.get("lifi")?.id).toBe("lifi");
     expect(registry.get("relay")?.id).toBe("relay");
     expect(registry.get("debridge")?.id).toBe("debridge");
-    expect(registry.get("direct_amm")?.id).toBe("direct_amm");
+    expect(registry.get("orca")?.id).toBe("orca");
+    expect(registry.get("raydium_cpmm")?.id).toBe("raydium_cpmm");
     expect(registry.get("zerox")).toBeNull();
     expect(registry.rules()).toEqual([
       ...JUPITER_RULES,
@@ -103,53 +115,32 @@ describe("createProviderRegistry", () => {
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
-      ...DIRECT_AMM_RULES,
+      ...ALL_DIRECT_RULES,
     ]);
   });
 
   it("takes an optional Jupiter key without changing what is enabled", () => {
     const registry = createProviderRegistry({ jupiter: credential("k") }, deps);
-    expect(registry.list().map((p) => p.id)).toEqual([
-      "jupiter",
-      "raptor",
-      "raydium",
-      "lifi",
-      "relay",
-      "debridge",
-      "direct_amm",
-    ]);
+    expect(registry.list().map((p) => p.id)).toEqual(KEYLESS_IDS);
   });
 
   it("stays on the fail-closed stand-in until the composition root passes its deps", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists all 19 providers: keyless enabled and keyed as needsKey without credentials", () => {
+  it("lists all 40 providers: keyless enabled and keyed as needsKey without credentials", () => {
     expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
-    expect(providerAvailability(keyless)).toEqual([
-      { id: "jupiter", enabled: true, needsKey: false },
-      { id: "raptor", enabled: true, needsKey: false },
-      { id: "raydium", enabled: true, needsKey: false },
-      { id: "zerox", enabled: false, needsKey: true },
-      { id: "titan", enabled: false, needsKey: true },
-      { id: "okx", enabled: false, needsKey: true },
-      { id: "dflow", enabled: false, needsKey: true },
-      { id: "bitget", enabled: false, needsKey: true },
-      { id: "binance", enabled: false, needsKey: true },
-      { id: "hashflow", enabled: false, needsKey: true },
-      { id: "liquidmesh", enabled: false, needsKey: true },
-      { id: "jupiterz", enabled: false, needsKey: true },
-      { id: "oneinch", enabled: false, needsKey: true },
-      { id: "delora", enabled: false, needsKey: true },
-      { id: "sunrise", enabled: false, needsKey: true },
-      { id: "lifi", enabled: true, needsKey: false },
-      { id: "relay", enabled: true, needsKey: false },
-      { id: "debridge", enabled: true, needsKey: false },
-      { id: "direct_amm", enabled: true, needsKey: false },
-    ]);
+    const keylessSet = new Set<string>(KEYLESS_IDS);
+    expect(providerAvailability(keyless)).toEqual(
+      PROVIDER_ORDER.map((id) => ({
+        id,
+        enabled: keylessSet.has(id),
+        needsKey: !keylessSet.has(id),
+      })),
+    );
   });
 
-  it("enables all 19 providers in PROVIDER_ORDER when every credential is complete", () => {
+  it("enables all 40 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
@@ -188,7 +179,7 @@ describe("createProviderRegistry", () => {
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
-      ...DIRECT_AMM_RULES,
+      ...ALL_DIRECT_RULES,
     ]);
   });
 });
@@ -218,7 +209,7 @@ describe("buildRegistry", () => {
       "lifi",
       "relay",
       "debridge",
-      "direct_amm",
+      ...DIRECT_VENUE_IDS,
     ]);
     expect(registry.rules()).toContain(RULE);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markup } from "../../lib/ui/testing";
-import { offerGroupOf } from "./provider-groups";
+import { canExecutePerpsAction, offerGroupOf, venueDisplayName } from "./provider-groups";
 import {
   concentrationTone,
   type TopHolderEntry,
@@ -25,8 +25,15 @@ function makeHolders(count: number): TopHolderEntry[] {
 }
 
 describe("TopHoldersPanel", () => {
-  it("maps direct_amm into DEXs provider group and classifies concentration thresholds", () => {
-    expect(offerGroupOf("direct_amm")).toBe("dexs");
+  it("maps direct on-chain Solana venues into protocol group, maps GMTrade perps, and classifies concentration thresholds", () => {
+    expect(offerGroupOf("jupiter")).toBe("dexs");
+    expect(offerGroupOf("raydium_cpmm")).toBe("protocol");
+    expect(offerGroupOf("orca")).toBe("protocol");
+    expect(offerGroupOf("meteora_dlmm")).toBe("protocol");
+    expect(offerGroupOf("sanctum")).toBe("protocol");
+    expect(offerGroupOf("manifest")).toBe("protocol");
+    expect(venueDisplayName("gmtrade")).toBe("GMTrade");
+    expect(canExecutePerpsAction("gmtrade", "open")).toBe(false);
     expect(concentrationTone(24.9)).toBe("low");
     expect(concentrationTone(30)).toBe("mod");
     expect(concentrationTone(59.9)).toBe("mod");

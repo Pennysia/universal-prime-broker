@@ -84,6 +84,21 @@ describe("parseTitanRoute", () => {
     expect(result.hops.map((h) => h.shareBps)).toEqual([6_000, 4_000]);
   });
 
+  it("accepts a split route with 1-base-unit integer floor dust per split leg", () => {
+    const steps = [
+      step({ inAmount: 998_739_174, outAmount: 100_654_880, allocPpb: 998_739_174 }),
+      step({
+        ammKey: POOL_B,
+        label: "Meteora DLMM",
+        inAmount: 1_260_825,
+        outAmount: 127_078,
+        allocPpb: 1_260_826,
+      }),
+    ];
+    const result = parseTitanRoute(steps, request, raw(100_781_959n));
+    expect(result.ok).toBe(true);
+  });
+
   it("accepts a diamond split route", () => {
     const steps = [
       step({

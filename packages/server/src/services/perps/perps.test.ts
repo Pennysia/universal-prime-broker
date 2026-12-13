@@ -20,70 +20,29 @@ const NOW = unixMs(1_760_000_000_000);
 const okJson = (v: unknown): Response => new Response(JSON.stringify(v), { status: 200 });
 
 const samplePacifica = () => ({
-  info: {
-    success: true,
-    data: [
-      {
-        symbol: "SOL",
-        tick_size: "0.01",
-        lot_size: "0.1",
-        max_leverage: 20,
-        min_order_size: "10",
-        max_order_size: "500000",
-      },
-    ],
-  },
-  prices: {
-    success: true,
-    data: [
-      {
-        symbol: "SOL",
-        mark: "100.5",
-        oracle: "100.4",
-        funding: "0.0000125",
-        next_funding: "0.0000125",
-        open_interest: "500000",
-      },
-    ],
-  },
+  info: JSON.parse(
+    '{"success":true,"data":[{"symbol":"SOL","tick_size":"0.01","lot_size":"0.1","max_leverage":20,"min_order_size":"10","max_order_size":"500000"}]}',
+  ) as Record<string, unknown>,
+  prices: JSON.parse(
+    '{"success":true,"data":[{"symbol":"SOL","mark":"100.5","oracle":"100.4","funding":"0.0000125","next_funding":"0.0000125","open_interest":"500000"}]}',
+  ) as Record<string, unknown>,
   fees: { success: true, data: [{ level: 0, taker_fee_rate: "0.0004" }] },
 });
 
-const samplePhoenix = () => ({
-  markets: [
-    {
-      symbol: "SOL",
-      marketStatus: "active",
-      takerFee: 0.00035,
-      leverageTiers: [{ maxLeverage: 15, maxSizeBaseLots: 100000 }],
-      riskFactors: { maintenanceBps: 200 },
-      fundingIntervalSeconds: 3600,
-      minNotionalUsd: "10",
-      statsSnapshot: {
-        markPrice: "100.2",
-        indexPrice: "100.4",
-        fundingRatePercentage: "0.002",
-        openInterestUsd: "40000000",
-      },
-    },
-  ],
-});
+const samplePhoenix = () =>
+  JSON.parse(
+    '{"markets":[{"symbol":"SOL","marketStatus":"active","takerFee":0.00035,"leverageTiers":[{"maxLeverage":15,"maxSizeBaseLots":100000}],"riskFactors":{"maintenanceBps":200},"fundingIntervalSeconds":3600,"minNotionalUsd":"10","statsSnapshot":{"markPrice":"100.2","indexPrice":"100.4","fundingRatePercentage":"0.002","openInterestUsd":"40000000"}}]}',
+  ) as Record<string, unknown>;
 
-const sampleJupiter = () => ({
-  markets: [
-    {
-      symbol: "SOL-PERP",
-      markPrice: "100.3",
-      indexPrice: "100.4",
-      fundingRateHourlyBps: 0.45,
-      openInterestUsd: "120000000",
-      maxLeverage: 50,
-      minNotionalUsd: "10",
-      takerFeeBps: 6,
-      maintenanceMarginBps: 100,
-    },
-  ],
-});
+const sampleJupiter = () =>
+  JSON.parse(
+    '{"markets":[{"symbol":"SOL-PERP","markPrice":"100.3","indexPrice":"100.4","fundingRateHourlyBps":0.45,"openInterestUsd":"120000000","maxLeverage":50,"minNotionalUsd":"10","takerFeeBps":6,"maintenanceMarginBps":100}]}',
+  ) as Record<string, unknown>;
+
+const sampleGmtrade = () =>
+  JSON.parse(
+    `[{"ticker_id":"SOL/USD[USDC-USDC]","base_currency":"SOL","target_currency":"USD","product_type":"Perpetual","last_price":100.25,"liquidity_in_usd":900000,"open_interest":80000000,"funding_rate":0.002,"next_funding_rate_timestamp":${Math.floor(NOW / 1_000) + 3_600},"funding_interval_minutes":60}]`,
+  ) as unknown[];
 
 function makeMarket(overrides: Partial<PerpsMarket> = {}): PerpsMarket {
   return {
@@ -167,6 +126,7 @@ describe("perps/venues & parse", () => {
         const url = String(input);
         if (url.includes("pacifica")) return new Response("error", { status: 503 });
         if (url.includes("phoenix")) return new Response("rate limited", { status: 429 });
+        if (url.includes("gmxapi")) return new Response("error", { status: 503 });
         return new Response("not json{{{", { status: 200 });
       },
     });
@@ -179,6 +139,7 @@ describe("perps/venues & parse", () => {
       { ok: false, venue: "pacifica", reason: "unreachable" },
       { ok: false, venue: "phoenix", reason: "rate_limited" },
       { ok: false, venue: "jupiter_perps", reason: "bad_response" },
+      { ok: false, venue: "gmtrade", reason: "unreachable" },
     ]);
     // Failed calls are not cached: retrying hits upstream again.
     const callsBefore = calls;
@@ -218,17 +179,19 @@ describe("perps/venues & parse", () => {
               : pac.info;
           return new Response(JSON.stringify(body), { status: 200 });
         }
-        return new Response(JSON.stringify(sampleJupiter()), { status: 200 });
+        if (url.includes("gmxapi")) return okJson(sampleGmtrade());
+        return okJson(sampleJupiter());
       },
     });
 
     const pending = registry.listAll(new AbortController().signal, SOLANA_NATIVE_PERPS_VENUES);
-    // Let fast venues (pacifica, jupiter_perps) finish Response.json() before firing phoenix's hung timer.
+    // Let fast venues finish Response.json() before firing phoenix's hung timer.
     await new Promise<void>((r) => setImmediate(r));
     timers.tick(2_000);
     const first = await pending;
     expect(first.find((r) => r.venue === "pacifica")?.ok).toBe(true);
     expect(first.find((r) => r.venue === "jupiter_perps")?.ok).toBe(true);
+    expect(first.find((r) => r.venue === "gmtrade")?.ok).toBe(true);
     expect(first.find((r) => r.venue === "phoenix")).toEqual({
       ok: false,
       venue: "phoenix",
@@ -364,6 +327,7 @@ describe("perps/routes", () => {
         return opts.failPhoenix ? new Response("down", { status: 503 }) : okJson(samplePhoenix());
       }
       if (url.includes("jup.ag")) return okJson(sampleJupiter());
+      if (url.includes("gmxapi")) return okJson(sampleGmtrade());
       if (opts.includeOmnichain) {
         const hit = Object.entries(OMNI_FIXTURES).find(([needle]) => url.includes(needle));
         if (hit !== undefined) return new Response(hit[1], { status: 200 });
@@ -394,7 +358,11 @@ describe("perps/routes", () => {
       marketsBySymbol: Record<string, PerpsMarket[]>;
       venues: { venue: string; ok: boolean }[];
     };
-    expect(body.marketsBySymbol["SOL"]?.map((m) => m.venue)).toEqual(["pacifica", "jupiter_perps"]);
+    expect(body.marketsBySymbol["SOL"]?.map((m) => m.venue)).toEqual([
+      "pacifica",
+      "jupiter_perps",
+      "gmtrade",
+    ]);
     expect(body.venues.find((v) => v.venue === "phoenix")?.ok).toBe(false);
 
     const outage = setup({ failAll: true });
@@ -426,9 +394,14 @@ describe("perps/routes", () => {
       refusals: unknown[];
       guardrails: { perpsEnabled: boolean; maxLeverage: number; maxNotionalUsd: number };
     };
-    expect(body.previews).toHaveLength(3);
-    // Ranked lowest all-in cost first for a long: phoenix < jupiter_perps < pacifica
-    expect(body.previews.map((p) => p.venue)).toEqual(["phoenix", "jupiter_perps", "pacifica"]);
+    expect(body.previews).toHaveLength(4);
+    // Ranked lowest all-in cost first for a long: phoenix < gmtrade < jupiter_perps < pacifica
+    expect(body.previews.map((p) => p.venue)).toEqual([
+      "phoenix",
+      "gmtrade",
+      "jupiter_perps",
+      "pacifica",
+    ]);
     expect(body.previews[0]?.sizeUsd).toBe("500");
     expect(body.previews[0]?.estimatedFeeUsd).toBe("0.175");
     expect(body.previews[0]?.fundingHourlyBps).toBe(0.2);
@@ -465,7 +438,7 @@ describe("perps/routes", () => {
     expect(disabledRes.status).toBe(503);
   });
 
-  it("lists and ranks all 7 Solana-native and omnichain venues on /markets and /preview", async () => {
+  it("lists and ranks all 8 Solana-native and omnichain venues on /markets and /preview", async () => {
     const { app } = setup({ includeOmnichain: true });
     const mRes = await app.fetch("/api/v1/perps/markets");
     expect(mRes.status).toBe(200);
@@ -488,7 +461,7 @@ describe("perps/routes", () => {
     expect(pRes.status).toBe(200);
     const pBody = (await pRes.json()) as { previews: { venue: string }[]; refusals: unknown[] };
     expect(pBody.refusals).toHaveLength(0);
-    expect(pBody.previews).toHaveLength(7);
+    expect(pBody.previews).toHaveLength(8);
     expect(pBody.previews[0]?.venue).toBe("lighter");
     expect(pBody.previews[pBody.previews.length - 1]?.venue).toBe("pacifica");
   });

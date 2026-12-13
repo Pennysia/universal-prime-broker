@@ -25,7 +25,28 @@ export type ProviderId =
   | "lifi"
   | "relay"
   | "debridge"
-  | "direct_amm";
+  | "raydium_cpmm"
+  | "raydium_amm"
+  | "raydium_clmm"
+  | "orca"
+  | "meteora_dlmm"
+  | "meteora_damm_v2"
+  | "meteora_damm_v1"
+  | "meteora_dbc"
+  | "pumpswap"
+  | "pumpfun"
+  | "launchlab"
+  | "pancakeswap"
+  | "byreal"
+  | "saber"
+  | "sanctum"
+  | "sanctum_infinity"
+  | "manifest"
+  | "archer"
+  | "deriverse"
+  | "dooar"
+  | "metadao"
+  | "omnipair";
 /** aggregator: routes over pools; rfq: market maker signs firm price; intent: solver/cross-chain; amm: direct on-chain. */
 export type ProviderKind = "aggregator" | "rfq" | "intent" | "amm";
 
@@ -48,7 +69,28 @@ export const PROVIDER_ORDER: readonly ProviderId[] = [
   "lifi",
   "relay",
   "debridge",
-  "direct_amm",
+  "raydium_cpmm",
+  "raydium_amm",
+  "raydium_clmm",
+  "orca",
+  "meteora_dlmm",
+  "meteora_damm_v2",
+  "meteora_damm_v1",
+  "meteora_dbc",
+  "pumpswap",
+  "pumpfun",
+  "launchlab",
+  "pancakeswap",
+  "byreal",
+  "saber",
+  "sanctum",
+  "sanctum_infinity",
+  "manifest",
+  "archer",
+  "deriverse",
+  "dooar",
+  "metadao",
+  "omnipair",
 ];
 
 export interface QuoteRequest {

@@ -87,7 +87,9 @@ export function TokenShowcase() {
 
         <div className={cx(styles["promo"], styles["promoViolet"])}>
           <div className={styles["promoStrip"]}>
-            <span className={styles["promoLead"]}>11 Liquidity Sources</span>
+            <span className={styles["promoLead"]}>
+              {PROVIDER_PROFILES.length} Liquidity Sources
+            </span>
             <span className={styles["promoSep"]} aria-hidden="true" />
             <span className={styles["promoNote"]}>Aggregators, AMMs, and RFQ makers</span>
             <Link href="/providers" className={styles["promoCta"]}>

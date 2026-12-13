@@ -11,6 +11,7 @@ export type PerpsAccountVenueId =
   | "pacifica"
   | "phoenix"
   | "jupiter_perps"
+  | "gmtrade"
   | "hyperliquid"
   | "orderly"
   | "lighter"
@@ -150,6 +151,7 @@ export const PERPS_ACCOUNT_VENUE_LABELS: Readonly<Record<PerpsAccountVenueId, st
   pacifica: "Pacifica",
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
+  gmtrade: "GMTrade",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",

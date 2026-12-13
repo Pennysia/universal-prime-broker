@@ -56,8 +56,13 @@ describe("Pennysia shell and showcase components", () => {
 
 describe("Pennysia provider catalog and pages", () => {
   it("covers every provider in PROVIDER_ORDER", () => {
+    expect(PROVIDER_PROFILES).toHaveLength(40);
     expect(PROVIDER_PROFILES.map((p) => p.id)).toEqual([...PROVIDER_ORDER]);
     expect(providerProfile("unknown-provider")).toBeNull();
+    expect(providerProfile("direct_amm")).toBeNull();
+    expect(providerProfile("raydium_cpmm")?.name).toBe("Raydium CPMM");
+    expect(providerProfile("sanctum_infinity")?.name).toBe("Sanctum Infinity");
+    expect(providerProfile("omnipair")?.name).toBe("Omnipair");
   });
 
   it("renders /providers and /providers/[id] without inline styles", () => {
@@ -69,6 +74,11 @@ describe("Pennysia provider catalog and pages", () => {
     expect(dirHtml).toContain("<h1>Providers</h1>");
     expect(dirHtml).toContain("Jupiter");
     expect(dirHtml).toContain("Hashflow");
+    expect(dirHtml).toContain("Raydium CPMM");
+    expect(dirHtml).toContain("Orca Whirlpool");
+    expect(dirHtml).toContain("Sanctum Infinity");
+    expect(dirHtml).toContain("Manifest");
+    expect(dirHtml).toContain("GMTrade");
     expect(dirHtml).not.toMatch(/ style\s*=/);
 
     const jup = providerProfile("jupiter");

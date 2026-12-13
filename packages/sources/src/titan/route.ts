@@ -110,6 +110,7 @@ export function parseTitanRoute(
   let sellAllocSum = 0;
   let sellCount = 0;
   let buyOutSum = 0n;
+  let buyCount = 0;
   for (const s of steps) {
     if (s.inMint === request.sell) {
       sellInSum += s.inAmount;
@@ -118,13 +119,19 @@ export function parseTitanRoute(
     }
     if (s.outMint === request.buy) {
       buyOutSum += s.outAmount;
+      buyCount += 1;
     }
   }
-  if (sellInSum !== request.amount) return { ok: false, reason: "route_amount" };
+  // Split legs floor integer amounts per leg by at most 1 base unit each; single-leg must match exact.
+  const sellDust = sellCount > 1 ? BigInt(sellCount) : 0n;
+  if (sellInSum > request.amount || request.amount - sellInSum > sellDust) {
+    return { ok: false, reason: "route_amount" };
+  }
   if (sellAllocSum > PPB_TOTAL || sellAllocSum < PPB_TOTAL - sellCount) {
     return { ok: false, reason: "route_alloc" };
   }
-  if (buyOutSum < quotedOut) return { ok: false, reason: "route_out_amount" };
+  const buyDust = buyCount > 1 ? BigInt(buyCount) : 0n;
+  if (buyOutSum + buyDust < quotedOut) return { ok: false, reason: "route_out_amount" };
 
   return {
     ok: true,

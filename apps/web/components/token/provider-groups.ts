@@ -32,7 +32,6 @@ const PROVIDER_GROUP: Readonly<Record<ProviderId, Exclude<OfferFilterGroup, "all
   delora: "dexs",
   sunrise: "dexs",
   lifi: "dexs",
-  direct_amm: "dexs",
   oneinch: "intent",
   dflow: "intent",
   relay: "intent",
@@ -40,6 +39,28 @@ const PROVIDER_GROUP: Readonly<Record<ProviderId, Exclude<OfferFilterGroup, "all
   hashflow: "mm",
   jupiterz: "mm",
   raydium: "protocol",
+  raydium_cpmm: "protocol",
+  raydium_amm: "protocol",
+  raydium_clmm: "protocol",
+  orca: "protocol",
+  meteora_dlmm: "protocol",
+  meteora_damm_v2: "protocol",
+  meteora_damm_v1: "protocol",
+  meteora_dbc: "protocol",
+  pumpswap: "protocol",
+  pumpfun: "protocol",
+  launchlab: "protocol",
+  pancakeswap: "protocol",
+  byreal: "protocol",
+  saber: "protocol",
+  sanctum: "protocol",
+  sanctum_infinity: "protocol",
+  manifest: "protocol",
+  archer: "protocol",
+  deriverse: "protocol",
+  dooar: "protocol",
+  metadao: "protocol",
+  omnipair: "protocol",
 };
 
 export function offerGroupOf(provider: ProviderId): Exclude<OfferFilterGroup, "all"> {
@@ -50,6 +71,7 @@ export type PerpsVenueId =
   | "pacifica"
   | "phoenix"
   | "jupiter_perps"
+  | "gmtrade"
   | "hyperliquid"
   | "orderly"
   | "lighter"
@@ -62,6 +84,7 @@ const DEFAULT_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecuta
   pacifica: ["open", "close", "deposit", "withdraw"],
   jupiter_perps: ["open", "close"],
   phoenix: ["deposit", "withdraw"],
+  gmtrade: [],
   hyperliquid: [],
   orderly: [],
   lighter: [],
@@ -186,6 +209,7 @@ const VENUE_DISPLAY_NAMES: Readonly<Record<PerpsVenueId, string>> = {
   pacifica: "Pacifica",
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
+  gmtrade: "GMTrade",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",

@@ -108,7 +108,7 @@ export function PerpsScreen({
   const maxLeverageForSelected =
     selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
   const onlineVenues = data ? data.venues.filter((v) => v.ok).length : 0;
-  const totalVenues = data ? data.venues.length : 7;
+  const totalVenues = data ? data.venues.length : 8;
 
   return (
     <article className={styles["page"]}>
@@ -122,7 +122,7 @@ export function PerpsScreen({
           </div>
           <p className={styles["lede"]}>
             Compare live mark prices, index prices, hourly funding rates, open interest, L2 depth,
-            and max leverage across 7 Solana-native and omnichain perpetual venues.
+            and max leverage across 8 Solana-native and omnichain perpetual venues.
           </p>
         </div>
         <div className={styles["headerActions"]}>

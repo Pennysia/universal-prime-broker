@@ -114,6 +114,13 @@ export const PERPS_VENUE_META: readonly {
       "Oracle-priced SOL, ETH, and BTC perpetual liquidity backed directly by on-chain JLP custody.",
   },
   {
+    id: "gmtrade",
+    name: "GMTrade",
+    kind: "Solana-native · On-chain Perps",
+    summary:
+      "Solana-native perpetual futures venue with oracle-priced execution and on-chain margin.",
+  },
+  {
     id: "hyperliquid",
     name: "Hyperliquid",
     kind: "Omnichain · L1 CLOB",
@@ -143,7 +150,7 @@ export const PERPS_VENUE_META: readonly {
   },
 ];
 
-/** Layers 2 & 3 of the `/providers` hub: 12 Direct On-Chain Solana AMMs + 7 Live Perps Venues. */
+/** Layers 2 & 3 of the `/providers` hub: Direct On-Chain Solana AMMs + 8 Live Perps Venues. */
 export function ExecutionLayers({
   perpsVenues,
 }: {

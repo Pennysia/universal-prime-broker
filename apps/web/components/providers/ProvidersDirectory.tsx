@@ -33,7 +33,7 @@ const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
-/** Providers Hub: all 3 execution layers (15 Spot providers, 12 Direct Solana AMMs, 3 Perps venues). */
+/** Providers Hub: all 3 execution layers (40 Spot liquidity sources, direct Solana AMMs, 8 Perps venues). */
 export function ProvidersDirectory() {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
@@ -78,8 +78,8 @@ export function ProvidersDirectory() {
       value: String(PERPS_VENUE_META.length),
       note:
         livePerpMarkets !== null
-          ? `${livePerpMarkets} live perpetual markets across 3 venues`
-          : "Pacifica, Phoenix Perps & Jupiter Perps",
+          ? `${livePerpMarkets} live perpetual markets across ${PERPS_VENUE_META.length} venues`
+          : "Pacifica, Phoenix Perps, Jupiter Perps, GMTrade & omnichain CLOBs",
     },
     {
       label: "On-chain guard",

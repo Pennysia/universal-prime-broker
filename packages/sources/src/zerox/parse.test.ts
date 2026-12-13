@@ -93,6 +93,14 @@ describe("parseZeroxText & parseZeroxResponse", () => {
     expect(parsed).toEqual({ ok: false, status: "invalid_response", reason: "amount_unsafe" });
   });
 
+  it("accepts a 0x-prefixed 12-byte hex zid matching live 0x Solana responses", async () => {
+    const mine = await accounts();
+    const obj = { ...fixtureObj(), zid: "0x9d3f3322c8744de01e23dc68" };
+    const parsed = parseZeroxResponse(obj, request, mine);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    expect(parsed.build.out).toBe(14_850_000n);
+  });
+
   it("reports zero output as no_route", async () => {
     const mine = await accounts();
     const obj = { ...fixtureObj(), amount_out: 0, min_amount_out: 0 };

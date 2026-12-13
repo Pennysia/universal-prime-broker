@@ -7,6 +7,7 @@ export type PerpsVenueId =
   | "pacifica"
   | "phoenix"
   | "jupiter_perps"
+  | "gmtrade"
   | "hyperliquid"
   | "orderly"
   | "lighter"

@@ -18,6 +18,7 @@ export const PERPS_VENUE_LABELS: Readonly<Record<PerpsVenueId, string>> = {
   pacifica: "Pacifica",
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
+  gmtrade: "GMTrade",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",

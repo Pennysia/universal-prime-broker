@@ -127,9 +127,22 @@ describe("planView", () => {
 
 describe("providerViews", () => {
   it("lists every provider in order; an off provider needs a key unless it has a keyless tier", () => {
-    const keyless = ["jupiter", "raptor", "raydium", "lifi", "relay", "debridge", "direct_amm"];
+    const keyed = [
+      "zerox",
+      "titan",
+      "okx",
+      "dflow",
+      "bitget",
+      "binance",
+      "hashflow",
+      "liquidmesh",
+      "jupiterz",
+      "oneinch",
+      "delora",
+      "sunrise",
+    ];
     expect(providerViews(unwiredProviders())).toEqual(
-      PROVIDER_ORDER.map((id) => ({ id, enabled: false, needsKey: !keyless.includes(id) })),
+      PROVIDER_ORDER.map((id) => ({ id, enabled: false, needsKey: keyed.includes(id) })),
     );
   });
 });

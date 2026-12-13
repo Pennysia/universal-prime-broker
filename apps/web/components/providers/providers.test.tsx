@@ -4,7 +4,7 @@ import { markup } from "../../lib/ui/testing";
 import { ProvidersDirectory } from "./ProvidersDirectory";
 
 describe("/providers 3-layer hub", () => {
-  it("renders all 3 execution layers (15 spot providers, 12 direct AMMs, 3 perps venues) with zero inline styles", () => {
+  it("renders all 40 spot providers, direct AMMs, and 8 perps venues with zero inline styles", () => {
     const html = markup(
       <ApiProvider>
         <ProvidersDirectory />
@@ -17,12 +17,15 @@ describe("/providers 3-layer hub", () => {
     expect(html).toContain("Orca Whirlpool");
     expect(html).toContain("Meteora DLMM");
     expect(html).toContain("PumpSwap");
+    expect(html).toContain("Sanctum");
+    expect(html).toContain("Manifest");
     expect(html).toContain("OpenBook v2");
     expect(html).toContain("Saros");
     expect(html).toContain("Solana Perps venues");
     expect(html).toContain("Pacifica");
     expect(html).toContain("Phoenix Perps");
     expect(html).toContain("Jupiter Perps");
+    expect(html).toContain("GMTrade");
     expect(html).toContain('href="/perps"');
     expect(html).not.toMatch(/ style\s*=/);
   });

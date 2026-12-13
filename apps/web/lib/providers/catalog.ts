@@ -1,4 +1,5 @@
 import { PROVIDER_ORDER, type ProviderId } from "@upb/core/model/offer";
+import { DIRECT_PROVIDER_BASE } from "./catalog-direct";
 import { PROVIDER_FACTS, type ProviderFact } from "./facts";
 
 export type ProviderCategoryId = "aggregator" | "rfq" | "amm";
@@ -36,7 +37,8 @@ export const PROVIDER_CATEGORIES: readonly ProviderCategory[] = [
   {
     id: "amm",
     label: "AMM pools",
-    about: "Liquidity pool protocols quoted directly through their own swap APIs.",
+    about:
+      "Direct on-chain Solana DEXs, CLMMs, launchpads, liquid staking pools, and orderbooks quoted directly via RPC.",
   },
 ];
 
@@ -216,15 +218,7 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     x: "deBridgeFinance",
     docs: "https://docs.debridge.finance",
   },
-  direct_amm: {
-    name: "Direct AMM",
-    category: "amm",
-    kindLabel: "On-chain AMMs",
-    keyed: false,
-    summary:
-      "Direct on-chain Solana AMM quoting and execution over Raydium CPMM and Saber pools via RPC.",
-    site: "https://solana.com",
-  },
+  ...DIRECT_PROVIDER_BASE,
 };
 
 export const PROVIDER_PROFILES: readonly ProviderProfile[] = PROVIDER_ORDER.map((id) => ({

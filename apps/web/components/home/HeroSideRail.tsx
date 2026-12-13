@@ -20,8 +20,8 @@ const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
 const TOP_LIMIT = 5;
 const VENUE_STATS = [
   ["Spot providers", `${PROVIDER_PROFILES.length}`],
-  ["Direct AMMs", "12"],
-  ["Perps venues", "3 · 199 mkts"],
+  ["Direct AMMs", "22"],
+  ["Perps venues", "8"],
 ] as const;
 
 const RAIL_ICON_PATHS = {
@@ -56,7 +56,7 @@ export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken
   return picked.slice(0, TOP_LIMIT);
 }
 
-/** Slide 5 overview showing 15 spot providers, 12 direct AMMs, and 3 perps venues (199 markets). */
+/** Slide 5 overview showing all 40 spot sources (including 22 direct AMMs) and 8 perps venues. */
 export function LiquidityPerpsSlide({
   providers,
 }: {
@@ -70,13 +70,13 @@ export function LiquidityPerpsSlide({
       id="hcard-sources"
       title="Liquidity & Perps"
       tag="Live"
-      note="15 spot providers, 12 direct Solana AMMs & 3 perps venues (199 markets)."
+      note={`${total} spot sources (incl. 22 direct Solana AMMs) & 8 perps venues.`}
       cta={["/providers", "All providers →"]}
       big={active !== null ? `${active}/${total}` : `${total} Spot`}
       sub={
         active !== null
-          ? "active spot sources · 12 direct AMMs · 3 perps venues"
-          : "spot providers · 12 direct AMMs · 3 perps venues"
+          ? "active spot sources · 22 direct AMMs · 8 perps venues"
+          : "spot providers · 22 direct AMMs · 8 perps venues"
       }
     >
       <ul className={cardStyles["providerGrid"]} aria-label="Integrated liquidity sources">

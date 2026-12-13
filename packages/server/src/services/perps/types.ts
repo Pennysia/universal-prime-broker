@@ -4,7 +4,12 @@
  */
 import type { UnixMs } from "@upb/core/model/amount";
 
-export const SOLANA_NATIVE_PERPS_VENUES = ["pacifica", "phoenix", "jupiter_perps"] as const;
+export const SOLANA_NATIVE_PERPS_VENUES = [
+  "pacifica",
+  "phoenix",
+  "jupiter_perps",
+  "gmtrade",
+] as const;
 export const OMNICHAIN_PERPS_VENUES = ["hyperliquid", "orderly", "lighter", "aster"] as const;
 export const ALL_PERPS_VENUES = [...SOLANA_NATIVE_PERPS_VENUES, ...OMNICHAIN_PERPS_VENUES] as const;
 
@@ -22,6 +27,7 @@ export const PERPS_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsEx
     pacifica: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
     jupiter_perps: Object.freeze(["open", "close"] as const),
     phoenix: Object.freeze(["deposit", "withdraw"] as const),
+    gmtrade: Object.freeze([] as const),
     hyperliquid: Object.freeze([] as const),
     orderly: Object.freeze([] as const),
     lighter: Object.freeze([] as const),

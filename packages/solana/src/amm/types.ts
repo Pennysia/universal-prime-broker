@@ -12,13 +12,23 @@ export type AmmVenueId =
   | "raydium-amm-v4"
   | "pumpswap"
   | "meteora-damm-v2"
+  | "meteora-damm-v1"
+  | "dooar"
+  | "omnipair"
   | "orca-whirlpool"
   | "raydium-clmm"
+  | "pancakeswap"
+  | "byreal"
   | "meteora-dlmm"
   | "meteora-dbc"
+  | "pumpfun"
+  | "metadao"
   | "saber"
+  | "sanctum"
   | "sanctum-infinity"
   | "manifest"
+  | "archer"
+  | "deriverse"
   | "raydium-launchlab";
 
 export type AmmFamily = "cpmm" | "clmm" | "dlmm" | "stableswap" | "orderbook";

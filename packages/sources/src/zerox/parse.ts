@@ -147,7 +147,7 @@ function parseTables(value: unknown): Address[] | null {
   return out;
 }
 
-const ZID_HEX = /^[0-9a-f]{24}$/i;
+const ZID_HEX = /^(?:0x)?[0-9a-f]{24}$/i;
 
 function bytesEqualAt(data: Uint8Array, offset: number, expected: Uint8Array): boolean {
   if (offset < 0 || offset + expected.length > data.length) return false;
@@ -239,7 +239,8 @@ export function parseZeroxResponse(
   if (hasUnexpectedFee(body)) return bad("unexpected_fee");
   const zid = body["zid"];
   if (typeof zid !== "string" || !ZID_HEX.test(zid)) return bad("zid");
-  const zidBytes = hexBytes(zid.toLowerCase());
+  const normalizedZid = zid.toLowerCase().replace(/^0x/, "");
+  const zidBytes = hexBytes(normalizedZid);
 
   const outRes = readExactRaw(body["amount_out"]);
   if (!outRes.ok) return bad(outRes.reason);

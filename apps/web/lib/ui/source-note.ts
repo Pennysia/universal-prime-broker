@@ -51,8 +51,50 @@ export function sourceName(id: SourceId): string {
       return "Relay";
     case "debridge":
       return "deBridge DLN";
-    case "direct_amm":
-      return "Direct AMM";
+    case "raydium_cpmm":
+      return "Raydium CPMM";
+    case "raydium_amm":
+      return "Raydium AMM v4";
+    case "raydium_clmm":
+      return "Raydium CLMM";
+    case "orca":
+      return "Orca Whirlpool";
+    case "meteora_dlmm":
+      return "Meteora DLMM";
+    case "meteora_damm_v2":
+      return "Meteora DAMM v2";
+    case "meteora_damm_v1":
+      return "Meteora DAMM v1";
+    case "meteora_dbc":
+      return "Meteora DBC";
+    case "pumpswap":
+      return "PumpSwap";
+    case "pumpfun":
+      return "Pump.fun";
+    case "launchlab":
+      return "Raydium LaunchLab";
+    case "pancakeswap":
+      return "PancakeSwap";
+    case "byreal":
+      return "Byreal";
+    case "saber":
+      return "Saber";
+    case "sanctum":
+      return "Sanctum";
+    case "sanctum_infinity":
+      return "Sanctum Infinity";
+    case "manifest":
+      return "Manifest";
+    case "archer":
+      return "Archer";
+    case "deriverse":
+      return "Deriverse";
+    case "dooar":
+      return "DOOAR";
+    case "metadao":
+      return "MetaDAO";
+    case "omnipair":
+      return "Omnipair";
   }
 }
 

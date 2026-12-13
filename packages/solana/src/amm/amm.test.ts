@@ -352,15 +352,15 @@ function buildAllSwapInstructions(): { name: string; program: Address; ix: Ix }[
 }
 
 describe("swap instruction builders and SwapProgramRule allowlist", () => {
-  it("exposes all 12 unique AMM programs with provenance URLs and dates", () => {
-    expect(DIRECT_AMM_RULES).toHaveLength(12);
-    expect(DIRECT_AMM_VENUES).toHaveLength(12);
-    expect(new Set(DIRECT_AMM_RULES.map((r) => r.program)).size).toBe(12);
+  it("exposes all 22 unique AMM programs with provenance URLs and dates", () => {
+    expect(DIRECT_AMM_RULES).toHaveLength(22);
+    expect(DIRECT_AMM_VENUES).toHaveLength(22);
+    expect(new Set(DIRECT_AMM_RULES.map((r) => r.program)).size).toBe(22);
     for (const rule of DIRECT_AMM_RULES) {
       expect(rule.discriminators.length).toBeGreaterThan(0);
       for (const disc of rule.discriminators) {
         expect(disc.bytes.length).toBeGreaterThan(0);
-        expect(disc.source).toMatch(/^https:\/\/.+ \(2026-12-11\)$/);
+        expect(disc.source).toMatch(/^https:\/\/.+ \(\d{4}-\d{2}-\d{2}\)$/);
       }
       expect(findAmmRule(rule.program)).toBe(rule);
     }

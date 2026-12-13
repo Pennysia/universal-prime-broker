@@ -1,4 +1,5 @@
 import type { ProviderId } from "@upb/core/model/offer";
+import { DIRECT_PROVIDER_FACTS } from "./facts-direct";
 
 export interface ProviderFact {
   readonly label: string;
@@ -241,18 +242,5 @@ export const PROVIDER_FACTS: Readonly<Record<ProviderId, readonly ProviderFact[]
       text: "Pennysia decodes the transaction, extracts the allowlisted swap instruction, and enforces your floor on-chain.",
     },
   ],
-  direct_amm: [
-    {
-      label: "Access",
-      text: "Keyless on-chain quoting directly from Solana RPC pool state with zero external HTTP APIs.",
-    },
-    {
-      label: "Fee handling",
-      text: "Exact constant-product and stable-swap pool math in bigint; zero Pennysia fee added.",
-    },
-    {
-      label: "On-chain guard",
-      text: "Re-quotes live vaults before signing and enforces your minimum output on-chain.",
-    },
-  ],
+  ...DIRECT_PROVIDER_FACTS,
 };

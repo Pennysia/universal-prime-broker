@@ -33,3 +33,12 @@ Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**
   - **Funding:** `lastFundingRate` is an 8h decimal -> `(rate / 8) * 10_000` bps; `takerFeeBps: 3.5`; `openInterestUsd: null`.
 - **L2 Book:** `GET https://fapi.asterdex.com/fapi/v1/depth?symbol=<SYM>USDT&limit=20` (maps `kBONK`/`kPEPE`/`kSHIB` -> `1000BONKUSDT`/`1000PEPEUSDT`/`1000SHIBUSDT`).
   - Returns `{ bids: [[price, size]], asks: [[price, size]] }`.
+
+## 5. GMTrade / GMX-Solana (`gmtrade`)
+- **Docs:** `https://docs.gmx.io/` (GMX API Solana pairs feed) & `https://docs.gmtrade.xyz/`
+- **Markets:** `GET https://arbitrum.gmxapi.io/v1/pairs/solana` (keyless, CORS-open, ~60s cache; 95 live perpetual pools verified 2026-12-13).
+  - Filters `product_type === "Perpetual" && target_currency === "USD"`, rejects non-positive `last_price` or stale `next_funding_rate_timestamp` (> 5 min past settlement).
+  - Deduplicates multi-pool symbols (e.g. `SOL/USD[USDC-USDC]` vs `SOL/USD[WSOL-USDC]`) by highest `liquidity_in_usd` (tie-breaking on `open_interest`, then `[USDC-USDC]`).
+  - **Funding:** `funding_rate` is % per `funding_interval_minutes` (60m) where positive = longs pay shorts -> `fundingRateHourlyBps = funding_rate * 100 * (60 / intervalMin)`.
+  - **Open interest USD:** `open_interest` is already in USD.
+  - **Fees / Margin:** `takerFeeBps: 2.4` (conservative skew-widening rate per GMTrade 2.0-2.4 bps schedule), `maxLeverage: 100`, `minNotionalUsd: "10"`, `maintenanceMarginBps: 50`.

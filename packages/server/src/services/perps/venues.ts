@@ -1,11 +1,12 @@
 /**
- * Multi-venue Perps registry (Solana-native Pacifica, Phoenix Perps, Jupiter Perps + omnichain
- * Hyperliquid, Orderly, Lighter, Aster) using injected `fetch`, on-chain RPC decoding for
- * Jupiter Perps, fail-closed error handling (zero synthesized prices), and SWR memory caching.
+ * Multi-venue Perps registry (Solana-native Pacifica, Phoenix Perps, Jupiter Perps, GMTrade +
+ * omnichain Hyperliquid, Orderly, Lighter, Aster) using injected `fetch`, on-chain RPC decoding
+ * for Jupiter Perps, fail-closed error handling (zero synthesized prices), and SWR caching.
  */
 import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import { loadGmtradeMarkets } from "./adapters/gmtrade";
 import {
   ASTER_BASE_URL,
   HYPERLIQUID_INFO_URL,
@@ -47,6 +48,7 @@ export interface PerpsVenueOptions {
   readonly phoenixBaseUrl?: string;
   /** Optional legacy JSON endpoint override for tests; production uses on-chain RPC. */
   readonly jupiterPerpsUrl?: string;
+  readonly gmtradeBaseUrl?: string;
   readonly hyperliquidInfoUrl?: string;
   readonly orderlyBaseUrl?: string;
   readonly lighterBaseUrl?: string;
@@ -64,7 +66,13 @@ class VenueFetchError extends Error {
   }
 }
 
-async function readJsonResponse(res: Response): Promise<unknown> {
+async function reqJson(fetchFn: FetchFn, url: string, init: RequestInit): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetchFn(url, init);
+  } catch {
+    throw new VenueFetchError("unreachable");
+  }
   if (res.status === 429) throw new VenueFetchError("rate_limited");
   if (!res.ok) throw new VenueFetchError("unreachable");
   try {
@@ -74,40 +82,25 @@ async function readJsonResponse(res: Response): Promise<unknown> {
   }
 }
 
-async function fetchJson(
+const fetchJson = (
   fetchFn: FetchFn,
   url: string,
   signal: AbortSignal,
   headers: Record<string, string> = {},
-): Promise<unknown> {
-  let res: Response;
-  try {
-    res = await fetchFn(url, { headers: { accept: "application/json", ...headers }, signal });
-  } catch {
-    throw new VenueFetchError("unreachable");
-  }
-  return readJsonResponse(res);
-}
+) => reqJson(fetchFn, url, { headers: { accept: "application/json", ...headers }, signal });
 
-async function postJson(
+const postJson = (
   fetchFn: FetchFn,
   url: string,
   body: Record<string, unknown>,
   signal: AbortSignal,
-): Promise<unknown> {
-  let res: Response;
-  try {
-    res = await fetchFn(url, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal,
-    });
-  } catch {
-    throw new VenueFetchError("unreachable");
-  }
-  return readJsonResponse(res);
-}
+) =>
+  reqJson(fetchFn, url, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
 
 function createMemorySwr<V>(clock: Clock, freshMs: number, staleMs: number): SwrCache<V> {
   const maxAge = Math.min(MAX_CACHE_AGE_MS, freshMs + staleMs);
@@ -144,14 +137,13 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
     0,
     Math.min(options.staleMs ?? DEFAULT_STALE_MS, MAX_CACHE_AGE_MS - freshMs),
   );
-  const cache =
-    options.cache !== undefined
-      ? options.cache.create<readonly PerpsMarket[]>("perps-venues", {
-          freshMs,
-          staleMs,
-          maxEntries: 16,
-        })
-      : createMemorySwr<readonly PerpsMarket[]>(options.clock, freshMs, staleMs);
+  const cache = options.cache
+    ? options.cache.create<readonly PerpsMarket[]>("perps-venues", {
+        freshMs,
+        staleMs,
+        maxEntries: 16,
+      })
+    : createMemorySwr<readonly PerpsMarket[]>(options.clock, freshMs, staleMs);
 
   async function loadVenue(
     venue: PerpsVenueId,
@@ -180,6 +172,16 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       const parsed = parsePhoenixMarkets(marketsBody, now, statsBody);
       if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
       return parsed;
+    }
+    if (venue === "gmtrade") {
+      const res = await loadGmtradeMarkets({
+        fetchFn: options.fetchFn,
+        now,
+        signal,
+        ...(options.gmtradeBaseUrl !== undefined ? { baseUrl: options.gmtradeBaseUrl } : {}),
+      });
+      if (!res.ok) throw new VenueFetchError(res.reason);
+      return res.markets;
     }
     if (venue === "hyperliquid") {
       const url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
@@ -237,10 +239,7 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
 
   const venueTimeoutMs = Math.max(10, options.venueTimeoutMs ?? DEFAULT_VENUE_TIMEOUT_MS);
 
-  async function loadVenueBounded(
-    venue: PerpsVenueId,
-    swrSignal: AbortSignal,
-  ): Promise<readonly PerpsMarket[]> {
+  async function loadVenueBounded(venue: PerpsVenueId, swrSignal: AbortSignal) {
     const controller = new AbortController();
     const flightSignal = AbortSignal.any([swrSignal, controller.signal]);
     let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
