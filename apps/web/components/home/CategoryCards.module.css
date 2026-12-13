@@ -22,11 +22,11 @@
   color: #1d1d1f;
   text-decoration: none;
   font-variant-numeric: tabular-nums;
-  --positive: #00a83e;
-  --negative: #ff3a33;
+  --positive: #16c784;
+  --negative: #ea3943;
   --text-muted: rgb(29 29 31 / 0.74);
-  --chart-up: #00a83e;
-  --chart-down: #ff3a33;
+  --chart-up: #16c784;
+  --chart-down: #ea3943;
   transition: box-shadow var(--dur-2) var(--ease);
 }
 
@@ -130,11 +130,11 @@
   color: #f5f5f7;
   background: #0b0b0c;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  --positive: #00a83e;
-  --negative: #ff3a33;
+  --positive: #16c784;
+  --negative: #ea3943;
   --text-muted: rgb(245 245 247 / 0.7);
-  --chart-up: #00a83e;
-  --chart-down: #ff3a33;
+  --chart-up: #16c784;
+  --chart-down: #ea3943;
 }
 
 .layout_grey {

@@ -42,9 +42,9 @@ describe("design tokens", () => {
     expect(tokens).toContain("color-scheme: dark");
     expect(tokens).toContain(':root[data-theme="dark"]');
     expect(tokens).toContain(':root[data-theme="light"]');
-    // Standardized CoinGecko green/red semantic tokens across both light and dark modes.
-    expect((tokens.match(/--positive:\s*#00a83e;/g) ?? []).length).toBe(3);
-    expect((tokens.match(/--negative:\s*#ff3a33;/g) ?? []).length).toBe(3);
+    // Standardized CoinMarketCap green/red semantic tokens across both light and dark modes.
+    expect((tokens.match(/--positive:\s*#16c784;/g) ?? []).length).toBe(3);
+    expect((tokens.match(/--negative:\s*#ea3943;/g) ?? []).length).toBe(3);
   });
 
   it("every var() in the web's CSS is a defined token", () => {

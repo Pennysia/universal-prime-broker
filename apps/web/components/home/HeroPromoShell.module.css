@@ -12,9 +12,9 @@
   overflow: hidden;
   background: linear-gradient(
     180deg,
-    var(--promo-tone) 0px,
-    var(--promo-tone) 64px,
-    color-mix(in srgb, var(--promo-tone) 42%, transparent) 52%,
+    color-mix(in srgb, var(--promo-tone) 72%, #2c2f36) 0px,
+    color-mix(in srgb, var(--promo-tone) 66%, #3a3d45) 64px,
+    color-mix(in srgb, var(--promo-tone) 26%, transparent) 50%,
     transparent 100%
   );
 }
@@ -129,9 +129,9 @@
   :global(:root:not([data-theme="light"])) .shell {
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--promo-tone) 84%, #000000) 0px,
-      color-mix(in srgb, var(--promo-tone) 76%, #000000) 64px,
-      color-mix(in srgb, var(--promo-tone) 32%, transparent) 52%,
+      color-mix(in srgb, var(--promo-tone) 56%, #1c1d22) 0px,
+      color-mix(in srgb, var(--promo-tone) 48%, #18191d) 64px,
+      color-mix(in srgb, var(--promo-tone) 22%, transparent) 50%,
       transparent 100%
     );
   }
@@ -144,9 +144,9 @@
 :global(:root[data-theme="dark"]) .shell {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--promo-tone) 84%, #000000) 0px,
-    color-mix(in srgb, var(--promo-tone) 76%, #000000) 64px,
-    color-mix(in srgb, var(--promo-tone) 32%, transparent) 52%,
+    color-mix(in srgb, var(--promo-tone) 56%, #1c1d22) 0px,
+    color-mix(in srgb, var(--promo-tone) 48%, #18191d) 64px,
+    color-mix(in srgb, var(--promo-tone) 22%, transparent) 50%,
     transparent 100%
   );
 }
