@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { EnrichedToken } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
-import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import type { HeroIntelligenceData, HeroIntelNews } from "./HeroIntelCards";
 import s from "./MarketNewsPanel.module.css";
-import { useStageSwipe } from "./useStageSwipe";
 
 type NewsWithImage = HeroIntelNews & { readonly imageUrl?: string | null };
 export type NewsRelatedToken = { readonly token: EnrichedToken; readonly ticker: string };
@@ -25,8 +23,7 @@ export interface MarketNewsSlide {
   readonly relatedTokens: readonly NewsRelatedToken[];
 }
 
-export const NEWS_PER_PAGE = 4;
-const MAX_NEWS_SLIDES = 12;
+export const NEWS_LIMIT = 4;
 const FALLBACK_SYMS = ["CBBTC", "SOL", "ETH", "JUP", "RAY", "BONK", "HYPE", "WIF"] as const;
 const CG_IMG = /^https:\/\/(?:assets|coin-images)\.coingecko\.com\//;
 
@@ -84,7 +81,7 @@ function matchHeadlineTokens(
   return out;
 }
 
-/** Builds up to 12 live CoinGecko news items (falling back to top live Solana tokens). */
+/** Builds up to 4 live CoinGecko news items (falling back to top live Solana tokens). */
 export function buildNewsSlides(
   tokens: readonly EnrichedToken[],
   intelligence: HeroIntelligenceData | null,
@@ -95,7 +92,7 @@ export function buildNewsSlides(
   );
   const news = (intelligence?.news ?? [])
     .filter((a): a is NewsWithImage => a.url.startsWith("https://"))
-    .slice(0, MAX_NEWS_SLIDES);
+    .slice(0, NEWS_LIMIT);
   const refMs = intelligence?.observedAt ?? 0;
 
   if (news.length > 0) {
@@ -114,7 +111,7 @@ export function buildNewsSlides(
   const seen = new Set<string>();
   const picked: EnrichedToken[] = [];
   for (const t of [...FALLBACK_SYMS.map((k) => bySym.get(k)), ...tokens]) {
-    if (!t || picked.length >= 8 || seen.has(t.mint)) continue;
+    if (!t || picked.length >= NEWS_LIMIT || seen.has(t.mint)) continue;
     if (t.category === "stable" && !FALLBACK_SYMS.includes(t.symbol.toUpperCase() as never))
       continue;
     seen.add(t.mint);
@@ -130,14 +127,6 @@ export function buildNewsSlides(
     imageUrl: null,
     relatedTokens: [{ token: t, ticker: toTicker(t.symbol) }],
   }));
-}
-
-/** Splits news stories into fixed-size carousel pages (default 4 editorial cards per page). */
-export function chunkNewsPages<T>(items: readonly T[], size = NEWS_PER_PAGE): (readonly T[])[] {
-  const step = Math.max(1, size);
-  const pages: (readonly T[])[] = [];
-  for (let i = 0; i < items.length; i += step) pages.push(items.slice(i, i + step));
-  return pages;
 }
 
 function CapsuleLink(p: { slide: MarketNewsSlide; className?: string; children: ReactNode }) {
@@ -216,41 +205,10 @@ export interface MarketNewsPanelProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-type NavState = { idx: number; dir: "next" | "prev" | null };
-
-/** 4-column borderless editorial news card grid with live related-token pills and page controls. */
+/** Static 4-card editorial news grid with live related-token pills and header link to /news. */
 export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanelProps) {
-  const pages = useMemo(
-    () => chunkNewsPages(buildNewsSlides(tokens, intelligence), NEWS_PER_PAGE),
-    [tokens, intelligence],
-  );
-  const count = pages.length;
-  const [nav, setNav] = useState<NavState>({ idx: 0, dir: null });
-  const stageRef = useRef<HTMLDivElement>(null);
-  const active = count > 0 ? ((nav.idx % count) + count) % count : 0;
-  const go = (idx: number, dir: "next" | "prev") =>
-    count > 1 && setNav({ idx: ((idx % count) + count) % count, dir });
-  const step = (d: number) => go(nav.idx + d, d >= 0 ? "next" : "prev");
-
-  useStageSwipe(stageRef, (d) => {
-    if (typeof window === "undefined" || !window.matchMedia("(max-width: 640px)").matches) step(d);
-  });
-
-  const cards = pages[active] ?? [];
+  const cards = useMemo(() => buildNewsSlides(tokens, intelligence), [tokens, intelligence]);
   if (cards.length === 0) return null;
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) =>
-    e.key === "ArrowLeft" ? step(-1) : e.key === "ArrowRight" ? step(1) : undefined;
-  const anim = nav.dir === "next" ? s["slideInNext"] : nav.dir === "prev" ? s["slideInPrev"] : "";
-  const arrow = (d: -1 | 1) => (
-    <button
-      type="button"
-      className={s["navBtn"]}
-      onClick={() => step(d)}
-      aria-label={d < 0 ? "Previous news page" : "Next news page"}
-    >
-      {d < 0 ? "‹ Prev" : "Next ›"}
-    </button>
-  );
 
   return (
     <section className={s["section"]} aria-labelledby="market-news-heading">
@@ -264,34 +222,11 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
           </span>
         </Link>
       </div>
-      <div ref={stageRef} className={s["stage"]} role="tabpanel" aria-label="Market news">
-        <div key={active} className={cx(s["grid"], anim)}>
-          {cards.map((slide) => (
-            <NewsCard key={slide.id} slide={slide} />
-          ))}
-        </div>
+      <div className={s["grid"]}>
+        {cards.map((slide) => (
+          <NewsCard key={slide.id} slide={slide} />
+        ))}
       </div>
-      {count > 1 ? (
-        <div className={s["navFoot"]}>
-          {arrow(-1)}
-          <div className={s["dots"]} role="tablist" aria-label="News pages" onKeyDown={onKey}>
-            {pages.map((page, i) => (
-              <button
-                key={page[0]?.id ?? i}
-                type="button"
-                role="tab"
-                aria-selected={i === active}
-                aria-label={`Show news page ${i + 1}`}
-                className={s["dotBtn"]}
-                onClick={() => go(i, i >= active ? "next" : "prev")}
-              >
-                <span className={cx(s["dotPill"], i === active && s["dotActive"])} />
-              </button>
-            ))}
-          </div>
-          {arrow(1)}
-        </div>
-      ) : null}
     </section>
   );
 }

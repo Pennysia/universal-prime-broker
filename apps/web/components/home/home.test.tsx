@@ -14,7 +14,7 @@ import {
   type HeroIntelligenceData,
   resolveIntelTokenHref,
 } from "./HeroIntelCards";
-import { chunkNewsPages } from "./MarketNewsPanel";
+import { buildNewsSlides, NEWS_LIMIT } from "./MarketNewsPanel";
 import { StorefrontView } from "./Storefront";
 import { TokenCard } from "./TokenCard";
 import { nextListSort, sortTokensByColumn } from "./TokenList";
@@ -271,9 +271,6 @@ describe("HomePage", () => {
       ">Categories<",
       ">News<",
       'href="/news"',
-      'aria-label="Previous news page"',
-      'aria-label="Next news page"',
-      'aria-label="Show news page 1"',
       "Top Gainers",
       "Newly Listed",
       'width="32"',
@@ -304,6 +301,8 @@ describe("HomePage", () => {
     expect(html).not.toContain(">67 tokens<");
     expect(html).toContain("67 tokens · 19 sources");
     expect(html).not.toContain("All news");
+    expect(html).not.toContain("Previous news page");
+    expect(html).not.toContain("Next news page");
     expect(html).not.toContain(">Categories.<");
     expect(html).not.toContain(">News.<");
     expect(html).not.toMatch(/ style\s*=/);
@@ -355,7 +354,7 @@ describe("StorefrontView", () => {
     const volIdx = html.indexOf("$4.69B vol", labelIdx);
     const pctIdx = html.indexOf("18.40%", volIdx);
     expect([catStart, logoIdx, labelIdx, volIdx, pctIdx].every((i) => i > -1)).toBe(true);
-    expect(chunkNewsPages([1, 2, 3, 4, 5, 6, 7], 3).map((p) => p.length)).toEqual([3, 3, 1]);
+    expect(buildNewsSlides([], sampleIntelligence()).length).toBeLessThanOrEqual(NEWS_LIMIT);
     expect(html).not.toContain("Unsafe headline link must be omitted");
     expect(html).not.toMatch(/ style\s*=/);
   });

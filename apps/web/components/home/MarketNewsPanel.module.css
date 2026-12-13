@@ -51,13 +51,6 @@
   color: var(--text);
 }
 
-.stage {
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  touch-action: pan-y;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -65,36 +58,6 @@
   align-items: stretch;
   width: 100%;
   min-width: 0;
-}
-
-.slideInNext {
-  animation: newsSlideNext var(--dur-2) var(--ease-out);
-}
-
-.slideInPrev {
-  animation: newsSlidePrev var(--dur-2) var(--ease-out);
-}
-
-@keyframes newsSlideNext {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes newsSlidePrev {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .card {
@@ -278,70 +241,6 @@
   text-overflow: ellipsis;
 }
 
-.navFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 4px 2px 0;
-  border-top: 0;
-  background: transparent;
-}
-
-.navBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-  transition:
-    color var(--dur-1) var(--ease),
-    background var(--dur-1) var(--ease);
-}
-
-.navBtn:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-
-.dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.dotBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 2px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.dotPill {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--border-strong);
-  transition:
-    width var(--dur-2) var(--ease),
-    background var(--dur-2) var(--ease);
-}
-
-.dotActive {
-  width: 18px;
-  background: var(--text);
-}
-
 @media (max-width: 1020px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -350,29 +249,12 @@
 
 @media (max-width: 640px) {
   .grid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 14px;
-    scrollbar-width: none;
-  }
-
-  .grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .card {
-    flex: 0 0 82%;
-    scroll-snap-align: start;
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slideInNext,
-  .slideInPrev {
-    animation: none;
-  }
-
   .thumb {
     transition: none;
   }
