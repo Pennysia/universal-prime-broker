@@ -169,7 +169,7 @@
     position: fixed;
     left: 50%;
     right: auto;
-    top: calc(var(--header-h) - var(--catbar-h) + var(--space-1));
+    top: calc(var(--header-h) + var(--space-1));
     transform: translateX(-50%);
   }
 }

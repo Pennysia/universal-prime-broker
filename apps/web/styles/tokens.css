@@ -126,16 +126,21 @@
   --catbar-gap: 6px;
   --catbar-foot: 12px;
   --catbar-h: calc(34px + var(--catbar-foot));
-  --header-h: calc(
-    var(--statsbar-h) +
-    var(--card-gap) +
-    var(--search-gap) +
-    var(--topbar-h) +
-    var(--catbar-gap) +
-    var(--catbar-h)
-  );
+  --header-h: calc(var(--statsbar-h) + var(--card-gap) + var(--search-gap) + var(--topbar-h) + 6px);
   --drawer-width: 440px;
   --focus-ring: 0 0 0 2px var(--primary);
+}
+
+@media (max-width: 1080px) {
+  :root {
+    --header-h: calc(
+      var(--statsbar-h) +
+      var(--card-gap) +
+      var(--search-gap) +
+      var(--topbar-h) +
+      46px
+    );
+  }
 }
 
 @media (max-width: 760px) {

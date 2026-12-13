@@ -6,7 +6,6 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { AppHeader } from "../components/shell/AppHeader";
 import headerStyles from "../components/shell/AppHeader.module.css";
-import { CategoryBar } from "../components/shell/CategoryBar";
 import { HapticFeedback } from "../components/shell/HapticFeedback";
 import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
@@ -54,7 +53,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <SiteMenu />
           </>
         }
-        nav={<CategoryBar />}
       />
       {children}
       <HapticFeedback />

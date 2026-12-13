@@ -50,8 +50,10 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
             <div className={styles["brand"]}>
               <BrandMenu />
               <span className={styles["srOnly"]}>Universal Prime Broker</span>
-              {primaryNav}
             </div>
+            {primaryNav !== undefined ? (
+              <div className={styles["primary"]}>{primaryNav}</div>
+            ) : null}
             <div className={styles["find"]}>{search}</div>
             <div className={styles["actions"]}>{actions}</div>
           </div>

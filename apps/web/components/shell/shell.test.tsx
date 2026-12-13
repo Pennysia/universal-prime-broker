@@ -186,59 +186,41 @@ describe("AppHeader", () => {
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders PrimaryNav (Home, Market, News) beside logo and CategoryBar with only Discover and Type chunks", () => {
-    const primaryHtml = markup(<PrimaryNav pathname="/" />);
-    expect(primaryHtml.indexOf(">Home<")).toBeLessThan(primaryHtml.indexOf(">Market<"));
-    expect(primaryHtml.indexOf(">Market<")).toBeLessThan(primaryHtml.indexOf(">News<"));
-    expect(primaryHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
-    expect(markup(<PrimaryNav pathname="/markets" />)).toMatch(
-      /aria-current="page"[^>]*href="\/markets"[^>]*>Market</,
-    );
-    expect(markup(<PrimaryNav pathname="/news" />)).toMatch(
-      /aria-current="page"[^>]*href="\/news"[^>]*>News</,
-    );
+  it("renders PrimaryNav with Home, Market, News, and dynamic Category & Discover dropdowns", () => {
+    const homeHtml = markup(<PrimaryNav pathname="/" />);
+    expect(homeHtml.indexOf(">Home<")).toBeLessThan(homeHtml.indexOf(">Market<"));
+    expect(homeHtml.indexOf(">Market<")).toBeLessThan(homeHtml.indexOf(">News<"));
+    expect(homeHtml.indexOf(">News<")).toBeLessThan(homeHtml.indexOf(">Category<"));
+    expect(homeHtml.indexOf(">Category<")).toBeLessThan(homeHtml.indexOf(">Discover<"));
+    expect(homeHtml).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Home</);
+    expect(homeHtml).not.toMatch(/ style\s*=/);
 
-    const html = markup(<CategoryBar pathname="/category/trending" />);
-    for (const href of [
-      'href="/category/trending"',
-      'href="/category/hot"',
-      'href="/category/gainers"',
-      'href="/new-tokens"',
-      'href="/category/token"',
-      'href="/category/stablecoin"',
-      'href="/category/wrapped"',
-      'href="/category/lst"',
-      'href="/category/meme"',
-      'href="/category/stock"',
-      'href="/category/fund"',
-      'href="/category/commodity"',
-    ]) {
-      expect(html).toContain(href);
-    }
-    for (const movedHref of [
-      'href="/"',
-      'href="/markets"',
-      'href="/news"',
-      'href="/swap"',
-      'href="/perps"',
-      'href="/compare"',
-      'href="/providers"',
-      'href="/report"',
-    ]) {
-      expect(html).not.toContain(movedHref);
-    }
-    expect(html.indexOf('title="Discover"')).toBeLessThan(html.indexOf(">Trending<"));
-    expect(html).toMatch(/aria-current="page"[^>]*href="\/category\/trending"[^>]*>Trending</);
-    expect(html).toContain(">Hot</a>");
-    expect(html).toContain(">Top Gainers</a>");
-    expect(html).toContain(">Newly Listed</a>");
-    expect(html.indexOf(">Trending<")).toBeLessThan(html.indexOf(">Hot<"));
-    expect(html.indexOf(">Hot<")).toBeLessThan(html.indexOf(">Top Gainers<"));
-    expect(html.indexOf(">Top Gainers<")).toBeLessThan(html.indexOf(">Newly Listed<"));
-    expect(html).not.toContain('aria-label="Primary"');
-    expect(html).not.toContain('aria-label="Watchlist"');
-    expect(html).not.toContain("<img");
-    expect(html).not.toMatch(/ style\s*=/);
+    const stableHtml = markup(
+      <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
+    );
+    expect(stableHtml).toContain('aria-label="Category"');
+    expect(stableHtml).toContain("<span>Stablecoin</span>");
+    expect(stableHtml).toContain(">Discover<");
+    expect(stableHtml).toContain('href="/category/stablecoin"');
+    expect(stableHtml).toContain('href="/category/meme"');
+    expect(stableHtml).toContain('href="/category/commodity"');
+
+    const trendingHtml = markup(
+      <PrimaryNav pathname="/category/trending" initialOpenMenu="discover" />,
+    );
+    expect(trendingHtml).toContain(">Category<");
+    expect(trendingHtml).toContain("<span>Trending</span>");
+    expect(trendingHtml).toContain('href="/category/hot"');
+    expect(trendingHtml).toContain('href="/category/gainers"');
+    expect(trendingHtml).toContain('href="/new-tokens"');
+
+    const newHtml = markup(<PrimaryNav pathname="/new-tokens" />);
+    expect(newHtml).toContain("<span>Newly Listed</span>");
+    expect(newHtml).toContain(">Category<");
+
+    const tokenHtml = markup(<PrimaryNav pathname="/t/SOL" />);
+    expect(tokenHtml).toContain(">Category<");
+    expect(tokenHtml).toContain(">Discover<");
   });
 
   it("renders WatchlistButton dropdown with all saved tokens and clear empty-state quick-add flow", () => {

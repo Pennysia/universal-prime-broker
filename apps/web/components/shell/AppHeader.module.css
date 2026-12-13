@@ -59,60 +59,29 @@
 
 .main {
   display: grid;
-  grid-template-columns: 1fr minmax(180px, 280px) auto;
-  grid-template-areas: "logo search account";
-  column-gap: 12px;
+  grid-template-columns: auto 1fr minmax(200px, 310px) auto;
+  grid-template-areas: "logo primary search account";
+  column-gap: 14px;
   align-items: center;
-  height: var(--topbar-h);
+  min-height: var(--topbar-h);
   margin-top: var(--search-gap);
-}
-
-@media (min-width: 961px) {
-  .main {
-    grid-template-columns: 1fr minmax(240px, 340px) auto;
-    column-gap: 14px;
-  }
+  padding-bottom: 6px;
 }
 
 .brand {
   grid-area: logo;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 10px;
   min-width: 0;
 }
 
-.primaryNav {
-  display: inline-flex;
+.primary {
+  grid-area: primary;
+  display: flex;
   align-items: center;
-  gap: 20px;
+  padding-left: 8px;
   min-width: 0;
-}
-
-.primaryLink {
-  color: var(--text-muted);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  transition: color var(--dur-1) var(--ease);
-}
-
-.primaryLink:hover {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.primaryLink:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-.primaryLinkOn {
-  color: var(--text);
-  font-weight: var(--weight-bold);
 }
 
 .find {
@@ -168,14 +137,20 @@
   top: var(--space-3);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .main {
-    grid-template-columns: 1fr minmax(170px, 240px) auto;
+    grid-template-columns: 1fr minmax(180px, 260px) auto;
+    grid-template-areas:
+      "logo search account"
+      "primary primary primary";
+    row-gap: 4px;
     column-gap: 10px;
+    min-height: 0;
+    padding-bottom: 0;
   }
 
-  .primaryNav {
-    display: none;
+  .primary {
+    padding-left: 0;
   }
 }
 
@@ -187,10 +162,12 @@
 
   .main {
     grid-template-columns: 1fr auto auto;
-    grid-template-rows: 52px;
-    grid-template-areas: "logo search account";
+    grid-template-rows: 52px auto;
+    grid-template-areas:
+      "logo search account"
+      "primary primary primary";
     column-gap: 6px;
-    height: 52px;
+    row-gap: 2px;
   }
 
   .actions {
