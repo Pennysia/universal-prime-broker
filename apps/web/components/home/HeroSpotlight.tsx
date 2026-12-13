@@ -21,6 +21,7 @@ import {
   MarketNewsCard,
   TrendingPoolsCard,
 } from "./HeroIntelCards";
+import { HeroPromoShell, resolveHeroPromos } from "./HeroPromoShell";
 import { HeroSideRail, LiquidityPerpsSlide } from "./HeroSideRail";
 import styles from "./HeroSpotlight.module.css";
 import { HeroSpotlightChart } from "./HeroSpotlightChart";
@@ -199,6 +200,7 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
     else if (e.key === "ArrowRight") goTo(next, "next");
   };
 
+  const promos = resolveHeroPromos(p.tokens, p.pulse, p.intelligence);
   const slides: readonly ReactNode[] = [
     <MarketPulseSlide key="0" tokens={p.tokens} pulse={p.pulse} intelligence={p.intelligence} />,
     <FeaturedTokenCard key="1" tokens={p.tokens} />,
@@ -213,42 +215,40 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
     dir === "next" && s["slideInNext"],
     dir === "prev" && s["slideInPrev"],
   );
+  const promoAt = (i: number) => promos[i] ?? promos[0];
+  const renderPeek = (side: "left" | "right", i: number, label: string) => (
+    <div className={cx(s["peekSlot"], side === "left" ? s["peekLeft"] : s["peekRight"])}>
+      <div className={s["peekCard"]} aria-hidden="true" inert>
+        <HeroPromoShell promo={promoAt(i)} peek>
+          <div className={s["slideBody"]}>{slides[i]}</div>
+        </HeroPromoShell>
+      </div>
+      <button
+        type="button"
+        className={s["peekHit"]}
+        onClick={() => goTo(i, side === "left" ? "prev" : "next")}
+        aria-label={`Show ${side === "left" ? "previous" : "next"} slide: ${label}`}
+      />
+    </div>
+  );
 
   return (
     <section className={s["hero"]} aria-label="Market spotlight">
       <div className={s["stageWrap"]}>
         <div ref={stageRef} className={s["carousel"]}>
-          <div className={cx(s["peekSlot"], s["peekLeft"])}>
-            <div className={s["peekCard"]} aria-hidden="true" inert>
-              <div className={s["slideBody"]}>{slides[prev]}</div>
-            </div>
-            <button
-              type="button"
-              className={s["peekHit"]}
-              onClick={() => goTo(prev, "prev")}
-              aria-label={`Show previous slide: ${prevLabel}`}
-            />
-          </div>
+          {renderPeek("left", prev, prevLabel)}
           <div
             className={s["stage"]}
             role="tabpanel"
             aria-label={HERO_SLIDE_LABELS[active] ?? "Market pulse"}
           >
-            <div key={active} className={bodyCls}>
-              {slides[active]}
-            </div>
+            <HeroPromoShell promo={promoAt(active)}>
+              <div key={active} className={bodyCls}>
+                {slides[active]}
+              </div>
+            </HeroPromoShell>
           </div>
-          <div className={cx(s["peekSlot"], s["peekRight"])}>
-            <div className={s["peekCard"]} aria-hidden="true" inert>
-              <div className={s["slideBody"]}>{slides[next]}</div>
-            </div>
-            <button
-              type="button"
-              className={s["peekHit"]}
-              onClick={() => goTo(next, "next")}
-              aria-label={`Show next slide: ${nextLabel}`}
-            />
-          </div>
+          {renderPeek("right", next, nextLabel)}
         </div>
         <div className={s["navBar"]}>
           <button

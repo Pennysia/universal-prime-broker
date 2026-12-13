@@ -1,0 +1,150 @@
+/* Solid Apple increased-contrast coloured outer shell wrapping each hero spotlight card. */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px 2px;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--shadow-1);
+}
+
+.toneBlue {
+  background: var(--promo-blue);
+}
+
+.toneGreen {
+  background: var(--promo-green);
+}
+
+.toneViolet {
+  background: var(--promo-violet);
+}
+
+.toneTeal {
+  background: var(--promo-teal);
+}
+
+.toneRed {
+  background: var(--promo-red);
+}
+
+.toneOrange {
+  background: var(--promo-orange);
+}
+
+.toneAmber {
+  background: var(--promo-amber);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 20px;
+  color: #ffffff;
+}
+
+.stripLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stripTitle {
+  flex: none;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.015em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.stripRule {
+  flex: none;
+  width: 1px;
+  height: 15px;
+  background: rgb(255 255 255 / 0.36);
+}
+
+.stripDesc {
+  color: rgb(255 255 255 / 0.9);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stripCta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffffff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.stripCta:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inner {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 20px 24px 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .inner {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .inner {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+}
+
+@media (max-width: 760px) {
+  .strip {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+
+  .stripTitle {
+    font-size: 15px;
+  }
+
+  .inner {
+    padding: 16px 16px 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .stripRule,
+  .stripDesc {
+    display: none;
+  }
+}
