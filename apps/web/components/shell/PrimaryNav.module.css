@@ -1,7 +1,7 @@
 .nav {
   display: inline-flex;
   align-items: center;
-  gap: 36px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -33,8 +33,8 @@
 .dropBtn[aria-expanded="true"]::after {
   content: "";
   position: absolute;
-  left: -12px;
-  right: -12px;
+  left: -8px;
+  right: -8px;
   top: 100%;
   height: 28px;
 }
@@ -158,7 +158,7 @@
 
 @media (max-width: 1279px) {
   .nav {
-    gap: 26px;
+    gap: 18px;
   }
 }
 

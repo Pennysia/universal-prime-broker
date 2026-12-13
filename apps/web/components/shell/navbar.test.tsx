@@ -196,7 +196,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(headerCss).not.toContain("grid-template-rows: 0fr;");
 
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
-    expect(readShell("./PrimaryNav.module.css")).toContain("gap: 36px;");
+    expect(readShell("./PrimaryNav.module.css")).toContain("gap: 24px;");
     expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");
     expect(readShell("./PrimaryNav.module.css")).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
