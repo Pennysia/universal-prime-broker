@@ -141,7 +141,7 @@
   position: absolute;
   left: auto;
   right: 0;
-  top: calc(100% + var(--space-2));
+  top: calc(100% + 26px);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -158,7 +158,11 @@
   left: auto;
   right: 0;
   width: min(760px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
-  max-height: calc((100dvh / var(--zoom)) - var(--header-h) - var(--space-5));
+  max-height: calc(
+    (100dvh / var(--zoom)) -
+    var(--header-active-h, var(--header-h)) -
+    var(--space-5)
+  );
   overflow: hidden;
   transform: none;
   padding: 0;

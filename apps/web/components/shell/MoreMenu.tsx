@@ -7,50 +7,40 @@ import { BrandMenuRichLink as RichLink } from "./BrandMenuItem";
 import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
-const MORE_ACTIVE_PREFIXES = [
-  "/news",
-  "/swap",
-  "/perps",
-  "/report",
-  "/compare",
-  "/providers",
-  "/how-it-works",
-  "/methodology",
-  "/status",
-  "/help",
-  "/terms",
-  "/privacy",
-] as const;
+const MORE_ROUTE_RE =
+  /^\/(news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
+  /** Render as a bottom-footer tab whose menu opens upward (mobile/tablet). */
+  readonly bottom?: boolean;
   /** Opens the dropdown immediately (used in unit tests). */
   readonly initialOpen?: boolean;
 }
 
 function isMoreRoute(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  return MORE_ACTIVE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  return Boolean(pathname && MORE_ROUTE_RE.test(pathname));
 }
 
 /**
- * Topbar "More" dropdown housing the four-column Pennysia navigation menu (Explore including News,
- * Learn, Data, and Help and community) plus the bottom platform promise bar.
+ * Topbar & bottom-footer "More" dropdown housing the four-column Pennysia navigation menu
+ * (Explore including News, Learn, Data, and Help and community) plus the bottom promise bar.
  */
-export function MoreMenu({ pathname, initialOpen = false }: MoreMenuProps = {}) {
+export function MoreMenu({ pathname, bottom = false, initialOpen = false }: MoreMenuProps = {}) {
   const { open, setOpen, toggle, ref } = usePopover();
   const shown = open || initialOpen;
   const isActive = isMoreRoute(pathname);
   const close = () => setOpen(false);
+  const iconSize = bottom ? 19 : 15;
+  const chevSize = bottom ? 10 : 12;
 
   return (
-    <div className={navStyles["anchor"]} ref={ref}>
+    <div className={cx(navStyles["anchor"], bottom && navStyles["anchorBottom"])} ref={ref}>
       <button
         type="button"
         className={cx(
           navStyles["dropBtn"],
+          bottom && navStyles["tabItem"],
           isActive && navStyles["linkOn"],
           shown && navStyles["dropBtnOpen"],
         )}
@@ -60,7 +50,13 @@ export function MoreMenu({ pathname, initialOpen = false }: MoreMenuProps = {}) 
         onClick={toggle}
       >
         <span className={navStyles["navIcon"]} aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <svg
+            width={iconSize}
+            height={iconSize}
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
             <circle cx="5" cy="12" r="1.8" />
             <circle cx="12" cy="12" r="1.8" />
             <circle cx="19" cy="12" r="1.8" />
@@ -69,9 +65,13 @@ export function MoreMenu({ pathname, initialOpen = false }: MoreMenuProps = {}) 
         <span className={navStyles["labelRow"]}>
           <span className={navStyles["navLabel"]}>More</span>
           <svg
-            className={cx(navStyles["chev"], shown && navStyles["chevOpen"])}
-            width="12"
-            height="12"
+            className={cx(
+              navStyles["chev"],
+              bottom && navStyles["chevSm"],
+              shown && navStyles["chevOpen"],
+            )}
+            width={chevSize}
+            height={chevSize}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -87,7 +87,10 @@ export function MoreMenu({ pathname, initialOpen = false }: MoreMenuProps = {}) 
 
       {shown ? (
         <div
-          className={cx(menuStyles["menu"], menuStyles["menuMore"])}
+          className={cx(
+            menuStyles["menu"],
+            bottom ? menuStyles["menuMoreBottom"] : menuStyles["menuMore"],
+          )}
           role="menu"
           aria-label="More"
         >

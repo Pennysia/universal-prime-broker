@@ -154,7 +154,7 @@ function NavDropdown({
  * Primary navigation with icons on every item:
  * - Desktop header (`variant="header"`): Discover, Category, Market, and More (4-column menu
  *   including News; clicking the plain logo returns Home).
- * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, Market, and News.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, Market, and More.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -246,23 +246,7 @@ export function PrimaryNav({
         <span className={styles["navLabel"]}>Market</span>
       </Link>
 
-      {bottom ? (
-        <Link
-          href="/news"
-          className={cx(styles["link"], styles["tabItem"], active === "/news" && styles["linkOn"])}
-          aria-current={active === "/news" ? "page" : undefined}
-          prefetch={false}
-        >
-          <span className={styles["navIcon"]} aria-hidden="true">
-            <NavIcon size={iconSize}>
-              <path d="M5 5h11a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1zm12 4h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3" />
-            </NavIcon>
-          </span>
-          <span className={styles["navLabel"]}>News</span>
-        </Link>
-      ) : (
-        <MoreMenu pathname={pathname} initialOpen={initialOpenMenu === "more"} />
-      )}
+      <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
     </nav>
   );
 }

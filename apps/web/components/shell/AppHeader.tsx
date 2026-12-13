@@ -32,8 +32,13 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
   return (
     <header
       ref={headerRef}
-      className={cx(styles["header"], hidden && styles["headerHidden"])}
+      className={cx(
+        styles["header"],
+        !atTop && styles["headerScrolled"],
+        hidden && styles["headerHidden"],
+      )}
       data-hidden={hidden ? "true" : undefined}
+      data-at-top={atTop ? "true" : undefined}
     >
       {stats !== undefined ? (
         <div
@@ -44,7 +49,7 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
           <div className={styles["statsInner"]}>{stats}</div>
         </div>
       ) : null}
-      <div className={styles["topBar"]}>
+      <div className={cx(styles["topBar"], atTop && styles["topBarAtTop"])}>
         <div className={styles["wrap"]}>
           <div className={styles["card"]}>
             <div className={styles["main"]}>

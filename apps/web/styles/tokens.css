@@ -123,11 +123,13 @@
   --search-gap: 6px;
   --statsbar-h: 38px;
   --topbar-h: 72px;
+  --bottomnav-h: 61px;
   --catbar-gap: 6px;
   --catbar-foot: 12px;
   --catbar-h: calc(34px + var(--catbar-foot));
   --header-stuck-h: calc(var(--card-gap) + var(--search-gap) + var(--topbar-h) + 1px);
   --header-h: calc(var(--statsbar-h) + var(--header-stuck-h));
+  --header-active-h: var(--header-h);
   --drawer-width: 440px;
   --focus-ring: 0 0 0 2px var(--primary);
 }

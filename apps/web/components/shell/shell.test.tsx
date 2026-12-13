@@ -23,19 +23,11 @@ import {
   WATCHLIST_SLOTS,
 } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
-import { HeaderMarketStats } from "./HeaderMarketStats";
 import { OPEN_INTRO_EVENT } from "./IntroButton";
 import { isCurrent, NavLinks } from "./NavLinks";
-import { PrimaryNav } from "./PrimaryNav";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
-import {
-  HEADER_MOBILE_MEDIA,
-  nextHeaderHidden,
-  nextStatsVisible,
-  STATS_HIDE_Y,
-  STATS_SHOW_Y,
-} from "./useHeaderScroll";
+import { HEADER_MOBILE_MEDIA, nextHeaderHidden } from "./useHeaderScroll";
 import { WatchlistButtonView } from "./WatchlistButton";
 
 function constructedMeta(): MetaView {
@@ -102,145 +94,9 @@ describe("AppHeader", () => {
     expect(html).toContain('<a aria-current="page" href="/">Trade</a>');
     expect(html).toContain('aria-label="Toggle color theme"');
   });
-
-  it("renders HeaderMarketStats as a single-row text ticker with floating vertical dividers (no DeFi or dominance)", () => {
-    const html = markup(
-      <HeaderMarketStats
-        initialData={{
-          global: {
-            activeCryptocurrencies: 20_881,
-            marketsCount: 1_527,
-            totalMarketCapUsd: 1.819e12,
-            totalVolume24hUsd: 53.807e9,
-            marketCapChange24hPct: 3.4,
-            btcDominancePct: 53.1,
-            ethDominancePct: 9.89,
-            solDominancePct: 1.9,
-          },
-          defi: {
-            defiMarketCapUsd: 76.9e9,
-            tradingVolume24hUsd: 1.85e9,
-            defiDominancePct: 4.23,
-            topCoinName: "Hyperliquid",
-          },
-          fearGreed: { value: 15, classification: "Extreme Fear", observedAt: 1_797_120_000_000 },
-          cryptoSentiment: { upPct: 64.4, downPct: 35.6 },
-          solSentiment: { upPct: 58.2, downPct: 41.8 },
-          gainers: [],
-          losers: [],
-          trending: null,
-          trendingPools: [],
-          news: [],
-          observedAt: 1_797_120_000_000,
-          source: "coingecko",
-        }}
-      />,
-    );
-    const orderedLabels = [
-      ">Coins<",
-      ">Exchanges<",
-      ">Market Cap<",
-      ">24h Volume<",
-      ">Crypto Sentiment<",
-      ">SOL Sentiment<",
-      ">Fear &amp; Greed<",
-    ];
-    for (const expected of [
-      "$1.82T",
-      "3.40%",
-      "$53.8B",
-      ">15<",
-      "Extreme Fear",
-      "58%",
-      "64%",
-      "Bullish",
-      "20,881",
-      "1,527",
-      "/tokens/So11111111111111111111111111111111111111112.png",
-      ...orderedLabels,
-    ]) {
-      expect(html).toContain(expected);
-    }
-    for (let i = 1; i < orderedLabels.length; i++) {
-      const prev = orderedLabels[i - 1] ?? "";
-      const curr = orderedLabels[i] ?? "";
-      expect(html.indexOf(prev)).toBeLessThan(html.indexOf(curr));
-    }
-    expect(html.indexOf("/tokens/So11111111111111111111111111111111111111112.png")).toBeLessThan(
-      html.indexOf(">SOL Sentiment<"),
-    );
-    expect(nextStatsVisible(true, 0)).toBe(true);
-    expect(nextStatsVisible(true, STATS_HIDE_Y - 1)).toBe(true);
-    expect(nextStatsVisible(true, STATS_HIDE_Y)).toBe(false);
-    expect(nextStatsVisible(false, STATS_HIDE_Y - 1)).toBe(false);
-    expect(nextStatsVisible(false, STATS_SHOW_Y + 1)).toBe(false);
-    expect(nextStatsVisible(false, STATS_SHOW_Y)).toBe(true);
-    expect(html).not.toContain("DeFi Cap");
-    expect(html).not.toContain("DeFi 24h Vol");
-    expect(html).not.toContain("Dominance");
-    expect(html).not.toContain("53.1%");
-    expect(html).toContain('<li class="_divItem');
-    expect(html).not.toMatch(/ style\s*=/);
-    expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
-  });
 });
 
 describe("CategoryBar and RootLayout shell", () => {
-  it("renders PrimaryNav header (Discover, Category, Market, More) and keeps Home & News in mobile bottom bar", () => {
-    const headerHtml = markup(<PrimaryNav pathname="/" />);
-    expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
-    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">Market<"));
-    expect(headerHtml.indexOf(">Market<")).toBeLessThan(headerHtml.indexOf(">More<"));
-    expect(headerHtml).not.toContain(">Home<");
-    expect(headerHtml).not.toContain(">News<");
-    expect((headerHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
-    expect(headerHtml).not.toMatch(/ style\s*=/);
-
-    const moreHtml = markup(<PrimaryNav pathname="/news" initialOpenMenu="more" />);
-    expect(moreHtml).toContain('aria-label="More"');
-    expect(moreHtml).toContain('href="/news"');
-    expect(moreHtml).toContain('href="/swap"');
-    expect(moreHtml).toContain('href="/perps"');
-    expect(moreHtml).toContain("Help and community");
-
-    const mobileHtml = markup(
-      <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
-    );
-    expect(mobileHtml).toContain('aria-label="Mobile navigation"');
-    expect(mobileHtml).toContain(">Home<");
-    expect(mobileHtml).toContain(">News<");
-    expect(mobileHtml).toContain("Stablecoin");
-    expect(mobileHtml).toContain('href="/category/meme"');
-    expect(mobileHtml).not.toMatch(/ style\s*=/);
-
-    const stableHtml = markup(
-      <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
-    );
-    expect(stableHtml).toContain('aria-label="Category"');
-    expect(stableHtml).toContain("<span>Stablecoin</span>");
-    expect(stableHtml).toContain(">Discover<");
-    expect(stableHtml).toContain('href="/category/stablecoin"');
-    expect(stableHtml).toContain('href="/category/meme"');
-    expect(stableHtml).toContain('href="/category/commodity"');
-
-    const trendingHtml = markup(
-      <PrimaryNav pathname="/category/trending" initialOpenMenu="discover" />,
-    );
-    expect(trendingHtml).toContain(">Category<");
-    expect(trendingHtml).toContain("<span>Trending</span>");
-    expect(trendingHtml).toContain('href="/category/hot"');
-    expect(trendingHtml).toContain('href="/category/gainers"');
-    expect(trendingHtml).toContain('href="/new-tokens"');
-
-    const newHtml = markup(<PrimaryNav pathname="/new-tokens" />);
-    expect(newHtml).toContain(">Newly Listed</span>");
-    expect(newHtml).toContain(">Category<");
-
-    const tokenHtml = markup(<PrimaryNav pathname="/t/SOL" />);
-    expect(tokenHtml).toContain(">Category<");
-    expect(tokenHtml).toContain(">Discover<");
-  });
-
   it("renders WatchlistButton dropdown with all saved tokens and clear empty-state quick-add flow", () => {
     const populated = markup(
       <WatchlistButtonView initialOpen initialIds={DEFAULT_WATCHLIST_MINTS} />,
@@ -293,7 +149,7 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(brandHtml).not.toContain('aria-haspopup="menu"');
 
     const moreSource = readFileSync(join(import.meta.dirname, "MoreMenu.tsx"), "utf8");
-    for (const href of [
+    for (const s of [
       'href="/"',
       'href="/markets"',
       'href="/news"',
@@ -302,11 +158,11 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/report"',
       'href="/compare"',
       'href="/providers"',
+      "Macro, sentiment, news & 200+ Solana assets",
+      "Help and community",
     ]) {
-      expect(moreSource).toContain(href);
+      expect(moreSource).toContain(s);
     }
-    expect(moreSource).toContain("Macro, sentiment, news & 200+ Solana assets");
-    expect(moreSource).toContain("Help and community");
   });
 
   it("renders mobile monogram SVG in BrandMenu and mobile Intro item in SiteMenu dispatching OPEN_INTRO_EVENT", () => {
@@ -325,11 +181,17 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(OPEN_INTRO_EVENT).toBe("pennysia:open-intro");
   });
 
-  it("renders no announcement banner above the navbar in RootLayout", () => {
-    const layoutSource = readFileSync(join(import.meta.dirname, "../../app/layout.tsx"), "utf8");
+  it("renders no announcement banner, hides topbar border at top, and inverts stats bar theme", () => {
+    const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
+    const layoutSource = read("../../app/layout.tsx");
     expect(layoutSource).not.toContain("Announcement");
     expect(layoutSource).not.toContain("ANNOUNCE_COOKIE");
     expect(layoutSource).toContain("await connection()");
+    expect(read("./AppHeader.module.css")).toContain(
+      ".topBarAtTop {\n  border-bottom-color: transparent;",
+    );
+    expect(read("./HeaderMarketStats.module.css")).toContain("--bg: #0c0c0d;");
+    expect(read("./HeaderMarketStats.module.css")).toContain("--bg: #ffffff;");
   });
 });
 

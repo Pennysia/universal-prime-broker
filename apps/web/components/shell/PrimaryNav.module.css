@@ -93,13 +93,16 @@
 
 .menu {
   position: absolute;
-  top: calc(100% + var(--space-2));
+  top: calc(100% + 30px);
   left: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 196px;
+  max-height: calc((100dvh / var(--zoom)) - var(--header-active-h, var(--header-h)) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -206,13 +209,19 @@
   .menuBottom {
     position: fixed;
     top: auto;
-    bottom: calc(66px + env(safe-area-inset-bottom));
+    bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));
     left: 12px;
     right: 12px;
     max-width: 420px;
     margin: 0 auto;
     min-width: 0;
-    max-height: 60dvh;
+    max-height: calc(
+      (100dvh / var(--zoom)) -
+      var(--header-h) -
+      var(--bottomnav-h) -
+      24px -
+      env(safe-area-inset-bottom)
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
   }

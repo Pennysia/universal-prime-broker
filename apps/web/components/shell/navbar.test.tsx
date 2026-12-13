@@ -1,0 +1,195 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { markup } from "../../lib/ui/testing";
+import { AppHeader } from "./AppHeader";
+import { HeaderMarketStats } from "./HeaderMarketStats";
+import { PrimaryNav } from "./PrimaryNav";
+import { nextStatsVisible, STATS_HIDE_Y, STATS_SHOW_Y } from "./useHeaderScroll";
+
+const readShell = (rel: string) => readFileSync(join(import.meta.dirname, rel), "utf8");
+
+describe("Navbar stats, primary/bottom navigation, and dropdown positioning", () => {
+  it("renders HeaderMarketStats as a single-row ticker with inverted light/dark theme tokens", () => {
+    const html = markup(
+      <HeaderMarketStats
+        initialData={{
+          global: {
+            activeCryptocurrencies: 20_881,
+            marketsCount: 1_527,
+            totalMarketCapUsd: 1.819e12,
+            totalVolume24hUsd: 53.807e9,
+            marketCapChange24hPct: 3.4,
+            btcDominancePct: 53.1,
+            ethDominancePct: 9.89,
+            solDominancePct: 1.9,
+          },
+          defi: {
+            defiMarketCapUsd: 76.9e9,
+            tradingVolume24hUsd: 1.85e9,
+            defiDominancePct: 4.23,
+            topCoinName: "Hyperliquid",
+          },
+          fearGreed: { value: 15, classification: "Extreme Fear", observedAt: 1_797_120_000_000 },
+          cryptoSentiment: { upPct: 64.4, downPct: 35.6 },
+          solSentiment: { upPct: 58.2, downPct: 41.8 },
+          gainers: [],
+          losers: [],
+          trending: null,
+          trendingPools: [],
+          news: [],
+          observedAt: 1_797_120_000_000,
+          source: "coingecko",
+        }}
+      />,
+    );
+    const orderedLabels = [
+      ">Coins<",
+      ">Exchanges<",
+      ">Market Cap<",
+      ">24h Volume<",
+      ">Crypto Sentiment<",
+      ">SOL Sentiment<",
+      ">Fear &amp; Greed<",
+    ];
+    for (const expected of [
+      "$1.82T",
+      "3.40%",
+      "$53.8B",
+      ">15<",
+      "Extreme Fear",
+      "58%",
+      "64%",
+      "Bullish",
+      "20,881",
+      "1,527",
+      "/tokens/So11111111111111111111111111111111111111112.png",
+      ...orderedLabels,
+    ]) {
+      expect(html).toContain(expected);
+    }
+    for (let i = 1; i < orderedLabels.length; i++) {
+      expect(html.indexOf(orderedLabels[i - 1] ?? "")).toBeLessThan(
+        html.indexOf(orderedLabels[i] ?? ""),
+      );
+    }
+    expect(html.indexOf("/tokens/So11111111111111111111111111111111111111112.png")).toBeLessThan(
+      html.indexOf(">SOL Sentiment<"),
+    );
+    expect(nextStatsVisible(true, 0)).toBe(true);
+    expect(nextStatsVisible(true, STATS_HIDE_Y - 1)).toBe(true);
+    expect(nextStatsVisible(true, STATS_HIDE_Y)).toBe(false);
+    expect(nextStatsVisible(false, STATS_HIDE_Y - 1)).toBe(false);
+    expect(nextStatsVisible(false, STATS_SHOW_Y + 1)).toBe(false);
+    expect(nextStatsVisible(false, STATS_SHOW_Y)).toBe(true);
+    for (const absent of ["DeFi Cap", "DeFi 24h Vol", "Dominance", "53.1%"]) {
+      expect(html).not.toContain(absent);
+    }
+    expect(html).toContain('<li class="_divItem');
+    expect(html).not.toMatch(/ style\s*=/);
+    expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
+
+    const statsCss = readShell("./HeaderMarketStats.module.css");
+    expect(statsCss).toContain("--bg: #0c0c0d;");
+    expect(statsCss).toContain("--bg: #ffffff;");
+    expect(statsCss).toContain(':global(:root[data-theme="dark"]) .bar');
+  });
+
+  it("renders PrimaryNav desktop header and mobile/tablet footer with More replacing News", () => {
+    const headerHtml = markup(<PrimaryNav pathname="/" />);
+    expect(headerHtml.indexOf(">Discover<")).toBeLessThan(headerHtml.indexOf(">Category<"));
+    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">Market<"));
+    expect(headerHtml.indexOf(">Market<")).toBeLessThan(headerHtml.indexOf(">More<"));
+    expect(headerHtml).not.toContain(">Home<");
+    expect(headerHtml).not.toContain(">News<");
+    expect((headerHtml.match(/<svg /g) ?? []).length).toBeGreaterThanOrEqual(7);
+    expect(headerHtml).not.toMatch(/ style\s*=/);
+
+    const moreHtml = markup(<PrimaryNav pathname="/news" initialOpenMenu="more" />);
+    for (const s of [
+      'aria-label="More"',
+      'href="/news"',
+      'href="/swap"',
+      'href="/perps"',
+      "Help and community",
+    ]) {
+      expect(moreHtml).toContain(s);
+    }
+
+    const mobileHtml = markup(
+      <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
+    );
+    for (const s of [
+      'aria-label="Mobile navigation"',
+      ">Home<",
+      ">Market<",
+      ">More<",
+      "Stablecoin",
+      'href="/category/meme"',
+    ]) {
+      expect(mobileHtml).toContain(s);
+    }
+    expect(mobileHtml).not.toContain(">News<");
+    expect(mobileHtml).not.toMatch(/ style\s*=/);
+
+    const mobileMoreHtml = markup(
+      <PrimaryNav pathname="/news" variant="bottom" initialOpenMenu="more" />,
+    );
+    expect(mobileMoreHtml).toContain("menuMoreBottom");
+    expect(mobileMoreHtml).toContain('href="/news"');
+
+    const stableHtml = markup(
+      <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
+    );
+    for (const s of [
+      'aria-label="Category"',
+      "<span>Stablecoin</span>",
+      ">Discover<",
+      'href="/category/stablecoin"',
+      'href="/category/meme"',
+      'href="/category/commodity"',
+    ]) {
+      expect(stableHtml).toContain(s);
+    }
+
+    const trendingHtml = markup(
+      <PrimaryNav pathname="/category/trending" initialOpenMenu="discover" />,
+    );
+    expect(trendingHtml).toContain(">Category<");
+    expect(trendingHtml).toContain("<span>Trending</span>");
+    expect(trendingHtml).toContain('href="/category/hot"');
+    expect(trendingHtml).toContain('href="/category/gainers"');
+    expect(trendingHtml).toContain('href="/new-tokens"');
+
+    expect(markup(<PrimaryNav pathname="/new-tokens" />)).toContain(">Newly Listed</span>");
+    expect(markup(<PrimaryNav pathname="/t/SOL" />)).toContain(">Discover<");
+  });
+
+  it("hides topbar border-bottom at page top and anchors all dropdowns to live header/footer height tokens", () => {
+    const headerHtml = markup(<AppHeader primaryNav={<PrimaryNav pathname="/" />} />);
+    expect(headerHtml).toContain('data-at-top="true"');
+    expect(headerHtml).toContain("topBarAtTop");
+
+    const headerCss = readShell("./AppHeader.module.css");
+    expect(headerCss).toContain("--header-active-h: var(--header-h);");
+    expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");
+    expect(headerCss).toContain("border-bottom-color: transparent;");
+
+    expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
+    expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 30px);");
+    expect(readShell("./PrimaryNav.module.css")).toContain(
+      "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
+    );
+    expect(readShell("./Menu.module.css")).toContain(
+      "top: calc(var(--header-active-h, var(--header-h)) + 6px);",
+    );
+    expect(readShell("./Menu.module.css")).toContain(
+      "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
+    );
+    expect(readShell("./WatchlistButton.module.css")).toContain(
+      "top: calc(var(--header-active-h, var(--header-h)) + 6px);",
+    );
+    expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 26px);");
+    expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 30px);");
+  });
+});

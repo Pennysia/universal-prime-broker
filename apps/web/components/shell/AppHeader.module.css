@@ -1,4 +1,5 @@
 .header {
+  --header-active-h: var(--header-h);
   position: sticky;
   top: 0;
   z-index: 30;
@@ -7,10 +8,15 @@
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.headerScrolled {
+  --header-active-h: var(--header-stuck-h);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .header,
   .statsRow,
-  .statsInner {
+  .statsInner,
+  .topBar {
     transition: none;
   }
 }
@@ -48,6 +54,11 @@
   width: 100%;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
+  transition: border-bottom-color 200ms var(--ease);
+}
+
+.topBarAtTop {
+  border-bottom-color: transparent;
 }
 
 .wrap {
