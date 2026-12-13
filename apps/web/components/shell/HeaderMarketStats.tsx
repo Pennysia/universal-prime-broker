@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { cx } from "../../lib/ui/cx";
@@ -143,14 +143,16 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
       <div className={styles["inner"]}>
         <ul className={styles["list"]}>
           {stats.map((stat, index) => (
-            <li key={stat.id} className={styles["item"]}>
-              {index > 0 ? <span className={styles["div"]} aria-hidden="true" /> : null}
-              <Link href={stat.href} className={styles["link"]} prefetch={false}>
-                <span className={styles["label"]}>{stat.label}</span>
-                <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
-                {stat.note}
-              </Link>
-            </li>
+            <Fragment key={stat.id}>
+              {index > 0 ? <li className={styles["divItem"]} aria-hidden="true" /> : null}
+              <li className={styles["item"]}>
+                <Link href={stat.href} className={styles["link"]} prefetch={false}>
+                  <span className={styles["label"]}>{stat.label}</span>
+                  <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
+                  {stat.note}
+                </Link>
+              </li>
+            </Fragment>
           ))}
         </ul>
       </div>
