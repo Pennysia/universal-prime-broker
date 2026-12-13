@@ -71,7 +71,7 @@
 
 .peekCard {
   position: absolute;
-  top: 50%;
+  bottom: 0;
   width: min(1000px, 66vw);
   height: 86%;
   display: flex;
@@ -91,14 +91,14 @@
 
 .peekLeft .peekCard {
   right: 0;
-  transform: translateY(-50%) scale(0.95);
-  transform-origin: right center;
+  transform: scale(0.95);
+  transform-origin: right bottom;
 }
 
 .peekRight .peekCard {
   left: 0;
-  transform: translateY(-50%) scale(0.95);
-  transform-origin: left center;
+  transform: scale(0.95);
+  transform-origin: left bottom;
 }
 
 .peekSlot:hover .peekCard {
