@@ -156,30 +156,21 @@
 }
 
 .tip {
-  position: absolute;
-  top: 24px;
-  z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 196px;
-  max-width: 260px;
-  padding: 10px 12px;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 9px 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--raised);
   color: var(--text);
   box-shadow: var(--shadow-2);
   pointer-events: none;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
-}
-
-.tipLeft {
-  left: 10px;
-}
-
-.tipRight {
-  right: 10px;
 }
 
 .tipHead {

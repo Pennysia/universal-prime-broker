@@ -2,24 +2,15 @@
 
 import Link from "next/link";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import {
-  formatSignedPct,
-  type HealthMapToken,
-  type MarketHealthWire,
-  shortSectorLabel,
-} from "../markets/health-types";
-import {
-  layoutMarketMap,
-  type TreemapTileLayout,
-  type TreemapTone,
-} from "../markets/treemap-layout";
+import { formatSignedPct, type MarketHealthWire, shortSectorLabel } from "../markets/health-types";
+import { layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
 import {
   compactMapGroups,
   getCachedGlobalHealth,
   loadGlobalHealth,
 } from "./extras/MarketHealthPreviewMap";
+import { HealthHoverTip, type HoveredHealthTile } from "./HealthHoverTip";
 import styles from "./HeroHealthCard.module.css";
 
 const DEFAULT_W = 920;
@@ -35,11 +26,6 @@ const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   down3: styles["tileDown3"],
 };
 
-interface HoveredTile {
-  readonly tile: TreemapTileLayout<HealthMapToken>;
-  readonly sector: string;
-}
-
 export interface HeroHealthCardProps {
   readonly initialHealth?: MarketHealthWire | null;
 }
@@ -51,7 +37,7 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
   );
   const mapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: DEFAULT_W, h: DEFAULT_H });
-  const [hovered, setHovered] = useState<HoveredTile | null>(null);
+  const [hovered, setHovered] = useState<HoveredHealthTile | null>(null);
 
   useEffect(() => {
     if (initialHealth !== undefined) return;
@@ -116,10 +102,8 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
         ({ tile }) =>
           x >= tile.x && x <= tile.x + tile.width && y >= tile.y && y <= tile.y + tile.height,
       ) ?? null;
-    setHovered((prev) => (prev?.tile.token.id === hit?.tile.token.id ? prev : hit));
+    setHovered(hit ? { ...hit, cursorX: x, cursorY: y } : null);
   };
-
-  const tipOnLeft = hovered !== null && hovered.tile.x + hovered.tile.width / 2 > box.w / 2;
 
   return (
     <Link
@@ -252,41 +236,11 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                 </g>
               );
             })}
+            {hovered !== null ? (
+              <HealthHoverTip hovered={hovered} boxW={box.w} boxH={box.h} />
+            ) : null}
           </svg>
         )}
-
-        {hovered !== null ? (
-          <div
-            className={cx(styles["tip"], tipOnLeft ? styles["tipLeft"] : styles["tipRight"])}
-            aria-live="polite"
-          >
-            <div className={styles["tipHead"]}>
-              <span className={styles["tipSym"]}>{hovered.tile.token.symbol}</span>
-              <span className={styles["tipName"]}>{hovered.tile.token.name}</span>
-              <span className={styles["tipSector"]}>{hovered.sector}</span>
-            </div>
-            <div className={styles["tipPriceRow"]}>
-              <span className={styles["tipPrice"]}>{formatUsd(hovered.tile.token.priceUsd)}</span>
-              <span
-                className={cx(
-                  styles["tipPct"],
-                  (hovered.tile.changePct ?? 0) > 0
-                    ? styles["tipUp"]
-                    : (hovered.tile.changePct ?? 0) < 0
-                      ? styles["tipDown"]
-                      : styles["tipFlat"],
-                )}
-              >
-                {formatSignedPct(hovered.tile.changePct)}
-              </span>
-            </div>
-            <div className={styles["tipMeta"]}>
-              <span>MCap {formatCompact(hovered.tile.token.marketCapUsd)}</span>
-              <span aria-hidden="true">·</span>
-              <span>Vol {formatCompact(hovered.tile.token.volume24hUsd)}</span>
-            </div>
-          </div>
-        ) : null}
       </div>
     </Link>
   );
