@@ -90,7 +90,12 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
 
     const statsCss = readShell("./HeaderMarketStats.module.css");
-    expect(statsCss).toContain("background: var(--bg);");
+    expect(statsCss).toContain(
+      "background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);",
+    );
+    expect(statsCss).toContain(
+      "background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);",
+    );
     expect(statsCss).not.toContain("--bg: #0c0c0d;");
     expect(statsCss).not.toContain("--bg: #ffffff;");
   });
@@ -185,20 +190,21 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(headerCss).not.toContain("grid-template-rows: 0fr;");
 
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
-    expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 30px);");
+    expect(readShell("./PrimaryNav.module.css")).toContain("gap: 36px;");
+    expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");
     expect(readShell("./PrimaryNav.module.css")).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
     expect(readShell("./Menu.module.css")).toContain(
-      "top: calc(var(--header-active-h, var(--header-h)) + 6px);",
+      "top: calc(var(--header-active-h, var(--header-h)) - 1px);",
     );
     expect(readShell("./Menu.module.css")).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
     expect(readShell("./WatchlistButton.module.css")).toContain(
-      "top: calc(var(--header-active-h, var(--header-h)) + 6px);",
+      "top: calc(var(--header-active-h, var(--header-h)) - 1px);",
     );
-    expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 26px);");
-    expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 30px);");
+    expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 19px);");
+    expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 23px);");
   });
 });

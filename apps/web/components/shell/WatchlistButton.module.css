@@ -47,7 +47,7 @@
 
 .panel {
   position: absolute;
-  top: calc(100% + 28px);
+  top: calc(100% + 21px);
   right: 0;
   z-index: 60;
   display: flex;
@@ -340,7 +340,7 @@
 
 @media (max-width: 1024px) {
   .panel {
-    top: calc(100% + 22px);
+    top: calc(100% + 15px);
     max-height: calc(
       (100dvh / var(--zoom)) -
       var(--header-active-h, var(--header-h)) -
@@ -365,7 +365,7 @@
 
   .panel {
     position: fixed;
-    top: calc(var(--header-active-h, var(--header-h)) + 6px);
+    top: calc(var(--header-active-h, var(--header-h)) - 1px);
     left: 12px;
     right: 12px;
     width: auto;

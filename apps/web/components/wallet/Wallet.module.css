@@ -40,7 +40,7 @@
 
 .panel {
   position: absolute;
-  top: calc(100% + 30px);
+  top: calc(100% + 23px);
   right: 0;
   z-index: 60;
   min-width: 248px;
@@ -60,7 +60,7 @@
 
 @media (max-width: 1024px) {
   .panel {
-    top: calc(100% + 22px);
+    top: calc(100% + 17px);
     max-height: calc(
       (100dvh / var(--zoom)) -
       var(--header-active-h, var(--header-h)) -
