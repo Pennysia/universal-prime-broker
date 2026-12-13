@@ -61,6 +61,15 @@
   flex: none;
 }
 
+.labelRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .navLabel {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -71,6 +80,11 @@
   flex: none;
   color: var(--text-muted);
   transition: transform var(--dur-1) var(--ease);
+}
+
+.chevSm {
+  width: 10px;
+  height: 10px;
 }
 
 .chevOpen {
@@ -173,6 +187,10 @@
 
   .tabItem.linkOn {
     font-weight: var(--weight-bold);
+  }
+
+  .tabItem .labelRow {
+    gap: 2px;
   }
 
   .tabItem .navLabel {

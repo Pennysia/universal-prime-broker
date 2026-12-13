@@ -86,7 +86,7 @@ describe("navigation", () => {
 });
 
 describe("AppHeader", () => {
-  it("renders the brand logo, wordmark, navigation, actions slot, and optional stats row below", () => {
+  it("renders the optional top stats row, brand logo, wordmark, navigation, and actions slot", () => {
     const html = structure(
       <AppHeader
         stats={<span>Global Stats</span>}
@@ -95,7 +95,7 @@ describe("AppHeader", () => {
       />,
     );
     expect(html).toContain("Global Stats");
-    expect(html.indexOf("Universal Prime Broker")).toBeLessThan(html.indexOf("Global Stats"));
+    expect(html.indexOf("Global Stats")).toBeLessThan(html.indexOf("Universal Prime Broker"));
     expect(html).toContain("/brand/logo-on-light.svg");
     expect(html).toContain("/brand/logo-on-dark.svg");
     expect(html).toContain("Universal Prime Broker");

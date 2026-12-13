@@ -85,23 +85,23 @@ function NavDropdown({
         <span className={styles["navIcon"]} aria-hidden="true">
           {icon}
         </span>
-        <span className={styles["navLabel"]}>{label}</span>
-        {bottom ? null : (
+        <span className={styles["labelRow"]}>
+          <span className={styles["navLabel"]}>{label}</span>
           <svg
-            className={cx(styles["chev"], shown && styles["chevOpen"])}
-            width="12"
-            height="12"
+            className={cx(styles["chev"], bottom && styles["chevSm"], shown && styles["chevOpen"])}
+            width={bottom ? 10 : 12}
+            height={bottom ? 10 : 12}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2.2"
+            strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
           >
             <path d="m6 9 6 6 6-6" />
           </svg>
-        )}
+        </span>
       </button>
 
       {shown ? (

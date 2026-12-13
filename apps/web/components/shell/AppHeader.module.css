@@ -9,7 +9,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .header,
-  .topBar,
   .statsRow,
   .statsInner {
     transition: none;
@@ -47,13 +46,8 @@
 
 .topBar {
   width: 100%;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--border);
   background: var(--bg);
-  transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.topBarScrolled {
-  border-bottom-color: var(--border);
 }
 
 .wrap {
