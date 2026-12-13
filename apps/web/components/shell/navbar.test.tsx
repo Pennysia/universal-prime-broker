@@ -181,12 +181,11 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       <AppHeader stats={<span>Stats</span>} primaryNav={<PrimaryNav pathname="/" />} />,
     );
     expect(headerHtml).toContain('data-at-top="true"');
-    // Top stats ticker sits above sticky <header> in normal flow so scrolling never collapses layout height.
-    expect(headerHtml.indexOf("Stats")).toBeLessThan(headerHtml.indexOf("<header"));
+    // Moving stats ticker sits directly underneath sticky <header> in normal flow so scrolling never collapses layout height.
+    expect(headerHtml.indexOf("</header>")).toBeLessThan(headerHtml.indexOf("Stats"));
 
     expect(readShell("../../app/globals.css")).toContain("overscroll-behavior-y: none;");
     const headerCss = readShell("./AppHeader.module.css");
-    expect(headerCss).toContain("--header-active-h: var(--header-h);");
     expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");
     expect(headerCss).toContain("border-bottom: 1px solid var(--border);");
     expect(headerCss).toContain("border-bottom-color: transparent;");

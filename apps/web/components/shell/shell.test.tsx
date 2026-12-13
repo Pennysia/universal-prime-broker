@@ -87,7 +87,7 @@ describe("AppHeader", () => {
       />,
     );
     expect(html).toContain("Global Stats");
-    expect(html.indexOf("Global Stats")).toBeLessThan(html.indexOf("Universal Prime Broker"));
+    expect(html.indexOf("Universal Prime Broker")).toBeLessThan(html.indexOf("Global Stats"));
     expect(html).toContain("/brand/logo-on-light.svg");
     expect(html).toContain("/brand/logo-on-dark.svg");
     expect(html).toContain("Universal Prime Broker");

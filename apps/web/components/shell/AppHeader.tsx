@@ -31,7 +31,6 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
 
   return (
     <>
-      {stats !== undefined ? <div className={styles["statsBar"]}>{stats}</div> : null}
       <header
         ref={headerRef}
         className={cx(
@@ -63,6 +62,7 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
           </div>
         </div>
       </header>
+      {stats !== undefined ? <div className={styles["statsBar"]}>{stats}</div> : null}
     </>
   );
 }
