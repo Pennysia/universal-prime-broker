@@ -117,9 +117,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
+  font-weight: var(--weight-medium);
   color: var(--text);
 }
 
@@ -221,9 +219,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.25;
+  font-weight: var(--weight-medium);
   color: var(--text);
 }
 
