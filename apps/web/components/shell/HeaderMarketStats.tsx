@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { cx } from "../../lib/ui/cx";
 import type { HeroIntelligenceData } from "../home/HeroIntelCards";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { handleRowWheel, stepRowScroll } from "./category-tabs";
 import styles from "./HeaderMarketStats.module.css";
 
 const INT_FMT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -40,10 +39,44 @@ function fearGreedTone(value: number): string | undefined {
   return styles["tonePos"];
 }
 
+function StatList({
+  stats,
+  clone = false,
+}: {
+  readonly stats: readonly StatCardSpec[];
+  readonly clone?: boolean;
+}) {
+  return (
+    <ul
+      className={cx(styles["list"], clone && styles["listClone"])}
+      aria-hidden={clone || undefined}
+    >
+      {stats.map((stat) => (
+        <Fragment key={stat.id}>
+          <li className={styles["item"]}>
+            <Link
+              href={stat.href}
+              className={styles["link"]}
+              tabIndex={clone ? -1 : undefined}
+              prefetch={false}
+            >
+              {stat.icon}
+              <span className={styles["label"]}>{stat.label}</span>
+              <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
+              {stat.note}
+            </Link>
+          </li>
+          <li className={styles["divItem"]} aria-hidden="true" />
+        </Fragment>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Single-row live macro stats ticker at the very top of the navbar:
+ * Single-row live macro stats marquee at the very top of the navbar:
  * Coins, Exchanges, Market Cap (+24h %), 24h Volume, Crypto Sentiment, SOL Sentiment
- * (with Solana logo), and Fear & Greed — spread evenly with floating vertical dividers.
+ * (with Solana logo), and Fear & Greed — smoothly looping horizontally and pausing on hover.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const liveIntel = useMarketIntelligence(initialData);
@@ -53,61 +86,16 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   const cryptoUp = intel?.cryptoSentiment?.upPct ?? null;
   const solUp = intel?.solSentiment?.upPct ?? null;
 
-  const listRef = useRef<HTMLUListElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  const statCount =
-    (g?.activeCryptocurrencies != null ? 1 : 0) +
-    (g?.marketsCount != null ? 1 : 0) +
-    (g?.totalMarketCapUsd != null ? 1 : 0) +
-    (g?.totalVolume24hUsd != null ? 1 : 0) +
-    (cryptoUp !== null && Number.isFinite(cryptoUp) ? 1 : 0) +
-    (solUp !== null && Number.isFinite(solUp) ? 1 : 0) +
-    (fg !== null ? 1 : 0);
-
-  const measure = useCallback(() => {
-    const el = listRef.current;
-    if (el === null) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const next = { left: el.scrollLeft > 1, right: el.scrollLeft < max - 1 };
-    setMore((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
-  }, []);
-
-  useEffect(() => {
-    const el = listRef.current;
-    if (el === null || statCount === 0) return;
-    measure();
-    const onWheel = (event: WheelEvent) => handleRowWheel(el, event);
-    el.addEventListener("scroll", measure, { passive: true });
-    el.addEventListener("wheel", onWheel, { passive: false });
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    ro?.observe(el);
-    return () => {
-      el.removeEventListener("scroll", measure);
-      el.removeEventListener("wheel", onWheel);
-      ro?.disconnect();
-    };
-  }, [measure, statCount]);
-
   const stats: StatCardSpec[] = [];
 
   const coins = formatInt(g?.activeCryptocurrencies);
   if (coins !== null) {
-    stats.push({
-      id: "coins",
-      label: "Coins",
-      value: coins,
-      href: "/markets",
-    });
+    stats.push({ id: "coins", label: "Coins", value: coins, href: "/markets" });
   }
 
   const exchanges = formatInt(g?.marketsCount);
   if (exchanges !== null) {
-    stats.push({
-      id: "exchanges",
-      label: "Exchanges",
-      value: exchanges,
-      href: "/markets",
-    });
+    stats.push({ id: "exchanges", label: "Exchanges", value: exchanges, href: "/markets" });
   }
 
   if (g?.totalMarketCapUsd != null) {
@@ -180,56 +168,10 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   return (
     <section className={styles["bar"]} aria-label="Global market stats">
-      <div className={styles["inner"]}>
-        <div className={styles["edgeWrap"]}>
-          <ul className={styles["list"]} ref={listRef}>
-            {stats.map((stat, index) => (
-              <Fragment key={stat.id}>
-                {index > 0 ? <li className={styles["divItem"]} aria-hidden="true" /> : null}
-                <li className={styles["item"]}>
-                  <Link href={stat.href} className={styles["link"]} prefetch={false}>
-                    {stat.icon}
-                    <span className={styles["label"]}>{stat.label}</span>
-                    <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
-                    {stat.note}
-                  </Link>
-                </li>
-              </Fragment>
-            ))}
-          </ul>
-
-          {(["left", "right"] as const).map((side) => (
-            <button
-              key={side}
-              type="button"
-              tabIndex={more[side] ? 0 : -1}
-              aria-hidden={!more[side] || undefined}
-              aria-label={
-                side === "left" ? "Scroll market stats left" : "Scroll market stats right"
-              }
-              className={cx(
-                styles["edgeArrow"],
-                side === "left" ? styles["edgeLeft"] : styles["edgeRight"],
-                more[side] && styles["edgeOn"],
-              )}
-              onClick={() => stepRowScroll(listRef.current, side === "left" ? -1 : 1)}
-            >
-              <svg
-                className={styles["edgeArrowIcon"]}
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d={side === "left" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
-              </svg>
-            </button>
-          ))}
+      <div className={styles["viewport"]}>
+        <div className={styles["track"]}>
+          <StatList stats={stats} />
+          <StatList stats={stats} clone />
         </div>
       </div>
     </section>

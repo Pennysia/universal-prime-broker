@@ -86,18 +86,16 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       expect(html).not.toContain(absent);
     }
     expect(html).toContain('<li class="_divItem');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("listClone");
     expect(html).not.toMatch(/ style\s*=/);
     expect(markup(<HeaderMarketStats initialData={null} />)).toBe("");
 
     const statsCss = readShell("./HeaderMarketStats.module.css");
-    expect(statsCss).toContain(
-      "background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);",
-    );
-    expect(statsCss).toContain(
-      "background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);",
-    );
-    expect(statsCss).not.toContain("--bg: #0c0c0d;");
-    expect(statsCss).not.toContain("--bg: #ffffff;");
+    expect(statsCss).toContain("background: var(--bg);");
+    expect(statsCss).toContain("@keyframes tickerLoop");
+    expect(statsCss).toContain("animation-play-state: paused;");
+    expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
   it("renders PrimaryNav desktop header without nav icons and mobile/tablet footer with icons and More", () => {
