@@ -5,6 +5,9 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# Local durable order & rate-limit stores
+.data/
+
 # Secrets: every variable is documented in .env.example; real values never enter git.
 .env
 .env.*

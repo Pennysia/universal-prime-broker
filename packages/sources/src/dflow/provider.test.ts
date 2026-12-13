@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
 import { PROVIDER_TIMEOUT_MS } from "../http-source";
 import type { ProviderContext } from "../types";
-import { DFLOW_BASE_URL, DFLOW_PROGRAM, DFLOW_SWAP2 } from "./program";
+import { DFLOW_BASE_URL, DFLOW_DEV_BASE_URL, DFLOW_PROGRAM, DFLOW_SWAP2 } from "./program";
 import {
   createDflowProvider,
   DFLOW_PACE,
@@ -329,5 +329,27 @@ describe("createDflowProvider", () => {
         badPayload.ctx,
       ),
     ).toEqual({ ok: false, status: "unavailable" });
+  });
+
+  it("routes DFLOW_API_KEY=dev to the keyless developer host without x-api-key header", async () => {
+    const devQuoteEndpoint = `GET ${dflowQuoteUrl(DFLOW_DEV_BASE_URL, request).toString()}`;
+    let seenHeader: string | null = "unset";
+    const { provider, ctx, calls } = setup(
+      {
+        [devQuoteEndpoint]: (req) => {
+          seenHeader = req.headers.get("x-api-key");
+          return new Response(readFixture("quote-sol-usdc.constructed.json"), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+      "dev",
+      false,
+    );
+    const res = await provider.quote(request, ctx);
+    expect(res.ok).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(seenHeader).toBeNull();
   });
 });

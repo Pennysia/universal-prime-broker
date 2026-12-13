@@ -120,12 +120,10 @@ export function createIntentRouter(deps: IntentRouterDeps): IntentRouter {
   ): Promise<SolverRun> {
     return runSolver("mayan", deps.clock, async () => {
       if (from.id === to.id) return { status: "no_route", offer: null };
-      const headers: Record<string, string> = { accept: "application/json" };
-      if (deps.mayanApiKey != null) headers["x-api-key"] = deps.mayanApiKey.reveal();
       const res = await fetchJsonBounded(
         deps,
-        buildMayanUrl(req, from, to),
-        { method: "GET", headers },
+        buildMayanUrl(req, from, to, deps.mayanApiKey?.reveal() ?? null),
+        { method: "GET", headers: { accept: "application/json" } },
         timeoutMs,
         signal,
       );

@@ -22,9 +22,12 @@ test fails or a vendor page changes, and update this file in the same commit.
     `https://pond.dflow.net/resources/trading-api/imperative/swap-instructions.md`, 2026-12-11).
     We use `GET /quote` + `POST /swap-instructions` because our composer builds the v0 message
     and brackets the single swap instruction with Lighthouse min-out and max-in guards.
-- **Developer endpoint (NEVER used in production code):** `https://dev-quote-api.dflow.net` is
-  keyless, rate-limited, and explicitly documented as "intended for testing only"
-  (`https://pond.dflow.net/get-started/endpoints.md`, 2026-12-11).
+- **Developer endpoint (`DFLOW_API_KEY=dev` opt-in for local dev/testing only):**
+  `https://dev-quote-api.dflow.net` is keyless and rate-limited (verified live 2026-12-14:
+  `GET https://dev-quote-api.dflow.net/quote` returned HTTP 200). Setting `DFLOW_API_KEY=dev`
+  routes to this host without sending `x-api-key` and paces at 1.5 s; any real key uses the
+  production host `https://quote-api.dflow.net` with `x-api-key`.
+  (`https://pond.dflow.net/get-started/endpoints.md`, 2026-12-11 / 2026-12-14).
 - **Auth:** required HTTP header `x-api-key` on every production request (`DFLOW_API_KEY`;
   https://pond.dflow.net/get-started/api-key.md, https://pond.dflow.net/resources/recipes/api-keys.md,
   2026-12-11).

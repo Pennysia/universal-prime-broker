@@ -38,6 +38,7 @@ export function buildMayanUrl(
   req: IntentQuoteRequest,
   from: IntentChainConfig,
   to: IntentChainConfig,
+  apiKey?: string | null,
 ): string {
   const url = new URL(MAYAN_QUOTE_URL);
   url.searchParams.set("amountIn64", req.amount);
@@ -49,6 +50,7 @@ export function buildMayanUrl(
   url.searchParams.set("swift", "true");
   url.searchParams.set("mctp", "true");
   url.searchParams.set("sdkVersion", "16_1_0");
+  if (apiKey != null && apiKey.trim() !== "") url.searchParams.set("apiKey", apiKey.trim());
   return url.toString();
 }
 

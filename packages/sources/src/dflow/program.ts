@@ -7,8 +7,11 @@
 import { type Address, address } from "@solana/kit";
 import { hexBytes } from "../instruction";
 
-/** Production Trading API host (the keyless dev host is testing-only and never used). */
+/** Production Trading API host (`x-api-key` required). */
 export const DFLOW_BASE_URL = "https://quote-api.dflow.net";
+
+/** Keyless rate-limited developer host, enabled only when `DFLOW_API_KEY=dev`. */
+export const DFLOW_DEV_BASE_URL = "https://dev-quote-api.dflow.net";
 
 /** DFlow Aggregator v4 (`swap_orchestrator` v0.1.0). */
 export const DFLOW_PROGRAM: Address = address("DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH");

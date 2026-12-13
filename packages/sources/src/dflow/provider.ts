@@ -23,13 +23,15 @@ import {
 import type { BuildResult, Provider, ProviderContext, QuoteResult } from "../types";
 import { dflowBackOffMs, dflowFailure } from "./errors";
 import { type DflowQuote, parseDflowQuote, parseDflowSwapInstructions } from "./parse";
-import { DFLOW_BASE_URL } from "./program";
+import { DFLOW_BASE_URL, DFLOW_DEV_BASE_URL } from "./program";
 
 /**
  * DFlow assigns per-key rate limits without a fixed public RPS ceiling (dflow/NOTES.md).
  * 5 req/s is our conservative client ceiling; a 429 without Retry-After backs off 10 s.
+ * In `DFLOW_API_KEY=dev` mode we target DFlow's keyless dev host with a gentle 1.5 s pace.
  */
 export const DFLOW_PACE: Readonly<PaceLimits> = { intervalMs: 200, backOffMs: 10_000 };
+export const DFLOW_DEV_PACE: Readonly<PaceLimits> = { intervalMs: 1_500, backOffMs: 15_000 };
 
 export interface DflowOptions {
   key: Secret;
@@ -49,9 +51,9 @@ function isPayload(value: unknown): value is DflowPayload {
   return typeof v === "object" && v !== null && v.provider === "dflow" && v.request !== undefined;
 }
 
-/** Auth header for DFlow production requests (`x-api-key`, dflow/NOTES.md). */
+/** Auth header for DFlow production requests (`x-api-key`, dflow/NOTES.md); omitted in dev mode. */
 export function dflowHeaders(key: Secret): Readonly<Record<string, string>> {
-  return { "x-api-key": key.reveal() };
+  return key.reveal() === "dev" ? {} : { "x-api-key": key.reveal() };
 }
 
 /** `GET /quote` URL for a request: exact amount, our slippageBps, v0 transaction envelope. */
@@ -91,8 +93,9 @@ function stringifySafe(body: Record<string, unknown>): string | null {
 }
 
 export function createDflowProvider(options: DflowOptions): Provider {
-  const base = options.baseUrl ?? DFLOW_BASE_URL;
-  const gate: PaceGate = createPaceGate(DFLOW_PACE, {
+  const isDev = options.key.reveal() === "dev";
+  const base = options.baseUrl ?? (isDev ? DFLOW_DEV_BASE_URL : DFLOW_BASE_URL);
+  const gate: PaceGate = createPaceGate(isDev ? DFLOW_DEV_PACE : DFLOW_PACE, {
     clock: options.clock,
     timers: options.timers,
   });

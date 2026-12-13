@@ -4,7 +4,13 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { routeHarness } from "../../http/testing";
-import { type INTENT_CHAINS, INTENT_SOLVERS, type IntentQuoteBook } from "./chains";
+import {
+  findIntentChain,
+  type INTENT_CHAINS,
+  INTENT_SOLVERS,
+  type IntentQuoteBook,
+} from "./chains";
+import { buildMayanUrl } from "./parse";
 import { createIntentRoutes } from "./routes";
 import { createIntentRouter } from "./solvers";
 
@@ -230,5 +236,24 @@ describe("cross-chain & Solana intent routing engine", () => {
         )
       ).status,
     ).toBe(400);
+  });
+
+  it("passes Mayan API key as apiKey query parameter when provided", () => {
+    const from = findIntentChain("ethereum");
+    const to = findIntentChain("solana");
+    if (from === null || to === null) throw new Error("chains missing");
+    const req = {
+      fromChain: "ethereum" as const,
+      toChain: "solana" as const,
+      fromToken: ETH_USDC,
+      toToken: SOL_USDC,
+      amount: "100000000",
+      slippageBps: 50,
+      wallet: null,
+    };
+    const withoutKey = new URL(buildMayanUrl(req, from, to));
+    expect(withoutKey.searchParams.get("apiKey")).toBeNull();
+    const withKey = new URL(buildMayanUrl(req, from, to, "mayan-test-key"));
+    expect(withKey.searchParams.get("apiKey")).toBe("mayan-test-key");
   });
 });
