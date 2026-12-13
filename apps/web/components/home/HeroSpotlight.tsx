@@ -216,14 +216,37 @@ export function HeroSpotlight(p: HeroSpotlightProps) {
   return (
     <section className={s["grid"]} aria-label="Market spotlight">
       <div className={s["leftCol"]}>
-        <div
-          ref={stageRef}
-          className={s["stage"]}
-          role="tabpanel"
-          aria-label={HERO_SLIDE_LABELS[active] ?? "Market pulse"}
-        >
-          <div key={active} className={bodyCls}>
-            {slides[active]}
+        <div ref={stageRef} className={s["carousel"]}>
+          <div className={cx(s["peekSlot"], s["peekLeft"])}>
+            <div className={s["peekCard"]} aria-hidden="true" inert>
+              <div className={s["slideBody"]}>{slides[prev]}</div>
+            </div>
+            <button
+              type="button"
+              className={s["peekHit"]}
+              onClick={() => goTo(prev, "prev")}
+              aria-label={`Show previous slide: ${prevLabel}`}
+            />
+          </div>
+          <div
+            className={s["stage"]}
+            role="tabpanel"
+            aria-label={HERO_SLIDE_LABELS[active] ?? "Market pulse"}
+          >
+            <div key={active} className={bodyCls}>
+              {slides[active]}
+            </div>
+          </div>
+          <div className={cx(s["peekSlot"], s["peekRight"])}>
+            <div className={s["peekCard"]} aria-hidden="true" inert>
+              <div className={s["slideBody"]}>{slides[next]}</div>
+            </div>
+            <button
+              type="button"
+              className={s["peekHit"]}
+              onClick={() => goTo(next, "next")}
+              aria-label={`Show next slide: ${nextLabel}`}
+            />
           </div>
         </div>
         <div className={s["navBar"]}>

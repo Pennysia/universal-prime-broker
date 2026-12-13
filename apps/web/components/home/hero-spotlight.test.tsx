@@ -349,6 +349,9 @@ describe("HeroSpotlight", () => {
     hasAll(renderSlide(0), [
       'aria-label="Previous: Liquidity &amp; Perps"',
       'aria-label="Next: Featured token"',
+      'aria-label="Show previous slide: Liquidity &amp; Perps"',
+      'aria-label="Show next slide: Featured token"',
+      "inert",
       "CoinGecko · 1h ago",
       "CoinDesk · 1d ago",
       "7D · CoinGecko",
