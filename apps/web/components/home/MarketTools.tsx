@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Explore.module.css";
 
@@ -61,6 +61,7 @@ interface PopoverMenuProps<T extends string> {
 
 function PopoverMenu<T extends string>(p: PopoverMenuProps<T>) {
   const { open, setOpen, toggle, ref: rootRef, hoverProps } = usePopover({ hover: true });
+  const presence = usePresence(open);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -77,8 +78,14 @@ function PopoverMenu<T extends string>(p: PopoverMenuProps<T>) {
         {p.renderTrigger(open)}
       </button>
 
-      {open ? (
-        <div className={cx(styles["sortMenu"], p.menuClass)} role="menu" aria-label={p.menuLabel}>
+      {presence.mounted ? (
+        <div
+          className={cx(styles["sortMenu"], p.menuClass)}
+          role="menu"
+          aria-label={p.menuLabel}
+          data-dropdown="down"
+          data-state={presence.state}
+        >
           {p.options.map((opt) => {
             const active = opt.id === p.value;
             return (

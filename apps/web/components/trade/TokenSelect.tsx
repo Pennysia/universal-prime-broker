@@ -1,7 +1,7 @@
 "use client";
 
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./TokenSelect.module.css";
 
@@ -21,6 +21,7 @@ export interface TokenSelectViewProps {
 /** A token button with its logo; open, the reviewed list with logos and names. */
 export function TokenSelectView(props: TokenSelectViewProps) {
   const { label, tokens, value, other, open, disabled = false, onToggle, onPick } = props;
+  const presence = usePresence(open);
   return (
     <div className={styles["anchor"]}>
       <button
@@ -40,8 +41,13 @@ export function TokenSelectView(props: TokenSelectViewProps) {
           </>
         )}
       </button>
-      {open ? (
-        <ul className={styles["list"]} aria-label={label}>
+      {presence.mounted ? (
+        <ul
+          className={styles["list"]}
+          aria-label={label}
+          data-dropdown="down"
+          data-state={presence.state}
+        >
           {tokens.map((token) => (
             <li key={token.mint}>
               <button

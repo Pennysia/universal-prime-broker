@@ -15,6 +15,7 @@ import {
 import { useResource } from "../../../lib/api/useResource";
 import { type EnrichedToken, enrichTokens } from "../../../lib/market/catalog";
 import { PROVIDER_PROFILES, type ProviderProfile } from "../../../lib/providers/catalog";
+import { usePresence } from "../../../lib/trade/use-popover";
 import { cx } from "../../../lib/ui/cx";
 import { pushRecent, recordVisitedTokenPath } from "./recent";
 import styles from "./Search.module.css";
@@ -72,14 +73,13 @@ export function GlobalSearchView({
   onOpen,
 }: GlobalSearchViewProps) {
   const reactId = useId();
-  const [inputId, listboxId, browseId] = [
-    `global-search-${reactId}`,
-    `global-search-list-${reactId}`,
-    `global-search-browse-${reactId}`,
-  ];
+  const inputId = `global-search-${reactId}`;
+  const listboxId = `global-search-list-${reactId}`;
+  const browseId = `global-search-browse-${reactId}`;
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(initialOpen);
+  const presence = usePresence(open);
   const [mobileModal, setMobileModal] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -90,8 +90,7 @@ export function GlobalSearchView({
   };
   const openFromMobile = () => {
     setMobileModal(true);
-    setOpen(true);
-    onOpen?.();
+    openDropdown();
     requestAnimationFrame(() => inputRef.current?.focus());
   };
   const enrichedBrowse = useMemo(
@@ -103,15 +102,11 @@ export function GlobalSearchView({
 
   const trimmed = result.query;
   const showing = open && trimmed !== "";
-  const browsing = open && trimmed === "";
 
-  const boundedIndex =
-    !showing || visibleItems.length === 0
-      ? -1
-      : activeIndex >= visibleItems.length
-        ? -1
-        : activeIndex;
-  const activeItem = boundedIndex >= 0 ? (visibleItems[boundedIndex] ?? null) : null;
+  const activeItem =
+    showing && activeIndex >= 0 && activeIndex < visibleItems.length
+      ? (visibleItems[activeIndex] ?? null)
+      : null;
 
   const close = () => {
     setOpen(false);
@@ -139,10 +134,7 @@ export function GlobalSearchView({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (trimmed === "") return;
-    if (activeItem !== null) {
-      navigateItem(activeItem);
-      return;
-    }
+    if (activeItem !== null) return navigateItem(activeItem);
     const target = `/?q=${encodeURIComponent(trimmed)}`;
     close();
     onNavigate?.(target);
@@ -177,7 +169,9 @@ export function GlobalSearchView({
       ref={formRef}
       action="/"
       method="get"
-      className={cx(styles["wrap"], open && styles["wrapOpen"])}
+      className={cx(styles["wrap"], presence.mounted && styles["wrapOpen"])}
+      data-dropdown-mobile={presence.mounted ? "down" : undefined}
+      data-state={presence.mounted ? presence.state : undefined}
       onSubmit={onSubmit}
       onBlur={(event) => {
         if (mobileModal) return;
@@ -217,26 +211,32 @@ export function GlobalSearchView({
         onKeyDown={onKeyDown}
       />
 
-      {showing ? (
-        <SearchResults
-          id={listboxId}
-          result={result}
-          activeId={activeItem?.id ?? null}
-          onSelect={selectItem}
-          onHover={onHoverItem}
-        />
-      ) : null}
-
-      {browsing ? (
-        <SearchBrowse
-          id={browseId}
-          tokens={enrichedBrowse}
-          newTokens={newTokens ?? initialNewTokens}
-          newTokensLoading={newTokensLoading}
-          initialFeed={initialFeed}
-          onSelectNewTab={onLoadNewTokens}
-          onPick={close}
-        />
+      {presence.mounted ? (
+        <div
+          id={trimmed === "" ? browseId : undefined}
+          className={cx(styles["pop"], styles["browse"], trimmed !== "" && styles["results"])}
+          data-dropdown="down"
+          data-state={presence.state}
+        >
+          {trimmed !== "" ? (
+            <SearchResults
+              id={listboxId}
+              result={result}
+              activeId={activeItem?.id ?? null}
+              onSelect={selectItem}
+              onHover={onHoverItem}
+            />
+          ) : (
+            <SearchBrowse
+              tokens={enrichedBrowse}
+              newTokens={newTokens ?? initialNewTokens}
+              newTokensLoading={newTokensLoading}
+              initialFeed={initialFeed}
+              onSelectNewTab={onLoadNewTokens}
+              onPick={close}
+            />
+          )}
+        </div>
       ) : null}
     </form>
   );

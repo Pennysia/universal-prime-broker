@@ -7,7 +7,7 @@ import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
 import { type EnrichedToken, enrichTokens, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -55,6 +55,7 @@ export function WatchlistButtonView({
   const { ids: liveIds, toggle: toggleBookmark } = useBookmarks();
 
   const shown = open || initialOpen;
+  const presence = usePresence(shown);
   const idSet = useMemo(
     () => (initialIds !== undefined ? new Set(initialIds) : liveIds),
     [initialIds, liveIds],
@@ -110,8 +111,14 @@ export function WatchlistButtonView({
         </svg>
       </button>
 
-      {shown ? (
-        <div className={styles["panel"]} role="dialog" aria-label="Watchlist">
+      {presence.mounted ? (
+        <div
+          className={styles["panel"]}
+          role="dialog"
+          aria-label="Watchlist"
+          data-dropdown="down"
+          data-state={presence.state}
+        >
           <div className={styles["head"]}>
             <span className={styles["titleGroup"]}>
               <span className={styles["title"]}>Watchlist</span>

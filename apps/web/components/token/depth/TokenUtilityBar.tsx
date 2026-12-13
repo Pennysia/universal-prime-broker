@@ -10,6 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatUsd } from "../../../lib/market/catalog";
+import { usePresence } from "../../../lib/trade/use-popover";
 import { cx } from "../../../lib/ui/cx";
 import { isSafeHref, poolUrl, tokenUrl } from "../../../lib/ui/links";
 import { CopyAddress } from "../../ui/CopyAddress";
@@ -32,6 +33,7 @@ export function ExplorerMenu({
   defaultOpen = false,
 }: ExplorerMenuProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const presence = usePresence(open);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -99,8 +101,14 @@ export function ExplorerMenu({
         </svg>
       </button>
 
-      {open ? (
-        <div className={styles["menu"]} role="menu" aria-label={`${symbol} explorers`}>
+      {presence.mounted ? (
+        <div
+          className={styles["menu"]}
+          role="menu"
+          aria-label={`${symbol} explorers`}
+          data-dropdown="down"
+          data-state={presence.state}
+        >
           {items.map((item) => (
             <a
               key={item.id}

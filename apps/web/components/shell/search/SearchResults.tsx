@@ -1,6 +1,5 @@
 "use client";
 
-import { cx } from "../../../lib/ui/cx";
 import styles from "./Search.module.css";
 import { SearchKeys } from "./SearchKeys";
 import type { SearchCatalogResult, SearchResultItem } from "./search-index";
@@ -37,7 +36,7 @@ export function SearchResults({ id, result, activeId, onSelect, onHover }: Searc
   const { providers, categories, routes } = visibleResultGroups(result);
 
   return (
-    <div className={cx(styles["pop"], styles["browse"], styles["results"])}>
+    <>
       <div className={styles["body"]}>
         <div id={id} role="listbox" aria-label="Search suggestions" className={styles["list"]}>
           {result.walletAction ? (
@@ -135,6 +134,6 @@ export function SearchResults({ id, result, activeId, onSelect, onHover }: Searc
         </button>
       ) : null}
       <SearchKeys />
-    </div>
+    </>
   );
 }

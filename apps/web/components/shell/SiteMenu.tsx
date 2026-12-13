@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { resolveTheme, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "../../lib/ui/theme";
 import { CompassIcon, OPEN_INTRO_EVENT } from "./IntroButton";
@@ -48,6 +48,7 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
     onOpen: () => setDark(activeTheme() === "dark"),
   });
   const shown = open || initialOpen;
+  const presence = usePresence(shown);
 
   const toggleDark = () => {
     const next: Theme = dark ? "light" : "dark";
@@ -71,8 +72,14 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
           <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>
-      {shown ? (
-        <div className={cx(styles["menu"], styles["menuRight"])} role="menu" aria-label="Menu">
+      {presence.mounted ? (
+        <div
+          className={cx(styles["menu"], styles["menuRight"])}
+          role="menu"
+          aria-label="Menu"
+          data-dropdown="down"
+          data-state={presence.state}
+        >
           <div className={cx(styles["cols"], styles["cols2"])}>
             <div className={styles["col"]}>
               <fieldset className={styles["group"]}>

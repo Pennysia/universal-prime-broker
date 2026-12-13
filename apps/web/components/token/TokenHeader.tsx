@@ -1,8 +1,8 @@
 "use client";
 
 import type { TokenInfo } from "@upb/core/model/amount";
-import { useEffect, useRef, useState } from "react";
 import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { isSafeHref, poolUrl, tokenUrl } from "../../lib/ui/links";
 import { CopyAddress } from "../ui/CopyAddress";
@@ -37,24 +37,14 @@ export function TokenHeader({
   bookmarked,
   onToggleBookmark,
 }: TokenHeaderProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
+  const {
+    open: menuOpen,
+    setOpen: setMenuOpen,
+    toggle: toggleMenu,
+    ref: menuRef,
+    hoverProps,
+  } = usePopover({ hover: true });
+  const menuPresence = usePresence(menuOpen);
 
   const coingeckoHref =
     token.coingeckoId === null
@@ -223,13 +213,13 @@ export function TokenHeader({
         ) : null}
 
         {explorers.length > 0 ? (
-          <div ref={menuRef} className={styles["explorerWrap"]}>
+          <div ref={menuRef} className={styles["explorerWrap"]} {...hoverProps}>
             <button
               type="button"
               className={styles["explorerBtn"]}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((prev) => !prev)}
+              onClick={toggleMenu}
             >
               <svg
                 width="14"
@@ -261,11 +251,13 @@ export function TokenHeader({
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>
-            {menuOpen ? (
+            {menuPresence.mounted ? (
               <div
                 className={styles["explorerMenu"]}
                 role="menu"
                 aria-label={`${token.symbol} explorers`}
+                data-dropdown="down"
+                data-state={menuPresence.state}
               >
                 {explorers.map((item) => (
                   <a

@@ -71,4 +71,22 @@ describe("design tokens", () => {
     );
     expect(globals).toContain("scrollbar-gutter: stable");
   });
+
+  it("defines unified open and close animations for all dropdown modals across viewports", () => {
+    const globals = readFileSync(join(WEB, "app/globals.css"), "utf8");
+    for (const token of [
+      "@keyframes upbDropdownIn",
+      "@keyframes upbDropdownOut",
+      "@keyframes upbDropdownUpIn",
+      "@keyframes upbDropdownUpOut",
+      '[data-dropdown="down"][data-state="open"]',
+      '[data-dropdown="down"][data-state="closing"]',
+      '[data-dropdown="up"][data-state="open"]',
+      '[data-dropdown="up"][data-state="closing"]',
+      '[data-dropdown-mobile="down"][data-state="open"]',
+      '[data-dropdown-mobile="down"][data-state="closing"]',
+    ]) {
+      expect(globals).toContain(token);
+    }
+  });
 });

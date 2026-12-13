@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePresence } from "../../lib/trade/use-popover";
 import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
 import type { WalletAuth } from "../../lib/wallet/WalletProvider";
@@ -39,6 +40,7 @@ export function PrivyWalletButtonView(props: PrivyWalletButtonViewProps) {
     onSignOut,
   } = props;
   const address = state.status === "connected" ? state.address : null;
+  const presence = usePresence(open);
 
   if (address !== null) {
     return (
@@ -53,8 +55,14 @@ export function PrivyWalletButtonView(props: PrivyWalletButtonViewProps) {
         >
           <Avatar address={address} size={36} />
         </button>
-        {open ? (
-          <div className={styles["panel"]} role="menu" aria-label="Account">
+        {presence.mounted ? (
+          <div
+            className={styles["panel"]}
+            role="menu"
+            aria-label="Account"
+            data-dropdown="down"
+            data-state={presence.state}
+          >
             <div className={styles["accountHead"]}>
               <p className={styles["accountAddress"]}>{shortAddress(address)}</p>
               <p className={styles["accountMeta"]}>

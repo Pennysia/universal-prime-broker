@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef } from "react";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { DISCOVER_TABS, resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
 import { MoreMenu } from "./MoreMenu";
@@ -65,6 +65,7 @@ function NavDropdown({
 }) {
   const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
   const shown = open || initialOpen;
+  const presence = usePresence(shown);
   const activeItem = items.find((item) => item.href === activeHref);
   const label = activeItem?.label ?? defaultLabel;
   const isActive = activeItem !== undefined;
@@ -112,11 +113,13 @@ function NavDropdown({
         </span>
       </button>
 
-      {shown ? (
+      {presence.mounted ? (
         <div
           className={cx(styles["menu"], bottom && styles["menuBottom"])}
           role="menu"
           aria-label={ariaLabel}
+          data-dropdown={bottom ? "up" : "down"}
+          data-state={presence.state}
         >
           {items.map((item) => {
             const current = item.href === activeHref;

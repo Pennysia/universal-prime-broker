@@ -23,7 +23,6 @@ import {
 import { shortMint } from "./TokenSuggestions";
 
 export interface SearchBrowseProps {
-  readonly id: string;
   readonly tokens: readonly EnrichedToken[];
   readonly newTokens?: readonly SearchNewToken[] | null | undefined;
   readonly newTokensLoading?: boolean | undefined;
@@ -37,7 +36,6 @@ export interface SearchBrowseProps {
  * Newly Listed) with horizontal card strip, Recently searched & viewed lists, and keyboard hints.
  */
 export function SearchBrowse({
-  id,
   tokens,
   newTokens = null,
   newTokensLoading = false,
@@ -81,7 +79,7 @@ export function SearchBrowse({
   };
 
   return (
-    <div id={id} className={cx(styles["pop"], styles["browse"])}>
+    <>
       <div className={styles["body"]}>
         {hasFeedSection ? (
           <section className={styles["sec"]} aria-label="Token feeds">
@@ -196,7 +194,7 @@ export function SearchBrowse({
         />
       </div>
       <SearchKeys />
-    </div>
+    </>
   );
 }
 

@@ -10,6 +10,42 @@ import {
 } from "react";
 
 const HOVER_CLOSE_DELAY_MS = 110;
+export const DROPDOWN_EXIT_MS = 150;
+
+export type DropdownState = "open" | "closing";
+
+/**
+ * Keeps a dropdown/popover mounted for its CSS close animation (`DROPDOWN_EXIT_MS`), while
+ * emitting nothing on SSR or initial closed state so hidden markup is never rendered.
+ */
+export function usePresence(open: boolean): {
+  readonly mounted: boolean;
+  readonly state: DropdownState;
+} {
+  const [keepMounted, setKeepMounted] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setKeepMounted(true);
+      return;
+    }
+    if (!keepMounted) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setKeepMounted(false);
+      return;
+    }
+    const id = window.setTimeout(() => setKeepMounted(false), DROPDOWN_EXIT_MS);
+    return () => window.clearTimeout(id);
+  }, [open, keepMounted]);
+
+  return {
+    mounted: open || keepMounted,
+    state: open ? "open" : "closing",
+  };
+}
 
 export interface PopoverOptions {
   /** Open on pointer hover, ignore clicks while hover-opened, and close when cursor leaves. */

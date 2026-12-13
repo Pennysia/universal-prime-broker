@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { BrandMenuRichLink as RichLink } from "./BrandMenuItem";
 import menuStyles from "./Menu.module.css";
@@ -29,6 +29,7 @@ function isMoreRoute(pathname: string | null | undefined): boolean {
 export function MoreMenu({ pathname, bottom = false, initialOpen = false }: MoreMenuProps = {}) {
   const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
   const shown = open || initialOpen;
+  const presence = usePresence(shown);
   const isActive = isMoreRoute(pathname);
   const close = () => setOpen(false);
   const iconSize = bottom ? 19 : 15;
@@ -91,7 +92,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         </span>
       </button>
 
-      {shown ? (
+      {presence.mounted ? (
         <div
           className={cx(
             menuStyles["menu"],
@@ -99,6 +100,8 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           )}
           role="menu"
           aria-label="More"
+          data-dropdown={bottom ? "up" : "down"}
+          data-state={presence.state}
         >
           <div className={cx(menuStyles["cols"], menuStyles["cols4"])}>
             <div className={menuStyles["col"]}>

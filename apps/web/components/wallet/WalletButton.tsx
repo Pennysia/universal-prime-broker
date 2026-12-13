@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePopover } from "../../lib/trade/use-popover";
+import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
 import {
@@ -30,6 +30,7 @@ export interface WalletButtonViewProps {
 /** Connect (opens the picker) or the connected address (opens Report and Disconnect). */
 export function WalletButtonView(props: WalletButtonViewProps) {
   const { state, wallets, open, onToggle, onPick, onCancel, onDisconnect } = props;
+  const presence = usePresence(open);
   const connected = state.status === "connected" && state.address !== null;
   const connecting = state.status === "connecting" ? state.name : null;
   return (
@@ -49,8 +50,8 @@ export function WalletButtonView(props: WalletButtonViewProps) {
           "Connect"
         )}
       </button>
-      {open ? (
-        <div className={styles["panel"]}>
+      {presence.mounted ? (
+        <div className={styles["panel"]} data-dropdown="down" data-state={presence.state}>
           {connected && state.address !== null ? (
             <ul className={styles["list"]}>
               <li>
