@@ -472,22 +472,27 @@ describe("default watchlist and popup backdrop standardization", () => {
     expect(dropdownHtml).toContain("+ Add more tokens");
   });
 
-  it("applies the canonical lighter overlay and blur token across all 6 modal backdrops", () => {
-    const tokens = readFileSync(join(import.meta.dirname, "../../styles/tokens.css"), "utf8");
+  it("applies canonical overlay, blur, and stuck-header tokens across modal backdrops and sticky rail", () => {
+    const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
+    const tokens = read("../../styles/tokens.css");
     expect(tokens).toContain("--overlay: rgb(10 10 10 / 0.2);");
     expect(tokens).toContain("--overlay: rgb(0 0 0 / 0.3);");
     expect(tokens).toContain("--overlay-blur: 4px;");
-
-    const backdrops = [
+    expect(tokens).toContain(
+      "--header-stuck-h: calc(var(--card-gap) + var(--search-gap) + var(--topbar-h) + 1px);",
+    );
+    expect(read("../home/HeroSpotlight.module.css")).toContain(
+      "top: calc(var(--header-stuck-h) + 16px);",
+    );
+    for (const rel of [
       "../wallet/SignInModal.module.css",
       "./IntroButton.module.css",
       "../account/Account.module.css",
       "../token/TokenPickerDialog.module.css",
       "../token/depth/Depth.module.css",
       "../report/FillDrawer.module.css",
-    ];
-    for (const rel of backdrops) {
-      const css = readFileSync(join(import.meta.dirname, rel), "utf8");
+    ]) {
+      const css = read(rel);
       expect(css, rel).toContain("background: var(--overlay);");
       expect(css, rel).toContain("backdrop-filter: blur(var(--overlay-blur));");
     }

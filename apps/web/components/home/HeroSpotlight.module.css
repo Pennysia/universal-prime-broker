@@ -560,7 +560,7 @@
 
 .rail {
   position: sticky;
-  top: calc(var(--header-h) + 16px);
+  top: calc(var(--header-stuck-h) + 16px);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
