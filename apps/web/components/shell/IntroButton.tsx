@@ -59,10 +59,11 @@ export function IntroButton() {
         type="button"
         className={styles["trigger"]}
         aria-haspopup="dialog"
+        aria-label="Intro"
         onClick={() => dialog.current?.showModal()}
       >
         <CompassIcon />
-        Intro
+        <span className={styles["label"]}>Intro</span>
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: <dialog> handles Escape natively; click closes on backdrop. */}
       <dialog

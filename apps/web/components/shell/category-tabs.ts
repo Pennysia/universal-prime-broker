@@ -25,7 +25,7 @@ export function resolveWatchlistChips(ids: ReadonlySet<string>) {
 }
 
 /** Translates vertical wheel events into horizontal scroll on overflowed tab strips. */
-export function handleRowWheel(el: HTMLDivElement, event: WheelEvent): void {
+export function handleRowWheel(el: HTMLElement, event: WheelEvent): void {
   if (event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
   const max = el.scrollWidth - el.clientWidth;
   if (
@@ -40,7 +40,7 @@ export function handleRowWheel(el: HTMLDivElement, event: WheelEvent): void {
 }
 
 /** Scrolls a horizontal tab strip by 70% of its width, honoring reduced-motion preferences. */
-export function stepRowScroll(el: HTMLDivElement | null, dir: -1 | 1): void {
+export function stepRowScroll(el: HTMLElement | null, dir: -1 | 1): void {
   if (el === null) return;
   const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   el.scrollBy({

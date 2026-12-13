@@ -77,7 +77,7 @@
   align-items: center;
   min-height: var(--topbar-h);
   margin-top: var(--search-gap);
-  padding-bottom: 12px;
+  padding: 4px 0 14px;
 }
 
 .brand {
@@ -93,6 +93,7 @@
   display: flex;
   align-items: center;
   padding-left: 8px;
+  padding-right: 12px;
   min-width: 0;
 }
 
@@ -154,22 +155,24 @@
     grid-template-columns: auto 1fr auto auto;
     column-gap: 10px;
   }
+
+  .primary {
+    padding-right: 0;
+  }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .main {
     grid-template-columns: 1fr auto auto;
-    grid-template-areas:
-      "logo search account"
-      "primary primary primary";
-    row-gap: 6px;
+    grid-template-areas: "logo search account";
     column-gap: 8px;
-    min-height: 0;
-    padding-bottom: 10px;
+    row-gap: 0;
+    min-height: var(--topbar-h);
+    padding: 0 0 10px;
   }
 
   .primary {
-    padding-left: 0;
+    display: none;
   }
 }
 
@@ -180,16 +183,9 @@
   }
 
   .main {
-    grid-template-columns: 1fr auto auto;
     grid-template-rows: 52px;
-    grid-template-areas: "logo search account";
     column-gap: 6px;
-    row-gap: 0;
-    padding-bottom: 8px;
-  }
-
-  .primary {
-    display: none;
+    padding: 0 0 8px;
   }
 
   .actions {

@@ -12,6 +12,12 @@
   padding: 0 var(--gutter);
 }
 
+.edgeWrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
 .list {
   display: flex;
   align-items: center;
@@ -109,6 +115,52 @@
   color: var(--positive);
 }
 
+.edgeArrow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.edgeLeft {
+  left: 0;
+  justify-content: flex-start;
+  background: linear-gradient(to right, var(--bg) 52%, transparent);
+}
+
+.edgeRight {
+  right: 0;
+  justify-content: flex-end;
+  background: linear-gradient(to left, var(--bg) 52%, transparent);
+}
+
+.edgeOn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.edgeArrowIcon {
+  box-sizing: content-box;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+}
+
+.edgeArrow:hover .edgeArrowIcon {
+  border-color: var(--border-strong);
+}
+
 @media (max-width: 760px) {
   .list {
     gap: 12px;
@@ -116,7 +168,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .link {
+  .link,
+  .edgeArrow {
     transition: none;
   }
 }
