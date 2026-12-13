@@ -181,14 +181,14 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(OPEN_INTRO_EVENT).toBe("pennysia:open-intro");
   });
 
-  it("renders no announcement banner and keeps topbar border always visible", () => {
+  it("renders no announcement banner and hides topbar border at page top", () => {
     const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
     const layoutSource = read("../../app/layout.tsx");
     expect(layoutSource).not.toContain("Announcement");
     expect(layoutSource).not.toContain("ANNOUNCE_COOKIE");
     expect(layoutSource).toContain("await connection()");
     expect(read("./AppHeader.module.css")).toContain("border-bottom: 1px solid var(--border);");
-    expect(read("./AppHeader.module.css")).not.toContain("border-bottom-color: transparent;");
+    expect(read("./AppHeader.module.css")).toContain("border-bottom-color: transparent;");
   });
 });
 

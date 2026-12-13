@@ -31,6 +31,11 @@
   width: 100%;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.header[data-at-top="true"] .topBar {
+  border-bottom-color: transparent;
 }
 
 .wrap {
