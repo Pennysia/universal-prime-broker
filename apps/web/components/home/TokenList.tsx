@@ -1,3 +1,5 @@
+"use client";
+
 import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
 import {
@@ -7,6 +9,7 @@ import {
   formatUsd,
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { eligibleProvidersForToken } from "../../lib/providers/token-eligibility";
 import { cx } from "../../lib/ui/cx";
 import { formatDecimalUsd } from "../markets/markets-model";
 import type { LaunchpadToken } from "../markets/types";
@@ -25,6 +28,7 @@ import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenList.module.css";
+import { TokenMetricCell } from "./TokenMetricCell";
 import {
   LIST_SORT_LABELS,
   type ListColumnSort,
@@ -78,7 +82,7 @@ export interface TokenListProps {
   readonly onInspectSafety?: (token: LaunchpadToken) => void;
 }
 
-/** 12-column sortable market list view with leading bookmark, Buy Flow bar, liquidity, holders, DotSpark/screening, and live provider logos. */
+/** 12-column sortable market list with interactive column hover popovers and token-specific providers. */
 export function TokenList({
   tokens,
   sort = null,
@@ -148,101 +152,117 @@ export function TokenList({
             launchpad !== null
               ? `${token.name} · ${formatDexName(launchpad.dex)} · ${formatLaunchpadAge(launchpad.createdAt, launchpad.observedAt)}`
               : token.name;
-          const cells = (
-            <>
-              <span aria-hidden="true" />
-              <span className={cx(styles["muted"], styles["num"], styles["hideSm"])}>
-                {idx + 1}
-              </span>
-              <span className={styles["token"]}>
-                <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={32} />
-                <span className={styles["names"]}>
-                  <span className={styles["symRow"]}>
-                    {launchpad !== null ? (
-                      <Link href={href} className={styles["rowOverlayLink"]} prefetch={false}>
-                        <span className={styles["sym"]}>{token.symbol}</span>
-                      </Link>
-                    ) : (
-                      <span className={styles["sym"]}>{token.symbol}</span>
-                    )}
-                    {isVerified ? (
-                      // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
-                      <img
-                        className={styles["verified"]}
-                        src="/brand/verified-badge.png"
-                        width={17}
-                        height={17}
-                        alt="Verified"
-                      />
-                    ) : null}
-                  </span>
-                  <span className={styles["name"]}>{subtitle}</span>
-                </span>
-              </span>
-              <span className={cx(styles["end"], styles["num"], styles["price"])}>{priceText}</span>
-              <span className={cx(styles["end"], styles["num"])}>
-                <ChangeBadge
-                  value={token.change24hPct}
-                  variant="arrow"
-                  className={styles["change"] ?? ""}
-                />
-              </span>
-              <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                {formatCompact(token.marketCapUsd)}
-              </span>
-              <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                {formatCompact(token.volume24hUsd)}
-              </span>
-              <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                <BuyFlowBar pct={token.buySharePct} />
-              </span>
-              <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                {formatCompact(token.liquidityUsd)}
-              </span>
-              <span
-                className={cx(styles["end"], styles["num"], styles["hideMd"], styles["hideLg"])}
-              >
-                {formatCompactCount(token.holders)}
-              </span>
-              <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
-                {launchpad !== null && counts !== null ? (
-                  <button
-                    type="button"
-                    className={cx(
-                      styles["gateBtn"],
-                      styles[LAUNCHPAD_GATE_CLASS[launchpad.gates.grade]],
-                    )}
-                    aria-label={`Inspect safety research for ${token.symbol}`}
-                    onClick={() => onInspectSafety?.(launchpad)}
-                  >
-                    {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
-                  </button>
-                ) : (
-                  <DotSpark
-                    values={token.sparkline24h ?? token.sparkline7d}
-                    change={token.change24hPct}
-                    size="mini"
-                    grid={LIST_DOT_GRID}
-                    className={styles["spark"] ?? ""}
-                    label={`24-hour trend for ${token.name}`}
-                  />
-                )}
-              </span>
-              <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
-                <ProviderLogoStack providers={activeProviders} />
-              </span>
-            </>
-          );
+          const eligible = eligibleProvidersForToken(token, activeProviders);
 
           return (
             <li key={token.mint} className={styles["item"]}>
-              {launchpad !== null ? (
-                <div className={cx(styles["row"], styles["launchpadRow"])}>{cells}</div>
-              ) : (
-                <Link href={href} className={styles["row"]} prefetch={false}>
-                  {cells}
-                </Link>
-              )}
+              <div className={cx(styles["row"], styles["launchpadRow"])}>
+                <span aria-hidden="true" />
+                <span className={cx(styles["muted"], styles["num"], styles["hideSm"])}>
+                  {idx + 1}
+                </span>
+                <span className={styles["token"]}>
+                  <TokenLogo
+                    url={token.logoUrl}
+                    mint={token.mint}
+                    symbol={token.symbol}
+                    size={32}
+                  />
+                  <span className={styles["names"]}>
+                    <span className={styles["symRow"]}>
+                      <Link href={href} className={styles["rowOverlayLink"]} prefetch={false}>
+                        <span className={styles["sym"]}>{token.symbol}</span>
+                      </Link>
+                      {isVerified ? (
+                        // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                        <img
+                          className={styles["verified"]}
+                          src="/brand/verified-badge.png"
+                          width={17}
+                          height={17}
+                          alt="Verified"
+                        />
+                      ) : null}
+                    </span>
+                    <span className={styles["name"]}>{subtitle}</span>
+                  </span>
+                </span>
+                <span className={cx(styles["end"], styles["num"], styles["price"])}>
+                  <TokenMetricCell metric="price" token={token} href={href}>
+                    {priceText}
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["num"])}>
+                  <TokenMetricCell metric="change" token={token} href={href}>
+                    <ChangeBadge
+                      value={token.change24hPct}
+                      variant="arrow"
+                      className={styles["change"] ?? ""}
+                    />
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
+                  <TokenMetricCell metric="mcap" token={token} href={href}>
+                    {formatCompact(token.marketCapUsd)}
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
+                  <TokenMetricCell metric="volume" token={token} href={href}>
+                    {formatCompact(token.volume24hUsd)}
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
+                  <TokenMetricCell metric="buyFlow" token={token} href={href}>
+                    <BuyFlowBar pct={token.buySharePct} />
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
+                  <TokenMetricCell metric="liquidity" token={token} href={href}>
+                    {formatCompact(token.liquidityUsd)}
+                  </TokenMetricCell>
+                </span>
+                <span
+                  className={cx(styles["end"], styles["num"], styles["hideMd"], styles["hideLg"])}
+                >
+                  <TokenMetricCell metric="holders" token={token} href={href}>
+                    {formatCompactCount(token.holders)}
+                  </TokenMetricCell>
+                </span>
+                <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
+                  {launchpad !== null && counts !== null ? (
+                    <button
+                      type="button"
+                      className={cx(
+                        styles["gateBtn"],
+                        styles[LAUNCHPAD_GATE_CLASS[launchpad.gates.grade]],
+                      )}
+                      aria-label={`Inspect safety research for ${token.symbol}`}
+                      onClick={() => onInspectSafety?.(launchpad)}
+                    >
+                      {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
+                    </button>
+                  ) : (
+                    <DotSpark
+                      values={token.sparkline24h ?? token.sparkline7d}
+                      change={token.change24hPct}
+                      size="mini"
+                      grid={LIST_DOT_GRID}
+                      className={styles["spark"] ?? ""}
+                      label={`24-hour trend for ${token.name}`}
+                    />
+                  )}
+                </span>
+                <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
+                  <TokenMetricCell
+                    metric="providers"
+                    token={token}
+                    href={href}
+                    activeProviders={activeProviders}
+                  >
+                    <ProviderLogoStack providers={eligible.ordered} />
+                  </TokenMetricCell>
+                </span>
+              </div>
               <BookmarkButton
                 mint={token.mint}
                 symbol={token.symbol}

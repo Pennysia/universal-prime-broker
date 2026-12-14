@@ -10,17 +10,21 @@ import {
   formatUsd,
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { eligibleProvidersForToken } from "../../lib/providers/token-eligibility";
 import { cx } from "../../lib/ui/cx";
+import { TokenMetricCell } from "../home/TokenMetricCell";
 import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { ProviderLogoStack } from "../ui/ProviderLogoStack";
 import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
+import { LayoutToggle, type ViewMode } from "./LayoutToggle";
 import styles from "./pages.module.css";
 import { StarButton } from "./TokenCard";
 
-export type ViewMode = "grid" | "list";
+export { LayoutToggle, type ViewMode };
+
 type TableSortKey =
   | "price"
   | "change24h"
@@ -39,62 +43,6 @@ const SORT_COLS: readonly (readonly [TableSortKey, string, string | undefined])[
   ["liquidity", "Liquidity", styles["colHideMd"]],
   ["holders", "Holders", styles["colHideMd"]],
 ];
-
-/** Segmented Grid / List switcher matching homepage Explore. */
-export function LayoutToggle({
-  value,
-  onChange,
-}: {
-  readonly value: ViewMode;
-  readonly onChange: (next: ViewMode) => void;
-}) {
-  return (
-    <fieldset className={styles["segmented"]} aria-label="Layout">
-      <button
-        type="button"
-        className={cx(styles["segBtn"], value === "grid" && styles["segBtnActive"])}
-        aria-pressed={value === "grid"}
-        aria-label="Card grid"
-        onClick={() => onChange("grid")}
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          aria-hidden="true"
-        >
-          <rect x="2" y="2" width="5" height="5" rx="1" />
-          <rect x="9" y="2" width="5" height="5" rx="1" />
-          <rect x="2" y="9" width="5" height="5" rx="1" />
-          <rect x="9" y="9" width="5" height="5" rx="1" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        className={cx(styles["segBtn"], value === "list" && styles["segBtnActive"])}
-        aria-pressed={value === "list"}
-        aria-label="Table list"
-        onClick={() => onChange("list")}
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
-        </svg>
-      </button>
-    </fieldset>
-  );
-}
 
 function sortMetricOf(token: EnrichedToken, key: TableSortKey): number | null {
   switch (key) {
@@ -233,66 +181,93 @@ export function TokenTableList({
           </tr>
         </thead>
         <tbody>
-          {rows.map((token, idx) => (
-            <tr key={token.mint}>
-              <td className={styles["colWatch"]}>
-                <StarButton
-                  symbol={token.symbol}
-                  saved={isSaved(token.mint)}
-                  onToggle={() => onToggleBookmark(token.mint)}
-                />
-              </td>
-              <td className={styles["colRank"]}>{idx + 1}</td>
-              <td>
-                <Link href={tokenPath(token.symbol)} className={styles["tokenCell"]}>
-                  <TokenLogo
-                    url={token.logoUrl}
-                    mint={token.mint}
+          {rows.map((token, idx) => {
+            const href = tokenPath(token.symbol);
+            const eligible = eligibleProvidersForToken(token, activeProviders);
+            return (
+              <tr key={token.mint}>
+                <td className={styles["colWatch"]}>
+                  <StarButton
                     symbol={token.symbol}
-                    size={32}
+                    saved={isSaved(token.mint)}
+                    onToggle={() => onToggleBookmark(token.mint)}
                   />
-                  <span className={styles["tokenCellText"]}>
-                    <span className={styles["tokenName"]}>{token.symbol}</span>
-                    <span className={styles["tokenSub"]}>{token.name}</span>
-                  </span>
-                </Link>
-              </td>
-              <td className={cx(styles["num"], styles["priceCell"])}>
-                {formatUsd(token.priceUsd)}
-              </td>
-              <td className={styles["num"]}>
-                <ChangeBadge
-                  value={token.change24hPct}
-                  variant="arrow"
-                  className={styles["tableChange"] ?? ""}
-                />
-              </td>
-              <td className={styles["num"]}>{formatCompact(token.marketCapUsd)}</td>
-              <td className={cx(styles["num"], styles["colHideSm"])}>
-                {formatCompact(token.volume24hUsd)}
-              </td>
-              <td className={cx(styles["num"], styles["colHideMd"])}>
-                <BuyFlowBar pct={token.buySharePct} />
-              </td>
-              <td className={cx(styles["num"], styles["colHideMd"])}>
-                {formatCompact(token.liquidityUsd)}
-              </td>
-              <td className={cx(styles["num"], styles["colHideMd"])}>
-                {formatCompactCount(token.holders)}
-              </td>
-              <td className={cx(styles["num"], styles["sparkCell"], styles["colHideSm"])}>
-                <DotSpark
-                  values={token.sparkline24h ?? token.sparkline7d}
-                  change={token.change24hPct}
-                  size="mini"
-                  label={`${token.symbol} 24h trend`}
-                />
-              </td>
-              <td className={cx(styles["num"], styles["colHideMd"])}>
-                <ProviderLogoStack providers={activeProviders} />
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className={styles["colRank"]}>{idx + 1}</td>
+                <td>
+                  <Link href={href} className={styles["tokenCell"]}>
+                    <TokenLogo
+                      url={token.logoUrl}
+                      mint={token.mint}
+                      symbol={token.symbol}
+                      size={32}
+                    />
+                    <span className={styles["tokenCellText"]}>
+                      <span className={styles["tokenName"]}>{token.symbol}</span>
+                      <span className={styles["tokenSub"]}>{token.name}</span>
+                    </span>
+                  </Link>
+                </td>
+                <td className={cx(styles["num"], styles["priceCell"])}>
+                  <TokenMetricCell metric="price" token={token} href={href}>
+                    {formatUsd(token.priceUsd)}
+                  </TokenMetricCell>
+                </td>
+                <td className={styles["num"]}>
+                  <TokenMetricCell metric="change" token={token} href={href}>
+                    <ChangeBadge
+                      value={token.change24hPct}
+                      variant="arrow"
+                      className={styles["tableChange"] ?? ""}
+                    />
+                  </TokenMetricCell>
+                </td>
+                <td className={styles["num"]}>
+                  <TokenMetricCell metric="mcap" token={token} href={href}>
+                    {formatCompact(token.marketCapUsd)}
+                  </TokenMetricCell>
+                </td>
+                <td className={cx(styles["num"], styles["colHideSm"])}>
+                  <TokenMetricCell metric="volume" token={token} href={href}>
+                    {formatCompact(token.volume24hUsd)}
+                  </TokenMetricCell>
+                </td>
+                <td className={cx(styles["num"], styles["colHideMd"])}>
+                  <TokenMetricCell metric="buyFlow" token={token} href={href}>
+                    <BuyFlowBar pct={token.buySharePct} />
+                  </TokenMetricCell>
+                </td>
+                <td className={cx(styles["num"], styles["colHideMd"])}>
+                  <TokenMetricCell metric="liquidity" token={token} href={href}>
+                    {formatCompact(token.liquidityUsd)}
+                  </TokenMetricCell>
+                </td>
+                <td className={cx(styles["num"], styles["colHideMd"])}>
+                  <TokenMetricCell metric="holders" token={token} href={href}>
+                    {formatCompactCount(token.holders)}
+                  </TokenMetricCell>
+                </td>
+                <td className={cx(styles["num"], styles["sparkCell"], styles["colHideSm"])}>
+                  <DotSpark
+                    values={token.sparkline24h ?? token.sparkline7d}
+                    change={token.change24hPct}
+                    size="mini"
+                    label={`${token.symbol} 24h trend`}
+                  />
+                </td>
+                <td className={cx(styles["num"], styles["colHideMd"])}>
+                  <TokenMetricCell
+                    metric="providers"
+                    token={token}
+                    href={href}
+                    activeProviders={activeProviders}
+                  >
+                    <ProviderLogoStack providers={eligible.ordered} />
+                  </TokenMetricCell>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
