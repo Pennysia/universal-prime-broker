@@ -18,18 +18,18 @@ type CategoryFilter = "all" | AdminIntegrationCategory;
 const CATEGORY_FILTERS: readonly { readonly id: CategoryFilter; readonly label: string }[] = [
   { id: "all", label: "All" },
   { id: "spot_aggregator", label: "Spot Aggregators" },
-  { id: "spot_escrow", label: "Escrow Intents" },
+  { id: "spot_escrow", label: "Intents" },
   { id: "spot_direct_amm", label: "Direct AMMs" },
   { id: "perps_venue", label: "Perps Venues" },
   { id: "infrastructure", label: "Infrastructure" },
 ];
 
 const CATEGORY_LABEL: Readonly<Record<AdminIntegrationCategory, string>> = {
-  spot_aggregator: "Spot Aggregator",
-  spot_escrow: "Escrow Intent",
+  spot_aggregator: "Aggregator",
+  spot_escrow: "Intent",
   spot_direct_amm: "Direct AMM",
-  perps_venue: "Perps Venue",
-  infrastructure: "Infrastructure",
+  perps_venue: "Perps",
+  infrastructure: "Infra",
 };
 
 const AUTH_LABEL: Readonly<Record<AdminAuthStatus, string>> = {
@@ -77,10 +77,10 @@ function toggleKindFor(item: AdminIntegrationItem): AdminToggleSourceKind | null
 
 function IntegrationMark({ item }: { readonly item: AdminIntegrationItem }) {
   if (item.category === "perps_venue") {
-    return <PerpsVenueLogo venue={item.id} label={item.name} size={22} />;
+    return <PerpsVenueLogo venue={item.id} label={item.name} size={20} />;
   }
   if (item.category !== "infrastructure") {
-    return <ProviderLogo provider={item.id as ProviderId} label={item.name} size={22} />;
+    return <ProviderLogo provider={item.id as ProviderId} label={item.name} size={20} />;
   }
   return (
     <span className={cx(styles["pill"], styles["pillNeutral"])} aria-hidden="true">
@@ -89,10 +89,7 @@ function IntegrationMark({ item }: { readonly item: AdminIntegrationItem }) {
   );
 }
 
-/**
- * Searchable, filterable inventory of every spot provider, perps venue, and infrastructure service
- * with live Pause / Enable animated switches and strictly non-secret env variable names.
- */
+/** Compact, scannable inventory of spot venues, perps venues, and infra with instant toggles. */
 export function IntegrationsPanel({ integrations, busyId, onToggle }: IntegrationsPanelProps) {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
@@ -123,7 +120,7 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter by provider, venue, env var, or notes…"
+            placeholder="Search venue or env var…"
             aria-label="Search integrations"
             className={styles["searchInput"]}
           />
@@ -141,7 +138,7 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
               )}
             >
               <span>{filter.label}</span>
-              <span>({counts[filter.id]})</span>
+              <span className={styles["metaTag"]}>{counts[filter.id]}</span>
             </button>
           ))}
         </fieldset>
@@ -151,20 +148,21 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
         <table className={styles["table"]}>
           <thead>
             <tr>
-              <th scope="col">Integration</th>
-              <th scope="col">Category</th>
-              <th scope="col">Credentials</th>
-              <th scope="col">Env Variables</th>
-              <th scope="col">Execution Notes</th>
-              <th scope="col">Live Metrics</th>
-              <th scope="col">Live Control</th>
+              <th scope="col">Venue</th>
+              <th scope="col">Type</th>
+              <th scope="col">Auth</th>
+              <th scope="col">Env Key</th>
+              <th scope="col">Metrics</th>
+              <th scope="col" className={styles["alignRight"]}>
+                Status
+              </th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className={styles["emptyState"]}>
-                  No integrations match &ldquo;{query}&rdquo; in this category.
+                <td colSpan={6} className={styles["emptyState"]}>
+                  No matches for &ldquo;{query}&rdquo;.
                 </td>
               </tr>
             ) : (
@@ -178,7 +176,7 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
                       : styles["pillWarn"];
                 return (
                   <tr key={`${item.category}:${item.id}`}>
-                    <td>
+                    <td title={item.notes}>
                       <div className={styles["nameCell"]}>
                         <IntegrationMark item={item} />
                         <div className={styles["nameStack"]}>
@@ -199,7 +197,7 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
                     </td>
                     <td>
                       {item.envKeys.length === 0 ? (
-                        <span className={styles["itemId"]}>None required</span>
+                        <span className={styles["itemId"]}>—</span>
                       ) : (
                         <div className={styles["envList"]}>
                           {item.envKeys.map((key) => (
@@ -210,7 +208,6 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
                         </div>
                       )}
                     </td>
-                    <td className={styles["noteCell"]}>{item.notes}</td>
                     <td className={styles["metricCell"]}>
                       {item.metrics === null ? (
                         <span className={styles["itemId"]}>—</span>
@@ -228,13 +225,13 @@ export function IntegrationsPanel({ integrations, busyId, onToggle }: Integratio
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td className={styles["alignRight"]}>
                       {toggleKind !== null ? (
                         <AdminSwitch
                           checked={!item.paused}
                           busy={busyId === item.id}
                           showStateText
-                          onLabel={item.active ? "Active" : "Enabled"}
+                          onLabel={item.active ? "Active" : "On"}
                           offLabel="Paused"
                           label={`Toggle ${item.name}`}
                           onChange={(nextEnabled) => onToggle(item.id, toggleKind, !nextEnabled)}

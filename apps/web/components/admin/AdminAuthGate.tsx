@@ -52,8 +52,7 @@ export function AdminAuthGate({ busy, errorKind, errorMessage, onUnlock }: Admin
           <div className={styles["gateTitleBlock"]}>
             <h1 id="admin-gate-heading">Operator Admin Console</h1>
             <p className={styles["gateSubtitle"]}>
-              Enter the server operator bearer token (<code>INTERNAL_TOKEN</code>) to view
-              integration readiness, adjust runtime policy caps, and inspect the audit trail.
+              Sign in with <code>INTERNAL_TOKEN</code> to manage venues and rules.
             </p>
           </div>
         </div>
@@ -122,10 +121,7 @@ export function AdminAuthGate({ busy, errorKind, errorMessage, onUnlock }: Admin
                 {revealed ? "Hide" : "Show"}
               </button>
             </div>
-            <p className={styles["fieldHint"]}>
-              Held strictly in this browser tab&apos;s session memory; cleared immediately when you
-              click Lock or on any 401 response.
-            </p>
+            <p className={styles["fieldHint"]}>Session-only · cleared on Lock or 401.</p>
           </div>
 
           <button

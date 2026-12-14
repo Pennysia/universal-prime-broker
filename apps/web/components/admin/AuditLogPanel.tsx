@@ -50,17 +50,17 @@ export function AuditLogPanel({ audit }: AuditLogPanelProps) {
         <table className={styles["table"]}>
           <thead>
             <tr>
-              <th scope="col">Timestamp</th>
+              <th scope="col">Time</th>
               <th scope="col">Action</th>
               <th scope="col">Actor</th>
-              <th scope="col">Changes (Before &rarr; After)</th>
+              <th scope="col">Changes</th>
             </tr>
           </thead>
           <tbody>
             {audit.length === 0 ? (
               <tr>
                 <td colSpan={4} className={styles["emptyState"]}>
-                  No operator changes recorded yet in this server process.
+                  No operator changes recorded yet.
                 </td>
               </tr>
             ) : (

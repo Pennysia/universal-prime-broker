@@ -110,10 +110,8 @@ export function RulesPanel({
 
         <section className={styles["surfaceCard"]} aria-labelledby="rules-perps-heading">
           <div className={styles["cardHeader"]}>
-            <div>
-              <h2 id="rules-perps-heading">Perps Controls</h2>
-              <p className={styles["cardSub"]}>Live guardrails applied to perpetuals routing.</p>
-            </div>
+            <h2 id="rules-perps-heading">Perps Controls</h2>
+            <span className={styles["metaTag"]}>1x–100x</span>
           </div>
           <div className={styles["toggleRow"]}>
             <div className={styles["toggleCopy"]}>
@@ -121,7 +119,6 @@ export function RulesPanel({
                 <span className={styles["fieldLabel"]}>Perps Enabled</span>
                 <ModifiedBadge field="perpsEnabled" overrides={overrideSet} defaults={defaults} />
               </div>
-              <p className={styles["fieldHint"]}>Master switch for perpetuals execution.</p>
             </div>
             <AdminSwitch
               checked={draft.perpsEnabled}

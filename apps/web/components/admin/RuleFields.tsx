@@ -38,7 +38,7 @@ export function ToggleRow({
 }: {
   readonly field: AdminPolicyField;
   readonly label: string;
-  readonly hint: string;
+  readonly hint?: string;
   readonly checked: boolean;
   readonly overrides: ReadonlySet<AdminPolicyField>;
   readonly defaults: AdminPolicyRules;
@@ -52,7 +52,7 @@ export function ToggleRow({
           <span className={styles["fieldLabel"]}>{label}</span>
           <ModifiedBadge field={field} overrides={overrides} defaults={defaults} />
         </div>
-        <p className={styles["fieldHint"]}>{hint}</p>
+        {hint !== undefined ? <p className={styles["fieldHint"]}>{hint}</p> : null}
       </div>
       <AdminSwitch checked={checked} label={label} onChange={onChange} />
     </div>

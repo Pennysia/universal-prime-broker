@@ -32,12 +32,8 @@ export function SpotAndRiskSections({
     <>
       <section className={styles["surfaceCard"]} aria-labelledby="rules-spot-heading">
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2 id="rules-spot-heading">Spot Execution &amp; Fees</h2>
-            <p className={styles["cardSub"]}>
-              Protocol fee ceiling is hard-capped at 1.00% (100 bps) in contract &amp; server.
-            </p>
-          </div>
+          <h2 id="rules-spot-heading">Spot Execution &amp; Fees</h2>
+          <span className={styles["metaTag"]}>Cap ≤ 1.00%</span>
         </div>
         <div className={styles["fieldGrid"]}>
           <TextField
@@ -45,7 +41,7 @@ export function SpotAndRiskSections({
             field="maxProtocolFeeBps"
             label="Max Protocol Fee (%)"
             value={draft.maxProtocolFeePct}
-            hint="Range: 0.00% – 1.00% (0–100 bps)."
+            placeholder="0.00 – 1.00"
             error={errors.maxProtocolFeeBps}
             overrides={overrides}
             defaults={defaults}
@@ -56,7 +52,7 @@ export function SpotAndRiskSections({
             field="maxSlippageBps"
             label="Max Slippage (%)"
             value={draft.maxSlippagePct}
-            hint="Range: 0.01% – 10.00% (1–1000 bps)."
+            placeholder="0.01 – 10.00"
             error={errors.maxSlippageBps}
             overrides={overrides}
             defaults={defaults}
@@ -65,7 +61,6 @@ export function SpotAndRiskSections({
           <ToggleRow
             field="verifiedTokensOnlyDefault"
             label="Verified Tokens Only Default"
-            hint="Default explore & swap token filter."
             checked={draft.verifiedTokensOnlyDefault}
             overrides={overrides}
             defaults={defaults}
@@ -77,10 +72,8 @@ export function SpotAndRiskSections({
 
       <section className={styles["surfaceCard"]} aria-labelledby="rules-risk-heading">
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2 id="rules-risk-heading">Risk &amp; Notional Caps</h2>
-            <p className={styles["cardSub"]}>Leave blank for uncapped notional limits.</p>
-          </div>
+          <h2 id="rules-risk-heading">Risk &amp; Notional Caps</h2>
+          <span className={styles["metaTag"]}>Blank = uncapped</span>
         </div>
         <div className={styles["fieldGrid"]}>
           <TextField
@@ -97,7 +90,7 @@ export function SpotAndRiskSections({
           <TextField
             id="rule-daily-cap"
             field="walletDailyUsd"
-            label="Per-Wallet 24h Rolling Cap (USD)"
+            label="Wallet 24h Cap (USD)"
             value={draft.walletDailyUsd}
             placeholder="Uncapped"
             error={errors.walletDailyUsd}
@@ -123,17 +116,11 @@ export function GaslessAndAppSections({
     <>
       <section className={styles["surfaceCard"]} aria-labelledby="rules-gasless-heading">
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2 id="rules-gasless-heading">Gasless &amp; Sponsorship</h2>
-            <p className={styles["cardSub"]}>
-              Fee-sponsorship switches and Kora lamport budgets (bigint decimal strings).
-            </p>
-          </div>
+          <h2 id="rules-gasless-heading">Gasless &amp; Sponsorship</h2>
         </div>
         <ToggleRow
           field="gaslessEnabled"
           label="Gasless Enabled"
-          hint="Allow sponsored fee-payer execution."
           checked={draft.gaslessEnabled}
           overrides={overrides}
           defaults={defaults}
@@ -142,7 +129,6 @@ export function GaslessAndAppSections({
         <ToggleRow
           field="privySponsorEnabled"
           label="Privy Sponsor Enabled"
-          hint="Permit Privy embedded-wallet gas sponsorship."
           checked={draft.privySponsorEnabled}
           overrides={overrides}
           defaults={defaults}
@@ -151,9 +137,9 @@ export function GaslessAndAppSections({
         <div className={styles["fieldGrid"]}>
           {(
             [
-              ["koraMaxLamports", "Kora Max Tx Lamports"],
-              ["koraDailyLamports", "Kora Daily Lamports"],
-              ["koraPerWalletDailyLamports", "Kora Per-Wallet Daily Lamports"],
+              ["koraMaxLamports", "Kora Max Tx (lamports)"],
+              ["koraDailyLamports", "Kora Daily (lamports)"],
+              ["koraPerWalletDailyLamports", "Kora Per-Wallet (lamports)"],
             ] as const
           ).map(([field, label]) => (
             <TextField
@@ -179,33 +165,28 @@ export function GaslessAndAppSections({
         aria-labelledby="rules-app-heading"
       >
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2 id="rules-app-heading">App Controls</h2>
-            <p className={styles["cardSub"]}>
-              Optional operator announcement or maintenance banner (max {ADMIN_MAX_BANNER_LENGTH}{" "}
-              characters; blank clears).
-            </p>
+          <h2 id="rules-app-heading">App Controls</h2>
+          <div className={styles["fieldLabelRow"]}>
+            <ModifiedBadge field="maintenanceBanner" overrides={overrides} defaults={defaults} />
+            <span className={styles["metaTag"]}>
+              {draft.maintenanceBanner.trim().length} / {ADMIN_MAX_BANNER_LENGTH}
+            </span>
           </div>
-          <ModifiedBadge field="maintenanceBanner" overrides={overrides} defaults={defaults} />
         </div>
         <div className={styles["fieldGroup"]}>
           <label htmlFor="rule-banner" className={styles["fieldLabel"]}>
-            Maintenance / Announcement Banner
+            Maintenance Banner
           </label>
           <textarea
             id="rule-banner"
             value={draft.maintenanceBanner}
             onChange={(e) => update("maintenanceBanner", e.target.value)}
-            placeholder="Leave blank for no operator banner"
+            placeholder="Blank clears banner"
             className={cx(styles["textarea"], errors.maintenanceBanner && styles["inputError"])}
           />
           {errors.maintenanceBanner ? (
             <p className={styles["fieldErr"]}>{errors.maintenanceBanner}</p>
-          ) : (
-            <p className={styles["fieldHint"]}>
-              {draft.maintenanceBanner.trim().length} / {ADMIN_MAX_BANNER_LENGTH} characters
-            </p>
-          )}
+          ) : null}
         </div>
       </section>
     </>

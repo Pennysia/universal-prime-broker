@@ -41,26 +41,23 @@ export function SystemHealthPanel({
     <section className={styles["panel"]} aria-label="System and health summary">
       <div className={styles["surfaceCard"]}>
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2>Runtime Environment</h2>
-            <p className={styles["cardSub"]}>
-              Snapshot generated{" "}
-              <time dateTime={new Date(generatedAt).toISOString()}>
-                {new Date(generatedAt)
-                  .toISOString()
-                  .replace("T", " ")
-                  .replace(/\.\d{3}Z$/, " UTC")}
-              </time>
-            </p>
+          <h2>Runtime Environment</h2>
+          <div className={styles["fieldLabelRow"]}>
+            <time className={styles["metaTag"]} dateTime={new Date(generatedAt).toISOString()}>
+              {new Date(generatedAt)
+                .toISOString()
+                .replace("T", " ")
+                .replace(/\.\d{3}Z$/, " UTC")}
+            </time>
+            <span
+              className={cx(
+                styles["pill"],
+                system.internalTokenConfigured ? styles["pillUp"] : styles["pillWarn"],
+              )}
+            >
+              {system.internalTokenConfigured ? "Token active" : "Token unset"}
+            </span>
           </div>
-          <span
-            className={cx(
-              styles["pill"],
-              system.internalTokenConfigured ? styles["pillUp"] : styles["pillWarn"],
-            )}
-          >
-            {system.internalTokenConfigured ? "INTERNAL_TOKEN active" : "INTERNAL_TOKEN unset"}
-          </span>
         </div>
 
         <div className={styles["envGrid"]}>
@@ -101,28 +98,23 @@ export function SystemHealthPanel({
 
       <div className={styles["surfaceCard"]}>
         <div className={styles["cardHeader"]}>
-          <div>
-            <h2>Active Runtime Overrides ({overrides.length})</h2>
-            <p className={styles["cardSub"]}>
-              Fields currently differing from server <code>.env</code> startup defaults.
-            </p>
-          </div>
+          <h2>Active Runtime Overrides ({overrides.length})</h2>
         </div>
 
         <div className={styles["tableWrap"]}>
           <table className={styles["table"]}>
             <thead>
               <tr>
-                <th scope="col">Policy Field</th>
+                <th scope="col">Field</th>
                 <th scope="col">Env Default</th>
-                <th scope="col">Live Value</th>
+                <th scope="col">Live</th>
               </tr>
             </thead>
             <tbody>
               {overrides.length === 0 ? (
                 <tr>
                   <td colSpan={3} className={styles["emptyState"]}>
-                    All policy fields match their <code>.env</code> defaults (0 active overrides).
+                    All fields match <code>.env</code> defaults.
                   </td>
                 </tr>
               ) : (
