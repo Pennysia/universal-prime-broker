@@ -9,7 +9,7 @@
 .stageWrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
   width: 100%;
   min-width: 0;
 }
