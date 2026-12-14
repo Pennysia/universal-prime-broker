@@ -293,9 +293,10 @@
   }
 
   .stickyBar {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-    column-gap: var(--space-2);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 46px;
   }
 
   .barLeft {
@@ -303,20 +304,71 @@
     min-width: 0;
   }
 
+  .barLeft > div > button {
+    height: 34px;
+    padding: 0 10px 0 12px;
+    gap: 4px;
+    font-size: var(--text-sm);
+    max-width: 108px;
+  }
+
+  .barLeft > div > button > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .tools {
     display: flex;
-    flex-wrap: wrap;
-    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    flex: 0 1 auto;
     width: auto;
+    min-width: 0;
     justify-content: flex-end;
-    gap: var(--space-1) var(--space-2);
+    gap: 4px;
+  }
+
+  .tools > search {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tools > search:has([aria-expanded="true"]) {
+    width: min(210px, calc(100vw - 148px));
+  }
+
+  .tools > search > button[aria-label="Search markets"],
+  .tools > div > button[aria-haspopup="menu"] {
+    width: 34px;
+    height: 34px;
+  }
+
+  .layoutToggle {
+    height: 34px;
+    margin-left: 0;
+    padding: 2px;
+    gap: 1px;
+  }
+
+  .layoutToggleBtn {
+    width: 28px;
+    height: 30px;
   }
 
   .verifiedToggle {
-    height: 36px;
-    padding: 0 10px;
-    gap: 6px;
+    height: 34px;
+    padding: 0 9px;
+    gap: 5px;
     font-size: var(--text-xs);
+  }
+
+  .verifiedBox {
+    width: 14px;
+    height: 14px;
+  }
+
+  .tools:has([aria-label="Search markets"][aria-expanded="true"]) .layoutToggle,
+  .tools:has([aria-label="Search markets"][aria-expanded="true"]) .verifiedToggle {
+    display: none;
   }
 
   .frame,
@@ -343,5 +395,46 @@
 
   .empty {
     margin: var(--space-4) var(--gutter);
+  }
+}
+
+@media (max-width: 400px) {
+  .stickyBar {
+    gap: 4px;
+  }
+
+  .barLeft > div > button {
+    padding: 0 8px 0 10px;
+    max-width: 92px;
+  }
+
+  .tools {
+    gap: 2px;
+  }
+
+  .tools > search,
+  .tools > search > button[aria-label="Search markets"],
+  .tools > div > button[aria-haspopup="menu"] {
+    width: 32px;
+    height: 32px;
+  }
+
+  .tools > search:has([aria-expanded="true"]) {
+    width: min(196px, calc(100vw - 140px));
+  }
+
+  .layoutToggle {
+    height: 32px;
+  }
+
+  .layoutToggleBtn {
+    width: 26px;
+    height: 28px;
+  }
+
+  .verifiedToggle {
+    height: 32px;
+    padding: 0 7px;
+    gap: 4px;
   }
 }

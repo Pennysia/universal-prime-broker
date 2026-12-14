@@ -127,11 +127,15 @@ export function ExploreToolbar({
         <div className={styles["tools"]}>
           <MarketSearch query={query} onQuery={onQuery} />
           <SortMenu sort={activeSort} onSort={onSort} />
-          <fieldset className={exploreStyles["toggle"]} aria-label="Token layout">
+          <fieldset
+            className={cx(exploreStyles["toggle"], styles["layoutToggle"])}
+            aria-label="Token layout"
+          >
             <button
               type="button"
               className={cx(
                 exploreStyles["toggleBtn"],
+                styles["layoutToggleBtn"],
                 view === "grid" && exploreStyles["toggleActive"],
               )}
               aria-label="Grid view"
@@ -149,6 +153,7 @@ export function ExploreToolbar({
               type="button"
               className={cx(
                 exploreStyles["toggleBtn"],
+                styles["layoutToggleBtn"],
                 view === "list" && exploreStyles["toggleActive"],
               )}
               aria-label="List view"
