@@ -234,6 +234,10 @@ export function ExplorePageView({
                 tokens={visible}
                 sort={columnSort}
                 onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
+                onResetSort={() => {
+                  setColumnSort(null);
+                  setSortOverride(null);
+                }}
               />
             )}
           </div>

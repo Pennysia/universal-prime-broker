@@ -168,6 +168,8 @@ describe("Explore tokens page (/explore)", () => {
     );
     expect(listHtml).toContain("Market cap");
     expect(listHtml).toContain("Volume 24h");
+    expect(listHtml).toContain('aria-label="Reset sort to default order"');
+    expect(listHtml).toContain('viewBox="0 0 8 12"');
     expect(listHtml).not.toMatch(/ style\s*=/);
   });
 });

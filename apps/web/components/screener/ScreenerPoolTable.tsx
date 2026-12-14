@@ -4,6 +4,7 @@ import type { ScreenerEvaluation } from "@upb/core/screener-score";
 import { useState } from "react";
 import { fetchTokenIntelCached, type TokenIntelPayload } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
+import { SortTriangles } from "../ui/SortTriangles";
 import { evaluatePoolWithIntel } from "./decision-log";
 import styles from "./Screener.module.css";
 import { ScreenerPoolRow } from "./ScreenerPoolRow";
@@ -80,7 +81,7 @@ function SortHeaderButton({
       onClick={() => onClick(colKey)}
     >
       <span>{label}</span>
-      {active ? <span aria-hidden="true">{dir === "asc" ? "↑" : "↓"}</span> : null}
+      <SortTriangles dir={active ? dir : null} />
     </button>
   );
 }
@@ -179,7 +180,19 @@ export function ScreenerPoolTable({
                 <span className={styles["srOnly"]}>Watchlist</span>
               </th>
               <th scope="col" className={styles["colRank"]}>
-                #
+                <button
+                  type="button"
+                  className={cx(
+                    styles["sortBtn"],
+                    sortKey === "default" && styles["sortBtnActive"],
+                  )}
+                  aria-label="Reset sort to default order"
+                  title="Reset to default order"
+                  onClick={() => onChangeSort("default", "desc")}
+                >
+                  <span>#</span>
+                  <SortTriangles dir={sortKey === "default" ? "asc" : null} />
+                </button>
               </th>
               <th scope="col">Pool</th>
               <th

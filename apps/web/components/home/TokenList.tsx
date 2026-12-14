@@ -7,6 +7,7 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -104,8 +105,8 @@ function SortHead({
         aria-label={`Sort by ${label}${dirLabel}`}
         onClick={() => onSort(col)}
       >
-        {label}
-        {active ? <span aria-hidden="true">{sort?.dir === "asc" ? " ↑" : " ↓"}</span> : null}
+        <span>{label}</span>
+        <SortTriangles dir={active ? (sort?.dir ?? null) : null} />
       </button>
     </span>
   );
@@ -115,15 +116,35 @@ export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
   readonly sort?: ListColumnSort | null;
   readonly onSort?: (key: ListSortKey) => void;
+  readonly onResetSort?: () => void;
 }
 
 /** 12-column sortable market list view with leading bookmark, buy share, liquidity, holders, and DotSpark. */
-export function TokenList({ tokens, sort = null, onSort }: TokenListProps) {
+export function TokenList({ tokens, sort = null, onSort, onResetSort }: TokenListProps) {
   return (
     <div className={styles["list"]}>
       <div className={cx(styles["row"], styles["head"])}>
         <span aria-hidden="true" />
-        <span className={styles["hideSm"]}>#</span>
+        <span className={styles["hideSm"]}>
+          {onResetSort !== undefined ? (
+            <button
+              type="button"
+              className={cx(
+                styles["sortBtn"],
+                styles["rankSortBtn"],
+                sort === null && styles["sortBtnActive"],
+              )}
+              aria-label="Reset sort to default order"
+              title="Reset to default order"
+              onClick={onResetSort}
+            >
+              <span>#</span>
+              <SortTriangles dir={sort === null ? "asc" : null} />
+            </button>
+          ) : (
+            "#"
+          )}
+        </span>
         <span>Token</span>
         <span className={styles["end"]}>Price</span>
         <SortHead col="change24h" sort={sort} onSort={onSort} />

@@ -277,6 +277,10 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
             tokens={shown}
             sort={columnSort}
             onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
+            onResetSort={() => {
+              setColumnSort(null);
+              setSort("mcap");
+            }}
           />
         )}
         {hasMore ? (

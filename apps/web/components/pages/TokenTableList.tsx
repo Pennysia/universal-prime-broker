@@ -11,6 +11,7 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -104,15 +105,11 @@ function sortMetricOf(token: EnrichedToken, key: TableSortKey): number | null {
 
 function buyShareTone(pct: number | null): string | undefined {
   if (pct === null || !Number.isFinite(pct)) return styles["buyEmpty"];
-  if (pct >= 55) return styles["buyUp"];
-  if (pct >= 45) return styles["buyMid"];
-  return styles["buyDown"];
+  return pct >= 55 ? styles["buyUp"] : pct >= 45 ? styles["buyMid"] : styles["buyDown"];
 }
 
-function formatBuyShare(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return DASH;
-  return `${Math.round(pct)}%`;
-}
+const formatBuyShare = (pct: number | null): string =>
+  pct === null || !Number.isFinite(pct) ? DASH : `${Math.round(pct)}%`;
 
 function SortHead({
   label,
@@ -142,7 +139,7 @@ function SortHead({
         onClick={() => onSort(col)}
       >
         <span>{label}</span>
-        {active ? <span aria-hidden="true">{dir === "desc" ? "↓" : "↑"}</span> : null}
+        <SortTriangles dir={active ? dir : null} />
       </button>
     </th>
   );
@@ -163,11 +160,13 @@ export function TokenTableList({
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
 
   const handleSort = (next: TableSortKey) => {
-    if (sortKey === next) {
-      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
-    } else {
+    if (sortKey !== next) {
       setSortKey(next);
       setSortDir("desc");
+    } else if (sortDir === "desc") {
+      setSortDir("asc");
+    } else {
+      setSortKey(null);
     }
   };
 
@@ -193,7 +192,19 @@ export function TokenTableList({
               <span className={styles["srOnly"]}>Watchlist</span>
             </th>
             <th scope="col" className={styles["colRank"]}>
-              #
+              <button
+                type="button"
+                className={cx(
+                  styles["sortHeadBtn"],
+                  sortKey === null && styles["sortHeadBtnActive"],
+                )}
+                aria-label="Reset sort to default order"
+                title="Reset to default order"
+                onClick={() => setSortKey(null)}
+              >
+                <span>#</span>
+                <SortTriangles dir={sortKey === null ? "asc" : null} />
+              </button>
             </th>
             <th scope="col">Token</th>
             <th scope="col" className={styles["num"]}>
