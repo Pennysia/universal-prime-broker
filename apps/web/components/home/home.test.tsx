@@ -428,6 +428,7 @@ describe("Explore", () => {
       ">Holders<",
       ">Chart<",
       ">Providers<",
+      'aria-label="Sort by Price"',
       'aria-label="Sort by Market cap"',
       'aria-label="Sort by Buy Flow"',
       'aria-label="Sort by Liquidity"',

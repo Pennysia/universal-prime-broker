@@ -3,6 +3,7 @@
  * `EnrichedToken` shape so `/explore` renders Newly Listed in the same grid/list design
  * while keeping full fail-closed safety-gate research embedded.
  */
+import { parseDecimal } from "@upb/core/decimal";
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import { type EnrichedToken, tokenCategory } from "../../lib/market/catalog";
 import { buildSafetyGateChecks } from "../markets/markets-model";
@@ -12,6 +13,29 @@ import type {
   NewTokensResponse,
   TokenGateGrade,
 } from "../markets/types";
+
+/** Extracts a bigint-scaled (1e18) USD price for exact sorting of decimal-string launchpad prices. */
+export function launchpadPriceScaled(token: EnrichedToken): bigint | null {
+  const raw = token.launchpad?.priceUsd?.trim();
+  if (raw === undefined || raw === "") return null;
+  const parsed = parseDecimal(raw, 18, "truncate");
+  return parsed.ok && parsed.value > 0n ? parsed.value : null;
+}
+
+/** Compares two launchpad tokens by bigint-scaled USD price, returning null if neither has one. */
+export function compareLaunchpadPrices(
+  a: EnrichedToken,
+  b: EnrichedToken,
+  dir: "asc" | "desc",
+): number | null {
+  const ab = launchpadPriceScaled(a);
+  const bb = launchpadPriceScaled(b);
+  if (ab === null && bb === null) return null;
+  if (ab === null) return 1;
+  if (bb === null) return -1;
+  if (ab === bb) return a.symbol.localeCompare(b.symbol);
+  return dir === "asc" ? (ab < bb ? -1 : 1) : ab > bb ? -1 : 1;
+}
 
 export const LAUNCHPAD_GATE_LABEL: Readonly<Record<TokenGateGrade, string>> = {
   pass: "Pass",

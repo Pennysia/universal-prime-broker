@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
+import { sortTokensByColumn } from "../home/TokenList";
 import type { LaunchpadToken } from "../markets/types";
 import { ExplorePageView } from "./ExplorePageView";
 import { launchpadToEnrichedToken } from "./explore-launchpad";
@@ -207,11 +208,21 @@ describe("Explore tokens page (/explore)", () => {
         <ExplorePageView initialMarket={SAMPLE_MARKET} initialFeed="trending" initialView="list" />
       </ApiProvider>,
     );
+    expect(listHtml).toContain('aria-label="Sort by Price"');
     expect(listHtml).toContain("Market cap");
     expect(listHtml).toContain("Volume 24h");
     expect(listHtml).toContain('aria-label="Reset sort to default order"');
     expect(listHtml).toContain('viewBox="0 0 8 12"');
     expect(listHtml).not.toMatch(/ style\s*=/);
+
+    const sampleTokens = enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET);
+    const byPriceDesc = sortTokensByColumn(sampleTokens, { key: "price", dir: "desc" });
+    const byPriceAsc = sortTokensByColumn(sampleTokens, { key: "price", dir: "asc" });
+    expect([byPriceDesc[0]?.symbol, byPriceAsc[0]?.symbol, byPriceAsc.at(-1)?.priceUsd]).toEqual([
+      "SOL",
+      "BONK",
+      null,
+    ]);
 
     const newGridHtml = markup(
       <ApiProvider>

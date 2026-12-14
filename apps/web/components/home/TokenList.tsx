@@ -25,61 +25,16 @@ import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenList.module.css";
+import {
+  LIST_SORT_LABELS,
+  type ListColumnSort,
+  type ListSortKey,
+  nextListSort,
+  sortTokensByColumn,
+} from "./token-list-sort";
 
-export type ListSortKey =
-  | "change24h"
-  | "marketCap"
-  | "volume24h"
-  | "buyShare"
-  | "liquidity"
-  | "holders";
-
-export interface ListColumnSort {
-  readonly key: ListSortKey;
-  readonly dir: "desc" | "asc";
-}
-
+export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
 export const LIST_DOT_GRID = { cols: 30, rows: 9, scale: 0.55 } as const;
-
-const SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
-  change24h: "24h%",
-  marketCap: "Market cap",
-  volume24h: "Volume 24h",
-  buyShare: "Buy Flow",
-  liquidity: "Liquidity",
-  holders: "Holders",
-};
-
-/** Cycles a table column sort: desc -> asc -> cleared. */
-export function nextListSort(cur: ListColumnSort | null, key: ListSortKey): ListColumnSort | null {
-  if (cur === null || cur.key !== key) return { key, dir: "desc" };
-  return cur.dir === "desc" ? { key, dir: "asc" } : null;
-}
-
-function numericField(token: EnrichedToken, key: ListSortKey): number | null {
-  if (key === "change24h") return token.change24hPct;
-  if (key === "marketCap") return token.marketCapUsd;
-  if (key === "volume24h") return token.volume24hUsd;
-  if (key === "buyShare") return token.buySharePct;
-  if (key === "liquidity") return token.liquidityUsd;
-  return token.holders;
-}
-
-/** Sorts tokens by a numeric list column, always keeping missing (null) figures last. */
-export function sortTokensByColumn(
-  tokens: readonly EnrichedToken[],
-  sort: ListColumnSort,
-): EnrichedToken[] {
-  return [...tokens].sort((a, b) => {
-    const av = numericField(a, sort.key);
-    const bv = numericField(b, sort.key);
-    if (av === null && bv === null) return a.symbol.localeCompare(b.symbol);
-    if (av === null) return 1;
-    if (bv === null) return -1;
-    const diff = sort.dir === "asc" ? av - bv : bv - av;
-    return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
-  });
-}
 
 function SortHead({
   col,
@@ -92,7 +47,7 @@ function SortHead({
   readonly sort: ListColumnSort | null;
   readonly onSort: ((key: ListSortKey) => void) | undefined;
 }) {
-  const label = SORT_LABELS[col];
+  const label = LIST_SORT_LABELS[col];
   if (onSort === undefined) {
     return <span className={cx(styles["end"], className)}>{label}</span>;
   }
@@ -158,12 +113,17 @@ export function TokenList({
           )}
         </span>
         <span>Token</span>
-        <span className={styles["end"]}>Price</span>
+        <SortHead col="price" sort={sort} onSort={onSort} />
         <SortHead col="change24h" sort={sort} onSort={onSort} />
-        <SortHead col="marketCap" className={styles["hideMd"] ?? ""} sort={sort} onSort={onSort} />
-        <SortHead col="volume24h" className={styles["hideMd"] ?? ""} sort={sort} onSort={onSort} />
-        <SortHead col="buyShare" className={styles["hideMd"] ?? ""} sort={sort} onSort={onSort} />
-        <SortHead col="liquidity" className={styles["hideMd"] ?? ""} sort={sort} onSort={onSort} />
+        {(["marketCap", "volume24h", "buyShare", "liquidity"] as const).map((col) => (
+          <SortHead
+            key={col}
+            col={col}
+            className={styles["hideMd"] ?? ""}
+            sort={sort}
+            onSort={onSort}
+          />
+        ))}
         <SortHead
           col="holders"
           className={cx(styles["hideMd"], styles["hideLg"])}

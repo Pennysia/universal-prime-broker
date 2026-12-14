@@ -21,9 +21,17 @@ import styles from "./pages.module.css";
 import { StarButton } from "./TokenCard";
 
 export type ViewMode = "grid" | "list";
-type TableSortKey = "change24h" | "marketCap" | "volume" | "buy" | "liquidity" | "holders";
+type TableSortKey =
+  | "price"
+  | "change24h"
+  | "marketCap"
+  | "volume"
+  | "buy"
+  | "liquidity"
+  | "holders";
 
 const SORT_COLS: readonly (readonly [TableSortKey, string, string | undefined])[] = [
+  ["price", "Price", undefined],
   ["change24h", "24h%", undefined],
   ["marketCap", "Market cap", undefined],
   ["volume", "Volume 24h", styles["colHideSm"]],
@@ -90,6 +98,8 @@ export function LayoutToggle({
 
 function sortMetricOf(token: EnrichedToken, key: TableSortKey): number | null {
   switch (key) {
+    case "price":
+      return token.priceUsd;
     case "change24h":
       return token.change24hPct;
     case "marketCap":
@@ -203,9 +213,6 @@ export function TokenTableList({
               </button>
             </th>
             <th scope="col">Token</th>
-            <th scope="col" className={styles["num"]}>
-              Price
-            </th>
             {SORT_COLS.map(([col, label, cls]) => (
               <SortHead
                 key={col}
