@@ -167,6 +167,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     // Moving stats ticker sits directly underneath sticky <header> in normal flow so scrolling never collapses layout height.
     expect(headerHtml.indexOf("</header>")).toBeLessThan(headerHtml.indexOf("Stats"));
 
+    expect(readShell("../../app/globals.css")).toContain("overflow-x: clip;");
     expect(readShell("../../app/globals.css")).toContain("overscroll-behavior-y: none;");
     const headerCss = readShell("./AppHeader.module.css");
     expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");

@@ -234,7 +234,8 @@
   position: relative;
   z-index: 1;
   width: min(640px, 100%);
-  max-height: min(82vh, 720px);
+  max-width: 100%;
+  max-height: min(calc(84dvh / var(--zoom)), 720px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-strong);
@@ -258,6 +259,7 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex: 1;
 }
 
 .modalTitle {
@@ -266,9 +268,14 @@
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .modalBadge {
+  flex: none;
+  white-space: nowrap;
   padding: 2px 9px;
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -278,6 +285,7 @@
 }
 
 .closeBtn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -300,7 +308,9 @@
   list-style: none;
   margin: 0;
   padding: 8px 12px 14px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -311,6 +321,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   transition: background var(--dur-1) var(--ease);
@@ -362,6 +374,8 @@
   font-weight: var(--weight-medium);
   color: var(--text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .modalSub {
@@ -410,8 +424,99 @@
   }
 }
 
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    max-height: calc(100dvh - 24px);
+    border-radius: var(--radius);
+  }
+
+  .modalHead {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .modalTitle {
+    font-size: var(--text-lg);
+  }
+
+  .modalList {
+    padding: 6px 8px 12px;
+  }
+
+  .modalItem {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 8px;
+  }
+
+  .modalRowLink {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .modalIdent {
+    gap: 8px;
+    flex: 1 1 0;
+  }
+
+  .modalMetrics {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    max-width: 48%;
+  }
+
+  .modalPrice {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .modalMetrics .right {
+    gap: 5px;
+  }
+
+  .modalMetrics .volVal,
+  .modalMetrics .change,
+  .modalMetrics .metricChip {
+    font-size: var(--text-xs);
+  }
+
+  .researchPill {
+    margin-left: 24px;
+  }
+}
+
 @media (max-width: 560px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: 14px 14px 12px;
+  }
+
+  .row {
+    gap: 8px;
+    padding: 8px;
+    margin: 0 -8px;
+  }
+
+  .tokenCell {
+    gap: 8px;
+  }
+
+  .right {
+    gap: 6px;
+  }
+
+  .volVal,
+  .right .change,
+  .metricChip {
+    font-size: var(--text-sm);
   }
 }

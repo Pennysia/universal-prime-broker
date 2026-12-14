@@ -151,7 +151,7 @@
 
 @media (max-width: 960px) {
   .shell {
-    padding-bottom: 76px;
+    padding-bottom: calc(var(--bottomnav-h) + 76px);
   }
 
   .topRowOpen {

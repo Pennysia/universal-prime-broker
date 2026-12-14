@@ -17,7 +17,7 @@ import styles from "./HeroSpotlight.module.css";
 import { DropIcon, HoldersIcon, selectTopGainersTop5, useLiveNewTokens } from "./TopDiscoverStrip";
 
 const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
-const TOP_LIMIT = 5;
+const TOP_LIMIT = 3;
 const VENUE_STATS = [
   ["Spot providers", `${PROVIDER_PROFILES.length}`],
   ["Direct AMMs", "22"],
@@ -36,7 +36,7 @@ const RAIL_ICON_CLS = {
   new: styles["newHeadIcon"],
 } as const;
 
-/** Picks top 5 non-stable tokens by 24h volume, falling back to flagship symbols before load. */
+/** Picks top 3 non-stable tokens by 24h volume, falling back to flagship symbols before load. */
 export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken[] {
   const nonStables = tokens.filter((t) => t.category !== "stable");
   const withVol = nonStables.filter((t) => t.volume24hUsd !== null && t.volume24hUsd > 0);
@@ -165,7 +165,7 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   const { trending, gainers, byMint } = useMemo(
     () => ({
       trending: selectHotTokens(tokens),
-      gainers: selectTopGainersTop5(tokens),
+      gainers: selectTopGainersTop5(tokens).slice(0, TOP_LIMIT),
       byMint: new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t])),
     }),
     [tokens],

@@ -1330,16 +1330,24 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
     z-index: 40;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--border);
     background: var(--raised);
     box-shadow: var(--shadow-3);
+    transition:
+      bottom 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding-bottom 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :global(html[data-footer-hidden="true"]) .mobileBar {
+    bottom: 0;
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   }
 
   .mobileInfo {

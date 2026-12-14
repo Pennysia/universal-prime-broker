@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cx } from "../../lib/ui/cx";
 import { resolveCategoryTabHref } from "./category-tabs";
 import { MoreMenu } from "./MoreMenu";
@@ -69,6 +69,16 @@ export function PrimaryNav({
   const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
   const bottomHidden = bottom && scrollHidden;
   const iconSize = bottom ? 19 : 15;
+
+  useEffect(() => {
+    if (!bottom) return;
+    const root = document.documentElement;
+    if (bottomHidden) root.dataset["footerHidden"] = "true";
+    else delete root.dataset["footerHidden"];
+    return () => {
+      delete root.dataset["footerHidden"];
+    };
+  }, [bottom, bottomHidden]);
 
   return (
     <nav

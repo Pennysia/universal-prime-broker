@@ -230,22 +230,16 @@ describe("HeroSpotlightChart", () => {
 });
 
 describe("HeroSideRail", () => {
-  it("renders Trending, Top Gainers, Newly Listed (no Hot or Explore all) and wide Market health treemap", () => {
+  it("renders Trending, Top Gainers, Newly Listed (top 3 each, no Hot or Explore all) and wide Market health treemap", () => {
     const tokens = liveTokens();
-    expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual([
-      "ETH",
-      "SOL",
-      "ZEC",
-      "HYPE",
-      "cbBTC",
-    ]);
+    expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual(["ETH", "SOL", "ZEC"]);
 
     const html = markup(
       <HeroSideRail tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS.slice(0, 5)} />,
     );
     expect((html.match(/<ol\b/g) ?? []).length).toBe(3);
     expect([...html.matchAll(/railRank[^>]*>([1-5])<\/span>/g)].map((m) => m[1]).join("")).toBe(
-      "123451234512345",
+      "123123123",
     );
     hasAll(html, [
       ">Trending<",
