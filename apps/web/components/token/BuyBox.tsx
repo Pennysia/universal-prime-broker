@@ -157,7 +157,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segBuy"]}
             aria-pressed={side === "buy"}
             disabled={locked}
-            onClick={() => handleSide("buy")}
+            onClick={() => handleSide(side === "buy" ? "sell" : "buy")}
           >
             Buy/Long
           </button>
@@ -166,7 +166,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segSell"]}
             aria-pressed={side === "sell"}
             disabled={locked}
-            onClick={() => handleSide("sell")}
+            onClick={() => handleSide(side === "buy" ? "sell" : "buy")}
           >
             Sell/Short
           </button>

@@ -343,15 +343,25 @@
   }
 
   .layoutToggle {
+    width: 62px;
     height: 34px;
     margin-left: 0;
-    padding: 2px;
-    gap: 1px;
+  }
+
+  .layoutToggle::before {
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    width: 28px;
+  }
+
+  .layoutToggle[data-active="list"]::before {
+    transform: translateX(30px);
   }
 
   .layoutToggleBtn {
-    width: 28px;
-    height: 30px;
+    width: 100%;
+    height: 100%;
   }
 
   .verifiedToggle {
@@ -424,12 +434,21 @@
   }
 
   .layoutToggle {
+    width: 58px;
     height: 32px;
   }
 
-  .layoutToggleBtn {
+  .layoutToggle::before {
     width: 26px;
-    height: 28px;
+  }
+
+  .layoutToggle[data-active="list"]::before {
+    transform: translateX(28px);
+  }
+
+  .layoutToggleBtn {
+    width: 100%;
+    height: 100%;
   }
 
   .verifiedToggle {

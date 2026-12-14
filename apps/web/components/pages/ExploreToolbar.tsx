@@ -128,7 +128,12 @@ export function ExploreToolbar({
           <MarketSearch query={query} onQuery={onQuery} />
           <SortMenu sort={activeSort} onSort={onSort} />
           <fieldset
-            className={cx(exploreStyles["toggle"], styles["layoutToggle"])}
+            className={cx(
+              exploreStyles["toggle"],
+              view === "list" && exploreStyles["toggleList"],
+              styles["layoutToggle"],
+            )}
+            data-active={view}
             aria-label="Token layout"
           >
             <button
@@ -140,7 +145,7 @@ export function ExploreToolbar({
               )}
               aria-label="Grid view"
               aria-pressed={view === "grid"}
-              onClick={() => onView("grid")}
+              onClick={() => onView(view === "grid" ? "list" : "grid")}
             >
               <SvgIcon size={18} strokeWidth={1.8}>
                 <rect x="4" y="4" width="7" height="7" rx="1.5" />
@@ -158,7 +163,7 @@ export function ExploreToolbar({
               )}
               aria-label="List view"
               aria-pressed={view === "list"}
-              onClick={() => onView("list")}
+              onClick={() => onView(view === "grid" ? "list" : "grid")}
             >
               <SvgIcon size={18} strokeWidth={1.8}>
                 <path d="M4 6h16M4 12h16M4 18h16" />

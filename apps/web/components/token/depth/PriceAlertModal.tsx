@@ -213,14 +213,20 @@ export function PriceAlertModal({
           <form className={styles["alertForm"]} onSubmit={handleSubmit}>
             <fieldset className={styles["dirFieldset"]}>
               <legend className={styles["fieldLabel"]}>Trigger when price moves</legend>
-              <div className={styles["dirToggle"]}>
+              <div
+                className={cx(
+                  styles["dirToggle"],
+                  direction === "below" && styles["dirToggleBelow"],
+                )}
+                data-active={direction}
+              >
                 {(["above", "below"] as const).map((option) => (
                   <button
                     key={option}
                     type="button"
                     aria-pressed={direction === option}
                     className={cx(styles["dirBtn"], direction === option && styles["dirBtnActive"])}
-                    onClick={() => setDirection(option)}
+                    onClick={() => setDirection((prev) => (prev === "above" ? "below" : "above"))}
                   >
                     {option === "above" ? "Above" : "Below"}
                   </button>

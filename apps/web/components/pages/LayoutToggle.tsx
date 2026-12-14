@@ -5,7 +5,7 @@ import styles from "./pages.module.css";
 
 export type ViewMode = "grid" | "list";
 
-/** Segmented Grid / List switcher matching homepage Explore. */
+/** Segmented Grid / List switcher matching homepage Explore; clicking anywhere toggles view. */
 export function LayoutToggle({
   value,
   onChange,
@@ -13,14 +13,20 @@ export function LayoutToggle({
   readonly value: ViewMode;
   readonly onChange: (next: ViewMode) => void;
 }) {
+  const toggle = () => onChange(value === "grid" ? "list" : "grid");
+
   return (
-    <fieldset className={styles["segmented"]} aria-label="Layout">
+    <fieldset
+      className={cx(styles["segmented"], value === "list" && styles["segmentedList"])}
+      data-active={value}
+      aria-label="Layout"
+    >
       <button
         type="button"
         className={cx(styles["segBtn"], value === "grid" && styles["segBtnActive"])}
         aria-pressed={value === "grid"}
         aria-label="Card grid"
-        onClick={() => onChange("grid")}
+        onClick={toggle}
       >
         <svg
           width="15"
@@ -42,7 +48,7 @@ export function LayoutToggle({
         className={cx(styles["segBtn"], value === "list" && styles["segBtnActive"])}
         aria-pressed={value === "list"}
         aria-label="Table list"
-        onClick={() => onChange("list")}
+        onClick={toggle}
       >
         <svg
           width="15"

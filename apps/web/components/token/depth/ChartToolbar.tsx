@@ -67,13 +67,16 @@ export function ChartToolbar({
       </div>
 
       <div className={styles["toolbarRight"]}>
-        <fieldset className={styles["engineGroup"]}>
+        <fieldset
+          className={cx(styles["engineGroup"], engine === "tradingview" && styles["engineGroupTv"])}
+          data-active={engine}
+        >
           <legend className={styles["srOnly"]}>Chart view</legend>
           <button
             type="button"
             className={cx(styles["engineBtn"], engine === "pennysia" && styles["engineBtnOn"])}
             aria-pressed={engine === "pennysia"}
-            onClick={() => onEngineChange("pennysia")}
+            onClick={() => onEngineChange(engine === "pennysia" ? "tradingview" : "pennysia")}
           >
             Pennysia
           </button>
@@ -81,7 +84,7 @@ export function ChartToolbar({
             type="button"
             className={cx(styles["engineBtn"], engine === "tradingview" && styles["engineBtnOn"])}
             aria-pressed={engine === "tradingview"}
-            onClick={() => onEngineChange("tradingview")}
+            onClick={() => onEngineChange(engine === "pennysia" ? "tradingview" : "pennysia")}
           >
             TradingView
           </button>
@@ -96,7 +99,10 @@ export function ChartToolbar({
         </Link>
 
         {engine === "pennysia" ? (
-          <fieldset className={styles["modeGroup"]}>
+          <fieldset
+            className={cx(styles["modeGroup"], mode === "candles" && styles["modeGroupCandles"])}
+            data-active={mode}
+          >
             <legend className={styles["srOnly"]}>Chart style</legend>
             <button
               type="button"
@@ -104,7 +110,7 @@ export function ChartToolbar({
               aria-pressed={mode === "dots"}
               aria-label="Dot matrix chart"
               title="Dot matrix chart"
-              onClick={() => onModeChange("dots")}
+              onClick={() => onModeChange(mode === "dots" ? "candles" : "dots")}
             >
               <svg
                 width="15"
@@ -127,7 +133,7 @@ export function ChartToolbar({
               aria-pressed={mode === "candles"}
               aria-label="Candlestick chart"
               title="Candlestick chart"
-              onClick={() => onModeChange("candles")}
+              onClick={() => onModeChange(mode === "dots" ? "candles" : "dots")}
             >
               <svg
                 width="15"

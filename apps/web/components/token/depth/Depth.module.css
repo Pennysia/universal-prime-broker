@@ -104,19 +104,64 @@
 
 .modeGroup,
 .engineGroup {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 2px;
+  gap: 0;
+  height: 32px;
   margin: 0;
-  padding: 2px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+  cursor: pointer;
+}
+
+.modeGroup {
+  width: 64px;
+}
+
+.modeGroup::before,
+.engineGroup::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--selected);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.engineGroup::before {
+  width: calc(50% - 3px);
+}
+
+.engineGroupTv::before,
+.engineGroup[data-active="tradingview"]::before {
+  transform: translateX(calc(100% + 2px));
+}
+
+.modeGroup::before {
+  width: 28px;
+}
+
+.modeGroupCandles::before,
+.modeGroup[data-active="candles"]::before {
+  transform: translateX(30px);
 }
 
 .engineBtn {
-  height: 26px;
-  padding: 0 9px;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 11px;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -125,9 +170,7 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease);
 }
 
 .engineBtn:hover {
@@ -135,26 +178,24 @@
 }
 
 .engineBtnOn {
-  background: var(--selected);
   color: var(--text);
-  box-shadow: var(--shadow-1);
 }
 
 .iconToggle {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 26px;
+  width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease);
 }
 
 .iconToggle:hover:not(:disabled) {
@@ -166,9 +207,7 @@
 }
 
 .iconToggleOn {
-  background: var(--selected);
   color: var(--text);
-  box-shadow: var(--shadow-1);
 }
 
 .bookToggle {
@@ -1121,17 +1160,42 @@
 }
 
 .dirToggle {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-2);
-  padding: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.dirToggle::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: var(--radius-xs);
+  background: var(--raised);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dirToggleBelow::before,
+.dirToggle[data-active="below"]::before {
+  transform: translateX(calc(100% + 4px));
 }
 
 .dirBtn {
-  height: var(--control-h-sm);
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-height: 42px;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -1139,12 +1203,19 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .dirBtnActive {
-  background: var(--raised);
   color: var(--text);
-  box-shadow: var(--shadow-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modeGroup::before,
+  .engineGroup::before,
+  .dirToggle::before {
+    transition: none;
+  }
 }
 
 .field {

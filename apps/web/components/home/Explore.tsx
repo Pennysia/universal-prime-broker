@@ -197,14 +197,18 @@ export function Explore({ tokens, initialView = "grid", activeProviders = null }
               setPages(1);
             }}
           />
-          <fieldset className={styles["toggle"]} aria-label="Token layout">
+          <fieldset
+            className={cx(styles["toggle"], view === "list" && styles["toggleList"])}
+            data-active={view}
+            aria-label="Token layout"
+          >
             <button
               type="button"
               className={cx(styles["toggleBtn"], view === "grid" && styles["toggleActive"])}
               aria-label="Grid view"
               aria-pressed={view === "grid"}
               onClick={() => {
-                setView("grid");
+                setView((prev) => (prev === "grid" ? "list" : "grid"));
                 setPages(1);
               }}
             >
@@ -230,7 +234,7 @@ export function Explore({ tokens, initialView = "grid", activeProviders = null }
               aria-label="List view"
               aria-pressed={view === "list"}
               onClick={() => {
-                setView("list");
+                setView((prev) => (prev === "grid" ? "list" : "grid"));
                 setPages(1);
               }}
             >

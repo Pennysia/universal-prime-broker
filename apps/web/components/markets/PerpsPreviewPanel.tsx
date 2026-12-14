@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import { Badge } from "../ui/Badge";
 import { LeverageControl } from "./LeverageControl";
@@ -35,7 +35,6 @@ export function PerpsPreviewPanel({
   initialPreview = null,
   initialError = null,
 }: PerpsPreviewPanelProps) {
-  const sideGroupName = useId();
   const [side, setSide] = useState<PerpsSide>("long");
   const [collateralUsd, setCollateralUsd] = useState("250");
   const [leverage, setLeverage] = useState(5);
@@ -113,34 +112,28 @@ export function PerpsPreviewPanel({
       <form className={styles["form"]} onSubmit={handleSubmit}>
         <div className={styles["field"]}>
           <span className={styles["fieldLabel"]}>Direction</span>
-          <div className={styles["sideToggle"]} role="radiogroup" aria-label="Order direction">
-            <label
+          <fieldset
+            className={cx(styles["sideToggle"], side === "short" && styles["sideToggleShort"])}
+            data-active={side}
+            aria-label="Order direction"
+          >
+            <button
+              type="button"
+              aria-pressed={side === "long"}
               className={cx(styles["sideBtn"], side === "long" && styles["sideBtnLongActive"])}
+              onClick={() => setSide((prev) => (prev === "long" ? "short" : "long"))}
             >
-              <input
-                type="radio"
-                name={sideGroupName}
-                value="long"
-                checked={side === "long"}
-                className={styles["srOnly"]}
-                onChange={() => setSide("long")}
-              />
               <span>Long</span>
-            </label>
-            <label
+            </button>
+            <button
+              type="button"
+              aria-pressed={side === "short"}
               className={cx(styles["sideBtn"], side === "short" && styles["sideBtnShortActive"])}
+              onClick={() => setSide((prev) => (prev === "long" ? "short" : "long"))}
             >
-              <input
-                type="radio"
-                name={sideGroupName}
-                value="short"
-                checked={side === "short"}
-                className={styles["srOnly"]}
-                onChange={() => setSide("short")}
-              />
               <span>Short</span>
-            </label>
-          </div>
+            </button>
+          </fieldset>
         </div>
 
         <label className={styles["field"]}>
