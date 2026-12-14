@@ -75,7 +75,7 @@ describe("PreTradeAlertsStrip and TokenGtScoreCard", () => {
       <TokenGtScoreCard mint={RISKY_INTEL.mint} symbol="JUP" initialIntel={RISKY_INTEL} />,
     );
     for (const expected of [
-      "On-chain risk &amp; GT Score",
+      "On-chain safety &amp; GT Score",
       "Risk: high",
       ">48<",
       "Pool health",

@@ -83,7 +83,6 @@ export function PortfolioAnalytics({
           <dd className={cx(styles["metricVal"], pnlCls)}>
             {formatSignedUsd(report.estimated24hPnlUsd)}
           </dd>
-          <dd className={styles["metricNote"]}>Derived from CoinGecko 24h moves</dd>
         </div>
 
         <div className={styles["metric"]}>
@@ -91,9 +90,7 @@ export function PortfolioAnalytics({
           <dd className={cx(styles["metricVal"], alphaCls)}>
             {formatSignedPct(report.alphaVsSol24hPct)}
           </dd>
-          <dd className={styles["metricNote"]}>
-            SOL 24h: {formatSignedPct(report.solBenchmark24hPct)}
-          </dd>
+          <dd className={styles["metricNote"]}>SOL {formatSignedPct(report.solBenchmark24hPct)}</dd>
         </div>
 
         <div className={styles["metric"]}>
@@ -103,11 +100,11 @@ export function PortfolioAnalytics({
               ? `${report.topContributor.symbol} ${formatSignedUsd(report.topContributor.pnl24hUsd)}`
               : "—"}
           </dd>
-          <dd className={styles["metricNote"]}>
-            {report.topContributor !== null
-              ? formatSignedPct(report.topContributor.change24hPct)
-              : "No positive 24h mover"}
-          </dd>
+          {report.topContributor !== null ? (
+            <dd className={styles["metricNote"]}>
+              {formatSignedPct(report.topContributor.change24hPct)}
+            </dd>
+          ) : null}
         </div>
 
         <div className={styles["metric"]}>
@@ -117,11 +114,11 @@ export function PortfolioAnalytics({
               ? `${report.worstContributor.symbol} ${formatSignedUsd(report.worstContributor.pnl24hUsd)}`
               : "—"}
           </dd>
-          <dd className={styles["metricNote"]}>
-            {report.worstContributor !== null
-              ? formatSignedPct(report.worstContributor.change24hPct)
-              : "No negative 24h mover"}
-          </dd>
+          {report.worstContributor !== null ? (
+            <dd className={styles["metricNote"]}>
+              {formatSignedPct(report.worstContributor.change24hPct)}
+            </dd>
+          ) : null}
         </div>
       </dl>
 

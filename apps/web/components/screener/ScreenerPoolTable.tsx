@@ -40,7 +40,7 @@ function verdictClass(v: ScreenerEvaluation["verdict"]): string {
   return styles["verdictAvoid"] ?? "";
 }
 
-const NUM_HEADERS = ["Price", "1h %", "24h %", "24h Vol", "Liquidity", "Vol/Liq", "Age"] as const;
+const NUM_HEADERS = ["Price", "1h", "24h", "24h Vol", "Liquidity", "Vol/Liq", "Age"] as const;
 
 function formatAge(hours: number | null): string {
   if (hours === null) return "—";
@@ -114,9 +114,9 @@ export function ScreenerPoolTable({
         <table className={styles["table"]}>
           <thead>
             <tr>
-              <th scope="col">Pool / Token</th>
-              <th scope="col" title="Computed by Pennysia Screener Model — not a CoinGecko field">
-                Pennysia Verdict
+              <th scope="col">Pool</th>
+              <th scope="col" title="Computed by Pennysia — not a CoinGecko field">
+                Score
               </th>
               <th scope="col">DEX</th>
               {NUM_HEADERS.map((label) => (
@@ -127,7 +127,7 @@ export function ScreenerPoolTable({
               <th scope="col">Buy Flow</th>
               <th scope="col">Signals</th>
               <th scope="col" className={styles["num"]}>
-                Action
+                <span className={styles["srOnly"]}>Actions</span>
               </th>
             </tr>
           </thead>
@@ -235,7 +235,7 @@ export function ScreenerPoolTable({
                         {pool.signals.length === 0 ? (
                           <span className={styles["subMeta"]}>—</span>
                         ) : (
-                          pool.signals.slice(0, 3).map((sig) => (
+                          pool.signals.slice(0, 2).map((sig) => (
                             <span
                               key={sig.code}
                               className={cx(styles["sigPill"], signalClass(sig.tone))}

@@ -66,10 +66,11 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
   it("renders pool screener mode with presets, KPIs, flow SVG, signals, Risk button, and zero inline styles", () => {
     const html = markup(<ScreenerTerminal initialPools={SAMPLE_POOLS} />);
     for (const text of [
-      "Solana Trading Screener",
+      "Screener",
       "Quality Momentum",
       "Fresh Launches (&lt;24h)",
       "Early Gems",
+      "Filters",
       "SOL / USDC",
       "Buy flow",
       "Deep liq",

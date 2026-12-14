@@ -249,19 +249,12 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
   it("renders 5-stage pipeline, Pennysia disclosure, Decision Log, and Risk Drawer with zero inline styles", () => {
     const html = markup(<ScreenerTerminal initialPools={[ACTIONABLE_SOL_POOL, AVOID_THIN_POOL]} />);
     for (const text of [
-      "Checks (Hard Gates)",
-      "Composite Score",
-      "Decision Log",
-      "Alert &amp; Execute",
-      "Pennysia Screener Model (0–100):",
-      "not CoinGecko API fields",
+      "Screener",
+      "Decision Log (2)",
+      "not CoinGecko fields",
       "Actionable",
       "Avoid",
-      "Hard gate",
-      "Export JSON",
-      "Export CSV",
-      "Bookmark",
-      "Set alert",
+      "Gate fail",
       "Trade →",
     ]) {
       expect(html).toContain(text);
@@ -271,9 +264,17 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
     const logTabHtml = markup(
       <ScreenerTerminal initialMode="log" initialPools={[ACTIONABLE_SOL_POOL, AVOID_THIN_POOL]} />,
     );
-    expect(logTabHtml).toContain("All (2)");
-    expect(logTabHtml).toContain("Actionable (1)");
-    expect(logTabHtml).toContain("Avoid (1)");
+    for (const text of [
+      "All (2)",
+      "Actionable (1)",
+      "Avoid (1)",
+      "Export JSON",
+      "Export CSV",
+      "Bookmark",
+      "Set alert",
+    ]) {
+      expect(logTabHtml).toContain(text);
+    }
     expect(logTabHtml).not.toMatch(/ style\s*=/);
 
     const drawerHtml = markup(

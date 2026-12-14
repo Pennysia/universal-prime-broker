@@ -84,7 +84,6 @@ export function ScreenerDecisionLog({
           <h2 id="screener-decision-log-heading" className={styles["logHeading"]}>
             Decision Log
           </h2>
-          <span className={styles["proPill"]}>Pennysia Model · Session Audit Trail</span>
         </div>
         <div className={styles["logControls"]}>
           <fieldset className={styles["verdictFilters"]} aria-label="Filter by verdict">

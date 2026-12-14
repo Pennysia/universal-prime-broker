@@ -76,9 +76,8 @@ export function TokenGtScoreCard({ mint, symbol, initialIntel }: TokenGtScoreCar
       <div className={styles["head"]}>
         <div className={styles["titleGroup"]}>
           <h3 id="pd-gt-score-title" className={styles["title"]}>
-            On-chain risk &amp; GT Score
+            On-chain safety &amp; GT Score
           </h3>
-          <span className={styles["proTag"]}>CoinGecko Onchain</span>
         </div>
         {intel !== null ? (
           <span className={cx(styles["riskBadge"], riskBadgeClass(intel.riskLevel))}>
