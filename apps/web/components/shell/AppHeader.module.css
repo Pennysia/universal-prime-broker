@@ -194,7 +194,7 @@
 
 @media (max-width: 760px) {
   .wrap {
-    padding-top: 2px;
+    padding-top: 0;
   }
 
   .main {
@@ -202,7 +202,7 @@
     grid-template-rows: var(--topbar-h);
     column-gap: 6px;
     margin-top: 0;
-    padding: 2px 0 4px;
+    padding: 0;
   }
 
   .actions {

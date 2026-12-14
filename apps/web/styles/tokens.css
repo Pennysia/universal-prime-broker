@@ -163,8 +163,8 @@
     --section-gap: 56px;
     --page-top-gap: 28px;
     --catbar-foot: 10px;
-    --topbar-h: 44px;
-    --header-stuck-h: calc(var(--topbar-h) + 9px);
+    --topbar-h: 66px;
+    --header-stuck-h: calc(var(--topbar-h) + 1px);
     --header-h: calc(var(--statsbar-h) + var(--header-stuck-h));
   }
 }

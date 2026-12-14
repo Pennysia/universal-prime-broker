@@ -294,6 +294,6 @@
   }
 
   .panel {
-    top: calc(100% + 12px);
+    top: calc(100% + 16px);
   }
 }
