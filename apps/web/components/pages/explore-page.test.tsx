@@ -191,12 +191,6 @@ describe("Explore tokens page (/explore)", () => {
       </ApiProvider>,
     );
     for (const expected of [
-      'aria-label="Solana token and platform overview"',
-      ">Market cap<",
-      ">24h volume<",
-      ">Pool liquidity<",
-      ">Token holders<",
-      ">Active providers<",
       'aria-label="Top 5 token highlights"',
       'aria-label="Expand Trending top 10"',
       'aria-label="Expand Hot top 10"',
@@ -210,6 +204,8 @@ describe("Explore tokens page (/explore)", () => {
       ">Top Gainers<",
       ">Newly Listed<",
       "LAUNCH",
+      "<h1>Explore tokens</h1>",
+      "tokens</span>",
       'aria-label="Filter tokens by category"',
       ">All<",
       ">Stablecoin<",
@@ -220,6 +216,13 @@ describe("Explore tokens page (/explore)", () => {
     ]) {
       expect(gridHtml).toContain(expected);
     }
+    // Explore tokens heading sits underneath the 4 highlight cards and above the category capsules.
+    expect(gridHtml.indexOf('aria-label="Top 5 token highlights"')).toBeLessThan(
+      gridHtml.indexOf("<h1>Explore tokens</h1>"),
+    );
+    expect(gridHtml.indexOf("<h1>Explore tokens</h1>")).toBeLessThan(
+      gridHtml.indexOf('aria-label="Filter tokens by category"'),
+    );
     expect(gridHtml).not.toMatch(/ style\s*=/);
 
     const listHtml = markup(

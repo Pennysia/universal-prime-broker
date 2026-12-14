@@ -19,7 +19,6 @@ import type { LaunchpadToken } from "../markets/types";
 import { ExploreFeedCards, type HighlightFeedId } from "./ExploreFeedCards";
 import { ExploreFeedModal } from "./ExploreFeedModal";
 import styles from "./ExplorePage.module.css";
-import { ExploreStatsBar } from "./ExploreStatsBar";
 import { ExploreToolbar } from "./ExploreToolbar";
 import {
   buildExploreUrl,
@@ -114,14 +113,6 @@ export function ExplorePageView({
 
   return (
     <article className={styles["page"]}>
-      <h1 className={styles["srOnly"]}>Explore tokens</h1>
-
-      <ExploreStatsBar
-        tokens={reviewedEnriched}
-        newTokens={liveNewTokens ?? []}
-        meta={meta.data ?? null}
-      />
-
       <ExploreFeedCards
         tokens={reviewedEnriched}
         newTokens={liveNewTokens ?? []}
@@ -129,6 +120,15 @@ export function ExplorePageView({
         verifiedOnly={verifiedOnly}
         onOpenFeed={setModalFeed}
       />
+
+      <header className={styles["sectionHead"]}>
+        <div className={styles["titleRow"]}>
+          <h1>Explore tokens</h1>
+          <span className={styles["countPill"]}>
+            {visible.length} {visible.length === 1 ? "token" : "tokens"}
+          </span>
+        </div>
+      </header>
 
       <ExploreToolbar
         category={category}
