@@ -2,15 +2,14 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import { formatCompact, formatUsd, type TokenMarketData } from "../../lib/market/catalog";
-import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
-import { isSafeHref, poolUrl, tokenUrl } from "../../lib/ui/links";
+import { openGlobalSearch } from "../shell/search/SearchShortcut";
 import { CopyAddress } from "../ui/CopyAddress";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { solanafmUrl } from "./depth/types";
 import type { TokenTier } from "./profile-types";
 import styles from "./TokenHeader.module.css";
+import { TokenHeaderActions } from "./TokenHeaderActions";
 
 export interface TokenHeaderProps {
   readonly token: TokenInfo;
@@ -20,15 +19,11 @@ export interface TokenHeaderProps {
   readonly onToggleBookmark: () => void;
 }
 
-function solanaExplorerUrl(mint: string): string {
-  return `https://explorer.solana.com/address/${encodeURIComponent(mint)}`;
-}
-
 /**
  * Unified top-card header for `/t/[symbol]`:
- * - Left: 40px logo, name, symbol, verified badge tooltip, bookmark toggle, copyable mint
+ * - Left: clickable logo + name/symbol switcher (opens global search), verified badge, bookmark, copyable mint
  * - Middle: inline horizontal stats strip (Price, 1D change, Market cap, Volume 24H, 24H range)
- * - Right: outbound tracker icon links + Explorer dropdown (Solscan, SolanaFM, Solana Explorer)
+ * - Right: outbound tracker icon links + Explorer dropdown
  */
 export function TokenHeader({
   token,
@@ -37,32 +32,6 @@ export function TokenHeader({
   bookmarked,
   onToggleBookmark,
 }: TokenHeaderProps) {
-  const {
-    open: menuOpen,
-    setOpen: setMenuOpen,
-    toggle: toggleMenu,
-    ref: menuRef,
-    hoverProps,
-  } = usePopover({ hover: true });
-  const menuPresence = usePresence(menuOpen);
-
-  const coingeckoHref =
-    token.coingeckoId === null
-      ? null
-      : `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`;
-  const geckoPoolHref = token.referencePool === null ? null : poolUrl(token.referencePool);
-  const explorers = [
-    { id: "solscan", label: "Solscan", href: tokenUrl(token.mint) },
-    { id: "solanafm", label: "SolanaFM", href: solanafmUrl(token.mint) },
-    { id: "solana", label: "Solana Explorer", href: solanaExplorerUrl(token.mint) },
-    ...(geckoPoolHref !== null
-      ? [{ id: "gecko-pool", label: "GeckoTerminal Pool", href: geckoPoolHref }]
-      : []),
-  ].filter(
-    (item): item is { id: string; label: string; href: string } =>
-      item.href !== null && isSafeHref(item.href),
-  );
-
   const rangeText =
     market?.low24hUsd != null && market?.high24hUsd != null
       ? `${formatUsd(market.low24hUsd)} – ${formatUsd(market.high24hUsd)}`
@@ -71,12 +40,42 @@ export function TokenHeader({
   return (
     <header className={styles["head"]}>
       <div className={styles["identity"]}>
-        <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={40} />
+        <button
+          type="button"
+          className={styles["logoBtn"]}
+          aria-label={`Switch token (currently ${token.name} ${token.symbol})`}
+          title="Switch token"
+          onClick={openGlobalSearch}
+        >
+          <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={40} />
+        </button>
         <div className={styles["idText"]}>
           <div className={styles["nameRow"]}>
-            <h1 className={styles["title"]}>
-              {token.name} <span className={styles["sym"]}>{token.symbol}</span>
-            </h1>
+            <button
+              type="button"
+              className={styles["switcherBtn"]}
+              aria-label={`Switch token (${token.name} ${token.symbol})`}
+              title="Switch token"
+              onClick={openGlobalSearch}
+            >
+              <h1 className={styles["title"]}>
+                {token.name} <span className={styles["sym"]}>{token.symbol}</span>
+              </h1>
+              <svg
+                className={styles["switchChev"]}
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
             {tier === "reviewed" ? (
               <button
                 type="button"
@@ -165,121 +164,7 @@ export function TokenHeader({
         </div>
       </dl>
 
-      <div className={styles["actions"]}>
-        {coingeckoHref !== null ? (
-          <a
-            href={coingeckoHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles["linkIcon"]}
-            aria-label="CoinGecko (opens in a new tab)"
-            title="CoinGecko"
-          >
-            {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-            <img
-              src="/brand/sites/coingecko.png"
-              width={18}
-              height={18}
-              alt=""
-              className={styles["siteIcon"]}
-            />
-          </a>
-        ) : null}
-        {geckoPoolHref !== null ? (
-          <a
-            href={geckoPoolHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles["linkIcon"]}
-            aria-label="GeckoTerminal Pool (opens in a new tab)"
-            title="GeckoTerminal Pool"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 3v18h18" />
-              <path d="m7 14 4-4 3 3 5-6" />
-            </svg>
-            <span className={styles["srOnly"]}>GeckoTerminal Pool</span>
-          </a>
-        ) : null}
-
-        {explorers.length > 0 ? (
-          <div ref={menuRef} className={styles["explorerWrap"]} {...hoverProps}>
-            <button
-              type="button"
-              className={styles["explorerBtn"]}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={toggleMenu}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-              </svg>
-              <span>Explorer</span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={cx(styles["caret"], menuOpen && styles["caretOpen"])}
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {menuPresence.mounted ? (
-              <div
-                className={styles["explorerMenu"]}
-                role="menu"
-                aria-label={`${token.symbol} explorers`}
-                data-dropdown="down"
-                data-state={menuPresence.state}
-              >
-                {explorers.map((item) => (
-                  <a
-                    key={item.id}
-                    role="menuitem"
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles["explorerItem"]}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <span>{item.label}</span>
-                    <span className={styles["explorerExt"]} aria-hidden="true">
-                      ↗
-                    </span>
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      <TokenHeaderActions token={token} />
     </header>
   );
 }

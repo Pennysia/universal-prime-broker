@@ -99,10 +99,12 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
-  it("renders PrimaryNav desktop header (Explore, More) and 4-tab mobile footer (Home, Explore, More, Profile)", () => {
+  it("renders PrimaryNav desktop header (Explore, Trade, More) and 5-tab mobile footer (Home, Explore, Trade, More, Profile)", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
-    expect(headerHtml.indexOf(">Explore<")).toBeLessThan(headerHtml.indexOf(">More<"));
+    expect(headerHtml.indexOf(">Explore<")).toBeLessThan(headerHtml.indexOf(">Trade<"));
+    expect(headerHtml.indexOf(">Trade<")).toBeLessThan(headerHtml.indexOf(">More<"));
     expect(headerHtml).toContain('href="/explore"');
+    expect(headerHtml).toContain('href="/t/SOL"');
     expect(headerHtml).not.toContain(">Category<");
     expect(headerHtml).not.toContain(">Discover<");
     expect(headerHtml).not.toContain(">Home<");
@@ -113,6 +115,15 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     // Only the More dropdown chevron renders an SVG on desktop.
     expect((headerHtml.match(/<svg /g) ?? []).length).toBe(1);
     expect(headerHtml).not.toMatch(/ style\s*=/);
+
+    const tokenDesktopHtml = markup(<PrimaryNav pathname="/t/JUP" />);
+    expect(tokenDesktopHtml).toContain('href="/t/SOL"');
+    expect(tokenDesktopHtml).toContain('aria-current="page"');
+    expect(tokenDesktopHtml).toContain("linkOn");
+
+    const tokenBottomHtml = markup(<PrimaryNav pathname="/t/JUP" variant="bottom" />);
+    expect(tokenBottomHtml).toContain('aria-current="page"');
+    expect(tokenBottomHtml).toContain("linkOn");
 
     const moreHtml = markup(<PrimaryNav pathname="/markets" initialOpenMenu="more" />);
     for (const s of [
@@ -135,18 +146,22 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       ">Home<",
       ">Explore<",
       'href="/explore"',
+      ">Trade<",
+      'href="/t/SOL"',
       ">More<",
       ">Profile<",
     ]) {
       expect(mobileHtml).toContain(s);
     }
+    expect(mobileHtml.indexOf(">Explore<")).toBeLessThan(mobileHtml.indexOf(">Trade<"));
+    expect(mobileHtml.indexOf(">Trade<")).toBeLessThan(mobileHtml.indexOf(">More<"));
     expect(mobileHtml).not.toContain(">Category<");
     expect(mobileHtml).not.toContain(">Discover<");
     expect(mobileHtml).not.toContain(">Market<");
     expect(mobileHtml).not.toContain(">News<");
     // Signed-out Profile opens Sign-In modal (button, not /portfolio link).
     expect(mobileHtml).not.toContain('href="/portfolio"');
-    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(4);
+    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(5);
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
@@ -186,7 +201,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
 
     expect(headerCss).toContain(".desktopOnly");
     expect(readShell("./PrimaryNav.module.css")).toContain(
-      "grid-template-columns: repeat(4, minmax(0, 1fr));",
+      "grid-template-columns: repeat(5, minmax(0, 1fr));",
     );
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 67px;");
     expect(readShell("../../styles/tokens.css")).toContain("--topbar-h: 66px;");

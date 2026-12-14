@@ -59,9 +59,9 @@ function NavIcon({
 
 /**
  * Primary navigation:
- * - Desktop header (`variant="header"`): Explore and More (compact 2-column menu for
- *   Trade and Research & Info; clicking the plain logo returns Home), keeping Search centered.
- * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, More, and Profile.
+ * - Desktop header (`variant="header"`): Explore, Trade (`/t/SOL`), and More (compact 2-column
+ *   menu for Trade and Research & Info; clicking the plain logo returns Home), keeping Search centered.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, Trade, More, and Profile.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -73,6 +73,7 @@ export function PrimaryNav({
   const active = resolveNavActive(pathname);
   const exploreActive =
     active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/category/"));
+  const tradeActive = Boolean(pathname?.startsWith("/t/"));
   const profileActive = pathname === "/portfolio";
   const bottom = variant === "bottom";
   const walletCtx = useContext(WalletContext);
@@ -140,6 +141,22 @@ export function PrimaryNav({
           </span>
         ) : null}
         <span className={styles["navLabel"]}>Explore</span>
+      </Link>
+
+      <Link
+        href="/t/SOL"
+        className={cx(styles["link"], bottom && styles["tabItem"], tradeActive && styles["linkOn"])}
+        aria-current={tradeActive ? "page" : undefined}
+        prefetch={false}
+      >
+        {bottom ? (
+          <span className={styles["navIcon"]} aria-hidden="true">
+            <NavIcon size={iconSize} strokeWidth={iconStroke}>
+              <path d="M7 7h11l-3-3M17 17H6l3 3" />
+            </NavIcon>
+          </span>
+        ) : null}
+        <span className={styles["navLabel"]}>Trade</span>
       </Link>
 
       <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />

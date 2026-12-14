@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import styles from "./Search.module.css";
 
+export const OPEN_SEARCH_EVENT = "upb:open-search";
+
+/** Opens the navbar global search dropdown/modal and focuses its input from any page trigger. */
+export function openGlobalSearch(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+}
+
 function isTypingTarget(el: Element | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;

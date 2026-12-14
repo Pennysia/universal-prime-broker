@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 export const HEADER_MOBILE_MEDIA = "(max-width: 1024px)";
 export const HEADER_SUPPRESS_EVENT = "upb:header-suppress";
+const HEADER_REVEAL_EVENT = "upb:open-search";
 export const STATS_SHOW_Y = 4;
 export const STATS_HIDE_Y = 48;
 export const HEADER_TOP_ZONE_PX = 64;
@@ -177,11 +178,17 @@ export function useHeaderScroll(
       else lastYRef.current = window.scrollY;
     };
 
+    const onReveal = () => {
+      resetVisible();
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener(HEADER_REVEAL_EVENT, onReveal);
     if (respectSuppress) window.addEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
     mq?.addEventListener("change", onMediaChange);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener(HEADER_REVEAL_EVENT, onReveal);
       if (respectSuppress) window.removeEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
       mq?.removeEventListener("change", onMediaChange);
       if (frame !== 0) window.cancelAnimationFrame(frame);

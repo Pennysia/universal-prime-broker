@@ -1,8 +1,8 @@
 "use client";
 
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useEffect } from "react";
 import styles from "./Search.module.css";
-import { SearchShortcut } from "./SearchShortcut";
+import { OPEN_SEARCH_EVENT, SearchShortcut } from "./SearchShortcut";
 
 export interface SearchInputBarProps {
   readonly inputId: string;
@@ -55,6 +55,23 @@ export function SearchInputBar({
   onClearQuery,
   onKeyDown,
 }: SearchInputBarProps) {
+  useEffect(() => {
+    const onExternalOpen = () => {
+      const compact = window.matchMedia("(max-width: 1279px)").matches;
+      if (compact) {
+        onOpenMobile();
+      } else {
+        onOpen();
+        window.requestAnimationFrame(() => {
+          inputRef.current?.focus();
+          inputRef.current?.select();
+        });
+      }
+    };
+    window.addEventListener(OPEN_SEARCH_EVENT, onExternalOpen);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, onExternalOpen);
+  }, [inputRef, onOpen, onOpenMobile]);
+
   return (
     <>
       <button
