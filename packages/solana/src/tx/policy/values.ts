@@ -24,6 +24,7 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "../../constants";
+import type { EscrowSettlement } from "../../types";
 import type { Leg, OrderAccounts } from "../compose";
 import type { Memory } from "../lighthouse";
 import { refuse } from "../refuse";
@@ -37,6 +38,8 @@ export interface PolicyContext {
   floor: Raw;
   /** "required" when sending through Sender, "off" when SENDER_URL=off. */
   tip: "required" | "off";
+  /** Present only for async on-chain escrow intent swaps. */
+  settlement?: EscrowSettlement | null;
 }
 
 export interface ValueFacts {
@@ -106,6 +109,21 @@ function closeOk(c: Of<"guard_close">, wallet: Address, memory: Memory) {
 function checkGuards(shape: Shape, ctx: PolicyContext): void {
   const { wallet, input, output, memory } = ctx.accounts;
   const [mem0, mem1] = memory;
+  if (ctx.settlement?.kind === "escrow") {
+    if (shape.writes.length !== 1 || shape.asserts.length !== 1 || shape.closes.length !== 1) {
+      fail("grammar");
+    }
+    if (!writeOk(shape.writes[0], wallet, mem0, input)) fail("guard_write");
+    const [inp] = shape.asserts;
+    if (!(is(inp.memory, mem0.address) && is(inp.account, input) && inp.value === -ctx.amount)) {
+      fail("input_guard");
+    }
+    if (!closeOk(shape.closes[0], wallet, mem0)) fail("guard_close");
+    return;
+  }
+  if (shape.writes.length !== 2 || shape.asserts.length !== 2 || shape.closes.length !== 2) {
+    fail("grammar");
+  }
   if (!writeOk(shape.writes[0], wallet, mem0, input)) fail("guard_write");
   if (!writeOk(shape.writes[1], wallet, mem1, output)) fail("guard_write");
   const [out, inp] = shape.asserts;

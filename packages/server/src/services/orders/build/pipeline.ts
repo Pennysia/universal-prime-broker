@@ -33,6 +33,7 @@ import type {
   AccountInfo,
   Address,
   Blockhash,
+  EscrowSettlement,
   Rpc,
   SwapParts,
   SwapProgramRule,
@@ -90,6 +91,10 @@ export interface Prepared {
   preState: ReadonlyMap<Address, AccountInfo | null>;
   /** Rent-exempt minimum of the output token account. */
   outputRent: Lamports;
+  /** Provider's quoted gross output (used as expectedOut for async escrow orders). */
+  quotedOut: Raw;
+  /** Present when the provider built an async on-chain escrow intent swap. */
+  settlement: EscrowSettlement | null;
 }
 
 /** A published Sender tip account, chosen at random (kept static in the message). */
@@ -166,6 +171,7 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     tables: resolved,
     keepStatic: staticPolicyKeys(composed.instructions, parts.swap),
   });
+  const settlement = parts.settlement ?? null;
   const info = checkPolicy({
     message,
     tables: resolved,
@@ -175,6 +181,7 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     amount,
     floor,
     tip: deps.senderOn ? "required" : "off",
+    settlement,
   });
   const simulated = await rpc.simulateTransaction(unsignedTransaction(message), info.writable);
   const sim = normaliseSim(simulated, info.writable, preState, info.values.limit, wallet);
@@ -189,5 +196,7 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     blockhashAt,
     preState,
     outputRent,
+    quotedOut: parts.quotedOut,
+    settlement,
   };
 }

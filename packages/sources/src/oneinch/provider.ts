@@ -227,6 +227,14 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,
+          settlement: {
+            kind: "escrow",
+            escrowAccount: extracted.escrow,
+            escrowSourceAta: extracted.escrowAta,
+            orderHash: extracted.orderHashBase58,
+            expirationTimeSec: extracted.order.expirationTime,
+            dstAssetIsNative: extracted.order.dstAssetIsNative,
+          },
         },
       };
     },

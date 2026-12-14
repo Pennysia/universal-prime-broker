@@ -363,4 +363,39 @@ describe("runOrder", () => {
     };
     expect(phases(await collect(other))).toEqual(["failed"]);
   });
+
+  it("accepts an async escrow ticket with 1 input guard and refuses mismatched guards", async () => {
+    const escrowSettlement = {
+      kind: "escrow" as const,
+      escrowAccount: "EscrowPda1111111111111111111111111111111111",
+      orderHash: "OrderHash1111111111111111111111111111111111",
+      auctionExpiresAt: unixMs(TICKET.expiresAt + 120_000),
+    };
+    const validEscrow: BuildTicket = {
+      ...TICKET,
+      settlement: escrowSettlement,
+      transaction: encodeBase64(
+        unsignedWire({ feePayer: TAKER, lighthouse: [assertData(-TICKET.terms.sell.raw)] }),
+      ),
+    };
+    const ok = setup({ build: validEscrow });
+    expect(last(await collect(ok.deps)).phase).toBe("done");
+    expect(ok.calls.sign).toBe(1);
+
+    const badEscrow: BuildTicket = {
+      ...validEscrow,
+      transaction: encodeBase64(
+        unsignedWire({
+          feePayer: TAKER,
+          lighthouse: [assertData(-TICKET.terms.sell.raw), assertData(TICKET.terms.minOut.raw)],
+        }),
+      ),
+    };
+    const rejected = setup({ build: badEscrow });
+    expect(last(await collect(rejected.deps))).toMatchObject({
+      phase: "failed",
+      sent: "no",
+    });
+    expect(rejected.calls.sign).toBe(0);
+  });
 });

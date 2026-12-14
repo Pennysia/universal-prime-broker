@@ -140,8 +140,8 @@ describe("ZEROX_RULES", () => {
     expect(info.swap.program).toBe(ZEROX_SETTLER_PROGRAM);
     expect(info.swap.discriminator.name).toBe("swap");
     // Input guard bounds the wSOL ATA delta to >= -AMOUNT (on-chain protection against wSOL sweep).
-    expect(info.shape.asserts[1].account.address).toBe(composed.accounts.wsol);
-    expect(info.shape.asserts[1].value).toBe(-AMOUNT);
+    expect(info.shape.asserts[1]?.account.address).toBe(composed.accounts.wsol);
+    expect(info.shape.asserts[1]?.value).toBe(-AMOUNT);
   });
 
   it.each([
@@ -262,8 +262,8 @@ describe("ZEROX_RULES", () => {
     // stops a <= RENT sweep on-chain.
     const smallPreWsol = 550_840n;
     const small = await runWithPreWsol(smallPreWsol);
-    expect(small.info.shape.asserts[1].account.address).toBe(small.composed.accounts.wsol);
-    expect(small.info.shape.asserts[1].value).toBe(-AMOUNT);
+    expect(small.info.shape.asserts[1]?.account.address).toBe(small.composed.accounts.wsol);
+    expect(small.info.shape.asserts[1]?.value).toBe(-AMOUNT);
     const smallOk = small.simulateWith(0n);
     expect(smallOk.delivered).toBe(small.out);
     expect(smallOk.solSpent).toBeLessThanOrEqual(smallOk.solBound);

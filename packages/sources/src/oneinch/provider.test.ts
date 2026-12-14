@@ -235,7 +235,15 @@ describe("createOneinchProvider", () => {
       lookupTables: [],
       sourceAccount: acc?.source,
       destinationAccount: acc?.destination,
+      settlement: {
+        kind: "escrow",
+        expirationTimeSec: nowSec + 2 + 300,
+        dstAssetIsNative: false,
+      },
     });
+    expect(built.parts.settlement?.escrowAccount).toBeTruthy();
+    expect(built.parts.settlement?.escrowSourceAta).toBeTruthy();
+    expect(built.parts.settlement?.orderHash).toBeTruthy();
     expect(built.parts.swap.programAddress).toBe(FUSION_PROGRAM);
   });
 

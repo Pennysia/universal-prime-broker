@@ -143,18 +143,29 @@ export async function compose(input: ComposeInput): Promise<Composed> {
     throw refuse("policy_refused", "destination_account");
   }
   const [mem0, mem1] = accounts.memory;
-  const instructions: Ix[] = [
-    setComputeUnitLimit(input.budget.limit),
-    setComputeUnitPrice(input.budget.price),
-    ...setup(accounts, amount),
-    memoryWrite(wallet, mem0, accounts.input),
-    memoryWrite(wallet, mem1, accounts.output),
-    parts.swap,
-    assertTokenDelta(mem1.address, accounts.output, floor),
-    assertTokenDelta(mem0.address, accounts.input, -amount),
-    memoryClose(wallet, mem1),
-    memoryClose(wallet, mem0),
-  ];
+  const escrow = parts.settlement?.kind === "escrow";
+  const instructions: Ix[] = escrow
+    ? [
+        setComputeUnitLimit(input.budget.limit),
+        setComputeUnitPrice(input.budget.price),
+        ...setup(accounts, amount),
+        memoryWrite(wallet, mem0, accounts.input),
+        parts.swap,
+        assertTokenDelta(mem0.address, accounts.input, -amount),
+        memoryClose(wallet, mem0),
+      ]
+    : [
+        setComputeUnitLimit(input.budget.limit),
+        setComputeUnitPrice(input.budget.price),
+        ...setup(accounts, amount),
+        memoryWrite(wallet, mem0, accounts.input),
+        memoryWrite(wallet, mem1, accounts.output),
+        parts.swap,
+        assertTokenDelta(mem1.address, accounts.output, floor),
+        assertTokenDelta(mem0.address, accounts.input, -amount),
+        memoryClose(wallet, mem1),
+        memoryClose(wallet, mem0),
+      ];
   if (accounts.wsol !== null) instructions.push(closeAccount(accounts.wsol, wallet, wallet));
   if (input.tip !== null) {
     instructions.push(tipTransfer(wallet, input.tip.account, input.tip.lamports));

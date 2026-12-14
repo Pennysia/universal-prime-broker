@@ -9,7 +9,9 @@ import type {
   Check,
   CheckAmount,
   CheckId,
+  EscrowPhase,
   FailureReason,
+  OrderSettlement,
   OrderState,
   OrderTerms,
   OrderView,
@@ -97,6 +99,22 @@ export const OrderTermsSchema: WireSchema<OrderTerms> = v.pipe(
   v.check((t) => t.sell.mint !== t.minOut.mint, "sell and buy must differ"),
 );
 
+const EscrowPhaseSchema = picklistOf<EscrowPhase>({
+  awaiting_fill: true,
+  filled: true,
+  cancelled: true,
+  expired_in_escrow: true,
+});
+
+export const OrderSettlementSchema: WireSchema<OrderSettlement> = v.object({
+  kind: v.literal("escrow"),
+  escrowAccount: text(64),
+  orderHash: text(88),
+  auctionExpiresAt: UnixMsSchema,
+  phase: v.optional(EscrowPhaseSchema),
+  fillSignature: v.optional(v.nullable(SignatureSchema)),
+});
+
 export const BuildTicketSchema: WireSchema<BuildTicket> = v.object({
   orderId: IdSchema,
   transaction: v.pipe(
@@ -112,6 +130,7 @@ export const BuildTicketSchema: WireSchema<BuildTicket> = v.object({
   checks: v.array(CheckSchema),
   expiresAt: UnixMsSchema,
   lastValidBlockHeight: U64Schema,
+  settlement: v.optional(OrderSettlementSchema),
 });
 
 const OrderStateSchema = picklistOf<OrderState>({
@@ -129,6 +148,7 @@ export const FailureReasonSchema = picklistOf<FailureReason>({
   insufficient_funds: true,
   chain_error: true,
   send_refused: true,
+  escrow_cancelled: true,
 });
 
 const ReceiptSchema: WireSchema<Receipt> = v.object({ orderId: IdSchema, row: FillRowSchema });
@@ -150,6 +170,7 @@ export const OrderViewSchema: WireSchema<OrderView> = v.pipe(
     settledAt: v.nullable(UnixMsSchema),
     expiresAt: UnixMsSchema,
     receipt: v.nullable(ReceiptSchema),
+    settlement: v.optional(OrderSettlementSchema),
   }),
   v.check((o) => (o.state === "failed") === (o.failure !== null), "failure only when failed"),
   v.check((o) => o.receipt === null || o.state === "landed", "receipt only when landed"),

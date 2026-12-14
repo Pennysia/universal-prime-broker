@@ -36,10 +36,13 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "../constants";
-import type { Ix } from "../types";
+import type { EscrowSettlement, Ix } from "../types";
 import type { OrderAccounts } from "./compose";
 import { refuse } from "./refuse";
 import type { AccountChange, NormalisedSim } from "./sim";
+
+/** Maximum total rent (escrow PDA + escrow ATA) an async escrow create may lock (0.01 SOL). */
+export const MAX_ESCROW_RENT_LAMPORTS = 10_000_000n;
 
 export interface EffectsContext {
   accounts: OrderAccounts;
@@ -51,6 +54,8 @@ export interface EffectsContext {
   outputRent: Lamports;
   /** Our composed instructions, in order: the evidence for fees, tips and rent. */
   instructions: readonly Ix[];
+  /** Present only for async on-chain escrow intent swaps. */
+  settlement?: EscrowSettlement | null;
 }
 
 export interface Effects {
@@ -149,10 +154,65 @@ function checkWalletAccounts(changes: readonly AccountChange[], ctx: EffectsCont
   }
 }
 
+function checkEscrowEffects(
+  n: NormalisedSim,
+  changes: readonly AccountChange[],
+  ctx: EffectsContext,
+  settlement: EscrowSettlement,
+): Effects {
+  const { wallet, input, output, wsol, sell, buy } = ctx.accounts;
+  const swapIx = ctx.instructions.find((ix) => !COMPOSED_PROGRAMS.has(ix.programAddress));
+  if (swapIx === undefined) throw failed("escrow_program_missing");
+  const escrowPda = changes.find((ch) => ch.address === settlement.escrowAccount);
+  if (
+    escrowPda?.pre !== null ||
+    escrowPda.post === null ||
+    escrowPda.post.owner !== swapIx.programAddress
+  ) {
+    throw failed("escrow_not_created", { account: settlement.escrowAccount });
+  }
+  const escrowAta = changes.find((ch) => ch.address === settlement.escrowSourceAta);
+  if (
+    escrowAta?.pre !== null ||
+    escrowAta.postToken === null ||
+    escrowAta.postToken.owner !== settlement.escrowAccount ||
+    escrowAta.postToken.mint !== sell.mint ||
+    escrowAta.postToken.amount !== ctx.amount
+  ) {
+    throw failed("escrow_amount_mismatch", { account: settlement.escrowSourceAta });
+  }
+  if (wsol !== null && changes.find((ch) => ch.address === wsol)?.post != null) {
+    throw failed("wsol_left_open");
+  }
+  if (sell.mint !== WSOL_MINT) {
+    const inp = changes.find((ch) => ch.address === input);
+    const delta = inp === undefined ? 0n : amountOf(inp.postToken) - amountOf(inp.preToken);
+    if (delta !== -ctx.amount) throw failed("input_overspent");
+  }
+  const fee = walletFee(n.sim.balances, wallet);
+  if (fee === null) throw refuse("simulation_unavailable", "fee_missing");
+  const escrowRent = escrowPda.post.lamports + (escrowAta.post?.lamports ?? 0n);
+  if (escrowRent > MAX_ESCROW_RENT_LAMPORTS) throw failed("escrow_rent_exceeded");
+  const out = n.changes.find((ch) => ch.address === output);
+  const outputOpened = changes.find((ch) => ch.address === output)?.pre == null;
+  const held = out?.pre?.lamports ?? 0n;
+  const topUp = ctx.outputRent > held ? ctx.outputRent - held : 0n;
+  const opened = buy.mint !== WSOL_MINT && outputOpened ? topUp : 0n;
+  const solBound =
+    (sell.mint === WSOL_MINT ? ctx.amount : 0n) + fee + ctx.tip + opened + escrowRent;
+  const solSpent = -(ownerDeltas(n.sim.balances, wallet).get(WSOL_MINT) ?? 0n);
+  if (solSpent > solBound) throw failed("sol_spend");
+  return { delivered: ctx.floor, fee: n.fee, outputDelta: null, solSpent, solBound };
+}
+
 export function checkEffects(n: NormalisedSim, ctx: EffectsContext): Effects {
   const { wallet, output, wsol, sell, buy } = ctx.accounts;
   const { balances, inner } = n.sim;
   const created = new Set<Address>(wsol === null ? [output] : [output, wsol]);
+  if (ctx.settlement?.kind === "escrow") {
+    created.add(ctx.settlement.escrowAccount);
+    created.add(ctx.settlement.escrowSourceAta);
+  }
   const changes = n.changes.map((ch) => unopened(ch, created));
   checkAuthorities(changes, wallet);
   const walletChange = changes.find((ch) => ch.address === wallet);
@@ -162,6 +222,9 @@ export function checkEffects(n: NormalisedSim, ctx: EffectsContext): Effects {
     throw failed("wallet_allocated");
   }
   checkWalletAccounts(changes, ctx);
+  if (ctx.settlement?.kind === "escrow") {
+    return checkEscrowEffects(n, changes, ctx, ctx.settlement);
+  }
 
   // Evidence of SOL outside the swap: our instructions and their own inner ones, never the
   // swap's inner instructions (a tip or an account opened there is the swap's cost).

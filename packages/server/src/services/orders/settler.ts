@@ -1,11 +1,7 @@
 /**
- * The settler (design 3.5): one 2 s ticker while work remains. Each tick batches
- * getSignatureStatuses (≤ 256) and reads getBlockHeight (isolated so height blips never block
- * settling confirmed orders), then applies readStatus: confirmed → landed/failed; unseen and
- * valid → capped round-robin resend (at most one Sender call per tick, never `submitting`);
- * past lastValidBlockHeight → one final read, ledger lookup (per-signature isolation only on
- * per-tx decode errors), then expired (with a wall-clock fallback past expiresAt on outages).
- * Receipt work (SettlerWork) runs off the settling pass so it never head-of-line blocks ticks.
+ * The settler (design 3.5): one 2 s ticker while work remains. Batches getSignatureStatuses
+ * and getBlockHeight, settles atomic/escrow orders, caps round-robin resends, checks the
+ * ledger past lastValidBlockHeight, and runs SettlerWork off the settling pass.
  */
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, Logger, TimerHandle, Timers } from "@upb/core/model/runtime";
@@ -14,6 +10,7 @@ import type { Sender } from "@upb/solana/send/sender";
 import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
 import type { OrderStore, StoredOrder } from "../../apis";
 import { crashFields } from "../../infra/log";
+import { isAwaitingEscrowFill, mapConfirmedEvent, settleEscrows } from "./escrow-settle";
 import { isInFlight } from "./store";
 import { NODE_UNHEALTHY_CODE } from "./submit/send";
 import { applyEvent, type OrderEvent, readStatus } from "./transition";
@@ -47,7 +44,11 @@ export interface SettlerWork {
 
 export interface SettlerDeps {
   store: Pick<OrderStore, "inFlight" | "update">;
-  rpc: Pick<Rpc, "getSignatureStatuses" | "getBlockHeight" | "sendTransaction" | "getTransactions">;
+  rpc: Pick<
+    Rpc,
+    "getSignatureStatuses" | "getBlockHeight" | "sendTransaction" | "getTransactions"
+  > &
+    Partial<Pick<Rpc, "getMultipleAccounts" | "getSignaturesForAddress">>;
   sender: Sender | null;
   /** The program of each top-level instruction of an order's message. */
   programAt(orderId: string): (index: number) => Address | null;
@@ -153,8 +154,9 @@ export function createSettler(deps: SettlerDeps): Settler {
     if (decided.length === 0) return;
     const events = await fromLedger(decided, now);
     decided.forEach(({ order }, i) => {
-      const event = events[i];
-      if (event == null) return;
+      const rawEvent = events[i];
+      if (rawEvent == null) return;
+      const event = mapConfirmedEvent(order, rawEvent);
       finalReads.delete(order.id);
       resendOrder.delete(order.id);
       senderOrder.delete(order.id);
@@ -257,8 +259,11 @@ export function createSettler(deps: SettlerDeps): Settler {
     const inFlight = store.inFlight();
     pruneTracking(inFlight);
     const orders = inFlight.filter((o) => o.signature !== null);
+    const txPending = orders.filter((o) => !isAwaitingEscrowFill(o));
+    const escrowPending = orders.filter(isAwaitingEscrowFill);
     try {
-      if (orders.length > 0) await settle(orders);
+      if (txPending.length > 0) await settle(txPending);
+      if (escrowPending.length > 0) await settleEscrows(deps, escrowPending);
     } catch (thrown) {
       log.warn("settler.tick_failed", crashFields(thrown));
     }

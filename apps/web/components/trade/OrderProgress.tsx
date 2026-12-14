@@ -1,6 +1,12 @@
 import Link from "next/link";
 import type { TokenLookup } from "../../lib/trade/offers";
-import { canRebuild, failureLine, STEPS, stepStatus } from "../../lib/trade/order-copy";
+import {
+  canRebuild,
+  escrowStatusLine,
+  failureLine,
+  STEPS,
+  stepStatus,
+} from "../../lib/trade/order-copy";
 import { orderPath } from "../../lib/trade/order-page";
 import type { OrderEvent } from "../../lib/trade/run-order";
 import { txUrl } from "../../lib/ui/links";
@@ -28,6 +34,10 @@ export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: Orde
   const orderId = order?.orderId ?? ticket?.orderId ?? null;
   const signature = order?.signature ?? null;
   const link = signature === null ? null : txUrl(signature);
+  const settlement = order?.settlement ?? ticket?.settlement;
+  const escrowLine = escrowStatusLine(settlement);
+  const fillSig = settlement?.fillSignature ?? null;
+  const fillLink = fillSig === null ? null : txUrl(fillSig);
   return (
     <Card
       title="Order"
@@ -48,10 +58,17 @@ export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: Orde
         ))}
       </ol>
       {ticket !== null ? <ChecksList checks={ticket.checks} tokens={tokens} /> : null}
+      {escrowLine !== null ? <p className={styles["row"]}>{escrowLine}</p> : null}
       {link !== null && signature !== null ? (
         <div className={styles["row"]}>
-          <span>Transaction</span>
+          <span>{settlement?.kind === "escrow" ? "Escrow tx" : "Transaction"}</span>
           <ExternalLink href={link}>{`${signature.slice(0, 8)}…`}</ExternalLink>
+        </div>
+      ) : null}
+      {fillLink !== null && fillSig !== null ? (
+        <div className={styles["row"]}>
+          <span>{settlement?.phase === "cancelled" ? "Close tx" : "Fill tx"}</span>
+          <ExternalLink href={fillLink}>{`${fillSig.slice(0, 8)}…`}</ExternalLink>
         </div>
       ) : null}
       {event.phase === "confirming" && orderId !== null ? (

@@ -11,7 +11,7 @@ import {
   SYSTEM_PROGRAM,
   WSOL_MINT,
 } from "@upb/solana/constants";
-import type { AccountRole, Ix, SwapProgramRule } from "@upb/solana/types";
+import type { AccountRole, Address, Ix, SwapProgramRule } from "@upb/solana/types";
 import { associatedTokenAddress, type TakerAccounts, tokenProgramOf } from "../accounts";
 import type { ProviderFailure } from "../http-source";
 import { asAddress, asRecord, hexBytes, onlyTakerSigns, startsWith } from "../instruction";
@@ -51,6 +51,7 @@ export const ONEINCH_RULES: readonly SwapProgramRule[] = Object.freeze([
   {
     program: FUSION_PROGRAM,
     label: "1inch Fusion",
+    settlement: "escrow",
     discriminators: [{ bytes: FUSION_CREATE, name: "create", source: ONEINCH_IDL_SOURCE }],
   },
 ]);
@@ -90,7 +91,15 @@ export interface OneinchBuildExpect {
 }
 
 export type OneinchExtract =
-  | { ok: true; swap: Ix; order: FusionOrder; orderHash: Uint8Array }
+  | {
+      ok: true;
+      swap: Ix;
+      order: FusionOrder;
+      orderHash: Uint8Array;
+      orderHashBase58: string;
+      escrow: Address;
+      escrowAta: Address;
+    }
   | { ok: false; status: ProviderFailure; reason: string };
 
 const bad = (reason: string): OneinchExtract => ({ ok: false, status: "invalid_response", reason });
@@ -193,8 +202,10 @@ export async function extractOneinchCreate(
     address(expect.request.buy),
     expect.accounts.taker,
   );
-  const bodyHash = decodeBase58(body["orderHash"], 32);
+  const orderHashRaw = body["orderHash"];
+  const bodyHash = decodeBase58(orderHashRaw, 32);
   if (
+    typeof orderHashRaw !== "string" ||
     bodyHash === null ||
     bodyHash.length !== 32 ||
     !bodyHash.every((b, i) => b === expectedHash[i])
@@ -207,5 +218,13 @@ export async function extractOneinchCreate(
 
   const termsErr = checkTerms(order, expect);
   if (termsErr !== null) return bad(termsErr);
-  return { ok: true, swap: createIx, order, orderHash: expectedHash };
+  return {
+    ok: true,
+    swap: createIx,
+    order,
+    orderHash: expectedHash,
+    orderHashBase58: orderHashRaw,
+    escrow,
+    escrowAta,
+  };
 }

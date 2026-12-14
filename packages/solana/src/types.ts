@@ -22,6 +22,18 @@ export interface SwapProgramRule {
   label: string;
   /** Anchor 8-byte discriminators or native tags, each with where it was verified. */
   discriminators: { bytes: Uint8Array; name: string; source: string }[];
+  /** Default "atomic" (same-tx swap); "escrow" for on-chain async intent escrows (e.g. 1inch Fusion). */
+  settlement?: "atomic" | "escrow";
+}
+
+/** On-chain async escrow metadata when a swap locks input into a deterministic escrow PDA. */
+export interface EscrowSettlement {
+  readonly kind: "escrow";
+  readonly escrowAccount: Address;
+  readonly escrowSourceAta: Address;
+  readonly orderHash: string;
+  readonly expirationTimeSec: number;
+  readonly dstAssetIsNative: boolean;
 }
 
 /** What a provider hands the composer: exactly one swap instruction and its context. */
@@ -38,6 +50,8 @@ export interface SwapParts {
   sourceAccount: Address;
   /** Must be our output ATA (the wSOL ATA when buying SOL). */
   destinationAccount: Address;
+  /** Present only for async on-chain escrow intent swaps (omitted for synchronous atomic swaps). */
+  settlement?: EscrowSettlement;
 }
 
 export interface AccountInfo {

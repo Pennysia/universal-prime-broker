@@ -24,5 +24,6 @@ export function viewOf(order: StoredOrder, now: UnixMs): OrderView {
     settledAt: order.settledAt,
     expiresAt: order.expiresAt,
     receipt: order.receipt,
+    ...(order.settlement !== undefined ? { settlement: order.settlement } : {}),
   };
 }

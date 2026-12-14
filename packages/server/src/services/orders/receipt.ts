@@ -87,6 +87,25 @@ function legOf(mint: Mint, amount: Raw): TokenLeg | null {
 export function landedSwap(tx: ParsedTx, order: StoredOrder): ParsedSwap | string {
   const wallet = order.taker as string as Address;
   if (tx.blockTime === null) return "no_block_time";
+  if (order.settlement?.kind === "escrow") {
+    const delivered = deliveredBySwap(tx, wallet, order.offer.out.mint);
+    if (!delivered.ok || delivered.raw < order.terms.minOut.raw) return "delivery_mismatch";
+    const sell = legOf(order.offer.sell.mint, order.terms.sell.raw);
+    const buy = legOf(order.offer.out.mint, delivered.raw);
+    if (sell === null || buy === null) return "not_reviewed";
+    const venue = venueOf(tx);
+    return {
+      signature: tx.signature,
+      slot: tx.slot,
+      blockTime: tx.blockTime,
+      wallet: order.taker,
+      sell,
+      buy,
+      venue: { programs: [...venue.programs], label: venue.label },
+      fees: order.terms.fees,
+      anomalous: false,
+    };
+  }
   const parsed = parseWalletSwap(tx, wallet);
   if (!parsed.ok) return parsed.skip;
   const { swap } = parsed;
@@ -219,10 +238,14 @@ function earlier(a: UnixMs | null, b: UnixMs | null): UnixMs | null {
 }
 
 export async function readReceipt(deps: ReceiptDeps, order: StoredOrder): Promise<ReceiptOutcome> {
-  if (order.state !== "landed" || order.signature === null) {
+  const txSig =
+    order.settlement?.kind === "escrow"
+      ? (order.settlement.fillSignature ?? null)
+      : order.signature;
+  if (order.state !== "landed" || txSig === null) {
     return { kind: "unreadable", reason: "not_landed" };
   }
-  const [tx] = await deps.rpc.getTransactions([order.signature]);
+  const [tx] = await deps.rpc.getTransactions([txSig]);
   if (tx == null) return { kind: "retry" };
   if (tx.failed) return { kind: "unreadable", reason: "failed_tx" };
   const swap = landedSwap(tx, order);

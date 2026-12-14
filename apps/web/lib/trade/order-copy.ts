@@ -2,7 +2,7 @@
  * The order flow's words: a label per server check, the step list, and one line per failure
  * naming the step and whether anything was sent (founder copy).
  */
-import type { CheckId } from "@upb/core/model/order";
+import type { CheckId, OrderSettlement } from "@upb/core/model/order";
 import { errorCopy } from "../ui/errors";
 import { walletErrorLine } from "../wallet/copy";
 import type { OrderEvent, OrderFailure } from "./run-order";
@@ -93,9 +93,28 @@ export function failureLine(failure: OrderFailure): string {
           return "Sent, failed on chain.";
         case "send_refused":
           return "Not landed: the network refused the transaction.";
+        case "escrow_cancelled":
+          return "Escrow closed without a fill: input tokens were refunded.";
         case "expired":
           return "Not landed before the blockhash expired.";
       }
+  }
+}
+
+/** Human-readable status line for an async on-chain escrow order; null for atomic swaps. */
+export function escrowStatusLine(settlement: OrderSettlement | undefined): string | null {
+  if (settlement?.kind !== "escrow") return null;
+  switch (settlement.phase) {
+    case "awaiting_fill":
+      return "Escrowed on chain — awaiting resolver fill.";
+    case "expired_in_escrow":
+      return "Auction window passed — funds remain safe in on-chain escrow until filled or cancelled.";
+    case "filled":
+      return "Filled on chain by a resolver.";
+    case "cancelled":
+      return "Escrow closed without a fill.";
+    case undefined:
+      return "Async intent order — input locks in on-chain escrow for resolver fill.";
   }
 }
 
@@ -111,6 +130,6 @@ export function canRebuild(failure: OrderFailure): boolean {
         failure.code === "order_expired"
       );
     case "order":
-      return failure.reason === "expired";
+      return failure.reason === "expired" || failure.reason === "escrow_cancelled";
   }
 }

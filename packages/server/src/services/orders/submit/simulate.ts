@@ -73,6 +73,7 @@ async function recheck(
     tip: context.tip,
     outputRent: context.outputRent,
     instructions: context.instructions,
+    settlement: context.settlement ?? null,
   });
   return { kind: "checked", effects };
 }

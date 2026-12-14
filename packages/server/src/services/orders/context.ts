@@ -10,7 +10,7 @@
 import type { Lamports, Raw } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import type { OrderAccounts } from "@upb/solana/tx/compose";
-import type { Address, Ix } from "@upb/solana/types";
+import type { Address, EscrowSettlement, Ix } from "@upb/solana/types";
 import type { OrderStore } from "../../apis";
 
 export const CONTEXT_TTL_MS = 10 * 60 * 1000;
@@ -32,6 +32,8 @@ export interface BuildContext {
   limit: number;
   /** The program of each top-level instruction, in order. */
   programs: readonly Address[];
+  /** Present when the order is an async on-chain escrow intent swap. */
+  settlement?: EscrowSettlement | null;
 }
 
 export interface ContextBook {

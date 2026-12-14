@@ -7,7 +7,7 @@
  * pre-state is refused: its owner is unknown.
  */
 import type { Address } from "@solana/kit";
-import type { AccountInfo, SwapProgramRule } from "../../types";
+import type { AccountInfo, EscrowSettlement, SwapProgramRule } from "../../types";
 import type { OrderAccounts } from "../compose";
 import { refuse } from "../refuse";
 import { decodeTokenAccount } from "../token-account";
@@ -28,11 +28,24 @@ export function checkSwap(
   rules: readonly SwapProgramRule[],
   accounts: OrderAccounts,
   preState: ReadonlyMap<Address, AccountInfo | null>,
+  settlement?: EscrowSettlement | null,
 ): SwapFacts {
   const rule = rules.find((r) => r.program === swap.program);
   if (rule === undefined) throw refuse("policy_refused", "swap_program");
+  const ruleMode = rule.settlement ?? "atomic";
+  const wantMode = settlement?.kind === "escrow" ? "escrow" : "atomic";
+  if (ruleMode !== wantMode) throw refuse("policy_refused", "settlement_mode");
   const discriminator = rule.discriminators.find((d) => startsWith(swap.data, d.bytes));
   if (discriminator === undefined) throw refuse("policy_refused", "swap_discriminator");
+  if (settlement?.kind === "escrow") {
+    const hasEscrow = swap.accounts.some(
+      (k) => k.writable && k.address === settlement.escrowAccount,
+    );
+    const hasAta = swap.accounts.some(
+      (k) => k.writable && k.address === settlement.escrowSourceAta,
+    );
+    if (!hasEscrow || !hasAta) throw refuse("policy_refused", "escrow_account_missing");
+  }
   const memories = new Set<Address>(accounts.memory.map((m) => m.address));
   const allowed = new Set<Address>([accounts.wallet, accounts.input, accounts.output]);
   if (accounts.wsol !== null) allowed.add(accounts.wsol);

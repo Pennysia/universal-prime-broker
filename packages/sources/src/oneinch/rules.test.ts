@@ -6,7 +6,7 @@ import { compileV0, staticPolicyKeys } from "@upb/solana/tx/compile";
 import { compose } from "@upb/solana/tx/compose";
 import { checkPolicy, writableAccounts } from "@upb/solana/tx/policy/check";
 import { reasonOf } from "@upb/solana/tx/refuse";
-import type { AccountInfo, Ix } from "@upb/solana/types";
+import type { AccountInfo, EscrowSettlement, Ix } from "@upb/solana/types";
 import { describe, expect, it } from "vitest";
 import { associatedTokenAddress, takerAccounts } from "../accounts";
 import {
@@ -28,6 +28,7 @@ const anchor = (name: string) =>
 async function makeCreateSwap(): Promise<{
   swap: Ix;
   accounts: NonNullable<Awaited<ReturnType<typeof takerAccounts>>>;
+  settlement: EscrowSettlement;
 }> {
   const accounts = await takerAccounts(TAKER, SOL, USDC);
   if (accounts === null) throw new Error("reviewed mints");
@@ -64,11 +65,19 @@ async function makeCreateSwap(): Promise<{
     ],
     data,
   };
-  return { swap, accounts };
+  const settlement: EscrowSettlement = {
+    kind: "escrow",
+    escrowAccount: escrow,
+    escrowSourceAta: escrowAta,
+    orderHash: "FusionRuleTestOrderHash1111111111111111111",
+    expirationTimeSec: 1_700_000_300,
+    dstAssetIsNative: false,
+  };
+  return { swap, accounts, settlement };
 }
 
 async function runPolicy(swap: Ix) {
-  const { accounts } = await makeCreateSwap();
+  const { accounts, settlement } = await makeCreateSwap();
   const amount = raw(100_000_000n);
   const floor = raw(14_950_000n);
   const composed = await compose({
@@ -85,6 +94,7 @@ async function runPolicy(swap: Ix) {
       cuHint: null,
       sourceAccount: accounts.source,
       destinationAccount: accounts.destination,
+      settlement,
     },
     budget: { limit: 600_000, price: microLamportsPerCu(1_000n), priority: lamports(600n) },
     tip: null,
@@ -107,6 +117,7 @@ async function runPolicy(swap: Ix) {
     amount,
     floor,
     tip: "off",
+    settlement,
   });
 }
 

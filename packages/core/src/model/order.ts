@@ -16,7 +16,24 @@ export type FailureReason =
   | "min_not_met"
   | "insufficient_funds"
   | "chain_error"
-  | "send_refused";
+  | "send_refused"
+  /** An on-chain intent escrow closed without delivering the signed minimum (cancelled/refunded). */
+  | "escrow_cancelled";
+
+/** Lifecycle phase of an async on-chain intent escrow once its creation transaction lands. */
+export type EscrowPhase = "awaiting_fill" | "filled" | "cancelled" | "expired_in_escrow";
+
+/** Settlement metadata for async on-chain escrow intent orders (omitted for atomic swaps). */
+export interface OrderSettlement {
+  kind: "escrow";
+  escrowAccount: string;
+  orderHash: string;
+  /** Auction deadline (UnixMs); funds stay safe in escrow until filled or cancelled. */
+  auctionExpiresAt: UnixMs;
+  phase?: EscrowPhase | undefined;
+  /** Resolver fill or cancellation transaction signature once the escrow closes. */
+  fillSignature?: string | null | undefined;
+}
 
 export type CheckId =
   | "built_by_us"
@@ -69,6 +86,8 @@ export interface BuildTicket {
   /** blockhashFetchedAt + 45 s. */
   expiresAt: UnixMs;
   lastValidBlockHeight: bigint;
+  /** Present only for async on-chain escrow intent swaps (omitted for atomic swaps). */
+  settlement?: OrderSettlement | undefined;
 }
 
 export interface Receipt {
@@ -94,6 +113,8 @@ export interface OrderView {
   expiresAt: UnixMs;
   /** Present once landed; its fill-time reference may still be "pending". */
   receipt: Receipt | null;
+  /** Present only for async on-chain escrow intent swaps (omitted for atomic swaps). */
+  settlement?: OrderSettlement | undefined;
 }
 
 /** Built after this many ms from the blockhash fetch, a ticket is no longer signable. */

@@ -38,10 +38,11 @@ export function writableAccounts(instructions: readonly Ix[]): Address[] {
 }
 
 export function checkPolicy(input: PolicyInput): TxInfo {
+  const mode = input.settlement?.kind === "escrow" ? "escrow" : "atomic";
   const decoded = decodeMessage(input.message, input.tables, input.rules);
-  const shape = parseGrammar(decoded.instructions);
+  const shape = parseGrammar(decoded.instructions, mode);
   const values = checkValues(decoded, shape, input);
-  const swap = checkSwap(shape.swap, input.rules, input.accounts, input.preState);
+  const swap = checkSwap(shape.swap, input.rules, input.accounts, input.preState, input.settlement);
   const writable = decoded.keys.filter((k) => k.writable).map((k) => k.address);
   return { decoded, shape, values, swap, writable };
 }

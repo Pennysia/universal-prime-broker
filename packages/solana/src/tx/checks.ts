@@ -8,6 +8,7 @@
 import type { Mint, Raw } from "@upb/core/model/amount";
 import type { Check, CheckAmount } from "@upb/core/model/order";
 import { WSOL_MINT } from "../constants";
+import type { EscrowSettlement } from "../types";
 import type { OrderAccounts } from "./compose";
 import type { Effects } from "./effects";
 import type { TxInfo } from "./policy/check";
@@ -18,6 +19,7 @@ export interface ChecksInput {
   accounts: OrderAccounts;
   amount: bigint;
   floor: bigint;
+  settlement?: EscrowSettlement | null;
 }
 
 function of(label: string, mint: Mint, raw: bigint): CheckAmount {
@@ -37,22 +39,41 @@ export function buildChecks(input: ChecksInput): Check[] {
     detail,
     amounts,
   });
+  const escrow = input.settlement?.kind === "escrow";
   const received = effects.solSpent < 0n;
   return [
     line("built_by_us", "Composed and compiled by the server; only these bytes are accepted"),
     line("grammar", `${count} instructions in the allowed order, one swap`),
     line("swap_allowed", `${info.swap.label}: ${info.swap.discriminator.name}`),
-    line("output_guard", "Lighthouse: output must rise by at least", [of("At least", buy, floor)]),
+    line(
+      "output_guard",
+      escrow
+        ? "On-chain escrow enforces minimum output"
+        : "Lighthouse: output must rise by at least",
+      [of("At least", buy, floor)],
+    ),
     line("input_guard", "Lighthouse: input may fall by at most", [of("At most", sell, amount)]),
-    line("simulated_delivery", "Simulated delivery of these bytes", [
-      of("Delivered", buy, effects.delivered),
-      of("Minimum", buy, floor),
-    ]),
+    line(
+      "simulated_delivery",
+      escrow
+        ? "Simulated escrow deposit; auction settles on-chain"
+        : "Simulated delivery of these bytes",
+      [
+        of(
+          escrow ? "Escrowed" : "Delivered",
+          escrow ? sell : buy,
+          escrow ? amount : effects.delivered,
+        ),
+        of("Minimum", buy, floor),
+      ],
+    ),
     line(
       "delivery_in_guard",
-      buyingSol
-        ? "Delivered through the guarded wSOL account"
-        : "Delivered exactly into the guarded account",
+      escrow
+        ? "Escrow PDA verified; fill delivers directly to wallet"
+        : buyingSol
+          ? "Delivered through the guarded wSOL account"
+          : "Delivered exactly into the guarded account",
     ),
     line("no_approvals", "No delegate, owner or close-authority change"),
     line("other_accounts_unchanged", "No other wallet token account decreased"),

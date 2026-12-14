@@ -165,6 +165,12 @@ export function ticketMismatch(
   if (facts.signers !== 1 || wallet === null || !sameBytes(facts.feePayer, wallet)) {
     return "signer";
   }
+  if (ticket.settlement?.kind === "escrow") {
+    // Async on-chain escrow: exactly one Lighthouse input guard (−amount sold); minimum output is
+    // enforced on chain by the escrow program when a resolver fills the order.
+    if (facts.guards.length !== 1 || facts.guards[0] !== -offer.sell.raw) return "guards";
+    return null;
+  }
   // Exactly two guards, in any order: input −amount sold, output +minimum.
   const [low, high, ...rest] = [...facts.guards].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (rest.length > 0 || low !== -offer.sell.raw || high !== offer.floor.raw) return "guards";

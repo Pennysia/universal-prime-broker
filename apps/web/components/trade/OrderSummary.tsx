@@ -1,6 +1,6 @@
 import type { OrderState, OrderView } from "@upb/core/model/order";
 import { mintUnit, type TokenLookup } from "../../lib/trade/offers";
-import { failureLine } from "../../lib/trade/order-copy";
+import { escrowStatusLine, failureLine } from "../../lib/trade/order-copy";
 import { txUrl } from "../../lib/ui/links";
 import { sourceName } from "../../lib/ui/source-note";
 import { Amount } from "../ui/Amount";
@@ -10,7 +10,14 @@ import { ExternalLink } from "../ui/ExternalLink";
 import { ChecksList } from "./ChecksList";
 import styles from "./OrderSummary.module.css";
 
-export function stateBadge(state: OrderState): { label: string; tone: BadgeTone } {
+export function stateBadge(
+  state: OrderState,
+  settlement?: OrderView["settlement"],
+): { label: string; tone: BadgeTone } {
+  if (state === "submitted" && settlement?.kind === "escrow") {
+    if (settlement.phase === "awaiting_fill") return { label: "Awaiting fill", tone: "accent" };
+    if (settlement.phase === "expired_in_escrow") return { label: "In escrow", tone: "warn" };
+  }
   switch (state) {
     case "built":
       return { label: "Not sent", tone: "neutral" };
@@ -33,10 +40,13 @@ export interface OrderSummaryProps {
 
 /** A read-only order: its state, the signed terms, the server's checks and the transaction. */
 export function OrderSummary({ order, tokens }: OrderSummaryProps) {
-  const badge = stateBadge(order.state);
+  const badge = stateBadge(order.state, order.settlement);
   const sell = mintUnit(order.terms.sell.mint, tokens);
   const buy = mintUnit(order.terms.minOut.mint, tokens);
   const link = order.signature === null ? null : txUrl(order.signature);
+  const fillSig = order.settlement?.fillSignature ?? null;
+  const fillLink = fillSig === null ? null : txUrl(fillSig);
+  const escrowLine = escrowStatusLine(order.settlement);
   return (
     <Card title={sourceName(order.provider)} aside={<Badge tone={badge.tone}>{badge.label}</Badge>}>
       <dl className={styles["terms"]}>
@@ -72,13 +82,22 @@ export function OrderSummary({ order, tokens }: OrderSummaryProps) {
         </dd>
         {link !== null && order.signature !== null ? (
           <>
-            <dt>Transaction</dt>
+            <dt>{order.settlement?.kind === "escrow" ? "Escrow tx" : "Transaction"}</dt>
             <dd>
               <ExternalLink href={link}>{`${order.signature.slice(0, 8)}…`}</ExternalLink>
             </dd>
           </>
         ) : null}
+        {fillLink !== null && fillSig !== null ? (
+          <>
+            <dt>{order.settlement?.phase === "cancelled" ? "Close tx" : "Fill tx"}</dt>
+            <dd>
+              <ExternalLink href={fillLink}>{`${fillSig.slice(0, 8)}…`}</ExternalLink>
+            </dd>
+          </>
+        ) : null}
       </dl>
+      {escrowLine !== null && order.state === "submitted" ? <p>{escrowLine}</p> : null}
       <ChecksList checks={order.checks} tokens={tokens} />
       {order.state === "failed" && order.failure !== null ? (
         <p className={styles["error"]}>

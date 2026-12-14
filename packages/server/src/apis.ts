@@ -15,6 +15,7 @@ import type {
 import type {
   Check,
   FailureReason,
+  OrderSettlement,
   OrderState,
   OrderTerms,
   OrderView,
@@ -96,6 +97,8 @@ export interface StoredOrder {
   failure: FailureReason | null;
   stages: Omit<FillStages, "landed">;
   receipt: Receipt | null;
+  /** Present only for async on-chain escrow intent orders (omitted for atomic swaps). */
+  settlement?: OrderSettlement;
 }
 
 export type ClaimResult =

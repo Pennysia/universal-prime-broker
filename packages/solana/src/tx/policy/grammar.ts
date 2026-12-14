@@ -18,17 +18,20 @@ export interface Shape {
   limit: Of<"budget_limit">;
   price: Of<"budget_price">;
   setup: SetupIx[];
-  writes: [Of<"guard_write">, Of<"guard_write">];
+  writes: [Of<"guard_write">] | [Of<"guard_write">, Of<"guard_write">];
   swap: Of<"swap">;
-  asserts: [Of<"guard_assert">, Of<"guard_assert">];
-  closes: [Of<"guard_close">, Of<"guard_close">];
+  asserts: [Of<"guard_assert">] | [Of<"guard_assert">, Of<"guard_assert">];
+  closes: [Of<"guard_close">] | [Of<"guard_close">, Of<"guard_close">];
   tidy: Of<"close_account">[];
   tip: Of<"sol_transfer"> | null;
 }
 
 const SETUP = new Set<Decoded["kind"]>(["ata_create", "sol_transfer", "sync_native"]);
 
-export function parseGrammar(instructions: readonly Decoded[]): Shape {
+export function parseGrammar(
+  instructions: readonly Decoded[],
+  mode: "atomic" | "escrow" = "atomic",
+): Shape {
   let at = 0;
   const peek = () => instructions[at];
   const take = <K extends Decoded["kind"]>(kind: K): Of<K> => {
@@ -50,10 +53,13 @@ export function parseGrammar(instructions: readonly Decoded[]): Shape {
     setup.push(next as SetupIx);
     at += 1;
   }
-  const writes: Shape["writes"] = [take("guard_write"), take("guard_write")];
+  const writes: Shape["writes"] =
+    mode === "escrow" ? [take("guard_write")] : [take("guard_write"), take("guard_write")];
   const swap = take("swap");
-  const asserts: Shape["asserts"] = [take("guard_assert"), take("guard_assert")];
-  const closes: Shape["closes"] = [take("guard_close"), take("guard_close")];
+  const asserts: Shape["asserts"] =
+    mode === "escrow" ? [take("guard_assert")] : [take("guard_assert"), take("guard_assert")];
+  const closes: Shape["closes"] =
+    mode === "escrow" ? [take("guard_close")] : [take("guard_close"), take("guard_close")];
   const tidy: Shape["tidy"] = [];
   while (peek()?.kind === "close_account") tidy.push(take("close_account"));
   const tip = peek()?.kind === "sol_transfer" ? take("sol_transfer") : null;
