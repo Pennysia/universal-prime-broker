@@ -109,7 +109,7 @@ export function IntroButton() {
             ))}
           </ol>
           <div className={styles["actions"]}>
-            <Link href="/how-it-works" className={styles["ghost"]} onClick={close}>
+            <Link href="/faq" className={styles["ghost"]} onClick={close}>
               Read the full guide
             </Link>
             <button type="button" className={styles["primary"]} onClick={close}>

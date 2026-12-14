@@ -11,8 +11,8 @@ import styles from "./TokenShowcase.module.css";
 const HERO_FACTS = [
   { value: String(REVIEWED_TOKENS.length), label: "tokens to swap", href: "#reviewed-tokens" },
   { value: String(PROVIDER_ORDER.length), label: "liquidity sources", href: "/providers" },
-  { value: "0%", label: "Pennysia fee", href: "/how-it-works#fees" },
-  { value: "On-chain", label: "minimum guard", href: "/how-it-works#safety" },
+  { value: "0%", label: "Pennysia fee", href: "/faq?topic=fees" },
+  { value: "On-chain", label: "minimum guard", href: "/faq?topic=safety" },
   { value: "Live", label: "fill-quality audit", href: "/report" },
 ] as const;
 
@@ -32,13 +32,13 @@ const TRUST_ITEMS = [
   {
     title: "Your wallet only signs",
     body: "We build, allowlist-check, and simulate every transaction on our server, and enforce your minimum output on-chain.",
-    href: "/how-it-works#safety",
+    href: "/faq?topic=safety",
     linkLabel: "What is checked",
   },
   {
     title: "No Pennysia fee",
     body: "Pennysia adds zero markup to your swap. Provider fees are already inside the quoted output; beyond that you pay only network costs.",
-    href: "/how-it-works#fees",
+    href: "/faq?topic=fees",
     linkLabel: "What you pay",
   },
 ] as const;
@@ -121,7 +121,7 @@ export function TokenShowcase() {
             <span className={styles["promoLead"]}>Exact-Bytes Security</span>
             <span className={styles["promoSep"]} aria-hidden="true" />
             <span className={styles["promoNote"]}>No standing approvals, ever</span>
-            <Link href="/how-it-works#safety" className={styles["promoCta"]}>
+            <Link href="/faq?topic=safety" className={styles["promoCta"]}>
               See more ›
             </Link>
           </div>

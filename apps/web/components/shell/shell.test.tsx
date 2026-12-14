@@ -158,7 +158,7 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/markets"',
       'href="/compare"',
       'href="/providers"',
-      'href="/how-it-works"',
+      'href="/faq"',
       "Research &amp; Info",
     ]) {
       expect(moreSource).toContain(s);

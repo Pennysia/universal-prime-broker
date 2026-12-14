@@ -1,7 +1,7 @@
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
-import HowItWorksPage from "../../app/how-it-works/page";
+import FaqPage from "../../app/faq/page";
 import ProvidersPage from "../../app/providers/page";
 import TokenPage from "../../app/t/[symbol]/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
@@ -105,8 +105,8 @@ describe("Pennysia token and informational pages", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders /how-it-works in two-column sidebar FAQ layout with topics, breadcrumb, and Q&A articles", () => {
-    const html = markup(<HowItWorksPage />);
+  it("renders /faq in two-column sidebar FAQ layout with topics, breadcrumb, and Q&A articles", () => {
+    const html = markup(<FaqPage />);
     expect(html).toContain('aria-label="FAQ topics"');
     expect(html).toContain('aria-label="Breadcrumb"');
     expect(html).toContain("All Topics");

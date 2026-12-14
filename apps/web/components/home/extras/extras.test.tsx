@@ -245,8 +245,8 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
     expect(html).toContain("15 aggregators, AMMs, and RFQ market makers");
     expect(html).toContain('href="/providers"');
     expect(html).toContain('href="/methodology"');
-    expect(html).toContain('href="/how-it-works#safety"');
-    expect(html).toContain('href="/how-it-works#fees"');
+    expect(html).toContain('href="/faq?topic=safety"');
+    expect(html).toContain('href="/faq?topic=fees"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });

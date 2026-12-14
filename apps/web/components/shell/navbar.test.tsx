@@ -122,7 +122,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       'href="/perps"',
       'href="/screener"',
       'href="/providers"',
-      'href="/how-it-works"',
+      'href="/faq"',
       "Research &amp; Info",
     ]) {
       expect(moreHtml).toContain(s);
@@ -154,7 +154,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     );
     expect(mobileMoreHtml).toContain("menuMoreBottom");
     expect(mobileMoreHtml).toContain('href="/markets"');
-    expect(mobileMoreHtml).toContain('href="/how-it-works"');
+    expect(mobileMoreHtml).toContain('href="/faq"');
     expect(mobileMoreHtml).toContain("linkOn");
 
     const exploreActiveHtml = markup(<PrimaryNav pathname="/explore" />);

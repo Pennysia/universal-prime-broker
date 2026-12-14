@@ -24,7 +24,7 @@ const STATIC_ROUTES: readonly StaticSitemapRoute[] = [
   { path: "/providers", changeFrequency: "weekly", priority: 0.8 },
   { path: "/portfolio", changeFrequency: "daily", priority: 0.6 },
   { path: "/bookmarks", changeFrequency: "daily", priority: 0.5 },
-  { path: "/how-it-works", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/faq", changeFrequency: "monthly", priority: 0.6 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
 ];

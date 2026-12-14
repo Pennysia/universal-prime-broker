@@ -83,7 +83,7 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
     setSelected(next);
     setSubOpen(true);
     if (typeof window === "undefined") return;
-    const nextUrl = next === "faq" ? "/how-it-works" : `/how-it-works?topic=${next}`;
+    const nextUrl = next === "faq" ? "/faq" : `/faq?topic=${next}`;
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
       window.history.replaceState(null, "", nextUrl);
     }

@@ -71,14 +71,14 @@ export function TrustSection({ providerCount }: TrustSectionProps) {
       icon: "sign" as const,
       title: "Your wallet only signs",
       body: "We build, allowlist-check, and simulate every transaction on our server, and enforce your minimum output on-chain.",
-      href: "/how-it-works#safety",
+      href: "/faq?topic=safety",
       linkLabel: "What is checked",
     },
     {
       icon: "fee" as const,
       title: "No Pennysia fee",
       body: "Pennysia adds zero markup to your swap. Provider fees are already inside the quoted output; beyond that you pay only network costs.",
-      href: "/how-it-works#fees",
+      href: "/faq?topic=fees",
       linkLabel: "What you pay",
     },
   ] as const;

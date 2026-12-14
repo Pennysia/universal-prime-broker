@@ -8,7 +8,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(markets|screener|news|swap|perps|report|compare|providers|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(markets|screener|news|swap|perps|report|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -171,7 +171,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
-                  href="/how-it-works"
+                  href="/faq"
                   label="Guide & FAQ"
                   hint="Safety, fees, methodology & help"
                   icon={
@@ -187,7 +187,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           </div>
           <div className={menuStyles["foot"]}>
             <span>0% Pennysia fee. Rankings aren&apos;t for sale.</span>
-            <Link href="/how-it-works#fees" className={menuStyles["footLink"]} onClick={close}>
+            <Link href="/faq?topic=fees" className={menuStyles["footLink"]} onClick={close}>
               Safety &amp; fees
             </Link>
           </div>
