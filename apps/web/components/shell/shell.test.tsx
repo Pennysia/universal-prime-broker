@@ -410,9 +410,10 @@ describe("default watchlist and popup backdrop standardization", () => {
     expect(tokens).toContain(
       "--header-stuck-h: calc(var(--card-gap) + var(--search-gap) + var(--topbar-h) + 1px);",
     );
-    expect(read("../home/HeroSpotlight.module.css")).toContain(
-      "top: calc(var(--header-stuck-h) + 16px);",
-    );
+    const heroCss = read("../home/HeroSpotlight.module.css");
+    expect(heroCss).toContain("top: calc(var(--header-stuck-h) + 16px);");
+    expect(heroCss).toContain("width: calc(100vw / var(--zoom));");
+    expect(heroCss).toContain("padding: 0 var(--space-4);");
     for (const rel of [
       "../wallet/SignInModal.module.css",
       "./IntroButton.module.css",
