@@ -13,6 +13,7 @@ import {
   SYSTEM_PROGRAM,
   TOKEN_2022_PROGRAM,
   TOKEN_PROGRAM,
+  WSOL_MINT,
 } from "@upb/solana/constants";
 import type { AccountRole, Ix } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
@@ -49,12 +50,21 @@ const DISCARDABLE = new Set<Address>([
 
 const role = (s: boolean, w: boolean): AccountRole => (s ? (w ? "ws" : "rs") : w ? "w" : "r");
 
+/** Pads unpadded standard base64 returned by Titan's quote API before strict decoding. */
+function padTitanBase64(value: unknown): unknown {
+  if (typeof value !== "string" || value.includes("=")) return value;
+  const rem = value.length % 4;
+  if (rem === 2) return `${value}==`;
+  if (rem === 3) return `${value}=`;
+  return value;
+}
+
 /** Parses Titan's short-name instruction `{ p, a: [{ p, s, w }], d }` into our `Ix`. */
 export function parseTitanIx(value: unknown): Ix | null {
   const ix = asRecord(value);
   if (ix === null) return null;
   const programAddress = asAddress(ix["p"]);
-  const data = decodeBase64(ix["d"]);
+  const data = decodeBase64(padTitanBase64(ix["d"]));
   const metas = ix["a"];
   if (programAddress === null || data === null || !Array.isArray(metas)) return null;
   if (metas.length > MAX_TITAN_IX_ACCOUNTS) return null;
@@ -110,7 +120,15 @@ export function checkTitanSwap(
   if (!startsWith(swap.data, SWAP_ROUTE_V3) || swap.data.length < SWAP_ROUTE_V3_DATA.minLength) {
     return "swap_instruction";
   }
-  if (swap.data[SWAP_ROUTE_V3_DATA.flags] !== SWAP_ROUTE_V3_SPL_FLAGS) return "swap_flags";
+  const flags = swap.data[SWAP_ROUTE_V3_DATA.flags];
+  // 0x02 = SPL input -> SPL output; 0x03 = SPL input -> wSOL output (outputWsol=true).
+  const allowWsolOut = request.buy === WSOL_MINT;
+  if (
+    flags !== SWAP_ROUTE_V3_SPL_FLAGS &&
+    !(allowWsolOut && flags === (SWAP_ROUTE_V3_SPL_FLAGS | 0x01))
+  ) {
+    return "swap_flags";
+  }
   if (swap.accounts.length < SWAP_ROUTE_V3_ACCOUNTS.minLength) return "swap_instruction";
   const at = (i: number) => swap.accounts[i];
   const payer = at(SWAP_ROUTE_V3_ACCOUNTS.payer);

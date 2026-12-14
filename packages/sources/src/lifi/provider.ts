@@ -122,6 +122,7 @@ export function createLifiProvider(options: LifiOptions): Provider {
         url: lifiQuoteUrl(base, request, fromAddress),
         method: "GET",
         headers,
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -204,7 +205,8 @@ export function createLifiProvider(options: LifiOptions): Provider {
         ctx.log.warn("order.refused", { provider: "lifi", reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
-      const providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      let providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {

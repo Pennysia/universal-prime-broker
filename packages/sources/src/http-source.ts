@@ -192,7 +192,7 @@ export async function providerCall(call: HttpCall, deps: HttpDeps): Promise<Http
     return failure(controller.signal.aborted ? aborted() : "invalid_response", response.status);
   }
   const body = parseJson(text, call.parseJson);
-  if (response.status !== 200) {
+  if (response.status !== 200 && response.status !== 201) {
     const retryAfterMs =
       response.status === 429
         ? parseRetryAfter(response.headers.get("retry-after"), deps.clock.now())

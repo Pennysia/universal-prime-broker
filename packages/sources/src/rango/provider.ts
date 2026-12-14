@@ -116,6 +116,7 @@ export function createRangoProvider(options: RangoOptions): Provider {
         endpoint: `GET ${path}`,
         url,
         method: "GET",
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -216,7 +217,8 @@ export function createRangoProvider(options: RangoOptions): Provider {
         ctx.log.warn("order.refused", { provider: "rango", reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
-      const providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      let providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {

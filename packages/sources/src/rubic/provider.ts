@@ -121,6 +121,7 @@ export function createRubicProvider(options: RubicOptions): Provider {
         url: new URL(`${base}/api/routes/quoteBest`),
         method: "POST",
         body: quoteBody(request, sellDecimals),
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -220,6 +221,7 @@ export function createRubicProvider(options: RubicOptions): Provider {
             fromAddress: accounts.taker,
             receiver: accounts.taker,
           },
+          timeoutMs: 8_000,
         },
         { ...ctx, timers: options.timers },
       );
@@ -246,7 +248,8 @@ export function createRubicProvider(options: RubicOptions): Provider {
         ctx.log.warn("order.refused", { provider: "rubic", reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
-      const providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      let providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {

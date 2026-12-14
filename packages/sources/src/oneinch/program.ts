@@ -143,11 +143,16 @@ export async function extractOneinchCreate(
     return bad("missing_instructions");
   }
   let createIx: Ix | null = null;
+  const ataIxs: Ix[] = [];
   for (const rawIx of list) {
     const ix = parseBase58Ix(rawIx);
     if (ix === null) return bad("malformed_instruction");
     if (!onlyTakerSigns(ix, expect.accounts.taker)) return bad("foreign_signer");
     if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) continue;
+    if (ix.programAddress === ATA_PROGRAM) {
+      ataIxs.push(ix);
+      continue;
+    }
     if (ix.programAddress === FUSION_PROGRAM) {
       if (createIx !== null) return bad("second_fusion_ix");
       createIx = ix;
@@ -163,6 +168,24 @@ export async function extractOneinchCreate(
   if (createIx.accounts.length !== 12) return bad("accounts_length");
 
   const at = (i: number) => createIx.accounts[i];
+  const protoAcc = at(10)?.address;
+  for (const ix of ataIxs) {
+    const createOk = ix.data.length === 0 || (ix.data.length === 1 && (ix.data[0] ?? 2) <= 1);
+    const forTaker = ix.accounts[2]?.address === expect.accounts.taker;
+    const forProto =
+      order.protocolFee > 0 &&
+      ix.data.length === 1 &&
+      ix.data[0] === 1 &&
+      ix.accounts[1]?.address === protoAcc &&
+      ix.accounts[3]?.address === (expect.request.buy as string);
+    if (
+      !createOk ||
+      ix.accounts[0]?.address !== expect.accounts.taker ||
+      (!forTaker && !forProto)
+    ) {
+      return bad("unexpected_instruction");
+    }
+  }
   const sellProg = tokenProgramOf(expect.request.sell);
   if (sellProg === null) return { ok: false, status: "unavailable", reason: "unreviewed_mint" };
   if (
@@ -187,16 +210,19 @@ export async function extractOneinchCreate(
   if (at(6)?.address !== expect.accounts.source || at(6)?.role !== "w") {
     return bad("fusion_source");
   }
-  if (order.protocolFee !== 0 || order.integratorFee !== 0 || order.surplusPercentage !== 0) {
+  if (order.protocolFee > 500 || order.integratorFee !== 0 || order.surplusPercentage !== 0) {
     return bad("platform_fee");
   }
-  if (at(10)?.address !== FUSION_PROGRAM || at(11)?.address !== FUSION_PROGRAM) {
+  const integAcc = at(11)?.address;
+  if (integAcc !== FUSION_PROGRAM) return bad("platform_fee_account");
+  if (order.protocolFee === 0 && protoAcc !== FUSION_PROGRAM) return bad("platform_fee_account");
+  if (order.protocolFee > 0 && (protoAcc === undefined || protoAcc === FUSION_PROGRAM)) {
     return bad("platform_fee_account");
   }
 
   const expectedHash = fusionOrderHash(
     orderBytes,
-    null,
+    order.protocolFee > 0 && protoAcc !== undefined ? protoAcc : null,
     null,
     address(expect.request.sell),
     address(expect.request.buy),

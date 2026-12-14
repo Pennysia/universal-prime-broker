@@ -8,7 +8,8 @@
  * (`@upb/solana/json` source digits) so amounts above `2^53 - 1` stay exact.
  */
 import type { Address } from "@solana/kit";
-import { U64_MAX, type UnixMs, unixMs, type Wallet } from "@upb/core/model/amount";
+import { floorAfterSlippage } from "@upb/core/bps";
+import { type Raw, U64_MAX, type UnixMs, unixMs, type Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
 import type { SwapProgramRule } from "@upb/solana/types";
@@ -34,8 +35,8 @@ import { type ZeroxHttpFailure, zeroxBackOffMs, zeroxFailure } from "./errors";
 import { parseZeroxText, type ZeroxBuild } from "./parse";
 import { ZEROX_BASE_URL, ZEROX_RESERVE_BYTES } from "./program";
 
-/** 0x Free tier: ≈ 5 req/s across all endpoints (docs.0x.org/docs/developer-resources/rate-limits). */
-export const ZEROX_PACE: Readonly<PaceLimits> = { intervalMs: 200, backOffMs: 10_000 };
+/** 0x Free tier bursts 429 on sub-second quote→build pairs; pace at 1 req/s. */
+export const ZEROX_PACE: Readonly<PaceLimits> = { intervalMs: 1_000, backOffMs: 10_000 };
 
 export interface ZeroxOptions {
   key: Secret;
@@ -49,6 +50,7 @@ export interface ZeroxOptions {
 interface ZeroxPayload {
   provider: "zerox";
   request: QuoteRequest;
+  shownOut?: Raw;
 }
 
 function isPayload(value: unknown): value is ZeroxPayload {
@@ -247,7 +249,7 @@ export function createZeroxProvider(options: ZeroxOptions): Provider {
       const result = await call(request, taker, ctx, QUOTE_MAX_WAIT_MS);
       if (!result.ok) return result;
       const { build } = result;
-      const payload: ZeroxPayload = { provider: "zerox", request };
+      const payload: ZeroxPayload = { provider: "zerox", request, shownOut: build.out };
       return {
         ok: true,
         quote: {
@@ -266,16 +268,26 @@ export function createZeroxProvider(options: ZeroxOptions): Provider {
     },
     async build(quote, taker, ctx): Promise<BuildResult> {
       if (!isPayload(quote.payload)) return { ok: false, status: "invalid_response" };
-      const result = await call(quote.payload.request, taker, ctx, BUILD_MAX_WAIT_MS);
+      const { request, shownOut } = quote.payload;
+      const result = await call(request, taker, ctx, BUILD_MAX_WAIT_MS);
       if (!result.ok) return result;
       const { build } = result;
+      let providerMin = build.providerMin;
+      if (shownOut !== undefined) {
+        const floor = floorAfterSlippage(shownOut, request.slippageBps);
+        if (build.out < floor) {
+          ctx.log.warn("order.refused", { provider: "zerox", reason: "worse_than_shown" });
+          return { ok: false, status: "no_route" };
+        }
+        if (providerMin < floor) providerMin = floor;
+      }
       return {
         ok: true,
         parts: {
           swap: build.swap,
           lookupTables: build.lookupTables,
           quotedOut: build.out,
-          providerMin: build.providerMin,
+          providerMin,
           cuHint: null,
           sourceAccount: result.source,
           destinationAccount: result.destination,

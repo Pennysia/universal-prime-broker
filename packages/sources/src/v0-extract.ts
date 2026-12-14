@@ -22,7 +22,8 @@ import type { AccountRole, Ix, Rpc, SwapProgramRule } from "@upb/solana/types";
 import type { TakerAccounts } from "./accounts";
 import { DFLOW_RULES } from "./dflow/rules";
 import type { ProviderFailure } from "./http-source";
-import { onlyTakerSigns } from "./instruction";
+import { hexBytes, onlyTakerSigns } from "./instruction";
+import { JUPITER_PROGRAM } from "./jupiter/program";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { OKX_RULES } from "./okx/rules";
 import { RAYDIUM_RULES } from "./raydium/rules";
@@ -31,9 +32,30 @@ import { TITAN_RULES } from "./titan/rules";
 
 export const MAX_V0_TX_BYTES = 1_232;
 
+/** Verified Jupiter v6 discriminators used by meta-routers (deBridge, Rubic, Rango, RocketX). */
+const JUPITER_META_RULE: SwapProgramRule = Object.freeze({
+  program: JUPITER_PROGRAM,
+  label: "Jupiter",
+  discriminators: [
+    ...(JUPITER_RULES[0]?.discriminators ?? []),
+    {
+      bytes: hexBytes("e517cb977ae3ad2a"),
+      name: "route",
+      source:
+        "Jupiter v6 IDL on JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 (sha256('global:route')[0..8]), verified live via deBridge/Rubic/RocketX 2026-12-14",
+    },
+    {
+      bytes: hexBytes("c1209b3341d69c81"),
+      name: "shared_accounts_route",
+      source:
+        "Jupiter v6 IDL on JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 (sha256('global:shared_accounts_route')[0..8]), verified 2026-12-14",
+    },
+  ],
+});
+
 /** Union of verified atomic Solana router & direct AMM allowlist rules. */
 export const ATOMIC_ROUTER_RULES: readonly SwapProgramRule[] = Object.freeze([
-  ...JUPITER_RULES,
+  JUPITER_META_RULE,
   ...TITAN_RULES,
   ...DFLOW_RULES,
   ...RAYDIUM_RULES,

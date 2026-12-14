@@ -8,7 +8,14 @@ import {
   getTransactionDecoder,
 } from "@solana/kit";
 import type { QuoteRequest } from "@upb/core/model/offer";
-import { ATA_PROGRAM, COMPUTE_BUDGET_PROGRAM } from "@upb/solana/constants";
+import {
+  ATA_PROGRAM,
+  COMPUTE_BUDGET_PROGRAM,
+  SYSTEM_PROGRAM,
+  TOKEN_2022_PROGRAM,
+  TOKEN_PROGRAM,
+  WSOL_MINT,
+} from "@upb/solana/constants";
 import { fetchLookupTables } from "@upb/solana/rpc/alt";
 import type { AccountRole, Ix, Rpc, SwapProgramRule } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
@@ -127,12 +134,49 @@ async function resolveKeys(
   return { keys: [...keys, ...writable, ...readonly], tables };
 }
 
-/** Discard only compute-budget and taker-owned ATA creates; fee transfers and delegates fail. */
-function isDiscardable(ix: Ix, taker: Address): boolean {
+/** Discard only compute-budget, taker ATA creates, and taker-only WSOL wrap/unwrap; fee transfers and delegates fail. */
+function isDiscardable(ix: Ix, accounts: TakerAccounts, request: QuoteRequest): boolean {
   if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) return true;
   if (ix.programAddress === ATA_PROGRAM) {
     const createOk = ix.data.length === 0 || (ix.data.length === 1 && (ix.data[0] ?? 2) <= 1);
-    return createOk && ix.accounts[0]?.address === taker && ix.accounts[2]?.address === taker;
+    return (
+      createOk &&
+      ix.accounts[0]?.address === accounts.taker &&
+      ix.accounts[2]?.address === accounts.taker
+    );
+  }
+  if (ix.programAddress === SYSTEM_PROGRAM) {
+    const isTransfer =
+      ix.data.length === 12 &&
+      ix.data[0] === 2 &&
+      ix.data[1] === 0 &&
+      ix.data[2] === 0 &&
+      ix.data[3] === 0;
+    return (
+      isTransfer &&
+      request.sell === WSOL_MINT &&
+      ix.accounts[0]?.address === accounts.taker &&
+      ix.accounts[1]?.address === accounts.source
+    );
+  }
+  if (ix.programAddress === TOKEN_PROGRAM || ix.programAddress === TOKEN_2022_PROGRAM) {
+    const tag = ix.data[0];
+    if (
+      tag === 17 &&
+      ix.data.length === 1 &&
+      request.sell === WSOL_MINT &&
+      ix.accounts[0]?.address === accounts.source
+    ) {
+      return true;
+    }
+    if (
+      tag === 9 &&
+      ix.data.length === 1 &&
+      ix.accounts[1]?.address === accounts.taker &&
+      ix.accounts[2]?.address === accounts.taker
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -228,7 +272,7 @@ export async function extractDeloraSwap(
     if (program === routerProgram) {
       if (swap !== null) return bad("second_swap");
       swap = ix;
-    } else if (!isDiscardable(ix, accounts.taker)) {
+    } else if (!isDiscardable(ix, accounts, request)) {
       return bad("unexpected_instruction");
     }
   }

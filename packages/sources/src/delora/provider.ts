@@ -207,13 +207,15 @@ export function createDeloraProvider(options: DeloraOptions): Provider {
         ctx.log.warn("order.refused", { provider: DELORA_ID, reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
+      let providerMin = quote.providerMin;
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {
           swap: extracted.extracted.swap,
           lookupTables: extracted.extracted.lookupTables,
           quotedOut: quote.out,
-          providerMin: quote.providerMin,
+          providerMin,
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,

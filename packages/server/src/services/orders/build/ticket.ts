@@ -131,7 +131,8 @@ export function issueTicket(deps: IssueDeps, input: IssueInput): Issued {
       ? undefined
       : {
           kind: "escrow",
-          escrowAccount: escrow.escrowAccount,
+          // Track the funded on-chain escrow ATA (exists while open; closed to null on fill/cancel).
+          escrowAccount: escrow.escrowSourceAta,
           orderHash: escrow.orderHash,
           auctionExpiresAt: unixMs(escrow.expirationTimeSec * 1000),
         };

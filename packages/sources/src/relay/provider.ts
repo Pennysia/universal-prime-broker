@@ -136,6 +136,7 @@ export function createRelayProvider(options: RelayOptions): Provider {
         method: "POST",
         headers,
         body: relayQuoteBody(request, user),
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -199,6 +200,9 @@ export function createRelayProvider(options: RelayOptions): Provider {
         return { ok: false, status: "no_route" };
       }
 
+      let providerMin = quote.effectiveMin;
+      if (providerMin < floor) providerMin = floor;
+
       if (quote.instructions !== null) {
         const extracted = extractRelaySwap(quote.instructions, accounts, allowedPrograms);
         if (!extracted.ok) {
@@ -211,7 +215,7 @@ export function createRelayProvider(options: RelayOptions): Provider {
             swap: extracted.swap,
             lookupTables: quote.lookupTables,
             quotedOut: quote.out,
-            providerMin: quote.effectiveMin,
+            providerMin,
             cuHint: null,
             sourceAccount: accounts.source,
             destinationAccount: accounts.destination,
@@ -236,7 +240,7 @@ export function createRelayProvider(options: RelayOptions): Provider {
             swap: extracted.extracted.swap,
             lookupTables: extracted.extracted.lookupTables,
             quotedOut: quote.out,
-            providerMin: quote.effectiveMin,
+            providerMin,
             cuHint: null,
             sourceAccount: accounts.source,
             destinationAccount: accounts.destination,

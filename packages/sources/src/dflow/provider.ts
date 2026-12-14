@@ -6,7 +6,8 @@
  * `https://quote-api.dflow.net` only, authenticated with `x-api-key`.
  */
 import type { Address } from "@solana/kit";
-import type { UnixMs, Wallet } from "@upb/core/model/amount";
+import { floorAfterSlippage } from "@upb/core/bps";
+import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
 import { parseJsonExact } from "@upb/solana/json";
@@ -44,6 +45,7 @@ export interface DflowOptions {
 interface DflowPayload {
   provider: "dflow";
   request: QuoteRequest;
+  shownOut?: Raw;
 }
 
 function isPayload(value: unknown): value is DflowPayload {
@@ -150,7 +152,7 @@ export function createDflowProvider(options: DflowOptions): Provider {
       const result = await fetchQuote(request, ctx, QUOTE_MAX_WAIT_MS);
       if (!result.ok) return result;
       const { quote } = result;
-      const payload: DflowPayload = { provider: "dflow", request };
+      const payload: DflowPayload = { provider: "dflow", request, shownOut: quote.out };
       return {
         ok: true,
         quote: {
@@ -169,12 +171,21 @@ export function createDflowProvider(options: DflowOptions): Provider {
     },
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
-      const { request } = quoted.payload;
+      const { request, shownOut } = quoted.payload;
       const accounts = await takerAccounts(taker, request.sell, request.buy);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchQuote(request, ctx, BUILD_MAX_WAIT_MS);
       if (!fresh.ok) return fresh;
+      let providerMin = fresh.quote.providerMin;
+      if (shownOut !== undefined) {
+        const floor = floorAfterSlippage(shownOut, request.slippageBps);
+        if (fresh.quote.out < floor) {
+          ctx.log.warn("order.refused", { provider: "dflow", reason: "worse_than_shown" });
+          return { ok: false, status: "no_route" };
+        }
+        if (providerMin < floor) providerMin = floor;
+      }
       const rawBody = stringifySafe(
         dflowSwapInstructionsBody(accounts.taker, fresh.quote.quoteResponse),
       );
@@ -201,7 +212,7 @@ export function createDflowProvider(options: DflowOptions): Provider {
           swap: parsed.instructions.swap,
           lookupTables: parsed.instructions.lookupTables,
           quotedOut: fresh.quote.out,
-          providerMin: fresh.quote.providerMin,
+          providerMin,
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,

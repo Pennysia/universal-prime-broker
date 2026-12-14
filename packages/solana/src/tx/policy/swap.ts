@@ -38,9 +38,9 @@ export function checkSwap(
   const discriminator = rule.discriminators.find((d) => startsWith(swap.data, d.bytes));
   if (discriminator === undefined) throw refuse("policy_refused", "swap_discriminator");
   if (settlement?.kind === "escrow") {
-    const hasEscrow = swap.accounts.some(
-      (k) => k.writable && k.address === settlement.escrowAccount,
-    );
+    // Escrow PDA may be a readonly authority (1inch Fusion) or writable state account; the
+    // escrow's source token account holding the locked input must always be writable.
+    const hasEscrow = swap.accounts.some((k) => k.address === settlement.escrowAccount);
     const hasAta = swap.accounts.some(
       (k) => k.writable && k.address === settlement.escrowSourceAta,
     );

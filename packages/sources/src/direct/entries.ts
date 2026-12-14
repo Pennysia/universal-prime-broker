@@ -99,9 +99,11 @@ export function createDirectVenueProvider(options: DirectProviderOptions): Provi
     async quote(request, ctx: ProviderContext): Promise<QuoteResult> {
       const fetched = await evaluateDirectVenue(id, reader, request, ctx.signal, options.pools);
       if (!fetched.ok) return fetched;
-      if (fetched.evaluations.length === 0) return { ok: false, status: "no_route" };
+      // Never emit an offer whose direct swap instruction builder is not yet implemented.
+      const executable = fetched.evaluations.filter((e) => e.buildData.kind !== "quote_only");
+      if (executable.length === 0) return { ok: false, status: "no_route" };
 
-      const best = fetched.evaluations.reduce((a, b) => (b.out > a.out ? b : a));
+      const best = executable.reduce((a, b) => (b.out > a.out ? b : a));
       const now = ctx.clock.now();
       const payload: DirectPayload = {
         provider: id,

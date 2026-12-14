@@ -16,7 +16,6 @@ import { takerAccounts } from "../accounts";
 import {
   type HttpAnswer,
   MAX_PROVIDER_BODY_BYTES,
-  PROVIDER_TIMEOUT_MS,
   type ProviderFailure,
   parseRetryAfter,
   readCapped,
@@ -98,7 +97,7 @@ async function titanCall(
       : timers.setTimeout(() => {
           timedOut = true;
           controller.abort();
-        }, PROVIDER_TIMEOUT_MS);
+        }, 5_000);
 
   const finish = (answer: HttpAnswer, httpStatus: number | null): HttpAnswer => {
     if (timer !== null) timers?.clearTimeout(timer);

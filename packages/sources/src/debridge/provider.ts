@@ -129,6 +129,7 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
         url,
         method: "GET",
         headers: {},
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -218,7 +219,8 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
         ctx.log.warn("order.refused", { provider: "debridge", reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
-      const providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      let providerMin = quote.providerMin ?? floorAfterSlippage(quote.out, request.slippageBps);
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {

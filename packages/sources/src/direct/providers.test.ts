@@ -333,21 +333,21 @@ describe("direct on-chain Solana liquidity providers", () => {
     if (!sBuilt.ok) throw new Error(sBuilt.status);
     expect(sBuilt.parts.swap.programAddress).toBe(SABER_PROGRAM);
 
+    // Venues without an executable swap instruction builder fail closed at quote time
+    // instead of presenting unexecutable offers that would always fail on build().
     const orca = createDirectVenueProvider({ id: "orca", rpc, clock });
     const oQuote = await orca.quote(
       { sell: SOL, buy: USDC, amount: raw(100_000_000n), slippageBps: 50, taker: null },
       makeCtx(),
     );
-    if (!oQuote.ok) throw new Error(oQuote.status);
-    expect(oQuote.quote.out).toBeGreaterThan(14_000_000n);
+    expect(oQuote).toEqual({ ok: false, status: "no_route" });
 
     const pumpfun = createDirectVenueProvider({ id: "pumpfun", rpc, clock });
     const pQuote = await pumpfun.quote(
       { sell: SOL, buy: WIF, amount: raw(100_000_000n), slippageBps: 50, taker: null },
       makeCtx(),
     );
-    if (!pQuote.ok) throw new Error(pQuote.status);
-    expect(pQuote.quote.out).toBeGreaterThan(0n);
+    expect(pQuote).toEqual({ ok: false, status: "no_route" });
 
     // Unmapped pair makes zero RPC calls.
     const callsBefore = rpcCalls;

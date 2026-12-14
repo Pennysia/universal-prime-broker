@@ -5,7 +5,8 @@
  * one swap instruction (parse.ts). Calls go through the pacing gate (keyless 0.5 req/s).
  */
 import type { Address } from "@solana/kit";
-import type { UnixMs, Wallet } from "@upb/core/model/amount";
+import { floorAfterSlippage } from "@upb/core/bps";
+import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
 import type { SwapProgramRule } from "@upb/solana/types";
@@ -39,10 +40,11 @@ export interface JupiterOptions {
   baseUrl?: string;
 }
 
-/** What build needs: the request quoted. Server-only. */
+/** What build needs: the request quoted and its shown gross output. Server-only. */
 interface JupiterPayload {
   provider: "jupiter";
   request: QuoteRequest;
+  shownOut?: Raw;
 }
 
 function isPayload(value: unknown): value is JupiterPayload {
@@ -126,7 +128,7 @@ export function createJupiterProvider(options: JupiterOptions): Provider {
       const result = await call(request, taker, ctx, QUOTE_MAX_WAIT_MS);
       if (!result.ok) return result;
       const { build } = result;
-      const payload: JupiterPayload = { provider: "jupiter", request };
+      const payload: JupiterPayload = { provider: "jupiter", request, shownOut: build.out };
       return {
         ok: true,
         quote: {
@@ -145,16 +147,27 @@ export function createJupiterProvider(options: JupiterOptions): Provider {
     },
     async build(quote, taker, ctx): Promise<BuildResult> {
       if (!isPayload(quote.payload)) return { ok: false, status: "invalid_response" };
-      const result = await call(quote.payload.request, taker, ctx, BUILD_MAX_WAIT_MS);
+      const { request, shownOut } = quote.payload;
+      const result = await call(request, taker, ctx, BUILD_MAX_WAIT_MS);
       if (!result.ok) return result;
       const { build } = result;
+      let providerMin = build.providerMin;
+      if (shownOut !== undefined) {
+        const floor = floorAfterSlippage(shownOut, request.slippageBps);
+        if (build.out < floor) {
+          ctx.log.warn("order.refused", { provider: "jupiter", reason: "worse_than_shown" });
+          return { ok: false, status: "no_route" };
+        }
+        // Lighthouse enforces `floor` on-chain; tiny ticks between quote and build stay valid.
+        if (providerMin < floor) providerMin = floor;
+      }
       return {
         ok: true,
         parts: {
           swap: build.swap,
           lookupTables: build.lookupTables,
           quotedOut: build.out,
-          providerMin: build.providerMin,
+          providerMin,
           cuHint: null,
           sourceAccount: result.source,
           destinationAccount: result.destination,

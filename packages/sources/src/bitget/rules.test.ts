@@ -118,7 +118,7 @@ describe("BITGET_RULES", () => {
       expect(rule.label).toBe("Bitget Wallet");
       for (const disc of rule.discriminators) {
         expect(disc.bytes).toEqual(anchor(disc.name));
-        expect(disc.source).toMatch(/2026-12-11/);
+        expect(disc.source).toMatch(/2026-12-1[14]/);
       }
     }
   });

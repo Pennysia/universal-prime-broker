@@ -77,7 +77,11 @@ export function parseOneinchQuote(json: unknown, request: QuoteRequest): Oneinch
   const protocolFeeBps = fee === null ? 0 : safeInt(fee["protocolFeeBps"], 10_000);
   const integratorFeeBps = fee === null ? 0 : safeInt(fee["integratorFeeBps"], 10_000);
   const surplusFee = fee === null ? 0 : fee["surplusPercentage"];
-  if (protocolFeeBps === null || integratorFeeBps === null) return bad("bad_fee");
+  // 1inch Fusion charges its own bounded native protocol fee (<= 50 bps, already netted out of
+  // dstAmount / auctionEndAmount); integrator and surplus partner fees must remain strictly 0.
+  if (protocolFeeBps === null || integratorFeeBps === null || protocolFeeBps > 50) {
+    return bad("bad_fee");
+  }
 
   const echo = checkEcho(request, {
     inMint: request.sell,
@@ -85,7 +89,7 @@ export function parseOneinchQuote(json: unknown, request: QuoteRequest): Oneinch
     amountIn: body["srcAmount"] ?? request.amount,
     out: auctionStartAmount,
     providerMin: auctionEndAmount,
-    platformFeeBps: [protocolFeeBps, integratorFeeBps, surplusFee, body["platformFeeBps"]],
+    platformFeeBps: [integratorFeeBps, surplusFee, body["platformFeeBps"]],
   });
   if (!echo.ok) return { ok: false, status: echoStatus(echo.reason), reason: echo.reason };
 

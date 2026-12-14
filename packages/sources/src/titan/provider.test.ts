@@ -9,7 +9,7 @@ import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { takerAccounts } from "../accounts";
-import { MAX_PROVIDER_BODY_BYTES, PROVIDER_TIMEOUT_MS } from "../http-source";
+import { MAX_PROVIDER_BODY_BYTES } from "../http-source";
 import { standInsFor } from "../standins/standins";
 import type { ProviderContext } from "../types";
 import { TITAN_BASE_URL, TITAN_PROGRAM } from "./program";
@@ -303,7 +303,7 @@ describe("createTitanProvider", () => {
     const slow = setup({ [`GET ${url}`]: hanging }, secretKey);
     const pending = slow.provider.quote(req, slow.ctx);
     await entered;
-    slow.timers.tick(PROVIDER_TIMEOUT_MS);
+    slow.timers.tick(5_000);
     expect(await pending).toEqual({ ok: false, status: "timeout" });
     expect(slow.timers.pending()).toBe(0);
 

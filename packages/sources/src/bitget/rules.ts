@@ -12,6 +12,7 @@ import {
   BITGET_SWAP_PROGRAM,
   SHARED_ACCOUNTS_ROUTE_V2,
   SWAP_SPL_SPL_V3,
+  SWAP_SPL_SPL_V4,
   SWAP_SPL_WHITE_V4,
 } from "./program";
 
@@ -46,6 +47,12 @@ export const BITGET_RULES: readonly SwapProgramRule[] = Object.freeze([
         bytes: SWAP_SPL_WHITE_V4,
         name: "swap_spl_white_v4",
         source: `${BITGET_AGGREGATOR_MAINNET_SOURCE}; tx 2LJ7GcAU7ZqpTfvT4MhJWmicGgqR8XvKf93KiNDvASUgzAv8rMCTiAgoVqQZkskco2hC4RurfADN3wfXAB1VL1BB (Instruction: SwapSplWhiteV4) = sha256('global:swap_spl_white_v4')[0..8]`,
+      },
+      {
+        bytes: SWAP_SPL_SPL_V4,
+        name: "swap_spl_spl_v4",
+        source:
+          "Live Bitget Wallet /bgw-pro/swapx/pro/swap response on s7SunwrPG5SbViEKiViaDThPRJxkkTrNx2iRPN3exNC, verified 2026-12-14 = sha256('global:swap_spl_spl_v4')[0..8]",
       },
     ],
   },

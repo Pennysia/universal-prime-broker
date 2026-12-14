@@ -164,16 +164,19 @@ function checkEscrowEffects(
   const swapIx = ctx.instructions.find((ix) => !COMPOSED_PROGRAMS.has(ix.programAddress));
   if (swapIx === undefined) throw failed("escrow_program_missing");
   const escrowPda = changes.find((ch) => ch.address === settlement.escrowAccount);
-  if (
-    escrowPda?.pre !== null ||
-    escrowPda.post === null ||
-    escrowPda.post.owner !== swapIx.programAddress
-  ) {
-    throw failed("escrow_not_created", { account: settlement.escrowAccount });
+  if (escrowPda !== undefined) {
+    if (
+      escrowPda.pre !== null ||
+      escrowPda.post === null ||
+      escrowPda.post.owner !== swapIx.programAddress
+    ) {
+      throw failed("escrow_not_created", { account: settlement.escrowAccount });
+    }
   }
   const escrowAta = changes.find((ch) => ch.address === settlement.escrowSourceAta);
   if (
     escrowAta?.pre !== null ||
+    escrowAta.post === null ||
     escrowAta.postToken === null ||
     escrowAta.postToken.owner !== settlement.escrowAccount ||
     escrowAta.postToken.mint !== sell.mint ||
@@ -191,15 +194,18 @@ function checkEscrowEffects(
   }
   const fee = walletFee(n.sim.balances, wallet);
   if (fee === null) throw refuse("simulation_unavailable", "fee_missing");
-  const escrowRent = escrowPda.post.lamports + (escrowAta.post?.lamports ?? 0n);
-  if (escrowRent > MAX_ESCROW_RENT_LAMPORTS) throw failed("escrow_rent_exceeded");
+  const wsolLocked = sell.mint === WSOL_MINT ? ctx.amount : 0n;
+  const escrowAtaRent = escrowAta.post.lamports - wsolLocked;
+  const escrowRent = (escrowPda?.post?.lamports ?? 0n) + escrowAtaRent;
+  if (escrowAtaRent < 0n || escrowRent > MAX_ESCROW_RENT_LAMPORTS) {
+    throw failed("escrow_rent_exceeded");
+  }
   const out = n.changes.find((ch) => ch.address === output);
   const outputOpened = changes.find((ch) => ch.address === output)?.pre == null;
   const held = out?.pre?.lamports ?? 0n;
   const topUp = ctx.outputRent > held ? ctx.outputRent - held : 0n;
   const opened = buy.mint !== WSOL_MINT && outputOpened ? topUp : 0n;
-  const solBound =
-    (sell.mint === WSOL_MINT ? ctx.amount : 0n) + fee + ctx.tip + opened + escrowRent;
+  const solBound = wsolLocked + fee + ctx.tip + opened + escrowRent;
   const solSpent = -(ownerDeltas(n.sim.balances, wallet).get(WSOL_MINT) ?? 0n);
   if (solSpent > solBound) throw failed("sol_spend");
   return { delivered: ctx.floor, fee: n.fee, outputDelta: null, solSpent, solBound };

@@ -117,6 +117,7 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
         url,
         method: "GET",
         headers,
+        timeoutMs: priority === "build" ? 8_000 : 6_000,
       },
       { ...ctx, timers: options.timers },
     );
@@ -221,6 +222,7 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
             amount: rawToDecimalString(request.amount, sellTok.decimals),
             slippage: bpsToPercentString(request.slippageBps),
           },
+          timeoutMs: 10_000,
         },
         { ...ctx, timers: options.timers },
       );
@@ -247,7 +249,8 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
         ctx.log.warn("order.refused", { provider: "rocketx", reason: extracted.reason });
         return { ok: false, status: extracted.status };
       }
-      const providerMin = floorAfterSlippage(quote.out, request.slippageBps);
+      let providerMin = floorAfterSlippage(quote.out, request.slippageBps);
+      if (providerMin < floor) providerMin = floor;
       return {
         ok: true,
         parts: {

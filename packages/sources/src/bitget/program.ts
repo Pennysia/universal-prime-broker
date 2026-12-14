@@ -58,6 +58,9 @@ export const SWAP_SPL_SPL_V3 = hexBytes("4d639b2e421598ab");
 /** sha256("global:swap_spl_white_v4")[0..8]; verified on mainnet tx 2LJ7GcAU7Zqp... (2026-12-11). */
 export const SWAP_SPL_WHITE_V4 = hexBytes("9863aef360e0631a");
 
+/** sha256("global:swap_spl_spl_v4")[0..8]; verified live from Bitget /swap response (2026-12-14). */
+export const SWAP_SPL_SPL_V4 = hexBytes("b065be4ca9c11a96");
+
 export type BitgetSwapKind = "jup_shared_v2" | "bgw_spl_v3" | "bgw_white_v4";
 
 export interface BitgetSwapSpec {
@@ -125,6 +128,25 @@ export const BITGET_ALLOWED_SWAPS: readonly BitgetSwapSpec[] = Object.freeze([
     program: BITGET_AGGREGATOR_PROGRAM,
     name: "swap_spl_white_v4",
     bytes: SWAP_SPL_WHITE_V4,
+    takerIndices: [1, 2, 3],
+    signerIndices: [2],
+    optionalWhitelistAccountIndex: 4,
+    sourceAccountIndex: 10,
+    destinationAccountIndex: 11,
+    sourceMintIndex: 6,
+    destinationMintIndex: 7,
+    sourceTokenProgramIndex: 8,
+    destinationTokenProgramIndex: 9,
+    minAccounts: 12,
+    inAmountOffset: 9,
+    quotedOutOffset: 17,
+    minDataLength: 85,
+  },
+  {
+    kind: "bgw_white_v4",
+    program: BITGET_AGGREGATOR_PROGRAM,
+    name: "swap_spl_spl_v4",
+    bytes: SWAP_SPL_SPL_V4,
     takerIndices: [1, 2, 3],
     signerIndices: [2],
     optionalWhitelistAccountIndex: 4,

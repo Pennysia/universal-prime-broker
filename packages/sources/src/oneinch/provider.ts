@@ -76,8 +76,9 @@ export function oneinchFailure(answer: FailedAnswer): ProviderFailure {
 export function oneinchQuoteUrl(base: string, request: QuoteRequest, taker: Address): URL {
   const trimmed = base.replace(/\/+$/, "");
   const url = new URL(`${trimmed}${ONEINCH_QUOTE_PATH}`);
+  // Always pass WSOL_MINT for sell (never native SOL) so Fusion locks from our guarded wSOL ATA.
   url.search = new URLSearchParams({
-    srcToken: oneinchToken(request.sell),
+    srcToken: request.sell,
     dstToken: oneinchToken(request.buy),
     amount: request.amount.toString(),
     wallet: taker,
@@ -114,7 +115,7 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
       return { ok: false, status: outcome === "aborted" ? "timeout" : outcome };
     }
     const answer = await providerCall(
-      { ...call, provider: ONEINCH_ID, headers },
+      { ...call, provider: ONEINCH_ID, headers, timeoutMs: priority === "build" ? 8_000 : 6_000 },
       { ...ctx, timers: options.timers },
     );
     if (!answer.ok) {
