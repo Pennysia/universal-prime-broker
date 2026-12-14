@@ -267,6 +267,25 @@ describe("PortfolioPerpsSection Close action markup", () => {
     expect(html).toContain("Manage / Trade →");
     expect(html).toContain('href="/t/SOL?leverage=5"');
     expect(html).toContain('href="/t/cbBTC?leverage=5"');
+    expect(html).toContain("Deposit USDC");
+    expect(html).toContain("Withdraw");
     expect(html).not.toMatch(/ style\s*=/);
+
+    const phoenixOnly: PerpsAccountWire = {
+      ...account,
+      positions: [{ ...PACIFICA_POS, venue: "phoenix" }],
+    };
+    const phoenixHtml = markup(
+      <PortfolioPerpsSection
+        inline
+        connected
+        account={phoenixOnly}
+        loading={false}
+        error={null}
+        signerOverride={makeSigner()}
+      />,
+    );
+    expect(phoenixHtml).toContain("Direct close on Phoenix Perps is not supported here");
+    expect(phoenixHtml).not.toContain("Deposit USDC");
   });
 });

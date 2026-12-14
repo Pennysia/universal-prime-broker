@@ -84,7 +84,7 @@ export function UnifiedSummaryStrip({
               perpsLoading ? (
                 "Reading perp venues…"
               ) : (
-                "Pacifica · Phoenix Perps"
+                "Pacifica · Jupiter Perps · Phoenix Perps"
               )
             ) : (
               <>
@@ -101,7 +101,7 @@ export function UnifiedSummaryStrip({
           <dd className={styles["statValue"]}>
             {perpPositionsCount === null ? "—" : String(perpPositionsCount)}
           </dd>
-          <dd className={styles["statNote"]}>Pacifica + Phoenix Perps</dd>
+          <dd className={styles["statNote"]}>Pacifica · Jupiter Perps · Phoenix Perps</dd>
         </div>
         <div className={styles["stat"]}>
           <dt>Cash (USDC)</dt>

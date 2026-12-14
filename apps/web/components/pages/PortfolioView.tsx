@@ -54,6 +54,7 @@ export function PortfolioView({
   );
   const [perpsLoading, setPerpsLoading] = useState(false);
   const [perpsError, setPerpsError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const liveWallet = useWallet();
   const wallet = walletOverride ?? liveWallet;
@@ -62,7 +63,7 @@ export function PortfolioView({
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const balances = useResource(
     connectedAddress !== null && initialBalances === undefined
-      ? `balances:${connectedAddress}`
+      ? `balances:${connectedAddress}:${refreshKey}`
       : null,
     (api, signal) => {
       if (connectedAddress === null) return Promise.reject(new Error("disconnected"));
@@ -92,6 +93,12 @@ export function PortfolioView({
     void fetchPerps(connectedAddress, ctrl.signal);
     return () => ctrl.abort();
   }, [connectedAddress, initialPerpsAccount, fetchPerps]);
+
+  const refreshUnifiedAccount = useCallback(() => {
+    if (connectedAddress === null) return;
+    setRefreshKey((k) => k + 1);
+    void fetchPerps(connectedAddress);
+  }, [connectedAddress, fetchPerps]);
 
   const liveBookmarks = useBookmarks();
   const bookmarkIds = initialBookmarks ?? liveBookmarks.ids;
@@ -153,7 +160,7 @@ export function PortfolioView({
 
       {connectedAddress !== null ? (
         <div className={styles["pfSummaryArea"]}>
-          <PrimeEquityBanner wallet={connectedAddress} fetchFn={fetchFn} />
+          <PrimeEquityBanner wallet={connectedAddress} refreshKey={refreshKey} fetchFn={fetchFn} />
           <UnifiedSummaryStrip
             summary={summary}
             perpsAccount={perpsAccount}
@@ -226,6 +233,19 @@ export function PortfolioView({
               summary={summary}
               loadError={balances.status === "error"}
             />
+            {connectedAddress !== null &&
+            perpsAccount !== null &&
+            perpsAccount.positions.length > 0 ? (
+              <PortfolioPerpsSection
+                inline
+                connected
+                account={perpsAccount}
+                loading={perpsLoading}
+                error={perpsError}
+                onRetry={refreshUnifiedAccount}
+                fetchFn={fetchFn}
+              />
+            ) : null}
             {connectedAddress !== null ? <PortfolioOrdersTable wallet={connectedAddress} /> : null}
           </div>
         ) : tab === "positions" ? (
@@ -234,9 +254,8 @@ export function PortfolioView({
             account={perpsAccount}
             loading={perpsLoading}
             error={perpsError}
-            onRetry={
-              connectedAddress !== null ? () => void fetchPerps(connectedAddress) : undefined
-            }
+            onRetry={connectedAddress !== null ? refreshUnifiedAccount : undefined}
+            fetchFn={fetchFn}
           />
         ) : (
           <WatchlistTabPanel

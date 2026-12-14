@@ -11,7 +11,7 @@
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 import { walletErrorLine } from "../../lib/wallet/copy";
 import { WalletError, type WalletSigner } from "../../lib/wallet/signing";
-import type { PerpsSide, PerpsVenueId } from "./provider-groups";
+import type { PerpsPreviewResponse, PerpsSide, PerpsVenueId } from "./provider-groups";
 
 export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw";
 
@@ -124,6 +124,31 @@ function extractApiError(body: unknown, status: number): string {
   if (typeof reason === "string" && reason.trim().length > 0) return reason;
   if (typeof message === "string" && message.trim().length > 0) return message;
   return `Order request failed (HTTP ${status})`;
+}
+
+export async function fetchPerpsPreview(
+  body: { symbol: string; side: PerpsSide; collateralUsd: string; leverage: number },
+  signal: AbortSignal,
+  fetchFn: typeof fetch = fetch,
+): Promise<PerpsPreviewResponse> {
+  const res = await fetchFn("/api/v1/perps/preview", {
+    method: "POST",
+    signal,
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  const parsed = (await res.json().catch(() => null)) as
+    | PerpsPreviewResponse
+    | { error?: { reason?: string; message?: string } }
+    | null;
+  if (!res.ok) {
+    const msg =
+      parsed && "error" in parsed
+        ? (parsed.error?.reason ?? parsed.error?.message ?? `HTTP ${res.status}`)
+        : `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return parsed as PerpsPreviewResponse;
 }
 
 /**

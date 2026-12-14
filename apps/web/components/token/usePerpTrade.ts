@@ -6,10 +6,10 @@
  */
 
 import type { Wallet } from "@upb/core/model/amount";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WalletSigner } from "../../lib/wallet/signing";
 import { clampLeverage, LEVERAGE_MIN } from "./LeverageControl";
-import { executePerpAction, type PerpExecState } from "./perp-exec";
+import { executePerpAction, fetchPerpsPreview, type PerpExecState } from "./perp-exec";
 import {
   canExecutePerpsAction,
   fetchPerpsMarketsCached,
@@ -18,7 +18,6 @@ import {
   type PerpsMarketItem,
   type PerpsPositionItem,
   type PerpsPreviewItem,
-  type PerpsPreviewResponse,
   type PerpsSide,
   type PerpsVenueId,
   parsePositiveDecimal,
@@ -77,6 +76,21 @@ export function usePerpTrade(
   const [execState, setExecState] = useState<PerpExecState>({ phase: "idle" });
   const [nonce, setNonce] = useState<number>(0);
   const [positionsNonce, setPositionsNonce] = useState<number>(0);
+  const delayedRefreshRef = useRef<number | null>(null);
+
+  const schedulePositionsRefresh = useCallback(() => {
+    setPositionsNonce((n) => n + 1);
+    if (typeof window === "undefined") return;
+    if (delayedRefreshRef.current !== null) window.clearTimeout(delayedRefreshRef.current);
+    delayedRefreshRef.current = window.setTimeout(() => setPositionsNonce((n) => n + 1), 3_500);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (delayedRefreshRef.current !== null) window.clearTimeout(delayedRefreshRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
@@ -100,22 +114,18 @@ export function usePerpTrade(
   }, [perpSymbol]);
 
   const setLeverage = useCallback(
-    (next: number) => {
-      setLeverageState(clampLeverage(next, maxLeverage));
-    },
+    (next: number) => setLeverageState(clampLeverage(next, maxLeverage)),
     [maxLeverage],
   );
 
   useEffect(() => {
-    if (nonce < 0 || leverage <= LEVERAGE_MIN) {
-      setPreviews([]);
-      setRefusals([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
     const clean = collateralUsd.trim();
-    if (!VALID_DECIMAL.test(clean) || /^0+(\.0+)?$/.test(clean)) {
+    if (
+      nonce < 0 ||
+      leverage <= LEVERAGE_MIN ||
+      !VALID_DECIMAL.test(clean) ||
+      /^0+(\.0+)?$/.test(clean)
+    ) {
       setPreviews([]);
       setRefusals([]);
       setError(null);
@@ -127,31 +137,10 @@ export function usePerpTrade(
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
-      fetch("/api/v1/perps/preview", {
-        method: "POST",
-        signal: controller.signal,
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({
-          symbol: perpSymbol,
-          side: perpSide,
-          collateralUsd: clean,
-          leverage,
-        }),
-      })
-        .then(async (res) => {
-          const body = (await res.json().catch(() => null)) as
-            | PerpsPreviewResponse
-            | { error?: { reason?: string; message?: string } }
-            | null;
-          if (!res.ok) {
-            const msg =
-              body && "error" in body
-                ? (body.error?.reason ?? body.error?.message ?? `HTTP ${res.status}`)
-                : `HTTP ${res.status}`;
-            throw new Error(msg);
-          }
-          return body as PerpsPreviewResponse;
-        })
+      fetchPerpsPreview(
+        { symbol: perpSymbol, side: perpSide, collateralUsd: clean, leverage },
+        controller.signal,
+      )
         .then((payload) => {
           if (controller.signal.aborted) return;
           setPreviews(payload.previews);
@@ -219,9 +208,19 @@ export function usePerpTrade(
       signer,
       setExecState,
     ).then((res) => {
-      if (res !== null) setPositionsNonce((n) => n + 1);
+      if (res !== null) schedulePositionsRefresh();
     });
-  }, [busy, signer, previews, selectedVenue, collateralUsd, perpSymbol, perpSide, leverage]);
+  }, [
+    busy,
+    signer,
+    previews,
+    selectedVenue,
+    collateralUsd,
+    perpSymbol,
+    perpSide,
+    leverage,
+    schedulePositionsRefresh,
+  ]);
 
   const runMarginAction = useCallback(
     (venue: PerpsVenueId, action: "deposit" | "withdraw") => {
@@ -233,10 +232,10 @@ export function usePerpTrade(
         signer,
         setExecState,
       ).then((res) => {
-        if (res !== null) setPositionsNonce((n) => n + 1);
+        if (res !== null) schedulePositionsRefresh();
       });
     },
-    [busy, signer, collateralUsd, perpSymbol],
+    [busy, signer, collateralUsd, perpSymbol, schedulePositionsRefresh],
   );
   const depositMargin = useCallback(
     (v: PerpsVenueId) => runMarginAction(v, "deposit"),
@@ -262,10 +261,10 @@ export function usePerpTrade(
         signer,
         setExecState,
       ).then((res) => {
-        if (res !== null) setPositionsNonce((n) => n + 1);
+        if (res !== null) schedulePositionsRefresh();
       });
     },
-    [busy, signer],
+    [busy, signer, schedulePositionsRefresh],
   );
 
   return {

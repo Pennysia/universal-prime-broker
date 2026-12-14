@@ -616,6 +616,150 @@
   text-align: right;
 }
 
+.marginBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.marginBarTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.marginVenueTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+}
+
+.marginVenueBtn {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.marginVenueBtnOn {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.marginHint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.marginControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.marginInputWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.marginInputLabel {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.marginInput {
+  width: 84px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.marginPresets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.marginPreset {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.marginPresetOn {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.marginBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.marginActionBtn {
+  height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.marginActionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.marginStatus {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.marginErr {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--negative);
+}
+
 @media (max-width: 760px) {
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -623,6 +767,10 @@
 
   .card {
     padding: var(--space-4);
+  }
+
+  .marginBtns {
+    margin-left: 0;
   }
 
   .table th,

@@ -4,6 +4,7 @@ import { DASH } from "@upb/core/format";
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import { txUrl } from "../../lib/ui/links";
+import { canExecutePerpsAction } from "../token/provider-groups";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
 import {
@@ -59,6 +60,8 @@ export function PortfolioPerpRow({
   const venueName = PERPS_ACCOUNT_VENUE_LABELS[position.venue];
   const href = perpManageHref(position.symbol, 5);
   const busy = closeState?.kind === "busy";
+  const venueSupportsClose = canExecutePerpsAction(position.venue, "close");
+  const canSubmitClose = canClose && venueSupportsClose;
   const doneLink =
     closeState?.kind === "done" && closeState.signature !== null
       ? txUrl(closeState.signature)
@@ -96,11 +99,13 @@ export function PortfolioPerpRow({
             <button
               type="button"
               className={styles["closePosBtn"]}
-              disabled={!canClose || busy}
+              disabled={!canSubmitClose || busy}
               title={
-                canClose
-                  ? `Close ${position.symbol}-PERP via ${venueName}`
-                  : "Reconnect wallet to sign a close order"
+                !venueSupportsClose
+                  ? `Direct close on ${venueName} is not supported here — use Manage / Trade`
+                  : canClose
+                    ? `Close ${position.symbol}-PERP via ${venueName}`
+                    : "Reconnect wallet to sign a close order"
               }
               onClick={() => onClose(position)}
             >

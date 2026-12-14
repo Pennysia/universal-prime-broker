@@ -6,6 +6,7 @@ import type { WalletSigner } from "../../lib/wallet/signing";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
+import { PortfolioPerpMarginBar } from "./PortfolioPerpMarginBar";
 import { PortfolioPerpRow, type RowCloseState } from "./PortfolioPerpRow";
 import {
   formatUsdDecimal,
@@ -25,6 +26,7 @@ export interface PortfolioPerpsSectionProps {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onRetry?: (() => void) | undefined;
+  readonly inline?: boolean;
   readonly signerOverride?: WalletSigner | null;
   readonly fetchFn?: typeof fetch;
 }
@@ -40,6 +42,7 @@ export function PortfolioPerpsSection({
   loading,
   error,
   onRetry,
+  inline = false,
   signerOverride,
   fetchFn = defaultFetch,
 }: PortfolioPerpsSectionProps) {
@@ -78,9 +81,10 @@ export function PortfolioPerpsSection({
 
   return (
     <section
-      id="portfolio-panel-positions"
-      role="tabpanel"
-      aria-labelledby="portfolio-tab-positions"
+      id={inline ? undefined : "portfolio-panel-positions"}
+      role={inline ? undefined : "tabpanel"}
+      aria-labelledby={inline ? undefined : "portfolio-tab-positions"}
+      aria-label={inline ? "Open perpetual positions" : undefined}
       className={styles["card"]}
     >
       <div className={styles["cardHead"]}>
@@ -104,7 +108,9 @@ export function PortfolioPerpsSection({
                   <span className={styles["venuePillMeta"]}>
                     {venue.initialized
                       ? `${formatUsdDecimal(venue.collateralUsd)} · ${venue.positionCount} pos`
-                      : "No account ($0)"}
+                      : venue.venue === "jupiter_perps"
+                        ? "No open pos ($0)"
+                        : "No account ($0)"}
                   </span>
                 ) : (
                   <span className={styles["venuePillWarn"]}>Unavailable</span>
@@ -115,12 +121,16 @@ export function PortfolioPerpsSection({
         </ul>
       ) : null}
 
+      {connected && !inline ? (
+        <PortfolioPerpMarginBar signer={signer} onComplete={onRetry} fetchFn={fetchFn} />
+      ) : null}
+
       {!connected ? (
         <div className={styles["emptyState"]}>
           <p className={styles["emptyTitle"]}>Connect a wallet to view perp positions</p>
           <p className={styles["emptyBody"]}>
-            Pennysia reads public perpetual margin accounts across Pacifica and Phoenix Perps with
-            zero custody.
+            Pennysia reads public perpetual margin accounts across Pacifica, Jupiter Perps, and
+            Phoenix Perps with zero custody.
           </p>
         </div>
       ) : error !== null && account === null ? (
@@ -142,8 +152,8 @@ export function PortfolioPerpsSection({
         <div className={styles["emptyState"]}>
           <p className={styles["emptyTitle"]}>No open perpetual positions</p>
           <p className={styles["emptyBody"]}>
-            Open perp positions across Pacifica and Phoenix Perps appear here with live entry, mark,
-            unrealized PnL, funding, and liquidation prices.
+            Open perp positions across Pacifica, Jupiter Perps, and Phoenix Perps appear here with
+            live entry, mark, unrealized PnL, funding, and liquidation prices.
           </p>
           <div className={styles["actions"]}>
             <Link href="/perps" className={styles["ghostBtn"]}>

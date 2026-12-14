@@ -40,6 +40,7 @@ export interface PrimeAccountBannerWire {
 
 export interface PrimeEquityBannerProps {
   readonly wallet: string;
+  readonly refreshKey?: number;
   readonly initialPrime?: PrimeAccountBannerWire | null;
   readonly fetchFn?: typeof fetch;
 }
@@ -62,6 +63,7 @@ function sponsorshipBadge(sponsorship: PrimeAccountBannerWire["capabilities"]["s
 /** Unified Prime Broker equity + execution-reach + gas sponsorship bar for connected wallets. */
 export function PrimeEquityBanner({
   wallet,
+  refreshKey = 0,
   initialPrime,
   fetchFn = defaultFetch,
 }: PrimeEquityBannerProps) {
@@ -69,7 +71,7 @@ export function PrimeEquityBanner({
   const [loading, setLoading] = useState(initialPrime === undefined);
 
   useEffect(() => {
-    if (initialPrime !== undefined) return;
+    if (initialPrime !== undefined || refreshKey < 0) return;
     const ctrl = new AbortController();
     setLoading(true);
     void fetchFn(`/api/v1/account/prime?wallet=${encodeURIComponent(wallet)}`, {
@@ -87,7 +89,7 @@ export function PrimeEquityBanner({
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [wallet, initialPrime, fetchFn]);
+  }, [wallet, refreshKey, initialPrime, fetchFn]);
 
   if (data === null) {
     if (!loading) return null;

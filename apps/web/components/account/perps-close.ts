@@ -67,7 +67,17 @@ const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 function readErrorMessage(body: unknown, fallback: string): string {
   if (typeof body !== "object" || body === null) return fallback;
-  const err = (body as { readonly error?: { readonly message?: unknown } }).error;
+  const err = (
+    body as {
+      readonly error?: {
+        readonly message?: unknown;
+        readonly detail?: { readonly reason?: unknown };
+      };
+    }
+  ).error;
+  if (typeof err?.detail?.reason === "string" && err.detail.reason.trim() !== "") {
+    return err.detail.reason.trim();
+  }
   if (typeof err?.message === "string" && err.message.trim() !== "") return err.message;
   return fallback;
 }
