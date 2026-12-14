@@ -104,8 +104,8 @@ export function selectHighlightFeedTokens(
 const FLAME_SVG = (
   <svg
     className={styles["flameIcon"]}
-    width="12"
-    height="12"
+    width="13"
+    height="13"
     viewBox="0 0 24 24"
     fill="currentColor"
     aria-hidden="true"
@@ -178,8 +178,8 @@ export function ExploreFeedCards({
               <span className={styles["headLeft"]}>
                 <svg
                   className={cx(styles["headIcon"], styles[meta.iconClass])}
-                  width="16"
-                  height="16"
+                  width="17"
+                  height="17"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
