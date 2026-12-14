@@ -309,7 +309,11 @@
 }
 
 .panelScroll {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cleanTable {
@@ -1277,7 +1281,9 @@
 
 /* Hairline token tables (mirrors homepage TokenList) */
 .tableWrap {
+  position: relative;
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

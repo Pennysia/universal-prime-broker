@@ -19,9 +19,11 @@
 
 /* Sleek single-row underline tab bar (zero capsule borders) */
 .tabBar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-5);
+  max-width: 100%;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   overflow-y: hidden;
@@ -478,6 +480,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
   scroll-margin-top: calc(var(--header-h) + 20px);
 }
 
@@ -498,7 +502,7 @@
 /* Sectors leaderboard */
 .sectorGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -509,6 +513,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -720,7 +725,11 @@
 
 /* Tables (Solana pools & Universe) */
 .tableScroll {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cleanTable {
@@ -909,6 +918,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: var(--space-5);
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -945,6 +956,7 @@
   letter-spacing: var(--tracking-tight);
   line-height: 1.28;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .newsTagRow {
@@ -981,12 +993,15 @@
 
 .newsPhotoGrid > li {
   display: flex;
+  min-width: 0;
 }
 
 .newsPhotoCard {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--raised);
@@ -1071,6 +1086,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   line-height: 1.35;
@@ -1142,7 +1158,19 @@
 
 @media (max-width: 760px) {
   .tabBar {
+    gap: 16px;
+  }
+
+  .tabBar,
+  .header,
+  .sectionHead,
+  .newsPageHead,
+  .footNote {
     padding-inline: var(--space-3);
+  }
+
+  .universeControls {
+    width: 100%;
   }
 
   .macroGrid {
@@ -1157,9 +1185,17 @@
 
   .searchInput {
     width: 100%;
+    min-width: 0;
+    flex: 1 1 160px;
   }
 
   .panel {
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-3);
+    border-radius: var(--radius);
+  }
+
+  .newsLead,
+  .newsPhotoCard {
+    border-radius: var(--radius);
   }
 }

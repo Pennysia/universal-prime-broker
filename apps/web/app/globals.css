@@ -72,10 +72,12 @@ body {
 }
 
 main {
+  position: relative;
   flex: 1;
   width: 100%;
   max-width: var(--content-width);
   min-width: 0;
+  overflow-x: clip;
   margin: 0 auto;
   padding: var(--page-top-gap) var(--gutter) 64px;
   display: flex;

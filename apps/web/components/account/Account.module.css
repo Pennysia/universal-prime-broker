@@ -382,6 +382,8 @@
 
 /* Orders table (clean hairline rows matching reference .mkt-table). */
 .tableWrap {
+  position: relative;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
