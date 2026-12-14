@@ -203,14 +203,13 @@ export function ExploreFeedCards({
               </div>
             ) : (
               <ol className={styles["list"]}>
-                {rows.map((token, idx) => {
+                {rows.map((token) => {
                   const href =
                     token.verified === false ? tokenPath(token.mint) : tokenPath(token.symbol);
                   return (
                     <li key={`${token.mint}-${token.referencePool ?? "c"}`}>
                       <Link href={href} className={styles["row"]} prefetch={false}>
                         <span className={styles["tokenCell"]}>
-                          <span className={styles["rank"]}>{idx + 1}</span>
                           <TokenLogo
                             url={token.logoUrl}
                             mint={token.mint}
