@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./SignInModal.module.css";
+import { useSheetDrag } from "./use-sheet-drag";
 
 export type SignInMethod = "google" | "apple";
 export type SignInBusy = "email" | "verify" | SignInMethod | null;
@@ -98,7 +99,11 @@ const METHOD_ROWS: readonly {
 export function SignInModalView(p: SignInModalViewProps) {
   const titleId = `signin-title-${useId()}`;
   const codeRef = useRef<HTMLInputElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const state = p.state ?? "open";
+
+  useSheetDrag(backdropRef, cardRef, p.open && state === "open", p.onClose);
 
   useEffect(() => {
     if (!p.open || state !== "open") return;
@@ -125,11 +130,13 @@ export function SignInModalView(p: SignInModalViewProps) {
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener and Close button handle keyboard dismissal.
     // biome-ignore lint/a11y/noStaticElementInteractions: Backdrop click dismisses modal when clicking outside the card.
     <div
+      ref={backdropRef}
       className={styles["backdrop"]}
       data-state={state}
       onClick={(e) => e.target === e.currentTarget && p.onClose()}
     >
       <div
+        ref={cardRef}
         className={styles["card"]}
         data-state={state}
         role="dialog"

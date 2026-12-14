@@ -9,7 +9,7 @@
 
 @keyframes backdropOut {
   from {
-    opacity: 1;
+    opacity: var(--sheet-backdrop-opacity);
   }
   to {
     opacity: 0;
@@ -49,7 +49,7 @@
 
 @keyframes sheetOut {
   from {
-    transform: translateY(0);
+    transform: translateY(var(--sheet-drag));
   }
   to {
     transform: translateY(100%);
@@ -483,6 +483,26 @@
     padding: 0;
   }
 
+  .backdrop[data-settled="true"] {
+    animation: none;
+    opacity: var(--sheet-backdrop-opacity);
+  }
+
+  .backdrop[data-dragging="true"] {
+    animation: none;
+    transition: none;
+  }
+
+  .backdrop[data-snap="true"] {
+    animation: none;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .backdrop[data-state="closing"] {
+    animation: backdropOut 220ms var(--ease-out) both;
+    pointer-events: none;
+  }
+
   .card {
     width: 100%;
     max-height: calc(100dvh - 16px);
@@ -494,12 +514,29 @@
     animation: sheetIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .card[data-settled="true"] {
+    animation: none;
+    transform: translateY(var(--sheet-drag));
+  }
+
+  .card[data-dragging="true"] {
+    animation: none;
+    transition: none;
+    will-change: transform;
+  }
+
+  .card[data-snap="true"] {
+    animation: none;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .card[data-state="closing"] {
     animation: sheetOut 220ms cubic-bezier(0.4, 0, 1, 1) both;
   }
 
   .handle {
     display: block;
+    touch-action: none;
   }
 }
 

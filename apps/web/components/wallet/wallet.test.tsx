@@ -10,6 +10,7 @@ import { type UsableWallet, usable } from "../../lib/wallet/discover";
 import { createWalletStore, WalletError, type WalletState } from "../../lib/wallet/store";
 import { fakeWallet } from "../../lib/wallet/testing";
 import { SignInModalView } from "./SignInModal";
+import { shouldDismissSheet } from "./use-sheet-drag";
 import { WalletButtonView } from "./WalletButton";
 import { WalletPicker } from "./WalletPicker";
 
@@ -191,7 +192,16 @@ describe("SignInModalView", () => {
     expect(css).toContain("@keyframes cardOut");
     expect(css).toContain("@keyframes sheetIn");
     expect(css).toContain("@keyframes sheetOut");
+    expect(css).toContain("var(--sheet-drag)");
+    expect(css).toContain("var(--sheet-backdrop-opacity)");
+    expect(css).toContain('.card[data-settled="true"]');
+    expect(css).toContain('.card[data-dragging="true"]');
+    expect(css).toContain('.card[data-snap="true"]');
     expect(css).toContain('.card[data-state="closing"]');
+    expect(shouldDismissSheet(10, 0.1)).toBe(false);
+    expect(shouldDismissSheet(88, 0)).toBe(true);
+    expect(shouldDismissSheet(30, 0.6)).toBe(true);
+    expect(shouldDismissSheet(18, 0.8)).toBe(false);
     expect(css).toContain(".methodBtnPrimary");
     expect(css).toContain("background: var(--primary);");
     expect(css).toContain("color: var(--on-primary);");
