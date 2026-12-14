@@ -1,3 +1,4 @@
+import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
 import {
   type EnrichedToken,
@@ -7,6 +8,8 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { BuyFlowBar } from "../ui/BuyFlowBar";
+import { ProviderLogoStack } from "../ui/ProviderLogoStack";
 import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -33,7 +36,7 @@ const SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
   change24h: "24h%",
   marketCap: "Market cap",
   volume24h: "Volume 24h",
-  buyShare: "Buy",
+  buyShare: "Buy Flow",
   liquidity: "Liquidity",
   holders: "Holders",
 };
@@ -71,12 +74,6 @@ export function sortTokensByColumn(
     const diff = sort.dir === "asc" ? av - bv : bv - av;
     return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
   });
-}
-
-function buyShareToneClass(pct: number): string | undefined {
-  if (pct >= 55) return styles["buyUp"];
-  if (pct >= 45) return styles["buyMid"];
-  return styles["buyDown"];
 }
 
 function SortHead({
@@ -117,10 +114,17 @@ export interface TokenListProps {
   readonly sort?: ListColumnSort | null;
   readonly onSort?: (key: ListSortKey) => void;
   readonly onResetSort?: () => void;
+  readonly activeProviders?: readonly ProviderId[] | null;
 }
 
-/** 12-column sortable market list view with leading bookmark, buy share, liquidity, holders, and DotSpark. */
-export function TokenList({ tokens, sort = null, onSort, onResetSort }: TokenListProps) {
+/** 12-column sortable market list view with leading bookmark, Buy Flow bar, liquidity, holders, DotSpark, and live provider logos. */
+export function TokenList({
+  tokens,
+  sort = null,
+  onSort,
+  onResetSort,
+  activeProviders = null,
+}: TokenListProps) {
   return (
     <div className={styles["list"]}>
       <div className={cx(styles["row"], styles["head"])}>
@@ -204,13 +208,7 @@ export function TokenList({ tokens, sort = null, onSort, onResetSort }: TokenLis
                 {formatCompact(token.volume24hUsd)}
               </span>
               <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                {token.buySharePct === null ? (
-                  <span className={styles["muted"]}>—</span>
-                ) : (
-                  <span className={cx(styles["buyShare"], buyShareToneClass(token.buySharePct))}>
-                    {Math.round(token.buySharePct)}%
-                  </span>
-                )}
+                <BuyFlowBar pct={token.buySharePct} />
               </span>
               <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
                 {formatCompact(token.liquidityUsd)}
@@ -230,10 +228,8 @@ export function TokenList({ tokens, sort = null, onSort, onResetSort }: TokenLis
                   label={`24-hour trend for ${token.name}`}
                 />
               </span>
-              <span
-                className={cx(styles["end"], styles["muted"], styles["hideMd"], styles["hideLg"])}
-              >
-                —
+              <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
+                <ProviderLogoStack providers={activeProviders} />
               </span>
             </Link>
             <BookmarkButton

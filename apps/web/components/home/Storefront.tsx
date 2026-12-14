@@ -26,6 +26,10 @@ export interface StorefrontViewProps {
 /** Pure presentational storefront rendered from live market, metadata, and intelligence snapshots. */
 export function StorefrontView({ market, meta, intelligence = null }: StorefrontViewProps) {
   const tokens = useMemo(() => enrichTokens(REVIEWED_TOKENS, market?.tokens), [market]);
+  const activeProviders = useMemo(
+    () => (meta ? meta.providers.filter((p) => p.enabled).map((p) => p.id) : null),
+    [meta],
+  );
   const pulse = useMemo(() => marketPulse(tokens), [tokens]);
   const movers = useMemo(() => biggestMovers(tokens), [tokens]);
 
@@ -40,7 +44,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
         intelligence={intelligence}
         belowHealth={<MarketOverviewSection tokens={tokens} />}
       />
-      <Explore tokens={tokens} />
+      <Explore tokens={tokens} activeProviders={activeProviders} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
       <FeaturedArticlesPanel tokens={tokens} intelligence={intelligence} />
       <TrustSection providerCount={PROVIDER_PROFILES.length} />

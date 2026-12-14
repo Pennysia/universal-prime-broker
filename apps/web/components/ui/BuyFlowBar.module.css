@@ -1,0 +1,34 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.svg {
+  width: 56px;
+  height: 6px;
+  display: block;
+  flex: none;
+}
+
+.buyFill {
+  fill: var(--positive);
+}
+
+.sellFill {
+  fill: var(--negative);
+}
+
+.pct {
+  min-width: 32px;
+  text-align: right;
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.empty {
+  color: var(--text-muted);
+}

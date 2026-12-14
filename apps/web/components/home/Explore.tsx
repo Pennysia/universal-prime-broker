@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
@@ -18,18 +19,11 @@ const FILTER_CHIPS: readonly { readonly id: "all" | TokenCategory; readonly labe
   ...TOKEN_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
 ];
 
-function compareNullableDesc(a: number | null, b: number | null): number {
+function compareNullable(a: number | null, b: number | null, asc = false): number {
   if (a === null && b === null) return 0;
   if (a === null) return 1;
   if (b === null) return -1;
-  return b - a;
-}
-
-function compareNullableAsc(a: number | null, b: number | null): number {
-  if (a === null && b === null) return 0;
-  if (a === null) return 1;
-  if (b === null) return -1;
-  return a - b;
+  return asc ? a - b : b - a;
 }
 
 /** Filters tokens by category/search query and sorts with missing figures last. */
@@ -61,8 +55,7 @@ export function filterAndSortTokens(
     );
     const pool = positive.length > 0 ? positive : filtered;
     return [...pool].sort(
-      (a, b) =>
-        compareNullableDesc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+      (a, b) => compareNullable(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
     );
   }
 
@@ -73,21 +66,19 @@ export function filterAndSortTokens(
     const pool = negative.length > 0 ? negative : filtered;
     return [...pool].sort(
       (a, b) =>
-        compareNullableAsc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+        compareNullable(a.change24hPct, b.change24hPct, true) || a.symbol.localeCompare(b.symbol),
     );
   }
 
   return [...filtered].sort((a, b) => {
     if (sort === "name") return a.name.localeCompare(b.name);
-    if (sort === "volume") {
-      return (
-        compareNullableDesc(a.volume24hUsd, b.volume24hUsd) || a.symbol.localeCompare(b.symbol)
-      );
-    }
-    if (sort === "price") {
-      return compareNullableDesc(a.priceUsd, b.priceUsd) || a.symbol.localeCompare(b.symbol);
-    }
-    return compareNullableDesc(a.marketCapUsd, b.marketCapUsd) || a.symbol.localeCompare(b.symbol);
+    const metric =
+      sort === "volume"
+        ? compareNullable(a.volume24hUsd, b.volume24hUsd)
+        : sort === "price"
+          ? compareNullable(a.priceUsd, b.priceUsd)
+          : compareNullable(a.marketCapUsd, b.marketCapUsd);
+    return metric || a.symbol.localeCompare(b.symbol);
   });
 }
 
@@ -105,10 +96,11 @@ export function pageSizeForLayout(cols: number, view: ExploreView): number {
 export interface ExploreProps {
   readonly tokens: readonly EnrichedToken[];
   readonly initialView?: ExploreView;
+  readonly activeProviders?: readonly ProviderId[] | null;
 }
 
 /** Homepage Explore tokens section with category filters, compact icon tools, and full-row paginated grid/list. */
-export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
+export function Explore({ tokens, initialView = "grid", activeProviders = null }: ExploreProps) {
   const [filter, setFilter] = useState<"all" | TokenCategory>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ExploreSort>("mcap");
@@ -276,6 +268,7 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
           <TokenList
             tokens={shown}
             sort={columnSort}
+            activeProviders={activeProviders}
             onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
             onResetSort={() => {
               setColumnSort(null);

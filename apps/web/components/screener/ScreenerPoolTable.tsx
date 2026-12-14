@@ -42,7 +42,7 @@ const SORTABLE_NUM_COLS: readonly {
   { key: "liq", label: "Liquidity" },
   { key: "turnover", label: "Vol/Liq" },
   { key: "age", label: "Age" },
-  { key: "buyFlow", label: "Buy" },
+  { key: "buyFlow", label: "Buy Flow" },
 ];
 
 function ariaSortFor(

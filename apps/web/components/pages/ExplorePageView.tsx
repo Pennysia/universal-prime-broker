@@ -52,7 +52,12 @@ export function ExplorePageView({
   const [view, setView] = useState<ExplorePageViewMode>(initialView);
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
+  const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const marketRows = market.data?.tokens ?? initialMarket;
+  const activeProviders = useMemo(
+    () => (meta.data ? meta.data.providers.filter((p) => p.enabled).map((p) => p.id) : null),
+    [meta.data],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || window.location.search.length <= 1) return;
@@ -233,6 +238,7 @@ export function ExplorePageView({
               <TokenList
                 tokens={visible}
                 sort={columnSort}
+                activeProviders={activeProviders}
                 onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
                 onResetSort={() => {
                   setColumnSort(null);

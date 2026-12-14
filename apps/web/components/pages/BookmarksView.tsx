@@ -23,6 +23,11 @@ export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksView
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const bookmarks = useBookmarks();
   const market = useResource("market", (api, signal) => api.market({ signal }));
+  const meta = useResource("meta", (api, signal) => api.meta({ signal }));
+  const activeProviders = useMemo(
+    () => (meta.data ? meta.data.providers.filter((p) => p.enabled).map((p) => p.id) : null),
+    [meta.data],
+  );
 
   const marketRows = market.data?.tokens ?? initialMarket;
   const bookmarkIds = initialBookmarks ?? bookmarks.ids;
@@ -127,6 +132,7 @@ export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksView
               tokens={saved}
               isSaved={() => true}
               onToggleBookmark={(mint) => bookmarks.toggle(mint)}
+              activeProviders={activeProviders}
               show7d={false}
             />
           )}

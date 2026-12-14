@@ -111,7 +111,11 @@ export function ProvidersDirectory() {
       </dl>
 
       {PROVIDER_CATEGORIES.map((category) => {
-        const members = PROVIDER_PROFILES.filter((p) => p.category === category.id);
+        const members = PROVIDER_PROFILES.filter((p) => p.category === category.id).sort((a, b) => {
+          const aOn = byId.get(a.id)?.enabled ? 1 : 0;
+          const bOn = byId.get(b.id)?.enabled ? 1 : 0;
+          return bOn - aOn;
+        });
         if (members.length === 0) return null;
         return (
           <section

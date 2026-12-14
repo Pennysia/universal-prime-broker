@@ -41,7 +41,12 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
 
   const bookmarks = useBookmarks();
   const market = useResource("market", (api, signal) => api.market({ signal }));
+  const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const marketRows = market.data?.tokens ?? initialMarket;
+  const activeProviders = useMemo(
+    () => (meta.data ? meta.data.providers.filter((p) => p.enabled).map((p) => p.id) : null),
+    [meta.data],
+  );
 
   const allTokens = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
   const matching = useMemo(() => filterCategoryTokens(category, allTokens), [category, allTokens]);
@@ -218,6 +223,7 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
           tokens={sorted}
           isSaved={(mint) => bookmarks.has(mint)}
           onToggleBookmark={(mint) => bookmarks.toggle(mint)}
+          activeProviders={activeProviders}
         />
       )}
 

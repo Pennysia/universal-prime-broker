@@ -1,6 +1,6 @@
 "use client";
 
-import { DASH } from "@upb/core/format";
+import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -11,6 +11,8 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { BuyFlowBar } from "../ui/BuyFlowBar";
+import { ProviderLogoStack } from "../ui/ProviderLogoStack";
 import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -25,7 +27,7 @@ const SORT_COLS: readonly (readonly [TableSortKey, string, string | undefined])[
   ["change24h", "24h%", undefined],
   ["marketCap", "Market cap", undefined],
   ["volume", "Volume 24h", styles["colHideSm"]],
-  ["buy", "Buy", styles["colHideMd"]],
+  ["buy", "Buy Flow", styles["colHideMd"]],
   ["liquidity", "Liquidity", styles["colHideMd"]],
   ["holders", "Holders", styles["colHideMd"]],
 ];
@@ -103,14 +105,6 @@ function sortMetricOf(token: EnrichedToken, key: TableSortKey): number | null {
   }
 }
 
-function buyShareTone(pct: number | null): string | undefined {
-  if (pct === null || !Number.isFinite(pct)) return styles["buyEmpty"];
-  return pct >= 55 ? styles["buyUp"] : pct >= 45 ? styles["buyMid"] : styles["buyDown"];
-}
-
-const formatBuyShare = (pct: number | null): string =>
-  pct === null || !Number.isFinite(pct) ? DASH : `${Math.round(pct)}%`;
-
 function SortHead({
   label,
   col,
@@ -150,10 +144,12 @@ export function TokenTableList({
   tokens,
   isSaved,
   onToggleBookmark,
+  activeProviders = null,
 }: {
   readonly tokens: readonly EnrichedToken[];
   readonly isSaved: (mint: string) => boolean;
   readonly onToggleBookmark: (mint: string) => void;
+  readonly activeProviders?: readonly ProviderId[] | null;
   readonly show7d?: boolean;
 }) {
   const [sortKey, setSortKey] = useState<TableSortKey | null>(null);
@@ -268,10 +264,8 @@ export function TokenTableList({
               <td className={cx(styles["num"], styles["colHideSm"])}>
                 {formatCompact(token.volume24hUsd)}
               </td>
-              <td
-                className={cx(styles["num"], styles["colHideMd"], buyShareTone(token.buySharePct))}
-              >
-                {formatBuyShare(token.buySharePct)}
+              <td className={cx(styles["num"], styles["colHideMd"])}>
+                <BuyFlowBar pct={token.buySharePct} />
               </td>
               <td className={cx(styles["num"], styles["colHideMd"])}>
                 {formatCompact(token.liquidityUsd)}
@@ -287,7 +281,9 @@ export function TokenTableList({
                   label={`${token.symbol} 24h trend`}
                 />
               </td>
-              <td className={cx(styles["num"], styles["colHideMd"], styles["buyEmpty"])}>{DASH}</td>
+              <td className={cx(styles["num"], styles["colHideMd"])}>
+                <ProviderLogoStack providers={activeProviders} />
+              </td>
             </tr>
           ))}
         </tbody>

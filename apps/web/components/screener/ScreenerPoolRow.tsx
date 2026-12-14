@@ -10,6 +10,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
 import { BookmarkButton } from "../home/BookmarkButton";
+import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { profileLabel } from "./decision-log";
@@ -32,13 +33,6 @@ function scoreToneClass(ev: ScreenerEvaluation): string {
   if (ev.verdict === "actionable") return styles["scoreGood"] ?? "";
   if (ev.verdict === "watch") return styles["scoreWarn"] ?? "";
   return styles["scoreBad"] ?? "";
-}
-
-function buyToneClass(pct: number | null): string {
-  if (pct === null) return styles["mutedText"] ?? "";
-  if (pct >= 55) return styles["buyUp"] ?? "";
-  if (pct >= 45) return styles["buyMid"] ?? "";
-  return styles["buyDown"] ?? "";
 }
 
 function formatAge(hours: number | null): string {
@@ -198,8 +192,8 @@ export function ScreenerPoolRow({
           {pool.turnoverRatio !== null ? `${pool.turnoverRatio.toFixed(2)}x` : "—"}
         </td>
         <td className={styles["num"]}>{formatAge(pool.ageHours)}</td>
-        <td className={cx(styles["num"], buyToneClass(buyPct))}>
-          {buyPct !== null ? `${Math.round(buyPct)}%` : "—"}
+        <td className={styles["num"]}>
+          <BuyFlowBar pct={buyPct} />
         </td>
         <td>
           <div className={styles["signalsCell"]}>
