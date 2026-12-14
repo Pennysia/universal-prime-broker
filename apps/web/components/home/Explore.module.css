@@ -19,6 +19,29 @@
   line-height: 1.2;
 }
 
+.headingLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.headingLink:hover {
+  text-decoration: none;
+}
+
+.headingArrow {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.headingLink:hover .headingArrow {
+  color: var(--text);
+  transform: translateX(2px);
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;

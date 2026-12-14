@@ -109,6 +109,7 @@ const SLUG_TO_HREF: Readonly<Record<string, string>> = {
 /** Maps a route pathname (canonical, legacy alias, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
+  if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
   if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
   if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
   if (path === "/news" || path.startsWith("/news/")) return "/news";

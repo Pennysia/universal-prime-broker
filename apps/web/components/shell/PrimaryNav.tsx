@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useRef } from "react";
 import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
-import { DISCOVER_TABS, resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
+import { resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
 import { MoreMenu } from "./MoreMenu";
 import styles from "./PrimaryNav.module.css";
 import { useHeaderScroll } from "./useHeaderScroll";
@@ -20,8 +20,16 @@ export interface PrimaryNavProps {
   /** Render inline in the desktop header or as the fixed mobile/tablet bottom tab bar. */
   readonly variant?: "header" | "bottom";
   /** Opens a dropdown immediately (used in unit tests). */
-  readonly initialOpenMenu?: "category" | "discover" | "more";
+  readonly initialOpenMenu?: "category" | "more";
 }
+
+const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set([
+  "/explore",
+  "/category/trending",
+  "/category/hot",
+  "/category/gainers",
+  "/new-tokens",
+]);
 
 function resolveNavActive(pathname: string | null): string | null {
   if (pathname?.startsWith("/t/")) return null;
@@ -161,9 +169,9 @@ function NavDropdown({
 
 /**
  * Primary navigation:
- * - Desktop header (`variant="header"`): Discover, Category, and More (4-column menu including
- *   Markets & News; clicking the plain logo returns Home), keeping the Search bar centered.
- * - Mobile/tablet footer (`variant="bottom"`): Home, Discover, Category, and More.
+ * - Desktop header (`variant="header"`): Explore, Category, and More (4-column menu including
+ *   Markets, Screener & News; clicking the plain logo returns Home), keeping Search centered.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, Category, and More.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -173,6 +181,7 @@ export function PrimaryNav({
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
+  const exploreActive = active !== null && EXPLORE_ACTIVE_HREFS.has(active);
   const bottom = variant === "bottom";
   const navRef = useRef<HTMLElement>(null);
   const scrollHidden = useHeaderScroll(navRef);
@@ -206,19 +215,26 @@ export function PrimaryNav({
         </Link>
       ) : null}
 
-      <NavDropdown
-        defaultLabel="Discover"
-        ariaLabel="Discover"
-        items={DISCOVER_TABS}
-        activeHref={active}
-        bottom={bottom}
-        initialOpen={initialOpenMenu === "discover"}
-        icon={
-          <NavIcon size={iconSize}>
-            <path d="M12 3c.8 3.1 4.2 4.6 5.2 8.2.8 2.8-.6 6-3.2 7.5a5.8 5.8 0 0 1-8.2-5.2c0-2.1 1-4.1 2.2-5.6.2 1.6 1 2.6 2 3.1-.5-2.6.2-5.6 2-8z" />
-          </NavIcon>
-        }
-      />
+      <Link
+        href="/explore"
+        className={cx(
+          styles["link"],
+          bottom && styles["tabItem"],
+          exploreActive && styles["linkOn"],
+        )}
+        aria-current={exploreActive ? "page" : undefined}
+        prefetch={false}
+      >
+        {bottom ? (
+          <span className={styles["navIcon"]} aria-hidden="true">
+            <NavIcon size={iconSize}>
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" />
+            </NavIcon>
+          </span>
+        ) : null}
+        <span className={styles["navLabel"]}>Explore</span>
+      </Link>
 
       <NavDropdown
         defaultLabel="Category"

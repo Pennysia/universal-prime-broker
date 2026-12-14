@@ -120,6 +120,7 @@ describe("CategoryBar and RootLayout shell", () => {
   it("resolves Primary, Discover, canonical slugs, legacy aliases, and token pages to their active tab", () => {
     expect(resolveCategoryTabHref("/")).toBe("/");
     expect(resolveCategoryTabHref(null)).toBe("/");
+    expect(resolveCategoryTabHref("/explore")).toBe("/explore");
     expect(resolveCategoryTabHref("/markets")).toBe("/markets");
     expect(resolveCategoryTabHref("/news")).toBe("/news");
     expect(resolveCategoryTabHref("/news/latest")).toBe("/news");

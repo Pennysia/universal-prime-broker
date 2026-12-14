@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
@@ -106,7 +107,7 @@ export interface ExploreProps {
   readonly initialView?: ExploreView;
 }
 
-/** Homepage All Markets section with category filters, compact icon tools, and full-row paginated grid/list. */
+/** Homepage Explore tokens section with category filters, compact icon tools, and full-row paginated grid/list. */
 export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
   const [filter, setFilter] = useState<"all" | TokenCategory>("all");
   const [query, setQuery] = useState("");
@@ -147,7 +148,12 @@ export function Explore({ tokens, initialView = "grid" }: ExploreProps) {
     <section id="explore" className={styles["section"]} aria-labelledby="explore-heading">
       <div className={styles["head"]}>
         <h2 id="explore-heading" className={styles["heading"]}>
-          All Markets
+          <Link href="/explore" className={styles["headingLink"]}>
+            <span>Explore tokens</span>
+            <span className={styles["headingArrow"]} aria-hidden="true">
+              ›
+            </span>
+          </Link>
         </h2>
       </div>
 
