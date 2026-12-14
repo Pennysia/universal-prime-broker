@@ -165,10 +165,9 @@ describe("SignInModalView", () => {
     const buttons = html.split("</button>");
     const googleBtn = buttons.find((b) => b.includes("Continue with Google")) ?? "";
     const appleBtn = buttons.find((b) => b.includes("Continue with Apple")) ?? "";
-    const walletBtn = buttons.find((b) => b.includes("Continue with a wallet")) ?? "";
     expect(googleBtn).toContain("methodBtnPrimary");
     expect(appleBtn).not.toContain("methodBtnPrimary");
-    expect(walletBtn).not.toContain("methodBtnPrimary");
+    expect(html).not.toContain("Continue with a wallet");
     expect(html).toContain("By continuing, you agree to");
     expect(html).not.toContain("Pennysia&#x27;s");
     expect(html).toContain("Terms of Use");

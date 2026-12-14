@@ -13,6 +13,7 @@ import {
   parsePrivyAppId,
 } from "./privy-config";
 import {
+  buildPrivyConfig,
   errorText,
   isCaptchaError,
   selectActiveWallet,
@@ -93,9 +94,14 @@ describe("isInAppBrowser", () => {
 });
 
 describe("Privy login methods", () => {
-  it("enables email, Google, Apple, and wallet without passkey, omitting Google in-app", () => {
-    expect(PRIVY_LOGIN_METHODS).toEqual(["email", "google", "apple", "wallet"]);
-    expect(PRIVY_IN_APP_LOGIN_METHODS).toEqual(["email", "apple", "wallet"]);
+  it("enables email, Google, and Apple without external wallets or passkey, omitting Google in-app", () => {
+    expect(PRIVY_LOGIN_METHODS).toEqual(["email", "google", "apple"]);
+    expect(PRIVY_IN_APP_LOGIN_METHODS).toEqual(["email", "apple"]);
+    const config = buildPrivyConfig("nonce-1");
+    expect(config.loginMethods).toEqual(["email", "google", "apple"]);
+    expect(config.externalWallets).toBeUndefined();
+    expect(config.appearance?.walletList).toBeUndefined();
+    expect(config.embeddedWallets?.solana?.createOnLogin).toBe("all-users");
   });
 });
 
@@ -336,7 +342,7 @@ describe("SignInModalView", () => {
     expect(markup(<SignInModalView {...baseProps} open={false} />)).toBe("");
   });
 
-  it("renders Email above the or divider and Google, Apple, and Wallet in order below without passkey or inline styles", () => {
+  it("renders Email above the or divider and Google and Apple below without external wallet, passkey, or inline styles", () => {
     const html = markup(<SignInModalView {...baseProps} />);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
@@ -346,7 +352,7 @@ describe("SignInModalView", () => {
     expect(html).toContain(">or<");
     expect(html).toContain("Continue with Google");
     expect(html).toContain("Continue with Apple");
-    expect(html).toContain("Continue with a wallet");
+    expect(html).not.toContain("Continue with a wallet");
     expect(html.toLowerCase()).not.toContain("passkey");
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');
@@ -356,9 +362,6 @@ describe("SignInModalView", () => {
     expect(html.indexOf("your@email.com")).toBeLessThan(html.indexOf(">or<"));
     expect(html.indexOf(">or<")).toBeLessThan(html.indexOf("Continue with Google"));
     expect(html.indexOf("Continue with Google")).toBeLessThan(html.indexOf("Continue with Apple"));
-    expect(html.indexOf("Continue with Apple")).toBeLessThan(
-      html.indexOf("Continue with a wallet"),
-    );
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -391,10 +394,12 @@ describe("privy-helpers", () => {
     expect(errorText(null, "fallback")).toBe("fallback");
     const ext = { address: "Ext111", standardWallet: { name: "Phantom" } };
     const emb = { address: "Emb222", standardWallet: { name: "Privy" } };
-    expect(selectActiveWallet(false, "Ext111", [ext, emb])).toBeNull();
-    expect(selectActiveWallet(true, "Ext111", [ext, emb])).toBe(ext);
+    const emb2 = { address: "Emb333", standardWallet: { name: "Privy" } };
+    expect(selectActiveWallet(false, "Emb222", [ext, emb])).toBeNull();
+    expect(selectActiveWallet(true, "Ext111", [ext, emb])).toBe(emb);
+    expect(selectActiveWallet(true, "Emb333", [ext, emb, emb2])).toBe(emb2);
     expect(selectActiveWallet(true, undefined, [ext, emb])).toBe(emb);
-    expect(selectActiveWallet(true, undefined, [ext])).toBe(ext);
+    expect(selectActiveWallet(true, undefined, [ext])).toBeNull();
     expect(selectActiveWallet(true, undefined, [])).toBeNull();
   });
 

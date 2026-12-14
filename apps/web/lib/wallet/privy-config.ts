@@ -25,8 +25,8 @@ export function isInAppBrowser(userAgent: string): boolean {
 }
 
 /**
- * Privy login methods: email, OAuth (Google / Apple), and external Solana wallets.
- * In-app webviews omit Google OAuth.
+ * Privy login methods: email and OAuth (Google / Apple) with Privy embedded Solana wallets.
+ * External wallet sign-in is disabled; in-app webviews omit Google OAuth.
  */
-export const PRIVY_LOGIN_METHODS = ["email", "google", "apple", "wallet"] as const;
-export const PRIVY_IN_APP_LOGIN_METHODS = ["email", "apple", "wallet"] as const;
+export const PRIVY_LOGIN_METHODS = ["email", "google", "apple"] as const;
+export const PRIVY_IN_APP_LOGIN_METHODS = ["email", "apple"] as const;

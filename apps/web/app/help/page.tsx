@@ -76,9 +76,9 @@ export default function HelpPage() {
             </Faq>
             <Faq q="Does Pennysia ever hold my funds or private keys?">
               <p>
-                Never. Your wallet stays in your browser extension and is only asked to sign one
-                exact transaction at a time. There are no standing delegate approvals and no
-                custodial balances.
+                Never. Signing in creates a self-custodial Solana wallet protected by Privy that
+                only you control and can export at any time. Each order signs one exact transaction
+                with no standing delegate approvals and no custodial balances.
               </p>
             </Faq>
             <Faq q="Why are some rows unscored in Fill Report?">
@@ -88,10 +88,11 @@ export default function HelpPage() {
                 available, the row displays the exact reason instead of a fabricated number.
               </p>
             </Faq>
-            <Faq q="Which wallets are supported?">
+            <Faq q="How do I sign in and fund my wallet?">
               <p>
-                Any Solana Wallet Standard browser wallet that supports{" "}
-                <code>solana:signTransaction</code>, including Phantom, Solflare, and Backpack.
+                Sign in with Email, Google, or Apple to get a dedicated self-custodial Solana wallet
+                protected by Privy. You can deposit SOL or SPL tokens from any exchange or wallet
+                and export your private key anytime from the account menu.
               </p>
             </Faq>
           </div>

@@ -103,7 +103,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   );
   const address = validSolanaWallet(active?.address);
   const embedded = active !== null && isEmbeddedWallet(active);
-  const walletName = active ? (embedded ? "Pennysia wallet" : active.standardWallet.name) : null;
+  const walletName = active ? "Pennysia wallet" : null;
   const latest = useRef({
     login,
     logout,
@@ -150,11 +150,6 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const onMethod = useCallback(
     (method: SignInMethod) => {
       if (!ready) return patch({ busy: null, error: NOT_READY_ERROR });
-      if (method === "wallet") {
-        closeModal();
-        latest.current.login({ loginMethods: ["wallet"] });
-        return;
-      }
       if (
         method === "google" &&
         typeof navigator !== "undefined" &&
@@ -164,7 +159,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       }
       void runAction(method, () => initOAuth({ provider: method }));
     },
-    [ready, closeModal, initOAuth, runAction, patch],
+    [ready, initOAuth, runAction, patch],
   );
 
   const signOut = useCallback(async () => {

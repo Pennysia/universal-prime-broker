@@ -5,8 +5,8 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react"
 import { cx } from "../../lib/ui/cx";
 import styles from "./SignInModal.module.css";
 
-export type SignInMethod = "google" | "apple" | "wallet";
-export type SignInBusy = "email" | "verify" | Exclude<SignInMethod, "wallet"> | null;
+export type SignInMethod = "google" | "apple";
+export type SignInBusy = "email" | "verify" | SignInMethod | null;
 
 export interface SignInModalViewProps {
   readonly open: boolean;
@@ -89,16 +89,6 @@ const METHOD_ROWS: readonly {
       <svg className={styles["icon"]} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
         <path d={APPLE_PATH} fill="currentColor" />
       </svg>
-    ),
-  },
-  {
-    id: "wallet",
-    idle: "Continue with a wallet",
-    icon: (
-      <StrokeIcon size={20}>
-        <rect x="3" y="6" width="18" height="13" rx="2.5" />
-        <path d="M16 12.5h5M7 6V5a2 2 0 0 1 2-2h7" />
-      </StrokeIcon>
     ),
   },
 ];

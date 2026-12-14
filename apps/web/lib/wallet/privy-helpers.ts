@@ -1,5 +1,4 @@
 import type { PrivyClientConfig } from "@privy-io/react-auth";
-import { toSolanaWalletConnectors } from "@privy-io/react-auth/solana";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { isOnCurve } from "@upb/core/contract/on-curve";
 import type { UnixMs } from "@upb/core/model/amount";
@@ -42,10 +41,10 @@ export function selectActiveWallet<T extends { address: string; standardWallet: 
   wallets: readonly T[],
 ): T | null {
   if (!authenticated) return null;
+  const embedded = wallets.filter(isEmbeddedWallet);
   return (
-    (primaryAddress ? wallets.find((w) => w.address === primaryAddress) : undefined) ??
-    wallets.find(isEmbeddedWallet) ??
-    wallets[0] ??
+    (primaryAddress ? embedded.find((w) => w.address === primaryAddress) : undefined) ??
+    embedded[0] ??
     null
   );
 }
@@ -57,13 +56,11 @@ export function buildPrivyConfig(nonce: string | undefined): PrivyClientConfig {
     appearance: {
       walletChainType: "solana-only",
       showWalletLoginFirst: false,
-      walletList: ["detected_solana_wallets", "phantom", "solflare", "backpack", "jupiter"],
     },
     embeddedWallets: {
-      solana: { createOnLogin: "users-without-wallets" },
+      solana: { createOnLogin: "all-users" },
       ethereum: { createOnLogin: "off" },
     },
-    externalWallets: { solana: { connectors: toSolanaWalletConnectors() } },
     solana: {
       rpcs: {
         [SOLANA_MAINNET_CHAIN]: {
