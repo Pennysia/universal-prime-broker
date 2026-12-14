@@ -177,9 +177,18 @@ describe("SignInModalView", () => {
     expect(html).not.toMatch(/ style\s*=/);
 
     const css = readFileSync(join(import.meta.dirname, "SignInModal.module.css"), "utf8");
-    expect(css).toContain("width: min(496px, 100%);");
+    const mobileIdx = css.indexOf("@media (max-width: 760px)");
+    expect(mobileIdx).toBeGreaterThan(0);
+    // Desktop & tablet: centered dialog; mobile only: full-width bottom sheet.
+    expect(css.slice(0, mobileIdx)).toContain("align-items: center;");
+    expect(css.slice(0, mobileIdx)).toContain("width: min(496px, 100%);");
+    expect(css.slice(0, mobileIdx)).toContain("padding: 44px 40px 36px;");
+    expect(css.slice(mobileIdx)).toContain("align-items: flex-end;");
+    expect(css.slice(mobileIdx)).toContain("width: 100%;");
+    expect(css.slice(mobileIdx)).not.toContain("height: 48px;");
     expect(css).toContain("z-index: 120;");
-    expect(css).toContain("align-items: flex-end;");
+    expect(css).toContain("@keyframes cardIn");
+    expect(css).toContain("@keyframes cardOut");
     expect(css).toContain("@keyframes sheetIn");
     expect(css).toContain("@keyframes sheetOut");
     expect(css).toContain('.card[data-state="closing"]');
