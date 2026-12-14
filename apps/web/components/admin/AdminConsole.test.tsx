@@ -1,6 +1,7 @@
 import type { AdminSnapshot } from "@upb/core/contract/admin";
 import type { UnixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
+import AdminLayout from "../../app/admin/layout";
 import AdminPage from "../../app/admin/page";
 import StatusPage from "../../app/status/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
@@ -128,7 +129,12 @@ const SNAPSHOT: AdminSnapshot = {
 
 describe("AdminAuthGate and /admin route", () => {
   it("renders unlock gate by default on /admin with zero inline styles", () => {
-    const html = markup(<AdminPage />);
+    const html = markup(
+      <AdminLayout>
+        <AdminPage />
+      </AdminLayout>,
+    );
+    expect(html).toContain("Ops Console");
     expect(html).toContain("Operator Admin Console");
     expect(html).toContain("INTERNAL_TOKEN");
     expect(html).toContain('type="password"');

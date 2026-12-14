@@ -1,9 +1,5 @@
-import { AdminConsole } from "../../components/admin/AdminConsole";
+import { AdminOverviewPanel } from "../../components/admin/AdminOverviewPanel";
 
 export default function AdminPage() {
-  return (
-    <main id="main" tabIndex={-1}>
-      <AdminConsole />
-    </main>
-  );
+  return <AdminOverviewPanel />;
 }

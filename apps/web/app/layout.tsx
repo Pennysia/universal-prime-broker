@@ -10,6 +10,7 @@ import { HapticFeedback } from "../components/shell/HapticFeedback";
 import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
 import { PrimaryNav } from "../components/shell/PrimaryNav";
+import { PublicChrome } from "../components/shell/PublicChrome";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
 import { GlobalSearch } from "../components/shell/search/GlobalSearch";
@@ -37,28 +38,37 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const nonce = reqHeaders.get("x-nonce") ?? undefined;
 
   const content = (
-    <>
-      <a href="#main" className={headerStyles["skip"]}>
-        Skip to content
-      </a>
-      <AppHeader
-        stats={<HeaderMarketStats />}
-        primaryNav={<PrimaryNav />}
-        search={<GlobalSearch />}
-        actions={
-          <>
-            <IntroButton />
-            <WatchlistButton />
-            <WalletButton />
-            <SiteMenu />
-          </>
-        }
-      />
+    <PublicChrome
+      header={
+        <>
+          <a href="#main" className={headerStyles["skip"]}>
+            Skip to content
+          </a>
+          <AppHeader
+            stats={<HeaderMarketStats />}
+            primaryNav={<PrimaryNav />}
+            search={<GlobalSearch />}
+            actions={
+              <>
+                <IntroButton />
+                <WatchlistButton />
+                <WalletButton />
+                <SiteMenu />
+              </>
+            }
+          />
+        </>
+      }
+      footer={
+        <>
+          <HapticFeedback />
+          <SiteFooter />
+          <PrimaryNav variant="bottom" />
+        </>
+      }
+    >
       {children}
-      <HapticFeedback />
-      <SiteFooter />
-      <PrimaryNav variant="bottom" />
-    </>
+    </PublicChrome>
   );
 
   return (
