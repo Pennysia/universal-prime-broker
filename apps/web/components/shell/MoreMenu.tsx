@@ -32,7 +32,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
   const isActive = isMoreRoute(pathname);
   const close = () => setOpen(false);
   const iconSize = bottom ? 22 : 15;
-  const chevSize = bottom ? 11 : 12;
 
   return (
     <div
@@ -70,24 +69,22 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         ) : null}
         <span className={navStyles["labelRow"]}>
           <span className={navStyles["navLabel"]}>More</span>
-          <svg
-            className={cx(
-              navStyles["chev"],
-              bottom && navStyles["chevSm"],
-              shown && navStyles["chevOpen"],
-            )}
-            width={chevSize}
-            height={chevSize}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          {!bottom ? (
+            <svg
+              className={cx(navStyles["chev"], shown && navStyles["chevOpen"])}
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          ) : null}
         </span>
       </button>
 

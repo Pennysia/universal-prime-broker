@@ -195,7 +195,9 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     );
     expect(readShell("./PrimaryNav.module.css")).toContain("height: 52px;");
     expect(readShell("../wallet/Wallet.module.css")).toContain("height: 34px;");
-    expect(markup(<PrimaryNav pathname="/" variant="bottom" />)).toContain('width="22"');
+    const bottomNavHtml = markup(<PrimaryNav pathname="/" variant="bottom" />);
+    expect(bottomNavHtml).toContain('width="22"');
+    expect(bottomNavHtml).not.toContain("m6 9 6 6 6-6");
     expect(readShell("./PrimaryNav.module.css")).toContain("gap: 24px;");
     expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");
     expect(readShell("./PrimaryNav.module.css")).toContain(
