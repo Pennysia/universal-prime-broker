@@ -5,6 +5,7 @@
 
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import type { LaunchpadToken } from "../../components/markets/types";
 import {
   CATEGORY_BY_SYMBOL,
   categoryLabelOf,
@@ -57,6 +58,9 @@ export interface EnrichedToken
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
   readonly sparkline24h: readonly number[] | null;
+  /** True for reviewed verified tokens; false for unverified launchpad discoveries. */
+  readonly verified?: boolean;
+  readonly launchpad?: LaunchpadToken | null;
 }
 
 type MarketLookup =
@@ -104,6 +108,7 @@ export function enrichTokens(
       sparkline7d,
       sparkline24h,
       observedAt: market?.observedAt ?? null,
+      verified: true,
     };
   });
 }
@@ -285,9 +290,8 @@ export function categoryIndex(
     for (let m = 0; m < active.length; m++) {
       const s = active[m]?.sparkline24h;
       if (!s) continue;
-      const offset = s.length - len;
-      const start = s[offset] ?? 1;
-      acc += (weights[m] ?? 0) * (((s[offset + i] ?? start) / start) * 100);
+      const start = s[s.length - len] ?? 1;
+      acc += (weights[m] ?? 0) * (((s[s.length - len + i] ?? start) / start) * 100);
     }
     return acc / weightSum;
   });

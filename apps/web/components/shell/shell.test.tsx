@@ -249,15 +249,34 @@ describe("nextHeaderHidden", () => {
     expect(
       nextHeaderHidden(false, { scrollY: 400, lastY: 300, accumDelta: 20, pinned: true }),
     ).toEqual({ hidden: false, accumDelta: 0 });
+
+    // While a page sticky toolbar suppresses the header, scrolling up never reveals it.
+    expect(
+      nextHeaderHidden(true, {
+        scrollY: 300,
+        lastY: 340,
+        accumDelta: 0,
+        pinned: false,
+        suppressed: true,
+      }),
+    ).toEqual({ hidden: true, accumDelta: 0 });
+    expect(
+      nextHeaderHidden(true, {
+        scrollY: 120,
+        lastY: 160,
+        accumDelta: 0,
+        pinned: false,
+        suppressed: false,
+      }),
+    ).toEqual({ hidden: false, accumDelta: 0 });
   });
 
-  it("scopes top and footer navbar scroll-hide strictly to tablet/mobile viewports (<= 1024px)", () => {
+  it("enables top navbar scroll-hide across desktop and mobile while keeping footer nav mobile-only", () => {
     expect(HEADER_MOBILE_MEDIA).toBe("(max-width: 1024px)");
     const headerCss = readFileSync(join(import.meta.dirname, "AppHeader.module.css"), "utf8");
     const headerIdx = headerCss.indexOf("@media (max-width: 1024px)");
     expect(headerIdx).toBeGreaterThan(0);
-    expect(headerCss.slice(0, headerIdx)).not.toContain(".headerHidden");
-    expect(headerCss.slice(headerIdx)).toContain(".headerHidden");
+    expect(headerCss.slice(0, headerIdx)).toContain(".headerHidden");
 
     const navCss = readFileSync(join(import.meta.dirname, "PrimaryNav.module.css"), "utf8");
     const navIdx = navCss.indexOf("@media (max-width: 1024px)");

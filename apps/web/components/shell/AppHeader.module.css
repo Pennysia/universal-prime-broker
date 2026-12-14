@@ -20,6 +20,11 @@
   --header-active-h: var(--header-stuck-h);
 }
 
+.headerHidden {
+  transform: translateY(calc(-100% - 1px));
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .header,
   .topBar {
@@ -157,11 +162,6 @@
 }
 
 @media (max-width: 1024px) {
-  .headerHidden {
-    transform: translateY(calc(-100% - 1px));
-    will-change: transform;
-  }
-
   .main {
     grid-template-columns: 1fr auto auto;
     grid-template-areas: "left search account";

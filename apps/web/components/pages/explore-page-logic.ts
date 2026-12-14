@@ -52,7 +52,7 @@ export function defaultSortForFeed(feed: ExploreFeedTab): ExploreSort {
   return "mcap";
 }
 
-/** Filters and orders tokens by main feed tab, category, search query, and optional sort override. */
+/** Filters and orders tokens by main feed tab, category, search query, verified flag, and optional sort override. */
 export function filterAndOrderExploreTokens(
   tokens: readonly EnrichedToken[],
   opts: {
@@ -60,10 +60,12 @@ export function filterAndOrderExploreTokens(
     readonly category: ExploreCategoryFilter;
     readonly query: string;
     readonly sortOverride: ExploreSort | null;
+    readonly verifiedOnly?: boolean;
   },
 ): EnrichedToken[] {
   const q = opts.query.trim().toLowerCase();
   const base = tokens.filter((t) => {
+    if (opts.verifiedOnly === true && t.verified === false) return false;
     if (opts.category !== "all" && t.category !== opts.category) return false;
     if (q === "") return true;
     return (
@@ -145,25 +147,33 @@ function sortByExplicit(tokens: readonly EnrichedToken[], sort: ExploreSort): En
   );
 }
 
-/** Parses `/explore?tab=...&cat=...` into validated feed and category state. */
+/** Parses `/explore?tab=...&cat=...&verified=1` into validated feed, category, and verified state. */
 export function parseExploreUrl(search: string): {
   readonly feed: ExploreFeedTab;
   readonly category: ExploreCategoryFilter;
+  readonly verifiedOnly: boolean;
 } {
   const qs = new URLSearchParams(search);
   const rawTab = (qs.get("tab") ?? "").toLowerCase();
   const rawCat = (qs.get("cat") ?? "").toLowerCase();
+  const rawVerified = (qs.get("verified") ?? "").toLowerCase();
   return {
     feed: FEED_SET.has(rawTab) ? (rawTab as ExploreFeedTab) : "all",
     category: CAT_SET.has(rawCat) ? (rawCat as ExploreCategoryFilter) : "all",
+    verifiedOnly: rawVerified === "1" || rawVerified === "true",
   };
 }
 
 /** Builds clean shareable `/explore?...` URL omitting default values. */
-export function buildExploreUrl(feed: ExploreFeedTab, category: ExploreCategoryFilter): string {
+export function buildExploreUrl(
+  feed: ExploreFeedTab,
+  category: ExploreCategoryFilter,
+  verifiedOnly = false,
+): string {
   const qs = new URLSearchParams();
   if (feed !== "all") qs.set("tab", feed);
-  if (feed !== "new" && category !== "all") qs.set("cat", category);
+  if (category !== "all") qs.set("cat", category);
+  if (verifiedOnly) qs.set("verified", "1");
   const q = qs.toString();
   return q.length > 0 ? `/explore?${q}` : "/explore";
 }

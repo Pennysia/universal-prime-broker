@@ -7,11 +7,26 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { formatDecimalUsd } from "../markets/markets-model";
+import type { LaunchpadToken, TokenGateGrade } from "../markets/types";
+import { formatDexName, formatLaunchpadAge, launchpadGateCounts } from "../pages/explore-launchpad";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenCard.module.css";
+
+const GATE_LABEL: Readonly<Record<TokenGateGrade, string>> = {
+  pass: "Pass",
+  caution: "Caution",
+  reject: "Reject",
+};
+
+const GATE_CLASS: Readonly<Record<TokenGateGrade, string>> = {
+  pass: "gatePass",
+  caution: "gateCaution",
+  reject: "gateReject",
+};
 
 export interface TokenCardProps {
   readonly token: EnrichedToken;
@@ -19,26 +34,40 @@ export interface TokenCardProps {
   readonly edgeToEdge?: boolean;
   /** Omit MCap and Holders (used inside the search dropdown strip: price, 24h %, and chart only). */
   readonly compact?: boolean;
+  /** Opens embedded safety screening & research drawer for newly listed launchpad tokens. */
+  readonly onInspectSafety?: (token: LaunchpadToken) => void;
 }
 
-/** Storefront token card: 40px logo, verified badge, price, 24h % (plus optional MCap/Holders), and DotSpark. */
-export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenCardProps) {
+/** Storefront token card: 40px logo, verified/safety status, price, 24h %, DotSpark (or embedded launchpad screening), and stats. */
+export function TokenCard({
+  token,
+  edgeToEdge = false,
+  compact = false,
+  onInspectSafety,
+}: TokenCardProps) {
+  const isVerified = token.verified !== false;
+  const launchpad = token.launchpad ?? null;
+  const href = isVerified ? tokenPath(token.symbol) : tokenPath(token.mint);
+  const gateCounts = launchpad ? launchpadGateCounts(launchpad) : null;
+
   return (
     <div className={cx(styles["wrap"], edgeToEdge && styles["edge"])}>
-      <Link href={tokenPath(token.symbol)} className={styles["card"]} prefetch={false}>
+      <Link href={href} className={styles["card"]} prefetch={false}>
         <span className={styles["head"]}>
           <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={40} />
           <span className={styles["id"]}>
             <span className={styles["nameRow"]}>
               <span className={styles["name"]}>{token.name}</span>
-              {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-              <img
-                className={styles["verified"]}
-                src="/brand/verified-badge.png"
-                width={18}
-                height={18}
-                alt="Verified"
-              />
+              {isVerified ? (
+                // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                <img
+                  className={styles["verified"]}
+                  src="/brand/verified-badge.png"
+                  width={18}
+                  height={18}
+                  alt="Verified"
+                />
+              ) : null}
             </span>
             <span className={styles["sym"]}>{token.symbol}</span>
           </span>
@@ -46,28 +75,48 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
 
         <span className={styles["priceRow"]}>
           <data className={styles["price"]} value={token.priceUsd ?? undefined}>
-            {formatUsd(token.priceUsd)}
+            {launchpad !== null ? formatDecimalUsd(launchpad.priceUsd) : formatUsd(token.priceUsd)}
           </data>
-          <ChangeBadge
-            value={token.change24hPct}
-            variant="arrow"
-            className={styles["change"] ?? ""}
-          />
+          {launchpad !== null ? (
+            <span className={styles["ageBadge"]}>
+              {formatDexName(launchpad.dex)} ·{" "}
+              {formatLaunchpadAge(launchpad.createdAt, launchpad.observedAt)}
+            </span>
+          ) : (
+            <ChangeBadge
+              value={token.change24hPct}
+              variant="arrow"
+              className={styles["change"] ?? ""}
+            />
+          )}
         </span>
 
-        <DotSpark
-          values={token.sparkline24h ?? token.sparkline7d}
-          change={token.change24hPct}
-          size="card"
-          className={styles["spark"] ?? ""}
-          label={`24-hour trend for ${token.name}`}
-        />
+        {launchpad !== null && gateCounts !== null ? (
+          <span className={styles["screenSlot"]}>
+            <span className={styles["screenTop"]}>
+              <span className={cx(styles["gatePill"], styles[GATE_CLASS[launchpad.gates.grade]])}>
+                {GATE_LABEL[launchpad.gates.grade]} · {gateCounts.passed}/{gateCounts.total}
+              </span>
+            </span>
+            <span className={styles["screenReason"]}>
+              {launchpad.gates.reasons[0] ?? "All on-chain safety gates verified"}
+            </span>
+          </span>
+        ) : (
+          <DotSpark
+            values={token.sparkline24h ?? token.sparkline7d}
+            change={token.change24hPct}
+            size="card"
+            className={styles["spark"] ?? ""}
+            label={`24-hour trend for ${token.name}`}
+          />
+        )}
 
         {!compact ? (
           <span className={styles["bodyTop"]}>
             <span className={styles["meta"]}>
               <span className={styles["stat"]}>
-                <span className={styles["mcapLabel"]}>MCap</span>
+                <span className={styles["mcapLabel"]}>{launchpad ? "FDV" : "MCap"}</span>
                 {formatCompact(token.marketCapUsd)}
               </span>
               <span className={styles["sep"]} aria-hidden="true" />
@@ -106,6 +155,16 @@ export function TokenCard({ token, edgeToEdge = false, compact = false }: TokenC
           </span>
         ) : null}
       </Link>
+      {launchpad !== null && onInspectSafety !== undefined ? (
+        <button
+          type="button"
+          className={styles["researchBtn"]}
+          aria-label={`Inspect safety research for ${token.symbol}`}
+          onClick={() => onInspectSafety(launchpad)}
+        >
+          Research
+        </button>
+      ) : null}
       <BookmarkButton mint={token.mint} symbol={token.symbol} className={styles["bookmark"]} />
     </div>
   );

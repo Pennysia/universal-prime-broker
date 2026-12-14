@@ -8,6 +8,15 @@ import {
 } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import { formatDecimalUsd } from "../markets/markets-model";
+import type { LaunchpadToken } from "../markets/types";
+import {
+  formatDexName,
+  formatLaunchpadAge,
+  LAUNCHPAD_GATE_CLASS,
+  LAUNCHPAD_GATE_LABEL,
+  launchpadGateCounts,
+} from "../pages/explore-launchpad";
 import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { ProviderLogoStack } from "../ui/ProviderLogoStack";
 import { SortTriangles } from "../ui/SortTriangles";
@@ -42,13 +51,9 @@ const SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
 };
 
 /** Cycles a table column sort: desc -> asc -> cleared. */
-export function nextListSort(
-  current: ListColumnSort | null,
-  key: ListSortKey,
-): ListColumnSort | null {
-  if (current === null || current.key !== key) return { key, dir: "desc" };
-  if (current.dir === "desc") return { key, dir: "asc" };
-  return null;
+export function nextListSort(cur: ListColumnSort | null, key: ListSortKey): ListColumnSort | null {
+  if (cur === null || cur.key !== key) return { key, dir: "desc" };
+  return cur.dir === "desc" ? { key, dir: "asc" } : null;
 }
 
 function numericField(token: EnrichedToken, key: ListSortKey): number | null {
@@ -115,16 +120,19 @@ export interface TokenListProps {
   readonly onSort?: (key: ListSortKey) => void;
   readonly onResetSort?: () => void;
   readonly activeProviders?: readonly ProviderId[] | null;
+  readonly onInspectSafety?: (token: LaunchpadToken) => void;
 }
 
-/** 12-column sortable market list view with leading bookmark, Buy Flow bar, liquidity, holders, DotSpark, and live provider logos. */
+/** 12-column sortable market list view with leading bookmark, Buy Flow bar, liquidity, holders, DotSpark/screening, and live provider logos. */
 export function TokenList({
   tokens,
   sort = null,
   onSort,
   onResetSort,
   activeProviders = null,
+  onInspectSafety,
 }: TokenListProps) {
+  const hasLaunchpad = tokens.some((t) => t.launchpad != null);
   return (
     <div className={styles["list"]}>
       <div className={cx(styles["row"], styles["head"])}>
@@ -162,14 +170,26 @@ export function TokenList({
           sort={sort}
           onSort={onSort}
         />
-        <span className={cx(styles["end"], styles["hideSm"])}>Chart</span>
+        <span className={cx(styles["end"], styles["hideSm"])}>
+          {hasLaunchpad ? "Safety" : "Chart"}
+        </span>
         <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>Providers</span>
       </div>
 
       <ol className={styles["rows"]}>
-        {tokens.map((token, idx) => (
-          <li key={token.mint} className={styles["item"]}>
-            <Link href={tokenPath(token.symbol)} className={styles["row"]} prefetch={false}>
+        {tokens.map((token, idx) => {
+          const isVerified = token.verified !== false;
+          const launchpad = token.launchpad ?? null;
+          const href = isVerified ? tokenPath(token.symbol) : tokenPath(token.mint);
+          const counts = launchpad ? launchpadGateCounts(launchpad) : null;
+          const priceText =
+            launchpad !== null ? formatDecimalUsd(launchpad.priceUsd) : formatUsd(token.priceUsd);
+          const subtitle =
+            launchpad !== null
+              ? `${token.name} · ${formatDexName(launchpad.dex)} · ${formatLaunchpadAge(launchpad.createdAt, launchpad.observedAt)}`
+              : token.name;
+          const cells = (
+            <>
               <span aria-hidden="true" />
               <span className={cx(styles["muted"], styles["num"], styles["hideSm"])}>
                 {idx + 1}
@@ -178,22 +198,28 @@ export function TokenList({
                 <TokenLogo url={token.logoUrl} mint={token.mint} symbol={token.symbol} size={32} />
                 <span className={styles["names"]}>
                   <span className={styles["symRow"]}>
-                    <span className={styles["sym"]}>{token.symbol}</span>
-                    {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-                    <img
-                      className={styles["verified"]}
-                      src="/brand/verified-badge.png"
-                      width={17}
-                      height={17}
-                      alt="Verified"
-                    />
+                    {launchpad !== null ? (
+                      <Link href={href} className={styles["rowOverlayLink"]} prefetch={false}>
+                        <span className={styles["sym"]}>{token.symbol}</span>
+                      </Link>
+                    ) : (
+                      <span className={styles["sym"]}>{token.symbol}</span>
+                    )}
+                    {isVerified ? (
+                      // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                      <img
+                        className={styles["verified"]}
+                        src="/brand/verified-badge.png"
+                        width={17}
+                        height={17}
+                        alt="Verified"
+                      />
+                    ) : null}
                   </span>
-                  <span className={styles["name"]}>{token.name}</span>
+                  <span className={styles["name"]}>{subtitle}</span>
                 </span>
               </span>
-              <span className={cx(styles["end"], styles["num"], styles["price"])}>
-                {formatUsd(token.priceUsd)}
-              </span>
+              <span className={cx(styles["end"], styles["num"], styles["price"])}>{priceText}</span>
               <span className={cx(styles["end"], styles["num"])}>
                 <ChangeBadge
                   value={token.change24hPct}
@@ -219,26 +245,52 @@ export function TokenList({
                 {formatCompactCount(token.holders)}
               </span>
               <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
-                <DotSpark
-                  values={token.sparkline24h ?? token.sparkline7d}
-                  change={token.change24hPct}
-                  size="mini"
-                  grid={LIST_DOT_GRID}
-                  className={styles["spark"] ?? ""}
-                  label={`24-hour trend for ${token.name}`}
-                />
+                {launchpad !== null && counts !== null ? (
+                  <button
+                    type="button"
+                    className={cx(
+                      styles["gateBtn"],
+                      styles[LAUNCHPAD_GATE_CLASS[launchpad.gates.grade]],
+                    )}
+                    aria-label={`Inspect safety research for ${token.symbol}`}
+                    onClick={() => onInspectSafety?.(launchpad)}
+                  >
+                    {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
+                  </button>
+                ) : (
+                  <DotSpark
+                    values={token.sparkline24h ?? token.sparkline7d}
+                    change={token.change24hPct}
+                    size="mini"
+                    grid={LIST_DOT_GRID}
+                    className={styles["spark"] ?? ""}
+                    label={`24-hour trend for ${token.name}`}
+                  />
+                )}
               </span>
               <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
                 <ProviderLogoStack providers={activeProviders} />
               </span>
-            </Link>
-            <BookmarkButton
-              mint={token.mint}
-              symbol={token.symbol}
-              className={styles["bookmark"]}
-            />
-          </li>
-        ))}
+            </>
+          );
+
+          return (
+            <li key={token.mint} className={styles["item"]}>
+              {launchpad !== null ? (
+                <div className={cx(styles["row"], styles["launchpadRow"])}>{cells}</div>
+              ) : (
+                <Link href={href} className={styles["row"]} prefetch={false}>
+                  {cells}
+                </Link>
+              )}
+              <BookmarkButton
+                mint={token.mint}
+                symbol={token.symbol}
+                className={styles["bookmark"]}
+              />
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

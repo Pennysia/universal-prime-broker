@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 export const HEADER_MOBILE_MEDIA = "(max-width: 1024px)";
+export const HEADER_SUPPRESS_EVENT = "upb:header-suppress";
 export const STATS_SHOW_Y = 4;
 export const STATS_HIDE_Y = 48;
 export const HEADER_TOP_ZONE_PX = 64;
@@ -16,6 +17,8 @@ export interface HeaderScrollSample {
   readonly lastY: number;
   readonly accumDelta: number;
   readonly pinned: boolean;
+  /** True while a page-level sticky control bar takes over as the top bar; keeps header hidden even on upward scroll. */
+  readonly suppressed?: boolean;
 }
 
 export interface HeaderScrollNext {
@@ -23,15 +26,47 @@ export interface HeaderScrollNext {
   readonly accumDelta: number;
 }
 
+export interface HeaderScrollOptions {
+  /** Restrict scroll-hide to tablet/mobile viewports (<= 1024px), used by the bottom footer nav. */
+  readonly mobileOnly?: boolean;
+  /** Keep hidden whenever a sticky page toolbar suppresses the top header. */
+  readonly respectSuppress?: boolean;
+}
+
+/** True when a sticky page bar (e.g. `/explore` toolbar) is actively replacing the top navbar. */
+export function isHeaderSuppressed(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.dataset["headerSuppressed"] === "true";
+}
+
+/** Signals the global topbar to stay hidden while a page-level sticky toolbar is pinned. */
+export function setHeaderSuppressed(suppressed: boolean): void {
+  if (typeof document === "undefined") return;
+  const prev = document.documentElement.dataset["headerSuppressed"] === "true";
+  if (prev === suppressed) return;
+  if (suppressed) {
+    document.documentElement.dataset["headerSuppressed"] = "true";
+  } else {
+    delete document.documentElement.dataset["headerSuppressed"];
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(HEADER_SUPPRESS_EVENT));
+  }
+}
+
 /**
  * Pure scroll-direction state transition for the sticky sliding header:
- * hides on deliberate downward scroll past the top zone, reveals on upward scroll,
- * ignores jitter, and always stays visible near the top or when a header menu/input is active.
+ * hides on deliberate downward scroll past the stats ticker, reveals on upward scroll,
+ * stays hidden while a page-level sticky bar suppresses it, ignores jitter, and always stays
+ * visible near the top or when a header menu/input is active.
  */
 export function nextHeaderHidden(
   prevHidden: boolean,
   sample: HeaderScrollSample,
 ): HeaderScrollNext {
+  if (sample.suppressed === true) {
+    return { hidden: true, accumDelta: 0 };
+  }
   if (sample.pinned || sample.scrollY <= HEADER_TOP_ZONE_PX) {
     return { hidden: false, accumDelta: 0 };
   }
@@ -60,8 +95,12 @@ function isHeaderPinned(el: HTMLElement | null): boolean {
   return active !== null && active.tagName === "INPUT" && el.contains(active);
 }
 
-/** Tracks mobile/tablet (<= 1024px) scroll direction via rAF-throttled listener to slide-hide/reveal bars. */
-export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boolean {
+/** Tracks scroll direction via rAF-throttled listener to slide-hide/reveal navigation bars. */
+export function useHeaderScroll(
+  headerRef: RefObject<HTMLElement | null>,
+  options: HeaderScrollOptions = {},
+): boolean {
+  const { mobileOnly = false, respectSuppress = true } = options;
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);
   const hiddenRef = useRef(false);
@@ -77,62 +116,77 @@ export function useHeaderScroll(headerRef: RefObject<HTMLElement | null>): boole
 
   useEffect(() => {
     const mq =
-      typeof window.matchMedia === "function" ? window.matchMedia(HEADER_MOBILE_MEDIA) : null;
-    let isMobile = mq?.matches ?? false;
+      mobileOnly && typeof window.matchMedia === "function"
+        ? window.matchMedia(HEADER_MOBILE_MEDIA)
+        : null;
+    let active = mobileOnly ? (mq?.matches ?? false) : true;
     lastYRef.current = window.scrollY;
     let frame = 0;
+
+    const applyHidden = (nextHidden: boolean) => {
+      if (nextHidden !== hiddenRef.current) {
+        hiddenRef.current = nextHidden;
+        setHidden(nextHidden);
+      }
+    };
 
     const resetVisible = () => {
       accumRef.current = 0;
       lastYRef.current = window.scrollY;
-      if (hiddenRef.current) {
-        hiddenRef.current = false;
-        setHidden(false);
-      }
+      applyHidden(false);
     };
 
-    if (!isMobile) resetVisible();
+    if (!active) resetVisible();
 
     const update = () => {
       frame = 0;
-      if (!isMobile) {
+      if (!active) {
         resetVisible();
         return;
       }
       const scrollY = window.scrollY;
+      const suppressed = respectSuppress && isHeaderSuppressed();
       const next = nextHeaderHidden(hiddenRef.current, {
         scrollY,
         lastY: lastYRef.current,
         accumDelta: accumRef.current,
         pinned: isHeaderPinned(headerRef.current),
+        suppressed,
       });
       lastYRef.current = scrollY;
       accumRef.current = next.accumDelta;
-      if (next.hidden !== hiddenRef.current) {
-        hiddenRef.current = next.hidden;
-        setHidden(next.hidden);
-      }
+      applyHidden(next.hidden);
     };
 
     const onScroll = () => {
-      if (!isMobile) return;
+      if (!active) return;
       if (frame === 0) frame = window.requestAnimationFrame(update);
     };
 
+    const onSuppressChange = () => {
+      if (!active || !respectSuppress) return;
+      const suppressed = isHeaderSuppressed();
+      lastYRef.current = window.scrollY;
+      accumRef.current = 0;
+      applyHidden(suppressed);
+    };
+
     const onMediaChange = (event: MediaQueryListEvent) => {
-      isMobile = event.matches;
-      if (!isMobile) resetVisible();
+      active = event.matches;
+      if (!active) resetVisible();
       else lastYRef.current = window.scrollY;
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    if (respectSuppress) window.addEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
     mq?.addEventListener("change", onMediaChange);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      if (respectSuppress) window.removeEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
       mq?.removeEventListener("change", onMediaChange);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
-  }, [headerRef]);
+  }, [headerRef, mobileOnly, respectSuppress]);
 
   return hidden;
 }

@@ -3,12 +3,39 @@ import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
+import type { LaunchpadToken } from "../markets/types";
 import { ExplorePageView } from "./ExplorePageView";
+import { launchpadToEnrichedToken } from "./explore-launchpad";
 import {
   buildExploreUrl,
   filterAndOrderExploreTokens,
   parseExploreUrl,
 } from "./explore-page-logic";
+import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
+
+const SAMPLE_LAUNCHPAD: LaunchpadToken = {
+  mint: "CpLZeXgWWSt3EqEPtqGGxMKNngK2yfJU1oBdXCUfMtSq",
+  symbol: "LAUNCH",
+  name: "Launchpad Test",
+  poolAddress: "Gi1q5ZtNKAfdrix5EJEjVxg8P3kMGZ2UFNJbPwqqn1V1",
+  dex: "pumpswap",
+  program: "spl-token",
+  priceUsd: "0.00042",
+  liquidityUsd: 45_000,
+  volume24hUsd: 120_000,
+  fdvUsd: 420_000,
+  holders: 512,
+  top10HoldersPct: 18.4,
+  mintAuthority: null,
+  freezeAuthority: null,
+  extensions: null,
+  advisoryStatus: "none",
+  createdAt: 1_797_000_000_000,
+  observedAt: 1_797_000_180_000,
+  fetchedAt: 1_797_000_180_000,
+  source: { id: "geckoterminal", endpoint: "GT solana new_pools" },
+  gates: { passed: true, grade: "pass", flags: [], reasons: [] },
+};
 
 const SOL = REVIEWED_TOKENS.find((t) => t.symbol === "SOL");
 const JUP = REVIEWED_TOKENS.find((t) => t.symbol === "JUP");
@@ -134,11 +161,24 @@ describe("Explore tokens page (/explore)", () => {
     expect(memes.some((t) => t.symbol === "BONK")).toBe(true);
   });
 
-  it("round-trips shareable /explore?tab=&cat= URLs and renders grid & list views with zero inline styles", () => {
-    const parsed = parseExploreUrl("?tab=gainers&cat=meme");
-    expect(parsed).toEqual({ feed: "gainers", category: "meme" });
-    expect(buildExploreUrl("gainers", "meme")).toBe("/explore?tab=gainers&cat=meme");
-    expect(buildExploreUrl("all", "all")).toBe("/explore");
+  it("round-trips shareable /explore?tab=&cat=&verified= URLs and renders unified sticky toolbar, Verified filter, and embedded Newly Listed screening", () => {
+    const parsed = parseExploreUrl("?tab=gainers&cat=meme&verified=1");
+    expect(parsed).toEqual({ feed: "gainers", category: "meme", verifiedOnly: true });
+    expect(buildExploreUrl("gainers", "meme", true)).toBe(
+      "/explore?tab=gainers&cat=meme&verified=1",
+    );
+    expect(buildExploreUrl("all", "all", false)).toBe("/explore");
+
+    const launchpadEnriched = launchpadToEnrichedToken(SAMPLE_LAUNCHPAD, new Map());
+    expect(launchpadEnriched.verified).toBe(false);
+    const verifiedFiltered = filterAndOrderExploreTokens([launchpadEnriched], {
+      feed: "new",
+      category: "all",
+      query: "",
+      sortOverride: null,
+      verifiedOnly: true,
+    });
+    expect(verifiedFiltered).toHaveLength(0);
 
     const gridHtml = markup(
       <ApiProvider>
@@ -153,7 +193,8 @@ describe("Explore tokens page (/explore)", () => {
       ">Top Gainers<",
       ">Top Losers<",
       ">Newly Listed<",
-      "All categories",
+      'aria-label="Category: All categories"',
+      "Verified only",
       'aria-label="Grid view"',
       'aria-label="List view"',
     ]) {
@@ -171,5 +212,41 @@ describe("Explore tokens page (/explore)", () => {
     expect(listHtml).toContain('aria-label="Reset sort to default order"');
     expect(listHtml).toContain('viewBox="0 0 8 12"');
     expect(listHtml).not.toMatch(/ style\s*=/);
+
+    const newGridHtml = markup(
+      <ApiProvider>
+        <ExplorePageView
+          initialFeed="new"
+          initialView="grid"
+          initialNewTokens={[SAMPLE_LAUNCHPAD]}
+        />
+      </ApiProvider>,
+    );
+    expect(newGridHtml).toContain("LAUNCH");
+    expect(newGridHtml).toContain("PumpSwap");
+    expect(newGridHtml).toContain("Research");
+    expect(newGridHtml).toContain(`href="/t/${SAMPLE_LAUNCHPAD.mint}"`);
+    expect(newGridHtml).not.toContain("/brand/verified-badge.png");
+    expect(newGridHtml).not.toMatch(/ style\s*=/);
+
+    const newListHtml = markup(
+      <ApiProvider>
+        <ExplorePageView
+          initialFeed="new"
+          initialView="list"
+          initialNewTokens={[SAMPLE_LAUNCHPAD]}
+        />
+      </ApiProvider>,
+    );
+    expect(newListHtml).toContain(">Safety<");
+    expect(newListHtml).toContain("Pass 5/5");
+    expect(newListHtml).not.toMatch(/ style\s*=/);
+
+    const drawerHtml = markup(
+      <LaunchpadResearchDrawer token={SAMPLE_LAUNCHPAD} onClose={() => undefined} />,
+    );
+    expect(drawerHtml).toContain("Fail-closed safety screening");
+    expect(drawerHtml).toContain("Open token &amp; trade →");
+    expect(drawerHtml).not.toMatch(/ style\s*=/);
   });
 });

@@ -184,7 +184,7 @@ export function PrimaryNav({
   const exploreActive = active !== null && EXPLORE_ACTIVE_HREFS.has(active);
   const bottom = variant === "bottom";
   const navRef = useRef<HTMLElement>(null);
-  const scrollHidden = useHeaderScroll(navRef);
+  const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
   const bottomHidden = bottom && scrollHidden;
   const iconSize = bottom ? 19 : 15;
 
