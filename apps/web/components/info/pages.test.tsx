@@ -105,25 +105,27 @@ describe("Pennysia token and informational pages", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders /how-it-works Guide & FAQ as vertically stacked sections with Show More toggles and no duplicate footer links", () => {
+  it("renders /how-it-works in two-column sidebar FAQ layout with topics, breadcrumb, and Q&A articles", () => {
     const html = markup(<HowItWorksPage />);
-    expect(html).toContain("<h1>Guide &amp; FAQ</h1>");
-    expect(html).toContain("43 spot sources and 8 perpetual");
-    expect(html).not.toContain("0 perps venues");
+    expect(html).toContain('aria-label="FAQ topics"');
+    expect(html).toContain('aria-label="Breadcrumb"');
+    expect(html).toContain("All Topics");
+    expect(html).toContain("43 independent spot liquidity sources and 8 perpetual");
+    expect(html).not.toContain("0 perpetual");
     for (const expected of [
-      'id="overview"',
-      'id="safety"',
-      'id="methodology"',
-      'id="faq"',
-      ">How it works<",
-      ">Safety &amp; Fees<",
-      ">Methodology<",
-      ">FAQ &amp; Troubleshooting<",
-      ">Show More<",
+      "Frequently Asked Questions",
+      "Getting Started",
+      "Spot Swaps &amp; Routing",
+      "Perpetual Futures",
+      "Fees &amp; Pricing",
+      "Safety &amp; Security",
+      "Fill Report &amp; Methodology",
+      "Troubleshooting",
+      "What is Pennysia?",
+      "Does Pennysia ever hold my funds or private keys?",
     ]) {
       expect(html).toContain(expected);
     }
-    expect(html).not.toContain('aria-label="Guide sections"');
     expect(html).not.toContain('href="/providers"');
     expect(html).not.toContain('href="/terms"');
     expect(html).not.toContain('href="/privacy"');
