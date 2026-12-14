@@ -95,7 +95,6 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
       "Deep liq",
       "68%",
       "watchlist",
-      "Set alert for SOL",
       "Risk",
       "Trade →",
       "Data provided by",

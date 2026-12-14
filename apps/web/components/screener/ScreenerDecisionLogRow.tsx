@@ -9,9 +9,7 @@ import styles from "./Screener.module.css";
 export interface ScreenerDecisionLogRowProps {
   readonly entry: DecisionLogEntry;
   readonly saved: boolean;
-  readonly hasAlert: boolean;
   readonly onToggleBookmark: (mint: string) => void;
-  readonly onOpenAlert: (entry: DecisionLogEntry) => void;
 }
 
 function verdictPillClass(verdict: DecisionLogEntry["evaluation"]["verdict"]): string {
@@ -24,13 +22,11 @@ function formatUtcTime(ms: number): string {
   return `${new Date(ms).toISOString().slice(11, 19)} UTC`;
 }
 
-/** Single row of the interactive Stage 4 Decision Log table with Stage 5 action controls. */
+/** Single row of the interactive Decision Log table. */
 export function ScreenerDecisionLogRow({
   entry,
   saved,
-  hasAlert,
   onToggleBookmark,
-  onOpenAlert,
 }: ScreenerDecisionLogRowProps) {
   const ev = entry.evaluation;
   const tradeKey = entry.reviewedSymbol ?? entry.baseTokenMint;
@@ -93,23 +89,14 @@ export function ScreenerDecisionLogRow({
       <td className={styles["num"]}>
         <div className={styles["actionsCell"]}>
           {entry.baseTokenMint !== null ? (
-            <>
-              <button
-                type="button"
-                className={cx(styles["inspectBtn"], saved && styles["inspectBtnActive"])}
-                aria-pressed={saved}
-                onClick={() => onToggleBookmark(entry.baseTokenMint as string)}
-              >
-                {saved ? "Saved ★" : "Bookmark"}
-              </button>
-              <button
-                type="button"
-                className={cx(styles["inspectBtn"], hasAlert && styles["inspectBtnActive"])}
-                onClick={() => onOpenAlert(entry)}
-              >
-                {hasAlert ? "Alert ✓" : "Set alert"}
-              </button>
-            </>
+            <button
+              type="button"
+              className={cx(styles["inspectBtn"], saved && styles["inspectBtnActive"])}
+              aria-pressed={saved}
+              onClick={() => onToggleBookmark(entry.baseTokenMint as string)}
+            >
+              {saved ? "Saved ★" : "Bookmark"}
+            </button>
           ) : null}
           {tradeHref !== null ? (
             <Link href={tradeHref} className={styles["tradeLink"]}>

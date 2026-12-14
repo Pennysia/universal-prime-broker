@@ -2,9 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useBookmarks } from "../../lib/market/bookmarks";
-import { formatDefaultAlertTarget, useScreenerAlerts } from "../../lib/market/screener-alerts";
 import { cx } from "../../lib/ui/cx";
-import { shortAddress } from "../../lib/ui/links";
 import {
   buildDecisionLogCsv,
   buildDecisionLogJson,
@@ -15,29 +13,17 @@ import {
   type VerdictFilter,
 } from "./decision-log";
 import styles from "./Screener.module.css";
-import { type AlertDraft, ScreenerAlertsPanel } from "./ScreenerAlertsPanel";
 import { ScreenerDecisionLogRow } from "./ScreenerDecisionLogRow";
 
 export interface ScreenerDecisionLogProps {
   readonly entries: readonly DecisionLogEntry[];
-  readonly observedByMint?: ReadonlyMap<
-    string,
-    { readonly priceUsd: number | null; readonly change24hPct: number | null }
-  >;
   readonly onClear?: () => void;
 }
 
-/** Interactive Stage 4 Decision Log & Stage 5 Alert/Bookmark/Trade panel for `/screener`. */
-export function ScreenerDecisionLog({
-  entries,
-  observedByMint,
-  onClear,
-}: ScreenerDecisionLogProps) {
+/** Interactive Decision Log panel for `/screener` with CSV/JSON export & Watchlist bookmarking. */
+export function ScreenerDecisionLog({ entries, onClear }: ScreenerDecisionLogProps) {
   const [filter, setFilter] = useState<VerdictFilter>("all");
-  const [draft, setDraft] = useState<AlertDraft | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
   const bookmarks = useBookmarks();
-  const alerts = useScreenerAlerts();
 
   const counts = useMemo(() => countDecisionVerdicts(entries), [entries]);
   const visible = useMemo(() => filterDecisionLog(entries, filter), [entries, filter]);
@@ -48,30 +34,6 @@ export function ScreenerDecisionLog({
     ["watch", "Watch", counts.watch],
     ["avoid", "Avoid", counts.avoid],
   ] as const satisfies readonly (readonly [VerdictFilter, string, number])[];
-
-  const openAlertComposer = (entry: DecisionLogEntry) => {
-    const mint = entry.baseTokenMint;
-    if (mint === null) return;
-    const sym = entry.reviewedSymbol ?? entry.poolName.split("/")[0]?.trim() ?? shortAddress(mint);
-    const defaultPrice = formatDefaultAlertTarget(entry.priceUsd);
-    setDraft({
-      mint,
-      symbol: sym,
-      condition: defaultPrice !== null ? "price_above" : "change_24h_abs",
-      targetStr: defaultPrice ?? "10",
-    });
-    setDraftError(null);
-  };
-
-  const submitAlert = () => {
-    if (draft === null) return;
-    if (!alerts.add(draft)) {
-      setDraftError("Enter a positive decimal target (e.g. 190 or 10).");
-      return;
-    }
-    setDraft(null);
-    setDraftError(null);
-  };
 
   return (
     <section
@@ -133,20 +95,6 @@ export function ScreenerDecisionLog({
         </div>
       </div>
 
-      <ScreenerAlertsPanel
-        rules={alerts.rules}
-        draft={draft}
-        draftError={draftError}
-        observedByMint={observedByMint}
-        onChangeDraft={(next) => {
-          setDraft(next);
-          setDraftError(null);
-        }}
-        onSubmitDraft={submitAlert}
-        onCancelDraft={() => setDraft(null)}
-        onRemoveRule={alerts.remove}
-      />
-
       <div className={styles["tableCard"]}>
         {visible.length === 0 ? (
           <p className={styles["emptyBox"]}>
@@ -168,7 +116,7 @@ export function ScreenerDecisionLog({
                   <th scope="col">Fired Rules</th>
                   <th scope="col">Reasons</th>
                   <th scope="col" className={styles["num"]}>
-                    Stage 5 Actions
+                    Actions
                   </th>
                 </tr>
               </thead>
@@ -178,11 +126,7 @@ export function ScreenerDecisionLog({
                     key={entry.id}
                     entry={entry}
                     saved={entry.baseTokenMint !== null && bookmarks.has(entry.baseTokenMint)}
-                    hasAlert={
-                      entry.baseTokenMint !== null && alerts.hasForMint(entry.baseTokenMint)
-                    }
                     onToggleBookmark={bookmarks.toggle}
-                    onOpenAlert={openAlertComposer}
                   />
                 ))}
               </tbody>

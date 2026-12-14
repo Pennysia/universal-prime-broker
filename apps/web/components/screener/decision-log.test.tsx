@@ -1,14 +1,4 @@
 import { describe, expect, it } from "vitest";
-import {
-  addScreenerAlert,
-  formatAlertCondition,
-  formatDefaultAlertTarget,
-  isAlertTriggered,
-  parsePositiveTarget,
-  readScreenerAlerts,
-  removeScreenerAlert,
-  type ScreenerAlertRule,
-} from "../../lib/market/screener-alerts";
 import type { TokenIntelPayload } from "../../lib/market/token-intel";
 import { markup } from "../../lib/ui/testing";
 import {
@@ -21,7 +11,6 @@ import {
   evaluatePoolWithIntel,
   filterDecisionLog,
 } from "./decision-log";
-import { alertTradeHref, ScreenerAlertsPanel } from "./ScreenerAlertsPanel";
 import { ScreenerDecisionLogRow } from "./ScreenerDecisionLogRow";
 import { ScreenerRiskDrawer } from "./ScreenerRiskDrawer";
 import { ScreenerTerminal } from "./ScreenerTerminal";
@@ -205,48 +194,7 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
     expect(parsed.entries.map((e) => e.verdict)).toEqual(["actionable", "avoid"]);
   });
 
-  it("parses decimal alert targets via exact bigint parser and evaluates trigger conditions accurately", () => {
-    expect(parsePositiveTarget("190.5")).toBe(190.5);
-    expect(parsePositiveTarget("0.0000125")).toBeCloseTo(0.0000125, 8);
-    expect(parsePositiveTarget("")).toBeNull();
-    expect(parsePositiveTarget("0")).toBeNull();
-    expect(parsePositiveTarget("-5")).toBeNull();
-    expect(parsePositiveTarget("abc")).toBeNull();
-
-    const above: ScreenerAlertRule = {
-      id: "1",
-      mint: SOL_MINT,
-      symbol: "SOL",
-      condition: "price_above",
-      targetStr: "185.4",
-      createdAt: NOW,
-    };
-    const below: ScreenerAlertRule = {
-      ...above,
-      id: "2",
-      condition: "price_below",
-      targetStr: "180",
-    };
-    const move: ScreenerAlertRule = {
-      ...above,
-      id: "3",
-      condition: "change_24h_abs",
-      targetStr: "5",
-    };
-
-    expect(formatAlertCondition(above)).toBe("Price ≥ $185.4");
-    expect(formatAlertCondition(below)).toBe("Price ≤ $180");
-    expect(formatAlertCondition(move)).toBe("|24h move| ≥ 5%");
-
-    expect(isAlertTriggered(above, { priceUsd: 185.4, change24hPct: 2 })).toBe(true);
-    expect(isAlertTriggered(above, { priceUsd: 185.3, change24hPct: 2 })).toBe(false);
-    expect(isAlertTriggered(below, { priceUsd: 179.9, change24hPct: -3 })).toBe(true);
-    expect(isAlertTriggered(move, { priceUsd: 185, change24hPct: -6.2 })).toBe(true);
-    expect(isAlertTriggered(above, { priceUsd: null, change24hPct: null })).toBe(false);
-    expect(isAlertTriggered(above, null)).toBe(false);
-  });
-
-  it("renders 5-stage pipeline, Pennysia disclosure, Decision Log, and Risk Drawer with zero inline styles", () => {
+  it("renders Pennysia disclosure, Decision Log, and Risk Drawer with zero inline styles", () => {
     const html = markup(<ScreenerTerminal initialPools={[ACTIONABLE_SOL_POOL, AVOID_THIN_POOL]} />);
     for (const text of [
       "Screener",
@@ -271,7 +219,6 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
       "Export JSON",
       "Export CSV",
       "Bookmark",
-      "Set alert",
     ]) {
       expect(logTabHtml).toContain(text);
     }
@@ -312,7 +259,7 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
     expect(drawerHtml).not.toMatch(/ style\s*=/);
   });
 
-  it("hardens CSV export, micro-cap alert targets, unreviewed alert links, full rule visibility, and localStorage persistence", () => {
+  it("hardens CSV export and displays all fired hard-gate failures on Decision Log rows", () => {
     // CSV formula injection neutralization for untrusted on-chain pool names
     const formulaPool: ScreenedPoolWire = {
       ...AVOID_THIN_POOL,
@@ -323,20 +270,6 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
       buildScreenLogEntries([formulaPool], "fresh_launches", NOW),
     );
     expect(formulaCsv).toContain(`"'=HYPERLINK(""https://evil.example"",""airdrop"") / SOL"`);
-
-    // Micro-cap prices preserve precision instead of rounding to "0.0000"
-    expect(formatDefaultAlertTarget(0.0000125)).toBe("0.0000125");
-    expect(parsePositiveTarget(formatDefaultAlertTarget(0.0000125) ?? "")).toBeCloseTo(
-      0.0000125,
-      8,
-    );
-    expect(formatDefaultAlertTarget(185.4)).toBe("185.4");
-    expect(formatDefaultAlertTarget(0)).toBeNull();
-    expect(formatDefaultAlertTarget(Number.NaN)).toBeNull();
-
-    // Stage 5 alert chips link reviewed tokens to /t/<SYMBOL> and unreviewed tokens to /t/<mint>
-    expect(alertTradeHref({ mint: SOL_MINT })).toBe("/t/SOL");
-    expect(alertTradeHref({ mint: LONG_TAIL_MINT })).toBe(`/t/${LONG_TAIL_MINT}`);
 
     // Deepest reserve pool wins in observedByMint when duplicate baseTokenMint pools exist
     const shallowSol: ScreenedPoolWire = {
@@ -391,83 +324,12 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
           <ScreenerDecisionLogRow
             entry={rowEntry}
             saved={false}
-            hasAlert={false}
             onToggleBookmark={() => undefined}
-            onOpenAlert={() => undefined}
           />
         </tbody>
       </table>,
     );
     expect(rowHtml).toContain("Honeypot check FAIL");
     expect(rowHtml).toContain("Top-10 holder cap FAIL");
-
-    // ScreenerAlertsPanel uses semantic <form> submit and valid /t/<mint> link for unreviewed alerts
-    const panelHtml = markup(
-      <ScreenerAlertsPanel
-        rules={[
-          {
-            id: "a1",
-            mint: LONG_TAIL_MINT,
-            symbol: "ALPHA",
-            condition: "price_above",
-            targetStr: "0.00001",
-            createdAt: NOW,
-          },
-        ]}
-        draft={{ mint: SOL_MINT, symbol: "SOL", condition: "price_above", targetStr: "190" }}
-        draftError={null}
-        observedByMint={new Map([[LONG_TAIL_MINT, { priceUsd: 0.00002, change24hPct: 5 }]])}
-        onChangeDraft={() => undefined}
-        onSubmitDraft={() => undefined}
-        onCancelDraft={() => undefined}
-        onRemoveRule={() => undefined}
-      />,
-    );
-    expect(panelHtml).toContain("<form");
-    expect(panelHtml).toContain('type="submit"');
-    expect(panelHtml).toContain(`href="/t/${LONG_TAIL_MINT}"`);
-    expect(panelHtml).toContain("Triggered");
-
-    // localStorage alert store assigns distinct IDs in same ms, persists, and removes individually
-    const store = new Map<string, string>();
-    const events: string[] = [];
-    const prevWin = (globalThis as Record<string, unknown>)["window"];
-    (globalThis as Record<string, unknown>)["window"] = {
-      localStorage: {
-        getItem: (k: string) => store.get(k) ?? null,
-        setItem: (k: string, v: string) => store.set(k, v),
-      },
-      dispatchEvent: (e: Event) => {
-        events.push(e.type);
-        return true;
-      },
-    };
-    try {
-      expect(
-        addScreenerAlert({
-          mint: SOL_MINT,
-          symbol: "SOL",
-          condition: "price_above",
-          targetStr: "190",
-        }),
-      ).toBe(true);
-      expect(
-        addScreenerAlert({
-          mint: SOL_MINT,
-          symbol: "SOL",
-          condition: "price_above",
-          targetStr: "200",
-        }),
-      ).toBe(true);
-      const savedRules = readScreenerAlerts();
-      expect(savedRules).toHaveLength(2);
-      expect(savedRules[0]?.id).not.toBe(savedRules[1]?.id);
-      removeScreenerAlert(savedRules[0]?.id as string);
-      expect(readScreenerAlerts()).toHaveLength(1);
-      expect(events.length).toBeGreaterThanOrEqual(3);
-    } finally {
-      if (prevWin === undefined) delete (globalThis as Record<string, unknown>)["window"];
-      else (globalThis as Record<string, unknown>)["window"] = prevWin;
-    }
   });
 });

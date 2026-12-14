@@ -29,7 +29,6 @@ export interface ScreenerPoolTableProps {
     intel: TokenIntelPayload | null,
     evaluation: ScreenerEvaluation,
   ) => void;
-  readonly onOpenAlert?: (pool: ScreenedPoolWire) => void;
 }
 
 const SORTABLE_NUM_COLS: readonly {
@@ -97,7 +96,6 @@ export function ScreenerPoolTable({
   intelByMint: controlledIntel,
   loggedRiskPools,
   onRiskChecked,
-  onOpenAlert,
 }: ScreenerPoolTableProps) {
   const [expandedPool, setExpandedPool] = useState<string | null>(null);
   const [localIntel, setLocalIntel] = useState<Readonly<Record<string, TokenIntelPayload | null>>>(
@@ -223,7 +221,6 @@ export function ScreenerPoolTable({
                   intel={intel}
                   isLoadingIntel={isLoadingIntel}
                   onToggleInspect={toggleInspect}
-                  onOpenAlert={onOpenAlert}
                 />
               );
             })}

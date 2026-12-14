@@ -4,7 +4,6 @@ import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import type { TokenUniverseWire } from "../markets/intelligence-types";
 import styles from "./Screener.module.css";
-import { ScreenerAlertsPanel } from "./ScreenerAlertsPanel";
 import { ScreenerDecisionLog } from "./ScreenerDecisionLog";
 import { ScreenerFilters } from "./ScreenerFilters";
 import { ScreenerStatsBar } from "./ScreenerPipelineBar";
@@ -45,8 +44,6 @@ export function ScreenerTerminal({
               summary={s.summary}
               verdictCounts={s.verdictCounts}
               loading={s.poolsLoading}
-              alertCount={s.alerts.rules.length}
-              onSelectMode={s.selectMode}
             />
           ) : null}
         </div>
@@ -93,19 +90,6 @@ export function ScreenerTerminal({
             onRefresh={s.refreshPools}
           />
 
-          {s.alertDraft !== null ? (
-            <ScreenerAlertsPanel
-              rules={s.alerts.rules}
-              draft={s.alertDraft}
-              draftError={s.alertError}
-              observedByMint={s.observedByMint}
-              onChangeDraft={s.setAlertDraft}
-              onSubmitDraft={s.submitPoolAlert}
-              onCancelDraft={s.cancelPoolAlert}
-              onRemoveRule={s.alerts.remove}
-            />
-          ) : null}
-
           {s.poolsReason !== null ? (
             <p className={styles["warnBanner"]} role="alert">
               Pool screener unavailable ({s.poolsReason}).
@@ -122,7 +106,6 @@ export function ScreenerTerminal({
             intelByMint={s.intelByMint}
             loggedRiskPools={s.loggedRiskPools}
             onRiskChecked={s.handleRiskChecked}
-            onOpenAlert={s.openPoolAlert}
           />
 
           <ScreenerPager
@@ -133,11 +116,7 @@ export function ScreenerTerminal({
           />
         </>
       ) : s.mode === "log" ? (
-        <ScreenerDecisionLog
-          entries={s.decisionLog}
-          observedByMint={s.observedByMint}
-          onClear={s.handleClearLog}
-        />
+        <ScreenerDecisionLog entries={s.decisionLog} onClear={s.handleClearLog} />
       ) : (
         <ScreenerUniverseTab universe={s.universe} loading={s.uniLoading} />
       )}

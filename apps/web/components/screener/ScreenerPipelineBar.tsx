@@ -3,24 +3,16 @@
 import { formatCompact } from "../../lib/market/catalog";
 import type { VerdictCounts } from "./decision-log";
 import styles from "./Screener.module.css";
-import type { PoolScreenerSummary, ScreenerMode } from "./screener-types";
+import type { PoolScreenerSummary } from "./screener-types";
 
 export interface ScreenerStatsBarProps {
   readonly summary: PoolScreenerSummary;
   readonly verdictCounts: VerdictCounts;
   readonly loading: boolean;
-  readonly alertCount: number;
-  readonly onSelectMode: (mode: ScreenerMode) => void;
 }
 
 /** Compact single-row summary strip replacing heavy KPI cards and tutorial chrome. */
-export function ScreenerStatsBar({
-  summary,
-  verdictCounts,
-  loading,
-  alertCount,
-  onSelectMode,
-}: ScreenerStatsBarProps) {
+export function ScreenerStatsBar({ summary, verdictCounts, loading }: ScreenerStatsBarProps) {
   return (
     <section className={styles["statsBar"]} aria-label="Screener summary">
       <span className={styles["statItem"]}>
@@ -54,14 +46,6 @@ export function ScreenerStatsBar({
           {summary.avgBuyPressurePct !== null ? `${summary.avgBuyPressurePct}%` : "—"}
         </strong>
       </span>
-      {alertCount > 0 ? (
-        <>
-          <span className={styles["statSep"]} aria-hidden="true" />
-          <button type="button" className={styles["statLink"]} onClick={() => onSelectMode("log")}>
-            {alertCount} active {alertCount === 1 ? "alert" : "alerts"}
-          </button>
-        </>
-      ) : null}
     </section>
   );
 }

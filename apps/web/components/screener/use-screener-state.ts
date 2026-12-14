@@ -2,19 +2,15 @@
 
 import type { ScreenerEvaluation } from "@upb/core/screener-score";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatDefaultAlertTarget, useScreenerAlerts } from "../../lib/market/screener-alerts";
 import type { TokenIntelPayload } from "../../lib/market/token-intel";
-import { shortAddress } from "../../lib/ui/links";
 import type { TokenUniverseWire } from "../markets/intelligence-types";
 import {
-  buildObservedByMint,
   buildRiskCheckLogEntry,
   buildScreenLogEntries,
   countDecisionVerdicts,
   type DecisionLogEntry,
   evaluatePoolWithIntel,
 } from "./decision-log";
-import type { AlertDraft } from "./ScreenerAlertsPanel";
 import {
   buildScreenerApiUrl,
   type PoolFilterState,
@@ -59,8 +55,6 @@ export function useScreenerState({
     initialPools && initialPools.length > 0 ? Date.now() : null,
   );
   const [viewOpts, setViewOpts] = useState<PoolViewOptions>(DEFAULT_VIEW_OPTIONS);
-  const [alertDraft, setAlertDraft] = useState<AlertDraft | null>(null);
-  const [alertError, setAlertError] = useState<string | null>(null);
   const [decisionLog, setDecisionLog] = useState<readonly DecisionLogEntry[]>(() =>
     initialPools && initialPools.length > 0
       ? buildScreenLogEntries(initialPools, DEFAULT_PRESET.defaults.preset, Date.now())
@@ -73,7 +67,6 @@ export function useScreenerState({
   const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
   const [uniLoading, setUniLoading] = useState(false);
   const activeCtrl = useRef<AbortController | null>(null);
-  const alerts = useScreenerAlerts();
 
   const runPoolScreen = useCallback(
     async (nextFilters: PoolFilterState) => {
@@ -153,35 +146,6 @@ export function useScreenerState({
     setLoggedRiskPools(new Set());
   }, []);
 
-  const openPoolAlert = useCallback((pool: ScreenedPoolWire) => {
-    const mint = pool.baseTokenMint;
-    if (mint === null) return;
-    const sym = pool.reviewedSymbol ?? pool.name.split("/")[0]?.trim() ?? shortAddress(mint);
-    const defaultPrice = formatDefaultAlertTarget(pool.priceUsd);
-    setAlertDraft({
-      mint,
-      symbol: sym,
-      condition: defaultPrice !== null ? "price_above" : "change_24h_abs",
-      targetStr: defaultPrice ?? "10",
-    });
-    setAlertError(null);
-  }, []);
-
-  const submitPoolAlert = useCallback(() => {
-    if (alertDraft === null) return;
-    if (!alerts.add(alertDraft)) {
-      setAlertError("Enter a positive decimal target (e.g. 190 or 10).");
-      return;
-    }
-    setAlertDraft(null);
-    setAlertError(null);
-  }, [alertDraft, alerts]);
-
-  const cancelPoolAlert = useCallback(() => {
-    setAlertDraft(null);
-    setAlertError(null);
-  }, []);
-
   useEffect(() => {
     if (initialPools !== undefined) return;
     const parsed =
@@ -233,7 +197,6 @@ export function useScreenerState({
   );
   const summary = useMemo(() => summarizeScreenedPools(pools), [pools]);
   const verdictCounts = useMemo(() => countDecisionVerdicts(evaluatedPools), [evaluatedPools]);
-  const observedByMint = useMemo(() => buildObservedByMint(pools), [pools]);
 
   const applyAndFetch = useCallback(
     (nextFilters: PoolFilterState) => {
@@ -266,13 +229,6 @@ export function useScreenerState({
     lastUpdatedAt,
     viewOpts,
     setViewOpts,
-    alerts,
-    alertDraft,
-    setAlertDraft,
-    alertError,
-    openPoolAlert,
-    submitPoolAlert,
-    cancelPoolAlert,
     decisionLog,
     handleClearLog,
     intelByMint,
@@ -282,6 +238,5 @@ export function useScreenerState({
     uniLoading,
     summary,
     verdictCounts,
-    observedByMint,
   };
 }

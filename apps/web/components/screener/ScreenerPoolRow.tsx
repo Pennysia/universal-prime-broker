@@ -49,10 +49,9 @@ export interface ScreenerPoolRowProps {
   readonly intel: TokenIntelPayload | null;
   readonly isLoadingIntel: boolean;
   readonly onToggleInspect: (pool: ScreenedPoolWire) => void;
-  readonly onOpenAlert?: ((pool: ScreenedPoolWire) => void) | undefined;
 }
 
-/** Single screened pool row with token logo, mint copy, bookmark, alert, Risk drawer, and Trade link. */
+/** Single screened pool row with token logo, mint copy, bookmark, Risk drawer, and Trade link. */
 export function ScreenerPoolRow({
   pool,
   evaluation,
@@ -61,7 +60,6 @@ export function ScreenerPoolRow({
   intel,
   isLoadingIntel,
   onToggleInspect,
-  onOpenAlert,
 }: ScreenerPoolRowProps) {
   const [copied, setCopied] = useState(false);
   const tradeKey = pool.reviewedSymbol ?? pool.baseTokenMint;
@@ -229,30 +227,6 @@ export function ScreenerPoolRow({
                   symbol={baseSym}
                   className={styles["rowIconBtn"]}
                 />
-                {onOpenAlert !== undefined ? (
-                  <button
-                    type="button"
-                    className={styles["rowIconBtn"]}
-                    aria-label={`Set alert for ${baseSym}`}
-                    title={`Set alert for ${baseSym}`}
-                    onClick={() => onOpenAlert(pool)}
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                    </svg>
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   className={styles["inspectBtn"]}
