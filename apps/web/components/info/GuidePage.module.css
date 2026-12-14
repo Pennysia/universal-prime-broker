@@ -1,4 +1,4 @@
-/* Matches Pennysia's full-width Explore & Providers layout, typography, surfaces, and sticky capsule tabs. */
+/* Full-width vertically stacked Guide & FAQ matching Pennysia's surface and hairline theme. */
 
 .page {
   width: 100%;
@@ -76,104 +76,26 @@
   line-height: 1.4;
 }
 
-/* Sticky capsule-tab bar matching Explore & Providers */
-.stickySentinel {
-  height: 0;
-  margin-top: calc(var(--space-6) * -1);
-  pointer-events: none;
-}
-
-.stickyBar {
-  position: sticky;
-  top: 0;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 54px;
-  padding: 6px 0;
-  background: var(--bg);
-}
-
-.stickyBarStuck {
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 6px var(--gutter);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow-1);
-}
-
-.barLeft {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.tabCapsules {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.tabCapsule {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 38px;
-  padding: 0 15px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    color var(--dur-2) var(--ease);
-}
-
-.tabCapsule:hover {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.tabCapsuleActive,
-.tabCapsuleActive:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.barLinks {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-left: auto;
-  font-size: var(--text-sm);
-}
-
-.barLinks a {
-  color: var(--text-muted);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color var(--dur-1) var(--ease);
-}
-
-.barLinks a:hover {
-  color: var(--text);
-}
-
-/* Tab content panels (full width, calm Pennysia surfaces) */
-.panel {
+/* Vertically stacked sections */
+.sections {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-7);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-6);
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
 }
 
 .cards3 {
@@ -191,7 +113,7 @@
   background: var(--surface);
 }
 
-.surfaceCard h2 {
+.surfaceCard h3 {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
@@ -232,16 +154,20 @@
   gap: var(--space-3);
 }
 
-.groupHead h2 {
+.groupHead h3 {
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
-  color: var(--text);
+  color: var(--ink-2);
 }
 
 .facts {
   margin: 0;
   border-top: 1px solid var(--border);
+}
+
+.factsCont {
+  margin: 0;
 }
 
 .factRow {
@@ -277,6 +203,10 @@
 
 .faq {
   border-top: 1px solid var(--border);
+}
+
+.faqCont {
+  margin: 0;
 }
 
 .faqItem {
@@ -328,17 +258,68 @@
   margin: 0;
 }
 
-.footNote {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
+/* Smooth height expand/collapse for Show More / Show Less */
+.expandBlock {
+  display: flex;
+  flex-direction: column;
 }
 
-.footNote a {
+.collapseWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms var(--ease);
+}
+
+.collapseWrap[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.toggleRow {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: var(--space-3);
+}
+
+.toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
   color: var(--text);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.toggleBtn:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+}
+
+.toggleChev {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 220ms var(--ease);
+}
+
+.toggleChev[data-expanded="true"] {
+  transform: rotate(180deg);
 }
 
 @media (max-width: 1020px) {
@@ -353,17 +334,16 @@
 }
 
 @media (max-width: 760px) {
-  .tabCapsules,
-  .barLinks {
-    display: none;
-  }
-
-  .stickyBar {
-    min-height: 46px;
-  }
-
   .factRow {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapseWrap,
+  .toggleChev,
+  .chev {
+    transition: none;
   }
 }

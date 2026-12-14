@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function HelpPage() {
-  redirect("/how-it-works?tab=faq");
+  redirect("/how-it-works#faq");
 }
