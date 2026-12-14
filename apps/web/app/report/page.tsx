@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ReportLandingExtras } from "../../components/report/ReportLandingExtras";
 import styles from "../../components/report/ReportScreen.module.css";
 import { ReportStart } from "../../components/report/ReportStart";
 
 export const metadata: Metadata = {
-  title: "Fill Report · Pennysia",
+  title: "Fill-Quality Audit · Pennysia",
   description:
-    "Audit any Solana wallet's past swaps against historical market prices, reference bands, and itemized network fees.",
+    "Audit any Solana wallet's past swaps for hidden slippage, MEV outliers, venue-by-venue leakage, and itemized fees with CSV export.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -25,13 +26,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Searc
             Fill Report
           </span>
         </nav>
-        <h1>Fill-quality report</h1>
+        <h1>Fill-quality audit</h1>
         <p className={styles["lede"]}>
-          Audit any Solana wallet&apos;s recent swaps against historical market prices, reference
-          bands, and itemized network fees.
+          See how much hidden slippage, routing spread, and MEV cost any Solana wallet across DEXs,
+          with per-venue scorecards, verifiable candle evidence, and CSV export.
         </p>
       </header>
       <ReportStart initial={initial} />
+      <ReportLandingExtras />
     </main>
   );
 }

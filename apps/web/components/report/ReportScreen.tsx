@@ -7,8 +7,11 @@ import errorStyles from "../../app/error.module.css";
 import { useResource } from "../../lib/api/useResource";
 import { reportAttribution } from "../../lib/report/attribution";
 import { reportPrecision } from "../../lib/report/plan";
+import { type FillFilterId, filterFillRows } from "../../lib/report/report-analytics";
+import { saveRecentReport } from "../../lib/report/report-export";
 import { useNow } from "../../lib/report/useNow";
 import { useReport } from "../../lib/report/useReport";
+import { cx } from "../../lib/ui/cx";
 import { errorCopy } from "../../lib/ui/errors";
 import { accountUrl, shortAddress } from "../../lib/ui/links";
 import { ExternalLink } from "../ui/ExternalLink";
@@ -17,9 +20,11 @@ import { FillDrawer } from "./FillDrawer";
 import { FillTable } from "./FillTable";
 import { PlanBadge } from "./PlanBadge";
 import { ReportAttribution } from "./ReportAttribution";
+import auditStyles from "./ReportAudit.module.css";
 import { ReportNotice } from "./ReportNotice";
 import { ReportProgress } from "./ReportProgress";
 import styles from "./ReportScreen.module.css";
+import { ReportVerdict } from "./ReportVerdict";
 import { SummaryCards } from "./SummaryCards";
 
 interface ReportScreenBodyProps {
@@ -42,12 +47,21 @@ function ReportScreenBody({
     api.meta({ signal }),
   );
   const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FillFilterId>("all");
+  const [selectedVenue, setSelectedVenue] = useState<string | null>(null);
   const view = state.view ?? fallbackView;
   const waiting = view !== null && view.progress.nextPriceAt !== null && state.phase === "polling";
   const now = useNow(waiting);
 
   useEffect(() => {
-    if (state.view !== null) onView(state.view);
+    if (state.view !== null) {
+      onView(state.view);
+      saveRecentReport({
+        reportId: state.view.reportId,
+        wallet: state.view.wallet,
+        savedAt: state.view.createdAt,
+      });
+    }
   }, [state.view, onView]);
 
   useEffect(() => {
@@ -92,6 +106,22 @@ function ReportScreenBody({
 
   const links = reportAttribution(meta.data?.attribution ?? null, view.rows);
   const row = open === null ? null : (view.rows.find((r) => r.signature === open) ?? null);
+  const filteredRows = filterFillRows(view.rows, filter, selectedVenue);
+  const leakCount = filterFillRows(view.rows, "leaks", selectedVenue).length;
+  const improvedCount = filterFillRows(view.rows, "improved", selectedVenue).length;
+  const flaggedCount = filterFillRows(view.rows, "flagged", selectedVenue).length;
+  const unscoredCount = filterFillRows(view.rows, "unscored", selectedVenue).length;
+  const filters: readonly { id: FillFilterId; label: string; count: number }[] = [
+    {
+      id: "all",
+      label: "All fills",
+      count: filterFillRows(view.rows, "all", selectedVenue).length,
+    },
+    { id: "leaks", label: "Leaks", count: leakCount },
+    { id: "improved", label: "Improved", count: improvedCount },
+    { id: "flagged", label: "Flagged", count: flaggedCount },
+    { id: "unscored", label: "Unscored", count: unscoredCount },
+  ];
   return (
     <main id="main" tabIndex={-1}>
       <div className={styles["pageHeader"]}>
@@ -105,7 +135,7 @@ function ReportScreenBody({
           </span>
         </nav>
         <header className={styles["head"]}>
-          <h1>Fill-quality report</h1>
+          <h1>Fill-quality audit</h1>
           <PlanBadge plan={view.plan} precision={reportPrecision(view, meta.data?.plan ?? null)} />
           <span className={styles["wallet"]}>
             <ExternalLink href={accountUrl(view.wallet)} title={view.wallet}>
@@ -133,13 +163,47 @@ function ReportScreenBody({
       )}
       {view.summary === null ? null : (
         <>
+          <ReportVerdict
+            view={view}
+            selectedVenue={selectedVenue}
+            onSelectVenue={setSelectedVenue}
+            onInspectRow={setOpen}
+          />
           <SummaryCards summary={view.summary} rows={view.rows} />
           <ReportAttribution links={links} />
         </>
       )}
       {view.rows.length === 0 ? null : (
         <>
-          <FillTable rows={view.rows} selected={open} onOpen={setOpen} />
+          <div className={auditStyles["filterBar"]}>
+            <fieldset className={auditStyles["filterGroup"]} aria-label="Filter swaps">
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  className={cx(
+                    auditStyles["filterChip"],
+                    filter === f.id && auditStyles["filterChipOn"],
+                  )}
+                  onClick={() => setFilter(f.id)}
+                >
+                  <span>{f.label}</span>
+                  <span className={auditStyles["filterCount"]}>{f.count}</span>
+                </button>
+              ))}
+            </fieldset>
+            {selectedVenue !== null ? (
+              <button
+                type="button"
+                className={cx(auditStyles["filterChip"], auditStyles["filterChipOn"])}
+                onClick={() => setSelectedVenue(null)}
+              >
+                Venue: {selectedVenue} ×
+              </button>
+            ) : null}
+          </div>
+          <FillTable rows={filteredRows} selected={open} onOpen={setOpen} />
           <ReportAttribution links={links} />
         </>
       )}
