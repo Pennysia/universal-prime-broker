@@ -191,7 +191,7 @@ describe("Explore tokens page (/explore)", () => {
       </ApiProvider>,
     );
     for (const expected of [
-      'aria-label="Top 5 token highlights"',
+      'aria-label="Top 3 token highlights"',
       'aria-label="Expand Trending top 10"',
       'aria-label="Expand Top Gainers top 10"',
       'aria-label="Expand Top Losers top 10"',
@@ -216,7 +216,7 @@ describe("Explore tokens page (/explore)", () => {
     expect(gridHtml).not.toContain('aria-label="Expand Hot top 10"');
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
     // Explore tokens heading sits underneath the 4 highlight cards and above the category capsules.
-    expect(gridHtml.indexOf('aria-label="Top 5 token highlights"')).toBeLessThan(
+    expect(gridHtml.indexOf('aria-label="Top 3 token highlights"')).toBeLessThan(
       gridHtml.indexOf("<h1>Explore tokens</h1>"),
     );
     expect(gridHtml.indexOf("<h1>Explore tokens</h1>")).toBeLessThan(

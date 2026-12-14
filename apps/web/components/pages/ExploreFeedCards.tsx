@@ -152,7 +152,7 @@ export interface ExploreFeedCardsProps {
   readonly onOpenFeed: (feed: HighlightFeedId) => void;
 }
 
-/** Four separate homepage-style Top 5 highlight cards at the top of `/explore`: Trending, Top Gainers, Top Losers, Newly Listed. */
+/** Four separate homepage-style Top 3 highlight cards at the top of `/explore`: Trending, Top Gainers, Top Losers, Newly Listed. */
 export function ExploreFeedCards({
   tokens,
   newTokens,
@@ -163,9 +163,9 @@ export function ExploreFeedCards({
   const byMint = new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t]));
 
   return (
-    <section className={styles["grid"]} aria-label="Top 5 token highlights">
+    <section className={styles["grid"]} aria-label="Top 3 token highlights">
       {HIGHLIGHT_FEEDS.map((meta) => {
-        const rows = selectHighlightFeedTokens(meta.id, tokens, newTokens, byMint, 5, verifiedOnly);
+        const rows = selectHighlightFeedTokens(meta.id, tokens, newTokens, byMint, 3, verifiedOnly);
         return (
           <div key={meta.id} className={styles["card"]}>
             <button
