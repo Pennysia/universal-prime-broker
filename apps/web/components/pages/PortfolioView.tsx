@@ -15,10 +15,13 @@ import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
 import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
+import type { NewsArticleWire } from "../markets/intelligence-types";
+import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
 import { PrimeEquityBanner } from "./PrimeEquityBanner";
 import styles from "./pages.module.css";
+import { fetchPortfolioNews } from "./portfolio-bag-intel";
 import { buildPortfolioSummary } from "./portfolio-math";
 import { type PortfolioTab, parsePortfolioTab } from "./query-params";
 
@@ -31,20 +34,23 @@ export interface PortfolioViewProps {
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialBalances?: WalletBalances;
   readonly initialPerpsAccount?: PerpsAccountWire | null;
+  readonly initialNews?: readonly NewsArticleWire[];
   readonly initialBookmarks?: ReadonlySet<string>;
   readonly walletOverride?: WalletState;
   readonly fetchFn?: typeof fetch;
 }
 
-export function PortfolioView({
-  initialTab = "holdings",
-  initialMarket,
-  initialBalances,
-  initialPerpsAccount,
-  initialBookmarks,
-  walletOverride,
-  fetchFn = defaultFetch,
-}: PortfolioViewProps) {
+export function PortfolioView(props: PortfolioViewProps) {
+  const {
+    initialTab = "holdings",
+    initialMarket,
+    initialBalances,
+    initialPerpsAccount,
+    initialNews,
+    initialBookmarks,
+    walletOverride,
+    fetchFn = defaultFetch,
+  } = props;
   const [tab, setTab] = useState<PortfolioTab>(initialTab);
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -54,6 +60,7 @@ export function PortfolioView({
   );
   const [perpsLoading, setPerpsLoading] = useState(false);
   const [perpsError, setPerpsError] = useState<string | null>(null);
+  const [news, setNews] = useState<readonly NewsArticleWire[]>(initialNews ?? []);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const liveWallet = useWallet();
@@ -93,6 +100,15 @@ export function PortfolioView({
     void fetchPerps(connectedAddress, ctrl.signal);
     return () => ctrl.abort();
   }, [connectedAddress, initialPerpsAccount, fetchPerps]);
+
+  useEffect(() => {
+    if (connectedAddress === null || initialNews !== undefined) return;
+    const ctrl = new AbortController();
+    void fetchPortfolioNews(fetchFn, ctrl.signal).then((items) => {
+      if (!ctrl.signal.aborted && items !== null) setNews(items);
+    });
+    return () => ctrl.abort();
+  }, [connectedAddress, initialNews, fetchFn]);
 
   const refreshUnifiedAccount = useCallback(() => {
     if (connectedAddress === null) return;
@@ -184,46 +200,29 @@ export function PortfolioView({
 
       <div className={styles["pfTabsArea"]}>
         <div className={styles["tabs"]} role="tablist" aria-label="Portfolio sections">
-          <button
-            type="button"
-            id="portfolio-tab-holdings"
-            role="tab"
-            aria-selected={tab === "holdings"}
-            aria-controls="portfolio-panel-holdings"
-            className={cx(styles["tab"], tab === "holdings" && styles["tabActive"])}
-            onClick={() => switchTab("holdings")}
-          >
-            Holdings
-            {summary !== null ? (
-              <span className={styles["tabCount"]}>{summary.holdings.length}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            id="portfolio-tab-positions"
-            role="tab"
-            aria-selected={tab === "positions"}
-            aria-controls="portfolio-panel-positions"
-            className={cx(styles["tab"], tab === "positions" && styles["tabActive"])}
-            onClick={() => switchTab("positions")}
-          >
-            Perp positions
-            {perpPositionsCount !== null ? (
-              <span className={styles["tabCount"]}>{perpPositionsCount}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            id="portfolio-tab-watchlist"
-            role="tab"
-            aria-selected={tab === "watchlist"}
-            aria-controls="portfolio-panel-watchlist"
-            className={cx(styles["tab"], tab === "watchlist" && styles["tabActive"])}
-            onClick={() => switchTab("watchlist")}
-          >
-            Watchlist
-            <span className={styles["tabCount"]}>{savedTokens.length}</span>
-          </button>
+          {(
+            [
+              { id: "holdings", label: "Holdings", count: summary?.holdings.length ?? null },
+              { id: "positions", label: "Perp positions", count: perpPositionsCount },
+              { id: "watchlist", label: "Watchlist", count: savedTokens.length },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              id={`portfolio-tab-${item.id}`}
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-controls={`portfolio-panel-${item.id}`}
+              className={cx(styles["tab"], tab === item.id && styles["tabActive"])}
+              onClick={() => switchTab(item.id)}
+            >
+              {item.label}
+              {item.count !== null ? (
+                <span className={styles["tabCount"]}>{item.count}</span>
+              ) : null}
+            </button>
+          ))}
         </div>
 
         {tab === "holdings" ? (
@@ -232,21 +231,29 @@ export function PortfolioView({
               connected={connectedAddress !== null}
               summary={summary}
               loadError={balances.status === "error"}
+              news={news}
             />
-            {connectedAddress !== null &&
-            perpsAccount !== null &&
-            perpsAccount.positions.length > 0 ? (
-              <PortfolioPerpsSection
-                inline
-                connected
-                account={perpsAccount}
-                loading={perpsLoading}
-                error={perpsError}
-                onRetry={refreshUnifiedAccount}
-                fetchFn={fetchFn}
-              />
+            {connectedAddress !== null ? (
+              <>
+                {perpsAccount !== null && perpsAccount.positions.length > 0 ? (
+                  <PortfolioPerpsSection
+                    inline
+                    connected
+                    account={perpsAccount}
+                    loading={perpsLoading}
+                    error={perpsError}
+                    onRetry={refreshUnifiedAccount}
+                    fetchFn={fetchFn}
+                  />
+                ) : null}
+                <PortfolioBagBrief
+                  holdings={summary?.holdings ?? []}
+                  perpsPositions={perpsAccount?.positions ?? []}
+                  news={news}
+                />
+                <PortfolioOrdersTable wallet={connectedAddress} />
+              </>
             ) : null}
-            {connectedAddress !== null ? <PortfolioOrdersTable wallet={connectedAddress} /> : null}
           </div>
         ) : tab === "positions" ? (
           <PortfolioPerpsSection

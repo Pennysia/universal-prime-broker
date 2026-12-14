@@ -1,29 +1,35 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment, useState } from "react";
 import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import type { NewsArticleWire } from "../markets/intelligence-types";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
+import { HoldingBriefDrawer } from "./HoldingBriefDrawer";
+import bagStyles from "./PortfolioBagIntel.module.css";
 import styles from "./pages.module.css";
+import { formatSignedUsdDelta, holdingDecisionMetrics } from "./portfolio-bag-intel";
 import type { PortfolioSummary } from "./portfolio-math";
 import { StarButton } from "./TokenCard";
 
-function formatShare(sharePct: number | null): string {
-  if (sharePct === null) return "—";
-  if (sharePct < 0.1) return "<0.1%";
-  return `${sharePct.toFixed(1)}%`;
-}
+const formatShare = (pct: number | null) =>
+  pct === null ? "—" : pct < 0.1 ? "<0.1%" : `${pct.toFixed(1)}%`;
 
 export interface HoldingsPanelProps {
   readonly connected: boolean;
   readonly summary: PortfolioSummary | null;
   readonly loadError: boolean;
+  readonly news?: readonly NewsArticleWire[];
+  readonly nowMs?: number;
 }
 
-export function HoldingsPanel({ connected, summary, loadError }: HoldingsPanelProps) {
+export function HoldingsPanel(props: HoldingsPanelProps) {
+  const { connected, summary, loadError, news = [], nowMs = 0 } = props;
+  const [expandedMint, setExpandedMint] = useState<string | null>(null);
   return (
     <section
       id="portfolio-panel-holdings"
@@ -66,6 +72,9 @@ export function HoldingsPanel({ connected, summary, loadError }: HoldingsPanelPr
                   <th scope="col" className={styles["num"]}>
                     24h
                   </th>
+                  <th scope="col" className={cx(styles["num"], styles["colHideMd"])}>
+                    7d
+                  </th>
                   <th scope="col" className={styles["num"]}>
                     Balance
                   </th>
@@ -81,40 +90,88 @@ export function HoldingsPanel({ connected, summary, loadError }: HoldingsPanelPr
                 </tr>
               </thead>
               <tbody>
-                {summary.holdings.map((row) => (
-                  <tr key={row.token.mint}>
-                    <td>
-                      <Link href={tokenPath(row.token.symbol)} className={styles["tokenCell"]}>
-                        <span className={styles["logo28"]}>
-                          <TokenLogo
-                            url={row.token.logoUrl}
-                            mint={row.token.mint}
-                            symbol={row.token.symbol}
-                            size={32}
+                {summary.holdings.map((row) => {
+                  const isOpen = expandedMint === row.token.mint;
+                  const metrics = holdingDecisionMetrics(row);
+                  const pnlText = formatSignedUsdDelta(metrics.pnl24hUsd);
+                  const toggleIntel = () =>
+                    setExpandedMint((prev) => (prev === row.token.mint ? null : row.token.mint));
+                  return (
+                    <Fragment key={row.token.mint}>
+                      <tr>
+                        <td>
+                          <Link href={tokenPath(row.token.symbol)} className={styles["tokenCell"]}>
+                            <span className={styles["logo28"]}>
+                              <TokenLogo
+                                url={row.token.logoUrl}
+                                mint={row.token.mint}
+                                symbol={row.token.symbol}
+                                size={32}
+                              />
+                            </span>
+                            <span className={styles["tokenCellText"]}>
+                              <span className={styles["tokenName"]}>{row.token.symbol}</span>
+                              <span className={styles["tokenSub"]}>{row.token.name}</span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td className={styles["num"]}>{formatUsd(row.token.priceUsd)}</td>
+                        <td className={styles["num"]}>
+                          <ChangeBadge value={row.token.change24hPct} variant="arrow" />
+                          {pnlText !== null ? (
+                            <span
+                              className={cx(
+                                bagStyles["pnlSub"],
+                                metrics.pnl24hUsd !== null && metrics.pnl24hUsd >= 0
+                                  ? bagStyles["pos"]
+                                  : bagStyles["neg"],
+                              )}
+                            >
+                              {pnlText}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className={cx(styles["num"], styles["sparkCell"], styles["colHideMd"])}>
+                          <DotSpark
+                            values={row.token.sparkline7d ?? row.token.sparkline24h}
+                            change={row.token.change7dPct ?? row.token.change24hPct}
+                            size="mini"
+                            label={`${row.token.symbol} 7d trend`}
                           />
-                        </span>
-                        <span className={styles["tokenCellText"]}>
-                          <span className={styles["tokenName"]}>{row.token.symbol}</span>
-                          <span className={styles["tokenSub"]}>{row.token.name}</span>
-                        </span>
-                      </Link>
-                    </td>
-                    <td className={styles["num"]}>{formatUsd(row.token.priceUsd)}</td>
-                    <td className={styles["num"]}>
-                      <ChangeBadge value={row.token.change24hPct} variant="arrow" />
-                    </td>
-                    <td className={styles["num"]}>{row.balanceText}</td>
-                    <td className={cx(styles["num"], styles["priceCell"])}>
-                      {formatUsd(row.valueUsd)}
-                    </td>
-                    <td className={styles["num"]}>{formatShare(row.sharePct)}</td>
-                    <td className={styles["num"]}>
-                      <Link href={tokenPath(row.token.symbol)} className={styles["actionLink"]}>
-                        Swap →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                        </td>
+                        <td className={styles["num"]}>{row.balanceText}</td>
+                        <td className={cx(styles["num"], styles["priceCell"])}>
+                          {formatUsd(row.valueUsd)}
+                        </td>
+                        <td className={styles["num"]}>{formatShare(row.sharePct)}</td>
+                        <td className={styles["num"]}>
+                          <div className={bagStyles["rowActions"]}>
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              className={cx(
+                                bagStyles["intelToggle"],
+                                isOpen && bagStyles["intelToggleOn"],
+                              )}
+                              onClick={toggleIntel}
+                            >
+                              {isOpen ? "Hide" : "Intel"}
+                            </button>
+                            <Link
+                              href={tokenPath(row.token.symbol)}
+                              className={styles["actionLink"]}
+                            >
+                              Swap →
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                      {isOpen ? (
+                        <HoldingBriefDrawer holding={row} news={news} colSpan={8} nowMs={nowMs} />
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
