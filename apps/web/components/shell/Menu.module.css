@@ -129,7 +129,7 @@
   top: calc(var(--header-active-h, var(--header-h)) - 1px);
   left: var(--gutter);
   right: var(--gutter);
-  width: min(920px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
+  width: min(600px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
   margin: 0 auto;
 }
 
@@ -178,6 +178,7 @@
   border-left: 0;
 }
 
+.menuMoreBottom .cols2,
 .menuMoreBottom .cols4 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);

@@ -144,25 +144,34 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/t/GLDx")).toBe("/category/commodity");
   });
 
-  it("renders BrandMenu as a plain homepage link and moves the 4-column Explore menu (with News) into MoreMenu", () => {
+  it("renders BrandMenu as a plain homepage link and uses a compact 2-column MoreMenu", () => {
     const brandHtml = markup(<BrandMenu />);
     expect(brandHtml).toContain('href="/"');
     expect(brandHtml).not.toContain('aria-haspopup="menu"');
 
     const moreSource = readFileSync(join(import.meta.dirname, "MoreMenu.tsx"), "utf8");
     for (const s of [
-      'href="/"',
-      'href="/markets"',
-      'href="/news"',
       'href="/swap"',
       'href="/perps"',
+      'href="/screener"',
       'href="/report"',
+      'href="/markets"',
       'href="/compare"',
       'href="/providers"',
-      "Macro, sentiment, news & 200+ Solana assets",
-      "Help and community",
+      'href="/how-it-works"',
+      "Research &amp; Info",
     ]) {
       expect(moreSource).toContain(s);
+    }
+    for (const removed of [
+      'href="/"',
+      'href="/methodology"',
+      'href="/status"',
+      'href="/help"',
+      'href="/terms"',
+      'href="/privacy"',
+    ]) {
+      expect(moreSource).not.toContain(removed);
     }
   });
 

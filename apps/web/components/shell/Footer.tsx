@@ -22,10 +22,8 @@ export const LEGAL_LINKS: readonly FooterLink[] = [
 
 /** Informational routes linked from the site footer. */
 export const SITE_LINKS: readonly FooterLink[] = [
-  { href: "/help", label: "Help and contact" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/methodology", label: "Methodology" },
-  { href: "/status", label: "Data status" },
+  { href: "/how-it-works", label: "Guide & FAQ" },
+  { href: "/providers", label: "Providers & Status" },
 ];
 
 /**

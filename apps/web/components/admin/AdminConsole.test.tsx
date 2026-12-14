@@ -3,7 +3,7 @@ import type { UnixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import AdminLayout from "../../app/admin/layout";
 import AdminPage from "../../app/admin/page";
-import StatusPage from "../../app/status/page";
+import ProvidersPage from "../../app/providers/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { markup } from "../../lib/ui/testing";
 import { AdminAuthGate } from "./AdminAuthGate";
@@ -288,13 +288,13 @@ describe("Integrations filter and Rules form validation", () => {
     });
   });
 
-  it("links to /admin from /status without inline styles", () => {
+  it("links to /admin from /providers without inline styles", () => {
     const html = markup(
       <ApiProvider>
-        <StatusPage />
+        <ProvidersPage />
       </ApiProvider>,
     );
-    expect(html).toContain("Operator Admin Console");
+    expect(html).toContain("Admin Console");
     expect(html).toContain('href="/admin"');
     expect(html).not.toMatch(/ style\s*=/);
   });

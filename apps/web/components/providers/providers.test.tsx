@@ -10,7 +10,7 @@ describe("/providers 3-layer hub", () => {
         <ProvidersDirectory />
       </ApiProvider>,
     );
-    expect(html).toContain("<h1>Providers</h1>");
+    expect(html).toContain("<h1>Providers &amp; Status</h1>");
     expect(html).toContain("Spot providers");
     expect(html).toContain("Direct on-chain Solana AMMs");
     expect(html).toContain("Raydium CPMM");

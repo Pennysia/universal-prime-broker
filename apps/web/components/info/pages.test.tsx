@@ -1,11 +1,8 @@
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
-import HelpPage from "../../app/help/page";
 import HowItWorksPage from "../../app/how-it-works/page";
-import MethodologyPage from "../../app/methodology/page";
 import ProvidersPage from "../../app/providers/page";
-import StatusPage from "../../app/status/page";
 import TokenPage from "../../app/t/[symbol]/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { PROVIDER_PROFILES, providerProfile } from "../../lib/providers/catalog";
@@ -71,7 +68,8 @@ describe("Pennysia provider catalog and pages", () => {
         <ProvidersPage />
       </ApiProvider>,
     );
-    expect(dirHtml).toContain("<h1>Providers</h1>");
+    expect(dirHtml).toContain("<h1>Providers &amp; Status</h1>");
+    expect(dirHtml).toContain("Live system &amp; feed status");
     expect(dirHtml).toContain("Jupiter");
     expect(dirHtml).toContain("Hashflow");
     expect(dirHtml).toContain("Raydium CPMM");
@@ -107,23 +105,15 @@ describe("Pennysia token and informational pages", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders /how-it-works, /methodology, /status, and /help cleanly", () => {
-    const pages = [
-      { title: "How it works", html: markup(<HowItWorksPage />) },
-      { title: "Data &amp; methodology", html: markup(<MethodologyPage />) },
-      {
-        title: "Data status",
-        html: markup(
-          <ApiProvider>
-            <StatusPage />
-          </ApiProvider>,
-        ),
-      },
-      { title: "Help &amp; FAQ", html: markup(<HelpPage />) },
-    ];
-    for (const page of pages) {
-      expect(page.html).toContain(`<h1>${page.title}</h1>`);
-      expect(page.html).not.toMatch(/ style\s*=/);
-    }
+  it("renders unified /how-it-works Guide & FAQ with safety, fees, methodology, and FAQ cleanly", () => {
+    const html = markup(<HowItWorksPage />);
+    expect(html).toContain("<h1>Guide &amp; FAQ</h1>");
+    expect(html).toContain('id="overview"');
+    expect(html).toContain('id="safety"');
+    expect(html).toContain('id="fees"');
+    expect(html).toContain('id="methodology"');
+    expect(html).toContain('id="faq"');
+    expect(html).toContain("0% Pennysia fee");
+    expect(html).not.toMatch(/ style\s*=/);
   });
 });

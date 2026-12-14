@@ -15,6 +15,7 @@ import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
 import { ProviderLogo } from "../ui/ProviderLogo";
 import { DIRECT_SOLANA_AMMS, ExecutionLayers, PERPS_VENUE_META } from "./ExecutionLayers";
 import styles from "./providers.module.css";
+import { SystemStatusStrip } from "./SystemStatusStrip";
 
 type StatusTone = "up" | "warn" | "muted";
 
@@ -91,12 +92,11 @@ export function ProvidersDirectory() {
   return (
     <article className={styles["page"]}>
       <header className={styles["header"]}>
-        <h1>Providers</h1>
+        <h1>Providers &amp; Status</h1>
         <p className={styles["lede"]}>
-          Pennysia routes across three execution layers: {PROVIDER_PROFILES.length} spot liquidity
-          providers, {DIRECT_SOLANA_AMMS.length} direct on-chain Solana AMMs, and{" "}
-          {PERPS_VENUE_META.length} Solana perpetual futures venues. Offers are ranked strictly by
-          net output after fees, with on-chain minimum protection and pre-sign simulation.
+          {PROVIDER_PROFILES.length} spot liquidity sources, {DIRECT_SOLANA_AMMS.length} direct
+          Solana AMMs, and {PERPS_VENUE_META.length} perps venues—ranked strictly by net output with
+          live feed health and on-chain minimum protection.
         </p>
       </header>
 
@@ -109,6 +109,8 @@ export function ProvidersDirectory() {
           </div>
         ))}
       </dl>
+
+      <SystemStatusStrip meta={meta.data} hasError={meta.error !== null} />
 
       {PROVIDER_CATEGORIES.map((category) => {
         const members = PROVIDER_PROFILES.filter((p) => p.category === category.id).sort((a, b) => {
@@ -143,8 +145,8 @@ export function ProvidersDirectory() {
       <ExecutionLayers perpsVenues={perpsVenues} />
 
       <p className={styles["footNote"]}>
-        How offers are ranked and protected: <Link href="/how-it-works">How it works</Link> ·{" "}
-        <Link href="/perps">Solana Perps</Link> · <Link href="/status">Live data status</Link>
+        How offers are ranked and protected: <Link href="/how-it-works">Guide &amp; FAQ</Link> ·{" "}
+        <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
   );

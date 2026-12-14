@@ -135,7 +135,7 @@ export function AdminAuthGate({ busy, errorKind, errorMessage, onUnlock }: Admin
 
         <div className={styles["gateFoot"]}>
           <span>Fail-closed · SHA-256 timing-safe auth</span>
-          <Link href="/status">Public Data Status</Link>
+          <Link href="/providers#status">Providers &amp; Status</Link>
         </div>
       </div>
     </section>

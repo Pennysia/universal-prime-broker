@@ -13,6 +13,7 @@ interface StaticSitemapRoute {
 
 const STATIC_ROUTES: readonly StaticSitemapRoute[] = [
   { path: "/", changeFrequency: "hourly", priority: 1.0 },
+  { path: "/explore", changeFrequency: "hourly", priority: 0.95 },
   { path: "/markets", changeFrequency: "hourly", priority: 0.95 },
   { path: "/screener", changeFrequency: "hourly", priority: 0.92 },
   { path: "/swap", changeFrequency: "hourly", priority: 0.9 },
@@ -24,9 +25,6 @@ const STATIC_ROUTES: readonly StaticSitemapRoute[] = [
   { path: "/portfolio", changeFrequency: "daily", priority: 0.6 },
   { path: "/bookmarks", changeFrequency: "daily", priority: 0.5 },
   { path: "/how-it-works", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/methodology", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/status", changeFrequency: "hourly", priority: 0.5 },
-  { path: "/help", changeFrequency: "monthly", priority: 0.5 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
 ];

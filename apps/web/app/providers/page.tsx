@@ -3,9 +3,9 @@ import { DeliveryRecordCard } from "../../components/account/DeliveryRecordCard"
 import { ProvidersDirectory } from "../../components/providers/ProvidersDirectory";
 
 export const metadata: Metadata = {
-  title: "Providers · Pennysia",
+  title: "Providers & Status · Pennysia",
   description:
-    "Every Solana aggregator, AMM, and RFQ market maker Pennysia compares on each swap, with live status and on-chain safety guarantees.",
+    "Every Solana aggregator, AMM, RFQ market maker, and perps venue Pennysia routes across, with live feed health, RPC rent, and on-chain safety guarantees.",
 };
 
 export default function ProvidersPage() {

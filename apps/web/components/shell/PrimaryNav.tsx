@@ -50,8 +50,8 @@ function NavIcon({ children, size }: { readonly children: ReactNode; readonly si
 
 /**
  * Primary navigation:
- * - Desktop header (`variant="header"`): Explore and More (4-column menu including
- *   Markets, Screener & News; clicking the plain logo returns Home), keeping Search centered.
+ * - Desktop header (`variant="header"`): Explore and More (compact 2-column menu for
+ *   Trade and Research & Info; clicking the plain logo returns Home), keeping Search centered.
  * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, and More.
  */
 export function PrimaryNav({

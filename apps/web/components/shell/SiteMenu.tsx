@@ -150,11 +150,16 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                   Language
                   <span className={styles["rowValue"]}>English</span>
                 </p>
-                <Link role="menuitem" href="/status" className={styles["item"]} onClick={close}>
+                <Link
+                  role="menuitem"
+                  href="/providers#status"
+                  className={styles["item"]}
+                  onClick={close}
+                >
                   <MenuIcon>
                     <path d="M3 12h4l3-7 4 14 3-7h4" />
                   </MenuIcon>
-                  Data status
+                  Providers &amp; status
                 </Link>
               </fieldset>
             </div>
