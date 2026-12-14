@@ -172,7 +172,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                 />
                 <RichLink
                   href="/faq"
-                  label="Guide & FAQ"
+                  label="FAQ"
                   hint="Safety, fees, methodology & help"
                   icon={
                     <>

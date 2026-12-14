@@ -103,24 +103,11 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                   </MenuIcon>
                   Portfolio
                 </Link>
-                <Link role="menuitem" href="/report" className={styles["item"]} onClick={close}>
-                  <MenuIcon>
-                    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-                    <path d="M9 8h6M9 12h6" />
-                  </MenuIcon>
-                  Fill Report
-                </Link>
                 <Link role="menuitem" href="/bookmarks" className={styles["item"]} onClick={close}>
                   <MenuIcon>
                     <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
                   </MenuIcon>
                   Watchlist
-                </Link>
-                <Link role="menuitem" href="/swap" className={styles["item"]} onClick={close}>
-                  <MenuIcon>
-                    <path d="M7 7h11l-3-3M17 17H6l3 3" />
-                  </MenuIcon>
-                  Swap
                 </Link>
               </fieldset>
             </div>
@@ -150,17 +137,6 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                   Language
                   <span className={styles["rowValue"]}>English</span>
                 </p>
-                <Link
-                  role="menuitem"
-                  href="/providers#status"
-                  className={styles["item"]}
-                  onClick={close}
-                >
-                  <MenuIcon>
-                    <path d="M3 12h4l3-7 4 14 3-7h4" />
-                  </MenuIcon>
-                  Providers &amp; status
-                </Link>
               </fieldset>
             </div>
           </div>

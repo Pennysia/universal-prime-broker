@@ -123,9 +123,13 @@ describe("Pennysia token and informational pages", () => {
       "Troubleshooting",
       "What is Pennysia?",
       "Does Pennysia ever hold my funds or private keys?",
+      'data-open="true"',
+      'data-open="false"',
     ]) {
       expect(html).toContain(expected);
     }
+    // Every sidebar topic displays an expandable dropdown chevron toggle.
+    expect((html.match(/aria-label="(Collapse|Expand) [^"]+ menu"/g) ?? []).length).toBe(8);
     expect(html).not.toContain('href="/providers"');
     expect(html).not.toContain('href="/terms"');
     expect(html).not.toContain('href="/privacy"');

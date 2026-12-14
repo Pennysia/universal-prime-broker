@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { GuidePageView } from "../../components/info/GuidePageView";
 
 export const metadata: Metadata = {
-  title: "Guide & FAQ · Pennysia",
+  title: "FAQ · Pennysia",
   description:
     "How Pennysia compares offers across Solana spot and perps venues, enforces minimum output on-chain, scores fills, and answers common questions.",
 };

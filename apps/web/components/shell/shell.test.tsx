@@ -184,6 +184,12 @@ describe("CategoryBar and RootLayout shell", () => {
     const siteHtml = markup(<SiteMenu initialOpen />);
     expect(siteHtml).toContain('role="menuitem"');
     expect(siteHtml).toContain(">Intro<");
+    expect(siteHtml).toContain('href="/portfolio"');
+    expect(siteHtml).toContain('href="/bookmarks"');
+    // Items already present in MoreMenu are not duplicated in the hamburger SiteMenu.
+    expect(siteHtml).not.toContain('href="/swap"');
+    expect(siteHtml).not.toContain('href="/report"');
+    expect(siteHtml).not.toContain('href="/providers#status"');
     expect(siteHtml).not.toMatch(/ style\s*=/);
 
     const siteSource = readFileSync(join(import.meta.dirname, "SiteMenu.tsx"), "utf8");

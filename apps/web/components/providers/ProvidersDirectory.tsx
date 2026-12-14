@@ -241,7 +241,7 @@ export function ProvidersDirectory({
       )}
 
       <p className={styles["footNote"]}>
-        How offers are ranked and protected: <Link href="/faq">Guide &amp; FAQ</Link> ·{" "}
+        How offers are ranked and protected: <Link href="/faq">FAQ</Link> ·{" "}
         <Link href="/perps">Solana Perps</Link>
       </p>
     </article>

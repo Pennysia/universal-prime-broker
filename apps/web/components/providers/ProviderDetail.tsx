@@ -195,7 +195,7 @@ export function ProviderDetail({ profile }: { profile: ProviderProfile }) {
       </section>
 
       <p className={styles["footNote"]}>
-        <Link href="/providers">All providers</Link> · <Link href="/faq">Guide &amp; FAQ</Link> ·{" "}
+        <Link href="/providers">All providers</Link> · <Link href="/faq">FAQ</Link> ·{" "}
         <Link href="/providers#status">Live status</Link>
       </p>
     </article>
