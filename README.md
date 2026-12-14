@@ -513,6 +513,8 @@ stops the start with a message naming the variable, never its value.
 | `SUNRISE_API_KEY` | unset (off) | Optional Sunrise swap API key (Bearer token) |
 | `LIFI_API_KEY` | unset (keyless) | Optional LI.FI API key (`x-lifi-api-key`) for higher rate limits on Solana & cross-chain swaps |
 | `RELAY_API_KEY` | unset (keyless) | Optional Relay.link API key (`x-api-key`) for higher rate limits on Solana & cross-chain intents |
+| `RANGO_API_KEY` | unset (off) | Rango Exchange API key (`api.rango.exchange`) for Solana swap routing |
+| `ROCKETX_API_KEY` | unset (off) | RocketX API key (`api.rocketx.exchange`, on-chain Solana DEX routes only) |
 | `MAYAN_API_KEY` | unset (keyless) | Optional Mayan Finance API key for higher cross-chain Swift rate limits |
 | `API_HOST` | `127.0.0.1` | Address the API binds to |
 | `API_PORT` | `4020` | Port the API listens on (`1`–`65535`) |

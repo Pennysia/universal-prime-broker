@@ -35,6 +35,8 @@ export const CONFIG_KEYS = [
   "SUNRISE_API_KEY",
   "LIFI_API_KEY",
   "RELAY_API_KEY",
+  "RANGO_API_KEY",
+  "ROCKETX_API_KEY",
   "MAYAN_API_KEY",
   "API_HOST",
   "API_PORT",
@@ -109,6 +111,8 @@ export const PROVIDER_VARS = {
   sunrise: { key: "SUNRISE_API_KEY" },
   lifi: { key: "LIFI_API_KEY" },
   relay: { key: "RELAY_API_KEY" },
+  rango: { key: "RANGO_API_KEY" },
+  rocketx: { key: "ROCKETX_API_KEY" },
 } as const satisfies Partial<Record<ProviderId, CredentialVars>>;
 
 export type KeyedProvider = keyof typeof PROVIDER_VARS;
@@ -144,6 +148,8 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   SUNRISE_API_KEY: null,
   LIFI_API_KEY: null,
   RELAY_API_KEY: null,
+  RANGO_API_KEY: null,
+  ROCKETX_API_KEY: null,
   MAYAN_API_KEY: null,
   API_HOST: "127.0.0.1",
   API_PORT: "4020",

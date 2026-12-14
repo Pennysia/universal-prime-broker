@@ -72,6 +72,7 @@ describe("ZEROX_ENTRY", () => {
       "lifi",
       "relay",
       "debridge",
+      "rubic",
       ...DIRECT_VENUE_IDS,
     ]);
     expect(registry.rules()).toContainEqual(ZEROX_RULES[0]);

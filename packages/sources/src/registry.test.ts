@@ -86,6 +86,7 @@ const KEYLESS_IDS = [
   "lifi",
   "relay",
   "debridge",
+  "rubic",
   ...DIRECT_VENUE_IDS,
 ];
 
@@ -99,12 +100,16 @@ describe("createProviderRegistry", () => {
       ["lifi", "aggregator", false, false],
       ["relay", "intent", false, false],
       ["debridge", "intent", false, false],
+      ["rubic", "aggregator", false, false],
       ...DIRECT_VENUE_IDS.map((id) => [id, "amm", false, false]),
     ]);
     expect(registry.get("raptor")?.id).toBe("raptor");
     expect(registry.get("lifi")?.id).toBe("lifi");
     expect(registry.get("relay")?.id).toBe("relay");
     expect(registry.get("debridge")?.id).toBe("debridge");
+    expect(registry.get("rubic")?.id).toBe("rubic");
+    expect(registry.get("rango")).toBeNull();
+    expect(registry.get("rocketx")).toBeNull();
     expect(registry.get("orca")?.id).toBe("orca");
     expect(registry.get("raydium_cpmm")?.id).toBe("raydium_cpmm");
     expect(registry.get("zerox")).toBeNull();
@@ -112,6 +117,7 @@ describe("createProviderRegistry", () => {
       ...JUPITER_RULES,
       ...RAPTOR_RULES,
       ...RAYDIUM_RULES,
+      ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
@@ -128,7 +134,7 @@ describe("createProviderRegistry", () => {
     expect(() => createProviderRegistry(keyless)).toThrow(/^not_implemented:/);
   });
 
-  it("lists all 40 providers: keyless enabled and keyed as needsKey without credentials", () => {
+  it("lists all 43 providers: keyless enabled and keyed as needsKey without credentials", () => {
     expect(PROVIDER_ENTRIES.map((e) => e.id)).toEqual(PROVIDER_ORDER);
     const keylessSet = new Set<string>(KEYLESS_IDS);
     expect(providerAvailability(keyless)).toEqual(
@@ -140,7 +146,7 @@ describe("createProviderRegistry", () => {
     );
   });
 
-  it("enables all 40 providers in PROVIDER_ORDER when every credential is complete", () => {
+  it("enables all 43 providers in PROVIDER_ORDER when every credential is complete", () => {
     const keys = {
       jupiter: null,
       zerox: credential("0x"),
@@ -157,6 +163,8 @@ describe("createProviderRegistry", () => {
       sunrise: credential("sr"),
       lifi: credential("lf"),
       relay: credential("rl"),
+      rango: credential("rg"),
+      rocketx: credential("rx"),
     };
     const registry = createProviderRegistry(keys, deps);
     expect(registry.list().map((p) => p.id)).toEqual(PROVIDER_ORDER);
@@ -176,6 +184,9 @@ describe("createProviderRegistry", () => {
       ...ONEINCH_RULES,
       ...DELORA_RULES,
       ...SUNRISE_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
+      ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
       ...ATOMIC_ROUTER_RULES,
@@ -209,6 +220,7 @@ describe("buildRegistry", () => {
       "lifi",
       "relay",
       "debridge",
+      "rubic",
       ...DIRECT_VENUE_IDS,
     ]);
     expect(registry.rules()).toContain(RULE);

@@ -22,11 +22,14 @@ import { LIFI_ENTRY } from "./lifi/entry";
 import { LIQUIDMESH_ENTRY } from "./liquidmesh/entry";
 import { OKX_ENTRY } from "./okx/entry";
 import { ONEINCH_ENTRY } from "./oneinch/entry";
+import { RANGO_ENTRY } from "./rango/entry";
 import { createRaptorProvider } from "./raptor/provider";
 import { RAPTOR_RULES } from "./raptor/rules";
 import { createRaydiumProvider } from "./raydium/provider";
 import { RAYDIUM_RULES } from "./raydium/rules";
 import { RELAY_ENTRY } from "./relay/entry";
+import { ROCKETX_ENTRY } from "./rocketx/entry";
+import { RUBIC_ENTRY } from "./rubic/entry";
 import { SUNRISE_ENTRY } from "./sunrise/entry";
 import { TITAN_ENTRY } from "./titan/entry";
 import type { Provider, ProviderKeys, ProviderRegistry } from "./types";
@@ -96,6 +99,9 @@ export const PROVIDER_ENTRIES: readonly ProviderEntry[] = Object.freeze([
   LIFI_ENTRY,
   RELAY_ENTRY,
   DEBRIDGE_ENTRY,
+  RUBIC_ENTRY,
+  RANGO_ENTRY,
+  ROCKETX_ENTRY,
   ...DIRECT_PROVIDER_ENTRIES,
 ]);
 

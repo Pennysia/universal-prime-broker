@@ -313,7 +313,7 @@ describe("HeroSpotlight", () => {
       [2, "Biggest moves"],
       [3, "Trending &amp; Solana pools"],
       [4, "All news &amp; markets →"],
-      [5, "3/40"],
+      [5, "3/43"],
     ];
 
     const renderSlide = (idx: number) =>

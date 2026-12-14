@@ -25,6 +25,9 @@ export type ProviderId =
   | "lifi"
   | "relay"
   | "debridge"
+  | "rubic"
+  | "rango"
+  | "rocketx"
   | "raydium_cpmm"
   | "raydium_amm"
   | "raydium_clmm"
@@ -69,6 +72,9 @@ export const PROVIDER_ORDER: readonly ProviderId[] = [
   "lifi",
   "relay",
   "debridge",
+  "rubic",
+  "rango",
+  "rocketx",
   "raydium_cpmm",
   "raydium_amm",
   "raydium_clmm",

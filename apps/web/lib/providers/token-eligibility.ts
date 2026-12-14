@@ -44,6 +44,9 @@ const AGGREGATORS_ALL: ReadonlySet<ProviderId> = new Set([
   "lifi",
   "relay",
   "debridge",
+  "rubic",
+  "rango",
+  "rocketx",
 ]);
 
 /** Aggregators with reliable Token-2022 support (e.g. xStocks, PYUSD, Token-2022 RWAs). */
@@ -60,6 +63,9 @@ const AGGREGATORS_TOKEN2022: ReadonlySet<ProviderId> = new Set([
   "lifi",
   "relay",
   "debridge",
+  "rubic",
+  "rango",
+  "rocketx",
 ]);
 
 /** Aggregators that rapidly index brand-new launchpad pools. */

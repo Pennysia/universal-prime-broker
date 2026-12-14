@@ -56,7 +56,7 @@ describe("Pennysia shell and showcase components", () => {
 
 describe("Pennysia provider catalog and pages", () => {
   it("covers every provider in PROVIDER_ORDER", () => {
-    expect(PROVIDER_PROFILES).toHaveLength(40);
+    expect(PROVIDER_PROFILES).toHaveLength(43);
     expect(PROVIDER_PROFILES.map((p) => p.id)).toEqual([...PROVIDER_ORDER]);
     expect(providerProfile("unknown-provider")).toBeNull();
     expect(providerProfile("direct_amm")).toBeNull();

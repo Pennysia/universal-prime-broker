@@ -300,7 +300,7 @@ describe("HomePage", () => {
     expect(html).not.toContain("Today&#x27;s Stats");
     expect(html).not.toContain("Sector indices");
     expect(html).not.toContain(">67 tokens<");
-    expect(html).toContain("67 tokens · 40 sources");
+    expect(html).toContain("67 tokens · 43 sources");
     expect(html).not.toContain("All news");
     expect(html).not.toContain("Previous news page");
     expect(html).not.toContain("Next news page");

@@ -51,6 +51,12 @@ export function sourceName(id: SourceId): string {
       return "Relay";
     case "debridge":
       return "deBridge DLN";
+    case "rubic":
+      return "Rubic";
+    case "rango":
+      return "Rango";
+    case "rocketx":
+      return "RocketX";
     case "raydium_cpmm":
       return "Raydium CPMM";
     case "raydium_amm":

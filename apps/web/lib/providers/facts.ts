@@ -242,5 +242,35 @@ export const PROVIDER_FACTS: Readonly<Record<ProviderId, readonly ProviderFact[]
       text: "Pennysia decodes the transaction, extracts the allowlisted swap instruction, and enforces your floor on-chain.",
     },
   ],
+  rubic: [
+    { label: "Access", text: "Keyless public Rubic API using referrer identification." },
+    { label: "Fee handling", text: "Zero protocol and percent fee enforced on every quote." },
+    {
+      label: "On-chain guard",
+      text: "Allowlisted Solana swap instruction extracted and guarded with Pennysia's minimum check.",
+    },
+  ],
+  rango: [
+    { label: "Access", text: "Requires a Rango API key on the server (RANGO_API_KEY)." },
+    {
+      label: "Routing",
+      text: "Meta-aggregates Solana routers and returns a serialized v0 swap transaction.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Single allowlisted swap instruction extracted and verified against Pennysia's floor.",
+    },
+  ],
+  rocketx: [
+    { label: "Access", text: "Requires a RocketX API key on the server (ROCKETX_API_KEY)." },
+    {
+      label: "DEX-only",
+      text: "Strictly restricted to on-chain Solana DEX quotes; CEX and deposit-address routes are refused.",
+    },
+    {
+      label: "On-chain guard",
+      text: "Zero partner fee requested; swap instruction extracted and guarded on-chain.",
+    },
+  ],
   ...DIRECT_PROVIDER_FACTS,
 };

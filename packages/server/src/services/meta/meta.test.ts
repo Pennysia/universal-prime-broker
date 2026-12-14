@@ -140,6 +140,8 @@ describe("providerViews", () => {
       "oneinch",
       "delora",
       "sunrise",
+      "rango",
+      "rocketx",
     ];
     expect(providerViews(unwiredProviders())).toEqual(
       PROVIDER_ORDER.map((id) => ({ id, enabled: false, needsKey: keyed.includes(id) })),
