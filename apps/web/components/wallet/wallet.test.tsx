@@ -204,6 +204,7 @@ describe("SignInModalView", () => {
     expect(shouldDismissSheet(30, 0.6)).toBe(true);
     expect(shouldDismissSheet(18, 0.8)).toBe(false);
     expect(css).toContain(".methodBtnPrimary");
+    expect(css).toContain(':global(:root[data-theme="dark"]) .dividerLine');
     expect(css).toContain("background: var(--primary);");
     expect(css).toContain("color: var(--on-primary);");
     expect(css).not.toContain("36ch");

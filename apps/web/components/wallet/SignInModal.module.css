@@ -345,6 +345,16 @@
   background: var(--border);
 }
 
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .dividerLine {
+    background: color-mix(in srgb, var(--border-strong) 65%, var(--text-faint));
+  }
+}
+
+:global(:root[data-theme="dark"]) .dividerLine {
+  background: color-mix(in srgb, var(--border-strong) 65%, var(--text-faint));
+}
+
 .methods {
   display: flex;
   flex-direction: column;
