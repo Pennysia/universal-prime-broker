@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
+import { useExpandedCatalog } from "../../lib/market/universe-catalog";
 import { cx } from "../../lib/ui/cx";
 import type { ExploreSort } from "../home/MarketTools";
 import { TokenCard } from "../home/TokenCard";
@@ -45,7 +46,10 @@ function toModalFeed(feed: ExploreFeedTab): HighlightFeedId | null {
   return null;
 }
 
-/** Dedicated `/explore` page: 5 Top-5 highlight cards (expandable to Top 10 modal), sticky capsule categories, and Grid/List catalog. */
+const GRID_PAGE_SIZE = 45;
+const LIST_PAGE_SIZE = 50;
+
+/** Dedicated `/explore` page: 4 Top-3 highlight cards (expandable to Top 10 modal), sticky capsule categories, and expanded Grid/List catalog. */
 export function ExplorePageView({
   initialFeed = "all",
   initialCategory = "all",
@@ -63,6 +67,7 @@ export function ExplorePageView({
   const [sort, setSort] = useState<ExploreSort>("mcap");
   const [columnSort, setColumnSort] = useState<ListColumnSort | null>(null);
   const [view, setView] = useState<ExplorePageViewMode>(initialView);
+  const [pages, setPages] = useState(1);
   const [inspected, setInspected] = useState<LaunchpadToken | null>(null);
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
@@ -92,17 +97,20 @@ export function ExplorePageView({
 
   const selectCategory = (nextCat: ExploreCategoryFilter) => {
     setCategory(nextCat);
+    setPages(1);
     syncUrl(nextCat, verifiedOnly);
   };
 
   const toggleVerified = (next: boolean) => {
     setVerifiedOnly(next);
+    setPages(1);
     syncUrl(category, next);
   };
 
   const reviewedEnriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
+  const catalog = useExpandedCatalog(reviewedEnriched);
   const visible = useMemo(() => {
-    const base = filterAndOrderExploreTokens(reviewedEnriched, {
+    const base = filterAndOrderExploreTokens(catalog, {
       feed: "all",
       category,
       query,
@@ -110,12 +118,16 @@ export function ExplorePageView({
       verifiedOnly,
     });
     return columnSort === null ? base : sortTokensByColumn(base, columnSort);
-  }, [reviewedEnriched, category, query, sort, verifiedOnly, columnSort]);
+  }, [catalog, category, query, sort, verifiedOnly, columnSort]);
+
+  const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE;
+  const shown = visible.slice(0, pages * pageSize);
+  const hasMore = shown.length < visible.length;
 
   return (
     <article className={styles["page"]}>
       <ExploreFeedCards
-        tokens={reviewedEnriched}
+        tokens={catalog}
         newTokens={liveNewTokens ?? []}
         loadingNew={loadingNew}
         verifiedOnly={verifiedOnly}
@@ -138,17 +150,24 @@ export function ExplorePageView({
         view={view}
         verifiedOnly={verifiedOnly}
         onSelectCategory={selectCategory}
-        onQuery={setQuery}
+        onQuery={(next) => {
+          setQuery(next);
+          setPages(1);
+        }}
         onSort={(next) => {
           setSort(next);
           setColumnSort(null);
+          setPages(1);
         }}
-        onView={setView}
+        onView={(next) => {
+          setView(next);
+          setPages(1);
+        }}
         onVerifiedOnly={toggleVerified}
       />
 
       <div className={cx(styles["frame"], view === "grid" && styles["frameGrid"])}>
-        {visible.length === 0 ? (
+        {shown.length === 0 ? (
           <div className={styles["empty"]}>
             <span>
               {query.trim() !== ""
@@ -158,13 +177,13 @@ export function ExplorePageView({
           </div>
         ) : view === "grid" ? (
           <div className={styles["grid"]}>
-            {visible.map((token) => (
+            {shown.map((token) => (
               <TokenCard key={token.mint} token={token} edgeToEdge />
             ))}
           </div>
         ) : (
           <TokenList
-            tokens={visible}
+            tokens={shown}
             sort={columnSort}
             activeProviders={activeProviders}
             onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
@@ -174,11 +193,22 @@ export function ExplorePageView({
             }}
           />
         )}
+        {hasMore ? (
+          <div className={styles["showMoreRow"]}>
+            <button
+              type="button"
+              className={styles["showMore"]}
+              onClick={() => setPages((prev) => prev + 1)}
+            >
+              Show more tokens ({visible.length - shown.length} remaining)
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <ExploreFeedModal
         feed={modalFeed}
-        tokens={reviewedEnriched}
+        tokens={catalog}
         newTokens={liveNewTokens ?? []}
         verifiedOnly={verifiedOnly}
         onClose={() => setModalFeed(null)}

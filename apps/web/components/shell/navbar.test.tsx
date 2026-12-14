@@ -99,13 +99,14 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
-  it("renders PrimaryNav desktop header (Explore, More) and 3-tab mobile footer (Home, Explore, More)", () => {
+  it("renders PrimaryNav desktop header (Explore, More) and 4-tab mobile footer (Home, Explore, More, Profile)", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
     expect(headerHtml.indexOf(">Explore<")).toBeLessThan(headerHtml.indexOf(">More<"));
     expect(headerHtml).toContain('href="/explore"');
     expect(headerHtml).not.toContain(">Category<");
     expect(headerHtml).not.toContain(">Discover<");
     expect(headerHtml).not.toContain(">Home<");
+    expect(headerHtml).not.toContain(">Profile<");
     expect(headerHtml).not.toContain(">Market<");
     expect(headerHtml).not.toContain(">News<");
     expect(headerHtml).not.toContain("navIcon");
@@ -135,6 +136,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       ">Explore<",
       'href="/explore"',
       ">More<",
+      ">Profile<",
     ]) {
       expect(mobileHtml).toContain(s);
     }
@@ -142,7 +144,9 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(mobileHtml).not.toContain(">Discover<");
     expect(mobileHtml).not.toContain(">Market<");
     expect(mobileHtml).not.toContain(">News<");
-    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(3);
+    // Signed-out Profile opens Sign-In modal (button, not /portfolio link).
+    expect(mobileHtml).not.toContain('href="/portfolio"');
+    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(4);
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
@@ -180,6 +184,10 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     );
     expect(headerCss).not.toContain("grid-template-rows: 0fr;");
 
+    expect(headerCss).toContain(".desktopOnly");
+    expect(readShell("./PrimaryNav.module.css")).toContain(
+      "grid-template-columns: repeat(4, minmax(0, 1fr));",
+    );
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
     expect(readShell("./PrimaryNav.module.css")).toContain("gap: 24px;");
     expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");

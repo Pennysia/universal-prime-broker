@@ -10,6 +10,7 @@ export type SignInBusy = "email" | "verify" | SignInMethod | null;
 
 export interface SignInModalViewProps {
   readonly open: boolean;
+  readonly state?: "open" | "closing";
   readonly step: "choose" | "code";
   readonly email: string;
   readonly code: string;
@@ -97,9 +98,10 @@ const METHOD_ROWS: readonly {
 export function SignInModalView(p: SignInModalViewProps) {
   const titleId = `signin-title-${useId()}`;
   const codeRef = useRef<HTMLInputElement>(null);
+  const state = p.state ?? "open";
 
   useEffect(() => {
-    if (!p.open) return;
+    if (!p.open || state !== "open") return;
     if (p.step === "code") codeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -109,7 +111,7 @@ export function SignInModalView(p: SignInModalViewProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [p.open, p.step, p.onClose]);
+  }, [p.open, state, p.step, p.onClose]);
 
   if (!p.open) return null;
 
@@ -124,9 +126,17 @@ export function SignInModalView(p: SignInModalViewProps) {
     // biome-ignore lint/a11y/noStaticElementInteractions: Backdrop click dismisses modal when clicking outside the card.
     <div
       className={styles["backdrop"]}
+      data-state={state}
       onClick={(e) => e.target === e.currentTarget && p.onClose()}
     >
-      <div className={styles["card"]} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        className={styles["card"]}
+        data-state={state}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <span className={styles["handle"]} aria-hidden="true" />
         <button type="button" className={styles["close"]} aria-label="Close" onClick={p.onClose}>
           <StrokeIcon size={20}>
             <path d="M6 6l12 12M18 6L6 18" />

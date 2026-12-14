@@ -3,7 +3,11 @@
  * Accepts a symbol (case-insensitive against reviewed or universe), Solana mint, or coingeckoId.
  * Returns null (404) if genuinely unknown/invalid; caches in memory SWR <= 24 h.
  */
-import type { CoinProfileData } from "@upb/coingecko/endpoints/coin-profile";
+import type {
+  CoinCommunityStats,
+  CoinProfileData,
+  CoinProfileLinks,
+} from "@upb/coingecko/endpoints/coin-profile";
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import {
   isAddress,
@@ -38,20 +42,24 @@ export interface TokenProfileResponse {
   readonly athDate: string | null;
   readonly atlUsd: number | null;
   readonly atlChangePct: number | null;
+  readonly atlDate: string | null;
   readonly circulatingSupply: number | null;
   readonly totalSupply: number | null;
   readonly maxSupply: number | null;
   readonly priceUsd: number | null;
   readonly change24hPct: number | null;
+  readonly change7dPct: number | null;
+  readonly change30dPct: number | null;
+  readonly change1yPct: number | null;
   readonly marketCapUsd: number | null;
   readonly fdvUsd: number | null;
   readonly volume24hUsd: number | null;
   readonly description: string | null;
-  readonly links: {
-    readonly website: string | null;
-    readonly x: string | null;
-    readonly coingecko: string | null;
-  };
+  readonly categories: readonly string[];
+  readonly genesisDate: string | null;
+  readonly watchlistUsers: number | null;
+  readonly community: CoinCommunityStats;
+  readonly links: Omit<CoinProfileLinks, "coingecko"> & { readonly coingecko: string | null };
   readonly observedAt: UnixMs;
   readonly source: "coingecko" | "catalog";
 }
@@ -82,6 +90,8 @@ interface ResolvedTarget {
   description?: string | null;
   website?: string | null;
   x?: string | null;
+  telegram?: string | null;
+  discord?: string | null;
   fromOnchain?: boolean;
 }
 
@@ -108,20 +118,38 @@ function mergeProfile(
     athDate: cg?.athDate ?? null,
     atlUsd: cg?.atlUsd ?? null,
     atlChangePct: cg?.atlChangePct ?? null,
+    atlDate: cg?.atlDate ?? null,
     circulatingSupply: cg?.circulatingSupply ?? null,
     totalSupply: cg?.totalSupply ?? null,
     maxSupply: cg?.maxSupply ?? null,
     priceUsd: cg?.priceUsd ?? null,
     change24hPct: cg?.change24hPct ?? null,
+    change7dPct: cg?.change7dPct ?? null,
+    change30dPct: cg?.change30dPct ?? null,
+    change1yPct: cg?.change1yPct ?? null,
     marketCapUsd: cg?.marketCapUsd ?? null,
     fdvUsd: cg?.fdvUsd ?? null,
     volume24hUsd: cg?.volume24hUsd ?? null,
     description: cg?.description ?? target.description ?? null,
-    links: cg?.links ?? {
-      website: target.website ?? null,
-      x: target.x ?? null,
+    categories: cg?.categories ?? [],
+    genesisDate: cg?.genesisDate ?? null,
+    watchlistUsers: cg?.watchlistUsers ?? null,
+    community: cg?.community ?? {
+      twitterFollowers: null,
+      telegramUsers: null,
+      redditSubscribers: null,
+    },
+    links: {
+      website: cg?.links.website ?? target.website ?? null,
+      whitepaper: cg?.links.whitepaper ?? null,
+      x: cg?.links.x ?? target.x ?? null,
+      telegram: cg?.links.telegram ?? target.telegram ?? null,
+      discord: cg?.links.discord ?? target.discord ?? null,
+      github: cg?.links.github ?? null,
+      reddit: cg?.links.reddit ?? null,
       coingecko:
-        cgId !== null ? `https://www.coingecko.com/en/coins/${encodeURIComponent(cgId)}` : null,
+        cg?.links.coingecko ??
+        (cgId !== null ? `https://www.coingecko.com/en/coins/${encodeURIComponent(cgId)}` : null),
     },
     observedAt,
     source: cg !== null || target.fromOnchain === true ? "coingecko" : "catalog",
@@ -199,6 +227,8 @@ export function createProfileLoader(deps: ProfileLoaderDeps): ProfileLoader {
             description: info.description,
             website: info.websites[0] ?? null,
             x: info.twitterHandle !== null ? `https://x.com/${info.twitterHandle}` : null,
+            telegram: info.telegramHandle !== null ? `https://t.me/${info.telegramHandle}` : null,
+            discord: info.discordUrl,
             fromOnchain: true,
           };
         }

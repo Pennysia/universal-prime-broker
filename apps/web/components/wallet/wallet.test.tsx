@@ -178,7 +178,11 @@ describe("SignInModalView", () => {
 
     const css = readFileSync(join(import.meta.dirname, "SignInModal.module.css"), "utf8");
     expect(css).toContain("width: min(496px, 100%);");
-    expect(css).toContain("padding: 44px 40px 36px;");
+    expect(css).toContain("z-index: 120;");
+    expect(css).toContain("align-items: flex-end;");
+    expect(css).toContain("@keyframes sheetIn");
+    expect(css).toContain("@keyframes sheetOut");
+    expect(css).toContain('.card[data-state="closing"]');
     expect(css).toContain(".methodBtnPrimary");
     expect(css).toContain("background: var(--primary);");
     expect(css).toContain("color: var(--on-primary);");

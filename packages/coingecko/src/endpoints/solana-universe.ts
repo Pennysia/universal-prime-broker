@@ -106,7 +106,7 @@ export const solanaEcosystemRequest = (): CgCallRequest => ({
     vs_currency: "usd",
     category: "solana-ecosystem",
     order: "market_cap_desc",
-    per_page: "200",
+    per_page: "250",
     page: "1",
     sparkline: "true",
     price_change_percentage: "1h,24h,7d",

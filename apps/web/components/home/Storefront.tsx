@@ -5,8 +5,14 @@ import type { MetaView } from "@upb/core/contract/meta";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { useMemo } from "react";
 import { useResource } from "../../lib/api/useResource";
-import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
+import {
+  biggestMovers,
+  type EnrichedToken,
+  enrichTokens,
+  marketPulse,
+} from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
+import { useExpandedCatalog } from "../../lib/market/universe-catalog";
 import { Explore } from "./Explore";
 import { FeaturedArticlesPanel } from "./FeaturedArticlesPanel";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -19,11 +25,18 @@ export interface StorefrontViewProps {
   readonly market: MarketSnapshot | null;
   readonly meta: MetaView | null;
   readonly intelligence?: HeroIntelligenceData | null;
+  readonly expandedTokens?: readonly EnrichedToken[];
 }
 
 /** Pure presentational storefront rendered from live market, metadata, and intelligence snapshots. */
-export function StorefrontView({ market, meta, intelligence = null }: StorefrontViewProps) {
+export function StorefrontView({
+  market,
+  meta,
+  intelligence = null,
+  expandedTokens,
+}: StorefrontViewProps) {
   const tokens = useMemo(() => enrichTokens(REVIEWED_TOKENS, market?.tokens), [market]);
+  const exploreTokens = expandedTokens ?? tokens;
   const activeProviders = useMemo(
     () => (meta ? meta.providers.filter((p) => p.enabled).map((p) => p.id) : null),
     [meta],
@@ -42,7 +55,7 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
         intelligence={intelligence}
         belowHealth={<MarketOverviewSection tokens={tokens} />}
       />
-      <Explore tokens={tokens} activeProviders={activeProviders} />
+      <Explore tokens={exploreTokens} activeProviders={activeProviders} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
       <FeaturedArticlesPanel tokens={tokens} intelligence={intelligence} />
     </div>
@@ -54,12 +67,15 @@ export function Storefront() {
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const intelligence = useMarketIntelligence();
+  const reviewed = useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]);
+  const expandedTokens = useExpandedCatalog(reviewed);
 
   return (
     <StorefrontView
       market={market.data ?? null}
       meta={meta.data ?? null}
       intelligence={intelligence}
+      expandedTokens={expandedTokens}
     />
   );
 }

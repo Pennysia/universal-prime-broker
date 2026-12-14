@@ -1,10 +1,20 @@
 import type { SearchableToken, TokenTier } from "./search-index";
 
 export const UNIVERSE_CACHE_TTL_MS = 5 * 60_000;
-const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=250";
+const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=300";
 
 export interface UniverseSearchToken extends SearchableToken {
   readonly tier: TokenTier;
+  readonly decimals?: number | null;
+  readonly program?: "spl-token" | "token-2022" | null;
+  readonly coingeckoId?: string | null;
+  readonly change1hPct?: number | null;
+  readonly change7dPct?: number | null;
+  readonly marketCapUsd?: number | null;
+  readonly volume24hUsd?: number | null;
+  readonly high24hUsd?: number | null;
+  readonly low24hUsd?: number | null;
+  readonly sparkline7d?: readonly number[] | null;
   readonly hasPerp: boolean;
   readonly perpVenues: readonly string[];
   readonly maxPerpLeverage: number | null;
@@ -27,6 +37,22 @@ function leverageOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 2 ? value : null;
 }
 
+function decimalsOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 18
+    ? value
+    : null;
+}
+
+function sparklineOrNull(value: unknown): readonly number[] | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const out: number[] = [];
+  for (const pt of value) {
+    if (typeof pt !== "number" || !Number.isFinite(pt) || pt <= 0) return null;
+    out.push(pt);
+  }
+  return out;
+}
+
 function parseToken(raw: unknown): UniverseSearchToken | null {
   if (typeof raw !== "object" || raw === null) return null;
   const row = raw as Record<string, unknown>;
@@ -37,6 +63,16 @@ function parseToken(raw: unknown): UniverseSearchToken | null {
   const tier: TokenTier = row["tier"] === "ecosystem" ? "ecosystem" : "reviewed";
   const logoUrl =
     typeof row["logoUrl"] === "string" && row["logoUrl"].trim() !== "" ? row["logoUrl"] : null;
+  const coingeckoId =
+    typeof row["coingeckoId"] === "string" && row["coingeckoId"].trim() !== ""
+      ? row["coingeckoId"].trim()
+      : null;
+  const program =
+    row["program"] === "token-2022"
+      ? "token-2022"
+      : row["program"] === "spl-token"
+        ? "spl-token"
+        : null;
   const perpVenues = Array.isArray(row["perpVenues"])
     ? row["perpVenues"].filter((v): v is string => typeof v === "string" && v !== "")
     : [];
@@ -46,8 +82,18 @@ function parseToken(raw: unknown): UniverseSearchToken | null {
     symbol,
     name,
     logoUrl,
+    decimals: decimalsOrNull(row["decimals"]),
+    program,
+    coingeckoId,
     priceUsd: finiteOrNull(row["priceUsd"]),
+    change1hPct: finiteOrNull(row["change1hPct"]),
     change24hPct: finiteOrNull(row["change24hPct"]),
+    change7dPct: finiteOrNull(row["change7dPct"]),
+    marketCapUsd: finiteOrNull(row["marketCapUsd"]),
+    volume24hUsd: finiteOrNull(row["volume24hUsd"]),
+    high24hUsd: finiteOrNull(row["high24hUsd"]),
+    low24hUsd: finiteOrNull(row["low24hUsd"]),
+    sparkline7d: sparklineOrNull(row["sparkline7d"]),
     tier,
     hasPerp,
     perpVenues,

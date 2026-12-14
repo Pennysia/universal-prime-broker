@@ -107,6 +107,11 @@
   gap: 10px;
 }
 
+.desktopOnly {
+  display: inline-flex;
+  align-items: center;
+}
+
 .sep {
   flex: none;
   width: 1px;
@@ -171,7 +176,8 @@
     padding: 0 0 10px;
   }
 
-  .primary {
+  .primary,
+  .desktopOnly {
     display: none;
   }
 }

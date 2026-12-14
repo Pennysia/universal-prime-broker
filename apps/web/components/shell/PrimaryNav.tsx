@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useContext, useEffect, useRef } from "react";
 import { cx } from "../../lib/ui/cx";
+import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { resolveCategoryTabHref } from "./category-tabs";
 import { MoreMenu } from "./MoreMenu";
 import styles from "./PrimaryNav.module.css";
@@ -52,7 +53,7 @@ function NavIcon({ children, size }: { readonly children: ReactNode; readonly si
  * Primary navigation:
  * - Desktop header (`variant="header"`): Explore and More (compact 2-column menu for
  *   Trade and Research & Info; clicking the plain logo returns Home), keeping Search centered.
- * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, and More.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, More, and Profile.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -64,7 +65,11 @@ export function PrimaryNav({
   const active = resolveNavActive(pathname);
   const exploreActive =
     active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/category/"));
+  const profileActive = pathname === "/portfolio";
   const bottom = variant === "bottom";
+  const walletCtx = useContext(WalletContext);
+  const signedIn = walletCtx?.auth.signedIn ?? false;
+  const openSignIn = walletCtx?.auth.openSignIn ?? null;
   const navRef = useRef<HTMLElement>(null);
   const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
   const bottomHidden = bottom && scrollHidden;
@@ -129,6 +134,39 @@ export function PrimaryNav({
       </Link>
 
       <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
+
+      {bottom ? (
+        signedIn ? (
+          <Link
+            href="/portfolio"
+            className={cx(styles["link"], styles["tabItem"], profileActive && styles["linkOn"])}
+            aria-current={profileActive ? "page" : undefined}
+            prefetch={false}
+          >
+            <span className={styles["navIcon"]} aria-hidden="true">
+              <NavIcon size={iconSize}>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M5 20a7 7 0 0 1 14 0" />
+              </NavIcon>
+            </span>
+            <span className={styles["navLabel"]}>Profile</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className={cx(styles["link"], styles["tabItem"])}
+            onClick={() => openSignIn?.()}
+          >
+            <span className={styles["navIcon"]} aria-hidden="true">
+              <NavIcon size={iconSize}>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M5 20a7 7 0 0 1 14 0" />
+              </NavIcon>
+            </span>
+            <span className={styles["navLabel"]}>Profile</span>
+          </button>
+        )
+      ) : null}
     </nav>
   );
 }

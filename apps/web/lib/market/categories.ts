@@ -155,6 +155,85 @@ export const NON_USD_STABLE_SYMBOLS: ReadonlySet<string> = new Set(["EURC"]);
 export const tokenCategory = (symbol: string): TokenCategory =>
   CATEGORY_BY_SYMBOL[symbol.toUpperCase()] ?? "token";
 
+const EXTRA_STABLES: ReadonlySet<string> = new Set(
+  "DAI FDUSD USDE SUSDE USYC AUSD USX USDY BUIDL UXD USDH USDP TUSD FRAX GUSD LUSD CRVUSD RLUSD EURS AGEUR GYEN ZUSD".split(
+    " ",
+  ),
+);
+
+const EXTRA_WRAPPED: ReadonlySet<string> = new Set(
+  "WETH WBNB WAVAX WMATIC WPOL TBTC ZBTC SBTC FBTC SOLVBTC LBTC EZETH WEETH WSTETH CBETH RETH".split(
+    " ",
+  ),
+);
+
+const EXTRA_MEMES: ReadonlySet<string> = new Set(
+  "POPCAT MEW PNUT GOAT BOME MOODENG GIGA SPX AI16Z ACT CHILLGUY FWOG SLERF MICHI PONKE MYRO SAMO WEN MOTHER BRETT MELANIA VINE PIPPIN ZEREBRO GRIFFAIN SWARMS ALCH DOGE SHIB PEPE FLOKI MOG NEIRO TURBO BORK RETARDIO SIGMA LOCKIN AURA TROLL CHEX KAMA BODEN TREMP CWIF MANEKI BILLY MUMU SC HARAMBE HOBBES DADDY NUB ANALOS SILLY PUFF GME TOBY".split(
+    " ",
+  ),
+);
+
+const LST_SUFFIX_RE = /^[A-Z0-9]{1,8}SOL$/;
+
+/**
+ * Classifies both curated reviewed symbols and CoinGecko Solana ecosystem tokens
+ * into one of Pennysia's 8 market categories using deterministic symbol/name rules.
+ */
+export function inferTokenCategory(symbol: string, name = ""): TokenCategory {
+  const upper = symbol.trim().toUpperCase();
+  const exact = CATEGORY_BY_SYMBOL[upper];
+  if (exact !== undefined) return exact;
+
+  const lowerName = name.trim().toLowerCase();
+  if (
+    EXTRA_STABLES.has(upper) ||
+    lowerName.includes("stablecoin") ||
+    (upper.includes("USD") && (lowerName.includes("dollar") || lowerName.includes("usd")))
+  ) {
+    return "stable";
+  }
+  if (
+    (upper !== "SOL" && upper !== "WSOL" && LST_SUFFIX_RE.test(upper)) ||
+    lowerName.includes("staked sol") ||
+    lowerName.includes("liquid staking")
+  ) {
+    return "lst";
+  }
+  if (
+    EXTRA_WRAPPED.has(upper) ||
+    lowerName.startsWith("wrapped ") ||
+    lowerName.includes("(wormhole)") ||
+    lowerName.includes("(portal)") ||
+    lowerName.includes("bridged ")
+  ) {
+    return "wrapped";
+  }
+  if (lowerName.includes("xstock") || lowerName.includes("tokenized stock")) {
+    return "stock";
+  }
+  if (
+    lowerName.includes("gold") ||
+    lowerName.includes("silver") ||
+    upper === "XAUT" ||
+    upper === "PAXG"
+  ) {
+    return "commodity";
+  }
+  if (
+    EXTRA_MEMES.has(upper) ||
+    lowerName.includes("dogwif") ||
+    lowerName.includes("pepe") ||
+    lowerName.includes("doge") ||
+    lowerName.includes("shiba") ||
+    lowerName.includes("inu") ||
+    lowerName.includes("cat in a") ||
+    lowerName.includes("meme")
+  ) {
+    return "meme";
+  }
+  return "token";
+}
+
 /** True when a token is a US-dollar-pegged stablecoin. */
 export const isDollarStable = (symbol: string): boolean => {
   const upper = symbol.toUpperCase();

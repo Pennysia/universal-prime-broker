@@ -33,12 +33,31 @@ import {
 import { amountProblem } from "../trade/AmountInput";
 import { counterTokenFor } from "./amount-math";
 import type { TradeSide } from "./BuyBox";
+import { fetchTokenProfileCached, type TokenProfileData } from "./profile-types";
 
 /** State and UPB execution controller for the `/t/[symbol]` product screen. */
-export function useTokenProductState(token: TokenInfo) {
+export function useTokenProductState(
+  token: TokenInfo,
+  initialProfile: TokenProfileData | null = null,
+) {
   const [tokensAttempt, setTokensAttempt] = useState(0);
   const [metaAttempt, setMetaAttempt] = useState(0);
   const [balanceTick, setBalanceTick] = useState(0);
+  const [liveProfile, setLiveProfile] = useState<TokenProfileData | null>(initialProfile);
+
+  useEffect(() => {
+    if (initialProfile !== null && initialProfile.mint === token.mint) {
+      setLiveProfile(initialProfile);
+      return;
+    }
+    let active = true;
+    void fetchTokenProfileCached(token.mint).then((data) => {
+      if (active && data !== null) setLiveProfile(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [token.mint, initialProfile]);
 
   const tokensRes = useResource(
     tokensAttempt === 0 ? "tokens" : `tokens:${tokensAttempt}`,
@@ -267,5 +286,6 @@ export function useTokenProductState(token: TokenInfo) {
     refreshQuotes: () => fetcher.fetch(),
     onAction,
     setPreferredCounterMint,
+    liveProfile,
   };
 }

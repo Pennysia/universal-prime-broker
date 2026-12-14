@@ -52,7 +52,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <>
                 <IntroButton />
                 <WatchlistButton />
-                <WalletButton />
+                <span className={headerStyles["desktopOnly"]}>
+                  <WalletButton />
+                </span>
                 <SiteMenu />
               </>
             }

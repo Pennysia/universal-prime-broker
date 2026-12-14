@@ -21,6 +21,7 @@ import {
   type SignInMethod,
   SignInModalView,
 } from "../../components/wallet/SignInModal";
+import { usePresence } from "../trade/use-popover";
 import { isInAppBrowser } from "./privy-config";
 import {
   buildPrivyConfig,
@@ -236,10 +237,13 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
     exportKey,
   ]);
 
-  if (!modal.open || typeof document === "undefined") return null;
+  const presence = usePresence(modal.open, 240);
+  if (!presence.mounted || typeof document === "undefined") return null;
   return createPortal(
     <SignInModalView
       {...modal}
+      open={presence.mounted}
+      state={presence.state}
       onEmailChange={(email) => patch({ email })}
       onCodeChange={(code) => patch({ code })}
       onSubmitEmail={() => void onSubmitEmail()}

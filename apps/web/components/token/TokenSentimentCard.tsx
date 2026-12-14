@@ -2,15 +2,17 @@
 
 import type { TokenInfo } from "@upb/core/model/amount";
 import { useEffect, useState } from "react";
-import { formatCompact, formatUsd } from "../../lib/market/catalog";
+import { formatCompact, formatCompactCount, formatUsd } from "../../lib/market/catalog";
 import { isSafeHref } from "../../lib/ui/links";
 import {
   fetchTokenProfileCached,
   formatIsoDateShort,
   formatSignedPct,
   formatSupply,
+  projectProfileLinks,
   type TokenProfileData,
 } from "./profile-types";
+import { TokenOverviewBlock } from "./TokenOverviewBlock";
 import styles from "./TokenSentimentCard.module.css";
 
 export interface TokenSentimentCardProps {
@@ -34,9 +36,8 @@ function pctToneClass(value: number | null | undefined): string {
 }
 
 /**
- * CoinGecko Sentiment & Fundamentals card mounted inside the `About` tab.
- * Fetches `GET /api/v1/tokens/:mint/profile` once per mint when not server-hydrated.
- * Pure SVG bars (zero inline styles), missing values always rendered as `—`.
+ * CoinGecko Sentiment, Performance & Fundamentals card mounted inside the `About` tab.
+ * Shares cached `GET /api/v1/tokens/:mint/profile` data; pure SVG bars, zero inline styles.
  */
 export function TokenSentimentCard({ token, initialProfile = null }: TokenSentimentCardProps) {
   const [profile, setProfile] = useState<TokenProfileData | null>(initialProfile);
@@ -78,20 +79,27 @@ export function TokenSentimentCard({ token, initialProfile = null }: TokenSentim
   const supplyWidth = supplyPct !== null ? Math.round((supplyPct / 100) * BAR_W * 10) / 10 : 0;
 
   const athDateLabel = formatIsoDateShort(profile?.athDate);
-  const linkItems = [
-    { label: "Website", href: profile?.links.website ?? null },
-    { label: "X", href: profile?.links.x ?? null },
-    {
-      label: "CoinGecko",
-      href:
-        profile?.links.coingecko ??
-        (token.coingeckoId !== null
-          ? `https://www.coingecko.com/en/coins/${encodeURIComponent(token.coingeckoId)}`
-          : null),
-    },
-  ].filter(
-    (item): item is { label: string; href: string } => item.href !== null && isSafeHref(item.href),
-  );
+  const atlDateLabel = formatIsoDateShort(profile?.atlDate);
+  const genesisLabel = formatIsoDateShort(profile?.genesisDate);
+  const linkItems = projectProfileLinks(profile, token.coingeckoId, isSafeHref);
+  const perfItems = [
+    { label: "24h", value: profile?.change24hPct ?? null },
+    { label: "7d", value: profile?.change7dPct ?? null },
+    { label: "30d", value: profile?.change30dPct ?? null },
+    { label: "1y", value: profile?.change1yPct ?? null },
+  ].filter((item) => item.value !== null);
+
+  const communityParts = [
+    profile?.community?.twitterFollowers
+      ? `${formatCompactCount(profile.community.twitterFollowers)} X`
+      : null,
+    profile?.community?.telegramUsers
+      ? `${formatCompactCount(profile.community.telegramUsers)} Telegram`
+      : null,
+    profile?.community?.redditSubscribers
+      ? `${formatCompactCount(profile.community.redditSubscribers)} Reddit`
+      : null,
+  ].filter((part): part is string => part !== null);
 
   return (
     <section className={styles["card"]} aria-labelledby="pd-sentiment-title" aria-busy={loading}>
@@ -144,6 +152,17 @@ export function TokenSentimentCard({ token, initialProfile = null }: TokenSentim
         </svg>
       </div>
 
+      {perfItems.length > 0 ? (
+        <dl className={styles["perfRow"]} aria-label="Price performance">
+          {perfItems.map((item) => (
+            <div key={item.label} className={styles["perfCell"]}>
+              <dt>{item.label}</dt>
+              <dd className={pctToneClass(item.value)}>{formatSignedPct(item.value)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
       <dl className={styles["grid"]}>
         <div className={styles["stat"]}>
           <dt>All-time high</dt>
@@ -167,6 +186,7 @@ export function TokenSentimentCard({ token, initialProfile = null }: TokenSentim
                 {formatSignedPct(profile.atlChangePct)}
               </span>
             ) : null}
+            {atlDateLabel !== null ? <span className={styles["sub"]}>{atlDateLabel}</span> : null}
           </dd>
         </div>
 
@@ -179,6 +199,27 @@ export function TokenSentimentCard({ token, initialProfile = null }: TokenSentim
           <dt>Fully diluted valuation</dt>
           <dd>{formatCompact(profile?.fdvUsd ?? null)}</dd>
         </div>
+
+        {profile?.watchlistUsers != null ? (
+          <div className={styles["stat"]}>
+            <dt>CoinGecko watchlists</dt>
+            <dd>{formatCompactCount(profile.watchlistUsers)}</dd>
+          </div>
+        ) : null}
+
+        {genesisLabel !== null ? (
+          <div className={styles["stat"]}>
+            <dt>Genesis date</dt>
+            <dd>{genesisLabel}</dd>
+          </div>
+        ) : null}
+
+        {communityParts.length > 0 ? (
+          <div className={styles["statWide"]}>
+            <dt>Community</dt>
+            <dd>{communityParts.join(" · ")}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <div className={styles["supplyBlock"]}>
@@ -220,26 +261,12 @@ export function TokenSentimentCard({ token, initialProfile = null }: TokenSentim
         </dl>
       </div>
 
-      {profile?.description || linkItems.length > 0 ? (
-        <div className={styles["overviewBlock"]}>
-          {profile?.description ? <p className={styles["desc"]}>{profile.description}</p> : null}
-          {linkItems.length > 0 ? (
-            <div className={styles["links"]}>
-              {linkItems.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles["linkPill"]}
-                >
-                  {item.label} ↗
-                </a>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <TokenOverviewBlock
+        key={token.mint}
+        description={profile?.description ?? null}
+        categories={profile?.categories ?? []}
+        links={linkItems}
+      />
     </section>
   );
 }

@@ -45,13 +45,13 @@ function focusTradePanel(): void {
 
 /** Unified Spot & Perp token terminal: header+chart (+ split orderbook), offers, tabs, BuyBox, rail. */
 export function TokenProduct({ token, initialProfile = null }: TokenProductProps) {
-  const vm = useTokenProductState(token);
-  const { store, runner, wallet, walletStore, wallets, activeCounter, side } = vm;
+  const vm = useTokenProductState(token, initialProfile);
+  const { store, runner, wallet, walletStore, wallets, activeCounter, side, liveProfile } = vm;
   const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer);
   const [orderbookOpen, setOrderbookOpen] = useState(false);
   const isPerp = perp.leverage > LEVERAGE_MIN;
-  const tier = initialProfile?.tier ?? "reviewed";
-  const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
+  const tier = liveProfile?.tier ?? "reviewed";
+  const resolvedMarket = vm.tokenMarket ?? marketFromProfile(liveProfile);
   const orderProgress =
     vm.event !== null ? (
       <OrderProgress
@@ -192,8 +192,8 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                 market={resolvedMarket}
                 allTokens={vm.allTokens}
                 marketByMint={vm.marketByMint}
-                profile={initialProfile}
-                sentiment={<TokenSentimentCard token={token} initialProfile={initialProfile} />}
+                profile={liveProfile}
+                sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
                 depth={
                   <>
                     <TokenDepthCard

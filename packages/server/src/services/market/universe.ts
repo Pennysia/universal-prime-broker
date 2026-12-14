@@ -17,7 +17,7 @@ const UNIVERSE_FRESH_MS = 60_000;
 const UNIVERSE_STALE_MS = 5 * 60_000;
 const UNIVERSE_BUILD_TIMEOUT_MS = 9_500;
 const PERPS_SOFT_TIMEOUT_MS = 4_000;
-const DEFAULT_LIMIT = 200;
+const DEFAULT_LIMIT = 300;
 
 function withSoftTimeout<T>(
   work: (signal: AbortSignal) => Promise<T>,

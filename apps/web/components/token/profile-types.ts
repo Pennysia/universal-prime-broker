@@ -9,8 +9,19 @@ export type TokenTier = "reviewed" | "ecosystem";
 
 export interface TokenProfileLinks {
   readonly website: string | null;
+  readonly whitepaper?: string | null;
   readonly x: string | null;
+  readonly telegram?: string | null;
+  readonly discord?: string | null;
+  readonly github?: string | null;
+  readonly reddit?: string | null;
   readonly coingecko: string | null;
+}
+
+export interface TokenCommunityStats {
+  readonly twitterFollowers: number | null;
+  readonly telegramUsers: number | null;
+  readonly redditSubscribers: number | null;
 }
 
 export interface TokenProfileData {
@@ -30,15 +41,23 @@ export interface TokenProfileData {
   readonly athDate: string | null;
   readonly atlUsd: number | null;
   readonly atlChangePct: number | null;
+  readonly atlDate?: string | null;
   readonly circulatingSupply: number | null;
   readonly totalSupply: number | null;
   readonly maxSupply: number | null;
   readonly priceUsd: number | null;
   readonly change24hPct: number | null;
+  readonly change7dPct?: number | null;
+  readonly change30dPct?: number | null;
+  readonly change1yPct?: number | null;
   readonly marketCapUsd: number | null;
   readonly fdvUsd: number | null;
   readonly volume24hUsd: number | null;
   readonly description: string | null;
+  readonly categories?: readonly string[];
+  readonly genesisDate?: string | null;
+  readonly watchlistUsers?: number | null;
+  readonly community?: TokenCommunityStats;
   readonly links: TokenProfileLinks;
   readonly observedAt: UnixMs;
   readonly source: "coingecko" | "catalog";
@@ -146,6 +165,30 @@ export function formatIsoDateShort(iso: string | null | undefined): string | nul
   const mon = MONTHS[parsed.getUTCMonth()];
   if (mon === undefined) return null;
   return `${mon} ${parsed.getUTCDate()}, ${parsed.getUTCFullYear()}`;
+}
+
+/** Builds the validated project links list from a CoinGecko profile. */
+export function projectProfileLinks(
+  profile: TokenProfileData | null,
+  coingeckoId: string | null,
+  isSafe: (href: string) => boolean,
+): readonly { readonly label: string; readonly href: string }[] {
+  const cgFallback =
+    coingeckoId !== null
+      ? `https://www.coingecko.com/en/coins/${encodeURIComponent(coingeckoId)}`
+      : null;
+  return [
+    { label: "Website", href: profile?.links.website ?? null },
+    { label: "Whitepaper", href: profile?.links.whitepaper ?? null },
+    { label: "X", href: profile?.links.x ?? null },
+    { label: "Telegram", href: profile?.links.telegram ?? null },
+    { label: "Discord", href: profile?.links.discord ?? null },
+    { label: "GitHub", href: profile?.links.github ?? null },
+    { label: "Reddit", href: profile?.links.reddit ?? null },
+    { label: "CoinGecko", href: profile?.links.coingecko ?? cgFallback },
+  ].filter(
+    (item): item is { label: string; href: string } => item.href !== null && isSafe(item.href),
+  );
 }
 
 const PROFILE_TTL_MS = 2 * 60_000;

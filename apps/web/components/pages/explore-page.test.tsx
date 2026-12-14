@@ -2,6 +2,8 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
+import { inferTokenCategory } from "../../lib/market/categories";
+import { mergeUniverseEnriched } from "../../lib/market/universe-catalog";
 import { markup } from "../../lib/ui/testing";
 import { sortTokensByColumn } from "../home/TokenList";
 import type { LaunchpadToken } from "../markets/types";
@@ -265,5 +267,59 @@ describe("Explore tokens page (/explore)", () => {
     expect(drawerHtml).toContain("Fail-closed safety screening");
     expect(drawerHtml).toContain("Open token &amp; trade →");
     expect(drawerHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("merges CoinGecko Solana ecosystem tokens into Explore with category inference and Verified filtering", () => {
+    const reviewed = enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET);
+    const popcatMint = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
+    const vsolMint = "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7";
+    const merged = mergeUniverseEnriched(reviewed, [
+      {
+        mint: popcatMint,
+        symbol: "POPCAT",
+        name: "Popcat",
+        logoUrl: null,
+        priceUsd: 0.42,
+        change24hPct: 12.5,
+        marketCapUsd: 410_000_000,
+        volume24hUsd: 85_000_000,
+        tier: "ecosystem",
+        hasPerp: false,
+        perpVenues: [],
+        maxPerpLeverage: null,
+        marketCapRank: 112,
+      },
+      {
+        mint: vsolMint,
+        symbol: "VSOL",
+        name: "The Vault Staked SOL",
+        logoUrl: null,
+        priceUsd: 210,
+        change24hPct: 4.1,
+        marketCapUsd: 120_000_000,
+        volume24hUsd: 5_000_000,
+        tier: "ecosystem",
+        hasPerp: false,
+        perpVenues: [],
+        maxPerpLeverage: null,
+        marketCapRank: 240,
+      },
+    ]);
+    expect(merged.length).toBe(reviewed.length + 2);
+    expect(inferTokenCategory("POPCAT", "Popcat")).toBe("meme");
+    expect(inferTokenCategory("VSOL", "The Vault Staked SOL")).toBe("lst");
+    const popcat = merged.find((t) => t.mint === popcatMint);
+    expect(popcat?.verified).toBe(false);
+    expect(popcat?.category).toBe("meme");
+
+    const verifiedOnly = filterAndOrderExploreTokens(merged, {
+      feed: "all",
+      category: "all",
+      query: "",
+      sortOverride: "mcap",
+      verifiedOnly: true,
+    });
+    expect(verifiedOnly.some((t) => t.mint === popcatMint)).toBe(false);
+    expect(verifiedOnly.length).toBe(reviewed.length);
   });
 });

@@ -18,7 +18,10 @@ export type DropdownState = "open" | "closing";
  * Keeps a dropdown/popover mounted for its CSS close animation (`DROPDOWN_EXIT_MS`), while
  * emitting nothing on SSR or initial closed state so hidden markup is never rendered.
  */
-export function usePresence(open: boolean): {
+export function usePresence(
+  open: boolean,
+  exitMs: number = DROPDOWN_EXIT_MS,
+): {
   readonly mounted: boolean;
   readonly state: DropdownState;
 } {
@@ -37,9 +40,9 @@ export function usePresence(open: boolean): {
       setKeepMounted(false);
       return;
     }
-    const id = window.setTimeout(() => setKeepMounted(false), DROPDOWN_EXIT_MS);
+    const id = window.setTimeout(() => setKeepMounted(false), exitMs);
     return () => window.clearTimeout(id);
-  }, [open, keepMounted]);
+  }, [open, keepMounted, exitMs]);
 
   return {
     mounted: open || keepMounted,
