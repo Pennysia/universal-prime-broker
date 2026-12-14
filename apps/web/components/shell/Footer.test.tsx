@@ -48,6 +48,7 @@ describe("Footer legal links", () => {
     expect(html).toContain("spot swap or perpetuals transaction");
     expect(html).toContain("irreversible");
     expect(html).toContain("substantial risk of loss");
+    expect(html).not.toContain("Non-custodial Solana spot and perpetuals router");
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
