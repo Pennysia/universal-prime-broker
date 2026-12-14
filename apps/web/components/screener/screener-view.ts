@@ -18,7 +18,6 @@ export type PoolSortKey =
   | "default"
   | "score"
   | "price"
-  | "change1h"
   | "change24h"
   | "vol24h"
   | "liq"
@@ -83,8 +82,6 @@ function sortMetric(row: ScreenedPoolRow, key: PoolSortKey): number | null {
       return row.evaluation.score;
     case "price":
       return row.pool.priceUsd;
-    case "change1h":
-      return row.pool.change1hPct;
     case "change24h":
       return row.pool.change24hPct;
     case "vol24h":

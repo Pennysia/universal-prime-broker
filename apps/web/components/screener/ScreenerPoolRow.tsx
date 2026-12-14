@@ -12,7 +12,7 @@ import { shortAddress } from "../../lib/ui/links";
 import { BookmarkButton } from "../home/BookmarkButton";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { profileLabel, verdictLabel } from "./decision-log";
+import { profileLabel } from "./decision-log";
 import styles from "./Screener.module.css";
 import { ScreenerRiskDrawer } from "./ScreenerRiskDrawer";
 import type { ScreenedPoolWire, ScreenerSignalWire } from "./screener-types";
@@ -28,10 +28,17 @@ function signalClass(tone: ScreenerSignalWire["tone"]): string {
   return styles["sigNeutral"] ?? "";
 }
 
-function verdictClass(v: ScreenerEvaluation["verdict"]): string {
-  if (v === "actionable") return styles["verdictActionable"] ?? "";
-  if (v === "watch") return styles["verdictWatch"] ?? "";
-  return styles["verdictAvoid"] ?? "";
+function scoreToneClass(ev: ScreenerEvaluation): string {
+  if (ev.verdict === "actionable") return styles["scoreGood"] ?? "";
+  if (ev.verdict === "watch") return styles["scoreWarn"] ?? "";
+  return styles["scoreBad"] ?? "";
+}
+
+function buyToneClass(pct: number | null): string {
+  if (pct === null) return styles["mutedText"] ?? "";
+  if (pct >= 55) return styles["buyUp"] ?? "";
+  if (pct >= 45) return styles["buyMid"] ?? "";
+  return styles["buyDown"] ?? "";
 }
 
 function formatAge(hours: number | null): string {
@@ -42,6 +49,7 @@ function formatAge(hours: number | null): string {
 }
 
 export interface ScreenerPoolRowProps {
+  readonly rank: number;
   readonly pool: ScreenedPoolWire;
   readonly evaluation: ScreenerEvaluation;
   readonly extraPools: number;
@@ -51,8 +59,9 @@ export interface ScreenerPoolRowProps {
   readonly onToggleInspect: (pool: ScreenedPoolWire) => void;
 }
 
-/** Single screened pool row with token logo, mint copy, bookmark, Risk drawer, and Trade link. */
+/** Single screened pool row styled to match the Trending / All Markets token list table. */
 export function ScreenerPoolRow({
+  rank,
   pool,
   evaluation,
   extraPools,
@@ -84,9 +93,15 @@ export function ScreenerPoolRow({
   return (
     <Fragment>
       <tr>
+        <td className={styles["colWatch"]}>
+          {pool.baseTokenMint !== null ? (
+            <BookmarkButton mint={pool.baseTokenMint} symbol={baseSym} />
+          ) : null}
+        </td>
+        <td className={styles["colRank"]}>{rank}</td>
         <td>
           <div className={styles["pairRow"]}>
-            <TokenLogo url={logoUrl} symbol={baseSym} mint={pool.baseTokenMint} size={24} />
+            <TokenLogo url={logoUrl} symbol={baseSym} mint={pool.baseTokenMint} size={32} />
             <div className={styles["pairCell"]}>
               <div className={styles["pairTop"]}>
                 {tradeHref !== null ? (
@@ -96,6 +111,16 @@ export function ScreenerPoolRow({
                 ) : (
                   <span className={styles["pairLink"]}>{pool.name}</span>
                 )}
+                {pool.reviewedSymbol !== null ? (
+                  // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                  <img
+                    className={styles["verifiedIcon"]}
+                    src="/brand/verified-badge.png"
+                    width={17}
+                    height={17}
+                    alt="Verified"
+                  />
+                ) : null}
                 {extraPools > 0 ? (
                   <span
                     className={styles["extraPoolTag"]}
@@ -146,30 +171,26 @@ export function ScreenerPoolRow({
             </div>
           </div>
         </td>
-        <td>
-          <div className={styles["verdictCell"]}>
-            <span
-              className={cx(styles["verdictPill"], verdictClass(evaluation.verdict))}
-              title={evaluation.summary}
-            >
-              {verdictLabel(evaluation.verdict)} · {evaluation.score}
-            </span>
-            {evaluation.hardGateFailed ? (
-              <span className={styles["gateFailTag"]}>Gate fail</span>
-            ) : null}
-          </div>
+        <td className={styles["num"]}>
+          <span
+            className={cx(styles["scoreNum"], scoreToneClass(evaluation))}
+            title={evaluation.summary}
+          >
+            {evaluation.score}
+          </span>
         </td>
         <td>
           <span className={styles["dexTag"]}>
             {pool.dex ? pool.dex.replace(/[-_]+/g, " ") : "—"}
           </span>
         </td>
-        <td className={styles["num"]}>{formatUsd(pool.priceUsd)}</td>
+        <td className={cx(styles["num"], styles["priceCell"])}>{formatUsd(pool.priceUsd)}</td>
         <td className={styles["num"]}>
-          <ChangeBadge value={pool.change1hPct} variant="arrow" />
-        </td>
-        <td className={styles["num"]}>
-          <ChangeBadge value={pool.change24hPct} variant="arrow" />
+          <ChangeBadge
+            value={pool.change24hPct}
+            variant="arrow"
+            className={styles["tableChange"] ?? ""}
+          />
         </td>
         <td className={styles["num"]}>{formatCompact(pool.volume24hUsd)}</td>
         <td className={styles["num"]}>{formatCompact(pool.reserveUsd)}</td>
@@ -177,38 +198,13 @@ export function ScreenerPoolRow({
           {pool.turnoverRatio !== null ? `${pool.turnoverRatio.toFixed(2)}x` : "—"}
         </td>
         <td className={styles["num"]}>{formatAge(pool.ageHours)}</td>
-        <td>
-          {buyPct === null ? (
-            <span className={styles["subMeta"]}>—</span>
-          ) : (
-            <span
-              className={styles["flowWrap"]}
-              title={`${buyPct.toFixed(0)}% buys / ${(100 - buyPct).toFixed(0)}% sells`}
-            >
-              <svg
-                className={styles["flowSvg"]}
-                viewBox="0 0 100 6"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <rect x={0} y={0} width={buyPct} height={6} rx={2} className={styles["buyFill"]} />
-                <rect
-                  x={buyPct}
-                  y={0}
-                  width={100 - buyPct}
-                  height={6}
-                  rx={2}
-                  className={styles["sellFill"]}
-                />
-              </svg>
-              <span>{buyPct.toFixed(0)}%</span>
-            </span>
-          )}
+        <td className={cx(styles["num"], buyToneClass(buyPct))}>
+          {buyPct !== null ? `${Math.round(buyPct)}%` : "—"}
         </td>
         <td>
           <div className={styles["signalsCell"]}>
             {pool.signals.length === 0 ? (
-              <span className={styles["subMeta"]}>—</span>
+              <span className={styles["mutedText"]}>—</span>
             ) : (
               pool.signals.slice(0, 2).map((sig) => (
                 <span key={sig.code} className={cx(styles["sigPill"], signalClass(sig.tone))}>
@@ -221,21 +217,14 @@ export function ScreenerPoolRow({
         <td className={styles["num"]}>
           <div className={styles["actionsCell"]}>
             {pool.baseTokenMint !== null ? (
-              <>
-                <BookmarkButton
-                  mint={pool.baseTokenMint}
-                  symbol={baseSym}
-                  className={styles["rowIconBtn"]}
-                />
-                <button
-                  type="button"
-                  className={styles["inspectBtn"]}
-                  aria-expanded={isOpen}
-                  onClick={() => onToggleInspect(pool)}
-                >
-                  {isOpen ? "Hide risk" : "Risk"}
-                </button>
-              </>
+              <button
+                type="button"
+                className={styles["inspectBtn"]}
+                aria-expanded={isOpen}
+                onClick={() => onToggleInspect(pool)}
+              >
+                {isOpen ? "Hide risk" : "Risk"}
+              </button>
             ) : null}
             {tradeHref !== null ? (
               <Link href={tradeHref} className={styles["tradeLink"]}>
@@ -248,7 +237,7 @@ export function ScreenerPoolRow({
 
       {isOpen ? (
         <tr>
-          <td colSpan={13} className={styles["drawerCell"]}>
+          <td colSpan={14} className={styles["drawerCell"]}>
             <ScreenerRiskDrawer
               loading={isLoadingIntel}
               intel={intel}

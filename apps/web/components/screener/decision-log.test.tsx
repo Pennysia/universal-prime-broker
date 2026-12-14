@@ -200,13 +200,12 @@ describe("5-stage screener pipeline, Decision Log, and Stage 5 alerts", () => {
       "Screener",
       "Decision Log (2)",
       "not CoinGecko fields",
-      "Actionable",
-      "Avoid",
-      "Gate fail",
+      "Score (0–100)",
       "Trade →",
     ]) {
       expect(html).toContain(text);
     }
+    expect(html).not.toContain("Gate fail");
     expect(html).not.toMatch(/ style\s*=/);
 
     const logTabHtml = markup(

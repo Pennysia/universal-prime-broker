@@ -90,6 +90,8 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
       "Actionable only",
       "Refresh",
       "Page 1 of 5",
+      "Score (0–100)",
+      "24h%",
       "SOL / USDC",
       "Buy flow",
       "Deep liq",
@@ -101,6 +103,9 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     ]) {
       expect(html).toContain(text);
     }
+    expect(html).not.toContain(">1h<");
+    expect(html).not.toContain("Gate fail");
+    expect(html).not.toContain("Actionable · ");
     expect(html).not.toMatch(/ style\s*=/);
   });
 

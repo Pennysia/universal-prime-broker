@@ -36,12 +36,12 @@ const SORTABLE_NUM_COLS: readonly {
   readonly label: string;
 }[] = [
   { key: "price", label: "Price" },
-  { key: "change1h", label: "1h" },
-  { key: "change24h", label: "24h" },
-  { key: "vol24h", label: "24h Vol" },
+  { key: "change24h", label: "24h%" },
+  { key: "vol24h", label: "Volume 24h" },
   { key: "liq", label: "Liquidity" },
   { key: "turnover", label: "Vol/Liq" },
   { key: "age", label: "Age" },
+  { key: "buyFlow", label: "Buy" },
 ];
 
 function ariaSortFor(
@@ -85,7 +85,7 @@ function SortHeaderButton({
   );
 }
 
-/** Screened Solana DEX pools table with clickable column sorting & lazy Analyst Pro Risk drawer. */
+/** Hairline screened Solana DEX pools table matching Trending / All Markets token list design. */
 export function ScreenerPoolTable({
   rows,
   loading,
@@ -154,21 +154,46 @@ export function ScreenerPoolTable({
 
   return (
     <div className={styles["tableCard"]}>
+      <div className={styles["tableLegend"]}>
+        <span>
+          <strong className={styles["legendTitle"]}>Score (0–100)</strong> — liquidity, 24h volume,
+          buy flow &amp; pool maturity
+        </span>
+        <span className={styles["legendScale"]}>
+          <span className={styles["scoreGood"]}>70+</span> Strong
+          <span className={styles["legendDot"]} aria-hidden="true">
+            ·
+          </span>
+          <span className={styles["scoreWarn"]}>45–69</span> Watch
+          <span className={styles["legendDot"]} aria-hidden="true">
+            ·
+          </span>
+          <span className={styles["scoreBad"]}>&lt;45</span> High risk
+        </span>
+      </div>
       <div className={styles["tableScroll"]}>
         <table className={styles["table"]}>
           <thead>
             <tr>
+              <th scope="col" className={styles["colWatch"]}>
+                <span className={styles["srOnly"]}>Watchlist</span>
+              </th>
+              <th scope="col" className={styles["colRank"]}>
+                #
+              </th>
               <th scope="col">Pool</th>
               <th
                 scope="col"
+                className={styles["num"]}
                 aria-sort={ariaSortFor(sortKey, sortDir, "score")}
-                title="Computed by Pennysia — not a CoinGecko field"
+                title="Pennysia Score (0–100): liquidity, 24h volume, buy flow, and pool maturity"
               >
                 <SortHeaderButton
                   label="Score"
                   colKey="score"
                   activeKey={sortKey}
                   dir={sortDir}
+                  alignRight
                   onClick={handleSortClick}
                 />
               </th>
@@ -190,15 +215,6 @@ export function ScreenerPoolTable({
                   />
                 </th>
               ))}
-              <th scope="col" aria-sort={ariaSortFor(sortKey, sortDir, "buyFlow")}>
-                <SortHeaderButton
-                  label="Buy Flow"
-                  colKey="buyFlow"
-                  activeKey={sortKey}
-                  dir={sortDir}
-                  onClick={handleSortClick}
-                />
-              </th>
               <th scope="col">Signals</th>
               <th scope="col" className={styles["num"]}>
                 <span className={styles["srOnly"]}>Actions</span>
@@ -206,7 +222,7 @@ export function ScreenerPoolTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ pool, evaluation, extraPools }) => {
+            {rows.map(({ pool, evaluation, extraPools }, idx) => {
               const intel =
                 pool.baseTokenMint !== null ? (intelByMint[pool.baseTokenMint] ?? null) : null;
               const isLoadingIntel =
@@ -214,6 +230,7 @@ export function ScreenerPoolTable({
               return (
                 <ScreenerPoolRow
                   key={pool.poolAddress}
+                  rank={idx + 1}
                   pool={pool}
                   evaluation={evaluation}
                   extraPools={extraPools}

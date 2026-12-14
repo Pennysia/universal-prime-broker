@@ -303,10 +303,38 @@
 }
 
 .tableCard {
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  background: var(--raised);
+  background: var(--bg);
   overflow: hidden;
+}
+
+.tableLegend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.legendTitle {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.legendScale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legendDot {
+  color: var(--border-strong);
 }
 
 .tableScroll {
@@ -316,25 +344,30 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .table th,
 .table td {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
   text-align: left;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
-.table th {
-  font-size: var(--text-xs);
+.table thead th {
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
-  background: var(--surface);
+  background: transparent;
 }
 
-.table tbody tr:hover td {
+.table tbody tr {
+  transition: background var(--dur-1) var(--ease);
+}
+
+.table tbody tr:hover {
   background: var(--surface);
 }
 
@@ -347,29 +380,98 @@
   font-variant-numeric: tabular-nums;
 }
 
+.table th.num,
+.table td.num {
+  text-align: right;
+}
+
+.colWatch {
+  width: 40px;
+  padding-right: 0;
+}
+
+.colRank {
+  width: 36px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.priceCell {
+  font-weight: var(--weight-medium);
+}
+
+.table .tableChange {
+  font-size: var(--text-base);
+}
+
+.scoreNum {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreGood {
+  color: var(--positive);
+}
+
+.scoreWarn {
+  color: var(--warn);
+}
+
+.scoreBad {
+  color: var(--negative);
+}
+
+.buyUp {
+  color: var(--positive);
+  font-weight: var(--weight-medium);
+}
+
+.buyMid {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+.buyDown {
+  color: var(--negative);
+  font-weight: var(--weight-medium);
+}
+
+.mutedText {
+  color: var(--text-muted);
+}
+
 .pairCell {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .pairLink {
   color: var(--text);
   font-weight: var(--weight-bold);
+  line-height: 1.25;
   text-decoration: none;
 }
 
 .pairLink:hover {
   text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.verifiedIcon {
+  flex: none;
+  display: block;
 }
 
 .subMeta {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
 .dexTag {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   text-transform: capitalize;
 }
