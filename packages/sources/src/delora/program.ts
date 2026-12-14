@@ -254,6 +254,7 @@ export async function extractDeloraSwap(
   const { keys, tables } = resolved;
 
   let swap: Ix | null = null;
+  const foreignAtas: Ix[] = [];
   for (const compiled of decoded.message.instructions) {
     const program = keys[compiled.programAddressIndex]?.address;
     if (program === undefined) return bad("program_index");
@@ -272,11 +273,25 @@ export async function extractDeloraSwap(
     if (program === routerProgram) {
       if (swap !== null) return bad("second_swap");
       swap = ix;
+    } else if (
+      program === ATA_PROGRAM &&
+      ix.data.length === 1 &&
+      ix.data[0] === 1 &&
+      ix.accounts[0]?.address === accounts.taker &&
+      ix.accounts[2]?.address !== accounts.taker
+    ) {
+      foreignAtas.push(ix);
     } else if (!isDiscardable(ix, accounts, request)) {
       return bad("unexpected_instruction");
     }
   }
   if (swap === null) return bad("missing_swap");
+  if (foreignAtas.length > 0) {
+    const swapAccts = new Set(swap.accounts.map((a) => a.address));
+    if (foreignAtas.some((ix) => !ix.accounts[1] || !swapAccts.has(ix.accounts[1].address))) {
+      return bad("unexpected_instruction");
+    }
+  }
   const feeErr = checkRouterFeesAndAmount(swap, request);
   if (feeErr !== null) return bad(feeErr);
   const accErr = checkSwapAccounts(swap, accounts);

@@ -35,8 +35,8 @@ import { type ZeroxHttpFailure, zeroxBackOffMs, zeroxFailure } from "./errors";
 import { parseZeroxText, type ZeroxBuild } from "./parse";
 import { ZEROX_BASE_URL, ZEROX_RESERVE_BYTES } from "./program";
 
-/** 0x Free tier bursts 429 on sub-second quote→build pairs; pace at 1 req/s. */
-export const ZEROX_PACE: Readonly<PaceLimits> = { intervalMs: 1_000, backOffMs: 10_000 };
+/** 0x Pro plan allows 25 RPS; pace at 20 RPS (50 ms) with 10 s default back-off on 429. */
+export const ZEROX_PACE: Readonly<PaceLimits> = { intervalMs: 50, backOffMs: 10_000 };
 
 export interface ZeroxOptions {
   key: Secret;

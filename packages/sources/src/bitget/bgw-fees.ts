@@ -74,7 +74,12 @@ export function checkBgwInstructionFees(
   }
 
   if (data.length !== off + V4_FEE_BYTES + TRACE_ID_BYTES) return "swap_data";
+  // Live Bitget v4 API channels embed a small native router protocol fee (e.g. 3 bps) at +9..+11
+  // even when feeRate=0; keep fixed_fee and all other 23 bytes strictly zero and cap protocol fee <= 5 bps.
+  const commissionBps = readU16(data, off + 9);
+  if (commissionBps === null || commissionBps > 5) return "platform_fee";
   for (let i = off; i < off + V4_FEE_BYTES; i++) {
+    if (i === off + 9 || i === off + 10) continue;
     if (data[i] !== 0) return "platform_fee";
   }
   return null;
