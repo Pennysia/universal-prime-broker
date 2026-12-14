@@ -409,6 +409,11 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(html[data-header-hidden="true"]) .sideColumn {
+  top: var(--space-5);
 }
 
 .previewPanel {

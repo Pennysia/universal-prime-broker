@@ -595,6 +595,17 @@
   justify-content: flex-start;
   gap: 16px;
   min-width: 0;
+  transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(html[data-header-hidden="true"]) .rail {
+  top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail {
+    transition: none;
+  }
 }
 
 .railSection {

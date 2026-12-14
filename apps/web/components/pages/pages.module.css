@@ -585,6 +585,11 @@
   background: var(--raised);
   box-shadow: var(--shadow-2);
   min-width: 0;
+  transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(html[data-header-hidden="true"]) .pfSide {
+  top: var(--space-5);
 }
 
 .pfSideConnect {

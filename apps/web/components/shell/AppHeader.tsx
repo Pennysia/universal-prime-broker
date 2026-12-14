@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./AppHeader.module.css";
 import { BrandMenu } from "./BrandMenu";
@@ -28,6 +28,15 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
   const atTop = useAtPageTop();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (hidden) root.dataset["headerHidden"] = "true";
+    else delete root.dataset["headerHidden"];
+    return () => {
+      delete root.dataset["headerHidden"];
+    };
+  }, [hidden]);
 
   return (
     <>
