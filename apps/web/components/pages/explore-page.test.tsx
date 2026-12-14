@@ -162,7 +162,7 @@ describe("Explore tokens page (/explore)", () => {
     expect(memes.some((t) => t.symbol === "BONK")).toBe(true);
   });
 
-  it("round-trips shareable /explore?tab=&cat=&verified= URLs and renders unified sticky toolbar, Verified filter, and embedded Newly Listed screening", () => {
+  it("renders 5 Top-5 highlight cards, Top-10 modal, original category capsules, Verified filter, and Price sort with zero inline styles", () => {
     const parsed = parseExploreUrl("?tab=gainers&cat=meme&verified=1");
     expect(parsed).toEqual({ feed: "gainers", category: "meme", verifiedOnly: true });
     expect(buildExploreUrl("gainers", "meme", true)).toBe(
@@ -183,18 +183,30 @@ describe("Explore tokens page (/explore)", () => {
 
     const gridHtml = markup(
       <ApiProvider>
-        <ExplorePageView initialMarket={SAMPLE_MARKET} initialView="grid" />
+        <ExplorePageView
+          initialMarket={SAMPLE_MARKET}
+          initialNewTokens={[SAMPLE_LAUNCHPAD]}
+          initialView="grid"
+        />
       </ApiProvider>,
     );
     for (const expected of [
-      "Explore tokens",
-      ">All<",
+      'aria-label="Top 5 token highlights"',
+      'aria-label="Expand Trending top 10"',
+      'aria-label="Expand Hot top 10"',
+      'aria-label="Expand Top Gainers top 10"',
+      'aria-label="Expand Top Losers top 10"',
+      'aria-label="Expand Newly Listed top 10"',
       ">Trending<",
       ">Hot<",
       ">Top Gainers<",
       ">Top Losers<",
       ">Newly Listed<",
-      'aria-label="Category: All categories"',
+      "LAUNCH",
+      'aria-label="Filter tokens by category"',
+      ">All<",
+      ">Stablecoin<",
+      ">Meme<",
       "Verified only",
       'aria-label="Grid view"',
       'aria-label="List view"',
@@ -205,7 +217,7 @@ describe("Explore tokens page (/explore)", () => {
 
     const listHtml = markup(
       <ApiProvider>
-        <ExplorePageView initialMarket={SAMPLE_MARKET} initialFeed="trending" initialView="list" />
+        <ExplorePageView initialMarket={SAMPLE_MARKET} initialView="list" />
       </ApiProvider>,
     );
     expect(listHtml).toContain('aria-label="Sort by Price"');
@@ -224,34 +236,19 @@ describe("Explore tokens page (/explore)", () => {
       null,
     ]);
 
-    const newGridHtml = markup(
+    const modalHtml = markup(
       <ApiProvider>
         <ExplorePageView
           initialFeed="new"
-          initialView="grid"
+          initialMarket={SAMPLE_MARKET}
           initialNewTokens={[SAMPLE_LAUNCHPAD]}
         />
       </ApiProvider>,
     );
-    expect(newGridHtml).toContain("LAUNCH");
-    expect(newGridHtml).toContain("PumpSwap");
-    expect(newGridHtml).toContain("Research");
-    expect(newGridHtml).toContain(`href="/t/${SAMPLE_LAUNCHPAD.mint}"`);
-    expect(newGridHtml).not.toContain("/brand/verified-badge.png");
-    expect(newGridHtml).not.toMatch(/ style\s*=/);
-
-    const newListHtml = markup(
-      <ApiProvider>
-        <ExplorePageView
-          initialFeed="new"
-          initialView="list"
-          initialNewTokens={[SAMPLE_LAUNCHPAD]}
-        />
-      </ApiProvider>,
-    );
-    expect(newListHtml).toContain(">Safety<");
-    expect(newListHtml).toContain("Pass 5/5");
-    expect(newListHtml).not.toMatch(/ style\s*=/);
+    expect(modalHtml).toContain('aria-label="Newly Listed Top 10"');
+    expect(modalHtml).toContain("Research (5/5)");
+    expect(modalHtml).toContain(`href="/t/${SAMPLE_LAUNCHPAD.mint}"`);
+    expect(modalHtml).not.toMatch(/ style\s*=/);
 
     const drawerHtml = markup(
       <LaunchpadResearchDrawer token={SAMPLE_LAUNCHPAD} onClose={() => undefined} />,
