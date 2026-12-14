@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { type EnrichedToken, formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
@@ -55,6 +55,10 @@ export const HIGHLIGHT_FEEDS: readonly HighlightFeedMeta[] = [
   },
 ];
 
+const FEED_BY_ID = new Map<HighlightFeedId, HighlightFeedMeta>(
+  HIGHLIGHT_FEEDS.map((meta) => [meta.id, meta]),
+);
+
 function desc(a: number | null, b: number | null): number {
   if (a === null && b === null) return 0;
   if (a === null) return 1;
@@ -69,7 +73,7 @@ function asc(a: number | null, b: number | null): number {
   return a - b;
 }
 
-/** Selects the top `limit` tokens for one of the 5 Explore highlight cards. */
+/** Selects the top `limit` tokens for one of the Explore highlight feeds. */
 export function selectHighlightFeedTokens(
   feed: HighlightFeedId,
   reviewed: readonly EnrichedToken[],
@@ -169,7 +173,11 @@ export interface ExploreFeedCardsProps {
   readonly onOpenFeed: (feed: HighlightFeedId) => void;
 }
 
-/** Five homepage-style Top 5 highlight cards sitting at the top of `/explore`; clicking a card expands Top 10 in a modal. */
+/**
+ * Four homepage-style Top 5 highlight cards at the top of `/explore`:
+ * Trending, Hot, combined Top Gainers / Top Losers (with inline toggle switch), and Newly Listed.
+ * Clicking a card expands its Top 10 in a modal.
+ */
 export function ExploreFeedCards({
   tokens,
   newTokens,
@@ -177,19 +185,25 @@ export function ExploreFeedCards({
   verifiedOnly,
   onOpenFeed,
 }: ExploreFeedCardsProps) {
+  const [moversMode, setMoversMode] = useState<"gainers" | "losers">("gainers");
   const byMint = new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t]));
+  const cardFeeds: readonly HighlightFeedId[] = ["trending", "hot", moversMode, "new"];
 
   return (
     <section className={styles["grid"]} aria-label="Top 5 token highlights">
-      {HIGHLIGHT_FEEDS.map((meta) => {
-        const rows = selectHighlightFeedTokens(meta.id, tokens, newTokens, byMint, 5, verifiedOnly);
+      {cardFeeds.map((feedId) => {
+        const meta = FEED_BY_ID.get(feedId);
+        if (!meta) return null;
+        const isMoversCard = feedId === "gainers" || feedId === "losers";
+        const rows = selectHighlightFeedTokens(feedId, tokens, newTokens, byMint, 5, verifiedOnly);
+
         return (
-          <div key={meta.id} className={styles["card"]}>
+          <div key={isMoversCard ? "movers" : feedId} className={styles["card"]}>
             <button
               type="button"
               className={styles["cardBgTrigger"]}
               aria-label={`Expand ${meta.title} top 10`}
-              onClick={() => onOpenFeed(meta.id)}
+              onClick={() => onOpenFeed(feedId)}
             />
             <div className={styles["cardHead"]}>
               <span className={styles["headLeft"]}>
@@ -205,22 +219,51 @@ export function ExploreFeedCards({
                 </svg>
                 <h2 className={styles["cardTitle"]}>{meta.title}</h2>
               </span>
-              <span className={styles["expandHint"]} aria-hidden="true">
-                Top 10 ›
-              </span>
+
+              {isMoversCard ? (
+                <fieldset className={styles["moverSwitch"]} aria-label="Switch gainers or losers">
+                  <button
+                    type="button"
+                    className={cx(
+                      styles["switchBtn"],
+                      moversMode === "gainers" && styles["switchBtnUp"],
+                    )}
+                    aria-pressed={moversMode === "gainers"}
+                    onClick={() => setMoversMode("gainers")}
+                  >
+                    Gainers
+                  </button>
+                  <button
+                    type="button"
+                    className={cx(
+                      styles["switchBtn"],
+                      moversMode === "losers" && styles["switchBtnDown"],
+                    )}
+                    aria-pressed={moversMode === "losers"}
+                    onClick={() => setMoversMode("losers")}
+                  >
+                    Losers
+                  </button>
+                </fieldset>
+              ) : (
+                <span className={styles["expandHint"]} aria-hidden="true">
+                  Top 10 ›
+                </span>
+              )}
             </div>
 
             {rows.length === 0 ? (
               <div className={styles["empty"]}>
-                {meta.id === "new" && loadingNew
+                {feedId === "new" && loadingNew
                   ? "Scanning new Solana pools…"
-                  : verifiedOnly && meta.id === "new"
+                  : verifiedOnly && feedId === "new"
                     ? "No verified newly listed pools yet."
                     : "No matching tokens yet."}
               </div>
             ) : (
               <ol className={styles["list"]}>
-                {rows.map((token, idx) => {
+                {rows.map((token) => {
+                  const idx = rows.indexOf(token);
                   const href =
                     token.verified === false ? tokenPath(token.mint) : tokenPath(token.symbol);
                   return (
@@ -237,7 +280,7 @@ export function ExploreFeedCards({
                           <span className={styles["sym"]}>{token.symbol}</span>
                         </span>
                         <span className={styles["right"]}>
-                          {renderFeedRightMetric(meta.id, token)}
+                          {renderFeedRightMetric(feedId, token)}
                         </span>
                       </Link>
                     </li>

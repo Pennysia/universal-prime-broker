@@ -22,16 +22,18 @@ export interface ExploreFeedModalProps {
   readonly tokens: readonly EnrichedToken[];
   readonly newTokens: readonly LaunchpadToken[];
   readonly verifiedOnly: boolean;
+  readonly onSwitchFeed?: (feed: HighlightFeedId) => void;
   readonly onClose: () => void;
   readonly onInspectSafety: (token: LaunchpadToken) => void;
 }
 
-/** Pop-up modal displaying the Top 10 tokens when a user clicks one of the 5 highlight cards on `/explore`. */
+/** Pop-up modal displaying the Top 10 tokens when a user clicks one of the highlight cards on `/explore`. */
 export function ExploreFeedModal({
   feed,
   tokens,
   newTokens,
   verifiedOnly,
+  onSwitchFeed,
   onClose,
   onInspectSafety,
 }: ExploreFeedModalProps) {
@@ -79,6 +81,29 @@ export function ExploreFeedModal({
             </svg>
             <h2 className={styles["modalTitle"]}>{meta.title}</h2>
             <span className={styles["modalBadge"]}>Top {rows.length}</span>
+            {(feed === "gainers" || feed === "losers") && onSwitchFeed !== undefined ? (
+              <fieldset
+                className={styles["moverSwitch"]}
+                aria-label="Switch top 10 gainers or losers"
+              >
+                <button
+                  type="button"
+                  className={cx(styles["switchBtn"], feed === "gainers" && styles["switchBtnUp"])}
+                  aria-pressed={feed === "gainers"}
+                  onClick={() => onSwitchFeed("gainers")}
+                >
+                  Gainers
+                </button>
+                <button
+                  type="button"
+                  className={cx(styles["switchBtn"], feed === "losers" && styles["switchBtnDown"])}
+                  aria-pressed={feed === "losers"}
+                  onClick={() => onSwitchFeed("losers")}
+                >
+                  Losers
+                </button>
+              </fieldset>
+            ) : null}
           </div>
           <button
             type="button"

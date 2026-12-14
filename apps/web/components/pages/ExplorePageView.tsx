@@ -19,6 +19,7 @@ import type { LaunchpadToken } from "../markets/types";
 import { ExploreFeedCards, type HighlightFeedId } from "./ExploreFeedCards";
 import { ExploreFeedModal } from "./ExploreFeedModal";
 import styles from "./ExplorePage.module.css";
+import { ExploreStatsBar } from "./ExploreStatsBar";
 import { ExploreToolbar } from "./ExploreToolbar";
 import {
   buildExploreUrl,
@@ -115,6 +116,12 @@ export function ExplorePageView({
     <article className={styles["page"]}>
       <h1 className={styles["srOnly"]}>Explore tokens</h1>
 
+      <ExploreStatsBar
+        tokens={reviewedEnriched}
+        newTokens={liveNewTokens ?? []}
+        meta={meta.data ?? null}
+      />
+
       <ExploreFeedCards
         tokens={reviewedEnriched}
         newTokens={liveNewTokens ?? []}
@@ -173,6 +180,7 @@ export function ExplorePageView({
         tokens={reviewedEnriched}
         newTokens={liveNewTokens ?? []}
         verifiedOnly={verifiedOnly}
+        onSwitchFeed={setModalFeed}
         onClose={() => setModalFeed(null)}
         onInspectSafety={setInspected}
       />
