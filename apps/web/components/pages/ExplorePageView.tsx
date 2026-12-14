@@ -41,7 +41,8 @@ export interface ExplorePageViewProps {
 }
 
 function toModalFeed(feed: ExploreFeedTab): HighlightFeedId | null {
-  return feed === "all" ? null : feed;
+  if (feed === "trending" || feed === "gainers" || feed === "losers" || feed === "new") return feed;
+  return null;
 }
 
 /** Dedicated `/explore` page: 5 Top-5 highlight cards (expandable to Top 10 modal), sticky capsule categories, and Grid/List catalog. */

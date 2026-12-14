@@ -12,7 +12,7 @@ import { ChangeBadge } from "../visuals/Change";
 import styles from "./ExploreFeedCards.module.css";
 import { launchpadToEnrichedToken } from "./explore-launchpad";
 
-export type HighlightFeedId = "trending" | "hot" | "gainers" | "losers" | "new";
+export type HighlightFeedId = "trending" | "gainers" | "losers" | "new";
 
 export interface HighlightFeedMeta {
   readonly id: HighlightFeedId;
@@ -28,12 +28,6 @@ export const HIGHLIGHT_FEEDS: readonly HighlightFeedMeta[] = [
     iconPath:
       "M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z",
     iconClass: "icoTrending",
-  },
-  {
-    id: "hot",
-    title: "Hot",
-    iconPath: "M13 2 4.5 13.5H11L10 22l9.5-12H13z",
-    iconClass: "icoHot",
   },
   {
     id: "gainers",
@@ -95,17 +89,6 @@ export function selectHighlightFeedTokens(
     const pool = nonStables.length > 0 ? nonStables : base;
     return [...pool]
       .sort((a, b) => desc(a.volume24hUsd, b.volume24hUsd) || a.symbol.localeCompare(b.symbol))
-      .slice(0, limit);
-  }
-  if (feed === "hot") {
-    const movers = nonStables.filter((t) => t.change24hPct !== null);
-    const pool = movers.length > 0 ? movers : nonStables;
-    return [...pool]
-      .sort((a, b) => {
-        const av = a.change24hPct === null ? null : Math.abs(a.change24hPct);
-        const bv = b.change24hPct === null ? null : Math.abs(b.change24hPct);
-        return desc(av, bv) || a.symbol.localeCompare(b.symbol);
-      })
       .slice(0, limit);
   }
   if (feed === "gainers") {
@@ -174,8 +157,8 @@ export interface ExploreFeedCardsProps {
 }
 
 /**
- * Four homepage-style Top 5 highlight cards at the top of `/explore`:
- * Trending, Hot, combined Top Gainers / Top Losers (with inline toggle switch), and Newly Listed.
+ * Three homepage-style Top 5 highlight cards at the top of `/explore`:
+ * Trending, combined Top Gainers / Top Losers (with inline toggle switch), and Newly Listed.
  * Clicking a card expands its Top 10 in a modal.
  */
 export function ExploreFeedCards({
@@ -187,7 +170,7 @@ export function ExploreFeedCards({
 }: ExploreFeedCardsProps) {
   const [moversMode, setMoversMode] = useState<"gainers" | "losers">("gainers");
   const byMint = new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t]));
-  const cardFeeds: readonly HighlightFeedId[] = ["trending", "hot", moversMode, "new"];
+  const cardFeeds: readonly HighlightFeedId[] = ["trending", moversMode, "new"];
 
   return (
     <section className={styles["grid"]} aria-label="Top 5 token highlights">
