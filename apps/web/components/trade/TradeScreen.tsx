@@ -255,6 +255,7 @@ export function TradeScreen({ initialPair }: { initialPair?: InitialPair } = {})
             <OrderProgress
               event={event}
               tokens={lookup}
+              onConfirm={() => runner.confirmSign()}
               onRebuild={onRebuild}
               onDismiss={() => runner.dismiss()}
             />

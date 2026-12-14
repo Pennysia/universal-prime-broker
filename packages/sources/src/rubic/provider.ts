@@ -8,6 +8,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Timers } from "@upb/core/model/runtime";
@@ -171,7 +172,18 @@ export function createRubicProvider(options: RubicOptions): Provider {
           out: quote.out,
           providerMin,
           route: quote.route.hops,
-          fees: [],
+          fees:
+            quote.protocolFeeRaw !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: request.sell, raw: quote.protocolFeeRaw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: null,
@@ -243,7 +255,22 @@ export function createRubicProvider(options: RubicOptions): Provider {
         ctx.log.warn("order.refused", { provider: "rubic", reason: "transaction_encoding" });
         return { ok: false, status: "invalid_response" };
       }
-      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
+      const extracted = await extractAtomicV0Swap(
+        bytes,
+        accounts,
+        options.rpc,
+        allowedPrograms,
+        quote.protocolFeeRaw !== null
+          ? {
+              protocolFee: {
+                kind: "input_token",
+                mint: request.sell,
+                maxAmount: quote.protocolFeeRaw,
+                baseAmount: request.amount,
+              },
+            }
+          : undefined,
+      );
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "rubic", reason: extracted.reason });
         return { ok: false, status: extracted.status };
@@ -260,6 +287,9 @@ export function createRubicProvider(options: RubicOptions): Provider {
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,
+          ...(extracted.extracted.protocolFee !== undefined
+            ? { protocolFee: extracted.extracted.protocolFee }
+            : {}),
         },
       };
     },

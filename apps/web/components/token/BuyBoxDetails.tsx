@@ -113,7 +113,14 @@ export function BuyBoxDetails({
             <SlippageChips value={slippageBps} disabled={locked} onChange={onSlippageChange} />
           </dd>
 
-          <dt>Protocol fee</dt>
+          <dt>Pennysia fee</dt>
+          <dd>
+            <span className={styles["muted"]} title="Pennysia charges 0% platform or referral fee">
+              0%
+            </span>
+          </dd>
+
+          <dt>Provider fee</dt>
           <dd>
             {offer === null ? (
               "—"
@@ -132,14 +139,14 @@ export function BuyBoxDetails({
             ) : (
               <span
                 className={styles["muted"]}
-                title="No provider protocol fee (0% Pennysia fee; capped at 1.00% across all venues)"
+                title="No separate provider fee reported (capped at 1.00%; pool LP fees are built into the quote)"
               >
-                0%
+                None disclosed
               </span>
             )}
           </dd>
 
-          <dt>Fees</dt>
+          <dt>Network fees</dt>
           <dd className={styles["kvFunds"]}>
             {offer !== null ? (
               <FundsLine offer={offer} sell={sellToken} buy={buyToken} meta={meta} />

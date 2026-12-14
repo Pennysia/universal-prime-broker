@@ -72,6 +72,45 @@
   white-space: nowrap;
 }
 
+.reviewBox {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--well);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.reviewRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.reviewRow dt {
+  color: var(--text-muted);
+}
+
+.reviewRow dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.reviewHighlight {
+  font-weight: var(--weight-bold);
+  color: var(--positive);
+}
+
+.reviewMuted {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
 .row {
   display: flex;
   align-items: center;

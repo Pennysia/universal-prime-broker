@@ -48,6 +48,7 @@ function activeStep(event: OrderEvent): StepId | null {
   switch (event.phase) {
     case "building":
       return "build";
+    case "review":
     case "signing":
       return "sign";
     case "submitting":

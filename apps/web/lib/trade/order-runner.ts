@@ -22,6 +22,8 @@ export interface OrderRunnerDeps {
   api: Pick<ApiClient, "build" | "submit" | "order">;
   clock: Clock;
   timers: Pick<Timers, "setTimeout" | "clearTimeout">;
+  /** When true, pauses after on-chain simulation so the user reviews simulated output before signing. */
+  requireConfirm?: boolean;
 }
 
 export interface OrderRunner {
@@ -29,6 +31,8 @@ export interface OrderRunner {
   subscribe(listener: () => void): () => void;
   /** Starts an order; resolves when the flow ends (done, failed or aborted). */
   start(intent: OrderIntent, signer: Signer): Promise<void>;
+  /** Confirms the simulated ticket during `review` so signing begins. */
+  confirmSign(): void;
   /** Stops following and clears the event. */
   dismiss(): void;
 }
@@ -61,10 +65,17 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
   let event: OrderEvent | null = null;
   let controller: AbortController | null = null;
   let timer: TimerHandle | null = null;
+  let resolveConfirm: ((approved: boolean) => void) | null = null;
   const listeners = new Set<() => void>();
   const set = (next: OrderEvent | null) => {
     event = next;
     for (const listener of listeners) listener();
+  };
+
+  const settleConfirm = (approved: boolean) => {
+    const fn = resolveConfirm;
+    resolveConfirm = null;
+    fn?.(approved);
   };
 
   const followReceipt = (signal: AbortSignal, reads: number) => {
@@ -88,11 +99,26 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
   };
 
   const stop = () => {
+    settleConfirm(false);
     controller?.abort();
     controller = null;
     if (timer !== null) deps.timers.clearTimeout(timer);
     timer = null;
   };
+
+  const waitConfirm = (_ticket: unknown, signal: AbortSignal) =>
+    new Promise<boolean>((resolve) => {
+      if (signal.aborted) {
+        resolve(false);
+        return;
+      }
+      const onAbort = () => settleConfirm(false);
+      signal.addEventListener("abort", onAbort, { once: true });
+      resolveConfirm = (approved) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(approved);
+      };
+    });
 
   return {
     get: () => event,
@@ -105,7 +131,13 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
       const own = new AbortController();
       controller = own;
       const flow = runOrder(
-        { api: deps.api, signer, clock: deps.clock, sleep: abortableSleep(deps.timers) },
+        {
+          api: deps.api,
+          signer,
+          clock: deps.clock,
+          sleep: abortableSleep(deps.timers),
+          ...(deps.requireConfirm === true ? { confirm: waitConfirm } : {}),
+        },
         intent,
         own.signal,
       );
@@ -114,6 +146,9 @@ export function createOrderRunner(deps: OrderRunnerDeps): OrderRunner {
         set(next);
       }
       if (!own.signal.aborted) followReceipt(own.signal, 0);
+    },
+    confirmSign() {
+      settleConfirm(true);
     },
     dismiss() {
       stop();

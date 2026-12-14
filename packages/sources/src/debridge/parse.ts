@@ -4,7 +4,8 @@
  * Validates token mint echo, bigint raw amounts, non-zero output, optional `minAmount`,
  * and optional `0x`-hex v0 `tx.data`.
  */
-import type { Raw, UnixMs } from "@upb/core/model/amount";
+import { withinProtocolFeeCap } from "@upb/core/fees";
+import { type Mint, type Raw, raw, type UnixMs } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
@@ -14,6 +15,7 @@ import { rawOf, routeHash } from "../route";
 export interface DebridgeParsedQuote {
   readonly out: Raw;
   readonly providerMin: Raw | null;
+  readonly protocolFee: { readonly mint: Mint; readonly raw: Raw } | null;
   readonly txHex: string | null;
   readonly route: { readonly hops: RouteHop[] };
   readonly routeHash: string;
@@ -73,6 +75,33 @@ export function parseDebridgeQuote(json: unknown, request: QuoteRequest): Debrid
     }
   }
 
+  let sellFee = 0n;
+  let buyFee = 0n;
+  const costs = est["costsDetails"];
+  if (Array.isArray(costs)) {
+    for (const item of costs) {
+      const rec = asRecord(item);
+      const payload = asRecord(rec?.["payload"]);
+      if (rec === null || payload === null) continue;
+      const amt = rawOf(payload["feeAmount"]);
+      if (amt === null || amt === 0n) continue;
+      if (rec["tokenIn"] === request.sell) sellFee += amt;
+      else if (rec["tokenIn"] === request.buy) buyFee += amt;
+    }
+  }
+  if (sellFee > 0n && !withinProtocolFeeCap(sellFee, request.amount)) {
+    return bad("protocol_fee_cap");
+  }
+  if (buyFee > 0n && !withinProtocolFeeCap(buyFee, out)) {
+    return bad("protocol_fee_cap");
+  }
+  const protocolFee =
+    sellFee > 0n
+      ? { mint: request.sell, raw: raw(sellFee) }
+      : buyFee > 0n
+        ? { mint: request.buy, raw: raw(buyFee) }
+        : null;
+
   const hops: RouteHop[] = [
     { venue: "deBridge DLN", inMint: request.sell, outMint: request.buy, shareBps: 10_000 },
   ];
@@ -82,6 +111,7 @@ export function parseDebridgeQuote(json: unknown, request: QuoteRequest): Debrid
     quote: {
       out,
       providerMin,
+      protocolFee,
       txHex,
       route: { hops },
       routeHash: routeHash("debridge", [request.sell, request.buy]),

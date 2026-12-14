@@ -40,6 +40,7 @@ export type OrderFailure =
 
 export type OrderEvent =
   | { phase: "building" }
+  | { phase: "review"; ticket: BuildTicket }
   | { phase: "signing"; ticket: BuildTicket }
   | { phase: "submitting"; ticket: BuildTicket }
   | { phase: "confirming"; ticket: BuildTicket; order: OrderView | null }
@@ -59,6 +60,8 @@ export interface OrderDeps {
   clock: Clock;
   /** Resolves after `ms`; rejects when `signal` aborts. */
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** Optional explicit user confirmation after simulation before opening the wallet signer. */
+  confirm?: (ticket: BuildTicket, signal: AbortSignal) => Promise<boolean>;
 }
 
 const codeOf = (error: unknown): AnyErrorCode => errorCodeOf(error) ?? "internal";
@@ -136,6 +139,22 @@ export async function* runOrder(
       order: null,
     };
     return;
+  }
+
+  if (deps.confirm !== undefined) {
+    yield { phase: "review", ticket };
+    const approved = await deps.confirm(ticket, signal);
+    if (signal.aborted || !approved) return;
+    if (clock.now() >= ticket.expiresAt) {
+      yield {
+        phase: "failed",
+        failure: { step: "sign", kind: "wallet", code: "expired" },
+        sent: "no",
+        ticket,
+        order: null,
+      };
+      return;
+    }
   }
 
   yield { phase: "signing", ticket };

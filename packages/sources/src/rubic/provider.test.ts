@@ -119,13 +119,26 @@ describe("createRubicProvider", () => {
     expect(built.parts.quotedOut).toBe(5_757_113n);
   });
 
-  it("refuses non-zero Rubic percent or fixed protocol fees (fail closed)", async () => {
-    const withPct = setup({
+  it("reports bounded Rubic percent fee <= 1.00% and refuses fees > 1.00% or fixed SOL surcharges", async () => {
+    const withBoundedPct = setup({
       [`POST ${RUBIC_BASE_URL}/api/routes/quoteBest`]: {
         json: rubicQuoteJson({ percentFee: 0.2 }),
       },
     });
-    expect(await withPct.provider.quote(REQUEST, withPct.ctx)).toEqual({
+    const ok = await withBoundedPct.provider.quote(REQUEST, withBoundedPct.ctx);
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.quote.fees).toHaveLength(1);
+      expect(ok.quote.fees[0]?.amount.raw).toBe(200_000n);
+      expect(ok.quote.fees[0]?.included).toBe(true);
+    }
+
+    const withOverCap = setup({
+      [`POST ${RUBIC_BASE_URL}/api/routes/quoteBest`]: {
+        json: rubicQuoteJson({ percentFee: 1.5 }),
+      },
+    });
+    expect(await withOverCap.provider.quote(REQUEST, withOverCap.ctx)).toEqual({
       ok: false,
       status: "invalid_response",
     });

@@ -52,19 +52,22 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const tier = initialProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(initialProfile);
+  const orderProgress =
+    vm.event !== null ? (
+      <OrderProgress
+        event={vm.event}
+        tokens={vm.lookup}
+        onConfirm={() => runner.confirmSign()}
+        onRebuild={() => {
+          runner.dismiss();
+          vm.rebuild();
+        }}
+        onDismiss={() => runner.dismiss()}
+      />
+    ) : null;
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
-      {vm.event !== null ? (
-        <OrderProgress
-          event={vm.event}
-          tokens={vm.lookup}
-          onRebuild={() => {
-            runner.dismiss();
-            vm.rebuild();
-          }}
-          onDismiss={() => runner.dismiss()}
-        />
-      ) : null}
+      {orderProgress}
       {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
         <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
       ) : null}
@@ -140,17 +143,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             </div>
           ) : null}
 
-          {vm.event !== null ? (
-            <OrderProgress
-              event={vm.event}
-              tokens={vm.lookup}
-              onRebuild={() => {
-                runner.dismiss();
-                vm.rebuild();
-              }}
-              onDismiss={() => runner.dismiss()}
-            />
-          ) : null}
+          {orderProgress}
 
           {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
             <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />

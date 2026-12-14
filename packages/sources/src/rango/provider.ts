@@ -174,10 +174,10 @@ export function createRangoProvider(options: RangoOptions): Provider {
           providerMin,
           route: quote.route.hops,
           fees:
-            quote.protocolFeeRaw !== null
+            quote.protocolFee !== null
               ? [
                   thirdPartyFee(
-                    { mint: request.buy, raw: quote.protocolFeeRaw },
+                    { mint: quote.protocolFee.mint, raw: quote.protocolFee.raw },
                     null,
                     "reported",
                     "wallet",
@@ -231,13 +231,13 @@ export function createRangoProvider(options: RangoOptions): Provider {
         {
           discardReadonlyPrograms: RANGO_READONLY_DISCARD,
           discardSwapRefAtas: true,
-          ...(quote.protocolFeeRaw !== null
+          ...(quote.protocolFee !== null
             ? {
                 protocolFee: {
-                  kind: "output_token" as const,
-                  mint: request.buy,
-                  maxAmount: quote.protocolFeeRaw,
-                  baseAmount: floor,
+                  kind: quote.protocolFee.kind,
+                  mint: quote.protocolFee.mint,
+                  maxAmount: quote.protocolFee.raw,
+                  baseAmount: quote.protocolFee.kind === "input_token" ? request.amount : floor,
                 },
               }
             : {}),

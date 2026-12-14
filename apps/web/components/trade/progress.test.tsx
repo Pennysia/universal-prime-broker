@@ -19,7 +19,14 @@ const TOKENS = tokenLookup(decodeTokens(TOKENS_EXAMPLE));
 
 const render = (event: OrderEvent, now = TICKET.expiresAt - 32_000) =>
   markup(
-    <OrderProgress event={event} tokens={TOKENS} now={now} onRebuild={noop} onDismiss={noop} />,
+    <OrderProgress
+      event={event}
+      tokens={TOKENS}
+      now={now}
+      onConfirm={noop}
+      onRebuild={noop}
+      onDismiss={noop}
+    />,
   );
 
 const statuses = (event: OrderEvent) => STEPS.map((step) => stepStatus(event, step.id));
@@ -35,6 +42,7 @@ const failed = (failure: OrderFailure, sent: "no" | "unknown" | "yes" = "no"): O
 describe("stepStatus", () => {
   it.each<[string, OrderEvent, string[]]>([
     ["building", { phase: "building" }, ["active", "waiting", "waiting", "waiting"]],
+    ["review", { phase: "review", ticket: TICKET }, ["done", "active", "waiting", "waiting"]],
     ["signing", { phase: "signing", ticket: TICKET }, ["done", "active", "waiting", "waiting"]],
     [
       "confirming",
@@ -53,6 +61,18 @@ describe("stepStatus", () => {
 });
 
 describe("OrderProgress", () => {
+  it("during pre-sign review: shows simulated output, minimum, Pennysia 0% fee, and Confirm & Sign", () => {
+    const html = render({ phase: "review", ticket: TICKET });
+    expect(html).toContain("Review simulated swap");
+    expect(html).toContain("Confirm within");
+    expect(html).toContain("Simulated output");
+    expect(html).toContain("Minimum guaranteed");
+    expect(html).toContain("Pennysia fee");
+    expect(html).toContain(">0%<");
+    expect(html).toContain("Confirm &amp; Sign");
+    expect(html).toContain(">Cancel<");
+  });
+
   it("while signing: the checks list and the sign countdown", () => {
     const html = render({ phase: "signing", ticket: TICKET });
     expect(html).toContain("Sign within");

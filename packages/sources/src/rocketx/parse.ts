@@ -3,6 +3,7 @@
  * rocketx/NOTES.md). Filters strictly to on-chain DEX routes (`exchange_type === "DEX"`),
  * ignoring all CEX and deposit-address privacy routes.
  */
+import { withinProtocolFeeCap } from "@upb/core/fees";
 import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { WSOL_MINT } from "@upb/solana/constants";
@@ -15,6 +16,7 @@ const PRINTABLE = /^[!-~ ]{1,64}$/;
 
 export interface RocketxParsedQuote {
   readonly out: Raw;
+  readonly protocolFeeRaw: Raw | null;
   readonly fromTokenId: number;
   readonly toTokenId: number;
   readonly exchange: string;
@@ -44,6 +46,7 @@ export function parseRocketxQuotation(
   json: unknown,
   request: QuoteRequest,
   buyDecimals: number,
+  sellDecimals?: number,
 ): RocketxParseResult {
   const root = asRecord(json);
   if (root === null) return bad("envelope");
@@ -80,6 +83,22 @@ export function parseRocketxQuotation(
     const out = decimalToRaw(q["toAmount"], buyDecimals);
     if (out === null || out === 0n) continue;
 
+    let protocolFeeRaw: Raw | null = null;
+    const rawEstFee = q["estFee"];
+    if (
+      sellDecimals !== undefined &&
+      rawEstFee !== undefined &&
+      rawEstFee !== null &&
+      rawEstFee !== 0 &&
+      rawEstFee !== "0"
+    ) {
+      const feeRaw = decimalToRaw(rawEstFee, sellDecimals);
+      if (feeRaw !== null && feeRaw > 0n) {
+        if (!withinProtocolFeeCap(feeRaw, request.amount)) continue;
+        protocolFeeRaw = feeRaw;
+      }
+    }
+
     const nameRaw = ex["title"] ?? ex["keyword"];
     const exchange =
       typeof nameRaw === "string" && PRINTABLE.test(nameRaw.trim()) ? nameRaw.trim() : "DEX";
@@ -95,6 +114,7 @@ export function parseRocketxQuotation(
       ];
       best = {
         out,
+        protocolFeeRaw,
         fromTokenId: fromId,
         toTokenId: toId,
         exchange,

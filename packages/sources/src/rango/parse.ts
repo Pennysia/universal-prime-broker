@@ -4,7 +4,7 @@
  * bigint raw output, and Solana v0 `serializedMessage` bytes.
  */
 import { withinProtocolFeeCap } from "@upb/core/fees";
-import { type Raw, raw } from "@upb/core/model/amount";
+import { type Mint, type Raw, raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { WSOL_MINT } from "@upb/solana/constants";
 import type { ProviderFailure } from "../http-source";
@@ -14,10 +14,16 @@ import { MAX_V0_TX_BYTES } from "../v0-extract";
 
 const PRINTABLE = /^[!-~ ]{1,64}$/;
 
+export interface RangoProtocolFee {
+  readonly kind: "input_token" | "output_token";
+  readonly mint: Mint;
+  readonly raw: Raw;
+}
+
 export interface RangoParsedQuote {
   readonly out: Raw;
   readonly providerMin: Raw | null;
-  readonly protocolFeeRaw: Raw | null;
+  readonly protocolFee: RangoProtocolFee | null;
   readonly swapper: string;
   readonly txBytes: Uint8Array | null;
   readonly route: { readonly hops: RouteHop[] };
@@ -109,7 +115,8 @@ export function parseRangoResponse(json: unknown, request: QuoteRequest): RangoP
     if (txBytes === null) return bad("tx_encoding");
   }
 
-  let protocolFeeSum = 0n;
+  let buyFeeSum = 0n;
+  let sellFeeSum = 0n;
   const routeFees = route["fee"];
   if (Array.isArray(routeFees)) {
     for (const item of routeFees) {
@@ -119,13 +126,25 @@ export function parseRangoResponse(json: unknown, request: QuoteRequest): RangoP
       if (amt === null) return bad("fee_amount");
       if (amt === 0n) continue;
       const tok = asRecord(rec["token"]);
-      if (tok === null || !mintMatches(tok, request.buy)) return bad("fee_mint");
-      protocolFeeSum += amt;
+      if (tok === null) return bad("fee_mint");
+      if (mintMatches(tok, request.buy)) buyFeeSum += amt;
+      else if (mintMatches(tok, request.sell)) sellFeeSum += amt;
+      else return bad("fee_mint");
     }
   }
-  if (protocolFeeSum > 0n && !withinProtocolFeeCap(protocolFeeSum, out)) {
+  if (buyFeeSum > 0n && sellFeeSum > 0n) return bad("fee_mint");
+  if (buyFeeSum > 0n && !withinProtocolFeeCap(buyFeeSum, out)) {
     return bad("protocol_fee_cap");
   }
+  if (sellFeeSum > 0n && !withinProtocolFeeCap(sellFeeSum, request.amount)) {
+    return bad("protocol_fee_cap");
+  }
+  const protocolFee: RangoProtocolFee | null =
+    buyFeeSum > 0n
+      ? { kind: "output_token", mint: request.buy, raw: raw(buyFeeSum) }
+      : sellFeeSum > 0n
+        ? { kind: "input_token", mint: request.sell, raw: raw(sellFeeSum) }
+        : null;
 
   const hops: RouteHop[] = [
     {
@@ -140,7 +159,7 @@ export function parseRangoResponse(json: unknown, request: QuoteRequest): RangoP
     quote: {
       out,
       providerMin,
-      protocolFeeRaw: protocolFeeSum > 0n ? raw(protocolFeeSum) : null,
+      protocolFee,
       swapper,
       txBytes,
       route: { hops },

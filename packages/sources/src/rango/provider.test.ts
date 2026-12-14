@@ -119,6 +119,61 @@ describe("createRangoProvider", () => {
     expect(built.parts.quotedOut).toBe(5_756_073n);
   });
 
+  it("accepts Rango DECREASE_FROM_OUTPUT fee charged in input mint within 1% cap and refuses >1%", async () => {
+    const withSellFee = setup({
+      [`GET ${rangoUrl("/basic/quote", null)}`]: {
+        json: {
+          resultType: "OK",
+          route: {
+            from: { blockchain: "SOLANA", address: null },
+            to: { blockchain: "SOLANA", address: USDC },
+            outputAmount: "5756073",
+            swapper: { id: "Jupiter" },
+            fee: [
+              {
+                expenseType: "DECREASE_FROM_OUTPUT",
+                amount: "200000",
+                token: { blockchain: "SOLANA", address: null },
+              },
+            ],
+          },
+        },
+      },
+    });
+    const ok = await withSellFee.provider.quote(REQUEST, withSellFee.ctx);
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.quote.fees).toHaveLength(1);
+      expect(ok.quote.fees[0]?.amount).toEqual({ mint: SOL, raw: 200_000n });
+      expect(ok.quote.fees[0]?.included).toBe(true);
+    }
+
+    const overCap = setup({
+      [`GET ${rangoUrl("/basic/quote", null)}`]: {
+        json: {
+          resultType: "OK",
+          route: {
+            from: { blockchain: "SOLANA", address: null },
+            to: { blockchain: "SOLANA", address: USDC },
+            outputAmount: "5756073",
+            swapper: { id: "Jupiter" },
+            fee: [
+              {
+                expenseType: "DECREASE_FROM_OUTPUT",
+                amount: "2000000",
+                token: { blockchain: "SOLANA", address: null },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(await overCap.provider.quote(REQUEST, overCap.ctx)).toEqual({
+      ok: false,
+      status: "invalid_response",
+    });
+  });
+
   it("maps NO_ROUTE cleanly to no_route", async () => {
     const { provider, ctx } = setup({
       [`GET ${rangoUrl("/basic/quote", null)}`]: { json: { resultType: "NO_ROUTE", route: null } },

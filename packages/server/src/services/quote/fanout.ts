@@ -15,8 +15,8 @@ import type { Clock, FetchFn, Logger, TimerHandle, Timers } from "@upb/core/mode
 import type { Provider, ProviderQuote, QuoteResult } from "@upb/sources/types";
 import { crashFields } from "../../infra/log";
 
-export const SOFT_DEADLINE_MS = 2_200;
-export const HARD_DEADLINE_MS = 2_800;
+export const SOFT_DEADLINE_MS = 2_600;
+export const HARD_DEADLINE_MS = 3_100;
 
 export interface FanoutDeps {
   fetch: FetchFn;

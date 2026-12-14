@@ -13,6 +13,7 @@ import { hopLabel, rankedOffers, type TokenLookup } from "../../lib/trade/offers
 import { cx } from "../../lib/ui/cx";
 import { errorCopy } from "../../lib/ui/errors";
 import { sourceName } from "../../lib/ui/source-note";
+import { OfferDetails } from "../trade/OfferDetails";
 import { ReferenceLine } from "../trade/ReferenceLine";
 import { Amount } from "../ui/Amount";
 import { ProviderLogo } from "../ui/ProviderLogo";
@@ -265,10 +266,8 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
                               <span>
                                 vs Market: <strong>{formatBps(offer.vsMarket.costCentiBps)}</strong>
                               </span>
-                              <span>
-                                Route: <strong>{routeText ?? "Direct"}</strong>
-                              </span>
                             </div>
+                            <OfferDetails offer={offer} tokens={tokens} />
                           </td>
                         </tr>
                       ) : null}

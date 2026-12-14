@@ -55,6 +55,10 @@ export function OfferDetails({ offer, tokens }: OfferDetailsProps) {
       <section>
         <h3 className={styles["title"]}>Fees</h3>
         <ul className={styles["list"]}>
+          <li className={styles["line"]}>
+            <span>Pennysia fee</span>
+            <span className={styles["note"]}>0%</span>
+          </li>
           {keyedFees(offer.fees).map(({ key, fee }) => {
             const unit = mintUnit(fee.amount.mint, tokens);
             const note = feeNote(fee);

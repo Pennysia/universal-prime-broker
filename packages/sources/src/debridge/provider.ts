@@ -7,6 +7,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Timers } from "@upb/core/model/runtime";
@@ -175,7 +176,18 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
           out: quote.out,
           providerMin,
           route: quote.route.hops,
-          fees: [],
+          fees:
+            quote.protocolFee !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: quote.protocolFee.mint, raw: quote.protocolFee.raw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: quote.expiresAt,

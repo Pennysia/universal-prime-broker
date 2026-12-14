@@ -8,6 +8,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Mint, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
@@ -129,7 +130,7 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
       }
       return { ok: false, status: mapRocketxFailure(answer) };
     }
-    const parsed = parseRocketxQuotation(answer.json, request, buyDecimals);
+    const parsed = parseRocketxQuotation(answer.json, request, buyDecimals, sellDecimals);
     if (!parsed.ok) {
       ctx.log.warn("quote.refused", { provider: "rocketx", reason: parsed.reason });
       return { ok: false, status: parsed.status };
@@ -167,7 +168,18 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
           out: quote.out,
           providerMin,
           route: quote.route.hops,
-          fees: [],
+          fees:
+            quote.protocolFeeRaw !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: request.sell, raw: quote.protocolFeeRaw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: null,

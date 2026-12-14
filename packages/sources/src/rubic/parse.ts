@@ -3,7 +3,9 @@
  * `POST /api/routes/swap`, rubic/NOTES.md). Enforces SOLANA chain echo, `swapType === "on-chain"`,
  * zero platform/protocol fees, and exact bigint conversion of decimal output amounts.
  */
-import type { Raw } from "@upb/core/model/amount";
+import { ceilDiv } from "@upb/core/bps";
+import { MAX_PROTOCOL_FEE_BPS, withinProtocolFeeCap } from "@upb/core/fees";
+import { type Raw, raw } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { decimalToRaw } from "../decimal-amount";
 import type { ProviderFailure } from "../http-source";
@@ -17,6 +19,7 @@ export interface RubicParsedQuote {
   readonly providerType: string;
   readonly out: Raw;
   readonly providerMin: Raw | null;
+  readonly protocolFeeRaw: Raw | null;
   readonly route: { readonly hops: RouteHop[] };
   readonly routeHash: string;
 }
@@ -31,10 +34,14 @@ const bad = (reason: string): RubicParseResult => ({
   reason,
 });
 
-function isZeroFeeText(value: unknown): boolean {
-  if (value === undefined || value === null || value === 0) return true;
-  if (typeof value === "string") return /^0+(?:\.0+)?$/.test(value.trim());
-  return false;
+function parsePercentToBps(value: unknown): number | null {
+  if (value === undefined || value === null || value === 0) return 0;
+  const text =
+    typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!/^\d{1,3}(?:\.\d{1,4})?$/.test(text)) return null;
+  const [wholePart = "0", fracPart = ""] = text.split(".");
+  const bps = Number(wholePart) * 100 + Math.round(Number(`0.${fracPart}`) * 100);
+  return Number.isFinite(bps) && bps >= 0 ? bps : null;
 }
 
 export function parseRubicQuote(
@@ -66,17 +73,31 @@ export function parseRubicQuote(
   }
   const providerType = providerRaw.trim();
 
-  // Fail closed if Rubic attaches a protocol/provider fixed fee or percent skim.
+  // Enforce <= 1.00% protocol fee cap on Rubic percentFees; refuse fixed SOL surcharges.
+  let protocolFeeRaw: Raw | null = null;
   const fees = asRecord(root["fees"]);
   if (fees !== null) {
     const pct = asRecord(fees["percentFees"]);
-    if (pct !== null && !isZeroFeeText(pct["percent"])) return bad("platform_fee");
+    if (pct !== null && pct["percent"] !== undefined && pct["percent"] !== null) {
+      const bps = parsePercentToBps(pct["percent"]);
+      if (bps === null || bps > MAX_PROTOCOL_FEE_BPS) return bad("platform_fee");
+      if (bps > 0) {
+        const feeAmt = ceilDiv(request.amount * BigInt(bps), 10_000n);
+        if (!withinProtocolFeeCap(feeAmt, request.amount)) return bad("platform_fee");
+        protocolFeeRaw = raw(feeAmt);
+      }
+    }
     const gas = asRecord(fees["gasTokenFees"]);
     if (gas !== null) {
       const proto = asRecord(gas["protocol"]);
       const prov = asRecord(gas["provider"]);
-      if (proto !== null && !isZeroFeeText(proto["fixedAmount"])) return bad("protocol_fee");
-      if (prov !== null && !isZeroFeeText(prov["fixedAmount"])) return bad("provider_fee");
+      const zeroText = (v: unknown) =>
+        v === undefined ||
+        v === null ||
+        v === 0 ||
+        (typeof v === "string" && /^0+(?:\.0+)?$/.test(v.trim()));
+      if (proto !== null && !zeroText(proto["fixedAmount"])) return bad("protocol_fee");
+      if (prov !== null && !zeroText(prov["fixedAmount"])) return bad("provider_fee");
     }
   }
 
@@ -108,6 +129,7 @@ export function parseRubicQuote(
       providerType,
       out,
       providerMin,
+      protocolFeeRaw,
       route: { hops },
       routeHash: routeHash("rubic", [providerType, request.sell, request.buy]),
     },

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { TokenLookup } from "../../lib/trade/offers";
+import { feeLabel, feeNote, keyedFees } from "../../lib/report/ladder";
+import { mintUnit, type TokenLookup } from "../../lib/trade/offers";
 import {
   canRebuild,
   escrowStatusLine,
@@ -10,6 +11,7 @@ import {
 import { orderPath } from "../../lib/trade/order-page";
 import type { OrderEvent } from "../../lib/trade/run-order";
 import { txUrl } from "../../lib/ui/links";
+import { Amount } from "../ui/Amount";
 import { Card } from "../ui/Card";
 import { ExternalLink } from "../ui/ExternalLink";
 import { ChecksList } from "./ChecksList";
@@ -22,13 +24,22 @@ export interface OrderProgressProps {
   tokens: TokenLookup;
   /** First render's time for the countdown (tests). */
   now?: number;
+  /** Confirms the simulated output during pre-sign `review` to open the wallet signer. */
+  onConfirm?: () => void;
   /** A fresh quote and build, after an expiry. */
   onRebuild: () => void;
   onDismiss: () => void;
 }
 
-/** The order's four steps, the server's passed checks, the sign countdown and the outcome. */
-export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: OrderProgressProps) {
+/** Order steps, pre-sign simulated output & fee review, server checks, sign countdown, and outcome. */
+export function OrderProgress({
+  event,
+  tokens,
+  now,
+  onConfirm,
+  onRebuild,
+  onDismiss,
+}: OrderProgressProps) {
   const ticket = event.phase === "building" ? null : event.ticket;
   const order = "order" in event ? event.order : null;
   const orderId = order?.orderId ?? ticket?.orderId ?? null;
@@ -38,13 +49,18 @@ export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: Orde
   const escrowLine = escrowStatusLine(settlement);
   const fillSig = settlement?.fillSignature ?? null;
   const fillLink = fillSig === null ? null : txUrl(fillSig);
+  const showReviewTerms =
+    ticket !== null && (event.phase === "review" || event.phase === "signing");
+  const sellUnit = ticket !== null ? mintUnit(ticket.terms.sell.mint, tokens) : null;
+  const buyUnit = ticket !== null ? mintUnit(ticket.terms.expectedOut.mint, tokens) : null;
+
   return (
     <Card
-      title="Order"
+      title={event.phase === "review" ? "Review simulated swap" : "Order"}
       aside={
-        event.phase === "signing" && ticket !== null ? (
+        (event.phase === "review" || event.phase === "signing") && ticket !== null ? (
           <span className={styles["row"]}>
-            Sign within{" "}
+            {event.phase === "review" ? "Confirm within" : "Sign within"}{" "}
             <Countdown until={ticket.expiresAt} {...(now === undefined ? {} : { now })} />
           </span>
         ) : undefined
@@ -57,7 +73,83 @@ export function OrderProgress({ event, tokens, now, onRebuild, onDismiss }: Orde
           </li>
         ))}
       </ol>
+      {showReviewTerms && ticket !== null && sellUnit !== null && buyUnit !== null ? (
+        <dl className={styles["reviewBox"]} aria-label="Simulated swap terms">
+          <div className={styles["reviewRow"]}>
+            <dt>You pay</dt>
+            <dd>
+              <Amount
+                raw={ticket.terms.sell.raw}
+                decimals={sellUnit.decimals}
+                symbol={sellUnit.symbol}
+                why="Unknown token"
+                exact
+              />
+            </dd>
+          </div>
+          <div className={styles["reviewRow"]}>
+            <dt>{settlement?.kind === "escrow" ? "Quoted auction fill" : "Simulated output"}</dt>
+            <dd className={styles["reviewHighlight"]}>
+              <Amount
+                raw={ticket.terms.expectedOut.raw}
+                decimals={buyUnit.decimals}
+                symbol={buyUnit.symbol}
+                why="Unknown token"
+                exact
+              />
+            </dd>
+          </div>
+          <div className={styles["reviewRow"]}>
+            <dt>Minimum guaranteed</dt>
+            <dd>
+              <Amount
+                raw={ticket.terms.minOut.raw}
+                decimals={buyUnit.decimals}
+                symbol={buyUnit.symbol}
+                why="Unknown token"
+                exact
+              />
+            </dd>
+          </div>
+          <div className={styles["reviewRow"]}>
+            <dt>Pennysia fee</dt>
+            <dd className={styles["reviewMuted"]}>0%</dd>
+          </div>
+          {keyedFees(ticket.terms.fees).map(({ key, fee }) => {
+            const unit = mintUnit(fee.amount.mint, tokens);
+            const note = feeNote(fee);
+            return (
+              <div key={key} className={styles["reviewRow"]}>
+                <dt>
+                  {feeLabel(fee.kind)}
+                  {note !== null ? <span className={styles["reviewMuted"]}> · {note}</span> : null}
+                </dt>
+                <dd>
+                  <Amount
+                    raw={fee.amount.raw}
+                    decimals={unit.decimals}
+                    symbol={unit.symbol}
+                    why="Unknown token"
+                  />
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
       {ticket !== null ? <ChecksList checks={ticket.checks} tokens={tokens} /> : null}
+      {event.phase === "review" ? (
+        <div className={styles["actions"]}>
+          {onConfirm !== undefined ? (
+            <button type="button" className={styles["button"]} onClick={onConfirm}>
+              Confirm &amp; Sign
+            </button>
+          ) : null}
+          <button type="button" className={styles["secondary"]} onClick={onDismiss}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
       {escrowLine !== null ? <p className={styles["row"]}>{escrowLine}</p> : null}
       {link !== null && signature !== null ? (
         <div className={styles["row"]}>

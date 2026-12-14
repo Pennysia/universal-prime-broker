@@ -26,7 +26,7 @@ export interface UseOrderResult {
 /** The page's order runner and its latest event; persists in-flight orderId across reloads. */
 export function useOrder(): UseOrderResult {
   const api = useApi();
-  const [runner] = useState(() => createOrderRunner({ api, ...deps }));
+  const [runner] = useState(() => createOrderRunner({ api, ...deps, requireConfirm: true }));
   const event = useSyncExternalStore(runner.subscribe, runner.get, runner.get);
   const [recoveredOrderId, setRecoveredOrderId] = useState<string | null>(null);
   const hadEvent = useRef(false);
