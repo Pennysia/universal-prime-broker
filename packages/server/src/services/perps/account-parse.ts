@@ -3,6 +3,11 @@
  * (`/v1/trader/state/{wallet}`) public account reads. Never synthesizes positions or PnL.
  */
 import { parseDecimal, plainDecimalFromNumber, toDecimalString } from "@upb/core/decimal";
+import {
+  decodeJupiterPositionAccount,
+  type JupiterPositionSlot,
+} from "@upb/solana/perps/jupiter-position";
+import type { AccountInfo } from "@upb/solana/types";
 import type { PerpsAccountPosition, PerpsVenueAccountStatus } from "./types";
 
 const USD_SCALE = 6;
@@ -71,7 +76,7 @@ export function parsePacificaAccount(
   if (accData === null || !Array.isArray(posList)) return null;
 
   const collateralE6 =
-    parseSignedE6(accData["account_equity"]) ?? parseSignedE6(accData["balance"]) ?? 0n;
+    parseSignedE6(accData["balance"]) ?? parseSignedE6(accData["account_equity"]) ?? 0n;
   let totalUpnlE6 = 0n;
   const positions: PerpsAccountPosition[] = [];
 
@@ -170,6 +175,78 @@ export function parsePhoenixAccount(json: unknown): VenueAccountResult | null {
       venue: "phoenix",
       ok: true,
       initialized: collateralE6 > 0n || positions.length > 0,
+      collateralUsd: formatSignedE6(collateralE6),
+      unrealizedPnlUsd: formatSignedE6(unrealizedPnlE6),
+      positionCount: positions.length,
+    },
+    collateralE6,
+    unrealizedPnlE6,
+    positions,
+  };
+}
+
+const JUP_MAINT_MARGIN_BPS = 20n;
+const BASE_SIZE_SCALE = 8;
+const BASE_SIZE_MULT = 100_000_000n;
+
+export function parseJupiterPositions(
+  slots: readonly JupiterPositionSlot[],
+  accounts: readonly (AccountInfo | null)[],
+  markBySymbol: ReadonlyMap<string, string>,
+): VenueAccountResult {
+  let collateralE6 = 0n;
+  let unrealizedPnlE6 = 0n;
+  const positions: PerpsAccountPosition[] = [];
+
+  for (let i = 0; i < slots.length; i += 1) {
+    const slot = slots[i];
+    const acc = accounts[i] ?? null;
+    if (slot === undefined || acc === null) continue;
+    const pos = decodeJupiterPositionAccount(acc.data);
+    if (pos === null) continue;
+
+    const sizeBaseRaw = (pos.sizeUsdE6 * BASE_SIZE_MULT) / pos.priceUsdE6;
+    if (sizeBaseRaw <= 0n) continue;
+
+    const markPriceUsd = markBySymbol.get(slot.market.symbol) ?? null;
+    const markE6 = markPriceUsd !== null ? parseSignedE6(markPriceUsd) : null;
+    const upnlE6 =
+      markE6 !== null && markE6 > 0n
+        ? (pos.sizeUsdE6 *
+            (pos.side === "long" ? markE6 - pos.priceUsdE6 : pos.priceUsdE6 - markE6)) /
+          pos.priceUsdE6
+        : null;
+
+    const maintE6 = (pos.sizeUsdE6 * JUP_MAINT_MARGIN_BPS) / 10_000n;
+    const liqNum =
+      pos.side === "long"
+        ? pos.sizeUsdE6 - pos.collateralUsdE6 + maintE6
+        : pos.sizeUsdE6 + pos.collateralUsdE6 - maintE6;
+    const liqE6 = (pos.priceUsdE6 * liqNum) / pos.sizeUsdE6;
+
+    collateralE6 += pos.collateralUsdE6;
+    if (upnlE6 !== null) unrealizedPnlE6 += upnlE6;
+
+    positions.push({
+      venue: "jupiter_perps",
+      symbol: slot.market.symbol,
+      side: pos.side,
+      sizeBase: toDecimalString(sizeBaseRaw, BASE_SIZE_SCALE),
+      entryPriceUsd: toDecimalString(pos.priceUsdE6, USD_SCALE),
+      markPriceUsd,
+      collateralUsd: pos.collateralUsdE6 > 0n ? formatSignedE6(pos.collateralUsdE6) : null,
+      unrealizedPnlUsd: upnlE6 !== null ? formatSignedE6(upnlE6) : null,
+      fundingUsd: null,
+      liquidationPriceUsd: liqE6 > 0n ? toDecimalString(liqE6, USD_SCALE) : null,
+      isolated: true,
+    });
+  }
+
+  return {
+    status: {
+      venue: "jupiter_perps",
+      ok: true,
+      initialized: positions.length > 0,
       collateralUsd: formatSignedE6(collateralE6),
       unrealizedPnlUsd: formatSignedE6(unrealizedPnlE6),
       positionCount: positions.length,

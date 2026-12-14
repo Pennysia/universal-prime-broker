@@ -1,17 +1,23 @@
 /**
  * Multi-venue wallet perpetuals account & open positions aggregator (`GET /api/v1/perps/account`).
- * Reads real public state from Pacifica (`/account` + `/positions`) and Phoenix Perps
- * (`/v1/trader/state/{wallet}`), failing closed per venue so partial availability works cleanly.
- * Short in-memory SWR (`freshMs: 3_000, staleMs: 10_000`); never synthesizes positions or PnL.
+ * Reads real public state from Pacifica (`/account` + `/positions`), Phoenix Perps
+ * (`/v1/trader/state/{wallet}`), and Jupiter Perps (on-chain Anchor `Position` PDAs), failing
+ * closed per venue so partial availability works cleanly. Short in-memory SWR
+ * (`freshMs: 3_000, staleMs: 10_000`); never synthesizes positions or PnL.
  */
+import { lamports as toLamports } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
+import { deriveAllJupiterPositions } from "@upb/solana/perps/jupiter-position";
+import type { AccountInfo, Address, Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
 import {
   formatSignedE6,
+  parseJupiterPositions,
   parsePacificaAccount,
   parsePhoenixAccount,
   type VenueAccountResult,
 } from "./account-parse";
+import { fetchPacifica } from "./pacifica-http";
 import type { PerpsAccountResponse, PerpsVenueErrorReason, PerpsVenueId } from "./types";
 import { PACIFICA_BASE_URL, type PerpsVenueRegistry, PHOENIX_BASE_URL } from "./venues";
 
@@ -22,6 +28,8 @@ export interface PerpsAccountOptions {
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly venues: PerpsVenueRegistry;
+  readonly rpc?: Pick<Rpc, "getMultipleAccounts">;
+  readonly fallbackRpcUrl?: string;
   readonly cache?: SwrCacheFactory;
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
@@ -83,21 +91,24 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
 
   async function loadPacifica(wallet: string, signal: AbortSignal): Promise<VenueAccountResult> {
     const base = options.pacificaBaseUrl ?? PACIFICA_BASE_URL;
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (options.pacificaApiKey != null) headers["PF-API-KEY"] = options.pacificaApiKey.reveal();
+    const init: RequestInit = { headers: { accept: "application/json" }, signal };
 
     let accRes: Response;
     let posRes: Response;
     try {
       [accRes, posRes] = await Promise.all([
-        options.fetchFn(`${base}/account?account=${encodeURIComponent(wallet)}`, {
-          headers,
-          signal,
-        }),
-        options.fetchFn(`${base}/positions?account=${encodeURIComponent(wallet)}`, {
-          headers,
-          signal,
-        }),
+        fetchPacifica(
+          options.fetchFn,
+          `${base}/account?account=${encodeURIComponent(wallet)}`,
+          init,
+          options.pacificaApiKey,
+        ),
+        fetchPacifica(
+          options.fetchFn,
+          `${base}/positions?account=${encodeURIComponent(wallet)}`,
+          init,
+          options.pacificaApiKey,
+        ),
       ]);
     } catch {
       return failedVenue("pacifica", "unreachable");
@@ -150,15 +161,99 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     return parsePhoenixAccount(json) ?? failedVenue("phoenix", "bad_response");
   }
 
+  async function fetchAccountsFallback(
+    addresses: readonly Address[],
+    signal: AbortSignal,
+  ): Promise<readonly (AccountInfo | null)[] | null> {
+    if (options.fallbackRpcUrl === undefined) return null;
+    const res = await options.fetchFn(options.fallbackRpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "getMultipleAccounts",
+        params: [addresses, { encoding: "base64", commitment: "confirmed" }],
+      }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      result?: {
+        value?: ({
+          data?: [string, string];
+          owner?: string;
+          lamports?: number;
+          executable?: boolean;
+        } | null)[];
+      };
+    };
+    const values = json.result?.value;
+    if (!Array.isArray(values) || values.length < addresses.length) return null;
+    return values.map((v, i) => {
+      if (v == null || !Array.isArray(v.data) || typeof v.data[0] !== "string") return null;
+      const buf = Buffer.from(v.data[0], "base64");
+      const data = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+      return {
+        address: addresses[i] as Address,
+        owner: (v.owner ?? "") as Address,
+        lamports: toLamports(BigInt(v.lamports ?? 0)),
+        executable: Boolean(v.executable),
+        data,
+        space: BigInt(data.length),
+      };
+    });
+  }
+
+  async function loadJupiterPerps(
+    wallet: string,
+    signal: AbortSignal,
+  ): Promise<VenueAccountResult> {
+    let slots: Awaited<ReturnType<typeof deriveAllJupiterPositions>>;
+    try {
+      slots = await deriveAllJupiterPositions(wallet as Address);
+    } catch {
+      return failedVenue("jupiter_perps", "bad_response");
+    }
+    const addresses = slots.map((s) => s.address);
+    let accounts: readonly (AccountInfo | null)[] | null = null;
+    if (options.rpc !== undefined) {
+      try {
+        accounts = await options.rpc.getMultipleAccounts(addresses);
+      } catch {
+        accounts = null;
+      }
+    }
+    if (accounts === null && options.fallbackRpcUrl !== undefined) {
+      try {
+        accounts = await fetchAccountsFallback(addresses, signal);
+      } catch {
+        accounts = null;
+      }
+    }
+    if (accounts === null) return failedVenue("jupiter_perps", "unreachable");
+
+    const markBySymbol = new Map<string, string>();
+    const mRes = await options.venues.fetchVenue("jupiter_perps", signal);
+    if (mRes.ok) {
+      for (const m of mRes.markets) markBySymbol.set(m.symbol, m.markPriceUsd);
+    }
+    return parseJupiterPositions(slots, accounts, markBySymbol);
+  }
+
   return {
     async load(wallet, signal) {
       try {
         return await cache.get(wallet, async (cacheSignal) => {
           const combined = signal ? AbortSignal.any([signal, cacheSignal]) : cacheSignal;
-          const results = await Promise.all([
+          const loaders: Promise<VenueAccountResult>[] = [
             loadPacifica(wallet, combined),
             loadPhoenix(wallet, combined),
-          ]);
+          ];
+          if (options.rpc !== undefined || options.fallbackRpcUrl !== undefined) {
+            loaders.push(loadJupiterPerps(wallet, combined));
+          }
+          const results = await Promise.all(loaders);
           if (results.every((r) => !r.status.ok)) throw new Error("all_venues_failed");
           const totalCollateralE6 = results.reduce((sum, r) => sum + r.collateralE6, 0n);
           const totalUpnlE6 = results.reduce((sum, r) => sum + r.unrealizedPnlE6, 0n);

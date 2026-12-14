@@ -12,6 +12,7 @@ import { TOKEN_PROGRAM } from "@upb/solana/constants";
 import {
   createDecreasePositionMarketRequestIx,
   createIncreasePositionMarketRequestIx,
+  JUPITER_USDC_MINT,
   jupiterPerpsMarket,
 } from "@upb/solana/perps/jupiter-perps";
 import { PACIFICA_MIN_DEPOSIT_RAW, pacificaDepositIx } from "@upb/solana/perps/pacifica";
@@ -187,6 +188,7 @@ export async function buildVenueInstructions(params: {
     if (req.side === undefined) throw new ApiError("bad_request", "close requires side");
     const priceSlippage =
       req.side === "long" ? (mark6.value * 99n) / 100n : (mark6.value * 101n) / 100n;
+    const ownerUsdcAta = await deriveAta(walletAddr, JUPITER_USDC_MINT, TOKEN_PROGRAM);
     const { ix } = await createDecreasePositionMarketRequestIx({
       owner: walletAddr,
       market: jupMarket,
@@ -196,7 +198,16 @@ export async function buildVenueInstructions(params: {
       entirePosition: true,
     });
     return {
-      venueIxs: [ix],
+      venueIxs: [
+        createAtaIdempotent({
+          payer: walletAddr,
+          ata: ownerUsdcAta,
+          owner: walletAddr,
+          mint: JUPITER_USDC_MINT,
+          tokenProgram: TOKEN_PROGRAM,
+        }),
+        ix,
+      ],
       review: {
         venue: "jupiter_perps",
         action: "close",

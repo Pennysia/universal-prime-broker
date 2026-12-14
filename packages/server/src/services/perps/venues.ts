@@ -18,6 +18,7 @@ import {
   parseOrderlyMarkets,
 } from "./adapters/omnichain-parse";
 import { loadJupiterPerpsOnChain } from "./jupiter-onchain";
+import { fetchPacifica } from "./pacifica-http";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
 import {
   ALL_PERPS_VENUES,
@@ -152,12 +153,12 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
     const now = options.clock.now();
     if (venue === "pacifica") {
       const base = options.pacificaBaseUrl ?? PACIFICA_BASE_URL;
-      const hdrs: Record<string, string> =
-        options.pacificaApiKey != null ? { "PF-API-KEY": options.pacificaApiKey.reveal() } : {};
+      const pFetch: FetchFn = (u, i) =>
+        fetchPacifica(options.fetchFn, String(u), i ?? {}, options.pacificaApiKey);
       const [info, prices, fees] = await Promise.all([
-        fetchJson(options.fetchFn, `${base}/info`, signal, hdrs),
-        fetchJson(options.fetchFn, `${base}/info/prices`, signal, hdrs),
-        fetchJson(options.fetchFn, `${base}/info/fees`, signal, hdrs).catch(() => null),
+        fetchJson(pFetch, `${base}/info`, signal),
+        fetchJson(pFetch, `${base}/info/prices`, signal),
+        fetchJson(pFetch, `${base}/info/fees`, signal).catch(() => null),
       ]);
       const parsed = parsePacificaMarkets(info, prices, fees, now);
       if (parsed === null) throw new VenueFetchError("bad_response");

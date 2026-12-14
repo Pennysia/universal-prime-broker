@@ -30,7 +30,7 @@ import { createLivePerpsConfig } from "./services/perps/module";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
-import { createPerpsVenueRegistry } from "./services/perps/venues";
+import { createPerpsVenueRegistry, PUBLIC_MAINNET_RPC_URL } from "./services/perps/venues";
 
 const MAX_ORDERS_PER_WALLET = 200;
 
@@ -130,7 +130,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const perpsBase = { fetchFn, clock, cache, pacificaApiKey: ext.perps.pacificaApiKey };
   const perpsVenues = createPerpsVenueRegistry({ ...perpsBase, rpc });
   const perpsOrderbook = createPerpsOrderbookLoader(perpsBase);
-  const perpsAccount = createPerpsAccountLoader({ ...perpsBase, venues: perpsVenues });
+  const perpsAccount = createPerpsAccountLoader({
+    ...perpsBase,
+    venues: perpsVenues,
+    rpc,
+    fallbackRpcUrl: PUBLIC_MAINNET_RPC_URL,
+  });
   const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
 
   const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });

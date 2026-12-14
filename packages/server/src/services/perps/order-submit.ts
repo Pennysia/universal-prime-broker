@@ -15,6 +15,7 @@ import { SIGNATURE_BYTES, verifySigned } from "@upb/solana/tx/verify-signed";
 import type { Address, Rpc } from "@upb/solana/types";
 import type { PerpsOrderStore } from "./order-store";
 import type { PerpsOrderSubmitRequest, PerpsOrderSubmitResponse } from "./order-types";
+import { fetchPacifica } from "./pacifica-http";
 import { PACIFICA_BASE_URL } from "./venues";
 
 export interface PerpsOrderSubmitDeps {
@@ -95,26 +96,39 @@ export async function submitPerpsOrder(
       "content-type": "application/json",
       accept: "application/json",
     };
-    if (deps.pacificaApiKey != null) {
-      headers["PF-API-KEY"] = deps.pacificaApiKey.reveal();
-    }
 
     let venueOrderId: string | null = null;
     let lastSig: string | null = null;
 
     for (const { msg, sig58 } of verified) {
       lastSig = sig58;
-      const res = await deps.fetchFn(`${base}${msg.endpoint}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(buildPacificaSignedBody(msg.payload, ticket.wallet, sig58)),
-        signal,
-      });
-      if (!res.ok) {
-        deps.store.complete(orderId, { status: "failed" });
-        throw new ApiError("upstream_unavailable", `Pacifica rejected ${msg.type} (${res.status})`);
-      }
+      const res = await fetchPacifica(
+        deps.fetchFn,
+        `${base}${msg.endpoint}`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify(buildPacificaSignedBody(msg.payload, ticket.wallet, sig58)),
+          signal,
+        },
+        deps.pacificaApiKey,
+      );
       const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const upstreamError =
+        typeof json?.["error"] === "string" && json["error"].trim() !== ""
+          ? json["error"].trim()
+          : typeof json?.["message"] === "string" && json["message"].trim() !== ""
+            ? json["message"].trim()
+            : null;
+      if (!res.ok || json?.["success"] === false) {
+        deps.store.complete(orderId, { status: "failed" });
+        const detail = upstreamError !== null ? `: ${upstreamError}` : ` (${res.status})`;
+        throw new ApiError(
+          "upstream_unavailable",
+          `Pacifica rejected ${msg.type}${detail}`,
+          upstreamError !== null ? { reason: upstreamError } : undefined,
+        );
+      }
       const data =
         json !== null && typeof json["data"] === "object" && json["data"] !== null
           ? (json["data"] as Record<string, unknown>)

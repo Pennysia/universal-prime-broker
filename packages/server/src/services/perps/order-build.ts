@@ -115,7 +115,7 @@ export async function buildPerpsOrder(
     ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),
     signal,
   });
-  const ixs: Ix[] = [setComputeUnitLimit(200_000), setComputeUnitPrice(5_000n), ...venueIxs];
+  const ixs: Ix[] = [setComputeUnitLimit(300_000), setComputeUnitPrice(5_000n), ...venueIxs];
 
   if (hasForbiddenTokenApproval(ixs)) {
     throw new ApiError("policy_refused", "Token approvals are never permitted", {

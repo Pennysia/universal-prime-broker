@@ -347,7 +347,8 @@ describe("perps live feeds, orderbook, and account routes", () => {
       venues: { venue: string; ok: boolean }[];
     };
     expect(body.wallet).toBe(WALLET);
-    expect(body.totalCollateralUsd).toBe("525");
+    // Uses Pacifica `balance` (collateral excluding uPnL) so prime equity doesn't double-count uPnL.
+    expect(body.totalCollateralUsd).toBe("500");
     expect(body.totalUnrealizedPnlUsd).toBe("25"); // 10 SOL * (60 - 57.5)
     expect(body.positions).toHaveLength(1);
     expect(body.positions[0]).toMatchObject({
@@ -361,7 +362,7 @@ describe("perps live feeds, orderbook, and account routes", () => {
         venue: "pacifica",
         ok: true,
         initialized: true,
-        collateralUsd: "525",
+        collateralUsd: "500",
         unrealizedPnlUsd: "25",
         positionCount: 1,
       },

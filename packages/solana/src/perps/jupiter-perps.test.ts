@@ -14,6 +14,12 @@ import {
   jupiterPerpsMarket,
   requestCloseOutcome,
 } from "./jupiter-perps";
+import {
+  decodeJupiterPositionAccount,
+  deriveAllJupiterPositions,
+  JUPITER_POSITION_DISC,
+  JUPITER_POSITION_MIN_BYTES,
+} from "./jupiter-position";
 import { hasForbiddenTokenApproval } from "./pacifica";
 
 const OWNER = address("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
@@ -76,5 +82,42 @@ describe("solana/perps/jupiter-perps", () => {
     );
     expect(requestCloseOutcome([disc("close_position_request3")])).toBe("rejected");
     expect(requestCloseOutcome([Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8)])).toBeNull();
+  });
+
+  it("decodes 210-byte Anchor Position accounts and rejects closed/malformed buffers", async () => {
+    const slots = await deriveAllJupiterPositions(OWNER);
+    expect(slots).toHaveLength(6);
+    expect(new Set(slots.map((s) => s.address)).size).toBe(6);
+
+    const buf = new Uint8Array(JUPITER_POSITION_MIN_BYTES);
+    buf.set(JUPITER_POSITION_DISC, 0);
+    const view = new DataView(buf.buffer);
+    view.setBigInt64(136, 1_797_000_000n, true);
+    view.setBigInt64(144, 1_797_000_120n, true);
+    buf[152] = 1; // long
+    view.setBigUint64(153, 120_000_000n, true); // $120 entry
+    view.setBigUint64(161, 600_000_000n, true); // $600 size
+    view.setBigUint64(169, 100_000_000n, true); // $100 collateral
+    view.setBigInt64(177, -2_500_000n, true); // -$2.50 realised
+    view.setBigUint64(201, 5_000_000_000n, true);
+
+    expect(decodeJupiterPositionAccount(buf)).toEqual({
+      side: "long",
+      priceUsdE6: 120_000_000n,
+      sizeUsdE6: 600_000_000n,
+      collateralUsdE6: 100_000_000n,
+      realisedPnlUsdE6: -2_500_000n,
+      openTimeSec: 1_797_000_000n,
+      updateTimeSec: 1_797_000_120n,
+      lockedAmount: 5_000_000_000n,
+    });
+
+    // Closed position (sizeUsd = 0) and truncated/wrong-disc buffers decode to null.
+    view.setBigUint64(161, 0n, true);
+    expect(decodeJupiterPositionAccount(buf)).toBeNull();
+    expect(decodeJupiterPositionAccount(buf.subarray(0, 100))).toBeNull();
+    buf[0] = (buf[0] ?? 0) ^ 0xff;
+    view.setBigUint64(161, 600_000_000n, true);
+    expect(decodeJupiterPositionAccount(buf)).toBeNull();
   });
 });

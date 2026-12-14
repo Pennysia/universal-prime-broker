@@ -1,12 +1,18 @@
-import { unixMs } from "@upb/core/model/amount";
+import { lamports, unixMs } from "@upb/core/model/amount";
 import { base58Encode } from "@upb/core/model/base58";
+import {
+  JUPITER_POSITION_DISC,
+  JUPITER_POSITION_MIN_BYTES,
+} from "@upb/solana/perps/jupiter-position";
 import { signedTransaction } from "@upb/solana/tx/serialize";
+import type { AccountInfo, Address } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
 import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { jsonPost, routeHarness } from "../../http/testing";
+import { createPerpsAccountLoader } from "./account";
 import { quantizePacificaBase } from "./order-build-pacifica";
 import { createPerpsOrderRoutes } from "./order-routes";
 import type { PerpsOrderBuildResponse } from "./order-types";
@@ -14,7 +20,7 @@ import { createPerpsVenueRegistry } from "./venues";
 
 const NOW = unixMs(1_797_000_000_000);
 
-function setup(opts: { perpsEnabled?: boolean; simFail?: boolean } = {}) {
+function setup(opts: { perpsEnabled?: boolean; simFail?: boolean; pacificaReject?: boolean } = {}) {
   const kp = testKeypair();
   const clock = fixedClock(NOW);
   const timers = fakeTimers(clock);
@@ -76,6 +82,12 @@ function setup(opts: { perpsEnabled?: boolean; simFail?: boolean } = {}) {
     }
     if (init?.method === "POST" && url.includes("api.pacifica.fi")) {
       relayed.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      if (opts.pacificaReject) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Insufficient margin for order" }),
+          { status: 200 },
+        );
+      }
       return new Response(JSON.stringify({ success: true, data: { order_id: "pac-ord-42" } }), {
         status: 200,
       });
@@ -307,5 +319,152 @@ describe("perps order build, submit, and status routes", () => {
     expect(quantizePacificaBase(500_000_000n, 2_345n, "1")).toBe("213219");
     expect(quantizePacificaBase(500_000_000n, 60_000_000_000n, "0.00001")).toBe("0.00833");
     expect(quantizePacificaBase(1_000_000n, 60_000_000_000n, "0.001")).toBeNull();
+  });
+
+  it("surfaces Pacifica HTTP-200 success:false rejections and builds Jupiter Perps close tx cleanly", async () => {
+    const rej = setup({ pacificaReject: true });
+    const bRes = await rej.app.fetch(
+      jsonPost("/api/v1/perps/orders/build", {
+        venue: "pacifica",
+        action: "open",
+        symbol: "SOL",
+        side: "long",
+        collateralUsd: "100",
+        leverage: 5,
+        wallet: rej.kp.wallet,
+      }),
+    );
+    const built = (await bRes.json()) as Extract<PerpsOrderBuildResponse, { kind: "message" }>;
+    const sigs = await Promise.all(
+      built.messages.map(async (m) => ({
+        id: m.id,
+        signature: base58Encode(
+          await rej.kp.sign(new Uint8Array(Buffer.from(m.signingBytesB64, "base64"))),
+        ),
+      })),
+    );
+    const subRes = await rej.app.fetch(
+      jsonPost(`/api/v1/perps/orders/${built.orderId}/submit`, { signatures: sigs }),
+    );
+    expect(subRes.status).toBe(502);
+    expect(await subRes.json()).toMatchObject({
+      error: {
+        code: "upstream_unavailable",
+        detail: { reason: "Insufficient margin for order" },
+      },
+    });
+    const failedStatus = await rej.app.fetch(`/api/v1/perps/orders/${built.orderId}`);
+    expect(await failedStatus.json()).toMatchObject({ status: "failed" });
+
+    const closeRes = await rej.app.fetch(
+      jsonPost("/api/v1/perps/orders/build", {
+        venue: "jupiter_perps",
+        action: "close",
+        symbol: "SOL",
+        side: "long",
+        sizeBase: "5",
+        wallet: rej.kp.wallet,
+      }),
+    );
+    expect(closeRes.status).toBe(200);
+    const closeBuilt = (await closeRes.json()) as Extract<
+      PerpsOrderBuildResponse,
+      { kind: "transaction" }
+    >;
+    expect(closeBuilt.kind).toBe("transaction");
+    expect(closeBuilt.messageHash).toHaveLength(64);
+  });
+
+  it("loads on-chain Jupiter Perps positions and retries Pacifica keyless on 401", async () => {
+    const clock = fixedClock(NOW);
+    const wallet = testKeypair().wallet;
+    const posBuf = new Uint8Array(JUPITER_POSITION_MIN_BYTES);
+    posBuf.set(JUPITER_POSITION_DISC, 0);
+    const view = new DataView(posBuf.buffer);
+    posBuf[152] = 1; // SOL long (slot 0)
+    view.setBigUint64(153, 100_000_000n, true);
+    view.setBigUint64(161, 500_000_000n, true);
+    view.setBigUint64(169, 100_000_000n, true);
+
+    const fetchFn: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("api.pacifica.fi") && new Headers(init?.headers).has("PF-API-KEY")) {
+        return new Response("invalid api key", { status: 401 });
+      }
+      if (url.includes("/api/v1/account?account=")) {
+        return new Response(JSON.stringify({ success: true, data: { balance: "0" } }));
+      }
+      if (url.includes("/api/v1/positions?account=")) {
+        return new Response(JSON.stringify({ success: true, data: [] }));
+      }
+      if (url.includes("perps.jup.test")) {
+        return new Response(
+          JSON.stringify({
+            markets: [
+              {
+                symbol: "SOL",
+                markPrice: "110",
+                indexPrice: "110",
+                maxLeverage: 250,
+                takerFeeBps: 6,
+              },
+            ],
+          }),
+        );
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const rpc = {
+      async getMultipleAccounts(addrs: readonly Address[]): Promise<(AccountInfo | null)[]> {
+        return addrs.map((address, i) =>
+          i === 0
+            ? {
+                address,
+                owner: address,
+                lamports: lamports(1n),
+                executable: false,
+                data: posBuf,
+                space: BigInt(posBuf.length),
+              }
+            : null,
+        );
+      },
+    };
+    const venues = createPerpsVenueRegistry({
+      fetchFn,
+      clock,
+      jupiterPerpsUrl: "https://perps.jup.test/v1/market-stats",
+    });
+    const loader = createPerpsAccountLoader({
+      fetchFn,
+      clock,
+      venues,
+      rpc,
+      pacificaApiKey: { reveal: () => "bad-key", toJSON: () => "[REDACTED]" },
+    });
+    const snap = await loader.load(wallet);
+    expect(snap?.venues.find((v) => v.venue === "pacifica")?.ok).toBe(true);
+    expect(snap?.venues.find((v) => v.venue === "jupiter_perps")).toMatchObject({
+      ok: true,
+      initialized: true,
+      collateralUsd: "100",
+      unrealizedPnlUsd: "50",
+      positionCount: 1,
+    });
+    expect(snap?.positions).toEqual([
+      expect.objectContaining({
+        venue: "jupiter_perps",
+        symbol: "SOL",
+        side: "long",
+        sizeBase: "5",
+        entryPriceUsd: "100",
+        markPriceUsd: "110",
+        collateralUsd: "100",
+        unrealizedPnlUsd: "50",
+        liquidationPriceUsd: "80.2",
+        isolated: true,
+      }),
+    ]);
   });
 });

@@ -144,7 +144,8 @@ function computeTotalEquityUsd(
   const collatE6 = parseSignedE6(perpsCollateralUsd);
   const upnlE6 = parseSignedE6(perpsUpnlUsd);
   if (spotE6 === null || collatE6 === null || upnlE6 === null) return null;
-  return toDecimalString(spotE6 + collatE6 + upnlE6, USD_SCALE);
+  const totalE6 = spotE6 + collatE6 + upnlE6;
+  return totalE6 < 0n ? "0" : toDecimalString(totalE6, USD_SCALE);
 }
 
 /** Creates the public `GET /api/v1/account/prime` route aggregating Spot, Perps, and capabilities. */

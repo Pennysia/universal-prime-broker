@@ -16,6 +16,7 @@ import {
   type RawBookLevel,
 } from "./adapters/omnichain-book";
 import { ASTER_BASE_URL, HYPERLIQUID_INFO_URL } from "./adapters/omnichain-parse";
+import { fetchPacifica } from "./pacifica-http";
 import { L2_PERPS_VENUES, type L2PerpsVenueId } from "./types";
 
 export { type L2PerpsVenueId, parsePacificaBook, parsePhoenixBook };
@@ -217,14 +218,16 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
         };
       } else if (venue === "pacifica") {
         url = `${options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL}/book?symbol=${enc}`;
-        if (options.pacificaApiKey != null) headers["PF-API-KEY"] = options.pacificaApiKey.reveal();
       } else if (venue === "phoenix") {
         url = `${options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL}/v1/view/orderbook/${enc}`;
       } else {
         const sym = encodeURIComponent(asterBookSymbol(symbol));
         url = `${options.asterBaseUrl ?? ASTER_BASE_URL}/fapi/v1/depth?symbol=${sym}&limit=20`;
       }
-      const res = await options.fetchFn(url, init);
+      const res =
+        venue === "pacifica"
+          ? await fetchPacifica(options.fetchFn, url, init, options.pacificaApiKey)
+          : await options.fetchFn(url, init);
       return res.ok ? nonEmpty(PARSERS[venue](await res.json())) : null;
     } catch {
       return null;
