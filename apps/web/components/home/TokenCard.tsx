@@ -104,7 +104,11 @@ export function TokenCard({
           </span>
         ) : (
           <DotSpark
-            values={token.sparkline24h ?? token.sparkline7d}
+            values={
+              token.sparkline24h && token.sparkline24h.length >= 2
+                ? token.sparkline24h
+                : token.sparkline7d
+            }
             change={token.change24hPct}
             size="card"
             className={styles["spark"] ?? ""}

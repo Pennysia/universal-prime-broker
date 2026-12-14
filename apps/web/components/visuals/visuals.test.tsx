@@ -63,10 +63,23 @@ describe("dotField and DotSpark", () => {
 
     const emptyHtml = markup(<DotSpark values={null} change={null} size="hero" />);
     expect(emptyHtml).not.toContain("<svg");
-    expect(emptyHtml).toContain('aria-hidden="true"');
+    expect(emptyHtml).toContain("Chart unavailable");
+    expect(emptyHtml).toContain('role="img"');
+
+    const emptyMiniHtml = markup(<DotSpark values={null} change={null} size="mini" />);
+    expect(emptyMiniHtml).not.toContain("<svg");
+    expect(emptyMiniHtml).not.toContain("Chart unavailable</span>");
+    expect(emptyMiniHtml).toContain('aria-label="Chart unavailable"');
 
     const singlePoint = markup(<DotSpark values={[100]} change={0} />);
     expect(singlePoint).not.toContain("<svg");
+    expect(singlePoint).toContain("Chart unavailable");
+
+    const invalidPoints = markup(
+      <DotSpark values={[Number.NaN, Number.POSITIVE_INFINITY]} change={0} />,
+    );
+    expect(invalidPoints).not.toContain("<svg");
+    expect(invalidPoints).toContain("Chart unavailable");
   });
 });
 

@@ -148,13 +148,27 @@ export function DotSpark({
   svgRef,
   children,
 }: DotSparkProps) {
-  if (!values || values.length < 2) {
-    return <div className={cx(styles["empty"], styles[size], className)} aria-hidden="true" />;
+  const finiteValues = values ? values.filter((v) => Number.isFinite(v)) : null;
+  if (!finiteValues || finiteValues.length < 2) {
+    const emptyLabel = label ? `${label}: chart unavailable` : "Chart unavailable";
+    return (
+      <span
+        className={cx(styles["empty"], styles[size], className)}
+        role="img"
+        aria-label={emptyLabel}
+        title="Chart unavailable"
+      >
+        <span className={styles["emptyInner"]}>
+          <span className={styles["emptyTrack"]} aria-hidden="true" />
+          {size !== "mini" ? <span className={styles["emptyPill"]}>Chart unavailable</span> : null}
+        </span>
+      </span>
+    );
   }
 
   const activeGrid = grid ?? DEFAULT_GRID[size];
   const color = (change ?? 0) >= 0 ? "var(--chart-up)" : "var(--chart-down)";
-  const { levels, end } = dotField(values, activeGrid, range);
+  const { levels, end } = dotField(finiteValues, activeGrid, range);
   const scale = activeGrid.scale ?? 1;
   const spoken = label ?? `Trend ${change == null ? "unknown" : formatPct(change)}`;
 

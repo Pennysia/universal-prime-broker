@@ -90,7 +90,8 @@ export interface TokenCardProps {
 /** Hairline Pennysia token card matching homepage Explore: 40px logo, price, 24h% | MCap | Holders, DotSpark. */
 export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
   const href = tokenPath(token.symbol);
-  const sparkValues = token.sparkline24h ?? token.sparkline7d;
+  const sparkValues =
+    token.sparkline24h && token.sparkline24h.length >= 2 ? token.sparkline24h : token.sparkline7d;
 
   return (
     <div className={styles["tokenCardWrap"]}>
