@@ -1,0 +1,551 @@
+/* Swiss-editorial documentation layout: sticky index rail, hairline rules, zero box clutter. */
+
+.shell {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 780px);
+  gap: var(--space-7);
+  align-items: start;
+  padding-top: var(--space-2);
+}
+
+/* Sticky left editorial Table of Contents rail */
+.rail {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-5));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.railLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.railNav {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+
+.railLink {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 7px 0 7px 14px;
+  margin-left: -1px;
+  border-left: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition:
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.railLink:hover {
+  color: var(--text);
+  border-left-color: var(--text);
+  text-decoration: none;
+}
+
+.railNum {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.railFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.railFoot a {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-decoration: none;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.railFoot a:hover {
+  color: var(--text);
+}
+
+/* Main editorial reading column */
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: clamp(2.125rem, 3.8vw, 3rem);
+  font-weight: var(--weight-bold);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+
+.heroLede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Open hairline key-figure strip (no boxed cards) */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: var(--space-2) 0 0;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  gap: var(--space-4);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metricVal {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.metricPos {
+  color: var(--positive);
+}
+
+.metricKey {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Section rhythm */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  scroll-margin-top: calc(var(--header-h) + var(--space-5));
+}
+
+.secHead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.secTag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.secTitle {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+/* 01: Editorial numbered timeline (no card boxes) */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.timelineRow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+}
+
+.timelineIdx {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.timelineBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timelineBody h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
+.timelineBody p {
+  margin: 0;
+  max-width: 58ch;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.timelineBody a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+/* 02: Open 2x2 hairline specification grid (no container backgrounds) */
+.specGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-6);
+}
+
+.specItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.specHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.specIndex {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.specItem h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.specItem p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 03: Institutional fee schedule table */
+.feeTable {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--border);
+}
+
+.feeTable th,
+.feeTable td {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.feeTable th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.feeName {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  padding-right: var(--space-4);
+}
+
+.feeRate {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-right: var(--space-5);
+  color: var(--text);
+}
+
+.feeZero {
+  color: var(--positive);
+}
+
+.feeNote {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* 04: Monospace methodology ledger */
+.ledger {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.ledgerRow {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 15px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+}
+
+.ledgerRow dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.ledgerRow dd {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 05: Editorial hairline FAQ with rotating plus mark */
+.faq {
+  border-top: 1px solid var(--border);
+}
+
+.faqItem {
+  border-bottom: 1px solid var(--border);
+}
+
+.faqQ {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-3) 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqQ::-webkit-details-marker {
+  display: none;
+}
+
+.faqQ:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.plus {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.faqItem[open] .plus {
+  transform: rotate(45deg);
+  color: var(--text);
+}
+
+.faqA {
+  padding: 0 0 var(--space-5);
+  max-width: 60ch;
+  font-size: var(--text-md);
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.faqA p {
+  margin: 0;
+}
+
+/* 06: Status-code troubleshooting list */
+.troubleList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.troubleRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+}
+
+.codeTag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.troubleText {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.verifyNote {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+
+@media (max-width: 960px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .rail {
+    position: static;
+    gap: var(--space-2);
+  }
+
+  .railLabel,
+  .railFoot {
+    display: none;
+  }
+
+  .railNav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+    gap: var(--space-4);
+    scrollbar-width: none;
+  }
+
+  .railNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .railLink {
+    padding: 0 0 10px;
+    margin-left: 0;
+    border-left: 0;
+    border-bottom: 1.5px solid transparent;
+    white-space: nowrap;
+  }
+
+  .railLink:hover {
+    border-left-color: transparent;
+    border-bottom-color: var(--text);
+  }
+}
+
+@media (max-width: 680px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .specGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .timelineRow,
+  .ledgerRow,
+  .troubleRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .feeTable thead {
+    display: none;
+  }
+
+  .feeTable tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--space-3);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .feeTable td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .feeNote {
+    grid-column: 1 / -1;
+  }
+}
