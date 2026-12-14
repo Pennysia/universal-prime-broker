@@ -9,11 +9,13 @@ import headerStyles from "../components/shell/AppHeader.module.css";
 import { HapticFeedback } from "../components/shell/HapticFeedback";
 import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
+import { LanguageButton } from "../components/shell/LanguageButton";
 import { PrimaryNav } from "../components/shell/PrimaryNav";
 import { PublicChrome } from "../components/shell/PublicChrome";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
 import { GlobalSearch } from "../components/shell/search/GlobalSearch";
+import { ThemeToggle } from "../components/shell/ThemeToggle";
 import { WatchlistButton } from "../components/shell/WatchlistButton";
 import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
@@ -52,10 +54,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <>
                 <IntroButton />
                 <WatchlistButton />
+                <WalletButton />
                 <span className={headerStyles["desktopOnly"]}>
-                  <WalletButton />
+                  <LanguageButton />
+                  <ThemeToggle />
                 </span>
-                <SiteMenu />
+                <span className={headerStyles["mobileMenuOnly"]}>
+                  <SiteMenu />
+                </span>
               </>
             }
           />

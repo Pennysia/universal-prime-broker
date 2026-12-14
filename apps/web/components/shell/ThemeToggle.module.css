@@ -1,6 +1,6 @@
 .button {
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
+  width: 40px;
+  height: 40px;
   padding: 0;
   display: inline-flex;
   align-items: center;

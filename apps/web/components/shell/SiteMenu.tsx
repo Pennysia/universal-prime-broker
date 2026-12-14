@@ -1,20 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
-import { resolveTheme, THEME_COOKIE, THEME_MAX_AGE, type Theme } from "../../lib/ui/theme";
+import { oppositeTheme, resolveTheme, THEME_COOKIE, THEME_MAX_AGE } from "../../lib/ui/theme";
 import { CompassIcon, OPEN_INTRO_EVENT } from "./IntroButton";
 import styles from "./Menu.module.css";
+import themeStyles from "./ThemeToggle.module.css";
 
-function activeTheme(): Theme {
+function toggleDocumentTheme(): void {
   const prefersDark =
     typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return resolveTheme(document.documentElement.dataset["theme"], prefersDark);
-}
-
-function setTheme(next: Theme) {
+  const current = resolveTheme(document.documentElement.dataset["theme"], prefersDark);
+  const next = oppositeTheme(current);
   document.documentElement.dataset["theme"] = next;
   const secure = window.location.protocol === "https:" ? "; secure" : "";
   // biome-ignore lint/suspicious/noDocumentCookie: first-party theme preference cookie.
@@ -40,22 +39,11 @@ function MenuIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** Two-column site menu (☰): personal navigation plus Intro (mobile), Dark mode, and language. */
+/** Mobile & tablet hamburger menu (☰): Intro, Watchlist, Portfolio, sun/moon Theme button, and Language. */
 export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}) {
-  const [dark, setDark] = useState(false);
-  const { open, setOpen, toggle, ref, hoverProps } = usePopover({
-    hover: true,
-    onOpen: () => setDark(activeTheme() === "dark"),
-  });
+  const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: true });
   const shown = open || initialOpen;
   const presence = usePresence(shown);
-
-  const toggleDark = () => {
-    const next: Theme = dark ? "light" : "dark";
-    setTheme(next);
-    setDark(next === "dark");
-  };
-
   const close = () => setOpen(false);
 
   return (
@@ -87,7 +75,7 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                 <button
                   type="button"
                   role="menuitem"
-                  className={cx(styles["item"], styles["mobileOnly"])}
+                  className={styles["item"]}
                   onClick={() => {
                     close();
                     window.dispatchEvent(new Event(OPEN_INTRO_EVENT));
@@ -96,18 +84,18 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                   <CompassIcon className={styles["menuIcon"]} />
                   Intro
                 </button>
+                <Link role="menuitem" href="/bookmarks" className={styles["item"]} onClick={close}>
+                  <MenuIcon>
+                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
+                  </MenuIcon>
+                  Watchlist
+                </Link>
                 <Link role="menuitem" href="/portfolio" className={styles["item"]} onClick={close}>
                   <MenuIcon>
                     <rect x="3" y="7" width="18" height="13" rx="2.5" />
                     <path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 12.5h18" />
                   </MenuIcon>
                   Portfolio
-                </Link>
-                <Link role="menuitem" href="/bookmarks" className={styles["item"]} onClick={close}>
-                  <MenuIcon>
-                    <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
-                  </MenuIcon>
-                  Watchlist
                 </Link>
               </fieldset>
             </div>
@@ -116,18 +104,41 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                 <legend className={styles["groupLabel"]}>Settings</legend>
                 <button
                   type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={dark}
+                  role="menuitem"
                   className={styles["item"]}
-                  onClick={toggleDark}
+                  aria-label="Toggle color theme"
+                  onClick={toggleDocumentTheme}
                 >
-                  <MenuIcon>
+                  <svg
+                    className={cx(styles["menuIcon"], themeStyles["sun"])}
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                  <svg
+                    className={cx(styles["menuIcon"], themeStyles["moon"])}
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-                  </MenuIcon>
-                  Dark mode
-                  <span className={styles["switch"]} aria-hidden="true">
-                    <span className={styles["switchKnob"]} />
-                  </span>
+                  </svg>
+                  Theme
                 </button>
                 <p className={styles["rowStatic"]}>
                   <MenuIcon>

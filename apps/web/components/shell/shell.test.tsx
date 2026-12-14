@@ -24,6 +24,7 @@ import {
 } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
 import { OPEN_INTRO_EVENT } from "./IntroButton";
+import { LanguageButton } from "./LanguageButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
 import { ThemeToggle } from "./ThemeToggle";
@@ -186,11 +187,28 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(siteHtml).toContain(">Intro<");
     expect(siteHtml).toContain('href="/portfolio"');
     expect(siteHtml).toContain('href="/bookmarks"');
+    expect(siteHtml).toContain('aria-label="Toggle color theme"');
+    expect(siteHtml).not.toContain("switchKnob");
     // Items already present in MoreMenu are not duplicated in the hamburger SiteMenu.
     expect(siteHtml).not.toContain('href="/swap"');
     expect(siteHtml).not.toContain('href="/report"');
     expect(siteHtml).not.toContain('href="/providers#status"');
     expect(siteHtml).not.toMatch(/ style\s*=/);
+
+    const langHtml = markup(<LanguageButton initialOpen />);
+    expect(langHtml).toContain('aria-label="Language: English"');
+    expect(langHtml).toContain(">EN<");
+    expect(langHtml).toContain(">English<");
+    expect(langHtml).not.toMatch(/ style\s*=/);
+
+    const layoutSource = readFileSync(join(import.meta.dirname, "../../app/layout.tsx"), "utf8");
+    expect(layoutSource.indexOf("<WalletButton />")).toBeLessThan(
+      layoutSource.indexOf("<LanguageButton />"),
+    );
+    expect(layoutSource.indexOf("<LanguageButton />")).toBeLessThan(
+      layoutSource.indexOf("<ThemeToggle />"),
+    );
+    expect(layoutSource).toContain('headerStyles["mobileMenuOnly"]');
 
     const siteSource = readFileSync(join(import.meta.dirname, "SiteMenu.tsx"), "utf8");
     expect(siteSource).toContain("OPEN_INTRO_EVENT");

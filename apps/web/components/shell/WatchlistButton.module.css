@@ -349,6 +349,10 @@
 }
 
 @media (max-width: 1024px) {
+  .anchor {
+    display: none;
+  }
+
   .panel {
     top: calc(100% + 15px);
     max-height: calc(

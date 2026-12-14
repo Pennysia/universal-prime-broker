@@ -168,15 +168,8 @@
   background: var(--primary-hover);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   .trigger {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .label {
     display: none;
   }
 }

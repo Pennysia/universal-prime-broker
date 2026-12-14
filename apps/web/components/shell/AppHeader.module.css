@@ -110,6 +110,11 @@
 .desktopOnly {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+}
+
+.mobileMenuOnly {
+  display: none;
 }
 
 .sep {
@@ -179,6 +184,11 @@
   .primary,
   .desktopOnly {
     display: none;
+  }
+
+  .mobileMenuOnly {
+    display: inline-flex;
+    align-items: center;
   }
 }
 
