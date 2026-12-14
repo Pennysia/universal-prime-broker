@@ -1,36 +1,18 @@
 "use client";
 
-import type { ScreenerEvaluation } from "@upb/core/screener-score";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useScreenerAlerts } from "../../lib/market/screener-alerts";
-import type { TokenIntelPayload } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
 import type { TokenUniverseWire } from "../markets/intelligence-types";
-import {
-  buildObservedByMint,
-  buildRiskCheckLogEntry,
-  buildScreenLogEntries,
-  countDecisionVerdicts,
-  type DecisionLogEntry,
-  evaluatePoolWithIntel,
-} from "./decision-log";
 import styles from "./Screener.module.css";
+import { ScreenerAlertsPanel } from "./ScreenerAlertsPanel";
 import { ScreenerDecisionLog } from "./ScreenerDecisionLog";
 import { ScreenerFilters } from "./ScreenerFilters";
 import { ScreenerStatsBar } from "./ScreenerPipelineBar";
 import { ScreenerPoolTable } from "./ScreenerPoolTable";
 import { ScreenerUniverseTab } from "./ScreenerUniverseTab";
-import {
-  buildScreenerApiUrl,
-  type PoolFilterState,
-  SCREENER_PRESETS,
-  type ScreenedPoolWire,
-  type ScreenerApiResponse,
-  type ScreenerMode,
-  type ScreenerPresetMeta,
-  summarizeScreenedPools,
-} from "./screener-types";
+import { ScreenerPager, ScreenerViewBar } from "./ScreenerViewBar";
+import type { ScreenedPoolWire, ScreenerMode } from "./screener-types";
+import { useScreenerState } from "./use-screener-state";
 
 export interface ScreenerTerminalProps {
   readonly initialMode?: ScreenerMode;
@@ -39,9 +21,6 @@ export interface ScreenerTerminalProps {
   readonly fetchFn?: typeof fetch;
 }
 
-const DEFAULT_PRESET = SCREENER_PRESETS[0] as ScreenerPresetMeta;
-const MAX_LOG_ENTRIES = 120;
-
 /** `/screener` — Solana Trading Screener powered by CoinGecko Onchain Megafilter. */
 export function ScreenerTerminal({
   initialMode = "pools",
@@ -49,146 +28,25 @@ export function ScreenerTerminal({
   initialUniverse,
   fetchFn = fetch,
 }: ScreenerTerminalProps) {
-  const [mode, setMode] = useState<ScreenerMode>(initialMode);
-  const [filters, setFilters] = useState<PoolFilterState>(DEFAULT_PRESET.defaults);
-  const [pools, setPools] = useState<readonly ScreenedPoolWire[]>(initialPools ?? []);
-  const [poolsLoading, setPoolsLoading] = useState(initialPools === undefined);
-  const [poolsReason, setPoolsReason] = useState<string | null>(null);
-  const [decisionLog, setDecisionLog] = useState<readonly DecisionLogEntry[]>(() =>
-    initialPools && initialPools.length > 0
-      ? buildScreenLogEntries(initialPools, DEFAULT_PRESET.defaults.preset, Date.now())
-      : [],
-  );
-  const [intelByMint, setIntelByMint] = useState<
-    Readonly<Record<string, TokenIntelPayload | null>>
-  >({});
-  const [loggedRiskPools, setLoggedRiskPools] = useState<ReadonlySet<string>>(() => new Set());
-  const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
-  const [uniLoading, setUniLoading] = useState(false);
-  const activeCtrl = useRef<AbortController | null>(null);
-  const alerts = useScreenerAlerts();
-
-  const runPoolScreen = useCallback(
-    async (nextFilters: PoolFilterState) => {
-      activeCtrl.current?.abort();
-      const ctrl = new AbortController();
-      activeCtrl.current = ctrl;
-      setPoolsLoading(true);
-      setPoolsReason(null);
-      try {
-        const res = await fetchFn(buildScreenerApiUrl(nextFilters), {
-          headers: { accept: "application/json" },
-          signal: ctrl.signal,
-        });
-        if (ctrl.signal.aborted) return;
-        if (!res.ok) {
-          setPools([]);
-          setPoolsReason(`HTTP ${res.status}`);
-          return;
-        }
-        const body = (await res.json().catch(() => null)) as ScreenerApiResponse | null;
-        if (ctrl.signal.aborted) return;
-        if (body !== null && Array.isArray(body.pools)) {
-          setPools(body.pools);
-          setPoolsReason(body.reason);
-          if (body.pools.length > 0) {
-            const stamp = typeof body.observedAt === "number" ? body.observedAt : Date.now();
-            const entries = buildScreenLogEntries(body.pools, nextFilters.preset, stamp);
-            setDecisionLog((prev) =>
-              [...prev.filter((e) => e.stage === "risk_check"), ...entries].slice(
-                0,
-                MAX_LOG_ENTRIES,
-              ),
-            );
-          }
-        } else {
-          setPools([]);
-          setPoolsReason("bad_response");
-        }
-      } catch {
-        if (!ctrl.signal.aborted) {
-          setPools([]);
-          setPoolsReason("unreachable");
-        }
-      } finally {
-        if (!ctrl.signal.aborted) setPoolsLoading(false);
-      }
-    },
-    [fetchFn],
-  );
-
-  const handleRiskChecked = useCallback(
-    (pool: ScreenedPoolWire, intel: TokenIntelPayload | null, evaluation: ScreenerEvaluation) => {
-      const mint = pool.baseTokenMint;
-      if (mint !== null) {
-        setIntelByMint((prev) => (prev[mint] === intel ? prev : { ...prev, [mint]: intel }));
-      }
-      setLoggedRiskPools((prev) =>
-        prev.has(pool.poolAddress) ? prev : new Set(prev).add(pool.poolAddress),
-      );
-      const entry = buildRiskCheckLogEntry(pool, filters.preset, evaluation, Date.now());
-      setDecisionLog((prev) => [entry, ...prev].slice(0, MAX_LOG_ENTRIES));
-    },
-    [filters.preset],
-  );
-
-  const handleClearLog = useCallback(() => {
-    setDecisionLog([]);
-    setLoggedRiskPools(new Set());
-  }, []);
-
-  useEffect(() => {
-    if (initialPools !== undefined) return;
-    void runPoolScreen(DEFAULT_PRESET.defaults);
-    return () => activeCtrl.current?.abort();
-  }, [initialPools, runPoolScreen]);
-
-  useEffect(() => {
-    if (mode !== "tokens" || universe !== null || initialUniverse !== undefined) return;
-    const ctrl = new AbortController();
-    setUniLoading(true);
-    void fetchFn("/api/v1/tokens/universe?limit=250", {
-      headers: { accept: "application/json" },
-      signal: ctrl.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<TokenUniverseWire>) : null))
-      .then((body) => {
-        if (!ctrl.signal.aborted && body !== null && Array.isArray(body.tokens)) setUniverse(body);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!ctrl.signal.aborted) setUniLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [mode, universe, initialUniverse, fetchFn]);
-
-  const summary = useMemo(() => summarizeScreenedPools(pools), [pools]);
-  const verdictCounts = useMemo(
-    () =>
-      countDecisionVerdicts(
-        pools.map((p) => ({
-          evaluation: evaluatePoolWithIntel(
-            p,
-            p.baseTokenMint !== null ? (intelByMint[p.baseTokenMint] ?? null) : null,
-          ),
-        })),
-      ),
-    [pools, intelByMint],
-  );
-  const observedByMint = useMemo(() => buildObservedByMint(pools), [pools]);
+  const s = useScreenerState({
+    initialMode,
+    ...(initialPools !== undefined ? { initialPools } : {}),
+    ...(initialUniverse !== undefined ? { initialUniverse } : {}),
+    fetchFn,
+  });
 
   return (
     <article className={styles["page"]}>
       <header className={styles["header"]}>
         <div className={styles["titleRow"]}>
           <h1>Screener</h1>
-          {mode === "pools" ? (
+          {s.mode === "pools" ? (
             <ScreenerStatsBar
-              summary={summary}
-              verdictCounts={verdictCounts}
-              loading={poolsLoading}
-              alertCount={alerts.rules.length}
-              onSelectMode={setMode}
+              summary={s.summary}
+              verdictCounts={s.verdictCounts}
+              loading={s.poolsLoading}
+              alertCount={s.alerts.rules.length}
+              onSelectMode={s.selectMode}
             />
           ) : null}
         </div>
@@ -198,16 +56,16 @@ export function ScreenerTerminal({
             [
               ["pools", "Pools"],
               ["tokens", "Tokens (200+)"],
-              ["log", `Decision Log (${decisionLog.length})`],
+              ["log", `Decision Log (${s.decisionLog.length})`],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={mode === id}
-              className={cx(styles["modeBtn"], mode === id && styles["modeBtnActive"])}
-              onClick={() => setMode(id)}
+              aria-selected={s.mode === id}
+              className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
+              onClick={() => s.selectMode(id)}
             >
               {label}
             </button>
@@ -215,42 +73,73 @@ export function ScreenerTerminal({
         </div>
       </header>
 
-      {mode === "pools" ? (
+      {s.mode === "pools" ? (
         <>
           <ScreenerFilters
-            filters={filters}
-            loading={poolsLoading}
-            onSelectPreset={(preset) => {
-              setFilters(preset.defaults);
-              void runPoolScreen(preset.defaults);
-            }}
-            onChange={setFilters}
-            onApply={() => void runPoolScreen(filters)}
+            filters={s.filters}
+            loading={s.poolsLoading}
+            onSelectPreset={(preset) => s.applyAndFetch(preset.defaults)}
+            onChange={(next) => s.setFilters({ ...next, page: 1 })}
+            onApply={() => s.applyAndFetch({ ...s.filters, page: 1 })}
           />
 
-          {poolsReason !== null ? (
+          <ScreenerViewBar
+            view={s.viewOpts}
+            shownCount={s.visibleRows.length}
+            totalCount={s.pools.length}
+            observedAt={s.lastUpdatedAt}
+            loading={s.poolsLoading}
+            onChangeView={s.setViewOpts}
+            onRefresh={s.refreshPools}
+          />
+
+          {s.alertDraft !== null ? (
+            <ScreenerAlertsPanel
+              rules={s.alerts.rules}
+              draft={s.alertDraft}
+              draftError={s.alertError}
+              observedByMint={s.observedByMint}
+              onChangeDraft={s.setAlertDraft}
+              onSubmitDraft={s.submitPoolAlert}
+              onCancelDraft={s.cancelPoolAlert}
+              onRemoveRule={s.alerts.remove}
+            />
+          ) : null}
+
+          {s.poolsReason !== null ? (
             <p className={styles["warnBanner"]} role="alert">
-              Pool screener unavailable ({poolsReason}).
+              Pool screener unavailable ({s.poolsReason}).
             </p>
           ) : null}
 
           <ScreenerPoolTable
-            pools={pools}
-            loading={poolsLoading}
+            rows={s.visibleRows}
+            loading={s.poolsLoading}
+            sortKey={s.viewOpts.sortKey}
+            sortDir={s.viewOpts.sortDir}
+            onChangeSort={(sortKey, sortDir) => s.setViewOpts((v) => ({ ...v, sortKey, sortDir }))}
             fetchFn={fetchFn}
-            intelByMint={intelByMint}
-            loggedRiskPools={loggedRiskPools}
-            onRiskChecked={handleRiskChecked}
+            intelByMint={s.intelByMint}
+            loggedRiskPools={s.loggedRiskPools}
+            onRiskChecked={s.handleRiskChecked}
+            onOpenAlert={s.openPoolAlert}
+          />
+
+          <ScreenerPager
+            page={s.filters.page}
+            rawCount={s.pools.length}
+            loading={s.poolsLoading}
+            onPageChange={(nextPage) => s.applyAndFetch({ ...s.filters, page: nextPage })}
           />
         </>
-      ) : mode === "log" ? (
+      ) : s.mode === "log" ? (
         <ScreenerDecisionLog
-          entries={decisionLog}
-          observedByMint={observedByMint}
-          onClear={handleClearLog}
+          entries={s.decisionLog}
+          observedByMint={s.observedByMint}
+          onClear={s.handleClearLog}
         />
       ) : (
-        <ScreenerUniverseTab universe={universe} loading={uniLoading} />
+        <ScreenerUniverseTab universe={s.universe} loading={s.uniLoading} />
       )}
 
       <p className={styles["footNote"]}>

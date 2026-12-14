@@ -73,6 +73,7 @@ export interface PoolFilterState {
   readonly goodGtScore: boolean;
   readonly onCoingecko: boolean;
   readonly hasSocial: boolean;
+  readonly page: number;
 }
 
 export interface ScreenerPresetMeta {
@@ -99,6 +100,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: true,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -117,6 +119,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: false,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -135,6 +138,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: false,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -153,6 +157,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: false,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -171,6 +176,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: false,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -189,6 +195,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: false,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
   {
@@ -207,6 +214,7 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       goodGtScore: true,
       onCoingecko: false,
       hasSocial: false,
+      page: 1,
     },
   },
 ];
@@ -244,6 +252,7 @@ export function buildScreenerApiUrl(f: PoolFilterState): string {
   qs.set("goodGtScore", f.goodGtScore ? "true" : "false");
   qs.set("onCoingecko", f.onCoingecko ? "true" : "false");
   qs.set("hasSocial", f.hasSocial ? "true" : "false");
+  if (f.page > 1 && f.page <= 5) qs.set("page", String(f.page));
   return `/api/v1/market/screener?${qs.toString()}`;
 }
 
