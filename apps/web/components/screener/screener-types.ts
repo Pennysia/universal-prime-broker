@@ -8,6 +8,7 @@ export type ScreenerMode = "pools" | "log" | "tokens";
 
 export type ScreenerPresetId =
   | "quality_momentum"
+  | "trending_1h"
   | "fresh_launches"
   | "high_activity"
   | "deep_liquidity"
@@ -30,10 +31,13 @@ export interface ScreenedPoolWire {
   readonly change1hPct: number | null;
   readonly change6hPct: number | null;
   readonly change24hPct: number | null;
+  readonly volume1hUsd?: number | null;
   readonly volume24hUsd: number | null;
   readonly reserveUsd: number | null;
   readonly fdvUsd: number | null;
   readonly marketCapUsd: number | null;
+  readonly buys1h?: number | null;
+  readonly sells1h?: number | null;
   readonly buys24h: number | null;
   readonly sells24h: number | null;
   readonly buyers24h: number | null;
@@ -61,12 +65,14 @@ export interface PoolFilterState {
   readonly preset: ScreenerPresetId;
   readonly sort: string;
   readonly dex: string;
+  readonly quote: string;
   readonly liqMin: string;
   readonly volMin: string;
   readonly fdvBand: string;
   readonly ageMaxHours: string;
   readonly goodGtScore: boolean;
   readonly onCoingecko: boolean;
+  readonly hasSocial: boolean;
 }
 
 export interface ScreenerPresetMeta {
@@ -85,12 +91,32 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "quality_momentum",
       sort: "h24_volume_usd_desc",
       dex: "",
+      quote: "",
       liqMin: "50000",
       volMin: "100000",
       fdvBand: "",
       ageMaxHours: "",
       goodGtScore: true,
       onCoingecko: false,
+      hasSocial: false,
+    },
+  },
+  {
+    id: "trending_1h",
+    label: "Trending (1h)",
+    hint: "Live 1h trending · $50K+ vol · $25K+ liq",
+    defaults: {
+      preset: "trending_1h",
+      sort: "h1_trending",
+      dex: "",
+      quote: "",
+      liqMin: "25000",
+      volMin: "50000",
+      fdvBand: "",
+      ageMaxHours: "",
+      goodGtScore: false,
+      onCoingecko: false,
+      hasSocial: false,
     },
   },
   {
@@ -101,12 +127,14 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "fresh_launches",
       sort: "pool_created_at_desc",
       dex: "",
+      quote: "",
       liqMin: "10000",
       volMin: "25000",
       fdvBand: "",
       ageMaxHours: "24",
       goodGtScore: false,
       onCoingecko: false,
+      hasSocial: false,
     },
   },
   {
@@ -117,12 +145,14 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "high_activity",
       sort: "h24_tx_count_desc",
       dex: "",
+      quote: "",
       liqMin: "25000",
       volMin: "",
       fdvBand: "",
       ageMaxHours: "",
       goodGtScore: false,
       onCoingecko: false,
+      hasSocial: false,
     },
   },
   {
@@ -133,12 +163,14 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "deep_liquidity",
       sort: "reserve_in_usd_desc",
       dex: "",
+      quote: "",
       liqMin: "250000",
       volMin: "",
       fdvBand: "",
       ageMaxHours: "",
       goodGtScore: false,
       onCoingecko: false,
+      hasSocial: false,
     },
   },
   {
@@ -149,12 +181,14 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "top_gainers",
       sort: "h24_price_change_percentage_desc",
       dex: "",
+      quote: "",
       liqMin: "25000",
       volMin: "50000",
       fdvBand: "",
       ageMaxHours: "",
       goodGtScore: false,
       onCoingecko: false,
+      hasSocial: false,
     },
   },
   {
@@ -165,12 +199,14 @@ export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
       preset: "early_gems",
       sort: "h24_volume_usd_desc",
       dex: "",
+      quote: "",
       liqMin: "",
       volMin: "50000",
       fdvBand: "100000-25000000",
       ageMaxHours: "",
       goodGtScore: true,
       onCoingecko: false,
+      hasSocial: false,
     },
   },
 ];
@@ -196,6 +232,7 @@ export function buildScreenerApiUrl(f: PoolFilterState): string {
   qs.set("preset", f.preset);
   if (f.sort) qs.set("sort", f.sort);
   if (f.dex) qs.set("dexes", f.dex);
+  if (f.quote) qs.set("quote", f.quote);
   if (f.liqMin) qs.set("liqMin", f.liqMin);
   if (f.volMin) qs.set("volMin", f.volMin);
   if (f.ageMaxHours) qs.set("ageMaxHours", f.ageMaxHours);
@@ -206,6 +243,7 @@ export function buildScreenerApiUrl(f: PoolFilterState): string {
   }
   qs.set("goodGtScore", f.goodGtScore ? "true" : "false");
   qs.set("onCoingecko", f.onCoingecko ? "true" : "false");
+  qs.set("hasSocial", f.hasSocial ? "true" : "false");
   return `/api/v1/market/screener?${qs.toString()}`;
 }
 

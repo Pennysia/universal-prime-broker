@@ -82,7 +82,7 @@ export function ScreenerPoolTable({
     }
     if (loadingMints.has(mint)) return;
     setLoadingMints((prev) => new Set(prev).add(mint));
-    void fetchTokenIntelCached(mint, fetchFn).then((payload) => {
+    void fetchTokenIntelCached(mint, fetchFn, { deep: true }).then((payload) => {
       if (controlledIntel === undefined) {
         setLocalIntel((prev) => ({ ...prev, [mint]: payload }));
       }

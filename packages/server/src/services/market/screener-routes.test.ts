@@ -39,6 +39,8 @@ function setup(
   const screenerQueries: SolanaPoolScreenerQuery[] = [];
   let intelCalls = 0;
   let topHoldersCalls = 0;
+  let topTradersCalls = 0;
+  let holdersChartCalls = 0;
 
   const routes = createScreenerRoutes({
     clock,
@@ -136,6 +138,56 @@ function setup(
           };
         },
       },
+      solanaTopTraders: {
+        async load(targetMint) {
+          topTradersCalls += 1;
+          if (opts.failAll) return { ok: false, reason: "unreachable", retryAt: null };
+          return {
+            ok: true,
+            value: {
+              mint: targetMint,
+              traders: [
+                {
+                  address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+                  label: "Smart Money",
+                  realizedPnlUsd: 25_000,
+                  unrealizedPnlUsd: 4_200,
+                  avgBuyPriceUsd: 165,
+                  avgSellPriceUsd: 190,
+                  totalBuyUsd: 100_000,
+                  totalSellUsd: 125_000,
+                  totalBuyCount: 8,
+                  totalSellCount: 5,
+                  explorerUrl:
+                    "https://solscan.io/account/9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+                },
+              ],
+              observedAt: NOW,
+            },
+          };
+        },
+      },
+      solanaHoldersChart: {
+        async load(targetMint, days = "7") {
+          holdersChartCalls += 1;
+          if (opts.failAll) return { ok: false, reason: "unreachable", retryAt: null };
+          return {
+            ok: true,
+            value: {
+              mint: targetMint,
+              days,
+              points: [
+                { ts: NOW - 7 * 86_400_000, count: 100_000 },
+                { ts: NOW, count: 108_000 },
+              ],
+              earliestCount: 100_000,
+              latestCount: 108_000,
+              changePct: 8,
+              observedAt: NOW,
+            },
+          };
+        },
+      },
       tokenPools: async () =>
         opts.failAll
           ? { ok: false, reason: "unreachable", retryAt: null }
@@ -161,6 +213,8 @@ function setup(
     screenerQueries,
     getIntelCalls: () => intelCalls,
     getTopHoldersCalls: () => topHoldersCalls,
+    getTopTradersCalls: () => topTradersCalls,
+    getHoldersChartCalls: () => holdersChartCalls,
   };
 }
 
@@ -232,10 +286,37 @@ describe("CoinGecko Pro screener and pre-trade token intel routes", () => {
       ]),
     );
 
-    // Repeat call hits SWR cache (zero extra upstream calls) and skips redundant top_holders fetch.
+    // Repeat call hits SWR cache (zero extra upstream calls) and skips redundant top_holders + deep fetches.
     expect((await clean.app.fetch(`/api/v1/tokens/${SOL_MINT}/intel`)).status).toBe(200);
     expect(clean.getIntelCalls()).toBe(1);
     expect(clean.getTopHoldersCalls()).toBe(0);
+    expect(clean.getTopTradersCalls()).toBe(0);
+    expect(clean.getHoldersChartCalls()).toBe(0);
+
+    // Opt-in ?deep=1 loads Analyst top_traders + 7d holders_chart and caches them separately.
+    const deepRes = await clean.app.fetch("/api/v1/tokens/SOL/intel?deep=1");
+    expect(deepRes.status).toBe(200);
+    const deepBody = (await deepRes.json()) as TokenIntelRouteResponse;
+    expect(deepBody.topTraders).toHaveLength(1);
+    expect(deepBody.topTraders?.[0]?.realizedPnlUsd).toBe(25_000);
+    expect(deepBody.holdersChart?.changePct).toBe(8);
+    expect(clean.getTopTradersCalls()).toBe(1);
+    expect(clean.getHoldersChartCalls()).toBe(1);
+    expect((await clean.app.fetch("/api/v1/tokens/SOL/intel?deep=1")).status).toBe(200);
+    expect(clean.getTopTradersCalls()).toBe(1);
+    expect(clean.getHoldersChartCalls()).toBe(1);
+
+    // Trending preset + hasSocial + quote filter forward cleanly with zero extra calls.
+    const trendRes = await clean.app.fetch(
+      `${SCREENER_PATH}?preset=trending_1h&hasSocial=true&quote=usdc`,
+    );
+    expect(trendRes.status).toBe(200);
+    expect(clean.screenerQueries.at(-1)).toMatchObject({
+      sort: "h1_trending",
+      checks: ["has_social"],
+      quoteTokenAddresses: [USDC_MINT],
+    });
+    expect((await clean.app.fetch(`${SCREENER_PATH}?quote=eth`)).status).toBe(400);
 
     // Falls back to top_holders when token/info lacks holderDistribution.
     const fallback = setup({ omitInfoDist: true, highWhale: true });

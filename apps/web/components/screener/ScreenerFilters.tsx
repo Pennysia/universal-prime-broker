@@ -21,12 +21,14 @@ export interface ScreenerFiltersProps {
 function countActiveFilters(f: PoolFilterState): number {
   let n = 0;
   if (f.dex) n += 1;
+  if (f.quote) n += 1;
   if (f.liqMin) n += 1;
   if (f.volMin) n += 1;
   if (f.fdvBand) n += 1;
   if (f.ageMaxHours) n += 1;
   if (f.goodGtScore) n += 1;
   if (f.onCoingecko) n += 1;
+  if (f.hasSocial) n += 1;
   return n;
 }
 
@@ -107,6 +109,20 @@ export function ScreenerFilters({
             </label>
 
             <label className={styles["field"]}>
+              <span className={styles["fieldLabel"]}>Quote</span>
+              <select
+                className={styles["select"]}
+                value={filters.quote}
+                onChange={(e) => update({ quote: e.target.value })}
+              >
+                <option value="">Any quote</option>
+                <option value="sol">SOL pairs</option>
+                <option value="usdc">USDC pairs</option>
+                <option value="usdt">USDT pairs</option>
+              </select>
+            </label>
+
+            <label className={styles["field"]}>
               <span className={styles["fieldLabel"]}>Min Liquidity</span>
               <select
                 className={styles["select"]}
@@ -174,6 +190,10 @@ export function ScreenerFilters({
                 onChange={(e) => update({ sort: e.target.value })}
               >
                 <option value="h24_volume_usd_desc">24h Volume</option>
+                <option value="m5_trending">Trending (5m)</option>
+                <option value="h1_trending">Trending (1h)</option>
+                <option value="h6_trending">Trending (6h)</option>
+                <option value="h24_trending">Trending (24h)</option>
                 <option value="reserve_in_usd_desc">Liquidity</option>
                 <option value="h24_tx_count_desc">24h Txs</option>
                 <option value="h24_price_change_percentage_desc">24h Change</option>
@@ -200,6 +220,14 @@ export function ScreenerFilters({
                   onChange={(e) => update({ onCoingecko: e.target.checked })}
                 />
                 <span>CoinGecko listed</span>
+              </label>
+              <label className={styles["checkLabel"]}>
+                <input
+                  type="checkbox"
+                  checked={filters.hasSocial}
+                  onChange={(e) => update({ hasSocial: e.target.checked })}
+                />
+                <span>Has socials</span>
               </label>
             </div>
             <button

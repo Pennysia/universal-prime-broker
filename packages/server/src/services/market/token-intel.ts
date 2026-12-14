@@ -3,7 +3,12 @@
  * Derives structured risk alerts strictly from observed CoinGecko onchain token info,
  * top-holder concentration, and DEX pool reserves; fails closed to "unknown" when empty.
  */
+import type { SolanaHoldersChart } from "@upb/coingecko/endpoints/holders-chart";
 import type { SolanaOnchainTokenInfo } from "@upb/coingecko/endpoints/token-info";
+import type { SolanaTopTrader } from "@upb/coingecko/endpoints/top-traders";
+import type { Mint, TokenInfo, UnixMs } from "@upb/core/model/amount";
+import { type AssetProfile, classifyAssetProfile } from "@upb/core/screener-score";
+import type { ParsedScreenerRouteQuery } from "./screener-logic";
 
 export type IntelSeverity = "danger" | "warn" | "info" | "ok";
 export type IntelRiskLevel = "low" | "moderate" | "elevated" | "high" | "unknown";
@@ -13,6 +18,75 @@ export interface TokenIntelAlert {
   readonly severity: IntelSeverity;
   readonly title: string;
   readonly detail: string;
+}
+
+export interface TokenIntelRouteResponse {
+  readonly mint: Mint;
+  readonly reviewedSymbol: string | null;
+  readonly assetProfile: AssetProfile;
+  readonly info: SolanaOnchainTokenInfo | null;
+  readonly top10Pct: number | null;
+  readonly top20Pct: number | null;
+  readonly topPoolReserveUsd: number | null;
+  readonly poolCount: number;
+  readonly alerts: readonly TokenIntelAlert[];
+  readonly riskLevel: IntelRiskLevel;
+  readonly topTraders?: readonly SolanaTopTrader[] | null;
+  readonly holdersChart?: SolanaHoldersChart | null;
+  readonly observedAt: UnixMs | null;
+  readonly reason: string | null;
+}
+
+export function emptyIntel(
+  mint: Mint,
+  reviewed: TokenInfo | null,
+  reason: string,
+): TokenIntelRouteResponse {
+  return {
+    mint,
+    reviewedSymbol: reviewed?.symbol ?? null,
+    assetProfile: classifyAssetProfile(reviewed),
+    info: null,
+    top10Pct: null,
+    top20Pct: null,
+    topPoolReserveUsd: null,
+    poolCount: 0,
+    alerts: [],
+    riskLevel: "unknown",
+    topTraders: null,
+    holdersChart: null,
+    observedAt: null,
+    reason,
+  };
+}
+
+export function screenerCacheKey(parsed: ParsedScreenerRouteQuery): string {
+  const q = parsed.query;
+  return JSON.stringify({
+    preset: parsed.preset,
+    sort: q.sort ?? null,
+    dexes: q.dexes ? [...q.dexes].sort() : null,
+    quotes: q.quoteTokenAddresses ? [...q.quoteTokenAddresses].sort() : null,
+    fdvUsdMin: q.fdvUsdMin ?? null,
+    fdvUsdMax: q.fdvUsdMax ?? null,
+    reserveUsdMin: q.reserveUsdMin ?? null,
+    reserveUsdMax: q.reserveUsdMax ?? null,
+    volume24hUsdMin: q.volume24hUsdMin ?? null,
+    poolCreatedHourMax: q.poolCreatedHourMax ?? null,
+    txCount24hMin: q.txCount24hMin ?? null,
+    checks: q.checks ? [...q.checks].sort() : null,
+    page: q.page ?? 1,
+  });
+}
+
+export function maxPoolReserveUsd(pools: readonly { reserveUsd: string | null }[]): number | null {
+  let best: number | null = null;
+  for (const p of pools) {
+    if (p.reserveUsd === null) continue;
+    const n = Number(p.reserveUsd);
+    if (Number.isFinite(n) && n >= 0 && (best === null || n > best)) best = n;
+  }
+  return best;
 }
 
 export function evaluateTokenIntel(input: {

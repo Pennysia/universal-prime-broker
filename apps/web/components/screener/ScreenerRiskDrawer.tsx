@@ -6,6 +6,7 @@ import type { TokenIntelPayload } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
 import { profileLabel, verdictLabel } from "./decision-log";
 import styles from "./Screener.module.css";
+import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
 
 export interface ScreenerRiskDrawerProps {
   readonly loading: boolean;
@@ -112,6 +113,10 @@ export function ScreenerRiskDrawer({
               ))}
             </ul>
           ) : null}
+          <ScreenerDeepIntel
+            holdersChart={intel.holdersChart ?? null}
+            topTraders={intel.topTraders ?? null}
+          />
         </>
       )}
     </div>

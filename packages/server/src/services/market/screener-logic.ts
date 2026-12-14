@@ -11,10 +11,12 @@ import {
   type ScreenerSort,
   type SolanaPoolScreenerQuery,
 } from "@upb/coingecko/endpoints/pools-screener";
+import { type Mint, mint as toMint } from "@upb/core/model/amount";
 import type { Schema } from "../../http/types";
 
 export const SCREENER_PRESET_IDS = [
   "quality_momentum",
+  "trending_1h",
   "fresh_launches",
   "high_activity",
   "deep_liquidity",
@@ -24,12 +26,23 @@ export const SCREENER_PRESET_IDS = [
 ] as const;
 export type ScreenerPresetId = (typeof SCREENER_PRESET_IDS)[number];
 
+const QUOTE_MINTS: Readonly<Record<string, Mint>> = {
+  sol: toMint("So11111111111111111111111111111111111111112"),
+  usdc: toMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+  usdt: toMint("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"),
+};
+
 export const PRESET_QUERIES: Readonly<Record<ScreenerPresetId, SolanaPoolScreenerQuery>> = {
   quality_momentum: {
     sort: "h24_volume_usd_desc",
     volume24hUsdMin: 100_000,
     reserveUsdMin: 50_000,
     checks: ["good_gt_score"],
+  },
+  trending_1h: {
+    sort: "h1_trending",
+    volume24hUsdMin: 50_000,
+    reserveUsdMin: 25_000,
   },
   fresh_launches: {
     sort: "pool_created_at_desc",
@@ -76,8 +89,34 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "txMin",
   "goodGtScore",
   "onCoingecko",
+  "hasSocial",
+  "quote",
   "page",
 ]);
+
+export interface ParsedIntelQuery {
+  readonly deep: boolean;
+}
+
+export const intelQuerySchema: Schema<ParsedIntelQuery> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const r = input as Record<string, unknown>;
+    for (const k of Object.keys(r)) {
+      if (k !== "deep") return { ok: false, issues: [`unknown query parameter: ${k}`] };
+    }
+    const raw = r["deep"];
+    if (raw === undefined || raw === "" || raw === "0" || raw === "false") {
+      return { ok: true, value: { deep: false } };
+    }
+    if (raw === "1" || raw === "true") {
+      return { ok: true, value: { deep: true } };
+    }
+    return { ok: false, issues: ["deep must be true or false"] };
+  },
+};
 
 export interface ParsedScreenerRouteQuery {
   readonly preset: ScreenerPresetId;
@@ -161,6 +200,19 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
     const pageRaw = parsePage(r["page"]);
     const goodGt = parseBool(r["goodGtScore"], "goodGtScore");
     const onCg = parseBool(r["onCoingecko"], "onCoingecko");
+    const hasSocial = parseBool(r["hasSocial"], "hasSocial");
+
+    let quoteTokenAddresses: Mint[] | undefined;
+    if (r["quote"] !== undefined && r["quote"] !== "") {
+      if (typeof r["quote"] !== "string") {
+        return { ok: false, issues: ["invalid quote parameter"] };
+      }
+      const qMint = QUOTE_MINTS[r["quote"].trim().toLowerCase()];
+      if (qMint === undefined) {
+        return { ok: false, issues: ["quote must be one of sol, usdc, usdt"] };
+      }
+      quoteTokenAddresses = [qMint];
+    }
 
     for (const v of [
       fdvMin,
@@ -173,6 +225,7 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
       pageRaw,
       goodGt,
       onCg,
+      hasSocial,
     ]) {
       if (typeof v === "string") return { ok: false, issues: [v] };
     }
@@ -196,10 +249,13 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
     else if (goodGt === false) checkSet.delete("good_gt_score");
     if (onCg === true) checkSet.add("on_coingecko");
     else if (onCg === false) checkSet.delete("on_coingecko");
+    if (hasSocial === true) checkSet.add("has_social");
+    else if (hasSocial === false) checkSet.delete("has_social");
 
     const query: SolanaPoolScreenerQuery = {
       ...(sort === undefined ? {} : { sort }),
       ...(dexes === undefined ? {} : { dexes }),
+      ...(quoteTokenAddresses === undefined ? {} : { quoteTokenAddresses }),
       ...(fdvUsdMin === undefined ? {} : { fdvUsdMin }),
       ...(fdvUsdMax === undefined ? {} : { fdvUsdMax }),
       ...(reserveUsdMin === undefined ? {} : { reserveUsdMin }),

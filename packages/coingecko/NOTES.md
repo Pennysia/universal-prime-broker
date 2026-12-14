@@ -133,3 +133,19 @@ always finds the pool at run time. Run-to-run numbers are annotated by the test,
   windows; ADR 0003 lists only the candle ones, so the founder's review should cover it.
 - Error bodies: `error_code` is read at the top level and under `status`
   (https://docs.coingecko.com/docs/errors-and-rate-limits).
+
+## Analyst Pro screener & deep token intelligence (verified 2026-12-14)
+
+- **Pools Megafilter** (`GET /onchain/pools/megafilter`, Analyst+): supports `sort` including
+  `m5_trending`, `h1_trending`, `h6_trending`, `h24_trending`; `checks` including `good_gt_score`,
+  `on_coingecko`, `has_social` (`no_honeypot` is not supported on Solana); and
+  `quote_token_addresses` (comma-separated mints). Source: https://docs.coingecko.com/reference/pools-megafilter
+- **Top Token Traders** (`GET /onchain/networks/solana/tokens/{mint}/top_traders`, Analyst+):
+  returns `data.attributes.traders[]` with `address`, `label`, `realized_pnl_usd`,
+  `unrealized_pnl_usd`, `average_buy_price_usd`, `average_sell_price_usd`, `total_buy_usd`,
+  `total_sell_usd`, `total_buy_count`, `total_sell_count`, `explorer_url`. Cached 15 min in memory;
+  only loaded on explicit user inspection (`?deep=1`). Source: https://docs.coingecko.com/reference/top-token-traders-token-address
+- **Historical Token Holders Chart** (`GET /onchain/networks/solana/tokens/{mint}/holders_chart?days=7`,
+  Analyst+): returns `data.attributes.token_holders_list` as `[isoTimestamp, count]` pairs.
+  Cached 30 min in memory; only loaded on explicit user inspection (`?deep=1`). Source:
+  https://docs.coingecko.com/reference/token-holders-chart-token-address

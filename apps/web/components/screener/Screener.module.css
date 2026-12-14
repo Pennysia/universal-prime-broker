@@ -856,3 +856,82 @@
   background: var(--accent-soft);
   font-weight: var(--weight-bold);
 }
+
+.deepWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.holderTrendRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+}
+
+.deepLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.holderSpark {
+  width: 72px;
+  height: 18px;
+  display: block;
+}
+
+.sparkPos {
+  stroke: var(--positive);
+}
+
+.sparkNeg {
+  stroke: var(--negative);
+}
+
+.tradersBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.traderTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.traderHead,
+.traderCell {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.traderHead {
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+
+.traderRow:last-child .traderCell {
+  border-bottom: 0;
+}
+
+.traderLink {
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-decoration: none;
+}
+
+.traderLink:hover {
+  text-decoration: underline;
+}

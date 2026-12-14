@@ -4,7 +4,6 @@
  * - `GET /api/v1/tokens/:key/intel` — GT Score, authorities, holder share, pool reserve & alerts
  * Memory-only SWR caches (<= 24 h); zero startup calls; fails closed when CoinGecko unavailable.
  */
-import type { SolanaOnchainTokenInfo } from "@upb/coingecko/endpoints/token-info";
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import {
@@ -16,22 +15,28 @@ import {
 } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock } from "@upb/core/model/runtime";
-import {
-  type AssetProfile,
-  classifyAssetProfile,
-  isRegulatedIssuerAsset,
-} from "@upb/core/screener-score";
+import { classifyAssetProfile, isRegulatedIssuerAsset } from "@upb/core/screener-score";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
 import { type EnrichedScreenedPool, enrichScreenedPool } from "./screener-enrich";
 import {
+  intelQuerySchema,
+  type ParsedIntelQuery,
   type ParsedScreenerRouteQuery,
   type ScreenerPresetId,
   screenerQuerySchema,
 } from "./screener-logic";
-import { evaluateTokenIntel, type IntelRiskLevel, type TokenIntelAlert } from "./token-intel";
+import {
+  emptyIntel,
+  evaluateTokenIntel,
+  maxPoolReserveUsd,
+  screenerCacheKey,
+  type TokenIntelRouteResponse,
+} from "./token-intel";
+
+export type { TokenIntelRouteResponse } from "./token-intel";
 
 export const SCREENER_PATH = "/api/v1/market/screener";
 export const TOKEN_INTEL_PATH = "/api/v1/tokens/:key/intel";
@@ -43,78 +48,21 @@ export interface ScreenerRouteResponse {
   readonly reason: string | null;
 }
 
-export interface TokenIntelRouteResponse {
-  readonly mint: Mint;
-  readonly reviewedSymbol: string | null;
-  readonly assetProfile: AssetProfile;
-  readonly info: SolanaOnchainTokenInfo | null;
-  readonly top10Pct: number | null;
-  readonly top20Pct: number | null;
-  readonly topPoolReserveUsd: number | null;
-  readonly poolCount: number;
-  readonly alerts: readonly TokenIntelAlert[];
-  readonly riskLevel: IntelRiskLevel;
-  readonly observedAt: UnixMs | null;
-  readonly reason: string | null;
-}
-
-function emptyIntel(
-  mint: Mint,
-  reviewed: TokenInfo | null,
-  reason: string,
-): TokenIntelRouteResponse {
-  return {
-    mint,
-    reviewedSymbol: reviewed?.symbol ?? null,
-    assetProfile: classifyAssetProfile(reviewed),
-    info: null,
-    top10Pct: null,
-    top20Pct: null,
-    topPoolReserveUsd: null,
-    poolCount: 0,
-    alerts: [],
-    riskLevel: "unknown",
-    observedAt: null,
-    reason,
-  };
-}
-
 export interface ScreenerRoutesDeps {
   readonly coingecko: Partial<
-    Pick<CoinGeckoExtras, "solanaPoolScreener" | "solanaTokenInfo" | "solanaTopHolders">
+    Pick<
+      CoinGeckoExtras,
+      | "solanaPoolScreener"
+      | "solanaTokenInfo"
+      | "solanaTopHolders"
+      | "solanaTopTraders"
+      | "solanaHoldersChart"
+    >
   > &
     Partial<Pick<CoinGecko, "tokenPools">>;
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
-}
-
-function screenerCacheKey(parsed: ParsedScreenerRouteQuery): string {
-  const q = parsed.query;
-  return JSON.stringify({
-    preset: parsed.preset,
-    sort: q.sort ?? null,
-    dexes: q.dexes ? [...q.dexes].sort() : null,
-    fdvUsdMin: q.fdvUsdMin ?? null,
-    fdvUsdMax: q.fdvUsdMax ?? null,
-    reserveUsdMin: q.reserveUsdMin ?? null,
-    reserveUsdMax: q.reserveUsdMax ?? null,
-    volume24hUsdMin: q.volume24hUsdMin ?? null,
-    poolCreatedHourMax: q.poolCreatedHourMax ?? null,
-    txCount24hMin: q.txCount24hMin ?? null,
-    checks: q.checks ? [...q.checks].sort() : null,
-    page: q.page ?? 1,
-  });
-}
-
-function maxPoolReserveUsd(pools: readonly { reserveUsd: string | null }[]): number | null {
-  let best: number | null = null;
-  for (const p of pools) {
-    if (p.reserveUsd === null) continue;
-    const n = Number(p.reserveUsd);
-    if (Number.isFinite(n) && n >= 0 && (best === null || n > best)) best = n;
-  }
-  return best;
 }
 
 export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRoute[] {
@@ -135,6 +83,11 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
     freshMs: 120_000,
     staleMs: 600_000,
     maxEntries: 200,
+  });
+  const deepIntelCache = deps.cache.create<TokenIntelRouteResponse>("market.token_intel_deep", {
+    freshMs: 300_000,
+    staleMs: 900_000,
+    maxEntries: 128,
   });
 
   function resolveMint(rawKey: string | undefined): Mint | null {
@@ -204,11 +157,12 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
       },
     };
 
-  const intelRoute: Route<unknown, unknown, TokenIntelRouteResponse | Response> = {
+  const intelRoute: Route<ParsedIntelQuery, unknown, TokenIntelRouteResponse | Response> = {
     method: "GET",
     path: TOKEN_INTEL_PATH,
     access: "public",
     limit: { perClient: { perMinute: 60, burst: 20 } },
+    query: intelQuerySchema,
     cache: { maxAgeS: 120, swrS: 600 },
     deadlineMs: 10_000,
     async handler(ctx) {
@@ -216,8 +170,15 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
       if (targetMint === null) {
         throw new ApiError("bad_request", "invalid token symbol or mint", { reason: "key" });
       }
+      const deep = ctx.query.deep;
       const reviewed = reviewedByMint.get(targetMint) ?? null;
-      const { solanaTokenInfo, solanaTopHolders, tokenPools } = deps.coingecko;
+      const {
+        solanaTokenInfo,
+        solanaTopHolders,
+        solanaTopTraders,
+        solanaHoldersChart,
+        tokenPools,
+      } = deps.coingecko;
       if (
         solanaTokenInfo === undefined &&
         solanaTopHolders === undefined &&
@@ -226,14 +187,18 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
         return json(emptyIntel(targetMint, reviewed, "unavailable"), 200, "no-store");
       }
 
+      const activeCache = deep ? deepIntelCache : intelCache;
       try {
-        return await intelCache.get(targetMint, async () => {
-          const [infoRes, poolsRes] = await Promise.all([
-            solanaTokenInfo !== undefined
-              ? solanaTokenInfo.load(targetMint, "interactive").catch(() => null)
+        return await activeCache.get(targetMint, async () => {
+          const [infoRes, poolsRes, tradersRes, chartRes] = await Promise.all([
+            solanaTokenInfo?.load(targetMint, "interactive").catch(() => null) ??
+              Promise.resolve(null),
+            tokenPools?.(targetMint, "interactive").catch(() => null) ?? Promise.resolve(null),
+            deep && solanaTopTraders !== undefined
+              ? solanaTopTraders.load(targetMint, "interactive").catch(() => null)
               : Promise.resolve(null),
-            tokenPools !== undefined
-              ? tokenPools(targetMint, "interactive").catch(() => null)
+            deep && solanaHoldersChart !== undefined
+              ? solanaHoldersChart.load(targetMint, "7", "interactive").catch(() => null)
               : Promise.resolve(null),
           ]);
 
@@ -277,6 +242,8 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
             poolCount: pools?.length ?? 0,
             alerts,
             riskLevel,
+            topTraders: tradersRes?.ok ? tradersRes.value.traders : null,
+            holdersChart: chartRes?.ok ? chartRes.value : null,
             observedAt: deps.clock.now(),
             reason: null,
           };

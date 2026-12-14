@@ -22,6 +22,10 @@ export const SCREENER_SORTS = [
   "pool_created_at_desc",
   "h24_price_change_percentage_desc",
   "h1_price_change_percentage_desc",
+  "m5_trending",
+  "h1_trending",
+  "h6_trending",
+  "h24_trending",
 ] as const;
 export type ScreenerSort = (typeof SCREENER_SORTS)[number];
 
@@ -42,7 +46,7 @@ export const SCREENER_DEXES = [
 ] as const;
 export type ScreenerDex = (typeof SCREENER_DEXES)[number];
 
-export const SCREENER_CHECKS = ["good_gt_score", "on_coingecko"] as const;
+export const SCREENER_CHECKS = ["good_gt_score", "on_coingecko", "has_social"] as const;
 export type ScreenerCheck = (typeof SCREENER_CHECKS)[number];
 
 const SORT_SET: ReadonlySet<string> = new Set(SCREENER_SORTS);
@@ -61,6 +65,7 @@ export interface SolanaPoolScreenerQuery {
   readonly txCount24hMin?: number;
   readonly buys24hMin?: number;
   readonly checks?: readonly ScreenerCheck[];
+  readonly quoteTokenAddresses?: readonly Mint[];
   readonly page?: number;
 }
 
@@ -73,10 +78,13 @@ export interface ScreenedSolanaPool {
   readonly change1hPct: number | null;
   readonly change6hPct: number | null;
   readonly change24hPct: number | null;
+  readonly volume1hUsd?: number | null;
   readonly volume24hUsd: number | null;
   readonly reserveUsd: number | null;
   readonly fdvUsd: number | null;
   readonly marketCapUsd: number | null;
+  readonly buys1h?: number | null;
+  readonly sells1h?: number | null;
   readonly buys24h: number | null;
   readonly sells24h: number | null;
   readonly buyers24h: number | null;
@@ -154,6 +162,11 @@ export function solanaPoolScreenerRequest(query: SolanaPoolScreenerQuery = {}): 
   const checks = [...new Set((query.checks ?? []).filter((c) => CHECK_SET.has(c)))].sort();
   if (checks.length > 0) params["checks"] = checks.join(",");
 
+  const quotes = [...new Set((query.quoteTokenAddresses ?? []).filter((a) => isAddress(a)))]
+    .sort()
+    .slice(0, 10);
+  if (quotes.length > 0) params["quote_token_addresses"] = quotes.join(",");
+
   addPositive(params, "fdv_usd_min", query.fdvUsdMin);
   addPositive(params, "fdv_usd_max", query.fdvUsdMax);
   addPositive(params, "reserve_in_usd_min", query.reserveUsdMin);
@@ -194,7 +207,12 @@ export function parseScreenedSolanaPools(json: unknown): ScreenedSolanaPool[] | 
     if (poolAddress === null || !isAddress(poolAddress) || name === null) continue;
     const chg = rec(attrs?.["price_change_percentage"]);
     const vol = rec(attrs?.["volume_usd"]);
-    const tx24 = rec(rec(attrs?.["transactions"])?.["h24"]);
+    const txs = rec(attrs?.["transactions"]);
+    const tx1 = rec(txs?.["h1"]);
+    const tx24 = rec(txs?.["h24"]);
+    const vol1h = nonNeg(vol?.["h1"]);
+    const b1h = nonNeg(tx1?.["buys"]);
+    const s1h = nonNeg(tx1?.["sells"]);
     out.push({
       poolAddress,
       name,
@@ -204,10 +222,13 @@ export function parseScreenedSolanaPools(json: unknown): ScreenedSolanaPool[] | 
       change1hPct: num(chg?.["h1"]),
       change6hPct: num(chg?.["h6"]),
       change24hPct: num(chg?.["h24"]),
+      ...(vol1h === null ? {} : { volume1hUsd: vol1h }),
       volume24hUsd: nonNeg(vol?.["h24"]),
       reserveUsd: nonNeg(attrs?.["reserve_in_usd"]),
       fdvUsd: pos(attrs?.["fdv_usd"]),
       marketCapUsd: pos(attrs?.["market_cap_usd"]),
+      ...(b1h === null ? {} : { buys1h: b1h }),
+      ...(s1h === null ? {} : { sells1h: s1h }),
       buys24h: nonNeg(tx24?.["buys"]),
       sells24h: nonNeg(tx24?.["sells"]),
       buyers24h: nonNeg(tx24?.["buyers"]),

@@ -4,14 +4,14 @@
  * interface. Counters per host (calls, 429s, errors, minute and day remaining) feed
  * /internal/status and are logged every 60 s.
  */
-import { unixMs } from "@upb/core/model/amount";
 import type { PlanId } from "@upb/core/model/report";
 import type { Clock, FetchFn, Logger, Secret, TimerHandle, Timers } from "@upb/core/model/runtime";
 import { attributionFor } from "./attribution";
 import { type Budget, createBudget } from "./budget";
-import { type CgCall, type CgCallResult, createCall } from "./call";
+import { type CgCallResult, createCall } from "./call";
 import { createCoinProfileLoader } from "./endpoints/coin-profile";
 import { createDerivativesLoader } from "./endpoints/derivatives";
+import { createHoldersChartLoader } from "./endpoints/holders-chart";
 import {
   createDefiLoader,
   createGlobalLoader,
@@ -36,10 +36,12 @@ import {
 } from "./endpoints/solana-universe";
 import { createSolanaTokenInfoLoader } from "./endpoints/token-info";
 import { createTopHoldersLoader } from "./endpoints/top-holders";
+import { createTopTradersLoader } from "./endpoints/top-traders";
 import { createTradesLoader } from "./endpoints/trades";
 import { createWalletTradesLoader } from "./endpoints/wallet-trades";
 import type { CoinGeckoExtras } from "./extras";
-import { bucketOf, cgUrl, withoutSecondCandles } from "./plan";
+import { createLargeCall } from "./large-call";
+import { bucketOf, withoutSecondCandles } from "./plan";
 import { createPriceService } from "./price-service";
 import { createCandleLoader } from "./reference/finality";
 import { priceFill } from "./reference/price-fill";
@@ -155,68 +157,32 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const coinProfile = createCoinProfileLoader(call, clock);
   const derivatives = createDerivativesLoader(call, clock);
   const solanaTopHolders = createTopHoldersLoader(call, clock);
+  const rawTopTraders = createTopTradersLoader(call, clock);
+  const rawHoldersChart = createHoldersChartLoader(call, clock);
+  const solanaTopTraders: CoinGeckoExtras["solanaTopTraders"] = {
+    load: (m, p) =>
+      profile()?.id === "analyst"
+        ? rawTopTraders.load(m, p)
+        : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
+  };
+  const solanaHoldersChart: CoinGeckoExtras["solanaHoldersChart"] = {
+    load: (m, d, p) =>
+      profile()?.id === "analyst"
+        ? rawHoldersChart.load(m, d, p)
+        : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
+  };
   const solanaTopPools = createSolanaPoolsMegafilterLoader(call, clock);
   const solanaPoolScreener = createSolanaPoolScreenerLoader(call, clock);
   const solanaTokenInfo = createSolanaTokenInfoLoader(call, clock);
   // `/coins/list?include_platform=true` is ~3.6 MiB (exceeds http.ts's 2 MiB default cap).
-  const largeCall: CgCall = async (req, priority) => {
-    const p = profile();
-    if (p === null) return { ok: false, reason: "unreachable", retryAt: null, errorCode: null };
-    const slot = await anyBudget.acquire(bucketOf(p, req.host), priority);
-    if (!slot.ok) return { ok: false, reason: "budget", retryAt: slot.retryAt, errorCode: null };
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (p.keyHeader !== null) {
-      if (options.key === null)
-        return { ok: false, reason: "plan_error", retryAt: null, errorCode: null };
-      headers[p.keyHeader] = options.key.reveal();
-    }
-    const url = cgUrl(p, req.host, req.path, req.query);
-    const controller = new AbortController();
-    const timer = timers.setTimeout(() => controller.abort(), 12_000);
-    try {
-      const res = await options.fetch(url, {
-        method: "GET",
-        headers,
-        redirect: "error",
-        signal: controller.signal,
-      });
-      if (res.status === 429) {
-        anyBudget.record(
-          bucketOf(p, req.host),
-          { kind: "rate_limited", retryAfterMs: null },
-          slot.probeId,
-        );
-        return {
-          ok: false,
-          reason: "rate_limited",
-          retryAt: unixMs(clock.now() + 60_000),
-          errorCode: null,
-        };
-      }
-      if (!res.ok) {
-        anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
-        return {
-          ok: false,
-          reason: res.status === 401 || res.status === 403 ? "plan_error" : "unreachable",
-          retryAt: null,
-          errorCode: null,
-        };
-      }
-      const text = await res.text();
-      if (text.length > 10 * 1024 * 1024) {
-        anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
-        return { ok: false, reason: "bad_response", retryAt: null, errorCode: null };
-      }
-      const json: unknown = JSON.parse(text);
-      anyBudget.record(bucketOf(p, req.host), { kind: "ok" }, slot.probeId);
-      return { ok: true, json, fetchedAt: clock.now() };
-    } catch {
-      anyBudget.record(bucketOf(p, req.host), { kind: "failed" }, slot.probeId);
-      return { ok: false, reason: "unreachable", retryAt: null, errorCode: null };
-    } finally {
-      timers.clearTimeout(timer);
-    }
-  };
+  const largeCall = createLargeCall({
+    profile,
+    key: options.key,
+    budget: anyBudget,
+    fetch: options.fetch,
+    clock,
+    timers,
+  });
   const solanaPlatformIndex = createSolanaPlatformIndexLoader(largeCall, clock);
   const solanaEcosystem = createSolanaEcosystemLoader(call, clock);
   const prices = createPriceService({ call, clock, log, profile });
@@ -264,6 +230,8 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     solanaEcosystem: (priority) => solanaEcosystem(priority),
     derivatives,
     solanaTopHolders,
+    solanaTopTraders,
+    solanaHoldersChart,
     solanaTopPools,
     solanaPoolScreener,
     solanaTokenInfo,

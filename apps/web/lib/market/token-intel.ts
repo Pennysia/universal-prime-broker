@@ -6,71 +6,22 @@
 import { parseDecimal } from "@upb/core/decimal";
 import { formatBps, rawToUsd } from "@upb/core/format";
 import type { CentiBps } from "@upb/core/model/amount";
-import type { AssetProfile } from "@upb/core/screener-score";
+import type { IntelSeverity, TokenIntelAlert, TokenIntelPayload } from "./token-intel-types";
 
-export type IntelSeverity = "danger" | "warn" | "info" | "ok";
-export type IntelRiskLevel = "low" | "moderate" | "elevated" | "high" | "unknown";
-
-export interface GtScoreDetails {
-  readonly pool: number | null;
-  readonly transaction: number | null;
-  readonly creation: number | null;
-  readonly info: number | null;
-  readonly holders: number | null;
-}
-
-export interface HolderDistribution {
-  readonly top10Pct: number | null;
-  readonly next10Pct: number | null;
-  readonly next20Pct: number | null;
-  readonly restPct: number | null;
-}
-
-export interface TokenOnchainInfo {
-  readonly mint: string;
-  readonly name: string | null;
-  readonly symbol: string | null;
-  readonly decimals: number | null;
-  readonly coingeckoCoinId: string | null;
-  readonly gtScore: number | null;
-  readonly gtScoreDetails: GtScoreDetails | null;
-  readonly mintAuthority: "yes" | "no" | null;
-  readonly freezeAuthority: "yes" | "no" | null;
-  readonly isHoneypot: "yes" | "no" | "unknown" | null;
-  readonly holdersCount: number | null;
-  readonly holderDistribution: HolderDistribution | null;
-  readonly imageUrl: string | null;
-  readonly websites: readonly string[];
-  readonly twitterHandle: string | null;
-  readonly telegramHandle: string | null;
-  readonly discordUrl: string | null;
-  readonly description: string | null;
-  readonly observedAt: number;
-}
-
-export interface TokenIntelAlert {
-  readonly code: string;
-  readonly severity: IntelSeverity;
-  readonly title: string;
-  readonly detail: string;
-}
-
-export interface TokenIntelPayload {
-  readonly mint: string;
-  readonly reviewedSymbol?: string | null;
-  readonly assetProfile?: AssetProfile;
-  readonly info: TokenOnchainInfo | null;
-  readonly top10Pct: number | null;
-  readonly top20Pct: number | null;
-  readonly topPoolReserveUsd: number | null;
-  readonly poolCount: number;
-  readonly alerts: readonly TokenIntelAlert[];
-  readonly riskLevel: IntelRiskLevel;
-  readonly observedAt: number | null;
-  readonly reason: string | null;
-}
+export type {
+  GtScoreDetails,
+  HolderDistribution,
+  HoldersChartWire,
+  IntelRiskLevel,
+  IntelSeverity,
+  TokenIntelAlert,
+  TokenIntelPayload,
+  TokenOnchainInfo,
+  TopTraderWire,
+} from "./token-intel-types";
 
 const CLIENT_TTL_MS = 120_000;
+const DEEP_CLIENT_TTL_MS = 300_000;
 const intelCache = new Map<string, { value: TokenIntelPayload; expiresAt: number }>();
 const inflight = new Map<string, Promise<TokenIntelPayload | null>>();
 
@@ -79,22 +30,26 @@ export function clearTokenIntelCache(): void {
   inflight.clear();
 }
 
-/** Fetches and memoizes `/api/v1/tokens/:key/intel` so BuyBox and Safety tab share one call. */
+/** Fetches and memoizes `/api/v1/tokens/:key/intel` (opt-in `?deep=1` for screener Risk drawer). */
 export function fetchTokenIntelCached(
   key: string,
   fetchFn: typeof fetch = fetch,
+  opts?: { readonly deep?: boolean },
 ): Promise<TokenIntelPayload | null> {
   const norm = key.trim();
   if (norm.length === 0) return Promise.resolve(null);
+  const deep = opts?.deep === true;
+  const cacheKey = deep ? `deep:${norm}` : norm;
   const now = Date.now();
-  const cached = intelCache.get(norm);
+  const cached = intelCache.get(cacheKey);
   if (cached !== undefined && cached.expiresAt > now) {
     return Promise.resolve(cached.value);
   }
-  const existing = inflight.get(norm);
+  const existing = inflight.get(cacheKey);
   if (existing !== undefined) return existing;
 
-  const task = fetchFn(`/api/v1/tokens/${encodeURIComponent(norm)}/intel`, {
+  const url = `/api/v1/tokens/${encodeURIComponent(norm)}/intel${deep ? "?deep=1" : ""}`;
+  const task = fetchFn(url, {
     headers: { accept: "application/json" },
   })
     .then(async (res) => {
@@ -102,18 +57,20 @@ export function fetchTokenIntelCached(
       const body = (await res.json().catch(() => null)) as TokenIntelPayload | null;
       if (body === null || typeof body.mint !== "string") return null;
       if (body.reason === null) {
-        const entry = { value: body, expiresAt: Date.now() + CLIENT_TTL_MS };
-        intelCache.set(norm, entry);
-        if (body.mint !== norm) intelCache.set(body.mint, entry);
+        const ttl = deep ? DEEP_CLIENT_TTL_MS : CLIENT_TTL_MS;
+        const entry = { value: body, expiresAt: Date.now() + ttl };
+        intelCache.set(cacheKey, entry);
+        const mintKey = deep ? `deep:${body.mint}` : body.mint;
+        if (mintKey !== cacheKey) intelCache.set(mintKey, entry);
       }
       return body;
     })
     .catch(() => null)
     .finally(() => {
-      inflight.delete(norm);
+      inflight.delete(cacheKey);
     });
 
-  inflight.set(norm, task);
+  inflight.set(cacheKey, task);
   return task;
 }
 

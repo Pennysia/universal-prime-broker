@@ -1,4 +1,4 @@
-import { unixMs } from "@upb/core/model/amount";
+import { mint, unixMs } from "@upb/core/model/amount";
 import { fixedClock } from "@upb/testkit/clock";
 import { describe, expect, it } from "vitest";
 import type { CgCall, CgCallRequest, CgCallResult } from "../call";
@@ -25,7 +25,8 @@ describe("coingecko solana pools screener endpoint", () => {
       volume24hUsdMin: 50_000,
       poolCreatedHourMax: 24,
       txCount24hMin: 200,
-      checks: ["on_coingecko", "good_gt_score"],
+      checks: ["on_coingecko", "good_gt_score", "has_social"],
+      quoteTokenAddresses: [mint(USDC_MINT), mint(SOL_MINT), mint(USDC_MINT)],
       page: 2,
     });
 
@@ -37,7 +38,8 @@ describe("coingecko solana pools screener endpoint", () => {
         sort: "pool_created_at_desc",
         page: "2",
         dexes: "orca,raydium",
-        checks: "good_gt_score,on_coingecko",
+        checks: "good_gt_score,has_social,on_coingecko",
+        quote_token_addresses: `${USDC_MINT},${SOL_MINT}`,
         fdv_usd_min: "10000",
         fdv_usd_max: "5000000",
         reserve_in_usd_min: "25000",
@@ -48,6 +50,9 @@ describe("coingecko solana pools screener endpoint", () => {
       },
       endpoint: "CG onchain/pools/megafilter",
     });
+
+    const trendReq = solanaPoolScreenerRequest({ sort: "h1_trending" });
+    expect(trendReq.query?.["sort"]).toBe("h1_trending");
 
     // Defaults, sub-1 floors, and invalid values fall back safely without orphan duration params.
     const def = solanaPoolScreenerRequest({
@@ -77,8 +82,9 @@ describe("coingecko solana pools screener endpoint", () => {
             reserve_in_usd: "42000000",
             pool_created_at: "2025-02-01T12:00:00Z",
             price_change_percentage: { m5: "0.4", h1: "1.8", h6: "-0.5", h24: "5.2" },
-            volume_usd: { h24: "210000000" },
+            volume_usd: { h1: "18500000", h24: "210000000" },
             transactions: {
+              h1: { buys: 420, sells: 380 },
               h24: { buys: 9500, sells: 8200, buyers: 4100, sellers: 3600 },
             },
           },
@@ -104,10 +110,13 @@ describe("coingecko solana pools screener endpoint", () => {
         change1hPct: 1.8,
         change6hPct: -0.5,
         change24hPct: 5.2,
+        volume1hUsd: 18_500_000,
         volume24hUsd: 210_000_000,
         reserveUsd: 42_000_000,
         fdvUsd: 90_000_000_000,
         marketCapUsd: 85_000_000_000,
+        buys1h: 420,
+        sells1h: 380,
         buys24h: 9500,
         sells24h: 8200,
         buyers24h: 4100,

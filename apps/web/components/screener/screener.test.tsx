@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markup } from "../../lib/ui/testing";
+import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
 import { ScreenerTerminal } from "./ScreenerTerminal";
 import {
   buildScreenerApiUrl,
@@ -52,6 +53,18 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     expect(url).toContain("goodGtScore=true");
     expect(url).toContain("volMin=100000");
     expect(url).toContain("liqMin=50000");
+    expect(url).toContain("hasSocial=false");
+
+    const customUrl = buildScreenerApiUrl({
+      ...first.defaults,
+      preset: "trending_1h",
+      sort: "h1_trending",
+      quote: "usdc",
+      hasSocial: true,
+    });
+    expect(customUrl).toContain("sort=h1_trending");
+    expect(customUrl).toContain("quote=usdc");
+    expect(customUrl).toContain("hasSocial=true");
 
     const summary = summarizeScreenedPools(SAMPLE_POOLS);
     expect(summary).toEqual({
@@ -68,6 +81,7 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     for (const text of [
       "Screener",
       "Quality Momentum",
+      "Trending (1h)",
       "Fresh Launches (&lt;24h)",
       "Early Gems",
       "Filters",
@@ -164,6 +178,45 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     expect(html).toContain("BONK");
     expect(html).toContain("SOL");
     expect(html).toContain("50x");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders on-demand Analyst Pro holder growth sparkline and top traders table with zero inline styles", () => {
+    const html = markup(
+      <ScreenerDeepIntel
+        holdersChart={{
+          days: "7",
+          points: [
+            { ts: 1_796_400_000_000, count: 10_000 },
+            { ts: 1_797_000_000_000, count: 10_850 },
+          ],
+          earliestCount: 10_000,
+          latestCount: 10_850,
+          changePct: 8.5,
+        }}
+        topTraders={[
+          {
+            address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+            label: "Smart Whale",
+            realizedPnlUsd: 42_500,
+            unrealizedPnlUsd: -1_200,
+            avgBuyPriceUsd: 0.85,
+            avgSellPriceUsd: 1.12,
+            totalBuyUsd: 150_000,
+            totalSellUsd: 192_500,
+            totalBuyCount: 14,
+            totalSellCount: 9,
+            explorerUrl: "https://solscan.io/account/9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain("7d Holders");
+    expect(html).toContain("10,850");
+    expect(html).toContain("+8.5%");
+    expect(html).toContain("Top Traders (CoinGecko Onchain)");
+    expect(html).toContain("Smart Whale");
+    expect(html).toContain('preserveAspectRatio="none"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
