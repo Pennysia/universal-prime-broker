@@ -11,13 +11,12 @@ import styles from "./GuidePage.module.css";
 const SPOT_COUNT = PROVIDER_PROFILES.length;
 const PERPS_COUNT = PERPS_VENUE_META.length;
 const TOPICS = buildFaqTopics(SPOT_COUNT, PERPS_COUNT);
-const MOBILE_OPTIONS: readonly { readonly id: FaqTopicId | "all"; readonly label: string }[] = [
-  { id: "all", label: "All Topics" },
-  ...TOPICS.map((t) => ({ id: t.id, label: t.label })),
-];
+const MOBILE_OPTIONS: readonly { readonly id: FaqTopicId; readonly label: string }[] = TOPICS.map(
+  (t) => ({ id: t.id, label: t.label }),
+);
 
 export interface GuidePageViewProps {
-  readonly initialTopic?: FaqTopicId | "all";
+  readonly initialTopic?: FaqTopicId;
 }
 
 function TopicArticles({ topic }: { readonly topic: FaqTopic }) {
@@ -61,13 +60,12 @@ function TopicArticles({ topic }: { readonly topic: FaqTopic }) {
 
 /** Uniswap-style two-column FAQ: sticky expandable topic sidebar on left, full Q&A articles on right. */
 export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {}) {
-  const [selected, setSelected] = useState<FaqTopicId | "all">(initialTopic);
+  const [selected, setSelected] = useState<FaqTopicId>(initialTopic);
   const [openTopics, setOpenTopics] = useState<ReadonlySet<FaqTopicId>>(
-    () => new Set(initialTopic === "all" ? [] : [initialTopic]),
+    () => new Set([initialTopic]),
   );
 
-  const activeTopic =
-    selected === "all" ? null : (TOPICS.find((t) => t.id === selected) ?? TOPICS[0] ?? null);
+  const activeTopic = TOPICS.find((t) => t.id === selected) ?? TOPICS[0];
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -75,9 +73,7 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
       if (window.location.search.length > 1 || window.location.hash.length > 1) {
         const next = resolveFaqTopic(window.location.search, window.location.hash);
         setSelected(next);
-        if (next !== "all") {
-          setOpenTopics((prev) => new Set(prev).add(next));
-        }
+        setOpenTopics((prev) => new Set(prev).add(next));
       }
     };
     sync();
@@ -85,7 +81,7 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  const syncUrl = (next: FaqTopicId | "all") => {
+  const syncUrl = (next: FaqTopicId) => {
     if (typeof window === "undefined") return;
     const nextUrl = next === "faq" ? "/faq" : `/faq?topic=${next}`;
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
@@ -102,15 +98,13 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
     });
   };
 
-  const chooseTopic = (next: FaqTopicId | "all", scrollTop = true) => {
-    if (next !== "all" && next === selected) {
+  const chooseTopic = (next: FaqTopicId, scrollTop = true) => {
+    if (next === selected) {
       toggleDropdown(next);
       return;
     }
     setSelected(next);
-    if (next !== "all") {
-      setOpenTopics((prev) => new Set(prev).add(next));
-    }
+    setOpenTopics((prev) => new Set(prev).add(next));
     syncUrl(next);
     if (scrollTop && typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -130,31 +124,21 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
     }
   };
 
+  if (activeTopic === undefined) return null;
+
   return (
     <div className={styles["layout"]}>
       <div className={styles["mobileBar"]}>
         <CategoryMenu options={MOBILE_OPTIONS} value={selected} onChange={chooseTopic} />
         <span className={styles["mobileCount"]}>
-          {activeTopic !== null
-            ? `${activeTopic.entries.length} ${activeTopic.entries.length === 1 ? "article" : "articles"}`
-            : `${TOPICS.length} topics`}
+          {activeTopic.entries.length} {activeTopic.entries.length === 1 ? "question" : "questions"}
         </span>
       </div>
 
       <aside className={styles["sidebar"]} aria-label="FAQ topics">
-        <button
-          type="button"
-          className={cx(styles["allTopicsBtn"], selected === "all" && styles["allTopicsActive"])}
-          aria-pressed={selected === "all"}
-          onClick={() => chooseTopic("all")}
-        >
-          <span aria-hidden="true">‹</span>
-          <span>All Topics</span>
-        </button>
-
         <ul className={styles["topicList"]}>
           {TOPICS.map((topic) => {
-            const isActive = activeTopic?.id === topic.id;
+            const isActive = activeTopic.id === topic.id;
             const isOpen = openTopics.has(topic.id);
             const panelId = `faq-sub-${topic.id}`;
             return (
@@ -182,8 +166,8 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
                   >
                     <svg
                       className={cx(styles["chev"], isOpen && styles["chevOpen"])}
-                      width="13"
-                      height="13"
+                      width="14"
+                      height="14"
                       viewBox="0 0 12 12"
                       fill="none"
                       aria-hidden="true"
@@ -230,54 +214,20 @@ export function GuidePageView({ initialTopic = "faq" }: GuidePageViewProps = {})
 
       <article className={styles["content"]}>
         <nav className={styles["breadcrumb"]} aria-label="Breadcrumb">
-          <button type="button" className={styles["crumbBtn"]} onClick={() => chooseTopic("all")}>
+          <button type="button" className={styles["crumbBtn"]} onClick={() => chooseTopic("faq")}>
             FAQ
           </button>
           <span className={styles["crumbSep"]} aria-hidden="true">
             ›
           </span>
-          <span className={styles["crumbCurrent"]}>
-            {activeTopic !== null ? activeTopic.label : "All Topics"}
-          </span>
+          <span className={styles["crumbCurrent"]}>{activeTopic.label}</span>
         </nav>
 
-        {activeTopic !== null ? (
-          <>
-            <header className={styles["topicHeader"]}>
-              <h1 className={styles["title"]}>{activeTopic.label}</h1>
-              <p className={styles["subtitle"]}>{activeTopic.subtitle}</p>
-            </header>
-            <TopicArticles topic={activeTopic} />
-          </>
-        ) : (
-          <>
-            <header className={styles["topicHeader"]}>
-              <h1 className={styles["title"]}>All Topics</h1>
-              <p className={styles["subtitle"]}>
-                Browse questions and guides across {SPOT_COUNT} spot sources, {PERPS_COUNT}{" "}
-                perpetual venues, security guarantees, and fill audits.
-              </p>
-            </header>
-            <div className={styles["topicGrid"]}>
-              {TOPICS.map((topic) => (
-                <button
-                  key={topic.id}
-                  type="button"
-                  className={styles["topicCard"]}
-                  onClick={() => chooseTopic(topic.id)}
-                >
-                  <span className={styles["topicCardHead"]}>
-                    <span className={styles["topicCardTitle"]}>{topic.label}</span>
-                    <span className={styles["topicCardCount"]}>
-                      {topic.entries.length} {topic.entries.length === 1 ? "Q&A" : "Q&As"}
-                    </span>
-                  </span>
-                  <span className={styles["topicCardDesc"]}>{topic.subtitle}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        <header className={styles["topicHeader"]}>
+          <h1 className={styles["title"]}>{activeTopic.label}</h1>
+          <p className={styles["subtitle"]}>{activeTopic.subtitle}</p>
+        </header>
+        <TopicArticles topic={activeTopic} />
       </article>
     </div>
   );

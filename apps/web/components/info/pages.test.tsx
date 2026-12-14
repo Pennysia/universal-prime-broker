@@ -109,7 +109,7 @@ describe("Pennysia token and informational pages", () => {
     const html = markup(<FaqPage />);
     expect(html).toContain('aria-label="FAQ topics"');
     expect(html).toContain('aria-label="Breadcrumb"');
-    expect(html).toContain("All Topics");
+    expect(html).not.toContain("All Topics");
     expect(html).toContain("43 independent spot liquidity sources and 8 perpetual");
     expect(html).not.toContain("0 perpetual");
     for (const expected of [

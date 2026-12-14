@@ -36,10 +36,9 @@ const VALID_TOPICS: ReadonlySet<string> = new Set<FaqTopicId>([
   "troubleshooting",
 ]);
 
-export function resolveFaqTopic(search: string, hash: string): FaqTopicId | "all" {
+export function resolveFaqTopic(search: string, hash: string): FaqTopicId {
   const qs = new URLSearchParams(search);
   const raw = (qs.get("topic") ?? qs.get("tab") ?? hash.replace(/^#/, "")).trim().toLowerCase();
-  if (raw === "all") return "all";
   if (raw === "overview" || raw === "help") return "faq";
   if (raw === "trouble") return "troubleshooting";
   return VALID_TOPICS.has(raw) ? (raw as FaqTopicId) : "faq";
