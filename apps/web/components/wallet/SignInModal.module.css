@@ -9,7 +9,7 @@
 
 @keyframes backdropOut {
   from {
-    opacity: var(--sheet-backdrop-opacity);
+    opacity: 1;
   }
   to {
     opacity: 0;
@@ -66,18 +66,30 @@
   padding: var(--space-4);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+.backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background: var(--overlay);
   backdrop-filter: blur(var(--overlay-blur));
   animation: backdropIn 220ms var(--ease-out) both;
 }
 
 .backdrop[data-state="closing"] {
-  animation: backdropOut 220ms var(--ease-out) both;
   pointer-events: none;
+}
+
+.backdrop[data-state="closing"]::before {
+  animation: backdropOut 220ms var(--ease-out) both;
 }
 
 .card {
   position: relative;
+  z-index: 1;
   width: min(496px, 100%);
   max-width: 100%;
   max-height: 100%;
@@ -483,26 +495,6 @@
     padding: 0;
   }
 
-  .backdrop[data-settled="true"] {
-    animation: none;
-    opacity: var(--sheet-backdrop-opacity);
-  }
-
-  .backdrop[data-dragging="true"] {
-    animation: none;
-    transition: none;
-  }
-
-  .backdrop[data-snap="true"] {
-    animation: none;
-    transition: opacity 200ms var(--ease-out);
-  }
-
-  .backdrop[data-state="closing"] {
-    animation: backdropOut 220ms var(--ease-out) both;
-    pointer-events: none;
-  }
-
   .card {
     width: 100%;
     max-height: calc(100dvh - 16px);
@@ -541,8 +533,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop,
-  .backdrop[data-state="closing"],
+  .backdrop::before,
+  .backdrop[data-state="closing"]::before,
   .card,
   .card[data-state="closing"] {
     animation: none;

@@ -193,7 +193,8 @@ describe("SignInModalView", () => {
     expect(css).toContain("@keyframes sheetIn");
     expect(css).toContain("@keyframes sheetOut");
     expect(css).toContain("var(--sheet-drag)");
-    expect(css).toContain("var(--sheet-backdrop-opacity)");
+    expect(css).toContain(".backdrop::before");
+    expect(css).not.toContain("--sheet-backdrop-opacity");
     expect(css).toContain('.card[data-settled="true"]');
     expect(css).toContain('.card[data-dragging="true"]');
     expect(css).toContain('.card[data-snap="true"]');

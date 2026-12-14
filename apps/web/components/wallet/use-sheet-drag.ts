@@ -24,11 +24,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /**
  * Smooth, flash-free mobile swipe-down-to-close gesture for bottom sheets.
- * Drives `--sheet-drag` and `--sheet-backdrop-opacity` directly on DOM nodes at 60fps
- * with zero React re-renders during drag, and hands off seamlessly to CSS `sheetOut` on dismiss.
+ * Drives `--sheet-drag` directly on the sheet card at 60fps with zero React re-renders
+ * and zero opacity fade, handing off seamlessly to CSS `sheetOut` from the release point.
  */
 export function useSheetDrag(
-  backdropRef: RefObject<HTMLDivElement | null>,
   cardRef: RefObject<HTMLDivElement | null>,
   active: boolean,
   onDismiss: () => void,
@@ -39,12 +38,10 @@ export function useSheetDrag(
   useEffect(() => {
     if (!active) return;
     const card = cardRef.current;
-    const backdrop = backdropRef.current;
-    if (card === null || backdrop === null) return;
+    if (card === null) return;
 
     const markSettled = () => {
       card.dataset["settled"] = "true";
-      backdrop.dataset["settled"] = "true";
     };
 
     const onAnimEnd = (e: AnimationEvent) => {
@@ -99,17 +96,12 @@ export function useSheetDrag(
         dragging = true;
         markSettled();
         delete card.dataset["snap"];
-        delete backdrop.dataset["snap"];
         card.dataset["dragging"] = "true";
-        backdrop.dataset["dragging"] = "true";
       }
 
       if (e.cancelable) e.preventDefault();
       const offset = Math.max(0, dy);
-      const h = Math.max(card.offsetHeight, 320);
-      const opacity = Math.max(0.2, 1 - (offset / h) * 0.8);
       card.style.setProperty("--sheet-drag", `${offset.toFixed(1)}px`);
-      backdrop.style.setProperty("--sheet-backdrop-opacity", opacity.toFixed(3));
 
       const now = performance.now();
       const dt = now - lastSampleT;
@@ -127,19 +119,16 @@ export function useSheetDrag(
       if (!dragging) return;
       dragging = false;
       delete card.dataset["dragging"];
-      delete backdrop.dataset["dragging"];
 
       if (!cancelled && shouldDismissSheet(lastOffset, velocity)) {
-        // Keep current --sheet-drag / --sheet-backdrop-opacity so sheetOut slides seamlessly from release point.
+        // Keep current --sheet-drag so sheetOut slides straight down from the release point.
         dismissRef.current();
         return;
       }
 
       // Snap smoothly back to rest without re-triggering sheetIn.
       card.dataset["snap"] = "true";
-      backdrop.dataset["snap"] = "true";
       card.style.setProperty("--sheet-drag", "0px");
-      backdrop.style.setProperty("--sheet-backdrop-opacity", "1");
     };
 
     const onTouchEnd = () => finish(false);
@@ -157,5 +146,5 @@ export function useSheetDrag(
       card.removeEventListener("touchend", onTouchEnd);
       card.removeEventListener("touchcancel", onTouchCancel);
     };
-  }, [active, backdropRef, cardRef]);
+  }, [active, cardRef]);
 }
