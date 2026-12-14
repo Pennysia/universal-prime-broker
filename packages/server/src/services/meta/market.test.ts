@@ -90,6 +90,7 @@ describe("GET /api/v1/market", () => {
       liquidityUsd: null,
       buySharePct: null,
       volumeChange24hPct: null,
+      createdAt: null,
       sparkline7d: [140.1, 145.2, 152.4],
       observedAt: SOL_ITEM.observedAt,
     });
@@ -177,6 +178,7 @@ describe("GET /api/v1/market", () => {
         id: solMint,
         holderCount: 3_820_662,
         liquidity: 1_027_261_702.5,
+        firstPool: { createdAt: "2021-03-29T10:05:48Z" },
         stats24h: { buyVolume: 600, sellVolume: 400, volumeChange: 14.25 },
       },
       {
@@ -189,6 +191,7 @@ describe("GET /api/v1/market", () => {
         id: "bad-numbers",
         holderCount: -5,
         liquidity: Number.NaN,
+        firstPool: { createdAt: "not-a-date" },
         stats24h: { buyVolume: 0, sellVolume: 0, volumeChange: Number.NaN },
       },
     ]);
@@ -197,18 +200,21 @@ describe("GET /api/v1/market", () => {
       liquidityUsd: 1_027_261_702.5,
       buySharePct: 60,
       volumeChange24hPct: 14.25,
+      createdAt: Date.parse("2021-03-29T10:05:48Z"),
     });
     expect(parsed.get("neg-vol")).toEqual({
       holders: 500,
       liquidityUsd: 120_000,
       buySharePct: 30,
       volumeChange24hPct: -22.8,
+      createdAt: null,
     });
     expect(parsed.get("bad-numbers")).toEqual({
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
       volumeChange24hPct: null,
+      createdAt: null,
     });
 
     const seenHeaders: Record<string, string>[] = [];

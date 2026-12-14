@@ -6,29 +6,20 @@ import type { ExploreSort } from "../home/MarketTools";
 
 export type ExploreFeedTab = "all" | "trending" | "hot" | "gainers" | "losers" | "new";
 export type ExploreCategoryFilter = "all" | TokenCategory;
-export type ExploreWorkspaceTab = "tokens" | "pools" | "universe" | "log";
+export type ExploreWorkspaceTab = "tokens" | "screener";
 
 export function parseExploreWorkspace(raw: string | null | undefined): ExploreWorkspaceTab {
   const v = (raw ?? "").trim().toLowerCase();
-  if (v === "pools") return "pools";
-  if (v === "universe") return "universe";
-  if (v === "log") return "log";
+  if (v === "screener" || v === "pools" || v === "universe" || v === "log") return "screener";
   return "tokens";
 }
 
-export const EXPLORE_WORKSPACE_HINTS: Readonly<Record<ExploreWorkspaceTab, string>> = {
-  tokens: "Reviewed Solana catalog · live prices & buy flow",
-  pools: "CoinGecko Onchain Megafilter · scored DEX pools",
-  universe: "200+ Solana ecosystem tokens · perp leverage",
-  log: "Session screening verdicts & risk audit log",
-};
-
-export const EXPLORE_WORKSPACE_TITLES: Readonly<Record<ExploreWorkspaceTab, string>> = {
-  tokens: "Explore tokens",
-  pools: "Explore DEX Pools",
-  universe: "Explore All 200+ Solana Tokens",
-  log: "Explore Decision Log",
-};
+export function parseScreenerSubMode(raw: string | null | undefined): "pools" | "tokens" | "log" {
+  const v = (raw ?? "").trim().toLowerCase();
+  if (v === "universe" || v === "tokens") return "tokens";
+  if (v === "log") return "log";
+  return "pools";
+}
 
 export const EXPLORE_FEED_TABS: readonly {
   readonly id: ExploreFeedTab;

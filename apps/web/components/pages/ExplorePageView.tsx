@@ -25,8 +25,6 @@ import styles from "./ExplorePage.module.css";
 import { ExploreToolbar } from "./ExploreToolbar";
 import {
   buildExploreUrl,
-  EXPLORE_WORKSPACE_HINTS,
-  EXPLORE_WORKSPACE_TITLES,
   type ExploreCategoryFilter,
   type ExploreFeedTab,
   type ExploreWorkspaceTab,
@@ -40,6 +38,7 @@ export type ExplorePageViewMode = "grid" | "list";
 
 export interface ExplorePageViewProps {
   readonly initialWorkspace?: ExploreWorkspaceTab;
+  readonly initialScreenerMode?: ScreenerMode;
   readonly initialFeed?: ExploreFeedTab;
   readonly initialCategory?: ExploreCategoryFilter;
   readonly initialView?: ExplorePageViewMode;
@@ -56,13 +55,10 @@ function toModalFeed(feed: ExploreFeedTab): HighlightFeedId | null {
     : null;
 }
 
-function toScreenerMode(workspace: ExploreWorkspaceTab): ScreenerMode {
-  return workspace === "universe" ? "tokens" : workspace === "log" ? "log" : "pools";
-}
-
-/** Unified `/explore` workspace combining Tokens (catalog + top-3 highlights) with DEX Pool Screener, All 200+, and Decision Log. */
+/** Original `/explore` layout: 4 Top-3 highlight cards on top, `Explore tokens` + `Tokens | Screener` tab below, and Grid/List catalog with Score & Age. */
 export function ExplorePageView({
   initialWorkspace = "tokens",
+  initialScreenerMode = "pools",
   initialFeed = "all",
   initialCategory = "all",
   initialView = "grid",
@@ -73,8 +69,7 @@ export function ExplorePageView({
   initialUniverse,
 }: ExplorePageViewProps = {}) {
   const [workspace, setWorkspace] = useState<ExploreWorkspaceTab>(initialWorkspace);
-  const [screenerMounted, setScreenerMounted] = useState(initialWorkspace !== "tokens");
-  const [logCount, setLogCount] = useState(initialPools?.length ?? 0);
+  const [screenerMounted, setScreenerMounted] = useState(initialWorkspace === "screener");
   const [modalFeed, setModalFeed] = useState<HighlightFeedId | null>(() =>
     toModalFeed(initialFeed),
   );
@@ -98,9 +93,8 @@ export function ExplorePageView({
   useEffect(() => {
     if (typeof window === "undefined" || window.location.search.length <= 1) return;
     const qs = new URLSearchParams(window.location.search);
-    const ws = parseExploreWorkspace(qs.get("view"));
-    if (ws !== "tokens") {
-      setWorkspace(ws);
+    if (parseExploreWorkspace(qs.get("view")) === "screener") {
+      setWorkspace("screener");
       setScreenerMounted(true);
     }
     const parsed = parseExploreUrl(window.location.search);
@@ -122,7 +116,7 @@ export function ExplorePageView({
 
   const selectWorkspace = (next: ExploreWorkspaceTab) => {
     setWorkspace(next);
-    if (next !== "tokens") setScreenerMounted(true);
+    if (next === "screener") setScreenerMounted(true);
     syncUrl(next, category, verifiedOnly);
   };
 
@@ -148,55 +142,48 @@ export function ExplorePageView({
     return columnSort === null ? base : sortTokensByColumn(base, columnSort);
   }, [reviewedEnriched, category, query, sort, verifiedOnly, columnSort]);
 
-  const tabs: readonly { readonly id: ExploreWorkspaceTab; readonly label: string }[] = [
-    { id: "tokens", label: "Tokens" },
-    { id: "pools", label: "DEX Pools" },
-    { id: "universe", label: "All 200+" },
-    { id: "log", label: logCount > 0 ? `Decision Log (${logCount})` : "Decision Log" },
-  ];
-
   return (
     <article className={styles["page"]}>
-      <div className={styles["workspaceBar"]}>
-        <div className={styles["workspaceTabs"]} role="tablist" aria-label="Explore workspace">
-          {tabs.map((tab) => (
+      <ExploreFeedCards
+        tokens={reviewedEnriched}
+        newTokens={liveNewTokens ?? []}
+        loadingNew={loadingNew}
+        verifiedOnly={verifiedOnly}
+        onOpenFeed={setModalFeed}
+      />
+
+      <header className={styles["sectionHead"]}>
+        <div className={styles["titleRow"]}>
+          <h1>Explore tokens</h1>
+          {workspace === "tokens" ? (
+            <span className={styles["countPill"]}>
+              {visible.length} {visible.length === 1 ? "token" : "tokens"}
+            </span>
+          ) : null}
+        </div>
+        <div className={styles["modeSwitch"]} role="tablist" aria-label="Explore view">
+          {(
+            [
+              ["tokens", "Tokens"],
+              ["screener", "Screener"],
+            ] as const
+          ).map(([id, label]) => (
             <button
-              key={tab.id}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={workspace === tab.id}
-              className={cx(
-                styles["workspaceTab"],
-                workspace === tab.id && styles["workspaceTabActive"],
-              )}
-              onClick={() => selectWorkspace(tab.id)}
+              aria-selected={workspace === id}
+              className={cx(styles["modeTab"], workspace === id && styles["modeTabActive"])}
+              onClick={() => selectWorkspace(id)}
             >
-              {tab.label}
+              {label}
             </button>
           ))}
         </div>
-        <span className={styles["workspaceHint"]}>{EXPLORE_WORKSPACE_HINTS[workspace]}</span>
-      </div>
+      </header>
 
       {workspace === "tokens" ? (
         <>
-          <ExploreFeedCards
-            tokens={reviewedEnriched}
-            newTokens={liveNewTokens ?? []}
-            loadingNew={loadingNew}
-            verifiedOnly={verifiedOnly}
-            onOpenFeed={setModalFeed}
-          />
-
-          <header className={styles["sectionHead"]}>
-            <div className={styles["titleRow"]}>
-              <h1>Explore tokens</h1>
-              <span className={styles["countPill"]}>
-                {visible.length} {visible.length === 1 ? "token" : "tokens"}
-              </span>
-            </div>
-          </header>
-
           <ExploreToolbar
             category={category}
             query={query}
@@ -233,6 +220,7 @@ export function ExplorePageView({
                 tokens={visible}
                 sort={columnSort}
                 activeProviders={activeProviders}
+                showScoreAndAge
                 onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
                 onResetSort={() => {
                   setColumnSort(null);
@@ -242,16 +230,13 @@ export function ExplorePageView({
             )}
           </div>
         </>
-      ) : (
-        <h1 className={styles["srOnly"]}>{EXPLORE_WORKSPACE_TITLES[workspace]}</h1>
-      )}
+      ) : null}
 
       {screenerMounted ? (
-        <div className={cx(workspace === "tokens" && styles["hiddenPanel"])}>
+        <div className={cx(workspace !== "screener" && styles["hiddenPanel"])}>
           <ScreenerTerminal
             embedded
-            controlledMode={toScreenerMode(workspace)}
-            onLogCountChange={setLogCount}
+            initialMode={initialScreenerMode}
             {...(initialPools !== undefined ? { initialPools } : {})}
             {...(initialUniverse !== undefined ? { initialUniverse } : {})}
           />

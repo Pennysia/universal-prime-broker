@@ -170,11 +170,11 @@ describe("Explore tokens page (/explore)", () => {
       "/explore?tab=gainers&cat=meme&verified=1",
     );
     expect(buildExploreUrl("all", "all", false)).toBe("/explore");
-    expect(buildExploreUrl("all", "all", false, "pools")).toBe("/explore?view=pools");
-    expect(buildExploreUrl("all", "all", false, "universe")).toBe("/explore?view=universe");
-    expect(parseExploreWorkspace("pools")).toBe("pools");
-    expect(parseExploreWorkspace("universe")).toBe("universe");
-    expect(parseExploreWorkspace("log")).toBe("log");
+    expect(buildExploreUrl("all", "all", false, "screener")).toBe("/explore?view=screener");
+    expect(parseExploreWorkspace("screener")).toBe("screener");
+    expect(parseExploreWorkspace("pools")).toBe("screener");
+    expect(parseExploreWorkspace("universe")).toBe("screener");
+    expect(parseExploreWorkspace("log")).toBe("screener");
     expect(parseExploreWorkspace("unknown")).toBe("tokens");
 
     const launchpadEnriched = launchpadToEnrichedToken(SAMPLE_LAUNCHPAD, new Map());
@@ -198,11 +198,9 @@ describe("Explore tokens page (/explore)", () => {
       </ApiProvider>,
     );
     for (const expected of [
-      'aria-label="Explore workspace"',
+      'aria-label="Explore view"',
       ">Tokens<",
-      ">DEX Pools<",
-      ">All 200+<",
-      ">Decision Log<",
+      ">Screener<",
       'aria-label="Top 3 token highlights"',
       'aria-label="Expand Trending top 10"',
       'aria-label="Expand Top Gainers top 10"',
@@ -241,6 +239,9 @@ describe("Explore tokens page (/explore)", () => {
         <ExplorePageView initialMarket={SAMPLE_MARKET} initialView="list" />
       </ApiProvider>,
     );
+    expect(listHtml).toContain('aria-label="Sort by Score"');
+    expect(listHtml).toContain('aria-label="Sort by Age"');
+    expect(listHtml).toContain("Score (0–100)");
     expect(listHtml).toContain('aria-label="Sort by Price"');
     expect(listHtml).toContain("Market cap");
     expect(listHtml).toContain("Volume 24h");
@@ -278,14 +279,17 @@ describe("Explore tokens page (/explore)", () => {
     expect(drawerHtml).toContain("Open token &amp; trade →");
     expect(drawerHtml).not.toMatch(/ style\s*=/);
 
-    const poolsHtml = markup(
+    const screenerHtml = markup(
       <ApiProvider>
-        <ExplorePageView initialWorkspace="pools" initialPools={[]} />
+        <ExplorePageView initialWorkspace="screener" initialPools={[]} />
       </ApiProvider>,
     );
-    expect(poolsHtml).toContain("Quality Momentum");
-    expect(poolsHtml).not.toContain('aria-label="Top 3 token highlights"');
-    expect(poolsHtml).not.toContain("<h1>Screener</h1>");
-    expect(poolsHtml).not.toMatch(/ style\s*=/);
+    expect(screenerHtml).toContain('aria-label="Top 3 token highlights"');
+    expect(screenerHtml).toContain("<h1>Explore tokens</h1>");
+    expect(screenerHtml).toContain("Quality Momentum");
+    expect(screenerHtml).toContain(">Pools<");
+    expect(screenerHtml).toContain(">Tokens (200+)<");
+    expect(screenerHtml).not.toContain("<h1>Screener</h1>");
+    expect(screenerHtml).not.toMatch(/ style\s*=/);
   });
 });

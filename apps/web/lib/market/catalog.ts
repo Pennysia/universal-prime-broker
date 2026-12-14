@@ -1,8 +1,4 @@
-/**
- * Client-safe market catalog helpers: token classification, display formatting, and pure
- * market analytics over reviewed tokens paired with live market snapshots.
- */
-
+/** Client-safe market catalog helpers: classification, formatting, and pure analytics. */
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { LaunchpadToken } from "../../components/markets/types";
@@ -41,6 +37,7 @@ export interface TokenMarketData {
   readonly holders?: number | null | undefined;
   readonly liquidityUsd?: number | null | undefined;
   readonly buySharePct?: number | null | undefined;
+  readonly createdAt?: number | null | undefined;
   readonly sparkline7d: readonly number[] | null;
   readonly observedAt: number | null;
 }
@@ -49,7 +46,7 @@ export interface EnrichedToken
   extends TokenInfo,
     Omit<
       TokenMarketData,
-      "mint" | "holders" | "liquidityUsd" | "buySharePct" | "volumeChange24hPct"
+      "mint" | "holders" | "liquidityUsd" | "buySharePct" | "volumeChange24hPct" | "createdAt"
     > {
   readonly category: TokenCategory;
   readonly categoryLabel: string;
@@ -57,8 +54,8 @@ export interface EnrichedToken
   readonly holders: number | null;
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
+  readonly createdAt?: number | null;
   readonly sparkline24h: readonly number[] | null;
-  /** True for reviewed verified tokens; false for unverified launchpad discoveries. */
   readonly verified?: boolean;
   readonly launchpad?: LaunchpadToken | null;
 }
@@ -105,6 +102,7 @@ export function enrichTokens(
       holders: market?.holders ?? null,
       liquidityUsd: market?.liquidityUsd ?? null,
       buySharePct: market?.buySharePct ?? null,
+      createdAt: market?.createdAt ?? null,
       sparkline7d,
       sparkline24h,
       observedAt: market?.observedAt ?? null,

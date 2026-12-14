@@ -46,15 +46,35 @@ export function ScreenerTerminal({
   const body = (
     <>
       {embedded ? (
-        s.mode === "pools" ? (
-          <div className={styles["embeddedHeader"]}>
+        <div className={styles["embeddedHeader"]}>
+          <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
+            {(
+              [
+                ["pools", "Pools"],
+                ["tokens", "Tokens (200+)"],
+                ["log", `Decision Log (${s.decisionLog.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={s.mode === id}
+                className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
+                onClick={() => s.selectMode(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {s.mode === "pools" ? (
             <ScreenerStatsBar
               summary={s.summary}
               verdictCounts={s.verdictCounts}
               loading={s.poolsLoading}
             />
-          </div>
-        ) : null
+          ) : null}
+        </div>
       ) : (
         <header className={styles["header"]}>
           <div className={styles["titleRow"]}>
