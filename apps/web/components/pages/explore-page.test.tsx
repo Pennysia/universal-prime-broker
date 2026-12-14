@@ -11,6 +11,7 @@ import {
   buildExploreUrl,
   filterAndOrderExploreTokens,
   parseExploreUrl,
+  parseExploreWorkspace,
 } from "./explore-page-logic";
 import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 
@@ -169,6 +170,12 @@ describe("Explore tokens page (/explore)", () => {
       "/explore?tab=gainers&cat=meme&verified=1",
     );
     expect(buildExploreUrl("all", "all", false)).toBe("/explore");
+    expect(buildExploreUrl("all", "all", false, "pools")).toBe("/explore?view=pools");
+    expect(buildExploreUrl("all", "all", false, "universe")).toBe("/explore?view=universe");
+    expect(parseExploreWorkspace("pools")).toBe("pools");
+    expect(parseExploreWorkspace("universe")).toBe("universe");
+    expect(parseExploreWorkspace("log")).toBe("log");
+    expect(parseExploreWorkspace("unknown")).toBe("tokens");
 
     const launchpadEnriched = launchpadToEnrichedToken(SAMPLE_LAUNCHPAD, new Map());
     expect(launchpadEnriched.verified).toBe(false);
@@ -191,6 +198,11 @@ describe("Explore tokens page (/explore)", () => {
       </ApiProvider>,
     );
     for (const expected of [
+      'aria-label="Explore workspace"',
+      ">Tokens<",
+      ">DEX Pools<",
+      ">All 200+<",
+      ">Decision Log<",
       'aria-label="Top 3 token highlights"',
       'aria-label="Expand Trending top 10"',
       'aria-label="Expand Top Gainers top 10"',
@@ -265,5 +277,15 @@ describe("Explore tokens page (/explore)", () => {
     expect(drawerHtml).toContain("Fail-closed safety screening");
     expect(drawerHtml).toContain("Open token &amp; trade →");
     expect(drawerHtml).not.toMatch(/ style\s*=/);
+
+    const poolsHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialWorkspace="pools" initialPools={[]} />
+      </ApiProvider>,
+    );
+    expect(poolsHtml).toContain("Quality Momentum");
+    expect(poolsHtml).not.toContain('aria-label="Top 3 token highlights"');
+    expect(poolsHtml).not.toContain("<h1>Screener</h1>");
+    expect(poolsHtml).not.toMatch(/ style\s*=/);
   });
 });

@@ -162,14 +162,24 @@ const ALLOWED_MODES: ReadonlySet<string> = new Set(["pools", "tokens", "log"]);
 const ALLOWED_QUOTES: ReadonlySet<string> = new Set(["sol", "usdc", "usdt"]);
 const PAGE_MAP: Readonly<Record<string, number>> = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 };
 
-/** Parses shareable `/screener?...` URL query string into mode + filter state. */
+/** Parses shareable `/screener?...` or `/explore?view=...` query string into mode + filter state. */
 export function parseScreenerUrlState(search: string): {
   readonly mode: ScreenerMode;
   readonly filters: PoolFilterState;
 } {
   const qs = new URLSearchParams(search);
-  const rawMode = qs.get("tab") ?? "";
-  const mode: ScreenerMode = ALLOWED_MODES.has(rawMode) ? (rawMode as ScreenerMode) : "pools";
+  const rawView = (qs.get("view") ?? "").toLowerCase();
+  const rawTab = (qs.get("tab") ?? "").toLowerCase();
+  const mode: ScreenerMode =
+    rawView === "pools"
+      ? "pools"
+      : rawView === "universe" || rawView === "tokens"
+        ? "tokens"
+        : rawView === "log"
+          ? "log"
+          : ALLOWED_MODES.has(rawTab)
+            ? (rawTab as ScreenerMode)
+            : "pools";
 
   const rawPreset = qs.get("preset") ?? "";
   const presetMeta = PRESET_MAP.get(rawPreset);
@@ -207,10 +217,18 @@ export function parseScreenerUrlState(search: string): {
   };
 }
 
-/** Builds a clean shareable `/screener?...` path omitting default values. */
-export function buildScreenerPageUrl(mode: ScreenerMode, f: PoolFilterState): string {
+/** Builds a clean shareable `/screener?...` or `/explore?view=...` path omitting default values. */
+export function buildScreenerPageUrl(
+  mode: ScreenerMode,
+  f: PoolFilterState,
+  basePath: "/screener" | "/explore" = "/screener",
+): string {
   const qs = new URLSearchParams();
-  if (mode !== "pools") qs.set("tab", mode);
+  if (basePath === "/explore") {
+    qs.set("view", mode === "tokens" ? "universe" : mode);
+  } else if (mode !== "pools") {
+    qs.set("tab", mode);
+  }
   const presetMeta = PRESET_MAP.get(f.preset);
   if (f.preset !== DEFAULT_PRESET.id) qs.set("preset", f.preset);
   const base = presetMeta?.defaults ?? DEFAULT_PRESET.defaults;
@@ -236,7 +254,7 @@ export function buildScreenerPageUrl(mode: ScreenerMode, f: PoolFilterState): st
   if (f.page > 1) qs.set("page", String(f.page));
 
   const query = qs.toString();
-  return query.length > 0 ? `/screener?${query}` : "/screener";
+  return query.length > 0 ? `${basePath}?${query}` : basePath;
 }
 
 /** Formats elapsed time since last observed screener update. */

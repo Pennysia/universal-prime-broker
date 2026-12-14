@@ -34,22 +34,31 @@ const MAX_LOG_ENTRIES = 120;
 
 export interface UseScreenerStateArgs {
   readonly initialMode?: ScreenerMode;
+  readonly controlledMode?: ScreenerMode;
+  readonly basePath?: "/screener" | "/explore";
+  readonly onLogCountChange?: (count: number) => void;
   readonly initialPools?: readonly ScreenedPoolWire[] | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly fetchFn?: typeof fetch;
 }
 
-/** State, URL sync, fetching, alert drafting, and client view transforms for `/screener`. */
+/** State, URL sync, fetching, and client view transforms for `/screener` and embedded `/explore`. */
 export function useScreenerState({
   initialMode = "pools",
+  controlledMode,
+  basePath = "/screener",
+  onLogCountChange,
   initialPools,
   initialUniverse,
   fetchFn = fetch,
 }: UseScreenerStateArgs) {
-  const [mode, setMode] = useState<ScreenerMode>(initialMode);
+  const [internalMode, setInternalMode] = useState<ScreenerMode>(controlledMode ?? initialMode);
+  const mode = controlledMode ?? internalMode;
   const [filters, setFilters] = useState<PoolFilterState>(DEFAULT_PRESET.defaults);
   const [pools, setPools] = useState<readonly ScreenedPoolWire[]>(initialPools ?? []);
-  const [poolsLoading, setPoolsLoading] = useState(initialPools === undefined);
+  const [poolsLoading, setPoolsLoading] = useState(
+    initialPools === undefined && (controlledMode ?? initialMode) === "pools",
+  );
   const [poolsReason, setPoolsReason] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(() =>
     initialPools && initialPools.length > 0 ? Date.now() : null,
@@ -67,6 +76,8 @@ export function useScreenerState({
   const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
   const [uniLoading, setUniLoading] = useState(false);
   const activeCtrl = useRef<AbortController | null>(null);
+  const poolsLoadedRef = useRef(initialPools !== undefined);
+  const bootFiltersRef = useRef<PoolFilterState | null>(null);
 
   const runPoolScreen = useCallback(
     async (nextFilters: PoolFilterState) => {
@@ -118,13 +129,16 @@ export function useScreenerState({
     [fetchFn],
   );
 
-  const syncUrl = useCallback((nextMode: ScreenerMode, nextFilters: PoolFilterState) => {
-    if (typeof window === "undefined") return;
-    const nextUrl = buildScreenerPageUrl(nextMode, nextFilters);
-    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
-    }
-  }, []);
+  const syncUrl = useCallback(
+    (nextMode: ScreenerMode, nextFilters: PoolFilterState) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildScreenerPageUrl(nextMode, nextFilters, basePath);
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    [basePath],
+  );
 
   const handleRiskChecked = useCallback(
     (pool: ScreenedPoolWire, intel: TokenIntelPayload | null, evaluation: ScreenerEvaluation) => {
@@ -147,19 +161,29 @@ export function useScreenerState({
   }, []);
 
   useEffect(() => {
+    onLogCountChange?.(decisionLog.length);
+  }, [decisionLog.length, onLogCountChange]);
+
+  useEffect(() => {
     if (initialPools !== undefined) return;
-    const parsed =
-      typeof window !== "undefined" && window.location.search.length > 1
-        ? parseScreenerUrlState(window.location.search)
-        : null;
-    const bootFilters = parsed ? parsed.filters : DEFAULT_PRESET.defaults;
-    if (parsed) {
-      setMode(parsed.mode);
-      setFilters(parsed.filters);
+    if (bootFiltersRef.current === null) {
+      const parsed =
+        typeof window !== "undefined" && window.location.search.length > 1
+          ? parseScreenerUrlState(window.location.search)
+          : null;
+      bootFiltersRef.current = parsed ? parsed.filters : DEFAULT_PRESET.defaults;
+      if (parsed) {
+        if (controlledMode === undefined) setInternalMode(parsed.mode);
+        setFilters(parsed.filters);
+      }
     }
-    void runPoolScreen(bootFilters);
-    return () => activeCtrl.current?.abort();
-  }, [initialPools, runPoolScreen]);
+    if (mode === "pools" && !poolsLoadedRef.current) {
+      poolsLoadedRef.current = true;
+      void runPoolScreen(bootFiltersRef.current);
+    }
+  }, [initialPools, controlledMode, mode, runPoolScreen]);
+
+  useEffect(() => () => activeCtrl.current?.abort(), []);
 
   useEffect(() => {
     if (mode !== "tokens" || universe !== null || initialUniverse !== undefined) return;
@@ -209,7 +233,7 @@ export function useScreenerState({
 
   const selectMode = useCallback(
     (nextMode: ScreenerMode) => {
-      setMode(nextMode);
+      setInternalMode(nextMode);
       syncUrl(nextMode, filters);
     },
     [filters, syncUrl],

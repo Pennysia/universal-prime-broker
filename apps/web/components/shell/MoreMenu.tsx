@@ -121,13 +121,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
-                  href="/screener"
-                  label="Screener"
-                  hint="Filter Solana pools & 200+ tokens"
-                  icon={<path d="M3 5h18l-7 8v6l-4-2v-4z" />}
-                  onSelect={close}
-                />
-                <RichLink
                   href="/report"
                   label="Fill Report"
                   hint="Audit past swap execution"
