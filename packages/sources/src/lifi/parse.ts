@@ -3,8 +3,10 @@
  * Validates Solana chain IDs, token mint echo, bigint raw amounts, non-zero output,
  * optional `toAmountMin`, tool name, and optional base64 v0 `transactionRequest.data`.
  */
-import type { Raw, UnixMs } from "@upb/core/model/amount";
+import { withinProtocolFeeCap } from "@upb/core/fees";
+import { type Raw, raw, type UnixMs } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
+import { SYSTEM_PROGRAM, WSOL_MINT } from "@upb/solana/constants";
 import { checkEcho, echoStatus } from "../echo";
 import type { ProviderFailure } from "../http-source";
 import { asRecord } from "../instruction";
@@ -16,6 +18,7 @@ const PRINTABLE_TOOL = /^[!-~ ]{1,64}$/;
 export interface LifiParsedQuote {
   readonly out: Raw;
   readonly providerMin: Raw | null;
+  readonly protocolFeeRaw: Raw | null;
   readonly tool: string;
   readonly txBase64: string | null;
   readonly route: { readonly hops: RouteHop[] };
@@ -93,6 +96,28 @@ export function parseLifiQuote(json: unknown, request: QuoteRequest): LifiParseR
     }
   }
 
+  let protocolFeeSum = 0n;
+  const feeCosts = estimate["feeCosts"];
+  if (Array.isArray(feeCosts)) {
+    for (const item of feeCosts) {
+      const rec = asRecord(item);
+      if (rec === null || rec["included"] !== true) continue;
+      const amt = rawOf(rec["amount"]);
+      if (amt === null) return bad("fee_amount");
+      if (amt === 0n) continue;
+      const tok = asRecord(rec["token"]);
+      const addr = tok?.["address"];
+      const matchesSell =
+        addr === request.sell ||
+        (request.sell === WSOL_MINT && addr === (SYSTEM_PROGRAM as string));
+      if (!matchesSell) return bad("fee_mint");
+      protocolFeeSum += amt;
+    }
+  }
+  if (protocolFeeSum > 0n && !withinProtocolFeeCap(protocolFeeSum, request.amount)) {
+    return bad("protocol_fee_cap");
+  }
+
   const hops: RouteHop[] = [
     { venue: `LI.FI (${venue})`, inMint: request.sell, outMint: request.buy, shareBps: 10_000 },
   ];
@@ -102,6 +127,7 @@ export function parseLifiQuote(json: unknown, request: QuoteRequest): LifiParseR
     quote: {
       out,
       providerMin,
+      protocolFeeRaw: protocolFeeSum > 0n ? raw(protocolFeeSum) : null,
       tool,
       txBase64,
       route: { hops },

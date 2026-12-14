@@ -71,6 +71,7 @@ function rangoUrl(path: "/basic/quote" | "/basic/swap", taker: string | null) {
   if (taker !== null) {
     u.searchParams.set("fromAddress", taker);
     u.searchParams.set("toAddress", taker);
+    if (path === "/basic/swap") u.searchParams.set("disableEstimate", "true");
   }
   return u.toString();
 }

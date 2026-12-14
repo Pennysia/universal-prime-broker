@@ -10,15 +10,9 @@ import {
   getTransactionDecoder,
 } from "@solana/kit";
 import { DIRECT_AMM_RULES } from "@upb/solana/amm/registry";
-import {
-  ATA_PROGRAM,
-  COMPUTE_BUDGET_PROGRAM,
-  SYSTEM_PROGRAM,
-  TOKEN_2022_PROGRAM,
-  TOKEN_PROGRAM,
-} from "@upb/solana/constants";
+import { ATA_PROGRAM } from "@upb/solana/constants";
 import { fetchLookupTables } from "@upb/solana/rpc/alt";
-import type { AccountRole, Ix, Rpc, SwapProgramRule } from "@upb/solana/types";
+import type { AccountRole, Ix, ProtocolFeeTransfer, Rpc, SwapProgramRule } from "@upb/solana/types";
 import type { TakerAccounts } from "./accounts";
 import { DFLOW_RULES } from "./dflow/rules";
 import type { ProviderFailure } from "./http-source";
@@ -26,6 +20,12 @@ import { hexBytes, onlyTakerSigns } from "./instruction";
 import { JUPITER_PROGRAM } from "./jupiter/program";
 import { JUPITER_RULES } from "./jupiter/rules";
 import { OKX_RULES } from "./okx/rules";
+import {
+  isDiscardablePrelude,
+  isReadonlyDiscardable,
+  matchProtocolFeeIx,
+  type ProtocolFeeExpect,
+} from "./protocol-fee-extract";
 import { RAYDIUM_RULES } from "./raydium/rules";
 import { MAX_LOOKUP_TABLES } from "./route";
 import { TITAN_RULES } from "./titan/rules";
@@ -79,6 +79,13 @@ type V0Message = Extract<DecodedMessage, { version: 0 }>;
 export interface ExtractedV0Swap {
   readonly swap: Ix;
   readonly lookupTables: Address[];
+  readonly protocolFee?: ProtocolFeeTransfer;
+}
+
+export interface V0ExtractOptions {
+  readonly discardReadonlyPrograms?: ReadonlySet<Address>;
+  readonly protocolFee?: ProtocolFeeExpect;
+  readonly discardSwapRefAtas?: boolean;
 }
 
 export type V0ExtractResult =
@@ -155,60 +162,6 @@ async function resolveKeys(
 }
 
 /**
- * Discards only ComputeBudget, taker-owned ATA creates, and taker WSOL wrap/unwrap instructions
- * (System transfer into taker's own ATA, SyncNative = 17, or CloseAccount = 9 refunding taker).
- * Foreign transfers, delegates (Approve = 4 / ApproveChecked = 13), and SetAuthority (6) fail closed.
- */
-function isDiscardablePrelude(ix: Ix, accounts: TakerAccounts): boolean {
-  if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) return true;
-  if (ix.programAddress === ATA_PROGRAM) {
-    const createOk = ix.data.length === 0 || (ix.data.length === 1 && (ix.data[0] ?? 2) <= 1);
-    return (
-      createOk &&
-      ix.accounts[0]?.address === accounts.taker &&
-      ix.accounts[2]?.address === accounts.taker
-    );
-  }
-  if (ix.programAddress === SYSTEM_PROGRAM) {
-    // SystemProgram::Transfer discriminator is u32 LE = 2; allow only funding taker's own WSOL ATA.
-    const isTransfer =
-      ix.data.length === 12 &&
-      ix.data[0] === 2 &&
-      ix.data[1] === 0 &&
-      ix.data[2] === 0 &&
-      ix.data[3] === 0;
-    return (
-      isTransfer &&
-      ix.accounts[0]?.address === accounts.taker &&
-      (ix.accounts[1]?.address === accounts.source ||
-        ix.accounts[1]?.address === accounts.destination)
-    );
-  }
-  if (ix.programAddress === TOKEN_PROGRAM || ix.programAddress === TOKEN_2022_PROGRAM) {
-    const tag = ix.data[0];
-    // SyncNative (17) on taker's own ATA
-    if (
-      tag === 17 &&
-      ix.data.length === 1 &&
-      (ix.accounts[0]?.address === accounts.source ||
-        ix.accounts[0]?.address === accounts.destination)
-    ) {
-      return true;
-    }
-    // CloseAccount (9) refunding exclusively to taker
-    if (
-      tag === 9 &&
-      ix.data.length === 1 &&
-      ix.accounts[1]?.address === accounts.taker &&
-      ix.accounts[2]?.address === accounts.taker
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
  * Decompiles a serialized Solana v0 transaction, resolves ALTs, enforces single-signer = taker,
  * discards safe prelude/postlude instructions (rebuilt by our own v0 compiler), and extracts the
  * single allowlisted swap instruction. Fails closed on any unknown instruction or foreign signer.
@@ -218,6 +171,7 @@ export async function extractAtomicV0Swap(
   accounts: TakerAccounts,
   rpc: Pick<Rpc, "getMultipleAccounts">,
   allowedPrograms: ReadonlySet<Address> = ATOMIC_SWAP_PROGRAMS,
+  options: V0ExtractOptions = {},
 ): Promise<V0ExtractResult> {
   if (bytes.length === 0 || bytes.length > MAX_V0_TX_BYTES) return bad("transaction_encoding");
   const decoded = decodeTx(bytes);
@@ -236,6 +190,8 @@ export async function extractAtomicV0Swap(
   const { keys, tables } = resolved;
 
   let swap: Ix | null = null;
+  let protocolFee: ProtocolFeeTransfer | null = null;
+  const deferredAtas: Ix[] = [];
   for (const compiled of decoded.message.instructions) {
     const program = keys[compiled.programAddressIndex]?.address;
     if (program === undefined) return bad("program_index");
@@ -254,14 +210,57 @@ export async function extractAtomicV0Swap(
     if (allowedPrograms.has(program)) {
       if (swap !== null) return bad("second_swap");
       swap = ix;
-    } else if (!isDiscardablePrelude(ix, accounts)) {
-      return bad("unexpected_instruction");
+      continue;
     }
+    if (isDiscardablePrelude(ix, accounts)) continue;
+    if (
+      options.discardReadonlyPrograms !== undefined &&
+      isReadonlyDiscardable(ix, options.discardReadonlyPrograms)
+    ) {
+      continue;
+    }
+    if (
+      program === ATA_PROGRAM &&
+      ix.data.length === 1 &&
+      ix.data[0] === 1 &&
+      ix.accounts[0]?.address === accounts.taker &&
+      (options.discardSwapRefAtas === true || options.protocolFee !== undefined)
+    ) {
+      deferredAtas.push(ix);
+      continue;
+    }
+    if (options.protocolFee !== undefined) {
+      const matched = matchProtocolFeeIx(ix, accounts, options.protocolFee);
+      if (matched === "zero_noop") continue;
+      if (matched !== null) {
+        if (protocolFee !== null) return bad("second_protocol_fee");
+        protocolFee = matched;
+        continue;
+      }
+    }
+    return bad("unexpected_instruction");
   }
   if (swap === null) return bad("missing_swap");
+  if (deferredAtas.length > 0) {
+    const swapAccts = new Set(swap.accounts.map((a) => a.address));
+    for (const ix of deferredAtas) {
+      const ata = ix.accounts[1]?.address;
+      const isFeeAta = protocolFee !== null && ata === protocolFee.destination;
+      const isSwapAta =
+        options.discardSwapRefAtas === true && ata !== undefined && swapAccts.has(ata);
+      if (!isFeeAta && !isSwapAta) return bad("unexpected_instruction");
+    }
+  }
   const takerSigns = swap.accounts.some(
     (a) => a.address === accounts.taker && a.role.endsWith("s"),
   );
   if (!takerSigns) return bad("foreign_signer");
-  return { ok: true, extracted: { swap, lookupTables: tables } };
+  return {
+    ok: true,
+    extracted: {
+      swap,
+      lookupTables: tables,
+      ...(protocolFee !== null ? { protocolFee } : {}),
+    },
+  };
 }

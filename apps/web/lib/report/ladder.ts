@@ -78,8 +78,9 @@ export function feeSymbol(fee: FeeLine, row: FillRow): string | null {
   return null;
 }
 
-/** "recoverable", "paid by another account": what a fee line does not count toward. */
+/** "included in quote", "recoverable", "paid by another account": what a fee line does not count toward. */
 export function feeNote(fee: FeeLine): string | null {
+  if (fee.included === true) return "included in quote";
   if (fee.payer === "other") return "paid by another account";
   if (fee.recoverable) return "recoverable";
   if (fee.basis === "estimated") return "estimated";

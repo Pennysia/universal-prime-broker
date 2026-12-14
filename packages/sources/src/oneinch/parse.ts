@@ -3,6 +3,7 @@
  * Parses all token amounts as exact `bigint` (`Raw`), validates the `fast` auction preset,
  * enforces our slippage floor, and refuses any protocol, integrator, or platform fees.
  */
+import { MAX_PROTOCOL_FEE_BPS } from "@upb/core/fees";
 import type { Raw } from "@upb/core/model/amount";
 import type { ProviderId, QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { checkEcho, echoStatus } from "../echo";
@@ -16,6 +17,7 @@ const QUOTE_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 export interface OneinchQuote {
   quoteId: string;
   presetName: "fast";
+  protocolFeeBps: number;
   out: Raw;
   providerMin: Raw;
   dstAmount: Raw;
@@ -77,9 +79,13 @@ export function parseOneinchQuote(json: unknown, request: QuoteRequest): Oneinch
   const protocolFeeBps = fee === null ? 0 : safeInt(fee["protocolFeeBps"], 10_000);
   const integratorFeeBps = fee === null ? 0 : safeInt(fee["integratorFeeBps"], 10_000);
   const surplusFee = fee === null ? 0 : fee["surplusPercentage"];
-  // 1inch Fusion charges its own bounded native protocol fee (<= 50 bps, already netted out of
-  // dstAmount / auctionEndAmount); integrator and surplus partner fees must remain strictly 0.
-  if (protocolFeeBps === null || integratorFeeBps === null || protocolFeeBps > 50) {
+  // 1inch Fusion charges its own bounded native protocol fee (<= MAX_PROTOCOL_FEE_BPS = 100 bps,
+  // already netted out of dstAmount / auctionEndAmount); integrator/surplus fees remain strictly 0.
+  if (
+    protocolFeeBps === null ||
+    integratorFeeBps === null ||
+    protocolFeeBps > MAX_PROTOCOL_FEE_BPS
+  ) {
     return bad("bad_fee");
   }
 
@@ -102,6 +108,7 @@ export function parseOneinchQuote(json: unknown, request: QuoteRequest): Oneinch
     quote: {
       quoteId,
       presetName: "fast",
+      protocolFeeBps,
       out: auctionStartAmount,
       providerMin: auctionEndAmount,
       dstAmount,

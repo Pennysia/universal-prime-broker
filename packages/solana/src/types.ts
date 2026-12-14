@@ -36,6 +36,26 @@ export interface EscrowSettlement {
   readonly dstAssetIsNative: boolean;
 }
 
+/**
+ * Bounded (<= 1.00%) protocol/provider fee transfer composed alongside the swap instruction.
+ * Verified statically by checkPolicy (static recipient, exact amount, zero standing approvals).
+ */
+export interface ProtocolFeeTransfer {
+  /**
+   * - "input_sol": System Transfer from wallet (reduces wSOL wrap by `amount`).
+   * - "input_token": SPL Transfer/TransferChecked from `accounts.input` before swap.
+   * - "output_token": SPL Transfer/TransferChecked from `accounts.output` after swap, before output guard.
+   */
+  readonly kind: "input_sol" | "input_token" | "output_token";
+  readonly destination: Address;
+  readonly amount: Raw;
+  /** Token program for token transfers (SPL Token or Token-2022). */
+  readonly tokenProgram?: Address;
+  /** Present when using TransferChecked (required for Token-2022 or LI.FI-style checked transfers). */
+  readonly mint?: Mint;
+  readonly decimals?: number;
+}
+
 /** What a provider hands the composer: exactly one swap instruction and its context. */
 export interface SwapParts {
   /** Provider setup and cleanup are discarded; we compose our own. */
@@ -52,6 +72,8 @@ export interface SwapParts {
   destinationAccount: Address;
   /** Present only for async on-chain escrow intent swaps (omitted for synchronous atomic swaps). */
   settlement?: EscrowSettlement;
+  /** Optional bounded (<= 1.00%) protocol fee transfer declared by the provider. */
+  protocolFee?: ProtocolFeeTransfer;
 }
 
 export interface AccountInfo {

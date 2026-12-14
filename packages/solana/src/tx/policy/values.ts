@@ -15,7 +15,12 @@
  *   published Sender tip account.
  */
 import type { Address } from "@solana/kit";
-import { MAX_COMPUTE_UNIT_LIMIT, priorityLamports, withinPriorityCap } from "@upb/core/fees";
+import {
+  MAX_COMPUTE_UNIT_LIMIT,
+  priorityLamports,
+  withinPriorityCap,
+  withinProtocolFeeCap,
+} from "@upb/core/fees";
 import { type Lamports, microLamportsPerCu, type Raw } from "@upb/core/model/amount";
 import {
   MAX_TIP_LAMPORTS,
@@ -24,7 +29,7 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "../../constants";
-import type { EscrowSettlement } from "../../types";
+import type { EscrowSettlement, ProtocolFeeTransfer } from "../../types";
 import type { Leg, OrderAccounts } from "../compose";
 import type { Memory } from "../lighthouse";
 import { refuse } from "../refuse";
@@ -40,6 +45,8 @@ export interface PolicyContext {
   tip: "required" | "off";
   /** Present only for async on-chain escrow intent swaps. */
   settlement?: EscrowSettlement | null;
+  /** Optional bounded (<= 1.00%) protocol/provider fee transfer. */
+  protocolFee?: ProtocolFeeTransfer | null;
 }
 
 export interface ValueFacts {
@@ -76,14 +83,79 @@ function checkSetup(setup: readonly SetupIx[], ctx: PolicyContext): void {
   const [, create, transfer, sync, ...rest] = setup;
   if (wsol === null || rest.length !== 0) fail("setup");
   if (!ataCreateOk(create, wallet, wsol, sell)) fail("setup");
+  const fee = ctx.protocolFee ?? null;
+  const expectedWrap = fee?.kind === "input_sol" ? ctx.amount - fee.amount : ctx.amount;
   const wrapOk =
     transfer?.kind === "sol_transfer" &&
     is(transfer.from, wallet) &&
     is(transfer.to, wsol) &&
-    transfer.lamports === ctx.amount;
+    transfer.lamports === expectedWrap;
   if (!wrapOk) fail("wrap");
   if (sync?.kind !== "sync_native" || sync.program !== TOKEN_PROGRAM || !is(sync.account, wsol)) {
     fail("wrap");
+  }
+}
+
+function tokenFeeOk(
+  ix: Of<"token_transfer"> | null,
+  fee: ProtocolFeeTransfer,
+  source: Address,
+  wallet: Address,
+  leg: Leg,
+): boolean {
+  if (ix === null || ix.program !== leg.program) return false;
+  if (!is(ix.source, source) || !is(ix.destination, fee.destination) || !is(ix.authority, wallet)) {
+    return false;
+  }
+  if (ix.amount !== fee.amount) return false;
+  if (ix.mint !== null && (!ix.mint.static || ix.mint.address !== (leg.mint as string))) {
+    return false;
+  }
+  return true;
+}
+
+function checkProtocolFee(shape: Shape, ctx: PolicyContext): void {
+  const fee = ctx.protocolFee ?? null;
+  if (fee === null) {
+    if (shape.preFee !== null || shape.postFee !== null) fail("protocol_fee");
+    return;
+  }
+  if (ctx.settlement?.kind === "escrow") fail("protocol_fee");
+  if (fee.amount <= 0n) fail("protocol_fee");
+  const { wallet, input, output, sell, buy } = ctx.accounts;
+  if (fee.kind === "input_sol") {
+    if (
+      sell.mint !== WSOL_MINT ||
+      fee.amount >= ctx.amount ||
+      !withinProtocolFeeCap(fee.amount, ctx.amount) ||
+      shape.postFee !== null ||
+      shape.preFee?.kind !== "sol_transfer" ||
+      !is(shape.preFee.from, wallet) ||
+      !is(shape.preFee.to, fee.destination) ||
+      shape.preFee.lamports !== fee.amount
+    ) {
+      fail("protocol_fee");
+    }
+    return;
+  }
+  if (fee.kind === "input_token") {
+    if (
+      fee.amount >= ctx.amount ||
+      !withinProtocolFeeCap(fee.amount, ctx.amount) ||
+      shape.postFee !== null ||
+      shape.preFee?.kind !== "token_transfer" ||
+      !tokenFeeOk(shape.preFee, fee, input, wallet, sell)
+    ) {
+      fail("protocol_fee");
+    }
+    return;
+  }
+  if (
+    !withinProtocolFeeCap(fee.amount, ctx.floor) ||
+    shape.preFee !== null ||
+    !tokenFeeOk(shape.postFee, fee, output, wallet, buy)
+  ) {
+    fail("protocol_fee");
   }
 }
 
@@ -126,11 +198,18 @@ function checkGuards(shape: Shape, ctx: PolicyContext): void {
   }
   if (!writeOk(shape.writes[0], wallet, mem0, input)) fail("guard_write");
   if (!writeOk(shape.writes[1], wallet, mem1, output)) fail("guard_write");
+  const fee = ctx.protocolFee ?? null;
+  const expectedInputDelta =
+    fee?.kind === "input_sol" || fee?.kind === "input_token"
+      ? -(ctx.amount - fee.amount)
+      : -ctx.amount;
   const [out, inp] = shape.asserts;
   if (!(is(out.memory, mem1.address) && is(out.account, output) && out.value === ctx.floor)) {
     fail("output_guard");
   }
-  if (!(is(inp.memory, mem0.address) && is(inp.account, input) && inp.value === -ctx.amount)) {
+  if (
+    !(is(inp.memory, mem0.address) && is(inp.account, input) && inp.value === expectedInputDelta)
+  ) {
     fail("input_guard");
   }
   if (!closeOk(shape.closes[0], wallet, mem1) || !closeOk(shape.closes[1], wallet, mem0)) {
@@ -179,6 +258,7 @@ export function checkValues(message: DecodedMessage, shape: Shape, ctx: PolicyCo
   const priority = priorityLamports(limit, microLamportsPerCu(shape.price.microLamportsPerCu));
   if (!withinPriorityCap(priority)) fail("priority_cap");
   checkSetup(shape.setup, ctx);
+  checkProtocolFee(shape, ctx);
   checkGuards(shape, ctx);
   checkTidy(shape.tidy, ctx);
   return { limit, priority, tip: checkTip(shape.tip, ctx) };

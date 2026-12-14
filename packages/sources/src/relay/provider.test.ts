@@ -33,7 +33,7 @@ import { createRelayProvider, RELAY_KEYLESS_PACE, relayQuoteUrl } from "./provid
 const TAKER = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
 const FOREIGN = address("5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1");
 const ALT_ADDR = address("Hm9fUgcn7qwDaiNTFiGh6pNtVATgnaRcmK6Bbx6EMZfP");
-const UNKNOWN_PROGRAM = address("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+const UNKNOWN_PROGRAM = address("UnknownProg11111111111111111111111111111111");
 const SOL = mint("So11111111111111111111111111111111111111112");
 const USDC = mint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 const BLOCKHASH = "11111111111111111111111111111111";

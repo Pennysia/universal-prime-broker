@@ -6,8 +6,9 @@
  * - `build()` calls `GET /basic/swap`, enforces the shown slippage floor, and extracts a
  *   verified single-signer atomic v0 swap via `extractAtomicV0Swap`.
  */
-import type { Address } from "@solana/kit";
+import { type Address, address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Mint, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
@@ -30,6 +31,9 @@ import { parseRangoResponse, type RangoParsedQuote } from "./parse";
 
 export const RANGO_BASE_URL = "https://api.rango.exchange";
 export const RANGO_PACE = { intervalMs: 1_000, backOffMs: 10_000 } as const;
+/** Rango 0-account tag/memo instruction program (verified live 2026-12-14). */
+export const RANGO_TAG_PROGRAM: Address = address("RangohQxaWip6i1twAAnRVLmob9j88fid7sq2DMAATW");
+const RANGO_READONLY_DISCARD: ReadonlySet<Address> = new Set([RANGO_TAG_PROGRAM]);
 
 export interface RangoOptions {
   readonly key: Secret;
@@ -58,9 +62,9 @@ function isPayload(value: unknown): value is RangoPayload {
   );
 }
 
-/** Formats a Solana mint as Rango's asset string (`SOLANA.SOL` or `SOLANA.<SYMBOL>--<MINT>`). */
+/** Formats a Solana mint as Rango's asset string (`SOLANA.WSOL--...` for wSOL sell/buy so swaps use our guarded wSOL ATA). */
 export function rangoAssetId(mint: Mint): string | null {
-  if (mint === WSOL_MINT) return "SOLANA.SOL";
+  if (mint === WSOL_MINT) return `SOLANA.WSOL--${WSOL_MINT}`;
   const token = reviewedToken(mint);
   if (token === null) return null;
   return `SOLANA.${token.symbol}--${mint}`;
@@ -109,6 +113,7 @@ export function createRangoProvider(options: RangoOptions): Provider {
     if (taker !== null) {
       url.searchParams.set("fromAddress", taker);
       url.searchParams.set("toAddress", taker);
+      if (path === "/basic/swap") url.searchParams.set("disableEstimate", "true");
     }
     const answer = await providerCall(
       {
@@ -168,7 +173,18 @@ export function createRangoProvider(options: RangoOptions): Provider {
           out: quote.out,
           providerMin,
           route: quote.route.hops,
-          fees: [],
+          fees:
+            quote.protocolFeeRaw !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: request.buy, raw: quote.protocolFeeRaw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: null,
@@ -212,6 +228,20 @@ export function createRangoProvider(options: RangoOptions): Provider {
         accounts,
         options.rpc,
         allowedPrograms,
+        {
+          discardReadonlyPrograms: RANGO_READONLY_DISCARD,
+          discardSwapRefAtas: true,
+          ...(quote.protocolFeeRaw !== null
+            ? {
+                protocolFee: {
+                  kind: "output_token" as const,
+                  mint: request.buy,
+                  maxAmount: quote.protocolFeeRaw,
+                  baseAmount: floor,
+                },
+              }
+            : {}),
+        },
       );
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "rango", reason: extracted.reason });
@@ -229,6 +259,9 @@ export function createRangoProvider(options: RangoOptions): Provider {
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,
+          ...(extracted.extracted.protocolFee !== undefined
+            ? { protocolFee: extracted.extracted.protocolFee }
+            : {}),
         },
       };
     },

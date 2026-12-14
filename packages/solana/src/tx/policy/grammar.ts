@@ -13,13 +13,16 @@ import type { Decoded } from "./decode";
 
 type Of<K extends Decoded["kind"]> = Extract<Decoded, { kind: K }>;
 export type SetupIx = Of<"ata_create"> | Of<"sol_transfer"> | Of<"sync_native">;
+export type PreFeeIx = Of<"sol_transfer"> | Of<"token_transfer">;
 
 export interface Shape {
   limit: Of<"budget_limit">;
   price: Of<"budget_price">;
   setup: SetupIx[];
+  preFee: PreFeeIx | null;
   writes: [Of<"guard_write">] | [Of<"guard_write">, Of<"guard_write">];
   swap: Of<"swap">;
+  postFee: Of<"token_transfer"> | null;
   asserts: [Of<"guard_assert">] | [Of<"guard_assert">, Of<"guard_assert">];
   closes: [Of<"guard_close">] | [Of<"guard_close">, Of<"guard_close">];
   tidy: Of<"close_account">[];
@@ -53,9 +56,21 @@ export function parseGrammar(
     setup.push(next as SetupIx);
     at += 1;
   }
+  let preFee: PreFeeIx | null = null;
+  if (
+    setup.length >= 2 &&
+    setup[setup.length - 1]?.kind === "sol_transfer" &&
+    setup[setup.length - 2]?.kind === "sync_native"
+  ) {
+    preFee = setup.pop() as Of<"sol_transfer">;
+  } else if (peek()?.kind === "token_transfer") {
+    preFee = take("token_transfer");
+  }
   const writes: Shape["writes"] =
     mode === "escrow" ? [take("guard_write")] : [take("guard_write"), take("guard_write")];
   const swap = take("swap");
+  const postFee =
+    mode === "atomic" && peek()?.kind === "token_transfer" ? take("token_transfer") : null;
   const asserts: Shape["asserts"] =
     mode === "escrow" ? [take("guard_assert")] : [take("guard_assert"), take("guard_assert")];
   const closes: Shape["closes"] =
@@ -70,5 +85,5 @@ export function parseGrammar(
       found: peek()?.kind ?? "end",
     });
   }
-  return { limit, price, setup, writes, swap, asserts, closes, tidy, tip };
+  return { limit, price, setup, preFee, writes, swap, postFee, asserts, closes, tidy, tip };
 }

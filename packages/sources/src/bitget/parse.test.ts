@@ -390,7 +390,7 @@ describe("bitget parser", () => {
     const v4Ix = v4Fee.data.instructionLists[1];
     if (!v4Ix) throw new Error("missing v4 ix");
     const v4Bytes = Buffer.from(v4Ix.data, "base64");
-    v4Bytes.writeUInt16LE(50, 53); // +9 inside 25-byte fee block after 1*6B step
+    v4Bytes.writeUInt16LE(101, 53); // > 100 bps (1.00% cap) at +9 inside 25-byte fee block
     v4Ix.data = v4Bytes.toString("base64");
     expect(parseBitgetSwap(v4Fee, REQ, acc, "bgwaggregator")).toEqual({
       ok: false,
@@ -449,14 +449,18 @@ describe("bitget parser", () => {
     );
 
     // Exact mainnet hex from cited tx 2LJ7GcA... (SwapSplWhiteV4, 4 steps, data[8]===0, 50 bps @ +9)
+    // Native protocol fee <= 100 bps (1.00%) is accepted; > 100 bps (101 bps) is refused.
     const mainnetV4 = Buffer.from(
       "9863aef360e0631a0006e4f1ca110200009dc420010000000024a50f01000000000404000000240200102700041c002d01002e2c00e32500043a001027000000000000000000003200000000000000000000000000000082c74d644db7e296b5407f6bf3f7dc71",
       "hex",
     );
     expect(mainnetV4[8]).toBe(0);
-    expect(checkBgwInstructionFees(mainnetV4, "bgw_white_v4")).toBe("platform_fee");
+    expect(checkBgwInstructionFees(mainnetV4, "bgw_white_v4")).toBeNull();
+    const overCapV4 = Buffer.from(mainnetV4);
+    overCapV4.writeUInt16LE(101, 71); // 101 bps (> 1% cap) at +9 of 25-byte fee block
+    expect(checkBgwInstructionFees(overCapV4, "bgw_white_v4")).toBe("platform_fee");
     const zeroV4 = Buffer.from(mainnetV4);
-    zeroV4.writeUInt16LE(0, 71); // zero 50 bps commission at +9 of 25-byte fee block
+    zeroV4.writeUInt16LE(0, 71);
     expect(checkBgwInstructionFees(zeroV4, "bgw_white_v4")).toBeNull();
     // Non-zero fixed_fee at +1 of 25-byte fee block (as in VjCY7kXoTRTY) is refused
     const fixedFeeV4 = Buffer.from(zeroV4);

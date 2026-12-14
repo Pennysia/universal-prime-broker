@@ -3,6 +3,7 @@
  * `/build?serialize=false` instruction extraction (oneinch/NOTES.md, verified 2026-12-11).
  */
 import { address } from "@solana/kit";
+import { MAX_PROTOCOL_FEE_BPS } from "@upb/core/fees";
 import type { Raw } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import {
@@ -210,7 +211,11 @@ export async function extractOneinchCreate(
   if (at(6)?.address !== expect.accounts.source || at(6)?.role !== "w") {
     return bad("fusion_source");
   }
-  if (order.protocolFee > 500 || order.integratorFee !== 0 || order.surplusPercentage !== 0) {
+  if (
+    order.protocolFee > MAX_PROTOCOL_FEE_BPS * 10 ||
+    order.integratorFee !== 0 ||
+    order.surplusPercentage !== 0
+  ) {
     return bad("platform_fee");
   }
   const integAcc = at(11)?.address;

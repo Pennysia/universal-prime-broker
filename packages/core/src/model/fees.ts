@@ -19,6 +19,8 @@ export interface FeeLine {
   recoverable: boolean;
   /** Destination for tip and third_party; null otherwise. */
   to: string | null;
+  /** True when already deducted from the quoted/delivered output (shown transparently, not subtracted twice). */
+  included?: boolean | undefined;
 }
 
 export interface NetOut {

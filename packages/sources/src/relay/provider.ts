@@ -7,6 +7,7 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Mint, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
@@ -175,7 +176,18 @@ export function createRelayProvider(options: RelayOptions): Provider {
           out: quote.out,
           providerMin: quote.effectiveMin,
           route: quote.route,
-          fees: [],
+          fees:
+            quote.relayerServiceFee !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: WSOL_MINT, raw: quote.relayerServiceFee },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: quote.expiresAt,
@@ -203,8 +215,23 @@ export function createRelayProvider(options: RelayOptions): Provider {
       let providerMin = quote.effectiveMin;
       if (providerMin < floor) providerMin = floor;
 
+      const feeExpect =
+        quote.relayerServiceFee !== null && request.sell === WSOL_MINT
+          ? {
+              kind: "input_sol" as const,
+              mint: WSOL_MINT,
+              maxAmount: quote.relayerServiceFee,
+              baseAmount: request.amount,
+            }
+          : undefined;
+
       if (quote.instructions !== null) {
-        const extracted = extractRelaySwap(quote.instructions, accounts, allowedPrograms);
+        const extracted = extractRelaySwap(
+          quote.instructions,
+          accounts,
+          allowedPrograms,
+          feeExpect,
+        );
         if (!extracted.ok) {
           ctx.log.warn("order.refused", { provider: "relay", reason: extracted.reason });
           return { ok: false, status: extracted.status };
@@ -219,6 +246,7 @@ export function createRelayProvider(options: RelayOptions): Provider {
             cuHint: null,
             sourceAccount: accounts.source,
             destinationAccount: accounts.destination,
+            ...(extracted.protocolFee !== undefined ? { protocolFee: extracted.protocolFee } : {}),
           },
         };
       }

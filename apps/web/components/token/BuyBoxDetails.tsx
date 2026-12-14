@@ -1,6 +1,7 @@
 "use client";
 
 import type { MetaView } from "@upb/core/contract/meta";
+import { SOL_DECIMALS, SOL_MINT } from "@upb/core/fees";
 import type { TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import { type RankedBy, rankMetric } from "@upb/core/rank";
@@ -42,6 +43,18 @@ export function BuyBoxDetails({
   onSlippageChange,
 }: BuyBoxDetailsProps) {
   const outMetric = offer === null ? null : rankMetric(offer, rankedBy);
+  const protoFee =
+    offer === null ? null : (offer.fees.find((f) => f.kind === "third_party") ?? null);
+  const protoUnit =
+    protoFee === null
+      ? null
+      : protoFee.amount.mint === sellToken.mint
+        ? { decimals: sellToken.decimals, symbol: sellToken.symbol }
+        : protoFee.amount.mint === buyToken.mint
+          ? { decimals: buyToken.decimals, symbol: buyToken.symbol }
+          : protoFee.amount.mint === SOL_MINT
+            ? { decimals: SOL_DECIMALS, symbol: "SOL" }
+            : { decimals: null, symbol: null };
 
   return (
     <details className={styles["disc"]} open>
@@ -98,6 +111,32 @@ export function BuyBoxDetails({
           <dt className={styles["kvMid"]}>Max slippage</dt>
           <dd className={styles["kvSlip"]}>
             <SlippageChips value={slippageBps} disabled={locked} onChange={onSlippageChange} />
+          </dd>
+
+          <dt>Protocol fee</dt>
+          <dd>
+            {offer === null ? (
+              "—"
+            ) : protoFee !== null && protoUnit !== null ? (
+              <span title="Provider protocol fee (capped at 1.00%), already deducted from You get">
+                <Amount
+                  raw={protoFee.amount.raw}
+                  decimals={protoUnit.decimals}
+                  symbol={protoUnit.symbol}
+                  why="Unknown token"
+                />
+                {protoFee.included === true ? (
+                  <span className={styles["muted"]}> · included</span>
+                ) : null}
+              </span>
+            ) : (
+              <span
+                className={styles["muted"]}
+                title="No provider protocol fee (0% Pennysia fee; capped at 1.00% across all venues)"
+              >
+                0%
+              </span>
+            )}
           </dd>
 
           <dt>Fees</dt>

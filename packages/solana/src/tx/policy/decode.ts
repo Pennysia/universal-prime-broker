@@ -50,6 +50,16 @@ export type Decoded =
   | { kind: "budget_price"; microLamportsPerCu: bigint }
   | { kind: "ata_create"; payer: Key; ata: Key; owner: Key; mint: Key; tokenProgram: Key }
   | { kind: "sol_transfer"; from: Key; to: Key; lamports: bigint }
+  | {
+      kind: "token_transfer";
+      program: Address;
+      source: Key;
+      destination: Key;
+      authority: Key;
+      amount: bigint;
+      mint: Key | null;
+      decimals: number | null;
+    }
   | { kind: "sync_native"; program: Address; account: Key }
   | { kind: "close_account"; program: Address; account: Key; destination: Key; owner: Key }
   | { kind: "guard_write"; id: MemoryId; bump: number; payer: Key; memory: Key; source: Key }
@@ -138,6 +148,35 @@ function decodeKnown(program: Address, data: Uint8Array, accounts: Accounts): De
     return from && to ? { kind: "sol_transfer", from, to, lamports: u64(data, 4) } : null;
   }
   if (program === TOKEN_PROGRAM || program === TOKEN_2022_PROGRAM) {
+    if (tag === TOKEN_IX.transfer && data.length === 9) {
+      const [source, destination, authority] = accounts(3);
+      if (!source || !destination || !authority) return null;
+      return {
+        kind: "token_transfer",
+        program,
+        source,
+        destination,
+        authority,
+        amount: u64(data, 1),
+        mint: null,
+        decimals: null,
+      };
+    }
+    if (tag === TOKEN_IX.transferChecked && data.length === 10) {
+      const [source, mint, destination, authority] = accounts(4);
+      const decimals = data[9];
+      if (!source || !mint || !destination || !authority || decimals === undefined) return null;
+      return {
+        kind: "token_transfer",
+        program,
+        source,
+        destination,
+        authority,
+        amount: u64(data, 1),
+        mint,
+        decimals,
+      };
+    }
     if (data.length !== 1) return null;
     if (tag === TOKEN_IX.syncNative) {
       const [account] = accounts(1);

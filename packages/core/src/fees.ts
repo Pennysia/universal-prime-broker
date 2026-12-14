@@ -48,6 +48,8 @@ export const TIP_MIN_LAMPORTS = 5_000n as Lamports;
 export const TIP_MAX_LAMPORTS = 10_000n as Lamports;
 /** Policy (design 6.3): SOL kept back after an order, for later fees: 0.01 SOL. */
 export const SOL_RESERVE_LAMPORTS = 10_000_000n as Lamports;
+/** Policy: hard maximum protocol/provider fee we ever permit (100 bps = 1.00% of swap). */
+export const MAX_PROTOCOL_FEE_BPS = 100;
 /**
  * Solana: account sizes whose rent we read from the chain. SPL token account 165 bytes;
  * Token-2022 associated account 170 (165 + account type + ImmutableOwner TLV header). A
@@ -69,9 +71,15 @@ function solLine(
   return { kind, amount: { mint: SOL_MINT, raw: raw(lamports) }, basis, payer, recoverable, to };
 }
 
-/** True when a line reduces what the user receives: the wallet pays it and cannot get it back. */
+/** True when a line reduces what the user receives: wallet-paid, non-recoverable, and not already included in quote. */
 export function countsAgainstUser(line: FeeLine): boolean {
-  return line.payer === "wallet" && !line.recoverable;
+  return line.payer === "wallet" && !line.recoverable && line.included !== true;
+}
+
+/** True when a protocol/provider fee is strictly within MAX_PROTOCOL_FEE_BPS (<= 1.00% of base). */
+export function withinProtocolFeeCap(feeAmount: bigint, baseAmount: bigint): boolean {
+  if (feeAmount < 0n || baseAmount <= 0n) return false;
+  return feeAmount * 10_000n <= baseAmount * BigInt(MAX_PROTOCOL_FEE_BPS);
 }
 
 /** 5,000 lamports per signature; exact, because we know the signatures we ask for. */
@@ -119,11 +127,14 @@ export function accountRent(
 /** A fee taken by someone other than the network or the route, in the mint it was paid in. */
 export function thirdPartyFee(
   amount: TokenAmount,
-  to: string,
+  to: string | null,
   basis: FeeBasis = "exact",
   payer: FeePayer = "wallet",
+  included = false,
 ): FeeLine {
-  return { kind: "third_party", amount, basis, payer, recoverable: false, to };
+  return included
+    ? { kind: "third_party", amount, basis, payer, recoverable: false, to, included: true }
+    : { kind: "third_party", amount, basis, payer, recoverable: false, to };
 }
 
 /**

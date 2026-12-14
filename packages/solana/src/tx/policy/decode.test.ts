@@ -114,7 +114,8 @@ describe("decodeMessage: refused instructions", () => {
   it.each([
     ["Token Approve", ix(TOKEN_PROGRAM, [4, ...u64le(1n)], [A, B, W])],
     ["Token SetAuthority", ix(TOKEN_PROGRAM, [6, 2, 0], [A, W])],
-    ["Token Transfer", ix(TOKEN_PROGRAM, [3, ...u64le(1n)], [A, B, W])],
+    ["Token Burn", ix(TOKEN_PROGRAM, [8, ...u64le(1n)], [A, B, W])],
+    ["Token Transfer, short data", ix(TOKEN_PROGRAM, [3, 1, 2, 3], [A, B, W])],
     ["System Allocate", ix(SYSTEM_PROGRAM, [8, 0, 0, 0, ...u64le(10n)], [W])],
     ["System Assign", ix(SYSTEM_PROGRAM, [1, 0, 0, 0, ...new Array(32).fill(1)], [W])],
     [

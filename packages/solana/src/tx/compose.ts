@@ -17,16 +17,20 @@
  * floor, signed exactly.
  */
 import type { Address } from "@solana/kit";
+import { withinProtocolFeeCap } from "@upb/core/fees";
 import type { Mint, Raw } from "@upb/core/model/amount";
 import { TOKEN_PROGRAM, WSOL_MINT } from "../constants";
-import type { Ix, SwapParts } from "../types";
+import type { Ix, ProtocolFeeTransfer, SwapParts } from "../types";
 import { deriveAta, isTokenProgram } from "./ata";
 import {
   closeAccount,
   createAtaIdempotent,
   setComputeUnitLimit,
   setComputeUnitPrice,
+  systemTransfer,
   tipTransfer,
+  tokenTransfer,
+  tokenTransferChecked,
   wrapSol,
 } from "./builders";
 import type { ComputeBudget } from "./compute";
@@ -132,6 +136,80 @@ function setup(accounts: OrderAccounts, amount: Raw): Ix[] {
   return out;
 }
 
+function buildTokenFeeIx(fee: ProtocolFeeTransfer, source: Address, wallet: Address, leg: Leg): Ix {
+  const tokenProgram = fee.tokenProgram ?? leg.program;
+  if (tokenProgram !== leg.program) throw refuse("policy_refused", "protocol_fee_program");
+  if (fee.mint !== undefined && fee.decimals !== undefined) {
+    if (fee.mint !== leg.mint) throw refuse("policy_refused", "protocol_fee_mint");
+    return tokenTransferChecked({
+      source,
+      mint: fee.mint,
+      destination: fee.destination,
+      authority: wallet,
+      amount: fee.amount,
+      decimals: fee.decimals,
+      tokenProgram,
+    });
+  }
+  return tokenTransfer({
+    source,
+    destination: fee.destination,
+    authority: wallet,
+    amount: fee.amount,
+    tokenProgram,
+  });
+}
+
+function protocolFeeIxs(
+  fee: ProtocolFeeTransfer | undefined,
+  accounts: OrderAccounts,
+  amount: Raw,
+  floor: Raw,
+  escrow: boolean,
+): { wrapAmount: Raw; guardInputAmount: Raw; preFee: Ix[]; postFee: Ix[] } {
+  if (fee === undefined) {
+    return { wrapAmount: amount, guardInputAmount: amount, preFee: [], postFee: [] };
+  }
+  if (escrow) throw refuse("policy_refused", "protocol_fee_escrow");
+  if (fee.amount <= 0n) throw refuse("policy_refused", "protocol_fee_amount");
+  if (fee.kind === "input_sol") {
+    if (accounts.sell.mint !== WSOL_MINT || fee.amount >= amount) {
+      throw refuse("policy_refused", "protocol_fee_amount");
+    }
+    if (!withinProtocolFeeCap(fee.amount, amount)) {
+      throw refuse("policy_refused", "protocol_fee_cap");
+    }
+    const netIn = (amount - fee.amount) as Raw;
+    return {
+      wrapAmount: netIn,
+      guardInputAmount: netIn,
+      preFee: [systemTransfer(accounts.wallet, fee.destination, fee.amount)],
+      postFee: [],
+    };
+  }
+  if (fee.kind === "input_token") {
+    if (fee.amount >= amount || !withinProtocolFeeCap(fee.amount, amount)) {
+      throw refuse("policy_refused", "protocol_fee_cap");
+    }
+    const netIn = (amount - fee.amount) as Raw;
+    return {
+      wrapAmount: amount,
+      guardInputAmount: netIn,
+      preFee: [buildTokenFeeIx(fee, accounts.input, accounts.wallet, accounts.sell)],
+      postFee: [],
+    };
+  }
+  if (!withinProtocolFeeCap(fee.amount, floor)) {
+    throw refuse("policy_refused", "protocol_fee_cap");
+  }
+  return {
+    wrapAmount: amount,
+    guardInputAmount: amount,
+    preFee: [],
+    postFee: [buildTokenFeeIx(fee, accounts.output, accounts.wallet, accounts.buy)],
+  };
+}
+
 export async function compose(input: ComposeInput): Promise<Composed> {
   const { wallet, amount, floor, parts } = input;
   if (amount <= 0n) throw refuse("policy_refused", "amount");
@@ -144,6 +222,7 @@ export async function compose(input: ComposeInput): Promise<Composed> {
   }
   const [mem0, mem1] = accounts.memory;
   const escrow = parts.settlement?.kind === "escrow";
+  const feePlan = protocolFeeIxs(parts.protocolFee, accounts, amount, floor, escrow);
   const instructions: Ix[] = escrow
     ? [
         setComputeUnitLimit(input.budget.limit),
@@ -157,12 +236,14 @@ export async function compose(input: ComposeInput): Promise<Composed> {
     : [
         setComputeUnitLimit(input.budget.limit),
         setComputeUnitPrice(input.budget.price),
-        ...setup(accounts, amount),
+        ...setup(accounts, feePlan.wrapAmount),
+        ...feePlan.preFee,
         memoryWrite(wallet, mem0, accounts.input),
         memoryWrite(wallet, mem1, accounts.output),
         parts.swap,
+        ...feePlan.postFee,
         assertTokenDelta(mem1.address, accounts.output, floor),
-        assertTokenDelta(mem0.address, accounts.input, -amount),
+        assertTokenDelta(mem0.address, accounts.input, -feePlan.guardInputAmount),
         memoryClose(wallet, mem1),
         memoryClose(wallet, mem0),
       ];

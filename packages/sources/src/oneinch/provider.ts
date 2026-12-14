@@ -8,7 +8,8 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
-import type { Mint, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
+import { thirdPartyFee } from "@upb/core/fees";
+import { type Mint, type Raw, raw, type UnixMs, type Wallet } from "@upb/core/model/amount";
 import type { ProviderId, QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
 import { WSOL_MINT } from "@upb/solana/constants";
@@ -166,6 +167,10 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
       if (!fresh.ok) return fresh;
       const { quote, startedAt } = fresh;
       const payload: OneinchPayload = { provider: "oneinch", request, shownOut: quote.out };
+      const feeRaw =
+        quote.protocolFeeBps > 0
+          ? raw((request.amount * BigInt(Math.round(quote.protocolFeeBps * 10))) / 100_000n)
+          : null;
       return {
         ok: true,
         quote: {
@@ -173,7 +178,18 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
           out: quote.out,
           providerMin: quote.providerMin,
           route: quote.route,
-          fees: [],
+          fees:
+            feeRaw !== null && feeRaw > 0n
+              ? [
+                  thirdPartyFee(
+                    { mint: request.sell, raw: feeRaw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: quote.providerImpactPct,
           quotedAt: startedAt,
           expiresAt: null,

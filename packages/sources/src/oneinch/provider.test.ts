@@ -259,15 +259,15 @@ describe("createOneinchProvider", () => {
   it("refuses protocol/integrator platform fees and malformed payloads", async () => {
     const qUrl = oneinchQuoteUrl(ONEINCH_BASE_URL, REQUEST, address(TAKER)).toString();
 
-    // Native Fusion protocol fee <= 50 bps is already netted into dstAmount and allowed;
-    // excessive protocol fees (> 50 bps) and any integrator fee (> 0) are refused.
+    // Native Fusion protocol fee <= 100 bps (1.00%) is already netted into dstAmount and allowed;
+    // excessive protocol fees (> 100 bps) and any integrator fee (> 0) are refused.
     const withSmallProtoFee = setup({
       [`GET ${qUrl}`]: { json: quoteJson({ fee: { protocolFeeBps: 10, integratorFeeBps: 0 } }) },
     });
     expect((await withSmallProtoFee.provider.quote(REQUEST, withSmallProtoFee.ctx)).ok).toBe(true);
 
     const withHighProtoFee = setup({
-      [`GET ${qUrl}`]: { json: quoteJson({ fee: { protocolFeeBps: 60, integratorFeeBps: 0 } }) },
+      [`GET ${qUrl}`]: { json: quoteJson({ fee: { protocolFeeBps: 101, integratorFeeBps: 0 } }) },
     });
     expect(await withHighProtoFee.provider.quote(REQUEST, withHighProtoFee.ctx)).toEqual({
       ok: false,

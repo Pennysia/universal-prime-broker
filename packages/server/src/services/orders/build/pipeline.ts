@@ -182,6 +182,7 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     floor,
     tip: deps.senderOn ? "required" : "off",
     settlement,
+    protocolFee: parts.protocolFee ?? null,
   });
   const simulated = await rpc.simulateTransaction(unsignedTransaction(message), info.writable);
   const sim = normaliseSim(simulated, info.writable, preState, info.values.limit, wallet);

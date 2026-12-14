@@ -5,8 +5,9 @@
  *   `transactionRequest.data`, and extracts a verified single-signer atomic swap via
  *   `extractAtomicV0Swap`.
  */
-import type { Address } from "@solana/kit";
+import { type Address, address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
+import { thirdPartyFee } from "@upb/core/fees";
 import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Secret, Timers } from "@upb/core/model/runtime";
@@ -31,6 +32,9 @@ import {
 import { type LifiParsedQuote, parseLifiQuote } from "./parse";
 
 export const LIFI_BASE_URL = "https://li.quest";
+/** LI.FI Solana readonly deadline-check program (0 signers, 0 writable accounts, verified 2026-12-14). */
+export const LIFI_DEADLINE_GUARD: Address = address("3i5JeuZuUxeKtVysUnwQNGerJP2bSMX9fTFfS4Nxe3Br");
+const LIFI_READONLY_DISCARD: ReadonlySet<Address> = new Set([LIFI_DEADLINE_GUARD]);
 /** Non-system Solana address used for indicative quotes when no wallet is connected. */
 export const LIFI_INDICATIVE_TAKER = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
 export const LIFI_PACE_KEYLESS = { intervalMs: 1_000, backOffMs: 10_000 } as const;
@@ -162,7 +166,18 @@ export function createLifiProvider(options: LifiOptions): Provider {
           out: quote.out,
           providerMin,
           route: quote.route.hops,
-          fees: [],
+          fees:
+            quote.protocolFeeRaw !== null
+              ? [
+                  thirdPartyFee(
+                    { mint: request.sell, raw: quote.protocolFeeRaw },
+                    null,
+                    "reported",
+                    "wallet",
+                    true,
+                  ),
+                ]
+              : [],
           providerImpactPct: null,
           quotedAt: startedAt,
           expiresAt: quote.expiresAt,
@@ -200,7 +215,20 @@ export function createLifiProvider(options: LifiOptions): Provider {
         ctx.log.warn("order.refused", { provider: "lifi", reason: "transaction_encoding" });
         return { ok: false, status: "invalid_response" };
       }
-      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
+      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms, {
+        discardReadonlyPrograms: LIFI_READONLY_DISCARD,
+        discardSwapRefAtas: true,
+        ...(quote.protocolFeeRaw !== null
+          ? {
+              protocolFee: {
+                kind: "input_token" as const,
+                mint: request.sell,
+                maxAmount: quote.protocolFeeRaw,
+                baseAmount: request.amount,
+              },
+            }
+          : {}),
+      });
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "lifi", reason: extracted.reason });
         return { ok: false, status: extracted.status };
@@ -217,6 +245,9 @@ export function createLifiProvider(options: LifiOptions): Provider {
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,
+          ...(extracted.extracted.protocolFee !== undefined
+            ? { protocolFee: extracted.extracted.protocolFee }
+            : {}),
         },
       };
     },

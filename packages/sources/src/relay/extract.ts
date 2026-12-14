@@ -1,82 +1,42 @@
 /**
  * Fail-closed swap instruction isolator for Relay `steps[0].items[0].data.instructions`.
- * Discards only ComputeBudget, taker-owned ATA creates, and taker WSOL wrap/unwrap instructions;
- * refuses foreign signers, approvals, foreign transfers, unknown programs, and double swaps.
+ * Discards only ComputeBudget, taker-owned ATA creates, taker WSOL wrap/unwrap, readonly Memo,
+ * and 0-lamport no-op transfers; extracts at most one bounded (<= 1.00%) protocol fee transfer
+ * plus the single allowlisted swap instruction.
  */
-import type { Address } from "@solana/kit";
-import {
-  ATA_PROGRAM,
-  COMPUTE_BUDGET_PROGRAM,
-  SYSTEM_PROGRAM,
-  TOKEN_2022_PROGRAM,
-  TOKEN_PROGRAM,
-} from "@upb/solana/constants";
-import type { Ix } from "@upb/solana/types";
+import { type Address, address } from "@solana/kit";
+import type { Ix, ProtocolFeeTransfer } from "@upb/solana/types";
 import type { TakerAccounts } from "../accounts";
 import type { ProviderFailure } from "../http-source";
 import { onlyTakerSigns } from "../instruction";
+import {
+  isDiscardablePrelude,
+  isReadonlyDiscardable,
+  matchProtocolFeeIx,
+  type ProtocolFeeExpect,
+} from "../protocol-fee-extract";
 import { ATOMIC_SWAP_PROGRAMS } from "../v0-extract";
 
+export const SPL_MEMO_PROGRAM: Address = address("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+const RELAY_READONLY_DISCARD: ReadonlySet<Address> = new Set([SPL_MEMO_PROGRAM]);
+
 export type RelaySwapExtract =
-  | { readonly ok: true; readonly swap: Ix }
+  | { readonly ok: true; readonly swap: Ix; readonly protocolFee?: ProtocolFeeTransfer }
   | { readonly ok: false; readonly status: ProviderFailure; readonly reason: string };
 
-function isDiscardablePrelude(ix: Ix, accounts: TakerAccounts): boolean {
-  if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) return true;
-  if (ix.programAddress === ATA_PROGRAM) {
-    const createOk = ix.data.length === 0 || (ix.data.length === 1 && (ix.data[0] ?? 2) <= 1);
-    return (
-      createOk &&
-      ix.accounts[0]?.address === accounts.taker &&
-      ix.accounts[2]?.address === accounts.taker
-    );
-  }
-  if (ix.programAddress === SYSTEM_PROGRAM) {
-    const isTransfer =
-      ix.data.length === 12 &&
-      ix.data[0] === 2 &&
-      ix.data[1] === 0 &&
-      ix.data[2] === 0 &&
-      ix.data[3] === 0;
-    return (
-      isTransfer &&
-      ix.accounts[0]?.address === accounts.taker &&
-      (ix.accounts[1]?.address === accounts.source ||
-        ix.accounts[1]?.address === accounts.destination)
-    );
-  }
-  if (ix.programAddress === TOKEN_PROGRAM || ix.programAddress === TOKEN_2022_PROGRAM) {
-    const tag = ix.data[0];
-    if (
-      tag === 17 &&
-      ix.data.length === 1 &&
-      (ix.accounts[0]?.address === accounts.source ||
-        ix.accounts[0]?.address === accounts.destination)
-    ) {
-      return true;
-    }
-    if (
-      tag === 9 &&
-      ix.data.length === 1 &&
-      ix.accounts[1]?.address === accounts.taker &&
-      ix.accounts[2]?.address === accounts.taker
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
- * Isolates the single allowlisted swap instruction from parsed Relay instructions.
- * Rejects foreign signers, approvals, foreign transfers, unknown programs, and double swaps.
+ * Isolates the single allowlisted swap instruction (and optional bounded protocol fee transfer)
+ * from parsed Relay instructions. Rejects foreign signers, approvals, unknown programs, and
+ * any fee transfer exceeding the quoted/1% cap.
  */
 export function extractRelaySwap(
   instructions: readonly Ix[],
   accounts: TakerAccounts,
   allowedPrograms: ReadonlySet<Address> = ATOMIC_SWAP_PROGRAMS,
+  feeExpect?: ProtocolFeeExpect,
 ): RelaySwapExtract {
   let swap: Ix | null = null;
+  let protocolFee: ProtocolFeeTransfer | null = null;
   for (const ix of instructions) {
     if (!onlyTakerSigns(ix, accounts.taker)) {
       return { ok: false, status: "invalid_response", reason: "foreign_signer" };
@@ -86,9 +46,22 @@ export function extractRelaySwap(
         return { ok: false, status: "invalid_response", reason: "second_swap" };
       }
       swap = ix;
-    } else if (!isDiscardablePrelude(ix, accounts)) {
-      return { ok: false, status: "invalid_response", reason: "unexpected_instruction" };
+      continue;
     }
+    if (isDiscardablePrelude(ix, accounts)) continue;
+    if (isReadonlyDiscardable(ix, RELAY_READONLY_DISCARD)) continue;
+    if (feeExpect !== undefined) {
+      const matched = matchProtocolFeeIx(ix, accounts, feeExpect);
+      if (matched === "zero_noop") continue;
+      if (matched !== null) {
+        if (protocolFee !== null) {
+          return { ok: false, status: "invalid_response", reason: "second_protocol_fee" };
+        }
+        protocolFee = matched;
+        continue;
+      }
+    }
+    return { ok: false, status: "invalid_response", reason: "unexpected_instruction" };
   }
   if (swap === null) {
     return { ok: false, status: "invalid_response", reason: "missing_swap" };
@@ -99,5 +72,9 @@ export function extractRelaySwap(
   if (!takerSigns) {
     return { ok: false, status: "invalid_response", reason: "foreign_signer" };
   }
-  return { ok: true, swap };
+  return {
+    ok: true,
+    swap,
+    ...(protocolFee !== null ? { protocolFee } : {}),
+  };
 }

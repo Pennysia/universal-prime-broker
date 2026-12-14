@@ -170,6 +170,7 @@ export const FeeLineSchema: WireSchema<FeeLine> = v.object({
   payer: v.picklist(["wallet", "other"]),
   recoverable: v.boolean(),
   to: v.nullable(AddressSchema),
+  included: v.optional(v.boolean()),
 });
 
 export const WindowSchema: WireSchema<{ from: UnixMs; to: UnixMs }> = v.pipe(

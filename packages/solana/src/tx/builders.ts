@@ -26,7 +26,12 @@ import { isTokenProgram } from "./ata";
 export const BUDGET_IX = { setComputeUnitLimit: 2, setComputeUnitPrice: 3 } as const;
 export const SYSTEM_TRANSFER = 2;
 export const ATA_CREATE_IDEMPOTENT = 1;
-export const TOKEN_IX = { closeAccount: 9, syncNative: 17 } as const;
+export const TOKEN_IX = {
+  transfer: 3,
+  closeAccount: 9,
+  transferChecked: 12,
+  syncNative: 17,
+} as const;
 
 const U64_MAX = 2n ** 64n - 1n;
 
@@ -123,6 +128,56 @@ export function closeAccount(
       { address: owner, role: "rs" },
     ],
     data: Uint8Array.of(TOKEN_IX.closeAccount),
+  };
+}
+
+/** Exact-amount SPL Token / Token-2022 Transfer (never Approve). */
+export function tokenTransfer(input: {
+  source: Address;
+  destination: Address;
+  authority: Address;
+  amount: bigint;
+  tokenProgram?: Address;
+}): Ix {
+  const tokenProgram = input.tokenProgram ?? TOKEN_PROGRAM;
+  if (!isTokenProgram(tokenProgram)) throw new RangeError("transfer: not a token program");
+  if (input.amount <= 0n) throw new RangeError("transfer: non-positive amount");
+  return {
+    programAddress: tokenProgram,
+    accounts: [
+      { address: input.source, role: "w" },
+      { address: input.destination, role: "w" },
+      { address: input.authority, role: "rs" },
+    ],
+    data: Uint8Array.from([TOKEN_IX.transfer, ...u64le(input.amount)]),
+  };
+}
+
+/** Exact-amount SPL Token / Token-2022 TransferChecked (never Approve). */
+export function tokenTransferChecked(input: {
+  source: Address;
+  mint: Mint | Address;
+  destination: Address;
+  authority: Address;
+  amount: bigint;
+  decimals: number;
+  tokenProgram?: Address;
+}): Ix {
+  const tokenProgram = input.tokenProgram ?? TOKEN_PROGRAM;
+  if (!isTokenProgram(tokenProgram)) throw new RangeError("transferChecked: not a token program");
+  if (input.amount <= 0n) throw new RangeError("transferChecked: non-positive amount");
+  if (!Number.isInteger(input.decimals) || input.decimals < 0 || input.decimals > 18) {
+    throw new RangeError("transferChecked: decimals out of range");
+  }
+  return {
+    programAddress: tokenProgram,
+    accounts: [
+      { address: input.source, role: "w" },
+      { address: address(input.mint), role: "r" },
+      { address: input.destination, role: "w" },
+      { address: input.authority, role: "rs" },
+    ],
+    data: Uint8Array.from([TOKEN_IX.transferChecked, ...u64le(input.amount), input.decimals]),
   };
 }
 

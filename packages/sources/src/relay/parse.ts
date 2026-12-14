@@ -5,7 +5,8 @@
  */
 import type { Address } from "@solana/kit";
 import { floorAfterSlippage } from "@upb/core/bps";
-import { type Mint, type Raw, type UnixMs, unixMs } from "@upb/core/model/amount";
+import { withinProtocolFeeCap } from "@upb/core/fees";
+import { type Mint, type Raw, raw, type UnixMs, unixMs } from "@upb/core/model/amount";
 import type { QuoteRequest, RouteHop } from "@upb/core/model/offer";
 import { WSOL_MINT } from "@upb/solana/constants";
 import type { AccountRole, Ix } from "@upb/solana/types";
@@ -36,6 +37,7 @@ export interface RelayQuote {
   readonly out: Raw;
   readonly providerMin: Raw | null;
   readonly effectiveMin: Raw;
+  readonly relayerServiceFee: Raw | null;
   readonly operation: string;
   readonly instructions: readonly Ix[] | null;
   readonly txBase64: string | null;
@@ -178,6 +180,18 @@ export function parseRelayQuote(json: unknown, request: QuoteRequest, nowMs: num
   if (appFeeAmt !== undefined && appFeeAmt !== null && appFeeAmt !== "0" && appFeeAmt !== 0) {
     return bad("platform_fee");
   }
+  let relayerServiceFee: Raw | null = null;
+  const relayerSvc = asRecord(fees?.["relayerService"]);
+  if (relayerSvc !== null && relayerSvc["amount"] !== undefined && relayerSvc["amount"] !== null) {
+    const amt = rawOf(relayerSvc["amount"]);
+    if (amt === null) return bad("fee_amount");
+    if (amt > 0n) {
+      if (request.sell === WSOL_MINT && !withinProtocolFeeCap(amt, request.amount)) {
+        return bad("protocol_fee_cap");
+      }
+      relayerServiceFee = raw(amt);
+    }
+  }
 
   const stepData = parseStepData(body["steps"]);
   if (!stepData.ok) return bad(stepData.reason);
@@ -240,6 +254,7 @@ export function parseRelayQuote(json: unknown, request: QuoteRequest, nowMs: num
       out,
       providerMin,
       effectiveMin,
+      relayerServiceFee,
       operation,
       instructions: stepData.instructions,
       txBase64: stepData.txBase64,

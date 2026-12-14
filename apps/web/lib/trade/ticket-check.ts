@@ -6,6 +6,7 @@
  * server writes: the output rises by at least the offer's minimum, the input falls by at most
  * the amount sold. Anything else, or bytes that do not read exactly, is a mismatch.
  */
+import { MAX_PROTOCOL_FEE_BPS } from "@upb/core/fees";
 import { base58Decode } from "@upb/core/model/base58";
 import type { Offer } from "@upb/core/model/offer";
 import type { BuildTicket } from "@upb/core/model/order";
@@ -171,8 +172,11 @@ export function ticketMismatch(
     if (facts.guards.length !== 1 || facts.guards[0] !== -offer.sell.raw) return "guards";
     return null;
   }
-  // Exactly two guards, in any order: input −amount sold, output +minimum.
+  // Exactly two guards, in any order: output +minimum, input −(amount sold) or tighter by <= 1%
+  // when a bounded input-side protocol fee is transferred before the swap.
   const [low, high, ...rest] = [...facts.guards].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  if (rest.length > 0 || low !== -offer.sell.raw || high !== offer.floor.raw) return "guards";
+  const maxFee = (offer.sell.raw * BigInt(MAX_PROTOCOL_FEE_BPS)) / 10_000n;
+  const inputOk = low !== undefined && low >= -offer.sell.raw && low <= -(offer.sell.raw - maxFee);
+  if (rest.length > 0 || !inputOk || high !== offer.floor.raw) return "guards";
   return null;
 }
