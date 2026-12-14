@@ -290,13 +290,9 @@ describe("HomePage", () => {
       'aria-label="Grid view"',
       'aria-label="List view"',
       'href="/t/SOL"',
-      "Built to be relied on",
-      "Every provider competes",
-      "Rankings aren&#x27;t for sale",
-      "Your wallet only signs",
-      "No Pennysia fee",
       "—",
     ]);
+    expect(html).not.toContain("Built to be relied on");
     expect(html).not.toContain("Today&#x27;s Stats");
     expect(html).not.toContain("Sector indices");
     expect(html).not.toContain(">67 tokens<");
@@ -318,7 +314,6 @@ describe("HomePage", () => {
       html.indexOf("Newly Listed"),
       html.indexOf('id="explore"'),
       html.indexOf(">Latest News<"),
-      html.indexOf("Built to be relied on"),
     ];
     expect(order[0]).toBeGreaterThan(-1);
     for (let i = 1; i < order.length; i++) {

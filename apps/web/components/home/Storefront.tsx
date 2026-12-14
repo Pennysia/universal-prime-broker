@@ -7,7 +7,6 @@ import { useMemo } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { biggestMovers, enrichTokens, marketPulse } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
-import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { Explore } from "./Explore";
 import { FeaturedArticlesPanel } from "./FeaturedArticlesPanel";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -15,7 +14,6 @@ import { HeroSpotlight } from "./HeroSpotlight";
 import { MarketNewsPanel } from "./MarketNewsPanel";
 import { MarketOverviewSection } from "./MarketOverviewSection";
 import styles from "./Storefront.module.css";
-import { TrustSection } from "./TrustSection";
 
 export interface StorefrontViewProps {
   readonly market: MarketSnapshot | null;
@@ -47,7 +45,6 @@ export function StorefrontView({ market, meta, intelligence = null }: Storefront
       <Explore tokens={tokens} activeProviders={activeProviders} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />
       <FeaturedArticlesPanel tokens={tokens} intelligence={intelligence} />
-      <TrustSection providerCount={PROVIDER_PROFILES.length} />
     </div>
   );
 }
