@@ -158,7 +158,8 @@
 
 @media (max-width: 760px) {
   :root {
-    --gutter: 16px;
+    --gutter: 0px;
+    --frame-pad: 10px;
     --section-gap: 56px;
     --page-top-gap: 28px;
     --catbar-foot: 10px;

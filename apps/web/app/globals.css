@@ -256,7 +256,8 @@ body:has([role="dialog"][aria-modal="true"]) {
 
 @media (max-width: 760px) {
   main {
-    padding: var(--page-top-gap) var(--gutter) var(--space-7);
+    margin: 0;
+    padding: var(--page-top-gap) 0 var(--space-7);
     gap: var(--space-5);
   }
 

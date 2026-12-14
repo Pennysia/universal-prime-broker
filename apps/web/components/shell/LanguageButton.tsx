@@ -22,12 +22,12 @@ export function LanguageButton({ initialOpen = false }: { initialOpen?: boolean 
         onClick={toggle}
       >
         <svg
-          width="16"
-          height="16"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.9"
+          strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -35,7 +35,6 @@ export function LanguageButton({ initialOpen = false }: { initialOpen?: boolean 
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
         </svg>
-        <span className={styles["code"]}>EN</span>
       </button>
       {presence.mounted ? (
         <div

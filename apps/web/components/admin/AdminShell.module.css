@@ -583,6 +583,16 @@
   }
 }
 
+@media (max-width: 760px) {
+  .gateMain {
+    padding: var(--space-6) 0;
+  }
+
+  .mainCol > .content {
+    padding: var(--space-4) 0 var(--space-6);
+  }
+}
+
 @media (max-width: 560px) {
   .metricGrid {
     grid-template-columns: minmax(0, 1fr);

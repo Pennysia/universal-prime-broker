@@ -307,21 +307,21 @@
 
 @media (max-width: 760px) {
   .edge .head {
-    padding: 16px calc(var(--gutter) + 42px) 0 var(--gutter);
+    padding: 16px calc(var(--space-4) + 42px) 0 var(--space-4);
   }
 
   .edge .priceRow {
-    padding: 0 var(--gutter);
+    padding: 0 var(--space-4);
   }
 
   .edge .bodyTop {
     margin-top: 0;
-    padding: 10px var(--gutter) 12px;
+    padding: 10px var(--space-4) 12px;
   }
 
   .edge .bookmark {
     top: 14px;
-    right: var(--gutter);
+    right: var(--space-4);
   }
 
   .edge .spark {

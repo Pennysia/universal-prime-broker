@@ -197,9 +197,26 @@ describe("CategoryBar and RootLayout shell", () => {
 
     const langHtml = markup(<LanguageButton initialOpen />);
     expect(langHtml).toContain('aria-label="Language: English"');
-    expect(langHtml).toContain(">EN<");
+    expect(langHtml).toContain('width="20"');
+    expect(langHtml).not.toContain(">EN<");
     expect(langHtml).toContain(">English<");
     expect(langHtml).not.toMatch(/ style\s*=/);
+
+    const themeHtml = markup(<ThemeToggle />);
+    expect(themeHtml).toContain('width="20"');
+    expect(themeHtml).not.toMatch(/ style\s*=/);
+
+    const langCss = readFileSync(join(import.meta.dirname, "LanguageButton.module.css"), "utf8");
+    const themeCss = readFileSync(join(import.meta.dirname, "ThemeToggle.module.css"), "utf8");
+    expect(langCss).toContain("background: transparent;");
+    expect(langCss).not.toContain("background: var(--well);");
+    expect(themeCss).toContain("background: transparent;");
+    expect(themeCss).not.toContain("background: var(--well);");
+
+    const tokensCss = readFileSync(join(import.meta.dirname, "../../styles/tokens.css"), "utf8");
+    const globalsCss = readFileSync(join(import.meta.dirname, "../../app/globals.css"), "utf8");
+    expect(tokensCss).toContain("--gutter: 0px;");
+    expect(globalsCss).toContain("padding: var(--page-top-gap) 0 var(--space-7);");
 
     const layoutSource = readFileSync(join(import.meta.dirname, "../../app/layout.tsx"), "utf8");
     expect(layoutSource.indexOf("<WalletButton />")).toBeLessThan(
