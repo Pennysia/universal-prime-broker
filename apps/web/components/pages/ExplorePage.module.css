@@ -11,7 +11,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-top: var(--space-2);
+  margin-top: var(--space-6);
+  margin-bottom: calc(var(--space-4) * -1);
   flex-wrap: wrap;
 }
 
@@ -43,8 +44,8 @@
 }
 
 .stickySentinel {
-  height: 1px;
-  margin-top: -1px;
+  height: 0;
+  margin-top: calc(var(--space-5) * -1);
   pointer-events: none;
 }
 
