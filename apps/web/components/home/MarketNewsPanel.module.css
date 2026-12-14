@@ -247,6 +247,12 @@
   }
 }
 
+@media (max-width: 760px) {
+  .head {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (max-width: 640px) {
   .grid {
     grid-template-columns: 1fr;

@@ -73,3 +73,11 @@
   border-top: 1px solid var(--border);
   font-size: var(--text-sm);
 }
+
+@media (max-width: 760px) {
+  .header,
+  .section,
+  .links {
+    padding-inline: var(--space-3);
+  }
+}

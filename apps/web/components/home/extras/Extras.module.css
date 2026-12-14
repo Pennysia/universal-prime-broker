@@ -570,6 +570,11 @@
 }
 
 @media (max-width: 760px) {
+  .sectorHeader,
+  .railHead {
+    padding-inline: var(--space-3);
+  }
+
   .announceBar {
     justify-content: flex-start;
     padding: var(--space-2) calc(var(--space-4) + 32px) var(--space-2) var(--space-4);

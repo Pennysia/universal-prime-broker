@@ -1786,6 +1786,12 @@
 }
 
 @media (max-width: 760px) {
+  .header,
+  .pfHead,
+  .tabs {
+    padding-inline: var(--space-3);
+  }
+
   .colHideSm {
     display: none;
   }

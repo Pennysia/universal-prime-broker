@@ -75,3 +75,10 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+@media (max-width: 760px) {
+  .pageHeader,
+  .head {
+    padding-inline: var(--space-3);
+  }
+}

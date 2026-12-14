@@ -416,6 +416,12 @@
   }
 }
 
+@media (max-width: 760px) {
+  .head {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (max-width: 560px) {
   .mapLink {
     padding: var(--space-3);

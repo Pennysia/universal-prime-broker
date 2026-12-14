@@ -677,6 +677,12 @@
 }
 
 @media (max-width: 760px) {
+  .header,
+  .crumbs,
+  .sectionHeading {
+    padding-inline: var(--space-3);
+  }
+
   .tabCapsules,
   .barDivider {
     display: none;
@@ -687,6 +693,11 @@
     justify-content: space-between;
     gap: 6px;
     min-height: 46px;
+    padding-inline: var(--space-3);
+  }
+
+  .stickyBarStuck {
+    padding-inline: var(--space-3);
   }
 
   .barLeft {

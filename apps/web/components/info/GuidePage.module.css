@@ -328,6 +328,13 @@
   }
 }
 
+@media (max-width: 760px) {
+  .mobileBar,
+  .content {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (max-width: 640px) {
   .factRow {
     grid-template-columns: minmax(0, 1fr);

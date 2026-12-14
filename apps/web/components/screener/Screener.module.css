@@ -1150,3 +1150,9 @@
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+@media (max-width: 760px) {
+  .header {
+    padding-inline: var(--space-3);
+  }
+}

@@ -294,6 +294,11 @@
 }
 
 @media (max-width: 760px) {
+  .header,
+  .section {
+    padding-inline: var(--space-3);
+  }
+
   .prose .section h2 {
     font-size: var(--text-xl);
   }

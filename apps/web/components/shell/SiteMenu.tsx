@@ -39,7 +39,7 @@ function MenuIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** Mobile & tablet hamburger menu (☰): Intro, Watchlist, Portfolio, sun/moon Theme button, and Language. */
+/** Mobile & tablet hamburger menu (☰): Intro, Watchlist, sun/moon Theme button, and Language. */
 export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}) {
   const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: true });
   const shown = open || initialOpen;
@@ -89,13 +89,6 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
                     <path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" />
                   </MenuIcon>
                   Watchlist
-                </Link>
-                <Link role="menuitem" href="/portfolio" className={styles["item"]} onClick={close}>
-                  <MenuIcon>
-                    <rect x="3" y="7" width="18" height="13" rx="2.5" />
-                    <path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 12.5h18" />
-                  </MenuIcon>
-                  Portfolio
                 </Link>
               </fieldset>
             </div>

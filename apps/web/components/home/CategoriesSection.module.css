@@ -151,6 +151,10 @@
   .section {
     margin-block: -20px;
   }
+
+  .head {
+    padding-inline: var(--space-3);
+  }
 }
 
 @media (max-width: 640px) {

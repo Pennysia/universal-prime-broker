@@ -179,4 +179,8 @@
   .shell {
     gap: 20px;
   }
+
+  .crumbs {
+    padding-inline: var(--space-3);
+  }
 }

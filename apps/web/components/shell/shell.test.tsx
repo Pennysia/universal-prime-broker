@@ -185,7 +185,7 @@ describe("CategoryBar and RootLayout shell", () => {
     const siteHtml = markup(<SiteMenu initialOpen />);
     expect(siteHtml).toContain('role="menuitem"');
     expect(siteHtml).toContain(">Intro<");
-    expect(siteHtml).toContain('href="/portfolio"');
+    expect(siteHtml).not.toContain('href="/portfolio"');
     expect(siteHtml).toContain('href="/bookmarks"');
     expect(siteHtml).toContain('aria-label="Toggle color theme"');
     expect(siteHtml).not.toContain("switchKnob");

@@ -282,6 +282,12 @@
   }
 }
 
+@media (max-width: 760px) {
+  .colHead {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (max-width: 640px) {
   .catGrid {
     grid-template-columns: 1fr;

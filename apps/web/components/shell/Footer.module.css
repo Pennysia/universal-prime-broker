@@ -114,3 +114,9 @@
     padding: var(--space-5) var(--gutter) calc(90px + env(safe-area-inset-bottom));
   }
 }
+
+@media (max-width: 760px) {
+  .footer {
+    padding-inline: var(--space-3);
+  }
+}
