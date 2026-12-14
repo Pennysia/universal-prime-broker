@@ -13,6 +13,7 @@ import type { Rpc } from "@upb/solana/types";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { RandomFn } from "../../module";
+import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import { buildPerpsOrder } from "./order-build";
 import { createPerpsOrderStore } from "./order-store";
 import { submitPerpsOrder } from "./order-submit";
@@ -21,7 +22,7 @@ import type {
   PerpsOrderBuildRequest,
   PerpsOrderSubmitRequest,
 } from "./order-types";
-import { type PerpsGuardrailConfig, type PerpsVenueId, SOLANA_NATIVE_PERPS_VENUES } from "./types";
+import { type PerpsVenueId, SOLANA_NATIVE_PERPS_VENUES } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
 export const PERPS_ORDERS_BUILD_PATH = "/api/v1/perps/orders/build";
@@ -139,7 +140,7 @@ const SubmitBodySchema: Schema<PerpsOrderSubmitRequest> = {
 
 export interface PerpsOrderRoutesDeps {
   readonly venues: PerpsVenueRegistry;
-  readonly config: PerpsGuardrailConfig;
+  readonly config: PerpsConfigSource;
   readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction" | "sendTransaction">;
   readonly sender?: Sender | null;
   readonly fetchFn: FetchFn;
@@ -163,7 +164,11 @@ export function createPerpsOrderRoutes(deps: PerpsOrderRoutesDeps): readonly Any
     cache: "no-store",
     deadlineMs: 10_000,
     async handler(ctx) {
-      const built = await buildPerpsOrder({ ...deps, store }, ctx.body, ctx.signal);
+      const built = await buildPerpsOrder(
+        { ...deps, config: resolvePerpsConfig(deps.config), store },
+        ctx.body,
+        ctx.signal,
+      );
       return json(built, 200, "no-store");
     },
   };

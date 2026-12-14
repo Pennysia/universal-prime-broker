@@ -12,6 +12,7 @@ import type { ProviderRegistry } from "@upb/sources/types";
 import type { OrderStore, StoredOrder } from "./apis";
 import { makeMarketPriceLookup, mountPrimeExtensions } from "./extensions-prime";
 import type { AnyRoute } from "./http/types";
+import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
 import type { RandomFn, SwrCacheFactory } from "./module";
 import { createDeliveryTracker, type DeliveryTracker } from "./services/account/delivery";
 import { createAccountRoutes } from "./services/account/routes";
@@ -25,19 +26,13 @@ import { createMarketIntelligenceService } from "./services/market/routes";
 import { createJupiterStatsLoader } from "./services/meta/jupiter-stats";
 import { viewOf } from "./services/orders/view";
 import { createPerpsAccountLoader } from "./services/perps/account";
+import { createLivePerpsConfig } from "./services/perps/module";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
-import {
-  ALL_PERPS_VENUES,
-  type PerpsGuardrailConfig,
-  type PerpsVenueId,
-} from "./services/perps/types";
 import { createPerpsVenueRegistry } from "./services/perps/venues";
 
 const MAX_ORDERS_PER_WALLET = 200;
-const DEFAULT_PERPS_VENUES: readonly PerpsVenueId[] = ALL_PERPS_VENUES;
-const VALID_PERPS_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(ALL_PERPS_VENUES);
 
 export interface ObservedOrders {
   readonly store: OrderStore;
@@ -120,6 +115,7 @@ export interface ExtensionsInput {
   readonly providers: ProviderRegistry;
   readonly cache: SwrCacheFactory;
   readonly observedOrders: ObservedOrders;
+  readonly runtimeConfig?: RuntimeAdminConfig;
 }
 
 export interface MountedExtensions {
@@ -137,16 +133,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const perpsAccount = createPerpsAccountLoader({ ...perpsBase, venues: perpsVenues });
   const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
 
-  const allowedPerpsVenues = ext.perps.allowedVenues.filter((v): v is PerpsVenueId =>
-    VALID_PERPS_VENUES.has(v),
-  );
-  const perpsConfig: PerpsGuardrailConfig = {
-    perpsEnabled: ext.perps.enabled,
-    allowedVenues: allowedPerpsVenues.length > 0 ? allowedPerpsVenues : DEFAULT_PERPS_VENUES,
-    maxLeverage: ext.perps.maxLeverage ?? 20,
-    maxNotionalUsd: ext.perps.maxNotionalUsd ?? 100_000,
-  };
-  const allowedVenueSet = new Set<string>(perpsConfig.allowedVenues);
+  const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });
+  const perpsConfig = createLivePerpsConfig(liveAdmin);
   const listPerps = (signal?: AbortSignal) =>
     perpsVenues.listAll(signal ?? new AbortController().signal);
 
@@ -170,10 +158,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     },
     async getPerpMaxLeverage(signal) {
       const map = new Map<string, number>();
+      const allowedVenueSet = new Set<string>(perpsConfig.allowedVenues);
+      const maxLev = perpsConfig.maxLeverage;
       for (const r of await listPerps(signal)) {
         if (!r.ok || !allowedVenueSet.has(r.venue)) continue;
         for (const m of r.markets) {
-          const cap = Math.floor(Math.min(m.maxLeverage, perpsConfig.maxLeverage));
+          const cap = Math.floor(Math.min(m.maxLeverage, maxLev));
           if (!Number.isFinite(cap) || cap < 2) continue;
           const sym = m.symbol.trim().toUpperCase();
           map.set(sym, Math.max(map.get(sym) ?? 0, cap));

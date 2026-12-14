@@ -11,12 +11,12 @@ import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { PerpsAccountLoader } from "./account";
 import { rankAndAnnotatePreviews, summarizeGuardrails, validatePerpsOrder } from "./guardrails";
+import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import { type L2PerpsVenueId, normalizeBookSymbol, type PerpsOrderbookLoader } from "./orderbook";
 import {
   ALL_PERPS_VENUES,
   L2_PERPS_VENUES,
   PERPS_VENUE_ACTIONS,
-  type PerpsGuardrailConfig,
   type PerpsMarket,
   type PerpsOrderInput,
   type PerpsOrderPreview,
@@ -37,7 +37,7 @@ const VALID_L2_VENUES: ReadonlySet<string> = new Set<L2PerpsVenueId>(L2_PERPS_VE
 
 export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
-  readonly config: PerpsGuardrailConfig;
+  readonly config: PerpsConfigSource;
   readonly orderbook?: PerpsOrderbookLoader;
   readonly account?: PerpsAccountLoader;
 }
@@ -181,15 +181,21 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
     cache: "no-store",
     deadlineMs: 6_000,
     async handler(ctx) {
-      if (!deps.config.perpsEnabled) {
+      const config = resolvePerpsConfig(deps.config);
+      if (!config.perpsEnabled) {
         return errorOf("unavailable", { reason: "perps_disabled" });
       }
-      const targetVenues =
-        ctx.body.venue !== undefined ? [ctx.body.venue] : deps.config.allowedVenues;
-      if (ctx.body.venue !== undefined && !deps.config.allowedVenues.includes(ctx.body.venue)) {
+      const targetVenues = ctx.body.venue !== undefined ? [ctx.body.venue] : config.allowedVenues;
+      if (ctx.body.venue !== undefined && !config.allowedVenues.includes(ctx.body.venue)) {
         return errorOf("policy_refused", {
           code: "venue_not_allowed",
           reason: `Venue '${ctx.body.venue}' is not enabled`,
+        });
+      }
+      if (targetVenues.length === 0) {
+        return errorOf("policy_refused", {
+          code: "venue_not_allowed",
+          reason: "No perpetuals venues are currently enabled",
         });
       }
 
@@ -215,7 +221,7 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       const refusals: { venue: PerpsVenueId; code: PerpsRefusalCode; reason: string }[] = [];
 
       for (const market of matching) {
-        const res = validatePerpsOrder(ctx.body, market, deps.config, ctx.now);
+        const res = validatePerpsOrder(ctx.body, market, config, ctx.now);
         if (res.ok) valid.push(res.preview);
         else refusals.push({ venue: market.venue, code: res.code, reason: res.reason });
       }
@@ -232,7 +238,7 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
         {
           previews,
           refusals,
-          guardrails: summarizeGuardrails(deps.config),
+          guardrails: summarizeGuardrails(config),
           observedAt: ctx.now,
         },
         200,

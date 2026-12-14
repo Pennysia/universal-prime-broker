@@ -14,17 +14,17 @@ import { writableAccounts } from "@upb/solana/tx/policy/check";
 import { unsignedTransaction } from "@upb/solana/tx/serialize";
 import type { Address, Ix, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
+import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import { buildPacificaMessages } from "./order-build-pacifica";
 import { buildVenueInstructions } from "./order-build-tx";
 import { PERPS_TICKET_TTL_MS, type PerpsOrderStore } from "./order-store";
 import type { PerpsOrderBuildRequest, PerpsOrderBuildResponse } from "./order-types";
 import { normalizeBookSymbol } from "./orderbook";
-import type { PerpsGuardrailConfig } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
 export interface PerpsOrderBuildDeps {
   readonly venues: PerpsVenueRegistry;
-  readonly config: PerpsGuardrailConfig;
+  readonly config: PerpsConfigSource;
   readonly store: PerpsOrderStore;
   readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction">;
   readonly fetchFn: FetchFn;
@@ -43,10 +43,11 @@ export async function buildPerpsOrder(
   signal: AbortSignal,
 ): Promise<PerpsOrderBuildResponse> {
   const now = deps.clock.now();
-  if (req.action === "open" && !deps.config.perpsEnabled) {
+  const config = resolvePerpsConfig(deps.config);
+  if (req.action === "open" && !config.perpsEnabled) {
     throw new ApiError("unavailable", "Perpetuals opens are paused", { reason: "perps_disabled" });
   }
-  if (!deps.config.allowedVenues.includes(req.venue)) {
+  if (!config.allowedVenues.includes(req.venue)) {
     throw new ApiError("policy_refused", `Venue '${req.venue}' is not enabled`, {
       code: "venue_not_allowed",
     });
@@ -65,7 +66,7 @@ export async function buildPerpsOrder(
       bookSymbol,
       now,
       venues: deps.venues,
-      config: deps.config,
+      config,
       random: deps.random,
       signal,
     });
@@ -108,7 +109,7 @@ export async function buildPerpsOrder(
     walletAddr,
     now,
     venues: deps.venues,
-    config: deps.config,
+    config,
     fetchFn: deps.fetchFn,
     random: deps.random,
     ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),

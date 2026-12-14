@@ -21,6 +21,7 @@ import type { AnyRoute } from "./http/types";
 import { createCacheFactory } from "./infra/cache";
 import { healthRoutes } from "./infra/health";
 import { crashFields } from "./infra/log";
+import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
 import { createDurableOrderStore } from "./infra/store/durable-orders";
 import { createDurableRateLimiter } from "./infra/store/durable-rate-limit";
 import { isNotImplemented, unwiredCoinGecko, unwiredProviders, unwiredRpc } from "./infra/unwired";
@@ -33,7 +34,10 @@ import type {
   ServiceLookup,
 } from "./module";
 import { MODULES } from "./modules";
+import { createAdminService } from "./services/admin/module";
+import { createOrdersModule } from "./services/orders/module";
 import { createMemoryOrderStore } from "./services/orders/store";
+import { createQuoteModule } from "./services/quote/module";
 import { createMemoryReportStore } from "./services/report/store";
 
 export interface AppDeps {
@@ -52,6 +56,7 @@ export interface AppOverrides {
   providers?: ProviderRegistry;
   orderStore?: OrderStore;
   reportStore?: ReportStore;
+  runtimeConfig?: RuntimeAdminConfig;
   modules?: readonly AppModule<ModuleId>[];
 }
 
@@ -70,18 +75,14 @@ interface Part {
   stop?: () => Promise<void> | void;
 }
 
-function standIn<T>(log: Logger, part: string, make: () => T): T {
-  log.warn("boot.unwired", { part });
-  return make();
-}
-
 /** Calls a factory; a scaffold stub that still throws `not_implemented:` gets the stand-in. */
 function wire<T>(log: Logger, part: string, factory: () => T, fallback: () => T): T {
   try {
     return factory();
   } catch (thrown) {
     if (!isNotImplemented(thrown)) throw thrown;
-    return standIn(log, part, fallback);
+    log.warn("boot.unwired", { part });
+    return fallback();
   }
 }
 
@@ -163,6 +164,8 @@ export async function createApp(
       : null;
   const caches = createCacheFactory({ clock, log, timers });
 
+  const runtimeConfig = overrides.runtimeConfig ?? createRuntimeAdminConfig(config, { log });
+  const startedAt = clock.now();
   const instances = new Map<ModuleId, ModuleInstance<ModuleId>>();
   const { services, seal } = lookup(instances);
   const ctx: ModuleContext = {
@@ -178,7 +181,16 @@ export async function createApp(
     stores,
     services,
   };
-  for (const module of overrides.modules ?? MODULES) {
+  const modules =
+    overrides.modules ??
+    MODULES.map((m) =>
+      m.id === "quote"
+        ? createQuoteModule({ fetch: deps.fetch, runtimeConfig })
+        : m.id === "orders"
+          ? createOrdersModule({ fetch: deps.fetch, runtimeConfig })
+          : m,
+    );
+  for (const module of modules) {
     if (instances.has(module.id)) throw new Error(`module ${module.id} is listed twice`);
     instances.set(module.id, module.create(ctx));
   }
@@ -186,25 +198,26 @@ export async function createApp(
 
   const extensions =
     overrides.modules === undefined
-      ? mountExtensions({
-          config,
-          clock,
-          fetch: deps.fetch,
-          log,
-          random,
-          timers,
-          rpc,
-          coingecko,
-          providers,
-          cache: caches,
-          observedOrders,
+      ? mountExtensions({ ...ctx, fetch: deps.fetch, observedOrders, runtimeConfig })
+      : null;
+  const admin =
+    overrides.modules === undefined
+      ? createAdminService({
+          ...ctx,
+          runtimeConfig,
+          startedAt,
+          orderStore: stores.orders,
+          getProviderMetrics: (id) => {
+            const { fillCount } = observedOrders.delivery.providerMetrics(id);
+            return fillCount > 0 ? { ok: fillCount, errors: 0, avgMs: null } : null;
+          },
         })
       : null;
 
   let draining = false;
   const routes: AnyRoute[] = [
     ...healthRoutes({
-      startedAt: clock.now(),
+      startedAt,
       coingecko,
       rpc,
       caches: () => caches.stats(),
@@ -213,6 +226,7 @@ export async function createApp(
     }),
     ...[...instances.values()].flatMap((instance) => instance.routes),
     ...(extensions?.routes ?? []),
+    ...(admin?.routes ?? []),
   ];
   const router = createRouter({
     routes,

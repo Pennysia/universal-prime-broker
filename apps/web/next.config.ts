@@ -40,7 +40,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ["@upb/core"],
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+      { source: "/internal/admin/:path*", destination: `${apiOrigin}/internal/admin/:path*` },
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

@@ -1,11 +1,13 @@
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
+import { ADMIN_MAX_SLIPPAGE_BPS } from "@upb/core/contract/admin";
 import { encode } from "@upb/core/contract/codec";
 import { QuoteBookSchema } from "@upb/core/contract/quote";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { FetchFn } from "@upb/core/model/runtime";
 import { errorOf } from "../../http/respond";
 import type { Route } from "../../http/types";
+import type { RuntimeAdminConfig } from "../../infra/ops/runtime-config";
 import { createRateLimiter } from "../../infra/rate-limit";
 import type { AppModule } from "../../module";
 import { createRentBook } from "./rent";
@@ -19,6 +21,8 @@ export const QUOTE_WALLET_LIMIT = { perMinute: 90, burst: 25 } as const;
 export interface QuoteModuleOptions {
   /** The fetch providers call through. */
   fetch: FetchFn;
+  /** Optional live operator config enforcing pausedSources and maxSlippageBps. */
+  runtimeConfig?: Pick<RuntimeAdminConfig, "getRules">;
 }
 
 /** GET /api/v1/quote, the quote cache and the API orders uses. */
@@ -38,6 +42,10 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         coingecko: ctx.coingecko as CoinGecko & Partial<CoinGeckoExtras>,
         clock: ctx.clock,
       });
+      const staticRules = {
+        pausedSources: [...ctx.config.extensions.ops.pausedSources],
+        maxSlippageBps: ADMIN_MAX_SLIPPAGE_BPS,
+      };
       const service = createQuoteService({
         fetch: options.fetch,
         clock: ctx.clock,
@@ -49,6 +57,7 @@ export function createQuoteModule(options: QuoteModuleOptions): AppModule<"quote
         rent,
         senderOn: ctx.config.solana.senderUrl !== null,
         resolveToken: (m) => resolver.resolve(m),
+        getRules: () => options.runtimeConfig?.getRules() ?? staticRules,
       });
       const walletLimiter = createRateLimiter({ clock: ctx.clock });
 

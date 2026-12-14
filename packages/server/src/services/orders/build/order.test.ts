@@ -1,9 +1,11 @@
+import { parseConfig } from "@upb/config/parse";
 import { decode } from "@upb/core/contract/codec";
 import { BuildTicketSchema } from "@upb/core/contract/order";
-import { raw, type UnixMs } from "@upb/core/model/amount";
+import { priceE18, raw, type UnixMs } from "@upb/core/model/amount";
+import { ApiError } from "@upb/core/model/errors";
 import { TOKEN_PROGRAM } from "@upb/solana/constants";
 import { deriveAta } from "@upb/solana/tx/ata";
-import type { SwapParts } from "@upb/solana/types";
+import type { ProtocolFeeTransfer, SwapParts } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
@@ -11,6 +13,11 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import type { PrioritySample, QuotedOffer } from "../../../apis";
 import { errorCode, jsonPost, routeHarness } from "../../../http/testing";
+import { WalletDailyTracker } from "../../../infra/ops/controls";
+import {
+  createRuntimeAdminConfig,
+  type RuntimeAdminConfig,
+} from "../../../infra/ops/runtime-config";
 import { createContextBook } from "../context";
 import { buildRoute } from "../routes";
 import { createMemoryOrderStore } from "../store";
@@ -22,17 +29,27 @@ import {
   QUOTE_ID,
   quotedOffer,
   routerParts,
+  SOL,
   SOL_LEG,
   USDC,
   USDC_LEG,
 } from "../testing";
 import { fakeChain } from "../testing-chain";
 import { asAddress } from "../testing-world";
-import { buildOrder } from "./order";
+import { buildOrder, enforceProtocolFeeCap } from "./order";
 
 const TAKER = testKeypair().wallet;
 
-async function setup(options: { parts?: Partial<SwapParts>; quoted?: boolean } = {}) {
+async function setup(
+  options: {
+    parts?: Partial<SwapParts>;
+    quoted?: boolean;
+    runtimeConfig?: RuntimeAdminConfig;
+    walletTracker?: WalletDailyTracker;
+    sellUsdPrice?: bigint;
+    gasless?: boolean;
+  } = {},
+) {
   const clock = fixedClock();
   const log = captureLog();
   const chain = await fakeChain({
@@ -45,7 +62,25 @@ async function setup(options: { parts?: Partial<SwapParts>; quoted?: boolean } =
   const provider = fakeProvider(async () => ({ ok: true, parts }));
   const samples: PrioritySample[] = [];
   const loads: [string, string, UnixMs][] = [];
-  const quoted = options.quoted === false ? null : quotedOffer(clock.now());
+  const baseQuoted = options.quoted === false ? null : quotedOffer(clock.now());
+  const quoted: QuotedOffer | null =
+    baseQuoted === null || options.sellUsdPrice === undefined
+      ? baseQuoted
+      : {
+          ...baseQuoted,
+          book: {
+            ...baseQuoted.book,
+            reference: {
+              ...baseQuoted.book.reference,
+              sell: {
+                value: { value: priceE18(options.sellUsdPrice), base: SOL, quote: "usd" },
+                source: { id: "coingecko", endpoint: "simple/price" },
+                observedAt: clock.now(),
+                fetchedAt: clock.now(),
+              },
+            },
+          },
+        };
   const quote = {
     loadQuotedOffer: (quoteId: string, offerId: string, now: UnixMs): QuotedOffer | null => {
       loads.push([quoteId, offerId, now]);
@@ -56,26 +91,32 @@ async function setup(options: { parts?: Partial<SwapParts>; quoted?: boolean } =
     },
   };
   const store = createMemoryOrderStore({ clock });
-  const route = buildRoute((body, signal, now) =>
-    buildOrder(
-      {
-        quote: () => quote,
-        providers: { get: (id) => (id === "jupiter" ? provider : null) },
-        rpc: chain,
-        fetch: async () => {
-          throw new Error("no network in tests");
+  const route = buildRoute(
+    (body, signal, now) =>
+      buildOrder(
+        {
+          quote: () => quote,
+          providers: { get: (id) => (id === "jupiter" ? provider : null) },
+          rpc: chain,
+          fetch: async () => {
+            throw new Error("no network in tests");
+          },
+          clock,
+          log,
+          random: (n) => new Uint8Array(n).fill(5),
+          senderOn: true,
+          rent: (size) => chain.getMinimumBalanceForRentExemption(size),
+          store,
+          contexts: createContextBook({ clock }),
+          ...(options.runtimeConfig === undefined ? {} : { runtimeConfig: options.runtimeConfig }),
+          ...(options.walletTracker === undefined ? {} : { walletTracker: options.walletTracker }),
         },
-        clock,
-        log,
-        random: (n) => new Uint8Array(n).fill(5),
-        senderOn: true,
-        rent: (size) => chain.getMinimumBalanceForRentExemption(size),
-        store,
-        contexts: createContextBook({ clock }),
-      },
-      body,
-      { signal, now },
-    ),
+        body,
+        { signal, now, ...(options.gasless === undefined ? {} : { gasless: options.gasless }) },
+      ),
+    options.runtimeConfig === undefined
+      ? undefined
+      : { isOrdersPaused: () => options.runtimeConfig?.getRules().ordersPaused === true },
   );
   const app = routeHarness(route, { clock, log, timers: fakeTimers(clock) });
   return { app, chain, clock, samples, loads, store, provider, route, log };
@@ -145,5 +186,77 @@ describe("POST /api/v1/orders", () => {
     const response = await app.fetch(post());
     expect(response.status).toBe(503);
     expect(await errorCode(response)).toBe("simulation_unavailable");
+  });
+
+  it("enforces live RuntimeAdminConfig pause, source, slippage, USD caps, and gasless rules", async () => {
+    const runtimeConfig = createRuntimeAdminConfig(parseConfig({}), { persistPath: null });
+    const walletTracker = new WalletDailyTracker();
+    // 1 SOL @ $150 USD
+    const { app, clock } = await setup({
+      runtimeConfig,
+      walletTracker,
+      sellUsdPrice: 150n * 10n ** 18n,
+    });
+
+    // Kill switch pauses builds immediately
+    runtimeConfig.setOrdersPaused(true, "ops", clock.now());
+    const pausedRes = await app.fetch(post());
+    expect(pausedRes.status).toBe(503);
+    expect(await errorCode(pausedRes)).toBe("unavailable");
+
+    // Resume and pause jupiter source
+    runtimeConfig.setOrdersPaused(false, "ops", clock.now());
+    runtimeConfig.toggleSource("jupiter", true, "spot", "ops", clock.now());
+    const sourceRes = await app.fetch(post());
+    expect(sourceRes.status).toBe(422);
+    expect(await errorCode(sourceRes)).toBe("policy_refused");
+
+    // Resume jupiter and tighten maxSlippageBps below quote's 50 bps
+    runtimeConfig.toggleSource("jupiter", false, "spot", "ops", clock.now());
+    runtimeConfig.patch({ maxSlippageBps: 25 }, "ops", clock.now());
+    const slipRes = await app.fetch(post());
+    expect(slipRes.status).toBe(422);
+    expect(await errorCode(slipRes)).toBe("policy_refused");
+
+    // Restore slippage and tighten maxOrderUsd below $150
+    runtimeConfig.patch({ maxSlippageBps: 1000, maxOrderUsd: 100 }, "ops", clock.now());
+    const capRes = await app.fetch(post());
+    expect(capRes.status).toBe(422);
+    expect(await errorCode(capRes)).toBe("policy_refused");
+
+    // Raise per-order cap and set walletDailyUsd = $200: 1st order ($150) passes, 2nd ($300) refused
+    runtimeConfig.patch({ maxOrderUsd: 500, walletDailyUsd: 200 }, "ops", clock.now());
+    const dailySetup = await setup({
+      runtimeConfig,
+      walletTracker,
+      sellUsdPrice: 150n * 10n ** 18n,
+    });
+    expect((await dailySetup.app.fetch(post())).status).toBe(200);
+    const dailyRes = await dailySetup.app.fetch(post());
+    expect(dailyRes.status).toBe(422);
+    expect(await errorCode(dailyRes)).toBe("policy_refused");
+
+    // Gasless disabled fails closed when gasless execution is requested
+    const gaslessSetup = await setup({ runtimeConfig, gasless: true });
+    const gaslessRes = await gaslessSetup.app.fetch(post());
+    expect(gaslessRes.status).toBe(422);
+    expect(await errorCode(gaslessRes)).toBe("policy_refused");
+  });
+
+  it("enforces live maxProtocolFeeBps <= 100 on protocol fee transfers", () => {
+    const fee: ProtocolFeeTransfer = {
+      kind: "input_sol",
+      destination: asAddress(TAKER),
+      amount: raw(5_000_000n), // 50 bps of 1 SOL (1e9)
+    };
+    expect(() => enforceProtocolFeeCap(fee, 1_000_000_000n, 100_000_000n, 100)).not.toThrow();
+    expect(() => enforceProtocolFeeCap(fee, 1_000_000_000n, 100_000_000n, 50)).not.toThrow();
+    expect(() => enforceProtocolFeeCap(fee, 1_000_000_000n, 100_000_000n, 49)).toThrow(ApiError);
+    expect(() => enforceProtocolFeeCap(fee, 1_000_000_000n, 100_000_000n, 0)).toThrow(ApiError);
+    // Hard ceiling 100 bps even if caller passed > 100
+    const overCeiling: ProtocolFeeTransfer = { ...fee, amount: raw(11_000_000n) }; // 110 bps
+    expect(() => enforceProtocolFeeCap(overCeiling, 1_000_000_000n, 100_000_000n, 500)).toThrow(
+      ApiError,
+    );
   });
 });

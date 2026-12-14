@@ -44,6 +44,14 @@ export interface WalletLimitOptions {
   store?: Pick<OrderStore, "inFlight" | "get">;
   /** Maximum concurrent in-flight orders per wallet (default MAX_IN_FLIGHT_PER_WALLET). */
   maxInFlightPerWallet?: number;
+  /** Live kill-switch check; refuses new builds and built-order submissions when true. */
+  isOrdersPaused?: () => boolean;
+}
+
+function ordersPausedError(): ApiError {
+  return new ApiError("unavailable", "Order execution is paused by operator controls", {
+    reason: "orders_paused",
+  });
 }
 
 function walletBusy(limit: number): ApiError {
@@ -81,6 +89,7 @@ export function buildRoute(
     cache: "no-store",
     deadlineMs: ORDER_WRITE_DEADLINE_MS,
     async handler(ctx) {
+      if (options?.isOrdersPaused?.() === true) throw ordersPausedError();
       const wallet = ctx.body.taker;
       const inFlight = options?.store?.inFlight().filter((o) => o.taker === wallet).length ?? 0;
       const active = activeBuilds.get(wallet) ?? 0;
@@ -126,6 +135,7 @@ export function submitRoute(
       let gatedWallet: string | null = null;
       // Only gate new submissions (state === "built"); idempotent repeats always pass.
       if (order !== null && order.state === "built") {
+        if (options?.isOrdersPaused?.() === true) throw ordersPausedError();
         const wallet = order.taker;
         const ids = new Set(
           options?.store

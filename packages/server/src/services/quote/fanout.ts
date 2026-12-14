@@ -23,6 +23,8 @@ export interface FanoutDeps {
   clock: Clock;
   log: Logger;
   timers: Timers;
+  /** Live paused spot provider IDs to skip without calling upstream. */
+  pausedSources?: ReadonlySet<string>;
 }
 
 export interface FanoutLimits {
@@ -75,8 +77,12 @@ export function fanOut(
   signal: AbortSignal,
   limits: FanoutLimits = { softMs: SOFT_DEADLINE_MS, hardMs: HARD_DEADLINE_MS },
 ): Promise<FanoutResult> {
-  const { clock, timers, log } = deps;
-  const slots: Slot[] = providers.map((provider) => ({
+  const { clock, timers, log, pausedSources } = deps;
+  const activeProviders =
+    pausedSources !== undefined && pausedSources.size > 0
+      ? providers.filter((provider) => !pausedSources.has(provider.id.toLowerCase()))
+      : providers;
+  const slots: Slot[] = activeProviders.map((provider) => ({
     provider,
     controller: new AbortController(),
     started: clock.now(),

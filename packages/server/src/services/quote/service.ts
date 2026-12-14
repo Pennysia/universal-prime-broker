@@ -6,6 +6,7 @@
  * provider's status in the detail.
  */
 import type { CoinGecko } from "@upb/coingecko/types";
+import type { AdminPolicyRules } from "@upb/core/contract/admin";
 import { quoteKey } from "@upb/core/contract/quote-key";
 import { ApiError } from "@upb/core/model/errors";
 import type { ProviderId, ProviderStatus, QuoteBook, QuoteRequest } from "@upb/core/model/offer";
@@ -33,6 +34,8 @@ export interface QuoteServiceDeps {
   senderOn: boolean;
   /** Optional dynamic token resolver for verified Solana ecosystem tokens beyond REVIEWED_TOKENS. */
   resolveToken?: AsyncTokenLookup;
+  /** Optional live operator policy reader for pausedSources and maxSlippageBps. */
+  getRules?: () => Pick<AdminPolicyRules, "pausedSources" | "maxSlippageBps">;
 }
 
 export interface QuoteService extends QuoteApi {
@@ -51,15 +54,23 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
   /** The newest compute-unit price a build measured; quotes use it while ≤ 60 s old. */
   let sample: PrioritySample | null = null;
 
-  const load = async (request: QuoteRequest, pair: Pair): Promise<QuoteEntry> => {
+  const load = async (
+    request: QuoteRequest,
+    pair: Pair,
+    pausedSources: ReadonlySet<string>,
+  ): Promise<QuoteEntry> => {
     // The load belongs to the cache, not to the first caller: a caller that leaves does not
     // cut it short for the others; the hard deadline bounds it for everyone.
     const controller = new AbortController();
     const cap = timers.setTimeout(() => controller.abort(), HARD_DEADLINE_MS);
     try {
       const sell = { mint: request.sell, raw: request.amount };
+      const activeProviders =
+        pausedSources.size === 0
+          ? deps.providers.list()
+          : deps.providers.list().filter((p) => !pausedSources.has(p.id.toLowerCase()));
       const [fan, market] = await Promise.all([
-        fanOut(deps.providers.list(), request, deps, controller.signal),
+        fanOut(activeProviders, request, { ...deps, pausedSources }, controller.signal),
         loadReference(deps, sell, pair, controller.signal),
       ]);
       for (const outcome of fan.outcomes) lastStatus.set(outcome.provider, outcome.status);
@@ -94,11 +105,29 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
 
   return {
     async quote(request): Promise<QuoteBook> {
+      const rules = deps.getRules?.();
+      if (rules !== undefined && request.slippageBps > rules.maxSlippageBps) {
+        throw new ApiError("policy_refused", "Requested slippage exceeds operator maximum", {
+          reason: "max_slippage_exceeded",
+          maxSlippageBps: rules.maxSlippageBps,
+        });
+      }
+      const paused =
+        rules === undefined
+          ? []
+          : [
+              ...new Set(
+                rules.pausedSources.map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0),
+              ),
+            ].sort();
+      const pausedSet = new Set(paused);
       const pair =
         deps.resolveToken !== undefined
           ? await requirePairAsync(request, deps.resolveToken)
           : requirePair(request);
-      const entry = await cache.get(quoteKey(request), () => load(request, pair));
+      const key =
+        paused.length === 0 ? quoteKey(request) : `${quoteKey(request)}|p=${paused.join(",")}`;
+      const entry = await cache.get(key, () => load(request, pair, pausedSet));
       return entry.book;
     },
     /**

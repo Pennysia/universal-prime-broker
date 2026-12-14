@@ -254,4 +254,20 @@ describe("fanOut", () => {
       outcomes: [],
     });
   });
+
+  it("skips providers listed in pausedSources without calling upstream", async () => {
+    const { deps } = setup();
+    const jup = provider("jupiter", async () => ok("jupiter", 100n));
+    const ray = provider("raydium", async () => ok("raydium", 99n));
+    const result = await fanOut(
+      [jup, ray],
+      REQUEST,
+      { ...deps, pausedSources: new Set(["jupiter"]) },
+      new AbortController().signal,
+    );
+    expect(jup.signals).toHaveLength(0);
+    expect(ray.signals).toHaveLength(1);
+    expect(result.quotes.map((q) => q.provider)).toEqual(["raydium"]);
+    expect(result.outcomes.map((o) => o.provider)).toEqual(["raydium"]);
+  });
 });

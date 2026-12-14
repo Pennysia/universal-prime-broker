@@ -23,6 +23,13 @@ export interface OperatorControls {
   readonly walletDailyUsd: number | null;
 }
 
+/** Static controls snapshot or live getter backed by RuntimeAdminConfig. */
+export type OperatorControlsSource = OperatorControls | (() => OperatorControls);
+
+export function resolveOperatorControls(source: OperatorControlsSource): OperatorControls {
+  return typeof source === "function" ? source() : source;
+}
+
 export type OrderBlockReason =
   | "orders_paused"
   | "source_paused"

@@ -4,6 +4,8 @@
  */
 import type { FetchFn } from "@upb/core/model/runtime";
 import { createSender } from "@upb/solana/send/sender";
+import { WalletDailyTracker } from "../../infra/ops/controls";
+import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "../../infra/ops/runtime-config";
 import type { AppModule } from "../../module";
 import { createOrdersApi } from "./api";
 import { createLegResolver } from "./build/mint-leg";
@@ -21,6 +23,8 @@ export interface OrdersModuleOptions {
   fetch: FetchFn;
   /** Optional cap on retained build contexts (default MAX_CONTEXTS). */
   maxContexts?: number;
+  /** Optional live operator config enforcing pause, source, USD caps, fee & slippage rules. */
+  runtimeConfig?: Pick<RuntimeAdminConfig, "getRules" | "toOperatorControls">;
 }
 
 export function createOrdersModule(options: OrdersModuleOptions): AppModule<"orders"> {
@@ -46,6 +50,10 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               timers: ctx.timers,
               log: ctx.log,
             });
+      const liveConfig =
+        options.runtimeConfig ?? createRuntimeAdminConfig(ctx.config, { persistPath: null });
+      const walletTracker = new WalletDailyTracker();
+      const isOrdersPaused = () => liveConfig.getRules().ordersPaused;
       const build = buildRoute(
         (body, signal, now) =>
           buildOrder(
@@ -63,11 +71,13 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               resolveLeg,
               store: ctx.stores.orders,
               contexts,
+              runtimeConfig: liveConfig,
+              walletTracker,
             },
             body,
             { signal, now },
           ),
-        { store: ctx.stores.orders },
+        { store: ctx.stores.orders, isOrdersPaused },
       );
       const receipts = createReceiptQueue({
         rpc: ctx.rpc,
@@ -105,7 +115,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
           );
           return viewOf(order, now);
         },
-        { store: ctx.stores.orders },
+        { store: ctx.stores.orders, isOrdersPaused },
       );
       const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
       const read = viewRoute((id) => api.get(id));

@@ -38,6 +38,7 @@ export const DECLARED_EVENTS = {
   "boot.stopping": ["signal"],
   "boot.stopped": ["ms"],
   "boot.failed": ["stage", "errorClass", "errorCode"],
+  "boot.admin_overrides_invalid": ["reason"],
   "upstream.call": ["host", "provider", "endpoint", "status", "ms", "outcome"],
   "upstream.cache_refresh_failed": ["cache", "errorClass", "errorCode"],
   "plan.resolved": ["plan"],
