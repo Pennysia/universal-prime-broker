@@ -19,7 +19,6 @@ export interface PrimaryNavProps {
 
 const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set([
   "/explore",
-  "/screener",
   "/category/trending",
   "/category/hot",
   "/category/gainers",

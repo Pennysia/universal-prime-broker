@@ -6,20 +6,6 @@ import type { ExploreSort } from "../home/MarketTools";
 
 export type ExploreFeedTab = "all" | "trending" | "hot" | "gainers" | "losers" | "new";
 export type ExploreCategoryFilter = "all" | TokenCategory;
-export type ExploreWorkspaceTab = "tokens" | "screener";
-
-export function parseExploreWorkspace(raw: string | null | undefined): ExploreWorkspaceTab {
-  const v = (raw ?? "").trim().toLowerCase();
-  if (v === "screener" || v === "pools" || v === "universe" || v === "log") return "screener";
-  return "tokens";
-}
-
-export function parseScreenerSubMode(raw: string | null | undefined): "pools" | "tokens" | "log" {
-  const v = (raw ?? "").trim().toLowerCase();
-  if (v === "universe" || v === "tokens") return "tokens";
-  if (v === "log") return "log";
-  return "pools";
-}
 
 export const EXPLORE_FEED_TABS: readonly {
   readonly id: ExploreFeedTab;
@@ -183,15 +169,11 @@ export function buildExploreUrl(
   feed: ExploreFeedTab,
   category: ExploreCategoryFilter,
   verifiedOnly = false,
-  workspace: ExploreWorkspaceTab = "tokens",
 ): string {
   const qs = new URLSearchParams();
-  if (workspace !== "tokens") qs.set("view", workspace);
-  if (workspace === "tokens") {
-    if (feed !== "all") qs.set("tab", feed);
-    if (category !== "all") qs.set("cat", category);
-    if (verifiedOnly) qs.set("verified", "1");
-  }
+  if (feed !== "all") qs.set("tab", feed);
+  if (category !== "all") qs.set("cat", category);
+  if (verifiedOnly) qs.set("verified", "1");
   const q = qs.toString();
   return q.length > 0 ? `/explore?${q}` : "/explore";
 }

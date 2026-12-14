@@ -7,48 +7,6 @@
   gap: var(--space-5);
 }
 
-.modeSwitch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-}
-
-.modeTab {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
-}
-
-.modeTab:hover {
-  color: var(--text);
-}
-
-.modeTabActive,
-.modeTabActive:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.hiddenPanel {
-  display: none;
-}
-
 .sectionHead {
   display: flex;
   align-items: center;

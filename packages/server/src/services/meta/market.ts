@@ -40,7 +40,6 @@ function emptyTokenMarket(token: TokenInfo): TokenMarket {
     liquidityUsd: null,
     buySharePct: null,
     volumeChange24hPct: null,
-    createdAt: null,
     sparkline7d: null,
     observedAt: null,
   };
@@ -66,7 +65,6 @@ function mapToken(
       liquidityUsd: jup?.liquidityUsd ?? null,
       buySharePct: jup?.buySharePct ?? null,
       volumeChange24hPct: jup?.volumeChange24hPct ?? null,
-      createdAt: jup?.createdAt ?? null,
     };
   }
   return {
@@ -83,7 +81,6 @@ function mapToken(
     liquidityUsd: jup?.liquidityUsd ?? null,
     buySharePct: jup?.buySharePct ?? null,
     volumeChange24hPct: jup?.volumeChange24hPct ?? null,
-    createdAt: jup?.createdAt ?? null,
     sparkline7d: item.sparkline7d,
     observedAt: item.observedAt,
   };

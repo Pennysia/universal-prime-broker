@@ -16,17 +16,14 @@ import {
   LiquidityPopover,
   ProvidersPopover,
 } from "./TokenOnchainPopovers";
-import { AgePopover, ScorePopover } from "./TokenScorePopovers";
 
 export type TokenMetricKind =
-  | "score"
   | "price"
   | "change"
   | "mcap"
   | "volume"
   | "buyFlow"
   | "liquidity"
-  | "age"
   | "holders"
   | "providers";
 
@@ -36,14 +33,12 @@ const CELL_META: Readonly<
     { readonly title: string; readonly align: "left" | "center" | "right"; readonly wide?: boolean }
   >
 > = {
-  score: { title: "Pennysia score", align: "left" },
   price: { title: "Price details", align: "left" },
   change: { title: "Price change", align: "center" },
   mcap: { title: "Market cap", align: "center" },
   volume: { title: "24h volume", align: "center" },
   buyFlow: { title: "Buy flow", align: "center" },
   liquidity: { title: "Liquidity", align: "right" },
-  age: { title: "Pool age", align: "right" },
   holders: { title: "Holders", align: "right" },
   providers: { title: "Eligible providers", align: "right", wide: true },
 };
@@ -67,8 +62,6 @@ export function TokenMetricCell({
   const cfg = CELL_META[metric];
   const renderContent = () => {
     switch (metric) {
-      case "score":
-        return <ScorePopover token={token} />;
       case "price":
         return <PricePopover token={token} />;
       case "change":
@@ -81,8 +74,6 @@ export function TokenMetricCell({
         return <BuyFlowPopover token={token} />;
       case "liquidity":
         return <LiquidityPopover token={token} />;
-      case "age":
-        return <AgePopover token={token} />;
       case "holders":
         return <HoldersPopover token={token} />;
       case "providers":

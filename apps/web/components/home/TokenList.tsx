@@ -8,7 +8,6 @@ import {
   formatCompactCount,
   formatUsd,
 } from "../../lib/market/catalog";
-import { formatTokenAge, scoreEnrichedToken, tokenAgeHours } from "../../lib/market/token-score";
 import { tokenPath } from "../../lib/providers/catalog";
 import { eligibleProvidersForToken } from "../../lib/providers/token-eligibility";
 import { cx } from "../../lib/ui/cx";
@@ -23,14 +22,15 @@ import {
 } from "../pages/explore-launchpad";
 import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { ProviderLogoStack } from "../ui/ProviderLogoStack";
+import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenList.module.css";
-import { TokenListHeader } from "./TokenListHeader";
 import { TokenMetricCell } from "./TokenMetricCell";
 import {
+  LIST_SORT_LABELS,
   type ListColumnSort,
   type ListSortKey,
   nextListSort,
@@ -40,6 +40,39 @@ import {
 export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
 export const LIST_DOT_GRID = { cols: 30, rows: 9, scale: 0.55 } as const;
 
+function SortHead({
+  col,
+  className,
+  sort,
+  onSort,
+}: {
+  readonly col: ListSortKey;
+  readonly className?: string;
+  readonly sort: ListColumnSort | null;
+  readonly onSort: ((key: ListSortKey) => void) | undefined;
+}) {
+  const label = LIST_SORT_LABELS[col];
+  if (onSort === undefined) {
+    return <span className={cx(styles["end"], className)}>{label}</span>;
+  }
+  const active = sort?.key === col;
+  const dirLabel = active ? (sort?.dir === "asc" ? ", smallest first" : ", biggest first") : "";
+  return (
+    <span className={cx(styles["end"], className)}>
+      <button
+        type="button"
+        className={cx(styles["sortBtn"], active && styles["sortBtnActive"])}
+        aria-pressed={active}
+        aria-label={`Sort by ${label}${dirLabel}`}
+        onClick={() => onSort(col)}
+      >
+        <span>{label}</span>
+        <SortTriangles dir={active ? (sort?.dir ?? null) : null} />
+      </button>
+    </span>
+  );
+}
+
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
   readonly sort?: ListColumnSort | null;
@@ -47,17 +80,9 @@ export interface TokenListProps {
   readonly onResetSort?: () => void;
   readonly activeProviders?: readonly ProviderId[] | null;
   readonly onInspectSafety?: (token: LaunchpadToken) => void;
-  /** Includes sortable Pennysia Score (0–100) and pool Age columns (used on /explore). */
-  readonly showScoreAndAge?: boolean;
 }
 
-function scoreToneClass(score: number | null, failed: boolean): string {
-  if (score === null) return styles["muted"] ?? "";
-  if (failed || score < 45) return styles["scoreBad"] ?? "";
-  return score >= 70 ? (styles["scoreGood"] ?? "") : (styles["scoreWarn"] ?? "");
-}
-
-/** Sortable market list with interactive column hover popovers and token-specific providers. */
+/** 12-column sortable market list with interactive column hover popovers and token-specific providers. */
 export function TokenList({
   tokens,
   sort = null,
@@ -65,21 +90,55 @@ export function TokenList({
   onResetSort,
   activeProviders = null,
   onInspectSafety,
-  showScoreAndAge = false,
 }: TokenListProps) {
   const hasLaunchpad = tokens.some((t) => t.launchpad != null);
-  const rowCls = cx(styles["row"], showScoreAndAge && styles["rowScored"]);
-
   return (
     <div className={styles["list"]}>
-      <TokenListHeader
-        rowCls={rowCls}
-        sort={sort}
-        onSort={onSort}
-        onResetSort={onResetSort}
-        hasLaunchpad={hasLaunchpad}
-        showScoreAndAge={showScoreAndAge}
-      />
+      <div className={cx(styles["row"], styles["head"])}>
+        <span aria-hidden="true" />
+        <span className={styles["hideSm"]}>
+          {onResetSort !== undefined ? (
+            <button
+              type="button"
+              className={cx(
+                styles["sortBtn"],
+                styles["rankSortBtn"],
+                sort === null && styles["sortBtnActive"],
+              )}
+              aria-label="Reset sort to default order"
+              title="Reset to default order"
+              onClick={onResetSort}
+            >
+              <span>#</span>
+              <SortTriangles dir={sort === null ? "asc" : null} />
+            </button>
+          ) : (
+            "#"
+          )}
+        </span>
+        <span>Token</span>
+        <SortHead col="price" sort={sort} onSort={onSort} />
+        <SortHead col="change24h" sort={sort} onSort={onSort} />
+        {(["marketCap", "volume24h", "buyShare", "liquidity"] as const).map((col) => (
+          <SortHead
+            key={col}
+            col={col}
+            className={styles["hideMd"] ?? ""}
+            sort={sort}
+            onSort={onSort}
+          />
+        ))}
+        <SortHead
+          col="holders"
+          className={cx(styles["hideMd"], styles["hideLg"])}
+          sort={sort}
+          onSort={onSort}
+        />
+        <span className={cx(styles["end"], styles["hideSm"])}>
+          {hasLaunchpad ? "Safety" : "Chart"}
+        </span>
+        <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>Providers</span>
+      </div>
 
       <ol className={styles["rows"]}>
         {tokens.map((token, idx) => {
@@ -94,12 +153,10 @@ export function TokenList({
               ? `${token.name} · ${formatDexName(launchpad.dex)} · ${formatLaunchpadAge(launchpad.createdAt, launchpad.observedAt)}`
               : token.name;
           const eligible = eligibleProvidersForToken(token, activeProviders);
-          const ev = showScoreAndAge ? scoreEnrichedToken(token) : null;
-          const ageText = showScoreAndAge ? formatTokenAge(tokenAgeHours(token)) : null;
 
           return (
             <li key={token.mint} className={styles["item"]}>
-              <div className={cx(rowCls, styles["launchpadRow"])}>
+              <div className={cx(styles["row"], styles["launchpadRow"])}>
                 <span aria-hidden="true" />
                 <span className={cx(styles["muted"], styles["num"], styles["hideSm"])}>
                   {idx + 1}
@@ -130,21 +187,6 @@ export function TokenList({
                     <span className={styles["name"]}>{subtitle}</span>
                   </span>
                 </span>
-                {showScoreAndAge ? (
-                  <span
-                    className={cx(
-                      styles["end"],
-                      styles["num"],
-                      styles["scoreNum"],
-                      styles["hideSm"],
-                      scoreToneClass(ev?.score ?? null, ev?.hardGateFailed === true),
-                    )}
-                  >
-                    <TokenMetricCell metric="score" token={token} href={href}>
-                      {ev !== null ? ev.score : "—"}
-                    </TokenMetricCell>
-                  </span>
-                ) : null}
                 <span className={cx(styles["end"], styles["num"], styles["price"])}>
                   <TokenMetricCell metric="price" token={token} href={href}>
                     {priceText}
@@ -179,15 +221,6 @@ export function TokenList({
                     {formatCompact(token.liquidityUsd)}
                   </TokenMetricCell>
                 </span>
-                {showScoreAndAge ? (
-                  <span
-                    className={cx(styles["end"], styles["num"], styles["muted"], styles["hideMd"])}
-                  >
-                    <TokenMetricCell metric="age" token={token} href={href}>
-                      {ageText}
-                    </TokenMetricCell>
-                  </span>
-                ) : null}
                 <span
                   className={cx(styles["end"], styles["num"], styles["hideMd"], styles["hideLg"])}
                 >

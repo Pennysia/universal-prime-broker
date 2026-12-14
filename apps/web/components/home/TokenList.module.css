@@ -26,58 +26,6 @@
   transition: background var(--dur-1) var(--ease);
 }
 
-.rowScored {
-  grid-template-columns:
-    28px 34px minmax(145px, 1.85fr) 56px minmax(92px, 1fr) minmax(0, 0.8fr) minmax(0, 0.82fr)
-    minmax(0, 0.82fr) minmax(94px, 0.85fr) minmax(0, 0.78fr) 52px minmax(0, 0.68fr) minmax(
-      100px,
-      0.9fr
-    )
-    minmax(98px, 0.88fr);
-  column-gap: var(--space-3);
-}
-
-.scoreLegend {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: 10px var(--space-3);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.scoreLegendTitle {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-
-.scoreLegendScale {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
-.scoreNum {
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
-}
-
-.scoreGood {
-  color: var(--positive);
-}
-
-.scoreWarn {
-  color: var(--warn);
-}
-
-.scoreBad {
-  color: var(--negative);
-}
-
 .rows .row:hover {
   background: var(--surface);
   color: inherit;
@@ -291,12 +239,6 @@
       28px 38px minmax(140px, 2fr) minmax(100px, 1.1fr) minmax(0, 0.85fr) minmax(0, 0.85fr)
       minmax(0, 0.85fr) minmax(98px, 0.9fr) minmax(0, 0.85fr) minmax(110px, 1fr);
   }
-
-  .rowScored {
-    grid-template-columns:
-      28px 34px minmax(140px, 1.85fr) 56px minmax(92px, 1fr) minmax(0, 0.8fr) minmax(0, 0.82fr)
-      minmax(0, 0.82fr) minmax(94px, 0.85fr) minmax(0, 0.78fr) 52px minmax(100px, 0.9fr);
-  }
 }
 
 @media (max-width: 980px) {
@@ -310,13 +252,6 @@
         0.95fr
       );
   }
-
-  .rowScored {
-    grid-template-columns: 28px 34px minmax(130px, 1.8fr) 52px minmax(0, 1fr) minmax(0, 0.85fr) minmax(
-        96px,
-        0.9fr
-      );
-  }
 }
 
 @media (max-width: 560px) {
@@ -324,8 +259,7 @@
     display: none;
   }
 
-  .row,
-  .rowScored {
+  .row {
     grid-template-columns: 28px minmax(120px, 1.8fr) minmax(0, 1fr) minmax(0, 0.85fr);
     column-gap: var(--space-2);
     padding: 0 var(--space-2);

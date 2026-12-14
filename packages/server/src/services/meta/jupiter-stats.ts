@@ -14,7 +14,6 @@ export interface JupiterTokenStats {
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
   readonly volumeChange24hPct: number | null;
-  readonly createdAt: number | null;
 }
 
 export type JupiterStatsLoader = (
@@ -44,12 +43,6 @@ const nonNegInt = (v: unknown): number | null => {
   return n !== null && Number.isInteger(n) ? n : null;
 };
 
-const isoTimestampMs = (v: unknown): number | null => {
-  if (typeof v !== "string" || v.trim().length === 0) return null;
-  const ms = Date.parse(v);
-  return Number.isFinite(ms) && ms > 0 ? ms : null;
-};
-
 /** Parses Jupiter `/tokens/v2/search` array into validated per-mint stats (never synthesizes). */
 export function parseJupiterTokenStats(json: unknown): Map<string, JupiterTokenStats> {
   const out = new Map<string, JupiterTokenStats>();
@@ -66,14 +59,11 @@ export function parseJupiterTokenStats(json: unknown): Map<string, JupiterTokenS
       buyVol !== null && sellVol !== null && totalVol > 0
         ? Math.round((buyVol / totalVol) * 1_000) / 10
         : null;
-    const firstPool = rec(item["firstPool"]);
-    const createdAt = isoTimestampMs(firstPool?.["createdAt"]) ?? isoTimestampMs(item["createdAt"]);
     out.set(id, {
       holders: nonNegInt(item["holderCount"]),
       liquidityUsd: nonNegNum(item["liquidity"]),
       buySharePct,
       volumeChange24hPct: finiteNum(stats24h?.["volumeChange"]),
-      createdAt,
     });
   }
   return out;

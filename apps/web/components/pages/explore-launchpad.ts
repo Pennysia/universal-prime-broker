@@ -108,7 +108,6 @@ export function launchpadToEnrichedToken(
     holders: token.holders ?? null,
     liquidityUsd: token.liquidityUsd,
     buySharePct: null,
-    createdAt: token.createdAt ?? null,
     sparkline7d: null,
     sparkline24h: null,
     observedAt: token.observedAt,

@@ -15,58 +15,30 @@ import { useScreenerState } from "./use-screener-state";
 
 export interface ScreenerTerminalProps {
   readonly initialMode?: ScreenerMode;
-  readonly controlledMode?: ScreenerMode;
-  readonly embedded?: boolean;
-  readonly onLogCountChange?: (count: number) => void;
   readonly initialPools?: readonly ScreenedPoolWire[] | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly fetchFn?: typeof fetch;
 }
 
-/** Solana Trading Screener powered by CoinGecko Onchain Megafilter (standalone or embedded in `/explore`). */
+/** `/screener` — Solana Trading Screener powered by CoinGecko Onchain Megafilter. */
 export function ScreenerTerminal({
   initialMode = "pools",
-  controlledMode,
-  embedded = false,
-  onLogCountChange,
   initialPools,
   initialUniverse,
   fetchFn = fetch,
 }: ScreenerTerminalProps) {
   const s = useScreenerState({
     initialMode,
-    ...(controlledMode !== undefined ? { controlledMode } : {}),
-    ...(embedded ? { basePath: "/explore" as const } : {}),
-    ...(onLogCountChange !== undefined ? { onLogCountChange } : {}),
     ...(initialPools !== undefined ? { initialPools } : {}),
     ...(initialUniverse !== undefined ? { initialUniverse } : {}),
     fetchFn,
   });
 
-  const body = (
-    <>
-      {embedded ? (
-        <div className={styles["embeddedHeader"]}>
-          <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
-            {(
-              [
-                ["pools", "Pools"],
-                ["tokens", "Tokens (200+)"],
-                ["log", `Decision Log (${s.decisionLog.length})`],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={s.mode === id}
-                className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
-                onClick={() => s.selectMode(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+  return (
+    <article className={styles["page"]}>
+      <header className={styles["header"]}>
+        <div className={styles["titleRow"]}>
+          <h1>Screener</h1>
           {s.mode === "pools" ? (
             <ScreenerStatsBar
               summary={s.summary}
@@ -75,41 +47,28 @@ export function ScreenerTerminal({
             />
           ) : null}
         </div>
-      ) : (
-        <header className={styles["header"]}>
-          <div className={styles["titleRow"]}>
-            <h1>Screener</h1>
-            {s.mode === "pools" ? (
-              <ScreenerStatsBar
-                summary={s.summary}
-                verdictCounts={s.verdictCounts}
-                loading={s.poolsLoading}
-              />
-            ) : null}
-          </div>
 
-          <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
-            {(
-              [
-                ["pools", "Pools"],
-                ["tokens", "Tokens (200+)"],
-                ["log", `Decision Log (${s.decisionLog.length})`],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={s.mode === id}
-                className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
-                onClick={() => s.selectMode(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </header>
-      )}
+        <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
+          {(
+            [
+              ["pools", "Pools"],
+              ["tokens", "Tokens (200+)"],
+              ["log", `Decision Log (${s.decisionLog.length})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={s.mode === id}
+              className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
+              onClick={() => s.selectMode(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
 
       {s.mode === "pools" ? (
         <>
@@ -162,31 +121,23 @@ export function ScreenerTerminal({
         <ScreenerUniverseTab universe={s.universe} loading={s.uniLoading} />
       )}
 
-      {embedded ? null : (
-        <p className={styles["footNote"]}>
-          Data provided by{" "}
-          <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
-            CoinGecko
-          </a>{" "}
-          &amp;{" "}
-          <a
-            href="https://www.geckoterminal.com/solana/pools"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GeckoTerminal
-          </a>
-          . Scores &amp; verdicts computed by Pennysia (not CoinGecko fields).{" "}
-          <Link href="/markets">Markets</Link> · <Link href="/new-tokens">New launches</Link> ·{" "}
-          <Link href="/perps">Perps</Link>
-        </p>
-      )}
-    </>
-  );
-
-  return embedded ? (
-    <div className={styles["page"]}>{body}</div>
-  ) : (
-    <article className={styles["page"]}>{body}</article>
+      <p className={styles["footNote"]}>
+        Data provided by{" "}
+        <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
+          CoinGecko
+        </a>{" "}
+        &amp;{" "}
+        <a
+          href="https://www.geckoterminal.com/solana/pools"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GeckoTerminal
+        </a>
+        . Scores &amp; verdicts computed by Pennysia (not CoinGecko fields).{" "}
+        <Link href="/markets">Markets</Link> · <Link href="/new-tokens">New launches</Link> ·{" "}
+        <Link href="/perps">Perps</Link>
+      </p>
+    </article>
   );
 }

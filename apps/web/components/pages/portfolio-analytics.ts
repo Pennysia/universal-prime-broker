@@ -124,7 +124,7 @@ export function buildPortfolioAnalytics(input: {
       severity: "warn",
       title: `Low stablecoin buffer (${stableSharePct.toFixed(1)}%)`,
       detail: `${highVolSharePct.toFixed(0)}% of holdings are in high-volatility tokens with <5% stablecoin reserve.`,
-      href: "/explore?view=pools",
+      href: "/screener",
     });
   }
 

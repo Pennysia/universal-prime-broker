@@ -3,18 +3,15 @@
  * reviewed numeric USD prices and bigint-exact launchpad decimal-string prices.
  */
 import type { EnrichedToken } from "../../lib/market/catalog";
-import { scoreEnrichedToken, tokenAgeHours } from "../../lib/market/token-score";
 import { compareLaunchpadPrices } from "../pages/explore-launchpad";
 
 export type ListSortKey =
-  | "score"
   | "price"
   | "change24h"
   | "marketCap"
   | "volume24h"
   | "buyShare"
   | "liquidity"
-  | "age"
   | "holders";
 
 export interface ListColumnSort {
@@ -23,26 +20,22 @@ export interface ListColumnSort {
 }
 
 export const LIST_SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
-  score: "Score",
   price: "Price",
   change24h: "24h%",
   marketCap: "Market cap",
   volume24h: "Volume 24h",
   buyShare: "Buy Flow",
   liquidity: "Liquidity",
-  age: "Age",
   holders: "Holders",
 };
 
 const METRIC: Readonly<Record<ListSortKey, (t: EnrichedToken) => number | null>> = {
-  score: (t) => scoreEnrichedToken(t)?.score ?? null,
   price: (t) => t.priceUsd,
   change24h: (t) => t.change24hPct,
   marketCap: (t) => t.marketCapUsd,
   volume24h: (t) => t.volume24hUsd,
   buyShare: (t) => t.buySharePct,
   liquidity: (t) => t.liquidityUsd,
-  age: (t) => tokenAgeHours(t),
   holders: (t) => t.holders,
 };
 

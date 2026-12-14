@@ -244,7 +244,7 @@ export function MarketsHub({
             <h2 id="pools-heading">Solana DEX pools</h2>
             <span className={styles["sectionHint"]}>
               Live on-chain liquidity &amp; order flow ·{" "}
-              <Link href="/explore?view=pools">Open Pool Screener →</Link>
+              <Link href="/screener">Open Trading Screener →</Link>
             </span>
           </div>
           <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} previewLimit={6} />
@@ -263,9 +263,8 @@ export function MarketsHub({
       <p className={styles["footNote"]}>
         Market health map, sectors, breadth, trending pools, ecosystem markets, and news powered by
         CoinGecko API. Missing values appear as — and are never synthesized.{" "}
-        <Link href="/explore?view=pools">Pool Screener</Link> · <Link href="/news">All news</Link> ·{" "}
-        <Link href="/how-it-works#methodology">Methodology</Link> ·{" "}
-        <Link href="/perps">Solana Perps</Link>
+        <Link href="/screener">Trading Screener</Link> · <Link href="/news">All news</Link> ·{" "}
+        <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
   );
