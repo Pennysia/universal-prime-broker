@@ -24,11 +24,11 @@ const VALID_STYLES = new Set<string>(["light", "medium", "selection", "success",
 const INTERACTIVE_SELECTOR =
   'button, a[href], [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="switch"], summary, [data-haptic]';
 
-let iosSwitchTrigger: (() => void) | null = null;
+let iosSwitchTrigger: ((kind: HapticStyle) => void) | null = null;
 let lastTriggerAt = -HAPTIC_COOLDOWN_MS;
 
 /** Registers or clears the hidden iOS Safari `<input switch>` label trigger. */
-export function registerIosSwitchHaptic(trigger: (() => void) | null): void {
+export function registerIosSwitchHaptic(trigger: ((kind: HapticStyle) => void) | null): void {
   iosSwitchTrigger = trigger;
 }
 
@@ -68,7 +68,7 @@ export function triggerHaptic(kind: HapticStyle = "light", nowMs = Date.now()): 
 
   if (iosSwitchTrigger !== null) {
     try {
-      iosSwitchTrigger();
+      iosSwitchTrigger(kind);
       lastTriggerAt = nowMs;
       return true;
     } catch {

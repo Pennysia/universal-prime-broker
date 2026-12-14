@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HapticFeedback } from "../../components/shell/HapticFeedback";
@@ -114,9 +116,11 @@ describe("triggerHaptic", () => {
 
     expect(triggerHaptic("selection", 2_000)).toBe(true);
     expect(iosClick).toHaveBeenCalledTimes(1);
+    expect(iosClick).toHaveBeenLastCalledWith("selection");
     expect(triggerHaptic("light", 2_005)).toBe(false);
     expect(triggerHaptic("light", 2_000 + HAPTIC_COOLDOWN_MS)).toBe(true);
     expect(iosClick).toHaveBeenCalledTimes(2);
+    expect(iosClick).toHaveBeenLastCalledWith("light");
   });
 
   it("suppresses haptics when prefers-reduced-motion is enabled or during SSR", () => {
@@ -131,12 +135,22 @@ describe("triggerHaptic", () => {
 });
 
 describe("HapticFeedback component", () => {
-  it("renders a visually hidden switch label/input opted out of haptic classification with zero inline styles", () => {
+  it("renders an unclipped sibling switch input and label opted out of haptic classification with zero inline styles", () => {
     const html = markup(createElement(HapticFeedback));
     expect(html).toContain('data-haptic="none"');
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("<label");
+    expect(html).toContain('for="upb-ios-haptic-');
     expect(html).not.toMatch(/ style\s*=/);
+
+    const css = readFileSync(
+      join(import.meta.dirname, "../../components/shell/HapticFeedback.module.css"),
+      "utf8",
+    );
+    expect(css).toContain("appearance: auto;");
+    expect(css).not.toContain("clip: rect(0 0 0 0)");
+    expect(css).not.toContain("display: none");
   });
 });
