@@ -125,12 +125,9 @@
 }
 
 .menuMore {
-  position: fixed;
-  top: calc(var(--header-active-h, var(--header-h)) - 1px);
-  left: var(--gutter);
-  right: var(--gutter);
+  top: calc(100% + 23px);
+  left: -12px;
   width: min(600px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
-  margin: 0 auto;
 }
 
 .menuMoreBottom {

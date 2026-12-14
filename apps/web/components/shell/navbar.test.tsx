@@ -203,10 +203,10 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(readShell("./PrimaryNav.module.css")).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
-    expect(readShell("./Menu.module.css")).toContain(
-      "top: calc(var(--header-active-h, var(--header-h)) - 1px);",
-    );
-    expect(readShell("./Menu.module.css")).toContain(
+    const menuCss = readShell("./Menu.module.css");
+    expect(menuCss).toContain("top: calc(var(--header-active-h, var(--header-h)) - 1px);");
+    expect(menuCss).toContain(".menuMore {\n  top: calc(100% + 23px);\n  left: -12px;");
+    expect(menuCss).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
     expect(readShell("./WatchlistButton.module.css")).toContain(
