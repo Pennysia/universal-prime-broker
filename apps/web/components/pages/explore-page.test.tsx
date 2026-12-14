@@ -194,12 +194,11 @@ describe("Explore tokens page (/explore)", () => {
       'aria-label="Top 5 token highlights"',
       'aria-label="Expand Trending top 10"',
       'aria-label="Expand Top Gainers top 10"',
-      'aria-label="Switch gainers or losers"',
-      ">Gainers<",
-      ">Losers<",
+      'aria-label="Expand Top Losers top 10"',
       'aria-label="Expand Newly Listed top 10"',
       ">Trending<",
       ">Top Gainers<",
+      ">Top Losers<",
       ">Newly Listed<",
       "LAUNCH",
       "<h1>Explore tokens</h1>",
@@ -215,6 +214,7 @@ describe("Explore tokens page (/explore)", () => {
       expect(gridHtml).toContain(expected);
     }
     expect(gridHtml).not.toContain('aria-label="Expand Hot top 10"');
+    expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
     // Explore tokens heading sits underneath the 4 highlight cards and above the category capsules.
     expect(gridHtml.indexOf('aria-label="Top 5 token highlights"')).toBeLessThan(
       gridHtml.indexOf("<h1>Explore tokens</h1>"),

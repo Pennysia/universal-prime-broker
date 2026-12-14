@@ -3,24 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef } from "react";
-import { usePopover, usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
-import { resolveCategoryTabHref, TYPE_TABS } from "./category-tabs";
+import { resolveCategoryTabHref } from "./category-tabs";
 import { MoreMenu } from "./MoreMenu";
 import styles from "./PrimaryNav.module.css";
 import { useHeaderScroll } from "./useHeaderScroll";
-
-interface NavDropdownItem {
-  readonly href: string;
-  readonly label: string;
-}
 
 export interface PrimaryNavProps {
   readonly pathname?: string | null;
   /** Render inline in the desktop header or as the fixed mobile/tablet bottom tab bar. */
   readonly variant?: "header" | "bottom";
   /** Opens a dropdown immediately (used in unit tests). */
-  readonly initialOpenMenu?: "category" | "more";
+  readonly initialOpenMenu?: "more";
 }
 
 const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set([
@@ -54,124 +48,11 @@ function NavIcon({ children, size }: { readonly children: ReactNode; readonly si
   );
 }
 
-function NavDropdown({
-  defaultLabel,
-  ariaLabel,
-  icon,
-  items,
-  activeHref,
-  bottom,
-  initialOpen = false,
-}: {
-  readonly defaultLabel: string;
-  readonly ariaLabel: string;
-  readonly icon: ReactNode;
-  readonly items: readonly NavDropdownItem[];
-  readonly activeHref: string | null;
-  readonly bottom: boolean;
-  readonly initialOpen?: boolean;
-}) {
-  const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: !bottom });
-  const shown = open || initialOpen;
-  const presence = usePresence(shown);
-  const activeItem = items.find((item) => item.href === activeHref);
-  const label = activeItem?.label ?? defaultLabel;
-  const isActive = activeItem !== undefined;
-
-  return (
-    <div
-      className={cx(styles["anchor"], bottom && styles["anchorBottom"])}
-      ref={ref}
-      {...hoverProps}
-    >
-      <button
-        type="button"
-        className={cx(
-          styles["dropBtn"],
-          bottom && styles["tabItem"],
-          isActive && styles["linkOn"],
-          shown && styles["dropBtnOpen"],
-        )}
-        aria-haspopup="menu"
-        aria-expanded={shown}
-        aria-label={ariaLabel}
-        onClick={toggle}
-      >
-        {bottom ? (
-          <span className={styles["navIcon"]} aria-hidden="true">
-            {icon}
-          </span>
-        ) : null}
-        <span className={styles["labelRow"]}>
-          <span className={styles["navLabel"]}>{label}</span>
-          <svg
-            className={cx(styles["chev"], bottom && styles["chevSm"], shown && styles["chevOpen"])}
-            width={bottom ? 10 : 12}
-            height={bottom ? 10 : 12}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-      </button>
-
-      {presence.mounted ? (
-        <div
-          className={cx(styles["menu"], bottom && styles["menuBottom"])}
-          role="menu"
-          aria-label={ariaLabel}
-          data-dropdown={bottom ? "up" : "down"}
-          data-state={presence.state}
-        >
-          {items.map((item) => {
-            const current = item.href === activeHref;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                role="menuitem"
-                className={cx(styles["item"], current && styles["itemOn"])}
-                aria-current={current ? "page" : undefined}
-                prefetch={false}
-                onClick={() => setOpen(false)}
-              >
-                <span>{item.label}</span>
-                {current ? (
-                  <svg
-                    className={styles["check"]}
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                ) : null}
-              </Link>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 /**
  * Primary navigation:
- * - Desktop header (`variant="header"`): Explore, Category, and More (4-column menu including
+ * - Desktop header (`variant="header"`): Explore and More (4-column menu including
  *   Markets, Screener & News; clicking the plain logo returns Home), keeping Search centered.
- * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, Category, and More.
+ * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, and More.
  */
 export function PrimaryNav({
   pathname: pathnameProp,
@@ -181,7 +62,8 @@ export function PrimaryNav({
   const hookPath = usePathname();
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
-  const exploreActive = active !== null && EXPLORE_ACTIVE_HREFS.has(active);
+  const exploreActive =
+    active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/category/"));
   const bottom = variant === "bottom";
   const navRef = useRef<HTMLElement>(null);
   const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
@@ -235,23 +117,6 @@ export function PrimaryNav({
         ) : null}
         <span className={styles["navLabel"]}>Explore</span>
       </Link>
-
-      <NavDropdown
-        defaultLabel="Category"
-        ariaLabel="Category"
-        items={TYPE_TABS}
-        activeHref={active}
-        bottom={bottom}
-        initialOpen={initialOpenMenu === "category"}
-        icon={
-          <NavIcon size={iconSize}>
-            <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
-            <circle cx="16.8" cy="7.2" r="3.3" />
-            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
-            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25" />
-          </NavIcon>
-        }
-      />
 
       <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
     </nav>

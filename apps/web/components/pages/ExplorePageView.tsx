@@ -181,7 +181,6 @@ export function ExplorePageView({
         tokens={reviewedEnriched}
         newTokens={liveNewTokens ?? []}
         verifiedOnly={verifiedOnly}
-        onSwitchFeed={setModalFeed}
         onClose={() => setModalFeed(null)}
         onInspectSafety={setInspected}
       />

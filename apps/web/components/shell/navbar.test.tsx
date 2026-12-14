@@ -99,18 +99,18 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(statsCss).not.toContain("linear-gradient(180deg");
   });
 
-  it("renders PrimaryNav desktop header (Explore, Category, More) and 4-tab mobile footer (Home..More)", () => {
+  it("renders PrimaryNav desktop header (Explore, More) and 3-tab mobile footer (Home, Explore, More)", () => {
     const headerHtml = markup(<PrimaryNav pathname="/" />);
-    expect(headerHtml.indexOf(">Explore<")).toBeLessThan(headerHtml.indexOf(">Category<"));
-    expect(headerHtml.indexOf(">Category<")).toBeLessThan(headerHtml.indexOf(">More<"));
+    expect(headerHtml.indexOf(">Explore<")).toBeLessThan(headerHtml.indexOf(">More<"));
     expect(headerHtml).toContain('href="/explore"');
+    expect(headerHtml).not.toContain(">Category<");
     expect(headerHtml).not.toContain(">Discover<");
     expect(headerHtml).not.toContain(">Home<");
     expect(headerHtml).not.toContain(">Market<");
     expect(headerHtml).not.toContain(">News<");
     expect(headerHtml).not.toContain("navIcon");
-    // Only the 2 dropdown chevrons (Category, More) render SVGs on desktop.
-    expect((headerHtml.match(/<svg /g) ?? []).length).toBe(2);
+    // Only the More dropdown chevron renders an SVG on desktop.
+    expect((headerHtml.match(/<svg /g) ?? []).length).toBe(1);
     expect(headerHtml).not.toMatch(/ style\s*=/);
 
     const moreHtml = markup(<PrimaryNav pathname="/markets" initialOpenMenu="more" />);
@@ -126,24 +126,21 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     }
     expect(moreHtml).toContain("linkOn");
 
-    const mobileHtml = markup(
-      <PrimaryNav pathname="/category/stablecoin" variant="bottom" initialOpenMenu="category" />,
-    );
+    const mobileHtml = markup(<PrimaryNav pathname="/explore" variant="bottom" />);
     for (const s of [
       'aria-label="Mobile navigation"',
       ">Home<",
       ">Explore<",
       'href="/explore"',
       ">More<",
-      "Stablecoin",
-      'href="/category/meme"',
     ]) {
       expect(mobileHtml).toContain(s);
     }
+    expect(mobileHtml).not.toContain(">Category<");
     expect(mobileHtml).not.toContain(">Discover<");
     expect(mobileHtml).not.toContain(">Market<");
     expect(mobileHtml).not.toContain(">News<");
-    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(4);
+    expect((mobileHtml.match(/navIcon/g) ?? []).length).toBe(3);
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
@@ -154,23 +151,10 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(mobileMoreHtml).toContain('href="/news"');
     expect(mobileMoreHtml).toContain("linkOn");
 
-    const stableHtml = markup(
-      <PrimaryNav pathname="/category/stablecoin" initialOpenMenu="category" />,
-    );
-    for (const s of [
-      'aria-label="Category"',
-      "<span>Stablecoin</span>",
-      ">Explore<",
-      'href="/category/stablecoin"',
-      'href="/category/meme"',
-      'href="/category/commodity"',
-    ]) {
-      expect(stableHtml).toContain(s);
-    }
-
     const exploreActiveHtml = markup(<PrimaryNav pathname="/explore" />);
     expect(exploreActiveHtml).toContain('aria-current="page"');
     expect(exploreActiveHtml).toContain("linkOn");
+    expect(markup(<PrimaryNav pathname="/category/stablecoin" />)).toContain('aria-current="page"');
     expect(markup(<PrimaryNav pathname="/new-tokens" />)).toContain('aria-current="page"');
     expect(markup(<PrimaryNav pathname="/t/SOL" />)).toContain(">Explore<");
   });
