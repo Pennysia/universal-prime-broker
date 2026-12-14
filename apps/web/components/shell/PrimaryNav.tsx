@@ -31,7 +31,15 @@ function resolveNavActive(pathname: string | null): string | null {
   return resolveCategoryTabHref(pathname);
 }
 
-function NavIcon({ children, size }: { readonly children: ReactNode; readonly size: number }) {
+function NavIcon({
+  children,
+  size,
+  strokeWidth = 1.8,
+}: {
+  readonly children: ReactNode;
+  readonly size: number;
+  readonly strokeWidth?: number;
+}) {
   return (
     <svg
       width={size}
@@ -39,7 +47,7 @@ function NavIcon({ children, size }: { readonly children: ReactNode; readonly si
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -73,7 +81,8 @@ export function PrimaryNav({
   const navRef = useRef<HTMLElement>(null);
   const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
   const bottomHidden = bottom && scrollHidden;
-  const iconSize = bottom ? 19 : 15;
+  const iconSize = bottom ? 22 : 15;
+  const iconStroke = bottom ? 1.9 : 1.8;
 
   useEffect(() => {
     if (!bottom) return;
@@ -104,7 +113,7 @@ export function PrimaryNav({
           prefetch={false}
         >
           <span className={styles["navIcon"]} aria-hidden="true">
-            <NavIcon size={iconSize}>
+            <NavIcon size={iconSize} strokeWidth={iconStroke}>
               <path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />
             </NavIcon>
           </span>
@@ -124,7 +133,7 @@ export function PrimaryNav({
       >
         {bottom ? (
           <span className={styles["navIcon"]} aria-hidden="true">
-            <NavIcon size={iconSize}>
+            <NavIcon size={iconSize} strokeWidth={iconStroke}>
               <circle cx="12" cy="12" r="9" />
               <polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" />
             </NavIcon>
@@ -144,7 +153,7 @@ export function PrimaryNav({
             prefetch={false}
           >
             <span className={styles["navIcon"]} aria-hidden="true">
-              <NavIcon size={iconSize}>
+              <NavIcon size={iconSize} strokeWidth={iconStroke}>
                 <circle cx="12" cy="8" r="4" />
                 <path d="M5 20a7 7 0 0 1 14 0" />
               </NavIcon>
@@ -158,7 +167,7 @@ export function PrimaryNav({
             onClick={() => openSignIn?.()}
           >
             <span className={styles["navIcon"]} aria-hidden="true">
-              <NavIcon size={iconSize}>
+              <NavIcon size={iconSize} strokeWidth={iconStroke}>
                 <circle cx="12" cy="8" r="4" />
                 <path d="M5 20a7 7 0 0 1 14 0" />
               </NavIcon>

@@ -137,7 +137,7 @@
   --search-gap: 6px;
   --statsbar-h: 44px;
   --topbar-h: 72px;
-  --bottomnav-h: 61px;
+  --bottomnav-h: 67px;
   --catbar-gap: 6px;
   --catbar-foot: 12px;
   --catbar-h: calc(34px + var(--catbar-foot));
@@ -163,8 +163,8 @@
     --section-gap: 56px;
     --page-top-gap: 28px;
     --catbar-foot: 10px;
-    --topbar-h: 52px;
-    --header-stuck-h: calc(var(--card-gap) + var(--search-gap) + 60px + 1px);
+    --topbar-h: 44px;
+    --header-stuck-h: calc(var(--topbar-h) + 9px);
     --header-h: calc(var(--statsbar-h) + var(--header-stuck-h));
   }
 }

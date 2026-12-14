@@ -93,8 +93,8 @@
 }
 
 .chevSm {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
 }
 
 .chevOpen {
@@ -173,7 +173,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     width: 100%;
-    padding: 6px max(6px, calc((100% - 640px) / 2)) calc(6px + env(safe-area-inset-bottom));
+    padding: 7px max(6px, calc((100% - 640px) / 2)) calc(7px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--bg);
     transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -197,9 +197,9 @@
     gap: 4px;
     width: 100%;
     min-width: 0;
-    height: 48px;
+    height: 52px;
     padding: 4px 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: var(--weight-medium);
     line-height: 1.1;
   }

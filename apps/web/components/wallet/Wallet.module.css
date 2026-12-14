@@ -273,3 +273,27 @@
   border-top: 1px solid var(--border);
   margin: var(--space-1) 0;
 }
+
+@media (max-width: 760px) {
+  .primaryButton {
+    height: 34px;
+    padding: 0 14px;
+    font-size: var(--text-sm);
+  }
+
+  .button,
+  .ghostButton {
+    height: 34px;
+    padding: 0 12px;
+    font-size: var(--text-sm);
+  }
+
+  .avatarButton {
+    width: 34px;
+    height: 34px;
+  }
+
+  .panel {
+    top: calc(100% + 12px);
+  }
+}

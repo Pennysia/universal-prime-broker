@@ -193,10 +193,16 @@
 }
 
 @media (max-width: 760px) {
+  .wrap {
+    padding-top: 2px;
+  }
+
   .main {
-    grid-template-rows: 52px;
+    min-height: var(--topbar-h);
+    grid-template-rows: var(--topbar-h);
     column-gap: 6px;
-    padding: 0 0 8px;
+    margin-top: 0;
+    padding: 2px 0 4px;
   }
 
   .actions {

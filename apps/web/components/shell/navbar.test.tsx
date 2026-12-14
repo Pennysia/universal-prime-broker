@@ -188,7 +188,11 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(readShell("./PrimaryNav.module.css")).toContain(
       "grid-template-columns: repeat(4, minmax(0, 1fr));",
     );
-    expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 61px;");
+    expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 67px;");
+    expect(readShell("../../styles/tokens.css")).toContain("--topbar-h: 44px;");
+    expect(readShell("./PrimaryNav.module.css")).toContain("height: 52px;");
+    expect(readShell("../wallet/Wallet.module.css")).toContain("height: 34px;");
+    expect(markup(<PrimaryNav pathname="/" variant="bottom" />)).toContain('width="22"');
     expect(readShell("./PrimaryNav.module.css")).toContain("gap: 24px;");
     expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");
     expect(readShell("./PrimaryNav.module.css")).toContain(

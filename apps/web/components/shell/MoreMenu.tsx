@@ -31,8 +31,8 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
   const presence = usePresence(shown);
   const isActive = isMoreRoute(pathname);
   const close = () => setOpen(false);
-  const iconSize = bottom ? 19 : 15;
-  const chevSize = bottom ? 10 : 12;
+  const iconSize = bottom ? 22 : 15;
+  const chevSize = bottom ? 11 : 12;
 
   return (
     <div
@@ -62,9 +62,9 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
               fill="currentColor"
               aria-hidden="true"
             >
-              <circle cx="5" cy="12" r="1.8" />
-              <circle cx="12" cy="12" r="1.8" />
-              <circle cx="19" cy="12" r="1.8" />
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
             </svg>
           </span>
         ) : null}
