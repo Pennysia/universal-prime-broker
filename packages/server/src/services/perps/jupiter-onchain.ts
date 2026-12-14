@@ -154,6 +154,8 @@ export function decodeJupiterPerpsAccounts(
       fundingRateHourlyBps: custody.hourlyBorrowBps,
       openInterestUsd,
       maxLeverage: JUP_TRADING_MAX_LEVERAGE,
+      minLeverage: 1.1,
+      leverageStep: 0.01,
       minNotionalUsd: "10",
       takerFeeBps:
         Number.isFinite(custody.increaseBps) && custody.increaseBps >= 0

@@ -51,8 +51,8 @@ export function AdminOverviewPanel() {
           <span className={shell["metricMeta"]}>
             {snapshot.rules.perpsEnabled ? "Trading live" : "Disabled"} ·{" "}
             {snapshot.rules.perpsMaxLeverage === null
-              ? "Uncapped"
-              : `${snapshot.rules.perpsMaxLeverage}x max`}
+              ? "Venue limits"
+              : `${snapshot.rules.perpsMaxLeverage}x cap`}
           </span>
         </Link>
 
@@ -122,7 +122,7 @@ export function AdminOverviewPanel() {
               <span className={shell["statKey"]}>Perps Max Leverage</span>
               <span className={shell["statVal"]}>
                 {snapshot.rules.perpsMaxLeverage === null
-                  ? "Uncapped"
+                  ? "Venue limits"
                   : `${snapshot.rules.perpsMaxLeverage}x`}
               </span>
             </li>

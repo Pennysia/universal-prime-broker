@@ -135,7 +135,7 @@ describe("RuntimeAdminConfig", () => {
       { maxSlippageBps: 1001 },
       { maxOrderUsd: 0 },
       { walletDailyUsd: -50 },
-      { perpsMaxLeverage: 101 },
+      { perpsMaxLeverage: 501 },
       { koraMaxLamports: "0" },
       { unknownKey: 123 },
     ]) {

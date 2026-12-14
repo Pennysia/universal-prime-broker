@@ -9,6 +9,7 @@ import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import { routeHarness } from "../../http/testing";
 import { createPerpsAccountLoader } from "./account";
+import { validatePerpsOrder } from "./guardrails";
 import { decodeJupiterPerpsAccounts, JUPITER_ONCHAIN_ACCOUNTS } from "./jupiter-onchain";
 import { createPerpsOrderbookLoader, normalizeBookSymbol } from "./orderbook";
 import { parsePhoenixMarkets } from "./parse";
@@ -375,5 +376,51 @@ describe("perps live feeds, orderbook, and account routes", () => {
     );
     expect((await app.fetch(`/api/v1/perps/account?wallet=${pda}`)).status).toBe(400);
     expect((await app.fetch("/api/v1/perps/account?wallet=bad")).status).toBe(400);
+  });
+
+  it("enforces venue-native minLeverage, leverageStep, and uncapped maxLeverage when config cap is null", () => {
+    const baseMarket = {
+      symbol: "SOL",
+      venue: "jupiter_perps" as const,
+      markPriceUsd: "100",
+      indexPriceUsd: "100",
+      fundingRateHourlyBps: 0.1,
+      openInterestUsd: "10000000",
+      maxLeverage: 250,
+      minLeverage: 1.1,
+      leverageStep: 0.01,
+      minNotionalUsd: "10",
+      takerFeeBps: 6,
+      maintenanceMarginBps: 20,
+      observedAt: NOW,
+      source: { venue: "jupiter_perps" as const, endpoint: "test" },
+    };
+    const uncapped = {
+      perpsEnabled: true,
+      allowedVenues: ["jupiter_perps", "pacifica"] as const,
+      maxLeverage: null,
+      maxNotionalUsd: 50_000,
+    };
+    const input = { symbol: "SOL", side: "long" as const, collateralUsd: "100", leverage: 1.25 };
+    expect(validatePerpsOrder(input, baseMarket, uncapped, NOW)).toMatchObject({ ok: true });
+    expect(
+      validatePerpsOrder(
+        { ...input, collateralUsd: "25", leverage: 100 },
+        baseMarket,
+        uncapped,
+        NOW,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(
+      validatePerpsOrder({ ...input, leverage: 1.05 }, baseMarket, uncapped, NOW),
+    ).toMatchObject({ ok: false, code: "invalid_leverage" });
+    expect(
+      validatePerpsOrder(
+        input,
+        { ...baseMarket, venue: "pacifica", minLeverage: 1, leverageStep: 1, maxLeverage: 50 },
+        uncapped,
+        NOW,
+      ),
+    ).toMatchObject({ ok: false, code: "invalid_leverage" });
   });
 });

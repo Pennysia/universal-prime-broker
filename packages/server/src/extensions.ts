@@ -163,7 +163,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       for (const r of await listPerps(signal)) {
         if (!r.ok || !allowedVenueSet.has(r.venue)) continue;
         for (const m of r.markets) {
-          const cap = Math.floor(Math.min(m.maxLeverage, maxLev));
+          const cap = Math.floor(maxLev === null ? m.maxLeverage : Math.min(m.maxLeverage, maxLev));
           if (!Number.isFinite(cap) || cap < 2) continue;
           const sym = m.symbol.trim().toUpperCase();
           map.set(sym, Math.max(map.get(sym) ?? 0, cap));

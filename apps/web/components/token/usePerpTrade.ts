@@ -21,7 +21,7 @@ import {
   type PerpsPreviewResponse,
   type PerpsSide,
   type PerpsVenueId,
-  parsePositiveInt,
+  parsePositiveDecimal,
   perpSymbolFor,
 } from "./provider-groups";
 
@@ -88,7 +88,7 @@ export function usePerpTrade(
       setMaxLeverage(top);
       if (top > LEVERAGE_MIN && typeof window !== "undefined") {
         const rawLev = new URLSearchParams(window.location.search).get("leverage");
-        const parsed = rawLev ? parsePositiveInt(rawLev) : null;
+        const parsed = rawLev ? parsePositiveDecimal(rawLev) : null;
         if (parsed !== null && parsed > LEVERAGE_MIN) {
           setLeverageState(clampLeverage(parsed, top));
         }

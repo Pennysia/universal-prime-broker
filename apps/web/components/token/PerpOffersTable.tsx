@@ -3,6 +3,8 @@
 import { cx } from "../../lib/ui/cx";
 import {
   formatDecimalUsd,
+  formatLeverage,
+  type PerpsMarketItem,
   type PerpsPreviewItem,
   type PerpsVenueId,
   venueDisplayName,
@@ -12,6 +14,8 @@ import styles from "./TokenOffersPanel.module.css";
 export interface PerpOffersTableProps {
   readonly symbol: string;
   readonly previews: readonly PerpsPreviewItem[];
+  readonly refusals?: readonly { readonly venue: PerpsVenueId; readonly reason: string }[];
+  readonly markets?: readonly PerpsMarketItem[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly selectedVenue: PerpsVenueId | null;
@@ -29,12 +33,16 @@ function formatHourlyBps(bps: number | null): string {
 export function PerpOffersTable({
   symbol,
   previews,
+  refusals = [],
+  markets = [],
   loading,
   error,
   selectedVenue,
   onSelectVenue,
   onRefresh,
 }: PerpOffersTableProps) {
+  const maxByVenue = new Map<PerpsVenueId, number>();
+  for (const m of markets) maxByVenue.set(m.venue, m.maxLeverage);
   return (
     <section className={styles["card"]} aria-label={`Available perp offers for ${symbol}`}>
       <div className={styles["header"]}>
@@ -100,7 +108,16 @@ export function PerpOffersTable({
                   >
                     <td className={styles["rank"]}>{idx + 1}</td>
                     <td>
-                      <span className={styles["providerName"]}>{venueDisplayName(item.venue)}</span>
+                      <span className={styles["providerCell"]}>
+                        <span className={styles["providerName"]}>
+                          {venueDisplayName(item.venue)}
+                        </span>
+                        {maxByVenue.has(item.venue) ? (
+                          <span className={styles["routeTag"]}>
+                            max {formatLeverage(maxByVenue.get(item.venue) ?? item.leverage)}x
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                     <td className={styles["end"]}>{formatDecimalUsd(item.entryPriceUsd)}</td>
                     <td className={styles["end"]}>{formatDecimalUsd(item.estimatedFeeUsd)}</td>
@@ -128,6 +145,15 @@ export function PerpOffersTable({
           </table>
         </div>
       )}
+      {refusals.length > 0 ? (
+        <div className={styles["footNote"]}>
+          {refusals.map((r) => (
+            <span key={r.venue} className={styles["routeTag"]}>
+              {venueDisplayName(r.venue)}: {r.reason}
+            </span>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

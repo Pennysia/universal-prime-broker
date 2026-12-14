@@ -51,6 +51,10 @@ export interface PerpsMarket {
   /** Open interest in USD (decimal string); null when unavailable. */
   readonly openInterestUsd: string | null;
   readonly maxLeverage: number;
+  /** Minimum leverage supported by this venue/market (defaults to 1x when omitted). */
+  readonly minLeverage?: number;
+  /** Leverage increment enforced by this venue (e.g. 1 for integer-only venues, 0.01 for continuous). */
+  readonly leverageStep?: number;
   /** Minimum order notional in USD (decimal string). */
   readonly minNotionalUsd: string;
   /** Minimum base-size lot increment (decimal string, e.g. "0.01" for SOL on Pacifica). */
@@ -105,7 +109,8 @@ export interface PerpsOrderPreview {
 export interface PerpsGuardrailsSummary {
   readonly perpsEnabled: boolean;
   readonly allowedVenues: readonly PerpsVenueId[];
-  readonly maxLeverage: number;
+  /** Optional platform-wide ceiling; null means each venue's own market limit governs. */
+  readonly maxLeverage: number | null;
   readonly minLeverage: number;
   readonly maxNotionalUsd: number;
   readonly maxMarketAgeMs: number;
@@ -115,7 +120,8 @@ export interface PerpsGuardrailConfig {
   readonly perpsEnabled: boolean;
   readonly allowedVenues: readonly PerpsVenueId[];
   readonly allowedSymbols?: readonly string[];
-  readonly maxLeverage: number;
+  /** Optional platform-wide ceiling; null lets each venue enforce its own leverage range. */
+  readonly maxLeverage: number | null;
   readonly minLeverage?: number;
   /** Maximum order notional in USD (positive integer or decimal string / number). */
   readonly maxNotionalUsd: number;

@@ -250,8 +250,10 @@ export function PerpTradeBox({
 
       {guardrails !== null ? (
         <p className={styles["perpGuard"]}>
-          Max {guardrails.maxLeverage}x · Max notional $
-          {guardrails.maxNotionalUsd.toLocaleString("en-US")} ·{" "}
+          {guardrails.maxLeverage !== null
+            ? `Max ${guardrails.maxLeverage}x`
+            : "Venue-native leverage"}{" "}
+          · Max notional ${guardrails.maxNotionalUsd.toLocaleString("en-US")} ·{" "}
           <Link href="/perps" className={styles["profileLink"]}>
             Perps terminal ↗
           </Link>

@@ -59,7 +59,7 @@ function finiteNum(v: unknown): number | null {
   return null;
 }
 
-const clampLev = (v: number): number => Math.max(1, Math.min(100, Math.round(v)));
+const clampLev = (v: number): number => Math.max(1, Math.min(1_000, Math.round(v)));
 
 interface PoolCandidate {
   readonly market: PerpsMarket;
@@ -142,6 +142,8 @@ export function parseGmtradeMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
         fundingRateHourlyBps,
         openInterestUsd,
         maxLeverage,
+        minLeverage: 1.1,
+        leverageStep: 0.01,
         minNotionalUsd: GMTRADE_MIN_NOTIONAL_USD,
         takerFeeBps: GMTRADE_TAKER_FEE_BPS,
         maintenanceMarginBps,

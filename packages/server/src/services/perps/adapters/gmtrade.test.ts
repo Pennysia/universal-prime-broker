@@ -91,6 +91,8 @@ describe("gmtrade perps market parser", () => {
       fundingRateHourlyBps: 0.2914,
       openInterestUsd: "963666.762195",
       maxLeverage: 100,
+      minLeverage: 1.1,
+      leverageStep: 0.01,
       minNotionalUsd: "10",
       takerFeeBps: 2.4,
       maintenanceMarginBps: 50,

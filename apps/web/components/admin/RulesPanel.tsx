@@ -111,7 +111,7 @@ export function RulesPanel({
         <section className={styles["surfaceCard"]} aria-labelledby="rules-perps-heading">
           <div className={styles["cardHeader"]}>
             <h2 id="rules-perps-heading">Perps Controls</h2>
-            <span className={styles["metaTag"]}>1x–100x</span>
+            <span className={styles["metaTag"]}>Blank = venue limits</span>
           </div>
           <div className={styles["toggleRow"]}>
             <div className={styles["toggleCopy"]}>
@@ -130,7 +130,7 @@ export function RulesPanel({
             <div className={styles["fieldGroup"]}>
               <div className={styles["fieldLabelRow"]}>
                 <label htmlFor="rule-perps-lev" className={styles["fieldLabel"]}>
-                  Max Leverage (1x–100x)
+                  Max Leverage Cap (optional)
                 </label>
                 <ModifiedBadge
                   field="perpsMaxLeverage"
@@ -142,7 +142,7 @@ export function RulesPanel({
                 id="rule-perps-lev"
                 type="text"
                 inputMode="decimal"
-                placeholder="Uncapped"
+                placeholder="Venue limits"
                 value={draft.perpsMaxLeverage}
                 onChange={(e) => update("perpsMaxLeverage", e.target.value)}
                 className={cx(

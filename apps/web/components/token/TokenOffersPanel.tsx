@@ -16,14 +16,8 @@ import { sourceName } from "../../lib/ui/source-note";
 import { ReferenceLine } from "../trade/ReferenceLine";
 import { Amount } from "../ui/Amount";
 import { ProviderLogo } from "../ui/ProviderLogo";
-import { PerpOffersTable } from "./PerpOffersTable";
-import {
-  OFFER_FILTER_TABS,
-  type OfferFilterGroup,
-  offerGroupOf,
-  type PerpsPreviewItem,
-  type PerpsVenueId,
-} from "./provider-groups";
+import { PerpOffersTable, type PerpOffersTableProps } from "./PerpOffersTable";
+import { OFFER_FILTER_TABS, type OfferFilterGroup, offerGroupOf } from "./provider-groups";
 import styles from "./TokenOffersPanel.module.css";
 
 export interface TokenOffersPanelProps {
@@ -40,12 +34,7 @@ export interface TokenOffersPanelProps {
   readonly onRefresh: () => void;
   readonly onSelectOffer: (id: string) => void;
   readonly onToggleOffer: (id: string) => void;
-  readonly perpPreviews?: readonly PerpsPreviewItem[];
-  readonly perpLoading?: boolean;
-  readonly perpError?: string | null;
-  readonly selectedPerpVenue?: PerpsVenueId | null;
-  readonly onSelectPerpVenue?: (venue: PerpsVenueId) => void;
-  readonly onRefreshPerp?: () => void;
+  readonly perp?: Omit<PerpOffersTableProps, "symbol">;
 }
 
 function secondsUntil(expiresAt: number | null): number | null {
@@ -91,15 +80,18 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
   }, [mode, book]);
 
   if (mode === "perp") {
+    const p = props.perp;
     return (
       <PerpOffersTable
         symbol={symbol}
-        previews={props.perpPreviews ?? []}
-        loading={props.perpLoading ?? false}
-        error={props.perpError ?? null}
-        selectedVenue={props.selectedPerpVenue ?? null}
-        onSelectVenue={props.onSelectPerpVenue}
-        onRefresh={props.onRefreshPerp}
+        previews={p?.previews ?? []}
+        refusals={p?.refusals ?? []}
+        markets={p?.markets ?? []}
+        loading={p?.loading ?? false}
+        error={p?.error ?? null}
+        selectedVenue={p?.selectedVenue ?? null}
+        onSelectVenue={p?.onSelectVenue}
+        onRefresh={p?.onRefresh}
       />
     );
   }

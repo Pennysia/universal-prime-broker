@@ -11,7 +11,7 @@ import { CountSchema, picklistOf, text, UnixMsSchema, type WireSchema } from "./
 export const ADMIN_MAX_PROTOCOL_FEE_BPS = MAX_PROTOCOL_FEE_BPS;
 export const ADMIN_MAX_SLIPPAGE_BPS = MAX_SLIPPAGE_BPS;
 export const ADMIN_MAX_USD_CAP = 1_000_000_000;
-export const ADMIN_MAX_PERPS_LEVERAGE = 100;
+export const ADMIN_MAX_PERPS_LEVERAGE = 500;
 export const ADMIN_MAX_BANNER_LENGTH = 200;
 export const ADMIN_AUDIT_MAX_ENTRIES = 200;
 

@@ -50,7 +50,7 @@ function mulUsd(units: string, price: string): string | null {
   return toDecimalString((u.value * p.value) / 10n ** 10n, 6);
 }
 
-const clampLev = (v: number): number => Math.max(1, Math.min(100, Math.round(v)));
+const clampLev = (v: number): number => Math.max(1, Math.min(1_000, Math.round(v)));
 
 /** Parses Hyperliquid `POST /info` `{ type: "metaAndAssetCtxs" }` tuple `[meta, assetCtxs]`. */
 export function parseHyperliquidMarkets(body: unknown, observedAt: UnixMs): PerpsMarket[] | null {
@@ -80,6 +80,8 @@ export function parseHyperliquidMarkets(body: unknown, observedAt: UnixMs): Perp
       fundingRateHourlyBps: funding === null ? null : funding * 10_000,
       openInterestUsd: oiUnits === null ? null : mulUsd(oiUnits, markPriceUsd),
       maxLeverage: clampLev(maxLev),
+      minLeverage: 1,
+      leverageStep: 1,
       minNotionalUsd: "10",
       takerFeeBps: 4.5,
       maintenanceMarginBps: Math.max(50, Math.round(5_000 / maxLev)),
@@ -141,6 +143,8 @@ export function parseOrderlyMarkets(
       fundingRateHourlyBps: rate === null ? null : (rate / periodHrs) * 10_000,
       openInterestUsd: oiUnits === null ? null : mulUsd(oiUnits, markPriceUsd),
       maxLeverage,
+      minLeverage: 1,
+      leverageStep: 1,
       minNotionalUsd,
       takerFeeBps: 6,
       maintenanceMarginBps,
@@ -205,6 +209,8 @@ export function parseLighterMarkets(
       fundingRateHourlyBps: funding8h === null ? null : (funding8h / 8) * 10_000,
       openInterestUsd: posDec(m["open_interest_usd"]),
       maxLeverage,
+      minLeverage: 1,
+      leverageStep: 0.1,
       minNotionalUsd: posDec(m["min_quote_amount"]) ?? "10",
       takerFeeBps,
       maintenanceMarginBps,
@@ -281,6 +287,8 @@ export function parseAsterMarkets(
       fundingRateHourlyBps: rate8h === null ? null : (rate8h / 8) * 10_000,
       openInterestUsd: null,
       maxLeverage,
+      minLeverage: 1,
+      leverageStep: 1,
       minNotionalUsd,
       takerFeeBps: 3.5,
       maintenanceMarginBps,

@@ -302,20 +302,22 @@ describe("markets-model pure formatters and error parsing", () => {
 });
 
 describe("LeverageControl", () => {
-  it("renders accessible radiogroup presets with active selection and venue caps", () => {
-    const html = structure(<LeverageControl value={5} onChange={NOOP} maxLeverage={10} />);
-    expect(html).toContain('role="radiogroup"');
-    expect(html).toContain('aria-label="Leverage"');
-    expect(html).toContain('type="radio"');
-    expect(html).toContain('value="2"');
-    expect(html).toContain('checked="" value="5"');
-    expect(html).toContain('value="10"');
-    expect(html).toMatch(/disabled=""[^>]*value="20"/);
-    expect(html).toContain("<span>2x</span>");
-    expect(html).toContain("<span>5x</span>");
-    expect(html).toContain("<span>10x</span>");
-    expect(html).toContain("<span>20x</span>");
-    expect(html).not.toMatch(/ style\s*=/);
+  it("renders accessible venue-driven radiogroup presets for both low and high caps", () => {
+    const html10 = structure(<LeverageControl value={5} onChange={NOOP} maxLeverage={10} />);
+    expect(html10).toContain('role="radiogroup"');
+    expect(html10).toContain('aria-label="Leverage"');
+    expect(html10).toContain('type="radio"');
+    expect(html10).toContain('value="1.5"');
+    expect(html10).toContain('value="2"');
+    expect(html10).toContain('checked="" value="5"');
+    expect(html10).toContain('value="10"');
+    expect(html10).not.toContain('value="20"');
+    expect(html10).not.toMatch(/ style\s*=/);
+
+    const html250 = structure(<LeverageControl value={50} onChange={NOOP} maxLeverage={250} />);
+    expect(html250).toContain('checked="" value="50"');
+    expect(html250).toContain('value="100"');
+    expect(html250).toContain("<span>100x</span>");
   });
 });
 

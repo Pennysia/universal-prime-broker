@@ -2,9 +2,10 @@
 
 import { useId } from "react";
 import { cx } from "../../lib/ui/cx";
+import { formatLeverage } from "../token/provider-groups";
 import styles from "./Markets.module.css";
 
-export const LEVERAGE_PRESETS = [2, 5, 10, 20] as const;
+export const LEVERAGE_PRESETS = [1.5, 2, 5, 10, 20, 50, 100] as const;
 
 export interface LeverageControlProps {
   readonly value: number;
@@ -12,6 +13,24 @@ export interface LeverageControlProps {
   readonly maxLeverage?: number | null;
   readonly disabled?: boolean;
   readonly ariaLabel?: string;
+}
+
+function presetsForMax(maxLeverage: number | null | undefined): readonly number[] {
+  if (maxLeverage === undefined || maxLeverage === null || !Number.isFinite(maxLeverage)) {
+    return [2, 5, 10, 20];
+  }
+  const top = Math.max(1, Math.round(maxLeverage * 100) / 100);
+  const base =
+    top <= 10
+      ? [1.5, 2, 5, top]
+      : top <= 25
+        ? [1.5, 2, 5, 10, top]
+        : top <= 50
+          ? [2, 5, 10, 25, top]
+          : [2, 5, 10, 25, 50, 100, top];
+  const unique = [...new Set(base.filter((n) => n >= 1 && n <= top))];
+  unique.sort((a, b) => a - b);
+  return unique.slice(0, 6);
 }
 
 export function LeverageControl({
@@ -22,6 +41,7 @@ export function LeverageControl({
   ariaLabel = "Leverage",
 }: LeverageControlProps) {
   const groupName = useId();
+  const presets = presetsForMax(maxLeverage);
   const isDisabled = (preset: number): boolean =>
     disabled ||
     (maxLeverage !== undefined &&
@@ -31,7 +51,7 @@ export function LeverageControl({
 
   return (
     <div role="radiogroup" aria-label={ariaLabel} className={styles["leverageGroup"]}>
-      {LEVERAGE_PRESETS.map((preset) => {
+      {presets.map((preset) => {
         const active = value === preset;
         const itemDisabled = isDisabled(preset);
         return (
@@ -52,7 +72,7 @@ export function LeverageControl({
               className={styles["srOnly"]}
               onChange={() => onChange(preset)}
             />
-            <span>{preset}x</span>
+            <span>{formatLeverage(preset)}x</span>
           </label>
         );
       })}

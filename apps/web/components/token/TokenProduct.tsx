@@ -179,15 +179,18 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               store.touch();
               vm.setExpandedOfferId((open) => (open === id ? null : id));
             }}
-            perpPreviews={perp.previews}
-            perpLoading={perp.loading}
-            perpError={perp.error}
-            selectedPerpVenue={perp.selectedVenue}
-            onSelectPerpVenue={perp.setSelectedVenue}
-            onRefreshPerp={perp.refreshPreview}
+            perp={{
+              previews: perp.previews,
+              refusals: perp.refusals,
+              markets: perp.markets,
+              loading: perp.loading,
+              error: perp.error,
+              selectedVenue: perp.selectedVenue,
+              onSelectVenue: perp.setSelectedVenue,
+              onRefresh: perp.refreshPreview,
+            }}
           />
         </div>
-
         <div className={styles["tabsArea"]}>
           <ProductTabs
             about={
@@ -273,7 +276,6 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             onWalletCancel={() => walletStore.cancelConnect()}
             onTouch={() => store.touch()}
           />
-
           <TokenRail
             tokens={vm.allTokens}
             currentMint={token.mint}
@@ -281,7 +283,6 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
           />
         </div>
       </div>
-
       <MobileBuyBar
         symbol={token.symbol}
         priceUsd={resolvedMarket?.priceUsd ?? null}

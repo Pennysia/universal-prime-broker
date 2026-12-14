@@ -106,7 +106,7 @@ export function parseExtensionsConfig(env: Env, fail: MakeError): ExtensionsConf
   const perps = {
     enabled: parseBool("PERPS_ENABLED", read(env, "PERPS_ENABLED"), fail),
     allowedVenues: perpsVenues,
-    maxLeverage: parsePosNum("PERPS_MAX_LEVERAGE", read(env, "PERPS_MAX_LEVERAGE"), 100, fail),
+    maxLeverage: parsePosNum("PERPS_MAX_LEVERAGE", read(env, "PERPS_MAX_LEVERAGE"), 500, fail),
     maxNotionalUsd: parsePosNum(
       "PERPS_MAX_NOTIONAL_USD",
       read(env, "PERPS_MAX_NOTIONAL_USD"),

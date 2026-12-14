@@ -28,6 +28,8 @@ export interface PerpsMarket {
   readonly fundingRateHourlyBps: number | null;
   readonly openInterestUsd: string | null;
   readonly maxLeverage: number;
+  readonly minLeverage?: number;
+  readonly leverageStep?: number;
   readonly minNotionalUsd: string;
   readonly takerFeeBps: number | null;
   readonly maintenanceMarginBps: number;
@@ -69,7 +71,7 @@ export interface PerpsOrderPreview {
 export interface PerpsGuardrailsSummary {
   readonly perpsEnabled: boolean;
   readonly allowedVenues: readonly PerpsVenueId[];
-  readonly maxLeverage: number;
+  readonly maxLeverage: number | null;
   readonly minLeverage: number;
   readonly maxNotionalUsd: number;
   readonly maxMarketAgeMs: number;

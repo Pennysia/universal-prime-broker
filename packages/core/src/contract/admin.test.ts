@@ -90,7 +90,7 @@ describe("admin wire contract", () => {
       expect(parseWire(AdminPatchSchema, { walletDailyUsd: badUsd }).ok).toBe(false);
       expect(parseWire(AdminPatchSchema, { perpsMaxNotionalUsd: badUsd }).ok).toBe(false);
     }
-    for (const badLev of [0, 0.5, 101, -5, Number.NaN]) {
+    for (const badLev of [0, 0.5, 501, -5, Number.NaN]) {
       expect(parseWire(AdminPatchSchema, { perpsMaxLeverage: badLev }).ok).toBe(false);
     }
     for (const badLamports of ["0", "-10", "0123", "12.5", "abc", 1000, "1".repeat(25)]) {

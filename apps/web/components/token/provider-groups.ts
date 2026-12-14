@@ -111,6 +111,8 @@ export interface PerpsMarketItem {
   readonly fundingRateHourlyBps: number | null;
   readonly openInterestUsd: string | null;
   readonly maxLeverage: number;
+  readonly minLeverage?: number;
+  readonly leverageStep?: number;
   readonly minNotionalUsd: string;
   readonly takerFeeBps: number | null;
   readonly maintenanceMarginBps: number;
@@ -144,7 +146,7 @@ export interface PerpsPreviewItem {
 export interface PerpsGuardrailsView {
   readonly perpsEnabled: boolean;
   readonly allowedVenues: readonly PerpsVenueId[];
-  readonly maxLeverage: number;
+  readonly maxLeverage: number | null;
   readonly minLeverage: number;
   readonly maxNotionalUsd: number;
   readonly maxMarketAgeMs: number;
@@ -232,6 +234,30 @@ export function parsePositiveInt(raw: string): number | null {
     value = value * 10 + (trimmed.charCodeAt(i) - 48);
   }
   return value > 0 ? value : null;
+}
+
+/** Parses a positive decimal (up to 2 decimal places) digit-by-digit; null when invalid. */
+export function parsePositiveDecimal(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{1,4}(?:\.\d{1,2})?$/.test(trimmed)) return null;
+  const [wholePart = "0", fracPart = ""] = trimmed.split(".");
+  let whole = 0;
+  for (let i = 0; i < wholePart.length; i += 1) {
+    whole = whole * 10 + (wholePart.charCodeAt(i) - 48);
+  }
+  let frac = 0;
+  for (let i = 0; i < fracPart.length; i += 1) {
+    frac = frac * 10 + (fracPart.charCodeAt(i) - 48);
+  }
+  const scale = fracPart.length === 0 ? 1 : 10 ** fracPart.length;
+  const value = whole + frac / scale;
+  return value > 0 ? Math.round(value * 100) / 100 : null;
+}
+
+/** Formats leverage without trailing zeroes (e.g. 1.25 -> "1.25", 2 -> "2"). */
+export function formatLeverage(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
 }
 
 /** Formats a decimal string USD figure cleanly using string grouping. */

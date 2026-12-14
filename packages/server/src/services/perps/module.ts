@@ -7,7 +7,8 @@ import type { AdminPolicyRules } from "@upb/core/contract/admin";
 import type { RuntimeAdminConfig } from "../../infra/ops/runtime-config";
 import { ALL_PERPS_VENUES, type PerpsGuardrailConfig, type PerpsVenueId } from "./types";
 
-export const DEFAULT_PERPS_MAX_LEVERAGE = 20;
+/** Default platform leverage cap: null delegates leverage limits to each venue's own market rules. */
+export const DEFAULT_PERPS_MAX_LEVERAGE: number | null = null;
 export const DEFAULT_PERPS_MAX_NOTIONAL_USD = 100_000;
 
 const VALID_PERPS_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(ALL_PERPS_VENUES);

@@ -109,46 +109,41 @@ export function validatePerpsOrder(
     return refuse("invalid_collateral", "Collateral must be a positive USD amount");
   }
 
-  const minLeverage = config.minLeverage ?? 1;
+  const configMin = config.minLeverage ?? 1;
+  const venueMin = market.minLeverage ?? 1;
   const leverageX100 = toLeverageX100(input.leverage);
-  if (leverageX100 === null || input.leverage < minLeverage) {
-    return refuse(
-      "invalid_leverage",
-      `Leverage must be at least ${minLeverage}x with <= 2 decimals`,
-    );
+  if (leverageX100 === null || input.leverage < configMin) {
+    return refuse("invalid_leverage", `Leverage must be >= ${configMin}x (<= 2 decimals)`);
   }
-  if (!Number.isFinite(config.maxLeverage) || input.leverage > config.maxLeverage) {
-    return refuse(
-      "leverage_exceeds_config",
-      `Requested leverage ${input.leverage}x exceeds configured ${config.maxLeverage}x cap`,
-    );
+  if (input.leverage < venueMin) {
+    return refuse("invalid_leverage", `${input.leverage}x is below venue min ${venueMin}x`);
+  }
+  if (market.leverageStep !== undefined && market.leverageStep > 0) {
+    const stepX100 = toLeverageX100(market.leverageStep);
+    const d = market.leverageStep === 1 ? "whole-number steps" : `${market.leverageStep}x steps`;
+    if (stepX100 !== null && leverageX100 % stepX100 !== 0n) {
+      return refuse("invalid_leverage", `${market.venue} requires ${d} (got ${input.leverage}x)`);
+    }
+  }
+  const cap = config.maxLeverage;
+  if (cap !== null && (!Number.isFinite(cap) || input.leverage > cap)) {
+    return refuse("leverage_exceeds_config", `${input.leverage}x exceeds ${cap}x cap`);
   }
   if (input.leverage > market.maxLeverage) {
     return refuse(
       "leverage_exceeds_market",
-      `Requested leverage ${input.leverage}x exceeds venue max ${market.maxLeverage}x`,
+      `${input.leverage}x exceeds max ${market.maxLeverage}x`,
     );
   }
-
   const sizeE6 = (collateralE6 * leverageX100) / 100n;
-  if (sizeE6 <= 0n) {
-    return refuse("invalid_size", "Computed notional size must be positive");
-  }
-
+  if (sizeE6 <= 0n) return refuse("invalid_size", "Computed notional size must be positive");
   const maxNotionalE6 = toUsdE6(config.maxNotionalUsd);
   if (maxNotionalE6 === null || maxNotionalE6 <= 0n || sizeE6 > maxNotionalE6) {
-    return refuse(
-      "notional_exceeds_max",
-      `Order notional $${toDecimalString(sizeE6, USD_SCALE)} exceeds $${config.maxNotionalUsd} cap`,
-    );
+    return refuse("notional_exceeds_max", `Notional exceeds $${config.maxNotionalUsd} cap`);
   }
-
   const minNotionalParsed = parseDecimal(market.minNotionalUsd, USD_SCALE, "truncate");
   if (!minNotionalParsed.ok || sizeE6 < minNotionalParsed.value) {
-    return refuse(
-      "notional_below_min",
-      `Order notional $${toDecimalString(sizeE6, USD_SCALE)} is below venue minimum $${market.minNotionalUsd}`,
-    );
+    return refuse("notional_below_min", `Notional below venue min $${market.minNotionalUsd}`);
   }
 
   const markParsed = priceE18FromDecimal(market.markPriceUsd);

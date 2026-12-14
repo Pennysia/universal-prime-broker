@@ -1,29 +1,23 @@
 "use client";
 
 /**
- * Interactive leverage selector (`1x` Spot up to the market's max leverage):
- * - `LeverageButton`: sits beside the Buy/Long | Sell/Short toggle; disabled with "Spot only"
- *   tooltip when no perpetual market exists; becomes a numeric edit input when open.
- * - `LeveragePanel`: quick chips (`1x, 2x, 5x, 10x, 20x`) + pure-SVG draggable ruler slider.
- * Pure digit parsing only (no floating-point string coercion).
+ * Interactive venue-driven leverage selector (`1x` Spot up to the highest live venue max):
+ * supports fractional leverage (e.g. `1.1x`, `1.25x`, `1.5x`) and high venue caps (`50x`, `100x`, `250x`).
+ * Pure digit-by-digit decimal parsing only.
  */
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./LeverageControl.module.css";
-import { parsePositiveInt } from "./provider-groups";
+import { buildQuickSteps, clampLeverage, LEVERAGE_MIN, snapSliderLeverage } from "./leverage-math";
+import { formatLeverage, parsePositiveDecimal } from "./provider-groups";
 
-export const LEVERAGE_MIN = 1;
-const QUICK_STEPS = [1, 2, 5, 10, 20] as const;
+export { clampLeverage, LEVERAGE_MIN };
+
 const RULER_W = 240;
 const RULER_H = 48;
 const RULER_PAD = 12;
 const RULER_SPAN = RULER_W - RULER_PAD * 2;
-
-export function clampLeverage(value: number, max: number): number {
-  const top = Math.max(LEVERAGE_MIN, Math.floor(max));
-  return Math.max(LEVERAGE_MIN, Math.min(top, Math.round(value)));
-}
 
 export interface LeverageButtonProps {
   readonly value: number;
@@ -46,17 +40,17 @@ export function LeverageButton({
   onChange,
   onClose,
 }: LeverageButtonProps) {
-  const [draft, setDraft] = useState(String(value));
+  const [draft, setDraft] = useState(formatLeverage(value));
   const inputRef = useRef<HTMLInputElement | null>(null);
   const spotOnly = max <= LEVERAGE_MIN;
 
   useEffect(() => {
-    if (document.activeElement !== inputRef.current) setDraft(String(value));
+    if (document.activeElement !== inputRef.current) setDraft(formatLeverage(value));
   }, [value]);
 
   useEffect(() => {
     if (!open) return;
-    setDraft(String(value));
+    setDraft(formatLeverage(value));
     inputRef.current?.focus({ preventScroll: true });
     inputRef.current?.select();
   }, [open, value]);
@@ -67,14 +61,14 @@ export function LeverageButton({
         <button
           type="button"
           className={cx(styles["btn"], value > LEVERAGE_MIN && styles["btnActive"])}
-          aria-label={spotOnly ? "Leverage 1x (Spot only)" : `Leverage ${value}x`}
+          aria-label={spotOnly ? "Leverage 1x (Spot only)" : `Leverage ${formatLeverage(value)}x`}
           aria-expanded={false}
           aria-controls={controlsId}
           aria-describedby={spotOnly ? `${controlsId}-tip` : undefined}
           disabled={disabled || spotOnly}
           onClick={onToggle}
         >
-          {value}x
+          {formatLeverage(value)}x
         </button>
         {spotOnly ? (
           <span id={`${controlsId}-tip`} role="tooltip" className={styles["tip"]}>
@@ -86,27 +80,28 @@ export function LeverageButton({
   }
 
   const commit = () => {
-    const parsed = parsePositiveInt(draft);
+    const parsed = parsePositiveDecimal(draft);
     const clamped = clampLeverage(parsed ?? value, max);
-    setDraft(String(clamped));
+    setDraft(formatLeverage(clamped));
     if (clamped !== value) onChange(clamped);
   };
 
   return (
     <label className={styles["editWrap"]}>
-      <span className={styles["srOnly"]}>Leverage from 1x to {max}x</span>
+      <span className={styles["srOnly"]}>Leverage from 1x to {formatLeverage(max)}x</span>
       <input
         ref={inputRef}
         type="text"
-        inputMode="numeric"
+        inputMode="decimal"
         autoComplete="off"
         className={styles["editInput"]}
         aria-controls={controlsId}
         value={draft}
         onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-          setDraft(digits);
-          const parsed = parsePositiveInt(digits);
+          const clean = e.target.value.replace(/[^0-9.]/g, "").slice(0, 6);
+          if (clean !== "" && !/^\d{0,4}(?:\.\d{0,2})?$/.test(clean)) return;
+          setDraft(clean);
+          const parsed = parsePositiveDecimal(clean);
           if (parsed !== null) onChange(clampLeverage(parsed, max));
         }}
         onBlur={commit}
@@ -117,8 +112,9 @@ export function LeverageButton({
             onClose();
           } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
-            const next = clampLeverage(value + (e.key === "ArrowUp" ? 1 : -1), max);
-            setDraft(String(next));
+            const step = value < 3 ? 0.25 : value < 10 ? 0.5 : 1;
+            const next = clampLeverage(value + (e.key === "ArrowUp" ? step : -step), max);
+            setDraft(formatLeverage(next));
             if (next !== value) onChange(next);
           }
         }}
@@ -138,11 +134,11 @@ export interface LeveragePanelProps {
 
 export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePanelProps) {
   const dragging = useRef(false);
-  const top = Math.max(LEVERAGE_MIN, Math.floor(max));
-  const chips = QUICK_STEPS.filter((step) => step <= top);
+  const top = Math.max(LEVERAGE_MIN, Math.round(max * 100) / 100);
+  const chips = buildQuickSteps(top);
   const ticks = Array.from(
     new Set(
-      Array.from({ length: Math.min(top, 25) }, (_, idx) => {
+      Array.from({ length: Math.min(Math.floor(top), 25) }, (_, idx) => {
         if (top <= 25) return LEVERAGE_MIN + idx;
         return clampLeverage(LEVERAGE_MIN + (idx / 24) * (top - LEVERAGE_MIN), top);
       }),
@@ -158,7 +154,7 @@ export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePan
     if (rect.width <= 0) return;
     const svgX = ((clientX - rect.left) / rect.width) * RULER_W;
     const frac = Math.max(0, Math.min(1, (svgX - RULER_PAD) / RULER_SPAN));
-    const next = clampLeverage(LEVERAGE_MIN + frac * (top - LEVERAGE_MIN), top);
+    const next = snapSliderLeverage(LEVERAGE_MIN + frac * (top - LEVERAGE_MIN), top);
     if (next !== value) onChange(next);
   };
 
@@ -166,24 +162,22 @@ export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePan
     dragging.current = true;
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
-    } catch {
-      // Synthetic test events may omit pointer capture.
-    }
+    } catch {}
     updateFromClientX(event.clientX, event.currentTarget);
   };
-
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return;
-    updateFromClientX(event.clientX, event.currentTarget);
+    if (dragging.current) updateFromClientX(event.clientX, event.currentTarget);
   };
-
+  const stopDrag = () => {
+    dragging.current = false;
+  };
   const handleX = xFor(value);
 
   return (
     <div id={id} className={styles["panel"]}>
       <div className={styles["panelHead"]}>
-        <span>{value === 1 ? "Spot (1x)" : `Perpetual leverage (${value}x)`}</span>
-        <span className={styles["panelMax"]}>Max {top}x</span>
+        <span>{value === 1 ? "Spot (1x)" : `Perpetual leverage (${formatLeverage(value)}x)`}</span>
+        <span className={styles["panelMax"]}>Venue max {formatLeverage(top)}x</span>
       </div>
 
       <fieldset className={styles["chips"]}>
@@ -196,7 +190,7 @@ export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePan
             aria-pressed={value === step}
             onClick={() => onChange(step)}
           >
-            {step}x
+            {formatLeverage(step)}x
           </button>
         ))}
       </fieldset>
@@ -209,26 +203,23 @@ export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePan
         aria-valuemin={LEVERAGE_MIN}
         aria-valuemax={top}
         aria-valuenow={value}
-        aria-valuetext={`${value}x`}
+        aria-valuetext={`${formatLeverage(value)}x`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => {
-          dragging.current = false;
-        }}
-        onPointerCancel={() => {
-          dragging.current = false;
-        }}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
             onClose();
             return;
           }
+          const step = value < 3 ? 0.25 : value < 10 ? 0.5 : 1;
           const delta =
             e.key === "ArrowRight" || e.key === "ArrowUp"
-              ? 1
+              ? step
               : e.key === "ArrowLeft" || e.key === "ArrowDown"
-                ? -1
+                ? -step
                 : e.key === "Home"
                   ? -(value - LEVERAGE_MIN)
                   : e.key === "End"
@@ -290,7 +281,7 @@ export function LeveragePanel({ id, value, max, onChange, onClose }: LeveragePan
             1x
           </text>
           <text x={RULER_W - RULER_PAD} y={44} textAnchor="end" className={styles["tickLabel"]}>
-            {top}x
+            {formatLeverage(top)}x
           </text>
         </svg>
       </div>
