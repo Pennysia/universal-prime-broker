@@ -105,18 +105,17 @@ describe("Pennysia token and informational pages", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders unified /how-it-works Guide & FAQ with safety, fees, methodology, and FAQ cleanly", () => {
+  it("renders unified /how-it-works Guide & FAQ with full-width sticky capsule tabs across all 4 sections cleanly", () => {
     const html = markup(<HowItWorksPage />);
-    expect(html).toContain("How Pennysia executes.");
+    expect(html).toContain("<h1>Guide &amp; FAQ</h1>");
     expect(html).toContain("43 spot sources and 8 perpetual");
     expect(html).not.toContain("0 perps venues");
+    expect(html).toContain('aria-label="Guide sections"');
+    expect(html).toContain(">How it works<");
+    expect(html).toContain(">Safety &amp; Fees<");
+    expect(html).toContain(">Methodology<");
+    expect(html).toContain(">FAQ<");
     expect(html).toContain('id="overview"');
-    expect(html).toContain('id="safety"');
-    expect(html).toContain('id="fees"');
-    expect(html).toContain('id="methodology"');
-    expect(html).toContain('id="faq"');
-    expect(html).toContain('id="trouble"');
-    expect(html).toContain("0% Pennysia fee");
     expect(html).not.toMatch(/ style\s*=/);
   });
 });
