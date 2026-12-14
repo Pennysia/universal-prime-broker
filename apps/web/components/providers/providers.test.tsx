@@ -2,15 +2,29 @@ import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { markup } from "../../lib/ui/testing";
 import { ProvidersDirectory } from "./ProvidersDirectory";
+import { buildProvidersUrl, parseProvidersUrl } from "./ProvidersToolbar";
 
 describe("/providers 3-layer hub", () => {
-  it("renders all 40 spot providers, direct AMMs, and 8 perps venues with zero inline styles", () => {
+  it("renders all 43 spot providers, direct AMMs, 8 perps venues, and sticky category tabs with zero inline styles", () => {
+    expect(parseProvidersUrl("?tab=perps&live=1")).toEqual({ tab: "perps", liveOnly: true });
+    expect(parseProvidersUrl("?tab=invalid")).toEqual({ tab: "all", liveOnly: false });
+    expect(buildProvidersUrl("perps", true)).toBe("/providers?tab=perps&live=1");
+    expect(buildProvidersUrl("all", false)).toBe("/providers");
+
     const html = markup(
       <ApiProvider>
         <ProvidersDirectory />
       </ApiProvider>,
     );
     expect(html).toContain("<h1>Providers &amp; Status</h1>");
+    expect(html).toContain('aria-label="Filter providers by category"');
+    expect(html).toContain(">All<");
+    expect(html).toContain(">Aggregators<");
+    expect(html).toContain(">Market makers<");
+    expect(html).toContain(">AMM pools<");
+    expect(html).toContain(">Direct AMMs<");
+    expect(html).toContain(">Perps<");
+    expect(html).toContain("Live only");
     expect(html).toContain("Spot providers");
     expect(html).toContain("Direct on-chain Solana AMMs");
     expect(html).toContain("Raydium CPMM");
@@ -28,5 +42,16 @@ describe("/providers 3-layer hub", () => {
     expect(html).toContain("GMTrade");
     expect(html).toContain('href="/perps"');
     expect(html).not.toMatch(/ style\s*=/);
+
+    const perpsOnlyHtml = markup(
+      <ApiProvider>
+        <ProvidersDirectory initialTab="perps" />
+      </ApiProvider>,
+    );
+    expect(perpsOnlyHtml).toContain("Solana Perps venues");
+    expect(perpsOnlyHtml).toContain("Pacifica");
+    expect(perpsOnlyHtml).not.toContain("Direct on-chain Solana AMMs");
+    expect(perpsOnlyHtml).not.toContain("Raydium CPMM");
+    expect(perpsOnlyHtml).not.toMatch(/ style\s*=/);
   });
 });

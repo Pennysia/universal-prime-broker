@@ -1,45 +1,50 @@
 "use client";
 
-import type { ProviderView } from "@upb/core/contract/meta";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
-import {
-  PROVIDER_CATEGORIES,
-  PROVIDER_PROFILES,
-  type ProviderProfile,
-  providerPath,
-} from "../../lib/providers/catalog";
-import { cx } from "../../lib/ui/cx";
+import { PROVIDER_CATEGORIES, PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
-import { ProviderLogo } from "../ui/ProviderLogo";
-import { DIRECT_SOLANA_AMMS, ExecutionLayers, PERPS_VENUE_META } from "./ExecutionLayers";
+import {
+  DIRECT_SOLANA_AMMS,
+  ExecutionLayers,
+  matchesVenueQuery,
+  PERPS_VENUE_META,
+} from "./ExecutionLayers";
+import { ProviderCard } from "./ProviderCard";
+import {
+  buildProvidersUrl,
+  ProvidersToolbar,
+  type ProviderTabId,
+  parseProvidersUrl,
+} from "./ProvidersToolbar";
 import styles from "./providers.module.css";
 import { SystemStatusStrip } from "./SystemStatusStrip";
 
-type StatusTone = "up" | "warn" | "muted";
-
-function statusOf(view: ProviderView | undefined): { text: string; tone: StatusTone } | null {
-  if (view === undefined) return null;
-  if (view.enabled) return { text: "Quoting", tone: "up" };
-  if (view.needsKey) return { text: "Needs API key", tone: "warn" };
-  return { text: "Off", tone: "muted" };
-}
-
-const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
-  up: "statusUp",
-  warn: "statusWarn",
-  muted: "statusMuted",
-};
-
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
-/** Providers Hub: all 3 execution layers (40 Spot liquidity sources, direct Solana AMMs, 8 Perps venues). */
-export function ProvidersDirectory() {
+export interface ProvidersDirectoryProps {
+  readonly initialTab?: ProviderTabId;
+  readonly initialLiveOnly?: boolean;
+}
+
+/** Providers Hub: live status strip, sticky capsule tabs (mirroring /explore), and all 3 execution layers. */
+export function ProvidersDirectory({
+  initialTab = "all",
+  initialLiveOnly = false,
+}: ProvidersDirectoryProps = {}) {
+  const [tab, setTab] = useState<ProviderTabId>(initialTab);
+  const [liveOnly, setLiveOnly] = useState(initialLiveOnly);
+  const [query, setQuery] = useState("");
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.length > 1) {
+      const parsed = parseProvidersUrl(window.location.search);
+      setTab(parsed.tab);
+      setLiveOnly(parsed.liveOnly);
+    }
     const ctrl = new AbortController();
     void defaultFetch("/api/v1/perps/markets", {
       headers: { accept: "application/json" },
@@ -55,7 +60,32 @@ export function ProvidersDirectory() {
     return () => ctrl.abort();
   }, []);
 
-  const byId = new Map((meta.data?.providers ?? []).map((p) => [p.id, p]));
+  const syncUrl = useCallback((nextTab: ProviderTabId, nextLive: boolean) => {
+    if (typeof window === "undefined") return;
+    const nextUrl = buildProvidersUrl(nextTab, nextLive);
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, []);
+
+  const selectTab = (next: ProviderTabId) => {
+    setTab(next);
+    syncUrl(next, liveOnly);
+  };
+
+  const toggleLiveOnly = (next: boolean) => {
+    setLiveOnly(next);
+    syncUrl(tab, next);
+  };
+
+  const byId = useMemo(
+    () => new Map((meta.data?.providers ?? []).map((p) => [p.id, p])),
+    [meta.data],
+  );
+  const perpsById = useMemo(
+    () => new Map((perpsVenues ?? []).map((v) => [v.venue, v])),
+    [perpsVenues],
+  );
   const activeCount = meta.data ? meta.data.providers.filter((p) => p.enabled).length : null;
   const livePerpMarkets =
     perpsVenues !== null ? perpsVenues.reduce((sum, v) => sum + (v.ok ? v.count : 0), 0) : null;
@@ -89,6 +119,46 @@ export function ProvidersDirectory() {
     },
   ];
 
+  const q = query.trim().toLowerCase();
+  const visibleSpotCategories = useMemo(
+    () =>
+      PROVIDER_CATEGORIES.filter((cat) => tab === "all" || tab === cat.id)
+        .map((category) => {
+          const members = PROVIDER_PROFILES.filter((p) => {
+            if (p.category !== category.id) return false;
+            if (liveOnly && byId.get(p.id)?.enabled !== true) return false;
+            if (q === "") return true;
+            return (
+              p.name.toLowerCase().includes(q) ||
+              p.kindLabel.toLowerCase().includes(q) ||
+              p.summary.toLowerCase().includes(q)
+            );
+          }).sort((a, b) => {
+            const aOn = byId.get(a.id)?.enabled ? 1 : 0;
+            const bOn = byId.get(b.id)?.enabled ? 1 : 0;
+            return bOn - aOn;
+          });
+          return { category, members };
+        })
+        .filter((g) => g.members.length > 0),
+    [tab, liveOnly, q, byId],
+  );
+
+  const showDirect = tab === "all" || tab === "direct";
+  const showPerps = tab === "all" || tab === "perps";
+  const visibleDirectCount = showDirect
+    ? DIRECT_SOLANA_AMMS.filter((a) => matchesVenueQuery(a, query)).length
+    : 0;
+  const visiblePerpsCount = showPerps
+    ? PERPS_VENUE_META.filter(
+        (v) => matchesVenueQuery(v, query) && (!liveOnly || perpsById.get(v.id)?.ok === true),
+      ).length
+    : 0;
+  const totalVisible =
+    visibleSpotCategories.reduce((sum, g) => sum + g.members.length, 0) +
+    visibleDirectCount +
+    visiblePerpsCount;
+
   return (
     <article className={styles["page"]}>
       <header className={styles["header"]}>
@@ -112,84 +182,68 @@ export function ProvidersDirectory() {
 
       <SystemStatusStrip meta={meta.data} hasError={meta.error !== null} />
 
-      {PROVIDER_CATEGORIES.map((category) => {
-        const members = PROVIDER_PROFILES.filter((p) => p.category === category.id).sort((a, b) => {
-          const aOn = byId.get(a.id)?.enabled ? 1 : 0;
-          const bOn = byId.get(b.id)?.enabled ? 1 : 0;
-          return bOn - aOn;
-        });
-        if (members.length === 0) return null;
-        return (
-          <section
-            key={category.id}
-            className={styles["section"]}
-            aria-labelledby={`cat-${category.id}`}
-          >
-            <div className={styles["catHead"]}>
-              <h2 id={`cat-${category.id}`}>
-                {category.label} <span className={styles["count"]}>{members.length}</span>
-              </h2>
-              <p>{category.about}</p>
-            </div>
-            <ul className={styles["cards"]}>
-              {members.map((profile) => (
-                <li key={profile.id}>
-                  <ProviderCard profile={profile} view={byId.get(profile.id)} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div className={styles["dirHead"]}>
+        <div className={styles["dirTitleRow"]}>
+          <h2>All venues</h2>
+          <span className={styles["countPill"]}>
+            {totalVisible} {totalVisible === 1 ? "venue" : "venues"}
+          </span>
+        </div>
+      </div>
 
-      <ExecutionLayers perpsVenues={perpsVenues} />
+      <ProvidersToolbar
+        tab={tab}
+        query={query}
+        liveOnly={liveOnly}
+        onSelectTab={selectTab}
+        onQuery={setQuery}
+        onLiveOnly={toggleLiveOnly}
+      />
+
+      {totalVisible === 0 ? (
+        <div className={styles["empty"]}>
+          {q !== ""
+            ? "No provider matches your search. Try another name or category."
+            : "No live venues match the current filter right now."}
+        </div>
+      ) : (
+        <>
+          {visibleSpotCategories.map(({ category, members }) => (
+            <section
+              key={category.id}
+              className={styles["section"]}
+              aria-labelledby={`cat-${category.id}`}
+            >
+              <div className={styles["catHead"]}>
+                <h2 id={`cat-${category.id}`}>
+                  {category.label} <span className={styles["count"]}>{members.length}</span>
+                </h2>
+                <p>{category.about}</p>
+              </div>
+              <ul className={styles["cards"]}>
+                {members.map((profile) => (
+                  <li key={profile.id}>
+                    <ProviderCard profile={profile} view={byId.get(profile.id)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+
+          <ExecutionLayers
+            perpsVenues={perpsVenues}
+            showDirect={showDirect}
+            showPerps={showPerps}
+            query={query}
+            liveOnly={liveOnly}
+          />
+        </>
+      )}
 
       <p className={styles["footNote"]}>
         How offers are ranked and protected: <Link href="/how-it-works">Guide &amp; FAQ</Link> ·{" "}
         <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
-  );
-}
-
-function ProviderCard({
-  profile,
-  view,
-}: {
-  profile: ProviderProfile;
-  view: ProviderView | undefined;
-}) {
-  const status = statusOf(view);
-  return (
-    <Link href={providerPath(profile.id)} className={styles["card"]}>
-      <span className={styles["cardHead"]}>
-        <ProviderLogo provider={profile.id} label={profile.name} size={40} />
-        <span className={styles["cardName"]}>{profile.name}</span>
-        {status === null ? null : (
-          <span className={cx(styles["status"], styles[STATUS_CLASS[status.tone]])}>
-            {status.text}
-          </span>
-        )}
-      </span>
-      <span className={styles["about"]}>{profile.summary}</span>
-      <span className={styles["cardFoot"]}>
-        <span>{profile.keyed ? "API key" : "Keyless"}</span>
-        <span>·</span>
-        <span>Guarded on-chain</span>
-        <span className={styles["go"]} aria-hidden="true">
-          View
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M7 17L17 7M9 7h8v8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      </span>
-    </Link>
   );
 }

@@ -154,10 +154,19 @@ export function CategoryMenu<T extends string>({ options, value, onChange }: Cat
 export interface MarketSearchProps {
   readonly query: string;
   readonly onQuery: (next: string) => void;
+  readonly placeholder?: string;
+  readonly ariaLabel?: string;
+  readonly regionLabel?: string;
 }
 
 /** Collapsible circular search icon button expanding cleanly into a pill search field. */
-export function MarketSearch({ query, onQuery }: MarketSearchProps) {
+export function MarketSearch({
+  query,
+  onQuery,
+  placeholder = "Name, symbol or mint",
+  ariaLabel = "Search markets",
+  regionLabel = "Markets",
+}: MarketSearchProps) {
   const [open, setOpen] = useState(query !== "");
   const rootRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -195,7 +204,7 @@ export function MarketSearch({ query, onQuery }: MarketSearchProps) {
     <search
       ref={rootRef}
       className={cx(styles["searchBox"], open && styles["searchBoxOpen"])}
-      aria-label="Markets"
+      aria-label={regionLabel}
       onBlur={(e) => {
         if (query.trim() === "" && !e.currentTarget.contains(e.relatedTarget as Node | null))
           setOpen(false);
@@ -205,7 +214,7 @@ export function MarketSearch({ query, onQuery }: MarketSearchProps) {
         ref={openerRef}
         type="button"
         className={cx(styles["toolBtn"], styles["searchOpener"])}
-        aria-label="Search markets"
+        aria-label={ariaLabel}
         aria-expanded={open}
         tabIndex={open ? -1 : 0}
         onClick={() => {
@@ -226,8 +235,8 @@ export function MarketSearch({ query, onQuery }: MarketSearchProps) {
         className={styles["searchInput"]}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
-        placeholder="Name, symbol or mint"
-        aria-label="Search markets"
+        placeholder={placeholder}
+        aria-label={ariaLabel}
         autoComplete="off"
         spellCheck={false}
         tabIndex={open ? 0 : -1}

@@ -161,78 +161,110 @@ export const PERPS_VENUE_META: readonly {
   },
 ];
 
+export function matchesVenueQuery(
+  item: { readonly name: string; readonly kind: string; readonly summary: string },
+  query: string,
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (q === "") return true;
+  return (
+    item.name.toLowerCase().includes(q) ||
+    item.kind.toLowerCase().includes(q) ||
+    item.summary.toLowerCase().includes(q)
+  );
+}
+
 /** Layers 2 & 3 of the `/providers` hub: Direct On-Chain Solana AMMs + 8 Live Perps Venues. */
 export function ExecutionLayers({
   perpsVenues,
+  showDirect = true,
+  showPerps = true,
+  query = "",
+  liveOnly = false,
 }: {
   readonly perpsVenues: readonly PerpsVenueStatus[] | null;
+  readonly showDirect?: boolean;
+  readonly showPerps?: boolean;
+  readonly query?: string;
+  readonly liveOnly?: boolean;
 }) {
   const perpsById = new Map((perpsVenues ?? []).map((v) => [v.venue, v]));
+  const amms = showDirect ? DIRECT_SOLANA_AMMS.filter((a) => matchesVenueQuery(a, query)) : [];
+  const perps = showPerps
+    ? PERPS_VENUE_META.filter((v) => {
+        if (!matchesVenueQuery(v, query)) return false;
+        if (!liveOnly) return true;
+        return perpsById.get(v.id)?.ok === true;
+      })
+    : [];
 
   return (
     <>
-      <section className={styles["section"]} aria-labelledby="direct-amms-heading">
-        <div className={styles["catHead"]}>
-          <h2 id="direct-amms-heading">
-            Direct on-chain Solana AMMs{" "}
-            <span className={styles["count"]}>{DIRECT_SOLANA_AMMS.length}</span>
-          </h2>
-          <p>Native Solana liquidity pools &amp; orderbooks accessed through direct routing</p>
-        </div>
-        <ul className={styles["ammGrid"]}>
-          {DIRECT_SOLANA_AMMS.map((amm) => (
-            <li key={amm.id} className={styles["ammCard"]}>
-              <div className={styles["ammTop"]}>
-                <span className={styles["cardHead"]}>
-                  {amm.logoProvider !== undefined ? (
-                    <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
-                  ) : amm.id === "phoenix" ? (
-                    <PerpsVenueLogo venue="phoenix" label={amm.name} size={22} />
-                  ) : null}
-                  <span className={styles["ammName"]}>{amm.name}</span>
-                </span>
-                <span className={styles["ammKind"]}>{amm.kind}</span>
-              </div>
-              <p className={styles["about"]}>{amm.summary}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={styles["section"]} aria-labelledby="perps-venues-heading">
-        <div className={styles["catHead"]}>
-          <h2 id="perps-venues-heading">
-            Solana Perps venues <span className={styles["count"]}>{PERPS_VENUE_META.length}</span>
-          </h2>
-          <p>Live cross-venue perpetual markets, L2 orderbooks, and margin comparison</p>
-        </div>
-        <ul className={styles["cards"]}>
-          {PERPS_VENUE_META.map((venue) => {
-            const live = perpsById.get(venue.id);
-            const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
-            const statusText =
-              live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
-            return (
-              <li key={venue.id}>
-                <Link href="/perps" className={styles["card"]}>
+      {amms.length > 0 ? (
+        <section className={styles["section"]} aria-labelledby="direct-amms-heading">
+          <div className={styles["catHead"]}>
+            <h2 id="direct-amms-heading">
+              Direct on-chain Solana AMMs <span className={styles["count"]}>{amms.length}</span>
+            </h2>
+            <p>Native Solana liquidity pools &amp; orderbooks accessed through direct routing</p>
+          </div>
+          <ul className={styles["ammGrid"]}>
+            {amms.map((amm) => (
+              <li key={amm.id} className={styles["ammCard"]}>
+                <div className={styles["ammTop"]}>
                   <span className={styles["cardHead"]}>
-                    <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
-                    <span className={styles["cardName"]}>{venue.name}</span>
-                    <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
+                    {amm.logoProvider !== undefined ? (
+                      <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
+                    ) : amm.id === "phoenix" ? (
+                      <PerpsVenueLogo venue="phoenix" label={amm.name} size={22} />
+                    ) : null}
+                    <span className={styles["ammName"]}>{amm.name}</span>
                   </span>
-                  <span className={styles["about"]}>{venue.summary}</span>
-                  <span className={styles["cardFoot"]}>
-                    <span>{venue.kind}</span>
-                    <span className={styles["go"]} aria-hidden="true">
-                      Open Perps →
-                    </span>
-                  </span>
-                </Link>
+                  <span className={styles["ammKind"]}>{amm.kind}</span>
+                </div>
+                <p className={styles["about"]}>{amm.summary}</p>
               </li>
-            );
-          })}
-        </ul>
-      </section>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {perps.length > 0 ? (
+        <section className={styles["section"]} aria-labelledby="perps-venues-heading">
+          <div className={styles["catHead"]}>
+            <h2 id="perps-venues-heading">
+              Solana Perps venues <span className={styles["count"]}>{perps.length}</span>
+            </h2>
+            <p>Live cross-venue perpetual markets, L2 orderbooks, and margin comparison</p>
+          </div>
+          <ul className={styles["cards"]}>
+            {perps.map((venue) => {
+              const live = perpsById.get(venue.id);
+              const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
+              const statusText =
+                live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
+              return (
+                <li key={venue.id}>
+                  <Link href="/perps" className={styles["card"]}>
+                    <span className={styles["cardHead"]}>
+                      <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
+                      <span className={styles["cardName"]}>{venue.name}</span>
+                      <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
+                    </span>
+                    <span className={styles["about"]}>{venue.summary}</span>
+                    <span className={styles["cardFoot"]}>
+                      <span>{venue.kind}</span>
+                      <span className={styles["go"]} aria-hidden="true">
+                        Open Perps →
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -450,7 +450,276 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sticky capsule-tab toolbar mirroring ExploreToolbar */
+.dirHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.dirTitleRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.dirTitleRow h2 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
+  color: var(--text);
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.stickySentinel {
+  height: 0;
+  margin-top: calc(var(--space-6) * -1);
+  pointer-events: none;
+}
+
+.stickyBar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 54px;
+  padding: 6px 0;
+  background: var(--bg);
+}
+
+.stickyBarStuck {
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 6px var(--gutter);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-1);
+}
+
+.barLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tabCapsules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tabCapsule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.tabCapsule:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tabCapsuleActive,
+.tabCapsuleActive:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.barDivider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+}
+
+.barTools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.liveToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.liveToggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.liveToggle:has(.liveInput:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.liveToggleOn {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+  color: var(--text);
+}
+
+.liveInput {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.liveBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--on-primary);
+  flex: none;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.liveToggleOn .liveBox {
+  border-color: var(--positive);
+  background: var(--positive);
+  color: var(--on-primary);
+}
+
+.liveLabel {
+  line-height: 1;
+}
+
+.empty {
+  padding: var(--space-7) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1240px) {
+  .stickyBar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .barLeft {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .barTools {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 760px) {
+  .tabCapsules,
+  .barDivider {
+    display: none;
+  }
+
+  .stickyBar {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 46px;
+  }
+
+  .barLeft {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .barTools {
+    display: flex;
+    flex-wrap: nowrap;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .liveToggle {
+    height: 34px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: var(--text-xs);
+  }
+
+  .liveBox {
+    width: 14px;
+    height: 14px;
+  }
+
+  .barTools:has([aria-label="Search providers"][aria-expanded="true"]) .liveToggle {
+    display: none;
+  }
+
   .factRow {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
