@@ -45,7 +45,8 @@ export function ScreenerViewBar({
           className={cx(styles["viewChip"], view.uniqueTokens && styles["viewChipActive"])}
           onClick={() => onChangeView({ ...view, uniqueTokens: !view.uniqueTokens })}
         >
-          1 per token
+          <span className={styles["viewDot"]} aria-hidden="true" />
+          <span>1 per token</span>
         </button>
         <button
           type="button"
@@ -53,7 +54,8 @@ export function ScreenerViewBar({
           className={cx(styles["viewChip"], view.hideStables && styles["viewChipActive"])}
           onClick={() => onChangeView({ ...view, hideStables: !view.hideStables })}
         >
-          Hide stables
+          <span className={styles["viewDot"]} aria-hidden="true" />
+          <span>Hide stables</span>
         </button>
         <button
           type="button"
@@ -61,7 +63,8 @@ export function ScreenerViewBar({
           className={cx(styles["viewChip"], view.actionableOnly && styles["viewChipActive"])}
           onClick={() => onChangeView({ ...view, actionableOnly: !view.actionableOnly })}
         >
-          Actionable only
+          <span className={styles["viewDot"]} aria-hidden="true" />
+          <span>Actionable only</span>
         </button>
         {totalCount > 0 && shownCount !== totalCount ? (
           <span className={styles["viewCount"]}>

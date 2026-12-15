@@ -14,7 +14,7 @@ export interface ScreenerCategoryPillsProps {
   readonly fetchFn?: typeof fetch;
 }
 
-const MAX_PILLS = 12;
+const MAX_PILLS = 8;
 
 /** Onchain Category theme pills rendered above the Pools table (CoinGecko Analyst+). */
 export function ScreenerCategoryPills({

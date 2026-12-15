@@ -47,37 +47,37 @@ export function ScreenerTerminal({
     <article className={styles["page"]}>
       <header className={styles["header"]}>
         <div className={styles["titleRow"]}>
-          <h1>Screener</h1>
-          {s.mode === "pools" ? (
-            <ScreenerStatsBar
-              summary={s.summary}
-              verdictCounts={s.verdictCounts}
-              loading={s.poolsLoading}
-            />
-          ) : null}
+          <h1 className={styles["srOnly"]}>Screener</h1>
+          <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
+            {(
+              [
+                ["pools", "Pools"],
+                ["coins", "Coins"],
+                ["tokens", "Tokens (200+)"],
+                ["log", `Decision Log (${s.decisionLog.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={s.mode === id}
+                className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
+                onClick={() => s.selectMode(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
-          {(
-            [
-              ["pools", "Pools"],
-              ["coins", "Coins"],
-              ["tokens", "Tokens (200+)"],
-              ["log", `Decision Log (${s.decisionLog.length})`],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={s.mode === id}
-              className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
-              onClick={() => s.selectMode(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {s.mode === "pools" ? (
+          <ScreenerStatsBar
+            summary={s.summary}
+            verdictCounts={s.verdictCounts}
+            loading={s.poolsLoading}
+          />
+        ) : null}
       </header>
 
       {s.mode === "pools" ? (

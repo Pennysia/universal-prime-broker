@@ -35,16 +35,15 @@ export interface ScreenerPoolTableProps {
 const SORTABLE_NUM_COLS: readonly {
   readonly key: Exclude<PoolSortKey, "default">;
   readonly label: string;
+  readonly hideClass?: "hideLg" | "hideMd" | "hideSm";
 }[] = [
   { key: "price", label: "Price" },
-  { key: "change5m", label: "5m %" },
+  { key: "change5m", label: "5m %", hideClass: "hideSm" },
   { key: "change24h", label: "24h%" },
-  { key: "flow1h", label: "1h Flow" },
-  { key: "vol24h", label: "Volume 24h" },
-  { key: "liq", label: "Liquidity" },
-  { key: "fdvToLiq", label: "FDV / Liq" },
-  { key: "turnover", label: "Vol/Liq" },
-  { key: "age", label: "Age" },
+  { key: "flow1h", label: "1h Flow", hideClass: "hideMd" },
+  { key: "vol24h", label: "Vol 24h" },
+  { key: "liq", label: "Liq", hideClass: "hideSm" },
+  { key: "fdvToLiq", label: "FDV / Liq", hideClass: "hideLg" },
   { key: "buyFlow", label: "Buy Flow" },
 ];
 
@@ -182,7 +181,7 @@ export function ScreenerPoolTable({
               <th scope="col" className={styles["colWatch"]}>
                 <span className={styles["srOnly"]}>Watchlist</span>
               </th>
-              <th scope="col" className={styles["colRank"]}>
+              <th scope="col" className={styles["colPool"]}>
                 <button
                   type="button"
                   className={cx(
@@ -193,11 +192,10 @@ export function ScreenerPoolTable({
                   title="Reset to default order"
                   onClick={() => onChangeSort("default", "desc")}
                 >
-                  <span>#</span>
+                  <span>Pool</span>
                   <SortTriangles dir={sortKey === "default" ? "asc" : null} />
                 </button>
               </th>
-              <th scope="col">Pool</th>
               <th
                 scope="col"
                 className={styles["num"]}
@@ -213,12 +211,11 @@ export function ScreenerPoolTable({
                   onClick={handleSortClick}
                 />
               </th>
-              <th scope="col">DEX</th>
               {SORTABLE_NUM_COLS.map((col) => (
                 <th
                   key={col.key}
                   scope="col"
-                  className={styles["num"]}
+                  className={cx(styles["num"], col.hideClass && styles[col.hideClass])}
                   aria-sort={ariaSortFor(sortKey, sortDir, col.key)}
                 >
                   <SortHeaderButton
@@ -231,8 +228,10 @@ export function ScreenerPoolTable({
                   />
                 </th>
               ))}
-              <th scope="col">Signals</th>
-              <th scope="col" className={styles["num"]}>
+              <th scope="col" className={styles["hideMd"]}>
+                Signals
+              </th>
+              <th scope="col" className={cx(styles["num"], styles["colActions"])}>
                 <span className={styles["srOnly"]}>Actions</span>
               </th>
             </tr>

@@ -31,9 +31,9 @@ function signalClass(tone: ScreenerSignalWire["tone"]): string {
 }
 
 function scoreToneClass(ev: ScreenerEvaluation): string {
-  if (ev.verdict === "actionable") return styles["scoreGood"] ?? "";
-  if (ev.verdict === "watch") return styles["scoreWarn"] ?? "";
-  return styles["scoreBad"] ?? "";
+  if (ev.verdict === "actionable") return styles["scoreBadgeGood"] ?? "";
+  if (ev.verdict === "watch") return styles["scoreBadgeWarn"] ?? "";
+  return styles["scoreBadgeBad"] ?? "";
 }
 
 function formatAge(hours: number | null): string {
@@ -92,6 +92,9 @@ export function ScreenerPoolRow({
   const buyPct = pool.buyPressurePct;
   const fdvToLiq = resolveFdvToReserve(pool);
   const has1hTx = pool.buys1h != null || pool.sells1h != null;
+  const dexLabel = pool.dex ? pool.dex.replace(/[-_]+/g, " ") : null;
+  const ageLabel = pool.ageHours !== null ? formatAge(pool.ageHours) : null;
+  const poolContext = [dexLabel, ageLabel].filter((v): v is string => v !== null).join(" · ");
 
   const copyMint = () => {
     if (pool.baseTokenMint === null || typeof navigator === "undefined" || !navigator.clipboard) {
@@ -111,10 +114,10 @@ export function ScreenerPoolRow({
             <BookmarkButton mint={pool.baseTokenMint} symbol={baseSym} />
           ) : null}
         </td>
-        <td className={styles["colRank"]}>{rank}</td>
-        <td>
+        <td className={styles["colPool"]}>
           <div className={styles["pairRow"]}>
-            <TokenLogo url={logoUrl} symbol={baseSym} mint={pool.baseTokenMint} size={32} />
+            <span className={styles["rankInline"]}>{rank}</span>
+            <TokenLogo url={logoUrl} symbol={baseSym} mint={pool.baseTokenMint} size={28} />
             <div className={styles["pairCell"]}>
               <div className={styles["pairTop"]}>
                 {tradeHref !== null ? (
@@ -129,8 +132,8 @@ export function ScreenerPoolRow({
                   <img
                     className={styles["verifiedIcon"]}
                     src="/brand/verified-badge.png"
-                    width={17}
-                    height={17}
+                    width={15}
+                    height={15}
                     alt="Verified"
                   />
                 ) : null}
@@ -144,9 +147,11 @@ export function ScreenerPoolRow({
                 ) : null}
               </div>
               <div className={styles["subMetaRow"]}>
+                {poolContext ? <span className={styles["dexTag"]}>{poolContext}</span> : null}
                 {pool.reviewedSymbol !== null ? (
                   <span className={styles["subMeta"]}>
-                    {pool.reviewedSymbol} · {profileLabel(evaluation.assetProfile)}
+                    {poolContext ? "· " : ""}
+                    {profileLabel(evaluation.assetProfile)}
                   </span>
                 ) : pool.baseTokenMint !== null ? (
                   <button
@@ -186,19 +191,14 @@ export function ScreenerPoolRow({
         </td>
         <td className={styles["num"]}>
           <span
-            className={cx(styles["scoreNum"], scoreToneClass(evaluation))}
+            className={cx(styles["scoreBadge"], scoreToneClass(evaluation))}
             title={evaluation.summary}
           >
             {evaluation.score}
           </span>
         </td>
-        <td>
-          <span className={styles["dexTag"]}>
-            {pool.dex ? pool.dex.replace(/[-_]+/g, " ") : "—"}
-          </span>
-        </td>
         <td className={cx(styles["num"], styles["priceCell"])}>{formatUsd(pool.priceUsd)}</td>
-        <td className={styles["num"]}>
+        <td className={cx(styles["num"], styles["hideSm"])}>
           <ChangeBadge
             value={pool.change5mPct}
             variant="arrow"
@@ -212,27 +212,32 @@ export function ScreenerPoolRow({
             className={styles["tableChange"] ?? ""}
           />
         </td>
-        <td className={styles["num"]}>
-          <div className={styles["flow1hCell"]}>
+        <td className={cx(styles["num"], styles["hideMd"])}>
+          <div className={styles["stackMetric"]}>
             <span>{formatCompact(pool.volume1hUsd ?? null)}</span>
             {has1hTx ? (
-              <span className={cx(styles["flow1hMeta"], flow1hTone(pool.buys1h, pool.sells1h))}>
+              <span className={cx(styles["subMetric"], flow1hTone(pool.buys1h, pool.sells1h))}>
                 {pool.buys1h ?? "—"}B / {pool.sells1h ?? "—"}S
               </span>
             ) : null}
           </div>
         </td>
         <td className={styles["num"]}>{formatCompact(pool.volume24hUsd)}</td>
-        <td className={styles["num"]}>{formatCompact(pool.reserveUsd)}</td>
-        <td className={styles["num"]}>{formatFdvToLiq(fdvToLiq)}</td>
-        <td className={styles["num"]}>
-          {pool.turnoverRatio !== null ? `${pool.turnoverRatio.toFixed(2)}x` : "—"}
+        <td className={cx(styles["num"], styles["hideSm"])}>
+          <div className={styles["stackMetric"]}>
+            <span>{formatCompact(pool.reserveUsd)}</span>
+            {pool.turnoverRatio !== null ? (
+              <span className={styles["subMetricMuted"]} title="24h Volume / Liquidity turnover">
+                {pool.turnoverRatio.toFixed(2)}x
+              </span>
+            ) : null}
+          </div>
         </td>
-        <td className={styles["num"]}>{formatAge(pool.ageHours)}</td>
+        <td className={cx(styles["num"], styles["hideLg"])}>{formatFdvToLiq(fdvToLiq)}</td>
         <td className={styles["num"]}>
           <BuyFlowBar pct={buyPct} />
         </td>
-        <td>
+        <td className={styles["hideMd"]}>
           <div className={styles["signalsCell"]}>
             {pool.signals.length === 0 ? (
               <span className={styles["mutedText"]}>—</span>
@@ -245,16 +250,16 @@ export function ScreenerPoolRow({
             )}
           </div>
         </td>
-        <td className={styles["num"]}>
+        <td className={cx(styles["num"], styles["colActions"])}>
           <div className={styles["actionsCell"]}>
             {pool.baseTokenMint !== null ? (
               <button
                 type="button"
-                className={styles["inspectBtn"]}
+                className={cx(styles["inspectBtn"], isOpen && styles["inspectBtnOpen"])}
                 aria-expanded={isOpen}
                 onClick={() => onToggleInspect(pool)}
               >
-                {isOpen ? "Hide risk" : "Risk"}
+                {isOpen ? "Hide" : "Risk"}
               </button>
             ) : null}
             {tradeHref !== null ? (
@@ -268,7 +273,7 @@ export function ScreenerPoolRow({
 
       {isOpen ? (
         <tr>
-          <td colSpan={17} className={styles["drawerCell"]}>
+          <td colSpan={13} className={styles["drawerCell"]}>
             <ScreenerRiskDrawer
               mint={pool.baseTokenMint}
               loading={isLoadingIntel}
