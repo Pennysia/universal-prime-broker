@@ -38,7 +38,7 @@ import {
 } from "./token-list-sort";
 
 export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
-export const LIST_DOT_GRID = { cols: 30, rows: 9, scale: 0.55 } as const;
+export const LIST_DOT_GRID = { cols: 38, rows: 10, scale: 0.55 } as const;
 
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
@@ -128,6 +128,12 @@ export function TokenList({
           return (
             <li key={token.mint} className={styles["item"]}>
               <div className={cx(styles["row"], styles["launchpadRow"])}>
+                <Link
+                  href={href}
+                  className={styles["rowOverlayLink"]}
+                  aria-label={`${token.name} (${token.symbol})`}
+                  prefetch={false}
+                />
                 <span aria-hidden="true" />
                 <span className={cx(styles["muted"], styles["num"], styles["hideSm"])}>
                   {idx + 1}
@@ -139,11 +145,19 @@ export function TokenList({
                     symbol={token.symbol}
                     size={32}
                   />
-                  <span className={styles["names"]}>
+                  {hasSpark ? (
+                    <DotSpark
+                      values={sparkValues}
+                      change={token.change24hPct}
+                      size="mini"
+                      grid={LIST_DOT_GRID}
+                      className={styles["tokenSpark"] ?? ""}
+                      label={`24-hour trend for ${token.name}`}
+                    />
+                  ) : null}
+                  <span className={cx(styles["names"], hasSpark && styles["namesOverSpark"])}>
                     <span className={styles["symRow"]}>
-                      <Link href={href} className={styles["rowOverlayLink"]} prefetch={false}>
-                        <span className={styles["sym"]}>{token.symbol}</span>
-                      </Link>
+                      <span className={styles["sym"]}>{token.symbol}</span>
                       {maxLev !== null ? (
                         <span
                           className={styles["levBadge"]}
@@ -190,26 +204,11 @@ export function TokenList({
                   </span>
                 ) : (
                   <MetricTd metric="change" token={token} href={href} cls={styles["num"]}>
-                    <span className={styles["changeChart"]}>
-                      {hasSpark ? (
-                        <DotSpark
-                          values={sparkValues}
-                          change={token.change24hPct}
-                          size="mini"
-                          grid={LIST_DOT_GRID}
-                          className={styles["sparkBg"] ?? ""}
-                          label={`24-hour trend for ${token.name}`}
-                        />
-                      ) : null}
-                      <ChangeBadge
-                        value={token.change24hPct}
-                        variant="arrow"
-                        className={cx(
-                          styles["changeOverlay"],
-                          hasSpark && styles["changeOverSpark"],
-                        )}
-                      />
-                    </span>
+                    <ChangeBadge
+                      value={token.change24hPct}
+                      variant="arrow"
+                      className={styles["change"] ?? ""}
+                    />
                   </MetricTd>
                 )}
                 <MetricTd
