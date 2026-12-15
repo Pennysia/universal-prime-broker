@@ -4,26 +4,35 @@ import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import type { TokenUniverseWire } from "../markets/intelligence-types";
 import styles from "./Screener.module.css";
+import { ScreenerCategoryPills } from "./ScreenerCategoryPills";
+import { ScreenerCoinsTab } from "./ScreenerCoinsTab";
 import { ScreenerDecisionLog } from "./ScreenerDecisionLog";
 import { ScreenerFilters } from "./ScreenerFilters";
 import { ScreenerStatsBar } from "./ScreenerPipelineBar";
 import { ScreenerPoolTable } from "./ScreenerPoolTable";
 import { ScreenerUniverseTab } from "./ScreenerUniverseTab";
 import { ScreenerPager, ScreenerViewBar } from "./ScreenerViewBar";
+import type { CoinsScreenerApiResponse, OnchainCategoryWire } from "./screener-coins-types";
 import type { ScreenedPoolWire, ScreenerMode } from "./screener-types";
 import { useScreenerState } from "./use-screener-state";
 
 export interface ScreenerTerminalProps {
   readonly initialMode?: ScreenerMode;
   readonly initialPools?: readonly ScreenedPoolWire[] | null;
+  readonly initialCoins?: CoinsScreenerApiResponse | null;
+  readonly initialCategories?: readonly OnchainCategoryWire[] | null;
+  readonly initialCategoriesTierRequired?: "analyst" | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/screener` — Solana Trading Screener powered by CoinGecko Onchain Megafilter. */
+/** `/screener` — Solana Trading Screener powered by CoinGecko Onchain & Coins Megafilters. */
 export function ScreenerTerminal({
   initialMode = "pools",
   initialPools,
+  initialCoins,
+  initialCategories,
+  initialCategoriesTierRequired = null,
   initialUniverse,
   fetchFn = fetch,
 }: ScreenerTerminalProps) {
@@ -52,6 +61,7 @@ export function ScreenerTerminal({
           {(
             [
               ["pools", "Pools"],
+              ["coins", "Coins"],
               ["tokens", "Tokens (200+)"],
               ["log", `Decision Log (${s.decisionLog.length})`],
             ] as const
@@ -80,6 +90,15 @@ export function ScreenerTerminal({
             onApply={() => s.applyAndFetch({ ...s.filters, page: 1 })}
           />
 
+          <ScreenerCategoryPills
+            activeCategoryId={s.activeCategoryId}
+            loading={s.poolsLoading}
+            onSelectCategory={s.selectCategory}
+            {...(initialCategories !== undefined ? { initialCategories } : {})}
+            initialTierRequired={initialCategoriesTierRequired}
+            fetchFn={fetchFn}
+          />
+
           <ScreenerViewBar
             view={s.viewOpts}
             shownCount={s.visibleRows.length}
@@ -89,6 +108,13 @@ export function ScreenerTerminal({
             onChangeView={s.setViewOpts}
             onRefresh={s.refreshPools}
           />
+
+          {s.poolsFallback === "network_pools" ? (
+            <p className={styles["tierNotice"]} role="status">
+              Showing Solana network pools (Demo fallback). Upgrade to CoinGecko Analyst tier for
+              parameterized megafilter presets.
+            </p>
+          ) : null}
 
           {s.poolsReason !== null ? (
             <p className={styles["warnBanner"]} role="alert">
@@ -108,13 +134,20 @@ export function ScreenerTerminal({
             onRiskChecked={s.handleRiskChecked}
           />
 
-          <ScreenerPager
-            page={s.filters.page}
-            rawCount={s.pools.length}
-            loading={s.poolsLoading}
-            onPageChange={(nextPage) => s.applyAndFetch({ ...s.filters, page: nextPage })}
-          />
+          {s.activeCategoryId === null ? (
+            <ScreenerPager
+              page={s.filters.page}
+              rawCount={s.pools.length}
+              loading={s.poolsLoading}
+              onPageChange={(nextPage) => s.applyAndFetch({ ...s.filters, page: nextPage })}
+            />
+          ) : null}
         </>
+      ) : s.mode === "coins" ? (
+        <ScreenerCoinsTab
+          {...(initialCoins !== undefined ? { initialData: initialCoins } : {})}
+          fetchFn={fetchFn}
+        />
       ) : s.mode === "log" ? (
         <ScreenerDecisionLog entries={s.decisionLog} onClear={s.handleClearLog} />
       ) : (

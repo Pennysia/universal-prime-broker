@@ -8,13 +8,19 @@ import { SearchResultRow, TokenSuggestions } from "./TokenSuggestions";
 export interface SearchResultsProps {
   readonly id: string;
   readonly result: SearchCatalogResult;
+  readonly poolItems?: readonly SearchResultItem[];
+  readonly poolLoading?: boolean;
+  readonly verifiedMints?: ReadonlySet<string>;
   readonly activeId: string | null;
   readonly onSelect: (item: SearchResultItem) => void;
   readonly onHover: (id: string) => void;
 }
 
 /** Visible option list matching rendered sections (secondary groups capped to 2 when tokens match). */
-export function visibleResultGroups(result: SearchCatalogResult) {
+export function visibleResultGroups(
+  result: SearchCatalogResult,
+  poolItems: readonly SearchResultItem[] = [],
+) {
   const secondaryLimit = result.tokens.length > 0 ? 2 : 4;
   const providers = result.providers.slice(0, secondaryLimit);
   const categories = result.categories.slice(0, secondaryLimit);
@@ -23,6 +29,7 @@ export function visibleResultGroups(result: SearchCatalogResult) {
     ...(result.walletAction ? [result.walletAction] : []),
     ...(result.mintAction ? [result.mintAction] : []),
     ...result.tokens,
+    ...poolItems,
     ...providers,
     ...categories,
     ...routes,
@@ -31,9 +38,19 @@ export function visibleResultGroups(result: SearchCatalogResult) {
 }
 
 /** Typed-query search dropdown keeping the same wide centered frame as SearchBrowse. */
-export function SearchResults({ id, result, activeId, onSelect, onHover }: SearchResultsProps) {
+export function SearchResults({
+  id,
+  result,
+  poolItems = [],
+  poolLoading = false,
+  verifiedMints,
+  activeId,
+  onSelect,
+  onHover,
+}: SearchResultsProps) {
   const trimmed = result.query;
-  const { providers, categories, routes } = visibleResultGroups(result);
+  const { providers, categories, routes } = visibleResultGroups(result, poolItems);
+  const hasAny = result.items.length > 0 || poolItems.length > 0;
 
   return (
     <>
@@ -66,10 +83,39 @@ export function SearchResults({ id, result, activeId, onSelect, onHover }: Searc
           <TokenSuggestions
             items={result.tokens}
             activeId={activeId}
+            {...(verifiedMints ? { verifiedMints } : {})}
             onSelect={onSelect}
             onHover={onHover}
             heading={result.tokens.length === 0 ? "Tokens" : `Tokens (${result.tokens.length})`}
           />
+
+          {poolItems.length > 0 || poolLoading ? (
+            <div className={styles["sec"]}>
+              <p className={styles["secTitle"]}>
+                {poolItems.length > 0
+                  ? `Solana pools (${poolItems.length})`
+                  : "Searching Solana pools…"}
+              </p>
+              {poolItems.length > 0 ? (
+                <div className={styles["list"]}>
+                  {poolItems.map((item) => (
+                    <SearchResultRow
+                      key={item.id}
+                      item={item}
+                      active={activeId === item.id}
+                      {...(verifiedMints ? { verifiedMints } : {})}
+                      onSelect={onSelect}
+                      onHover={onHover}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className={styles["poolSearching"]}>
+                  Looking up unlisted Solana mints and pools…
+                </p>
+              )}
+            </div>
+          ) : null}
 
           {providers.length > 0 ? (
             <div className={styles["sec"]}>
@@ -117,14 +163,14 @@ export function SearchResults({ id, result, activeId, onSelect, onHover }: Searc
           ) : null}
         </div>
 
-        {result.items.length === 0 ? (
+        {!hasAny && !poolLoading ? (
           <p className={styles["none"]}>
             No tokens, categories, providers, or routes match &ldquo;{trimmed}&rdquo;.
           </p>
         ) : null}
       </div>
 
-      {result.items.length > 0 ? (
+      {hasAny ? (
         <button
           type="submit"
           className={styles["seeAll"]}

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { markup } from "../../lib/ui/testing";
 import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
 import { ScreenerTerminal } from "./ScreenerTerminal";
+import {
+  buildCoinsScreenerApiUrl,
+  DEFAULT_COINS_FILTERS,
+  type MegafilterCoinWire,
+} from "./screener-coins-types";
 import { SCREENER_PRESETS } from "./screener-presets";
 import {
   buildScreenerApiUrl,
@@ -229,5 +234,109 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     expect(html).toContain("Smart Whale");
     expect(html).toContain('preserveAspectRatio="none"');
     expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("renders Coins tab with filters, coin rows, Analyst-tier notice, and Onchain Category theme pills", () => {
+    const url = buildCoinsScreenerApiUrl({
+      ...DEFAULT_COINS_FILTERS,
+      category: "solana-ecosystem",
+      mcapMin: "100000000",
+      fdvMin: "200000000",
+      change24hMin: "5",
+      order: "volume_desc",
+      page: 2,
+    });
+    expect(url).toContain("/api/v1/market/coins-screener?");
+    expect(url).toContain("category=solana-ecosystem");
+    expect(url).toContain("mcapMin=100000000");
+    expect(url).toContain("fdvMin=200000000");
+    expect(url).toContain("change24hMin=5");
+    expect(url).toContain("order=volume_desc");
+    expect(url).toContain("page=2");
+
+    const sampleCoin: MegafilterCoinWire = {
+      id: "solana",
+      symbol: "SOL",
+      name: "Solana",
+      logoUrl: null,
+      priceUsd: 185.5,
+      marketCapUsd: 85_000_000_000,
+      marketCapRank: 5,
+      fdvUsd: 105_000_000_000,
+      volume24hUsd: 4_200_000_000,
+      change1hPct: 0.8,
+      change24hPct: 6.2,
+      change7dPct: 12.4,
+      circulatingSupply: 460_000_000,
+      totalSupply: 580_000_000,
+      athUsd: 260,
+      athChangePct: -28.6,
+      lastUpdated: 1_797_000_000_000,
+    };
+
+    const coinsHtml = markup(
+      <ScreenerTerminal
+        initialMode="coins"
+        initialPools={[]}
+        initialCoins={{
+          coins: [sampleCoin],
+          order: "market_cap_desc",
+          page: 1,
+          tierRequired: null,
+          observedAt: 1_797_000_000_000,
+          reason: null,
+        }}
+      />,
+    );
+    expect(coinsHtml).toContain('role="tab" aria-selected="true"');
+    expect(coinsHtml).toContain(">Coins<");
+    expect(coinsHtml).toContain("Min MCap");
+    expect(coinsHtml).toContain("Min FDV");
+    expect(coinsHtml).toContain("Min 24h Vol");
+    expect(coinsHtml).toContain("Min 24h %");
+    expect(coinsHtml).toContain('href="/t/SOL"');
+    expect(coinsHtml).toContain("Solana");
+    expect(coinsHtml).not.toMatch(/ style\s*=/);
+
+    const gatedHtml = markup(
+      <ScreenerTerminal
+        initialMode="coins"
+        initialPools={[]}
+        initialCoins={{
+          coins: [],
+          order: "market_cap_desc",
+          page: 1,
+          tierRequired: "analyst",
+          observedAt: 1_797_000_000_000,
+          reason: "plan_error",
+        }}
+      />,
+    );
+    expect(gatedHtml).toContain("Analyst tier required");
+    expect(gatedHtml).not.toMatch(/ style\s*=/);
+
+    const pillsHtml = markup(
+      <ScreenerTerminal
+        initialMode="pools"
+        initialPools={SAMPLE_POOLS}
+        initialCategories={[
+          {
+            id: "pump-fun",
+            name: "Pump.fun",
+            description: "Graduated launches",
+            volume24hUsd: 95_000_000,
+            reserveUsd: 12_000_000,
+            fdvUsd: 400_000_000,
+            txCount24h: 120_000,
+            volumeChange1hPct: 5.4,
+            volumeChange24hPct: 22.1,
+          },
+        ]}
+      />,
+    );
+    expect(pillsHtml).toContain("Themes");
+    expect(pillsHtml).toContain("All Pools");
+    expect(pillsHtml).toContain("Pump.fun");
+    expect(pillsHtml).not.toMatch(/ style\s*=/);
   });
 });

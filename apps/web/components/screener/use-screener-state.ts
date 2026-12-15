@@ -11,6 +11,7 @@ import {
   type DecisionLogEntry,
   evaluatePoolWithIntel,
 } from "./decision-log";
+import type { OnchainCategoriesApiResponse } from "./screener-coins-types";
 import { SCREENER_PRESETS, type ScreenerPresetMeta } from "./screener-presets";
 import {
   buildScreenerApiUrl,
@@ -50,6 +51,8 @@ export function useScreenerState({
   const [pools, setPools] = useState<readonly ScreenedPoolWire[]>(initialPools ?? []);
   const [poolsLoading, setPoolsLoading] = useState(initialPools === undefined);
   const [poolsReason, setPoolsReason] = useState<string | null>(null);
+  const [poolsFallback, setPoolsFallback] = useState<"network_pools" | null>(null);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(() =>
     initialPools && initialPools.length > 0 ? Date.now() : null,
   );
@@ -67,33 +70,34 @@ export function useScreenerState({
   const [uniLoading, setUniLoading] = useState(false);
   const activeCtrl = useRef<AbortController | null>(null);
 
-  const runPoolScreen = useCallback(
-    async (nextFilters: PoolFilterState) => {
+  const fetchPoolList = useCallback(
+    async (url: string, presetForLog: PoolFilterState["preset"] | null) => {
       activeCtrl.current?.abort();
       const ctrl = new AbortController();
       activeCtrl.current = ctrl;
       setPoolsLoading(true);
       setPoolsReason(null);
+      setPoolsFallback(null);
       try {
-        const res = await fetchFn(buildScreenerApiUrl(nextFilters), {
+        const res = await fetchFn(url, {
           headers: { accept: "application/json" },
           signal: ctrl.signal,
         });
         if (ctrl.signal.aborted) return;
-        if (!res.ok) {
-          setPools([]);
-          setPoolsReason(`HTTP ${res.status}`);
-          return;
-        }
-        const body = (await res.json().catch(() => null)) as ScreenerApiResponse | null;
+        const body = res.ok
+          ? ((await res.json().catch(() => null)) as
+              | (ScreenerApiResponse & Partial<OnchainCategoriesApiResponse>)
+              | null)
+          : null;
         if (ctrl.signal.aborted) return;
         if (body !== null && Array.isArray(body.pools)) {
           const stamp = typeof body.observedAt === "number" ? body.observedAt : Date.now();
           setPools(body.pools);
           setPoolsReason(body.reason);
+          setPoolsFallback(body.fallback ?? null);
           setLastUpdatedAt(stamp);
-          if (body.pools.length > 0) {
-            const entries = buildScreenLogEntries(body.pools, nextFilters.preset, stamp);
+          if (presetForLog !== null && body.pools.length > 0) {
+            const entries = buildScreenLogEntries(body.pools, presetForLog, stamp);
             setDecisionLog((prev) =>
               [...prev.filter((e) => e.stage === "risk_check"), ...entries].slice(
                 0,
@@ -103,7 +107,7 @@ export function useScreenerState({
           }
         } else {
           setPools([]);
-          setPoolsReason("bad_response");
+          setPoolsReason(res.ok ? "bad_response" : `HTTP ${res.status}`);
         }
       } catch {
         if (!ctrl.signal.aborted) {
@@ -115,6 +119,21 @@ export function useScreenerState({
       }
     },
     [fetchFn],
+  );
+
+  const runPoolScreen = useCallback(
+    (nextFilters: PoolFilterState) =>
+      fetchPoolList(buildScreenerApiUrl(nextFilters), nextFilters.preset),
+    [fetchPoolList],
+  );
+
+  const runCategoryPools = useCallback(
+    (categoryId: string) =>
+      fetchPoolList(
+        `/api/v1/market/onchain-categories?categoryId=${encodeURIComponent(categoryId)}`,
+        null,
+      ),
+    [fetchPoolList],
   );
 
   const syncUrl = useCallback((nextMode: ScreenerMode, nextFilters: PoolFilterState) => {
@@ -199,11 +218,21 @@ export function useScreenerState({
 
   const applyAndFetch = useCallback(
     (nextFilters: PoolFilterState) => {
+      setActiveCategoryId(null);
       setFilters(nextFilters);
       syncUrl(mode, nextFilters);
       void runPoolScreen(nextFilters);
     },
     [mode, runPoolScreen, syncUrl],
+  );
+
+  const selectCategory = useCallback(
+    (categoryId: string | null) => {
+      setActiveCategoryId(categoryId);
+      if (categoryId === null) void runPoolScreen(filters);
+      else void runCategoryPools(categoryId);
+    },
+    [filters, runCategoryPools, runPoolScreen],
   );
 
   const selectPreset = useCallback(
@@ -233,11 +262,17 @@ export function useScreenerState({
     setFilters,
     applyAndFetch,
     selectPreset,
-    refreshPools: () => void runPoolScreen(filters),
+    refreshPools: () =>
+      activeCategoryId !== null
+        ? void runCategoryPools(activeCategoryId)
+        : void runPoolScreen(filters),
     pools,
     visibleRows,
     poolsLoading,
     poolsReason,
+    poolsFallback,
+    activeCategoryId,
+    selectCategory,
     lastUpdatedAt,
     viewOpts,
     setViewOpts,

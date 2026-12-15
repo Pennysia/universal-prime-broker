@@ -423,4 +423,62 @@ describe("CoinGecko Pro screener and pre-trade token intel routes", () => {
     expect(degBody.riskLevel).toBe("high");
     expect(degBody.alerts.some((a) => a.code === "freeze_authority_active")).toBe(true);
   });
+
+  it("falls back to Demo+ solanaNetworkPools with fallback=network_pools on megafilter plan_error", async () => {
+    const clock = fixedClock(NOW);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    const pages: number[] = [];
+    const routes = createScreenerRoutes({
+      clock,
+      cache,
+      tokens: REVIEWED_TOKENS,
+      coingecko: {
+        solanaPoolScreener: {
+          async screen() {
+            return { ok: false, reason: "plan_error", retryAt: null };
+          },
+        },
+        async solanaNetworkPools(page = 1) {
+          pages.push(page);
+          return {
+            ok: true,
+            value: {
+              pools: [
+                {
+                  poolAddress: POOL_ADDR,
+                  name: "SOL / USDC",
+                  dex: "orca",
+                  priceUsd: 185.2,
+                  change1hPct: 1.5,
+                  change24hPct: 6.2,
+                  volume24hUsd: 9_000_000,
+                  reserveUsd: 4_000_000,
+                  fdvUsd: 88_000_000_000,
+                  marketCapUsd: 82_000_000_000,
+                  buys24h: 650,
+                  sells24h: 350,
+                  poolCreatedAt: unixMs(NOW - 48 * 3_600_000),
+                  baseTokenMint: SOL_MINT,
+                  quoteTokenMint: USDC_MINT,
+                },
+              ],
+              observedAt: NOW,
+            },
+          };
+        },
+      },
+    });
+    const app = routeHarness(routes, { clock, log, timers });
+    const res = await app.fetch(`${SCREENER_PATH}?preset=deep_liquidity&page=2`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScreenerRouteResponse;
+    expect(body.fallback).toBe("network_pools");
+    expect(body.reason).toBeNull();
+    expect(body.pools).toHaveLength(1);
+    expect(body.pools[0]?.reviewedSymbol).toBe("SOL");
+    expect(body.pools[0]?.change5mPct).toBeNull();
+    expect(pages).toEqual([2]);
+  });
 });

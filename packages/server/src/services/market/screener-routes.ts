@@ -14,6 +14,7 @@ import type { AnyRoute, Route } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
 import { type EnrichedScreenedPool, enrichScreenedPool } from "./screener-enrich";
 import {
+  networkPoolToScreenedPool,
   type ParsedScreenerRouteQuery,
   type ScreenerPresetId,
   screenerQueryCacheKey,
@@ -31,6 +32,7 @@ export interface ScreenerRouteResponse {
   readonly pools: readonly EnrichedScreenedPool[];
   readonly observedAt: UnixMs;
   readonly reason: string | null;
+  readonly fallback?: "network_pools" | null;
 }
 
 export interface ScreenerRoutesDeps {
@@ -38,6 +40,7 @@ export interface ScreenerRoutesDeps {
     Pick<
       CoinGeckoExtras,
       | "solanaPoolScreener"
+      | "solanaNetworkPools"
       | "solanaTokenInfo"
       | "solanaTopHolders"
       | "solanaTopTraders"
@@ -74,27 +77,56 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
       deadlineMs: 10_000,
       async handler(ctx) {
         const loader = deps.coingecko.solanaPoolScreener;
-        if (loader === undefined) {
+        const networkLoader = deps.coingecko.solanaNetworkPools;
+        if (loader === undefined && networkLoader === undefined) {
           return json(
             {
               preset: ctx.query.preset,
               pools: [],
               observedAt: deps.clock.now(),
               reason: "unavailable",
+              fallback: null,
             },
             200,
             "no-store",
           );
         }
         const key = screenerQueryCacheKey(ctx.query);
+        const loadNetworkFallback = async (): Promise<ScreenerRouteResponse> => {
+          if (networkLoader === undefined) throw new Error("plan_error");
+          const page = ctx.query.query.page ?? 1;
+          const fb = await networkLoader(page, "interactive").catch(() => ({
+            ok: false as const,
+            reason: "unreachable",
+            retryAt: null,
+          }));
+          if (!fb.ok) throw new Error(fb.reason);
+          const now = fb.value.observedAt;
+          const pools = fb.value.pools.map((p) =>
+            enrichScreenedPool(networkPoolToScreenedPool(p), reviewedByMint, now),
+          );
+          return {
+            preset: ctx.query.preset,
+            pools,
+            observedAt: now,
+            reason: null,
+            fallback: "network_pools",
+          };
+        };
         try {
           return await screenerCache.get(key, async () => {
+            if (loader === undefined) return loadNetworkFallback();
             const res = await loader.screen(ctx.query.query, "interactive").catch(() => ({
               ok: false as const,
               reason: "unreachable",
               retryAt: null,
             }));
-            if (!res.ok) throw new Error(res.reason);
+            if (!res.ok) {
+              if (res.reason === "plan_error" && networkLoader !== undefined) {
+                return loadNetworkFallback();
+              }
+              throw new Error(res.reason);
+            }
             const now = deps.clock.now();
             const pools = res.value.map((p) => enrichScreenedPool(p, reviewedByMint, now));
             return {
@@ -102,6 +134,7 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
               pools,
               observedAt: now,
               reason: null,
+              fallback: null,
             };
           });
         } catch (err) {
@@ -113,6 +146,7 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
               pools: [],
               observedAt: deps.clock.now(),
               reason,
+              fallback: null,
             },
             200,
             "no-store",

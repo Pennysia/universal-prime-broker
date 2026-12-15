@@ -25,10 +25,12 @@ export interface DeepPoolRow {
 export interface DeepPoolsWire {
   readonly pools: readonly DeepPoolRow[];
   readonly observedAt: number;
+  readonly fallback?: "network_pools" | null;
 }
 
 export interface DeepPoolsPanelProps {
   readonly initialPools?: readonly DeepPoolRow[] | null;
+  readonly initialFallback?: "network_pools" | null;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -50,29 +52,50 @@ function buySharePct(buys: number | null, sells: number | null): number | null {
   return Math.max(0, Math.min(100, Math.round((buys / total) * 100)));
 }
 
-/** Top 10 deepest Solana DEX pools from CoinGecko Onchain Megafilter on `/markets`. */
-export function DeepPoolsPanel({ initialPools, fetchFn = defaultFetch }: DeepPoolsPanelProps) {
+/** Top 10 deepest Solana DEX pools from CoinGecko Onchain Megafilter (Demo fallback via network pools). */
+export function DeepPoolsPanel({
+  initialPools,
+  initialFallback = null,
+  fetchFn = defaultFetch,
+}: DeepPoolsPanelProps) {
   const [pools, setPools] = useState<readonly DeepPoolRow[]>(initialPools ?? []);
+  const [fallback, setFallback] = useState<"network_pools" | null>(initialFallback);
   const [loading, setLoading] = useState(initialPools === undefined);
 
   useEffect(() => {
     if (initialPools !== undefined) return;
     const ctrl = new AbortController();
     setLoading(true);
-    void fetchFn("/api/v1/market/pools/top", {
-      headers: { accept: "application/json" },
-      signal: ctrl.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<DeepPoolsWire>) : null))
-      .then((body) => {
-        if (!ctrl.signal.aborted && body !== null && Array.isArray(body.pools)) {
+    void (async () => {
+      try {
+        const res = await fetchFn("/api/v1/market/pools/top", {
+          headers: { accept: "application/json" },
+          signal: ctrl.signal,
+        });
+        const body = res.ok ? ((await res.json().catch(() => null)) as DeepPoolsWire | null) : null;
+        if (ctrl.signal.aborted) return;
+        if (body !== null && Array.isArray(body.pools) && body.pools.length > 0) {
           setPools(body.pools);
+          setFallback(body.fallback ?? null);
+          return;
         }
-      })
-      .catch(() => undefined)
-      .finally(() => {
+        const fbRes = await fetchFn("/api/v1/market/screener?preset=deep_liquidity", {
+          headers: { accept: "application/json" },
+          signal: ctrl.signal,
+        });
+        const fbBody = fbRes.ok
+          ? ((await fbRes.json().catch(() => null)) as DeepPoolsWire | null)
+          : null;
+        if (!ctrl.signal.aborted && fbBody !== null && Array.isArray(fbBody.pools)) {
+          setPools(fbBody.pools);
+          setFallback(fbBody.fallback ?? (fbBody.pools.length > 0 ? "network_pools" : null));
+        }
+      } catch {
+        // fail closed
+      } finally {
         if (!ctrl.signal.aborted) setLoading(false);
-      });
+      }
+    })();
     return () => ctrl.abort();
   }, [initialPools, fetchFn]);
 
@@ -83,7 +106,11 @@ export function DeepPoolsPanel({ initialPools, fetchFn = defaultFetch }: DeepPoo
       <div className={styles["head"]}>
         <div className={styles["titleGroup"]}>
           <h3 className={styles["title"]}>Deepest Solana DEX pools</h3>
-          <span className={styles["hint"]}>Top 10 by 24h volume</span>
+          <span className={styles["hint"]}>
+            {fallback === "network_pools"
+              ? "Top 10 Solana network pools (Demo fallback)"
+              : "Top 10 by 24h volume"}
+          </span>
         </div>
         <a
           href="https://www.geckoterminal.com/solana/pools"

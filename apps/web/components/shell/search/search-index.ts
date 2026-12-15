@@ -22,7 +22,17 @@ export interface SearchableToken {
   readonly maxPerpLeverage?: number | null;
 }
 
-export type SearchItemKind = "wallet" | "token" | "category" | "provider" | "route";
+export type SearchItemKind = "wallet" | "token" | "pool" | "category" | "provider" | "route";
+
+export interface SearchPoolMeta {
+  readonly poolAddress: string;
+  readonly dex: string | null;
+  readonly priceUsd: number | null;
+  readonly change24hPct: number | null;
+  readonly reserveUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly baseTokenMint: string;
+}
 
 export interface SearchResultItem {
   readonly id: string;
@@ -33,6 +43,7 @@ export interface SearchResultItem {
   readonly badge: string;
   readonly score: number;
   readonly token?: SearchableToken;
+  readonly pool?: SearchPoolMeta;
   readonly provider?: ProviderProfile;
 }
 

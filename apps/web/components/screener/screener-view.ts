@@ -176,7 +176,7 @@ const DEFAULT_PRESET = SCREENER_PRESETS[0] as (typeof SCREENER_PRESETS)[number];
 const PRESET_MAP = new Map<string, (typeof SCREENER_PRESETS)[number]>(
   SCREENER_PRESETS.map((p) => [p.id, p]),
 );
-const ALLOWED_MODES: ReadonlySet<string> = new Set(["pools", "tokens", "log"]);
+const ALLOWED_MODES: ReadonlySet<string> = new Set(["pools", "coins", "tokens", "log"]);
 const ALLOWED_QUOTES: ReadonlySet<string> = new Set(["sol", "usdc", "usdt"]);
 const PAGE_MAP: Readonly<Record<string, number>> = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 };
 

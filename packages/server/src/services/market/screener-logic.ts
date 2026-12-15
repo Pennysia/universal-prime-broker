@@ -3,9 +3,11 @@
  * for `/api/v1/market/screener` and `/api/v1/tokens/:key/intel`.
  * Every signal is derived strictly from observed CoinGecko data; missing fields stay null.
  */
+import type { SolanaPoolSearchItem } from "@upb/coingecko/endpoints/pool-search";
 import {
   SCREENER_DEXES,
   SCREENER_SORTS,
+  type ScreenedSolanaPool,
   type ScreenerCheck,
   type ScreenerDex,
   type ScreenerSort,
@@ -234,3 +236,28 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
     return { ok: true, value: { preset, query } };
   },
 };
+
+/** Adapts a Demo+ `/networks/solana/pools` item into a ScreenedSolanaPool (missing fields = null). */
+export function networkPoolToScreenedPool(item: SolanaPoolSearchItem): ScreenedSolanaPool {
+  return {
+    poolAddress: item.poolAddress,
+    name: item.name,
+    dex: item.dex,
+    priceUsd: item.priceUsd,
+    change5mPct: null,
+    change1hPct: item.change1hPct,
+    change6hPct: null,
+    change24hPct: item.change24hPct,
+    volume24hUsd: item.volume24hUsd,
+    reserveUsd: item.reserveUsd,
+    fdvUsd: item.fdvUsd,
+    marketCapUsd: item.marketCapUsd,
+    buys24h: item.buys24h,
+    sells24h: item.sells24h,
+    buyers24h: null,
+    sellers24h: null,
+    poolCreatedAt: item.poolCreatedAt !== null ? new Date(item.poolCreatedAt).toISOString() : null,
+    baseTokenMint: item.baseTokenMint,
+    quoteTokenMint: item.quoteTokenMint,
+  };
+}

@@ -3,7 +3,7 @@
  */
 import type { AssetProfile, ScreenerEvaluation } from "@upb/core/screener-score";
 
-export type ScreenerMode = "pools" | "log" | "tokens";
+export type ScreenerMode = "pools" | "coins" | "log" | "tokens";
 
 export type ScreenerPresetId =
   | "quality_momentum"
@@ -80,6 +80,7 @@ export interface ScreenerApiResponse {
   readonly pools: readonly ScreenedPoolWire[];
   readonly observedAt: number;
   readonly reason: string | null;
+  readonly fallback?: "network_pools" | null;
 }
 
 export interface PoolFilterState {
