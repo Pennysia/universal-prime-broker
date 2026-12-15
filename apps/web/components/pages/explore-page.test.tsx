@@ -255,6 +255,7 @@ describe("Explore tokens page (/explore)", () => {
     }
     expect(gridHtml.indexOf(">Explore tokens<")).toBeLessThan(gridHtml.indexOf(">Rankings<"));
     expect(gridHtml.indexOf(">Rankings<")).toBeLessThan(gridHtml.indexOf(">Bundles<"));
+    expect(gridHtml).not.toContain("sectionDivider");
     expect(gridHtml).not.toMatch(/\d+\s+tokens<\/span>/);
     expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');

@@ -2,7 +2,7 @@
 
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
@@ -23,6 +23,7 @@ import { ExploreBundlesTab } from "./ExploreBundlesTab";
 import { ExploreCategoryStats } from "./ExploreCategoryStats";
 import { ExploreFeedCards } from "./ExploreFeedCards";
 import styles from "./ExplorePage.module.css";
+import { ExploreSectionTabs } from "./ExploreSectionTabs";
 import { ExploreToolbar } from "./ExploreToolbar";
 import { ExploreTransactionsTab, type LiveSwapRow } from "./ExploreTransactionsTab";
 import {
@@ -165,25 +166,7 @@ export function ExplorePageView({
 
       <header className={styles["sectionHead"]}>
         <h1 className={styles["srOnly"]}>{activeTabLabel}</h1>
-        <div className={styles["sectionTabs"]} role="tablist" aria-label="Explore sections">
-          {EXPLORE_SECTION_TABS.map((tab, idx) => (
-            <Fragment key={tab.id}>
-              {idx > 0 ? <span className={styles["sectionDivider"]} aria-hidden="true" /> : null}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={section === tab.id}
-                className={cx(
-                  styles["sectionTab"],
-                  section === tab.id && styles["sectionTabActive"],
-                )}
-                onClick={() => selectSection(tab.id)}
-              >
-                {tab.label}
-              </button>
-            </Fragment>
-          ))}
-        </div>
+        <ExploreSectionTabs active={section} onSelect={selectSection} />
       </header>
 
       {section === "tokens" ? (

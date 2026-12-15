@@ -28,15 +28,32 @@
   border: 0;
 }
 
-.sectionTabs {
+.sectionTabsWrap {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  width: 100%;
   min-width: 0;
 }
 
+.sectionTabs {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  width: 100%;
+  min-width: 0;
+}
+
+.sectionTabs::-webkit-scrollbar {
+  display: none;
+}
+
 .sectionTab {
+  flex: none;
   display: inline-flex;
   align-items: center;
   padding: 0;
@@ -57,11 +74,51 @@
   color: var(--text);
 }
 
-.sectionDivider {
-  flex: none;
-  width: 1px;
-  height: 22px;
-  background: var(--border-strong);
+.sectionArrowFade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: 48px;
+  pointer-events: none;
+}
+
+.sectionArrowLeft {
+  left: 0;
+  justify-content: flex-start;
+  background: linear-gradient(to right, var(--bg) 58%, transparent);
+}
+
+.sectionArrowRight {
+  right: 0;
+  justify-content: flex-end;
+  background: linear-gradient(to left, var(--bg) 58%, transparent);
+}
+
+.sectionArrowBtn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.sectionArrowBtn:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
 }
 
 .tabPanel {
@@ -484,24 +541,17 @@
   }
 
   .sectionTabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 14px;
-    width: 100%;
+    gap: 20px;
     padding-bottom: 2px;
-  }
-
-  .sectionTabs::-webkit-scrollbar {
-    display: none;
   }
 
   .sectionTab {
     font-size: var(--text-xl);
   }
 
-  .sectionDivider {
-    height: 18px;
+  .sectionArrowBtn {
+    width: 28px;
+    height: 28px;
   }
 
   .subFilters {
