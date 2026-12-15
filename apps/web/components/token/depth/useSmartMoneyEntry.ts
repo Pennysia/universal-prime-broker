@@ -11,10 +11,10 @@ import { fetchTokenIntelCached } from "../../../lib/market/token-intel";
 import { resolveSmartMoneyAvgEntryUsd } from "../TokenSmartMoneyMath";
 import type { OverlayToggleItem } from "./ChartOverlayToggles";
 import { OVERLAYS, type OverlayId } from "./chart-overlays";
-import type { ChartMode, TokenChartResponse } from "./types";
+import type { TokenChartResponse } from "./types";
 
-export function resolveChartSourceLabel(data: TokenChartResponse | null, mode: ChartMode): string {
-  if (data?.priceSeries && data.priceSeries.length >= 2 && mode === "dots") return "CoinGecko";
+export function resolveChartSourceLabel(data: TokenChartResponse | null): string {
+  if (data?.priceSeries && data.priceSeries.length >= 2) return "CoinGecko";
   if (data?.source === "geckoterminal") return "GeckoTerminal";
   if (data?.source === "coingecko") return "CoinGecko";
   return "Unavailable";
@@ -109,7 +109,7 @@ export function buildChartToggles(params: {
     {
       id: "price",
       label: "Price",
-      about: "Token price in USD (CoinGecko canonical series in Dot mode, pool OHLCV in Candles).",
+      about: "Token price in USD from CoinGecko.",
       checked: priceOn,
       note: null,
       swatch: hasLineOverlays ? "price" : rangeUp ? "up" : "down",

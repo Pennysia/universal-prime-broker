@@ -98,7 +98,6 @@ describe("chart-overlays math and ChartHoverBubble", () => {
           crossX={200}
           crossY={100}
           priceOn={true}
-          mode="dots"
           candle={CANDLES[2] as CandlePoint}
           timeLabel="Dec 11, 15:00 UTC"
           changePct={5.28}

@@ -3,13 +3,13 @@
 /**
  * Chart toolbar row for `MultiRangeChart`:
  * - Left: `1H 1D 1W 1M 1Y All` timeframe tabs with hover/focus preloading (`onPreviewRange`)
- * - Right: `Compare +` link + Dot-matrix / Candlestick mode toggle + Orderbook split-pane toggle
+ * - Right: Pennysia / TradingView / GeckoTerminal provider toggle + `Compare +` link + Orderbook split-pane toggle
  */
 
 import Link from "next/link";
 import { cx } from "../../../lib/ui/cx";
 import styles from "./Depth.module.css";
-import { CHART_RANGES, type ChartEngine, type ChartMode, type ChartRange } from "./types";
+import { CHART_RANGES, type ChartEngine, type ChartRange } from "./types";
 
 export const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
   "1H": "1H",
@@ -24,12 +24,10 @@ export interface ChartToolbarProps {
   readonly symbol: string;
   readonly range: ChartRange;
   readonly engine: ChartEngine;
-  readonly mode: ChartMode;
   readonly orderbookOpen: boolean;
   readonly onRangeChange: (next: ChartRange) => void;
   readonly onPreviewRange?: (next: ChartRange) => void;
   readonly onEngineChange: (next: ChartEngine) => void;
-  readonly onModeChange: (next: ChartMode) => void;
   readonly onToggleOrderbook: () => void;
 }
 
@@ -37,12 +35,10 @@ export function ChartToolbar({
   symbol,
   range,
   engine,
-  mode,
   orderbookOpen,
   onRangeChange,
   onPreviewRange,
   onEngineChange,
-  onModeChange,
   onToggleOrderbook,
 }: ChartToolbarProps) {
   return (
@@ -149,61 +145,6 @@ export function ChartToolbar({
           <span>Compare</span>
           <span aria-hidden="true">+</span>
         </Link>
-
-        {engine === "pennysia" ? (
-          <fieldset
-            className={cx(styles["modeGroup"], mode === "candles" && styles["modeGroupCandles"])}
-            data-active={mode}
-          >
-            <legend className={styles["srOnly"]}>Chart style</legend>
-            <button
-              type="button"
-              className={cx(styles["iconToggle"], mode === "dots" && styles["iconToggleOn"])}
-              aria-pressed={mode === "dots"}
-              aria-label="Dot matrix chart"
-              title="Dot matrix chart"
-              onClick={() => onModeChange(mode === "dots" ? "candles" : "dots")}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 17l5-5 4 3 7-8" />
-                <circle cx="19" cy="7" r="1.5" fill="currentColor" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={cx(styles["iconToggle"], mode === "candles" && styles["iconToggleOn"])}
-              aria-pressed={mode === "candles"}
-              aria-label="Candlestick chart"
-              title="Candlestick chart"
-              onClick={() => onModeChange(mode === "dots" ? "candles" : "dots")}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M8 4v3M8 15v5M16 5v4M16 17v3" />
-                <rect x="6" y="7" width="4" height="8" rx="1" />
-                <rect x="14" y="9" width="4" height="8" rx="1" />
-              </svg>
-            </button>
-          </fieldset>
-        ) : null}
 
         <button
           type="button"

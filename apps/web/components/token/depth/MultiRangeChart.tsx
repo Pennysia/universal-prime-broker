@@ -3,8 +3,8 @@
 /**
  * Interactive pure-SVG multi-timeframe, multi-series chart (`1H | 1D | 1W | 1M | 1Y | All`) with
  * canonical CoinGecko price series, toggleable overlays (Price + Volume ON by default; Market cap,
- * Holders, Circulation, Liquidity, Traders), Dot-matrix / Candlestick modes, range preloading, and
- * toggleable live `TokenOrderbook` split-pane (default closed).
+ * Holders, Circulation, Liquidity, Traders), LED dot-matrix plot, TradingView/GeckoTerminal embeds,
+ * range preloading, and toggleable live `TokenOrderbook` split-pane (default closed).
  */
 
 import { useCallback, useMemo, useState } from "react";
@@ -25,7 +25,7 @@ import {
   useScopedChartData,
 } from "./MultiRangeChartScope";
 import { TokenOrderbook } from "./TokenOrderbook";
-import type { ChartEngine, ChartMode, ChartRange, OrderbookResponse } from "./types";
+import type { ChartEngine, ChartRange, OrderbookResponse } from "./types";
 import { buildPlotCandles, useChartEnginePref, useChartOverlayPrefs } from "./useChartData";
 import {
   buildChartToggles,
@@ -71,7 +71,6 @@ export function MultiRangeChart({
   className,
 }: MultiRangeChartProps) {
   const [range, setRange] = useState<ChartRange>(defaultRange);
-  const [mode, setMode] = useState<ChartMode>("dots");
   const [localOrderbookOpen, setLocalOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [eventsOn, setEventsOn] = useState<boolean>(true);
@@ -104,8 +103,8 @@ export function MultiRangeChart({
   );
 
   const candles = useMemo(
-    () => buildPlotCandles(activeData, mode, currentPriceUsd),
-    [activeData, mode, currentPriceUsd],
+    () => buildPlotCandles(activeData, currentPriceUsd),
+    [activeData, currentPriceUsd],
   );
   const hasSeries = candles.length >= 2;
   const volumePoints = useMemo(() => overlayPointsOf(activeData?.overlays, "volume"), [activeData]);
@@ -116,10 +115,8 @@ export function MultiRangeChart({
 
   const geometry = useMemo(
     () =>
-      hasSeries
-        ? buildCandleGeometry(candles, mode === "candles", willDrawVolume ? VOLUME_LIFT : 0)
-        : null,
-    [candles, hasSeries, mode, willDrawVolume],
+      hasSeries ? buildCandleGeometry(candles, false, willDrawVolume ? VOLUME_LIFT : 0) : null,
+    [candles, hasSeries, willDrawVolume],
   );
   const overlayGeom = useMemo(
     () =>
@@ -159,7 +156,7 @@ export function MultiRangeChart({
     smartMoney,
   });
 
-  const sourceLabel = resolveChartSourceLabel(activeData, mode);
+  const sourceLabel = resolveChartSourceLabel(activeData);
 
   return (
     <section className={cx(styles["chartSection"], className)} aria-label={`${symbol} price chart`}>
@@ -167,12 +164,10 @@ export function MultiRangeChart({
         symbol={symbol}
         range={range}
         engine={engine}
-        mode={mode}
         orderbookOpen={orderbookOpen}
         onRangeChange={selectRange}
         onPreviewRange={previewRange}
         onEngineChange={setEngine}
-        onModeChange={setMode}
         onToggleOrderbook={handleToggleOrderbook}
       />
 
@@ -197,7 +192,6 @@ export function MultiRangeChart({
               <MultiRangeChartPlot
                 symbol={symbol}
                 range={range}
-                mode={mode}
                 priceOn={priceOn}
                 geometry={geometry}
                 overlays={overlayGeom}

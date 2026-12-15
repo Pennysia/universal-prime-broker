@@ -120,7 +120,8 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(pennysiaHtml).toContain('aria-label="Pennysia chart"');
     expect(pennysiaHtml).toContain('aria-label="TradingView chart"');
     expect(pennysiaHtml).toContain('aria-label="GeckoTerminal chart"');
-    expect(pennysiaHtml).toContain('aria-label="Dot matrix chart"');
+    expect(pennysiaHtml).not.toContain('aria-label="Dot matrix chart"');
+    expect(pennysiaHtml).not.toContain('aria-label="Candlestick chart"');
     expect(pennysiaHtml).toContain("Market cap");
 
     const tvHtml = markup(
@@ -139,7 +140,6 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(tvHtml).not.toContain("Ticker:");
     expect(tvHtml).not.toContain('aria-label="Chart timeframe"');
     expect(tvHtml).toContain('aria-label="Show orderbook"');
-    expect(tvHtml).not.toContain('aria-label="Dot matrix chart"');
     expect(tvHtml).not.toContain(">Circulation<");
 
     const gtHtml = markup(
@@ -156,7 +156,6 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(gtHtml).not.toContain("Open on GeckoTerminal");
     expect(gtHtml).not.toContain("Live on-chain Solana pool");
     expect(gtHtml).not.toContain('aria-label="Chart timeframe"');
-    expect(gtHtml).not.toContain('aria-label="Dot matrix chart"');
 
     const unmappedTvHtml = markup(
       <MultiRangeChart

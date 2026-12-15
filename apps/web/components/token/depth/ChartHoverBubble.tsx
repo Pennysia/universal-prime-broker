@@ -18,7 +18,7 @@ import {
 } from "./chart-geometry";
 import { barAt, formatOverlay, type OverlayId } from "./chart-overlays";
 import styles from "./Depth.module.css";
-import type { CandlePoint, ChartMode, SeriesPoint } from "./types";
+import type { CandlePoint, SeriesPoint } from "./types";
 
 export interface HoverOverlayRow {
   readonly id: OverlayId;
@@ -30,7 +30,6 @@ export interface ChartHoverBubbleProps {
   readonly crossX: number;
   readonly crossY: number;
   readonly priceOn: boolean;
-  readonly mode: ChartMode;
   readonly candle: CandlePoint;
   readonly timeLabel: string;
   readonly changePct: number | null;
@@ -91,7 +90,6 @@ export function ChartHoverBubble({
   crossX,
   crossY,
   priceOn,
-  mode,
   candle,
   timeLabel,
   changePct,
@@ -99,12 +97,10 @@ export function ChartHoverBubble({
 }: ChartHoverBubbleProps) {
   if (!priceOn && rows.length === 0) return null;
 
-  const showOhlc = priceOn && mode === "candles";
-  const bubbleW = showOhlc ? 168 : 150;
+  const bubbleW = 150;
   const headerH = priceOn ? 30 : 16;
-  const ohlcH = showOhlc ? 14 : 0;
   const rowsH = rows.length > 0 ? 8 + rows.length * 14 : 0;
-  const bubbleH = Math.min(BASE_Y - PAD_TOP, headerH + ohlcH + rowsH + 10);
+  const bubbleH = Math.min(BASE_Y - PAD_TOP, headerH + rowsH + 10);
 
   const rightEdge = PAD_LEFT + PLOT_W;
   const fitsRight = crossX + 12 + bubbleW <= rightEdge;
@@ -127,14 +123,6 @@ export function ChartHoverBubble({
             </span>
           ) : null}
         </div>
-
-        {showOhlc ? (
-          <div className={styles["hoverOhlc"]}>
-            <span>O {formatUsd(candle.o)}</span>
-            <span>H {formatUsd(candle.h)}</span>
-            <span>L {formatUsd(candle.l)}</span>
-          </div>
-        ) : null}
 
         {rows.length > 0 ? (
           <dl className={styles["hoverRows"]}>

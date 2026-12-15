@@ -221,8 +221,8 @@ describe("MultiRangeChart and TokenOrderbook", () => {
       expect(html).toContain(`>${label}<`);
     }
     expect(html).toContain("Compare");
-    expect(html).toContain('aria-label="Dot matrix chart"');
-    expect(html).toContain('aria-label="Candlestick chart"');
+    expect(html).not.toContain('aria-label="Dot matrix chart"');
+    expect(html).not.toContain('aria-label="Candlestick chart"');
     expect(html).toContain('aria-label="Show orderbook"');
     expect(html).toContain("<svg");
     expect(html).toContain("<path");

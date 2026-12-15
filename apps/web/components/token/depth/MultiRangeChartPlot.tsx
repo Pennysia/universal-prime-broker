@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Pure-SVG unified multi-series chart canvas: LED dot-matrix or OHLCV candles, bottom directional
+ * Pure-SVG unified multi-series chart canvas: LED dot-matrix price series, bottom directional
  * volume bars, dotted overlay lines, crosshair + snapped hover dots, and `<ChartHoverBubble />`.
  */
 
@@ -27,20 +27,13 @@ import {
 } from "./chart-geometry";
 import { VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
-import {
-  type ChartMode,
-  type ChartRange,
-  formatAxisTime,
-  formatCandleTime,
-  type SeriesPoint,
-} from "./types";
+import { type ChartRange, formatAxisTime, formatCandleTime, type SeriesPoint } from "./types";
 
 export { buildCandleGeometry, type ChartGeometry };
 
 export interface MultiRangeChartPlotProps {
   readonly symbol: string;
   readonly range: ChartRange;
-  readonly mode: ChartMode;
   readonly priceOn: boolean;
   readonly geometry: ChartGeometry;
   readonly overlays: OverlayGeometry;
@@ -60,7 +53,6 @@ export interface MultiRangeChartPlotProps {
 export function MultiRangeChartPlot({
   symbol,
   range,
-  mode,
   priceOn,
   geometry,
   overlays,
@@ -180,7 +172,6 @@ export function MultiRangeChartPlot({
 
         {priceOn ? (
           <ChartPriceMarks
-            mode={mode}
             geometry={geometry}
             priceColor={priceColor}
             hasLineOverlays={hasLineOverlays}
@@ -250,7 +241,6 @@ export function MultiRangeChartPlot({
               crossX={activePoint.x}
               crossY={bubbleY}
               priceOn={priceOn}
-              mode={mode}
               candle={activePoint.candle}
               timeLabel={formatCandleTime(activePoint.candle.t, range)}
               changePct={hoverChangePct}

@@ -16,7 +16,7 @@ import {
   parseStoredPrice,
   type ToggleId,
 } from "./chart-overlays";
-import type { CandlePoint, ChartEngine, ChartMode, ChartRange, TokenChartResponse } from "./types";
+import type { CandlePoint, ChartEngine, ChartRange, TokenChartResponse } from "./types";
 
 export const CHART_ENGINE_STORAGE_KEY = "upb.chart.engine";
 
@@ -34,14 +34,12 @@ const CACHE_TTL_MS: Readonly<Record<ChartRange, number>> = {
   ALL: 15 * 60_000,
 };
 
-/** Builds the canonical plotting series: CoinGecko `priceSeries` in Dot mode, OHLCV in Candles. */
+/** Builds the canonical plotting series from CoinGecko `priceSeries` (or OHLCV closes fallback). */
 export function buildPlotCandles(
   data: TokenChartResponse | null,
-  mode: ChartMode,
   currentPriceUsd: number | null,
 ): readonly CandlePoint[] {
   if (data === null) return [];
-  if (mode === "candles") return data.candles;
 
   const base: CandlePoint[] =
     data.priceSeries && data.priceSeries.length >= 2
