@@ -11,10 +11,8 @@ import { cx } from "../../lib/ui/cx";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { buildPortfolioSummary } from "../pages/portfolio-math";
 import { TokenLogo } from "../ui/TokenLogo";
-import { AiInsightsRail } from "./AiInsightsRail";
 import { formatMaxLeverage, formatSignedPct, type HealthWatchItem, pctTone } from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
-import type { MacroRegimeWire } from "./macro-regime-types";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 const noSub = () => () => {};
@@ -23,9 +21,6 @@ const noSnap = () => null;
 export interface MarketHealthSideRailProps {
   readonly watchlist: readonly HealthWatchItem[];
   readonly loading: boolean;
-  readonly macroRegime?: MacroRegimeWire | null;
-  readonly macroLoading?: boolean;
-  readonly nowMs?: number;
   readonly initialBalances?: WalletBalances | null;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly fetchFn?: typeof fetch;
@@ -49,9 +44,6 @@ function WatchMark({ item }: { readonly item: HealthWatchItem }) {
 export function MarketHealthSideRail({
   watchlist,
   loading,
-  macroRegime = null,
-  macroLoading = false,
-  nowMs = 0,
   initialBalances,
   initialMarket,
   fetchFn = defaultFetch,
@@ -249,14 +241,6 @@ export function MarketHealthSideRail({
           </ul>
         )}
       </section>
-
-      <AiInsightsRail
-        items={macroRegime?.insights.items ?? []}
-        reason={macroRegime?.insights.reason ?? null}
-        loading={macroLoading}
-        nowMs={nowMs}
-        variant="rail"
-      />
     </div>
   );
 }

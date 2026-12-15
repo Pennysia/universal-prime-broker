@@ -4,6 +4,7 @@ import { NewsInsightsPage, parseNewsTabFromSearch } from "../news/NewsInsightsPa
 import { AiInsightsRail } from "./AiInsightsRail";
 import { MacroRegimeChart } from "./MacroRegimeChart";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
+import { buildInteractiveMacroPlot, buildMacroDays } from "./macro-regime-geometry";
 import {
   buildDualSeriesGeometry,
   fearGreedRegimeLabel,
@@ -133,6 +134,23 @@ describe("macro-regime-types helpers", () => {
     const emptyGeom = buildDualSeriesGeometry([], []);
     expect(emptyGeom.mcapLinePath).toBeNull();
     expect(emptyGeom.fgLinePath).toBeNull();
+
+    const days30 = buildMacroDays(
+      SAMPLE_REGIME.marketCap.points,
+      [
+        { ts: NOW - 29 * DAY_MS, value: 48_000_000_000 },
+        { ts: NOW, value: 62_000_000_000 },
+      ],
+      SAMPLE_REGIME.fearGreed.points,
+      "30d",
+    );
+    expect(days30).toHaveLength(3);
+    const plot = buildInteractiveMacroPlot(days30, 720, 220);
+    expect(plot.mcapLinePath).toMatch(/^M[\d.]+,[\d.]+ L/);
+    expect(plot.fgLinePath).toMatch(/^M[\d.]+,[\d.]+ L/);
+    expect(plot.volBars).toHaveLength(2);
+    expect(plot.mcapTicks).toHaveLength(4);
+    expect(plot.xLabels.length).toBeGreaterThanOrEqual(2);
   });
 });
 
@@ -140,7 +158,10 @@ describe("MacroRegimeChart, AiInsightsRail & /news AI Insights tab SSR", () => {
   it("renders dual-series SVG chart, DeFi pulse, trending categories, and AI insights with zero inline styles", () => {
     const chartHtml = markup(<MacroRegimeChart regime={SAMPLE_REGIME} loading={false} />);
     expect(chartHtml).toContain("Macro cycle regime (30d)");
-    expect(chartHtml).toContain('viewBox="0 0 640 196"');
+    expect(chartHtml).toContain('viewBox="0 0 720 220"');
+    expect(chartHtml).toContain(">7D<");
+    expect(chartHtml).toContain(">14D<");
+    expect(chartHtml).toContain(">30D<");
     expect(chartHtml).toContain("F&amp;G 68 · Greed");
     expect(chartHtml).toContain("$9.42B");
     expect(chartHtml).toContain("Lido Staked Ether");

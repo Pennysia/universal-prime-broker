@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import {
@@ -141,20 +141,38 @@ export interface MarketHealthTreemapProps {
 export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
   const { groups, sectors, metric, period, activeSubmarket, loading } = props;
   const [hovered, setHovered] = useState<HealthMapToken | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState({ w: MAP_W, h: MAP_H });
   const singleCategory = activeSubmarket !== null && groups.length === 1;
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (el === null || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const [w, h] = [Math.round(r.width), Math.round(r.height)];
+      if (w >= 260 && h >= 260) {
+        setBox((p) => (Math.abs(p.w - w) < 2 && Math.abs(p.h - h) < 2 ? p : { w, h }));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const layout = useMemo(
     () =>
       layoutMarketMap(groups, {
-        width: MAP_W,
-        height: MAP_H,
+        width: box.w,
+        height: box.h,
         metric,
         changeWindow: period,
-        groupHeaderH: singleCategory ? 0 : 20,
-        groupGap: singleCategory ? 0 : 6,
-        tileGap: 1.5,
+        groupHeaderH: singleCategory ? 0 : 22,
+        groupGap: singleCategory ? 0 : 8,
+        tileGap: 2,
       }),
-    [groups, metric, period, singleCategory],
+    [groups, box.w, box.h, metric, period, singleCategory],
   );
   const readout = hovered ?? layout[0]?.tiles[0]?.token ?? null;
 
@@ -172,7 +190,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
         {...(sectors === undefined ? {} : { sectors })}
       />
 
-      <div className={styles["mapCanvasWrap"]}>
+      <div ref={wrapRef} className={styles["mapCanvasWrap"]}>
         {layout.length === 0 ? (
           <div className={styles["mapReadout"]}>
             <span className={styles["emptyInline"]}>
@@ -184,8 +202,8 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
         ) : (
           <svg
             className={styles["mapSvg"]}
-            viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-            preserveAspectRatio="xMidYMid meet"
+            viewBox={`0 0 ${box.w} ${box.h}`}
+            preserveAspectRatio="none"
             role="img"
             aria-label={`Interactive market map sized by ${metric === "volume" ? "24h volume" : "market cap"} and colored by ${period} performance`}
           >

@@ -3,6 +3,7 @@
 import type { WalletBalances } from "@upb/core/contract/balances";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TokenMarketData } from "../../lib/market/catalog";
+import { AiInsightsRail } from "./AiInsightsRail";
 import {
   buildHealthUrl,
   type HealthMapMetric,
@@ -253,16 +254,23 @@ export function MarketHealthTerminal({
         <MarketHealthSideRail
           watchlist={health?.watchlist ?? []}
           loading={loading}
-          macroRegime={macroRegime}
-          macroLoading={macroLoading}
-          nowMs={macroRegime?.observedAt ?? health?.observedAt ?? 0}
           fetchFn={fetchFn}
           {...(initialBalances === undefined ? {} : { initialBalances })}
           {...(initialMarket === undefined ? {} : { initialMarket })}
         />
       </div>
 
-      <MacroRegimeChart regime={macroRegime} loading={macroLoading} />
+      <div className={styles["macroInsightsGrid"]}>
+        <MacroRegimeChart regime={macroRegime} loading={macroLoading} />
+        <AiInsightsRail
+          items={macroRegime?.insights.items ?? []}
+          reason={macroRegime?.insights.reason ?? null}
+          loading={macroLoading}
+          nowMs={macroRegime?.observedAt ?? health?.observedAt ?? 0}
+          variant="rail"
+          maxItems={3}
+        />
+      </div>
 
       <MarketHealthMovers
         scope={health?.scope ?? scope}

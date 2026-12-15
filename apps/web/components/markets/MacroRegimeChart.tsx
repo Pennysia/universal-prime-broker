@@ -2,24 +2,48 @@
 
 import { DASH } from "@upb/core/format";
 import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { ChangeBadge } from "../visuals/Change";
 import { formatDominancePct } from "./intelligence-types";
 import styles from "./MacroRegime.module.css";
+import { MacroRegimePlot } from "./MacroRegimePlot";
 import {
-  buildDualSeriesGeometry,
+  buildInteractiveMacroPlot,
+  buildMacroDays,
+  type MacroTimeframe,
+} from "./macro-regime-geometry";
+import {
   type FearGreedRegime,
   fearGreedRegimeLabel,
+  formatFundingHourlyBps,
+  fundingRegimeLabel,
   type MacroRegimeWire,
   macroReasonMessage,
 } from "./macro-regime-types";
 
 const SUBMARKET_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const TIMEFRAMES: readonly { readonly id: MacroTimeframe; readonly label: string }[] = [
+  { id: "7d", label: "7D" },
+  { id: "14d", label: "14D" },
+  { id: "30d", label: "30D" },
+];
+const DEFAULT_PLOT_W = 720;
+const DEFAULT_PLOT_H = 220;
 
 export interface MacroRegimeChartProps {
   readonly regime: MacroRegimeWire | null;
   readonly loading: boolean;
+}
+
+function classifyFg(value: number | null): FearGreedRegime | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  if (value <= 24) return "extreme_fear";
+  if (value <= 44) return "fear";
+  if (value <= 55) return "neutral";
+  if (value <= 74) return "greed";
+  return "extreme_greed";
 }
 
 function regimeToneClass(regime: FearGreedRegime | null): string {
@@ -29,26 +53,62 @@ function regimeToneClass(regime: FearGreedRegime | null): string {
 }
 
 /**
- * Pure SVG dual-series 30d Macro Cycle Regime chart (Global Market Cap + Fear & Greed cycle zones)
- * plus DeFi pulse (`tradingVolume24hUsd`, `topCoinName`) and `trending.categories` pills.
+ * Interactive Macro Cycle Regime terminal panel: timeframe pills (7D/14D/30D), series toggles,
+ * live hover crosshair HUD, 1:1 SVG plot with HTML/CSS axes, DeFi pulse, trending categories,
+ * and live perps sector funding regimes.
  */
 export function MacroRegimeChart({ regime, loading }: MacroRegimeChartProps) {
+  const [timeframe, setTimeframe] = useState<MacroTimeframe>("30d");
+  const [showMcap, setShowMcap] = useState(true);
+  const [showVol, setShowVol] = useState(true);
+  const [showFg, setShowFg] = useState(true);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [plotBox, setPlotBox] = useState({ w: DEFAULT_PLOT_W, h: DEFAULT_PLOT_H });
+
+  const handleResize = useCallback((w: number, h: number) => {
+    setPlotBox((p) => (Math.abs(p.w - w) < 2 && Math.abs(p.h - h) < 2 ? p : { w, h }));
+  }, []);
+
   const mcapPoints = regime?.marketCap.points ?? [];
+  const volumes = regime?.marketCap.volumes ?? [];
   const fgPoints = regime?.fearGreed.points ?? [];
   const hasMcap = mcapPoints.length >= 2;
+  const hasVol = volumes.length >= 2;
   const hasFg = fgPoints.length >= 2;
   const hasSeries = hasMcap || hasFg;
 
-  const geom = buildDualSeriesGeometry(mcapPoints, fgPoints);
-  const plotW = geom.plotRight - geom.plotLeft;
-  const plotH = geom.plotBottom - geom.plotTop;
-  const yFg = (v: number) => geom.plotBottom - (v / 100) * plotH;
+  const days = useMemo(
+    () => buildMacroDays(mcapPoints, volumes, fgPoints, timeframe),
+    [mcapPoints, volumes, fgPoints, timeframe],
+  );
+  const plot = useMemo(
+    () => buildInteractiveMacroPlot(days, plotBox.w, plotBox.h),
+    [days, plotBox.w, plotBox.h],
+  );
 
-  const latestFg = regime?.fearGreed.latest ?? null;
-  const fgRegime = regime?.fearGreed.regime ?? null;
-  const latestMcap = mcapPoints.at(-1)?.value ?? null;
+  const activeIdx =
+    hoverIdx !== null && plot.points.length > 0
+      ? Math.max(0, Math.min(plot.points.length - 1, hoverIdx))
+      : null;
+  const activePoint =
+    activeIdx !== null ? (plot.points[activeIdx] ?? null) : (plot.points.at(-1) ?? null);
+  const activeDay = activePoint?.day ?? null;
+
+  const displayMcap = activeDay?.mcapUsd ?? mcapPoints.at(-1)?.value ?? null;
+  const displayVol = activeDay?.volumeUsd ?? volumes.at(-1)?.value ?? null;
+  const displayFg = activeDay?.fearGreed ?? regime?.fearGreed.latest?.value ?? null;
+  const displayRegime =
+    activeIdx !== null
+      ? classifyFg(displayFg)
+      : (regime?.fearGreed.regime ?? classifyFg(displayFg));
+  const periodChange =
+    timeframe === "30d"
+      ? (regime?.marketCap.change30dPct ?? plot.stats.changePct)
+      : plot.stats.changePct;
+
   const defi = regime?.defi ?? null;
   const trendingCats = regime?.trendingCategories ?? [];
+  const sectorFunding = (regime?.sectorRotation ?? []).filter((s) => s.perpMarketCount > 0);
   const primaryReason = regime?.marketCap.reason ?? regime?.fearGreed.reason ?? null;
 
   return (
@@ -56,198 +116,149 @@ export function MacroRegimeChart({ regime, loading }: MacroRegimeChartProps) {
       <div className={styles["head"]}>
         <div className={styles["titleGroup"]}>
           <h2 id="macro-regime-heading" className={styles["title"]}>
-            Macro cycle regime (30d)
+            Macro cycle regime ({timeframe})
           </h2>
-          <span className={styles["hint"]}>Global market cap &amp; Fear &amp; Greed zones</span>
+          <span className={styles["hint"]}>Global market cap, volume &amp; sentiment</span>
         </div>
 
-        <div className={styles["pillRow"]}>
-          {latestFg !== null ? (
-            <span className={cx(styles["regimePill"], regimeToneClass(fgRegime))}>
-              F&amp;G {Math.round(latestFg.value)} · {fearGreedRegimeLabel(fgRegime)}
-            </span>
-          ) : null}
-          {latestMcap !== null ? (
-            <span className={styles["regimePill"]}>Cap {formatCompact(latestMcap)}</span>
-          ) : null}
-          {regime?.marketCap.change30dPct !== null &&
-          regime?.marketCap.change30dPct !== undefined ? (
-            <ChangeBadge value={regime.marketCap.change30dPct} variant="arrow" />
-          ) : null}
-        </div>
+        {hasSeries ? (
+          <div className={styles["controlsRow"]}>
+            <fieldset className={styles["segGroup"]} aria-label="Chart timeframe">
+              {TIMEFRAMES.map((tf) => (
+                <button
+                  key={tf.id}
+                  type="button"
+                  aria-pressed={timeframe === tf.id}
+                  className={cx(styles["segBtn"], timeframe === tf.id && styles["segBtnActive"])}
+                  onClick={() => {
+                    setTimeframe(tf.id);
+                    setHoverIdx(null);
+                  }}
+                >
+                  {tf.label}
+                </button>
+              ))}
+            </fieldset>
+
+            <fieldset className={styles["seriesGroup"]} aria-label="Visible series">
+              {hasMcap ? (
+                <button
+                  type="button"
+                  aria-pressed={showMcap}
+                  className={cx(styles["seriesBtn"], showMcap && styles["seriesBtnOn"])}
+                  onClick={() => setShowMcap((v) => !v)}
+                >
+                  <span className={styles["swatchMcap"]} aria-hidden="true" />
+                  Cap
+                </button>
+              ) : null}
+              {hasVol ? (
+                <button
+                  type="button"
+                  aria-pressed={showVol}
+                  className={cx(styles["seriesBtn"], showVol && styles["seriesBtnOn"])}
+                  onClick={() => setShowVol((v) => !v)}
+                >
+                  <span className={styles["swatchVol"]} aria-hidden="true" />
+                  Vol
+                </button>
+              ) : null}
+              {hasFg ? (
+                <button
+                  type="button"
+                  aria-pressed={showFg}
+                  className={cx(styles["seriesBtn"], showFg && styles["seriesBtnOn"])}
+                  onClick={() => setShowFg((v) => !v)}
+                >
+                  <span className={styles["swatchFg"]} aria-hidden="true" />
+                  F&amp;G
+                </button>
+              ) : null}
+            </fieldset>
+          </div>
+        ) : null}
       </div>
+
+      {hasSeries ? (
+        <dl className={styles["hudRow"]} aria-live="polite">
+          <div className={styles["hudCell"]}>
+            <dt>{activeIdx !== null ? (activeDay?.dateLabel ?? "Selected") : "Global Cap"}</dt>
+            <dd className={styles["hudValRow"]}>
+              <span>{formatCompact(displayMcap)}</span>
+              {periodChange !== null ? <ChangeBadge value={periodChange} variant="arrow" /> : null}
+            </dd>
+          </div>
+          <div className={styles["hudCell"]}>
+            <dt>Fear &amp; Greed</dt>
+            <dd>
+              {displayFg !== null ? (
+                <span className={cx(styles["regimePill"], regimeToneClass(displayRegime))}>
+                  F&amp;G {Math.round(displayFg)} · {fearGreedRegimeLabel(displayRegime)}
+                </span>
+              ) : (
+                DASH
+              )}
+            </dd>
+          </div>
+          <div className={styles["hudCell"]}>
+            <dt>24h Volume</dt>
+            <dd>{formatCompact(displayVol)}</dd>
+          </div>
+          <div className={styles["hudCell"]}>
+            <dt>{timeframe.toUpperCase()} Range</dt>
+            <dd>
+              {plot.stats.mcapLow !== null && plot.stats.mcapHigh !== null
+                ? `${formatCompact(plot.stats.mcapLow)} – ${formatCompact(plot.stats.mcapHigh)}`
+                : DASH}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
 
       {loading && regime === null ? (
         <p className={styles["tierNotice"]} role="status">
           Loading 30-day macro cycle regime…
         </p>
       ) : hasSeries ? (
-        <>
-          <div className={styles["chartWrap"]}>
-            <svg
-              className={styles["chartSvg"]}
-              viewBox={`0 0 ${geom.viewWidth} ${geom.viewHeight}`}
-              role="img"
-              aria-label="30-day Global Crypto Market Cap and Fear and Greed Index cycle zones"
-            >
-              {/* Fear & Greed cycle zone bands (75-100, 55-75, 45-55, 25-45, 0-25) */}
-              <rect
-                x={geom.plotLeft}
-                y={yFg(100)}
-                width={plotW}
-                height={yFg(75) - yFg(100)}
-                className={styles["zoneExtremeGreed"]}
-              />
-              <rect
-                x={geom.plotLeft}
-                y={yFg(75)}
-                width={plotW}
-                height={yFg(55) - yFg(75)}
-                className={styles["zoneGreed"]}
-              />
-              <rect
-                x={geom.plotLeft}
-                y={yFg(55)}
-                width={plotW}
-                height={yFg(45) - yFg(55)}
-                className={styles["zoneNeutral"]}
-              />
-              <rect
-                x={geom.plotLeft}
-                y={yFg(45)}
-                width={plotW}
-                height={yFg(25) - yFg(45)}
-                className={styles["zoneFear"]}
-              />
-              <rect
-                x={geom.plotLeft}
-                y={yFg(25)}
-                width={plotW}
-                height={yFg(0) - yFg(25)}
-                className={styles["zoneExtremeFear"]}
-              />
-
-              {[25, 50, 75].map((tick) => {
-                const y = yFg(tick);
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={geom.plotLeft}
-                      y1={y}
-                      x2={geom.plotRight}
-                      y2={y}
-                      className={styles["gridLine"]}
-                    />
-                    <text x={geom.plotRight + 6} y={y + 3} className={styles["axisLabel"]}>
-                      {tick}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {geom.mcapMax !== null && geom.mcapMin !== null ? (
-                <>
-                  <text
-                    x={geom.plotLeft - 6}
-                    y={geom.plotTop + 6}
-                    textAnchor="end"
-                    className={styles["axisLabel"]}
-                  >
-                    {formatCompact(geom.mcapMax)}
-                  </text>
-                  <text
-                    x={geom.plotLeft - 6}
-                    y={geom.plotBottom}
-                    textAnchor="end"
-                    className={styles["axisLabel"]}
-                  >
-                    {formatCompact(geom.mcapMin)}
-                  </text>
-                </>
-              ) : null}
-
-              <text x={geom.plotLeft} y={geom.viewHeight - 4} className={styles["axisLabel"]}>
-                30d ago
-              </text>
-              <text
-                x={geom.plotRight}
-                y={geom.viewHeight - 4}
-                textAnchor="end"
-                className={styles["axisLabel"]}
-              >
-                Today
-              </text>
-
-              {geom.mcapAreaPath !== null ? (
-                <path d={geom.mcapAreaPath} className={styles["mcapArea"]} />
-              ) : null}
-              {geom.mcapLinePath !== null ? (
-                <path d={geom.mcapLinePath} className={styles["mcapLine"]} />
-              ) : null}
-              {geom.fgLinePath !== null ? (
-                <path d={geom.fgLinePath} className={styles["fgLine"]} />
-              ) : null}
-              {geom.mcapLatestDot !== null ? (
-                <circle
-                  cx={geom.mcapLatestDot.x}
-                  cy={geom.mcapLatestDot.y}
-                  r={3}
-                  className={styles["mcapDot"]}
-                />
-              ) : null}
-              {geom.fgLatestDot !== null ? (
-                <circle
-                  cx={geom.fgLatestDot.x}
-                  cy={geom.fgLatestDot.y}
-                  r={3}
-                  className={styles["fgDot"]}
-                />
-              ) : null}
-            </svg>
-          </div>
-
-          <div className={styles["legendRow"]}>
-            <div className={styles["legendItems"]}>
-              {hasMcap ? (
-                <span className={styles["legendItem"]}>
-                  <span className={styles["swatchMcap"]} aria-hidden="true" />
-                  Global market cap (left axis)
-                </span>
-              ) : null}
-              {hasFg ? (
-                <span className={styles["legendItem"]}>
-                  <span className={styles["swatchFg"]} aria-hidden="true" />
-                  Fear &amp; Greed 0–100 (right axis)
-                </span>
-              ) : null}
-            </div>
-            <span className={styles["hint"]}>
-              Zones: Fear ≤44 · Neutral · Greed ≥56 · CoinGecko
-            </span>
-          </div>
-        </>
+        <MacroRegimePlot
+          plot={plot}
+          showMcap={showMcap}
+          showVol={showVol}
+          showFg={showFg}
+          hasFg={hasFg}
+          activeIdx={activeIdx}
+          activePoint={activePoint}
+          onResize={handleResize}
+          onHoverIndex={setHoverIdx}
+        />
       ) : (
         <p className={styles["tierNotice"]}>
           {macroReasonMessage(primaryReason, "30-day Macro Cycle & Fear & Greed series")}
         </p>
       )}
 
-      {defi !== null || trendingCats.length > 0 ? (
+      {defi !== null || trendingCats.length > 0 || sectorFunding.length > 0 ? (
         <div className={styles["metaStrip"]}>
-          <dl className={styles["defiFacts"]} aria-label="DeFi pulse">
-            <div className={styles["defiFact"]}>
-              <dt>DeFi 24h Vol</dt>
-              <dd>{formatCompact(defi?.tradingVolume24hUsd)}</dd>
-            </div>
-            <div className={styles["defiFact"]}>
-              <dt>Top DeFi</dt>
-              <dd>{defi?.topCoinName ?? DASH}</dd>
-            </div>
-            <div className={styles["defiFact"]}>
-              <dt>DeFi Share</dt>
-              <dd>{formatDominancePct(defi?.defiDominancePct)}</dd>
-            </div>
-          </dl>
+          {defi !== null ? (
+            <dl className={styles["defiFacts"]} aria-label="DeFi pulse">
+              <div className={styles["defiFact"]}>
+                <dt>DeFi Cap</dt>
+                <dd>{formatCompact(defi.defiMarketCapUsd)}</dd>
+              </div>
+              <div className={styles["defiFact"]}>
+                <dt>DeFi 24h Vol</dt>
+                <dd>{formatCompact(defi.tradingVolume24hUsd)}</dd>
+              </div>
+              <div className={styles["defiFact"]}>
+                <dt>DeFi Share</dt>
+                <dd>{formatDominancePct(defi.defiDominancePct)}</dd>
+              </div>
+              <div className={styles["defiFact"]}>
+                <dt>Top DeFi</dt>
+                <dd>{defi.topCoinName ?? DASH}</dd>
+              </div>
+            </dl>
+          ) : null}
 
           {trendingCats.length > 0 ? (
             <ul className={styles["trendingCats"]} aria-label="Trending crypto categories">
@@ -265,6 +276,21 @@ export function MacroRegimeChart({ regime, loading }: MacroRegimeChartProps) {
                 );
               })}
             </ul>
+          ) : null}
+
+          {sectorFunding.length > 0 ? (
+            <div className={styles["fundingStrip"]}>
+              <span className={styles["fundingLabel"]}>Perps funding</span>
+              {sectorFunding.slice(0, 4).map((s) => (
+                <span key={s.categoryId} className={styles["fundingChip"]}>
+                  <span className={styles["fundingCat"]}>{s.label}</span>
+                  <span>{formatFundingHourlyBps(s.avgFundingHourlyBps)}</span>
+                  <span className={styles["fundingRegime"]}>
+                    {fundingRegimeLabel(s.fundingRegime)}
+                  </span>
+                </span>
+              ))}
+            </div>
           ) : null}
         </div>
       ) : null}
