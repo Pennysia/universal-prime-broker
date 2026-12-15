@@ -155,6 +155,10 @@ export function isProduction(nodeEnv: string | undefined): boolean {
 
 export function parseConfig(env: Env): Config {
   const coingeckoKey = key("COINGECKO_API_KEY", read(env, "COINGECKO_API_KEY"));
+  const coingeckoWebhookSecret = key(
+    "COINGECKO_WEBHOOK_SECRET",
+    read(env, "COINGECKO_WEBHOOK_SECRET"),
+  );
   const plan = oneOf<CoinGeckoPlanSetting>("COINGECKO_PLAN", read(env, "COINGECKO_PLAN") ?? "", [
     "auto",
     "demo",
@@ -186,7 +190,11 @@ export function parseConfig(env: Env): Config {
 
   const config: Config = {
     production: isProduction(env["NODE_ENV"]),
-    coingecko: { key: coingeckoKey, plan },
+    coingecko: {
+      key: coingeckoKey,
+      plan,
+      ...(coingeckoWebhookSecret !== null ? { webhookSecret: coingeckoWebhookSecret } : {}),
+    },
     solana: {
       rpcUrl: url("SOLANA_RPC_URL", read(env, "SOLANA_RPC_URL") ?? ""),
       fallbackRpcUrl,
@@ -231,6 +239,7 @@ export function printConfig(config: Config): Readonly<Record<string, string | nu
     production: config.production,
     coingeckoKey: config.coingecko.key === null ? "unset" : "set",
     coingeckoPlan: config.coingecko.plan,
+    coingeckoWebhookSecret: config.coingecko.webhookSecret === undefined ? "unset" : "set",
     solanaRpc: config.solana.rpcUrl.toString(),
     solanaRpcRps: config.solana.rpcRps ?? "default",
     sender: config.solana.senderUrl?.toString() ?? "off",

@@ -8,6 +8,7 @@ import type { LogLevel, ProviderCredential, Secret, SecretUrl } from "@upb/core/
 export const CONFIG_KEYS = [
   "COINGECKO_API_KEY",
   "COINGECKO_PLAN",
+  "COINGECKO_WEBHOOK_SECRET",
   "SOLANA_RPC_URL",
   "SOLANA_RPC_FALLBACK_URL",
   "SOLANA_RPC_RPS",
@@ -127,6 +128,7 @@ export type KeyedProvider = keyof typeof PROVIDER_VARS;
 export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   COINGECKO_API_KEY: null,
   COINGECKO_PLAN: "auto",
+  COINGECKO_WEBHOOK_SECRET: null,
   SOLANA_RPC_URL: "https://api.mainnet-beta.solana.com",
   SOLANA_RPC_FALLBACK_URL: null,
   SOLANA_RPC_RPS: null,
@@ -246,7 +248,7 @@ export interface ExtensionsConfig {
 export interface Config {
   /** Any NODE_ENV other than development or test (fail closed). */
   production: boolean;
-  coingecko: { key: Secret | null; plan: CoinGeckoPlanSetting };
+  coingecko: { key: Secret | null; plan: CoinGeckoPlanSetting; webhookSecret?: Secret | undefined };
   solana: {
     rpcUrl: SecretUrl;
     fallbackRpcUrl: SecretUrl | null;

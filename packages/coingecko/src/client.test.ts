@@ -275,8 +275,57 @@ describe("createCoinGecko", () => {
       ok: false,
       reason: "plan_error",
     });
+    expect(await keylessCg.solanaTokenList?.()).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(await keylessCg.solanaSearchPools?.("SOL")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaNetworkPools?.(1)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.coinsMegafilter?.({})).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.onchainCategories?.()).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.onchainCategoryPools?.("pump-fun")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.publicTreasuries?.("companies", "solana")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.rwaMarkets?.()).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(await keylessCg.derivativesUnderlyings?.()).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.coinHistory?.("solana", "15-12-2026")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
     expect(keylessCg.ws?.state()).toMatchObject({ status: "disabled" });
     expect(calls).toHaveLength(0);
     await keylessCg.stop();
+
+    const { cg: demoCg, calls: demoCalls } = setup(true, "demo", { [DEMO_PING]: { json: {} } });
+    await demoCg.start();
+    expect(await demoCg.coinsMegafilter?.({})).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(await demoCg.onchainCategories?.()).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(await demoCg.onchainCategoryPools?.("pump-fun")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await demoCg.derivativesUnderlyings?.()).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(demoCalls).toHaveLength(1);
+    await demoCg.stop();
   });
 });

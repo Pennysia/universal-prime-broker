@@ -10,7 +10,9 @@ import {
   createMarketNewsFeedLoader,
   createNewCoinsListLoader,
 } from "./endpoints/calendar-feed";
+import { createCoinHistoryLoader } from "./endpoints/coin-history";
 import { createCoinProfileLoader } from "./endpoints/coin-profile";
+import { createCoinsMegafilterLoader } from "./endpoints/coins-megafilter";
 import { createDerivativesLoader } from "./endpoints/derivatives";
 import { createHoldersChartLoader } from "./endpoints/holders-chart";
 import {
@@ -35,8 +37,15 @@ import { createMarketChartLoader } from "./endpoints/market-chart";
 import { createCategoryMarketsLoader } from "./endpoints/market-health";
 import { createMarketsLoader } from "./endpoints/markets";
 import { createNewPoolsLoader } from "./endpoints/new-pools";
+import {
+  createOnchainCategoriesLoader,
+  createOnchainCategoryPoolsLoader,
+} from "./endpoints/onchain-categories";
+import { createDerivativesUnderlyingsLoader } from "./endpoints/perps-underlyings";
+import { createSolanaSearchPoolsLoader, createSolanaTopPoolsLoader } from "./endpoints/pool-search";
 import { createSolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
 import { createSolanaPoolScreenerLoader } from "./endpoints/pools-screener";
+import { createRwaMarketsLoader } from "./endpoints/rwas";
 import {
   createSolanaEcosystemLoader,
   createSolanaPlatformIndexLoader,
@@ -44,10 +53,12 @@ import {
 import { createSupplyBreakdownLoader } from "./endpoints/supply-breakdown";
 import { createCoinTickersLoader } from "./endpoints/tickers";
 import { createSolanaTokenInfoLoader } from "./endpoints/token-info";
+import { createSolanaTokenListLoader } from "./endpoints/token-list";
 import { createTokenOhlcvLoader, createTokenTradesLoader } from "./endpoints/token-market";
 import { createTopHoldersLoader } from "./endpoints/top-holders";
 import { createTopTradersLoader } from "./endpoints/top-traders";
 import { createTradesLoader } from "./endpoints/trades";
+import { createPublicTreasuriesLoader } from "./endpoints/treasuries";
 import {
   createWalletBalancesLoader,
   createWalletPnlLoader,
@@ -119,6 +130,16 @@ export function createExtrasLoaders(deps: ExtrasLoaderDeps): CoinGeckoExtras {
   const rawMarketInsights = createMarketInsightsLoader(call, clock);
   const rawFearGreed = createFearGreedChartLoader(call, clock);
   const rawGlobalMcap = createGlobalMarketCapChartLoader(call, clock);
+  const rawTokenList = createSolanaTokenListLoader(largeCall, clock);
+  const rawSearchPools = createSolanaSearchPoolsLoader(call, clock);
+  const rawNetworkPools = createSolanaTopPoolsLoader(call, clock);
+  const rawCoinsMegafilter = createCoinsMegafilterLoader(call, clock);
+  const rawOnchainCategories = createOnchainCategoriesLoader(call, clock);
+  const rawOnchainCategoryPools = createOnchainCategoryPoolsLoader(call, clock);
+  const rawTreasuries = createPublicTreasuriesLoader(call, clock);
+  const rawRwas = createRwaMarketsLoader(call, clock);
+  const rawUnderlyings = createDerivativesUnderlyingsLoader(call, clock);
+  const rawCoinHistory = createCoinHistoryLoader(call, clock);
 
   const ws = createCgWebSocket({
     key: deps.key,
@@ -177,6 +198,20 @@ export function createExtrasLoaders(deps: ExtrasLoaderDeps): CoinGeckoExtras {
     marketInsights: (p) => (isAnalyst() ? rawMarketInsights(p) : Promise.resolve(PLAN_ERR)),
     globalFearGreedChart: (d, p) => (isAnalyst() ? rawFearGreed(d, p) : Promise.resolve(PLAN_ERR)),
     globalMarketCapChart: (d, p) => (isAnalyst() ? rawGlobalMcap(d, p) : Promise.resolve(PLAN_ERR)),
+    solanaTokenList: (p) => (isDemoPlus() ? rawTokenList(p) : Promise.resolve(PLAN_ERR)),
+    solanaSearchPools: (q, p) => (isDemoPlus() ? rawSearchPools(q, p) : Promise.resolve(PLAN_ERR)),
+    solanaNetworkPools: (pg, p) =>
+      isDemoPlus() ? rawNetworkPools(pg, p) : Promise.resolve(PLAN_ERR),
+    coinsMegafilter: (q, p) => (isAnalyst() ? rawCoinsMegafilter(q, p) : Promise.resolve(PLAN_ERR)),
+    onchainCategories: (p) => (isAnalyst() ? rawOnchainCategories(p) : Promise.resolve(PLAN_ERR)),
+    onchainCategoryPools: (id, p) =>
+      isAnalyst() ? rawOnchainCategoryPools(id, p) : Promise.resolve(PLAN_ERR),
+    publicTreasuries: (e, c, p) =>
+      isDemoPlus() ? rawTreasuries(e, c, p) : Promise.resolve(PLAN_ERR),
+    rwaMarkets: (p) => (isDemoPlus() ? rawRwas(p) : Promise.resolve(PLAN_ERR)),
+    derivativesUnderlyings: (p) => (isAnalyst() ? rawUnderlyings(p) : Promise.resolve(PLAN_ERR)),
+    coinHistory: (id, d, p) =>
+      isDemoPlus() ? rawCoinHistory(id, d, p) : Promise.resolve(PLAN_ERR),
     ws,
   };
 }

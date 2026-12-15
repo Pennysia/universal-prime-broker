@@ -9,7 +9,9 @@ import type {
   MarketNewsFeedLoader,
   NewCoinsListLoader,
 } from "./endpoints/calendar-feed";
+import type { CoinHistoryLoader } from "./endpoints/coin-history";
 import type { CoinProfileLoader } from "./endpoints/coin-profile";
+import type { CoinsMegafilterLoader } from "./endpoints/coins-megafilter";
 import type { DerivativesLoader } from "./endpoints/derivatives";
 import type { HoldersChartLoader } from "./endpoints/holders-chart";
 import type {
@@ -34,16 +36,25 @@ import type { MarketChartLoader } from "./endpoints/market-chart";
 import type { CategoryMarketsLoader } from "./endpoints/market-health";
 import type { MarketsLoader } from "./endpoints/markets";
 import type { NewPoolsLoader } from "./endpoints/new-pools";
+import type {
+  OnchainCategoriesLoader,
+  OnchainCategoryPoolsLoader,
+} from "./endpoints/onchain-categories";
+import type { DerivativesUnderlyingsLoader } from "./endpoints/perps-underlyings";
+import type { SolanaNetworkPoolsLoader, SolanaSearchPoolsLoader } from "./endpoints/pool-search";
 import type { SolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
 import type { SolanaPoolScreenerLoader } from "./endpoints/pools-screener";
+import type { RwaMarketsLoader } from "./endpoints/rwas";
 import type { SolanaEcosystemLoader, SolanaPlatformIndexLoader } from "./endpoints/solana-universe";
 import type { SupplyBreakdownLoader } from "./endpoints/supply-breakdown";
 import type { CoinTickersLoader } from "./endpoints/tickers";
 import type { SolanaTokenInfoLoader } from "./endpoints/token-info";
+import type { SolanaTokenListLoader } from "./endpoints/token-list";
 import type { TokenOhlcvLoader, TokenTradesLoader } from "./endpoints/token-market";
 import type { TopHoldersLoader } from "./endpoints/top-holders";
 import type { TopTradersLoader } from "./endpoints/top-traders";
 import type { TradesLoader } from "./endpoints/trades";
+import type { PublicTreasuriesLoader } from "./endpoints/treasuries";
 import type {
   WalletBalancesLoader,
   WalletPnlLoader,
@@ -94,5 +105,16 @@ export interface CoinGeckoExtras {
   marketInsights?: MarketInsightsLoader;
   globalFearGreedChart?: FearGreedChartLoader;
   globalMarketCapChart?: GlobalMarketCapChartLoader;
+  solanaTokenList?: SolanaTokenListLoader;
+  solanaSearchPools?: SolanaSearchPoolsLoader;
+  /** Demo+ `/onchain/networks/solana/pools?page=...` fallback (distinct from Analyst megafilter). */
+  solanaNetworkPools?: SolanaNetworkPoolsLoader;
+  coinsMegafilter?: CoinsMegafilterLoader;
+  onchainCategories?: OnchainCategoriesLoader;
+  onchainCategoryPools?: OnchainCategoryPoolsLoader;
+  publicTreasuries?: PublicTreasuriesLoader;
+  rwaMarkets?: RwaMarketsLoader;
+  derivativesUnderlyings?: DerivativesUnderlyingsLoader;
+  coinHistory?: CoinHistoryLoader;
   ws?: CgWebSocketClient;
 }

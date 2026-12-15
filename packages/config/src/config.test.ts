@@ -86,10 +86,12 @@ describe("parseConfig", () => {
       SENDER_URL: "off",
       COINGECKO_API_KEY: KEY,
       COINGECKO_PLAN: "pro",
+      COINGECKO_WEBHOOK_SECRET: KEY,
     });
     expect(config.solana.senderUrl).toBeNull();
     expect(config.coingecko.key?.reveal()).toBe(KEY);
     expect(config.coingecko.plan).toBe("pro");
+    expect(config.coingecko.webhookSecret?.reveal()).toBe(KEY);
   });
 
   it.each([
@@ -100,6 +102,7 @@ describe("parseConfig", () => {
     [{ LOG_LEVEL: "trace" }, "LOG_LEVEL"],
     [{ COINGECKO_PLAN: "analyst" }, "COINGECKO_PLAN"],
     [{ COINGECKO_PLAN: "demo" }, "COINGECKO_PLAN"],
+    [{ COINGECKO_WEBHOOK_SECRET: "bad secret" }, "COINGECKO_WEBHOOK_SECRET"],
     [{ SOLANA_RPC_URL: "http://rpc.example.com" }, "SOLANA_RPC_URL"],
     [{ SOLANA_RPC_URL: "not a url" }, "SOLANA_RPC_URL"],
     [{ SOLANA_RPC_FALLBACK_URL: "http://rpc-backup.example.com" }, "SOLANA_RPC_FALLBACK_URL"],
@@ -150,6 +153,7 @@ describe("secrets", () => {
     const rpc = secretUrl(`https://rpc.example.com/v1?api-key=${KEY}`);
     const config = parseConfig({
       COINGECKO_API_KEY: KEY,
+      COINGECKO_WEBHOOK_SECRET: KEY,
       SOLANA_RPC_URL: `https://rpc.example.com/?api-key=${KEY}`,
       INTERNAL_TOKEN: KEY,
     });
