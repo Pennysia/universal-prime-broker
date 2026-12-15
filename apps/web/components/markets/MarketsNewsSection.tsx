@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import cardStyles from "../home/MarketNewsPanel.module.css";
 import {
   formatRelativeAge,
   type NewsArticleWire,
@@ -17,47 +18,7 @@ export interface MarketsNewsSectionProps {
   readonly allNewsHref?: string;
 }
 
-function NewsCover({
-  imageUrl,
-  sourceName,
-}: {
-  readonly imageUrl: string | null;
-  readonly sourceName: string;
-}) {
-  if (imageUrl !== null) {
-    return (
-      <div className={styles["newsMediaWrap"]}>
-        {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-        <img
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className={styles["newsCoverImg"]}
-        />
-      </div>
-    );
-  }
-  return (
-    <div className={styles["newsMediaWrap"]} aria-hidden="true">
-      <svg
-        className={styles["newsCoverFallback"]}
-        viewBox="0 0 320 180"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <rect x={0} y={0} width={320} height={180} className={styles["newsFallbackBg"]} />
-        <line x1={0} y1={135} x2={320} y2={65} className={styles["newsFallbackLine"]} />
-        <line x1={0} y1={155} x2={320} y2={105} className={styles["newsFallbackLine"]} />
-        <text x={20} y={158} className={styles["newsFallbackText"]}>
-          {sourceName}
-        </text>
-      </svg>
-    </div>
-  );
-}
-
-/** Editorial photo newsroom (`#news`) backed by CoinGecko `/news`. */
+/** 4-column borderless editorial newsroom (`#news`) matching the homepage Latest News standard. */
 export function MarketsNewsSection({
   news,
   nowMs,
@@ -102,8 +63,6 @@ export function MarketsNewsSection({
     );
   }
 
-  const [lead, ...rest] = articles;
-
   return (
     <section id="news" className={styles["section"]} aria-labelledby="news-heading">
       <div className={styles["sectionHead"]}>
@@ -120,70 +79,51 @@ export function MarketsNewsSection({
         ) : null}
       </div>
 
-      {lead !== undefined ? (
-        <a
-          href={lead.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles["newsLead"]}
-        >
-          <div className={styles["newsLeadMedia"]}>
-            <NewsCover imageUrl={lead.imageUrl} sourceName={lead.source} />
-          </div>
-          <div className={styles["newsLeadBody"]}>
-            <div className={styles["newsMeta"]}>
-              <span className={styles["newsSource"]}>{lead.source}</span>
-              <span>{formatRelativeAge(lead.article.postedAt, nowMs)}</span>
-            </div>
-            <h3 className={styles["newsLeadTitle"]}>{lead.article.title}</h3>
-            {lead.article.relatedCoinIds.length > 0 ? (
-              <div className={styles["newsTagRow"]}>
-                {lead.article.relatedCoinIds.slice(0, 4).map((coin) => (
+      <div className={cardStyles["grid"]}>
+        {articles.map((item) => (
+          <article key={item.href} className={cardStyles["card"]}>
+            <a
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cardStyles["cardLink"]}
+            >
+              <div className={cardStyles["thumbWrap"]}>
+                {item.imageUrl !== null ? (
+                  // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                  <img
+                    src={item.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className={cardStyles["thumb"]}
+                  />
+                ) : (
+                  <div className={cardStyles["thumbFallback"]} aria-hidden="true">
+                    {item.source}
+                  </div>
+                )}
+              </div>
+              <h3 className={cardStyles["headline"]}>{item.article.title}</h3>
+            </a>
+            {item.article.relatedCoinIds.length > 0 ? (
+              <div className={cardStyles["tokenRow"]}>
+                {item.article.relatedCoinIds.slice(0, 3).map((coin) => (
                   <span key={coin} className={styles["newsTagPill"]}>
                     {coin}
                   </span>
                 ))}
               </div>
             ) : null}
-            <div className={styles["newsFoot"]}>
-              <span>{lead.article.author ?? "Editorial"}</span>
-              <span className={styles["newsReadCta"]}>Read on {lead.source} ↗</span>
+            <div className={cardStyles["meta"]}>
+              <span className={cardStyles["source"]}>{item.source}</span>
+              <span className={cardStyles["age"]}>
+                {formatRelativeAge(item.article.postedAt, nowMs)}
+              </span>
             </div>
-          </div>
-        </a>
-      ) : null}
-
-      {rest.length > 0 ? (
-        <ul className={styles["newsPhotoGrid"]}>
-          {rest.map((item) => (
-            <li key={item.href}>
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles["newsPhotoCard"]}
-              >
-                <NewsCover imageUrl={item.imageUrl} sourceName={item.source} />
-                <div className={styles["newsPhotoBody"]}>
-                  <span className={styles["newsMeta"]}>
-                    <span className={styles["newsSource"]}>{item.source}</span>
-                    <span>{formatRelativeAge(item.article.postedAt, nowMs)} ↗</span>
-                  </span>
-                  <span className={styles["newsPhotoTitle"]}>{item.article.title}</span>
-                  <span className={styles["newsFoot"]}>
-                    <span>{item.article.author ?? item.source}</span>
-                    {item.article.relatedCoinIds.length > 0 ? (
-                      <span className={styles["newsTags"]}>
-                        {item.article.relatedCoinIds.slice(0, 2).join(" · ")}
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

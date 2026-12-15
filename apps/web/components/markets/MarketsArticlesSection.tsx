@@ -7,6 +7,7 @@ import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { COINGECKO_LEARN_URL } from "../home/FeaturedArticlesPanel";
 import { matchHeadlineTokens, type NewsRelatedToken } from "../home/MarketNewsPanel";
+import cardStyles from "../home/MarketNewsPanel.module.css";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import {
@@ -44,71 +45,83 @@ function formatByline(sourceName: string | null, author: string | null): string 
   return `${source} · ${writer}`;
 }
 
-function ArticleCover({
-  imageUrl,
-  label,
+function ArticleCardItem({
+  item,
 }: {
-  readonly imageUrl: string | null;
-  readonly label: string;
+  readonly item: {
+    readonly article: NewsArticleWire;
+    readonly href: string;
+    readonly imageUrl: string | null;
+    readonly byline: string;
+    readonly published: string;
+    readonly relatedTokens: readonly NewsRelatedToken[];
+  };
 }) {
-  if (imageUrl !== null) {
-    return (
-      <div className={styles["newsMediaWrap"]}>
-        {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
-        <img
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className={styles["newsCoverImg"]}
-        />
-      </div>
-    );
-  }
-  return (
-    <div className={styles["newsMediaWrap"]} aria-hidden="true">
-      <svg
-        className={styles["newsCoverFallback"]}
-        viewBox="0 0 320 180"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <rect x={0} y={0} width={320} height={180} className={styles["newsFallbackBg"]} />
-        <line x1={0} y1={135} x2={320} y2={65} className={styles["newsFallbackLine"]} />
-        <line x1={0} y1={155} x2={320} y2={105} className={styles["newsFallbackLine"]} />
-        <text x={20} y={158} className={styles["newsFallbackText"]}>
-          {label}
-        </text>
-      </svg>
-    </div>
-  );
-}
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? item.relatedTokens : item.relatedTokens.slice(0, 1);
+  const extra = item.relatedTokens.length - 1;
 
-function ArticleTokenPills({
-  tokens,
-  limit,
-  className,
-}: {
-  readonly tokens: readonly NewsRelatedToken[];
-  readonly limit: number;
-  readonly className: string | undefined;
-}) {
-  if (tokens.length === 0) return null;
   return (
-    <div className={className}>
-      {tokens.slice(0, limit).map(({ token: t, ticker }) => (
-        <Link
-          key={t.mint}
-          href={tokenPath(t.symbol)}
-          className={styles["articleTokenPill"]}
-          prefetch={false}
-        >
-          <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={16} />
-          <span>{ticker}</span>
-          <ChangeBadge value={t.change24hPct} variant="arrow" />
-        </Link>
-      ))}
-    </div>
+    <article className={cardStyles["card"]}>
+      <a
+        href={item.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={cardStyles["cardLink"]}
+      >
+        <div className={cardStyles["thumbWrap"]}>
+          {item.imageUrl !== null ? (
+            // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+            <img
+              src={item.imageUrl}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className={cardStyles["thumb"]}
+            />
+          ) : (
+            <div className={cardStyles["thumbFallback"]} aria-hidden="true">
+              CoinGecko Learn
+            </div>
+          )}
+        </div>
+        <h3 className={cardStyles["headline"]}>{item.article.title}</h3>
+      </a>
+      {shown.length > 0 ? (
+        <div className={cardStyles["tokenRow"]}>
+          {shown.map(({ token: t, ticker }) => (
+            <Link
+              key={t.mint}
+              href={tokenPath(t.symbol)}
+              className={cardStyles["tokenPill"]}
+              prefetch={false}
+            >
+              <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={16} />
+              <span className={cardStyles["pillSym"]}>{ticker}</span>
+              <ChangeBadge
+                value={t.change24hPct}
+                variant="arrow"
+                className={cardStyles["pillPct"] ?? ""}
+              />
+            </Link>
+          ))}
+          {extra > 0 ? (
+            <button
+              type="button"
+              className={cardStyles["morePill"]}
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? "Less ▴" : `${extra} more ▾`}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className={cardStyles["meta"]}>
+        <span className={cardStyles["source"]}>{item.byline}</span>
+        {item.published ? <span className={cardStyles["age"]}>{item.published}</span> : null}
+      </div>
+    </article>
   );
 }
 
@@ -122,7 +135,7 @@ export interface MarketsArticlesSectionProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** Dedicated `/markets?tab=articles` editorial library backed by CoinGecko Learn featured guides. */
+/** Dedicated Articles editorial grid matching the homepage Featured Articles 4-column standard. */
 export function MarketsArticlesSection({
   articles,
   universe,
@@ -191,8 +204,6 @@ export function MarketsArticlesSection({
     [articles, byCgId, bySym, nowMs],
   );
 
-  const [lead, ...rest] = items;
-
   return (
     <section id="articles" className={styles["section"]} aria-labelledby="articles-heading">
       <div className={styles["sectionHead"]}>
@@ -219,81 +230,11 @@ export function MarketsArticlesSection({
       ) : items.length === 0 ? (
         <p className={styles["emptyBox"]}>No featured articles available right now.</p>
       ) : (
-        <>
-          {lead !== undefined ? (
-            <article className={styles["articleLeadCard"]}>
-              <a
-                href={lead.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles["articleLeadMedia"]}
-              >
-                <ArticleCover imageUrl={lead.imageUrl} label="CoinGecko Learn" />
-              </a>
-              <div className={styles["newsLeadBody"]}>
-                <div className={styles["newsMeta"]}>
-                  <span className={styles["newsSource"]}>{lead.byline}</span>
-                  {lead.published ? <span>{lead.published}</span> : null}
-                </div>
-                <a
-                  href={lead.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles["articleTitleLink"]}
-                >
-                  <h3 className={styles["newsLeadTitle"]}>{lead.article.title}</h3>
-                </a>
-                <ArticleTokenPills
-                  tokens={lead.relatedTokens}
-                  limit={4}
-                  className={styles["articleTokenRow"]}
-                />
-                <div className={styles["newsFoot"]}>
-                  <span>Guide</span>
-                  <a
-                    href={lead.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles["newsReadCta"]}
-                  >
-                    Read article ↗
-                  </a>
-                </div>
-              </div>
-            </article>
-          ) : null}
-
-          {rest.length > 0 ? (
-            <ul className={styles["newsPhotoGrid"]}>
-              {rest.map((item) => (
-                <li key={item.href}>
-                  <article className={styles["articlePhotoCard"]}>
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles["articleCardLink"]}
-                    >
-                      <ArticleCover imageUrl={item.imageUrl} label="CoinGecko Learn" />
-                      <div className={styles["articlePhotoTop"]}>
-                        <span className={styles["newsMeta"]}>
-                          <span className={styles["newsSource"]}>{item.byline}</span>
-                          {item.published ? <span>{item.published} ↗</span> : <span>↗</span>}
-                        </span>
-                        <span className={styles["newsPhotoTitle"]}>{item.article.title}</span>
-                      </div>
-                    </a>
-                    <ArticleTokenPills
-                      tokens={item.relatedTokens}
-                      limit={3}
-                      className={styles["articleCardTokens"]}
-                    />
-                  </article>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </>
+        <div className={cardStyles["grid"]}>
+          {items.map((item) => (
+            <ArticleCardItem key={item.href} item={item} />
+          ))}
+        </div>
       )}
     </section>
   );
