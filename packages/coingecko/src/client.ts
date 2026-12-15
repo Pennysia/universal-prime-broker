@@ -9,6 +9,11 @@ import type { Clock, FetchFn, Logger, Secret, TimerHandle, Timers } from "@upb/c
 import { attributionFor } from "./attribution";
 import { type Budget, createBudget } from "./budget";
 import { type CgCallResult, createCall } from "./call";
+import {
+  createCoinNewsLoader,
+  createMarketNewsFeedLoader,
+  createNewCoinsListLoader,
+} from "./endpoints/calendar-feed";
 import { createCoinProfileLoader } from "./endpoints/coin-profile";
 import { createDerivativesLoader } from "./endpoints/derivatives";
 import { createHoldersChartLoader } from "./endpoints/holders-chart";
@@ -152,6 +157,9 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const topMovers = createTopMoversLoader(call, clock);
   const categories = createCategoriesLoader(call, clock);
   const news = createNewsLoader(call, clock);
+  const coinNews = createCoinNewsLoader(call, clock);
+  const marketNewsFeed = createMarketNewsFeedLoader(call, clock);
+  const newCoinsList = createNewCoinsListLoader(call, clock);
   const guides = createGuidesLoader(call, clock);
   const trendingSolanaPools = createTrendingPoolsLoader(call, clock);
   const coinProfile = createCoinProfileLoader(call, clock);
@@ -223,6 +231,9 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     topMovers: (priority) => topMovers(priority),
     categories: (priority) => categories(priority),
     news: (priority) => news(priority),
+    coinNews: (id, priority) => coinNews(id, priority),
+    marketNewsFeed: (priority) => marketNewsFeed(priority),
+    newCoinsList: (priority) => newCoinsList(priority),
     guides: (priority) => guides(priority),
     trendingSolanaPools: (priority) => trendingSolanaPools(priority),
     coinProfile: (id, priority) => coinProfile(id, priority),

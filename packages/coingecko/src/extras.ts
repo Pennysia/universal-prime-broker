@@ -4,6 +4,11 @@
  * trades for Analyst discovery, market stats, historical market charts, intelligence feeds,
  * coin fundamentals/sentiment, and Solana ecosystem universe indexers.
  */
+import type {
+  CoinNewsLoader,
+  MarketNewsFeedLoader,
+  NewCoinsListLoader,
+} from "./endpoints/calendar-feed";
 import type { CoinProfileLoader } from "./endpoints/coin-profile";
 import type { DerivativesLoader } from "./endpoints/derivatives";
 import type { HoldersChartLoader } from "./endpoints/holders-chart";
@@ -44,6 +49,9 @@ export interface CoinGeckoExtras {
   topMovers?: TopMoversLoader;
   categories?: CategoriesLoader;
   news?: NewsLoader;
+  coinNews?: CoinNewsLoader;
+  marketNewsFeed?: MarketNewsFeedLoader;
+  newCoinsList?: NewCoinsListLoader;
   guides?: GuidesLoader;
   trendingSolanaPools?: TrendingPoolsLoader;
   coinProfile?: CoinProfileLoader;

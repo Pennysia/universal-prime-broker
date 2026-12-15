@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import type { MarketCalendarWire } from "./calendar-model";
 import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
+import { MarketsCalendarSection } from "./MarketsCalendarSection";
 import { MarketsDiscoverStrip } from "./MarketsDiscoverStrip";
 import styles from "./MarketsHub.module.css";
 import { MarketsNewsSection } from "./MarketsNewsSection";
@@ -14,13 +16,14 @@ import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
 import type { LaunchpadToken, NewTokensResponse } from "./types";
 
-export type MarketsSectionId = "overview" | "discover" | "universe" | "pools" | "news";
+export type MarketsSectionId = "overview" | "discover" | "universe" | "pools" | "calendar" | "news";
 
 const MARKETS_SECTIONS: readonly { readonly id: MarketsSectionId; readonly label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "discover", label: "Discover" },
   { id: "universe", label: "Universe" },
   { id: "pools", label: "DEX Pools" },
+  { id: "calendar", label: "Calendar" },
   { id: "news", label: "News" },
 ];
 
@@ -29,6 +32,7 @@ const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   discover: "discover",
   universe: "universe",
   pools: "pools",
+  calendar: "calendar",
   news: "news",
 };
 
@@ -38,6 +42,8 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#discover": "discover",
   "#universe": "universe",
   "#pools": "pools",
+  "#calendar": "calendar",
+  "#events": "calendar",
   "#trending": "discover",
   "#movers": "overview",
   "#news": "news",
@@ -58,16 +64,18 @@ export interface MarketsHubProps {
   readonly initialIntelligence?: MarketIntelligenceWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
+  readonly initialCalendar?: MarketCalendarWire | null;
   readonly nowMs?: number;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` Scrollable Curated Overview (Health Map, Discover, Universe, DEX Pools, News). */
+/** `/markets` Scrollable Curated Overview (Health Map, Discover, Universe, DEX Pools, Calendar, News). */
 export function MarketsHub({
   initialHealth,
   initialIntelligence,
   initialUniverse,
   initialNewTokens,
+  initialCalendar,
   nowMs,
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
@@ -250,6 +258,16 @@ export function MarketsHub({
           <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} previewLimit={6} />
           <DeepPoolsPanel fetchFn={fetchFn} />
         </section>
+
+        <MarketsCalendarSection
+          nowMs={effectiveNow}
+          fetchFn={fetchFn}
+          {...(initialCalendar !== undefined
+            ? { initialCalendar }
+            : initialIntelligence !== undefined || initialUniverse !== undefined
+              ? { initialCalendar: null }
+              : {})}
+        />
 
         <MarketsNewsSection
           news={intelligence?.news ?? []}

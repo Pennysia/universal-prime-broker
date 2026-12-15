@@ -266,6 +266,8 @@ describe("market pro routes (intelligence, universe, profile)", () => {
       "GET /api/v1/market/health",
       "GET /api/v1/tokens/universe",
       "GET /api/v1/tokens/:key/profile",
+      "GET /api/v1/market/calendar",
+      "GET /api/v1/tokens/:key/events",
     ]);
 
     const res = await app.fetch("/api/v1/market/intelligence");

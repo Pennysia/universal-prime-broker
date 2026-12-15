@@ -6,6 +6,9 @@
  */
 
 import { type PointerEvent, useEffect, useMemo, useState } from "react";
+import type { MarketCalendarEventWire } from "../../markets/calendar-model";
+import { ChartEventPopover, ChartEventSvgPins } from "./ChartEventMarkers";
+import { projectChartEventClusters } from "./chart-events";
 import { round1 } from "./chart-geometry";
 import styles from "./Depth.module.css";
 import {
@@ -21,6 +24,7 @@ import {
   TV_MIN_ZOOM,
   TV_PAD_L,
   TV_PAD_T,
+  TV_PLOT_W,
   TV_W,
 } from "./tv-layout";
 import type { CandlePoint, ChartRange, SeriesPoint } from "./types";
@@ -31,6 +35,8 @@ export interface TradingViewChartProps {
   readonly candles: readonly CandlePoint[];
   readonly volumePoints?: readonly SeriesPoint[];
   readonly volumePeriodMs?: number | null;
+  readonly events?: readonly MarketCalendarEventWire[];
+  readonly eventsVisible?: boolean;
 }
 
 export function TradingViewChart({
@@ -39,12 +45,15 @@ export function TradingViewChart({
   candles,
   volumePoints = [],
   volumePeriodMs = null,
+  events = [],
+  eventsVisible = true,
 }: TradingViewChartProps) {
   const [indicatorsOn, setIndicatorsOn] = useState<ReadonlySet<TvIndicatorId>>(
     () => new Set<TvIndicatorId>(["ema9", "ema21"]),
   );
   const [zoomCount, setZoomCount] = useState<number>(candles.length);
   const [hover, setHover] = useState<{ readonly idx: number; readonly y: number } | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   useEffect(() => {
     setZoomCount(candles.length);
@@ -64,6 +73,17 @@ export function TradingViewChart({
     () => buildTvPlotModel(candles, zoomCount, indicatorsOn, volumePoints, volumePeriodMs),
     [candles, zoomCount, indicatorsOn, volumePoints, volumePeriodMs],
   );
+  const eventClusters = useMemo(() => {
+    if (!eventsVisible || events.length === 0 || model.slice.length < 2) return [];
+    const pts = model.slice.map((c, i) => ({
+      t: c.t,
+      x: model.xs[i] ?? TV_PAD_L,
+      y: model.bars[i]?.yTop ?? TV_BASE_Y,
+    }));
+    return projectChartEventClusters(events, pts, TV_PAD_L, TV_PAD_L + TV_PLOT_W);
+  }, [events, eventsVisible, model]);
+  const selectedEventIdx =
+    selectedEventId === null ? -1 : eventClusters.findIndex((c) => c.id === selectedEventId);
 
   const n = model.slice.length;
   const focusIdx = hover !== null && hover.idx < n ? hover.idx : n - 1;
@@ -125,6 +145,13 @@ export function TradingViewChart({
           onPointerLeave={() => setHover(null)}
         >
           <TradingViewSvgLayers model={model} range={range} lastCandle={lastCandle} hover={hover} />
+          <ChartEventSvgPins
+            clusters={eventClusters}
+            baseY={TV_BASE_Y}
+            padTop={TV_PAD_T}
+            selectedId={selectedEventId}
+            onSelect={(c) => setSelectedEventId((cur) => (cur === c.id ? null : c.id))}
+          />
         </svg>
 
         {candles.length > TV_MIN_ZOOM ? (
@@ -161,6 +188,15 @@ export function TradingViewChart({
           </fieldset>
         ) : null}
       </div>
+      {selectedEventIdx >= 0 ? (
+        <ChartEventPopover
+          symbol={symbol}
+          clusters={eventClusters}
+          selectedIndex={selectedEventIdx}
+          onSelectIndex={(i) => setSelectedEventId(eventClusters[i]?.id ?? null)}
+          onClose={() => setSelectedEventId(null)}
+        />
+      ) : null}
     </div>
   );
 }

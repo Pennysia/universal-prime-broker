@@ -9,9 +9,12 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { cx } from "../../../lib/ui/cx";
+import type { MarketCalendarEventWire } from "../../markets/calendar-model";
+import { ChartEventPopover, ChartEventsBar } from "./ChartEventMarkers";
 import { ChartOverlayToggles, type OverlayToggleItem } from "./ChartOverlayToggles";
 import { ChartToolbar, RANGE_LABELS } from "./ChartToolbar";
-import { buildCandleGeometry, buildOverlayGeometry } from "./chart-geometry";
+import { projectChartEventClusters, useTokenChartEvents } from "./chart-events";
+import { buildCandleGeometry, buildOverlayGeometry, PAD_LEFT, PLOT_W } from "./chart-geometry";
 import { OVERLAYS, overlayPointsOf, VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
 import { MultiRangeChartPlot } from "./MultiRangeChartPlot";
@@ -40,6 +43,7 @@ export interface MultiRangeChartProps {
   readonly defaultRange?: ChartRange | undefined;
   readonly defaultEngine?: ChartEngine | undefined;
   readonly initialData?: TokenChartResponse | null | undefined;
+  readonly initialEvents?: readonly MarketCalendarEventWire[] | undefined;
   readonly initialOrderbook?: OrderbookResponse | null | undefined;
   readonly defaultOrderbookOpen?: boolean | undefined;
   readonly orderbookOpen?: boolean | undefined;
@@ -54,6 +58,7 @@ export function MultiRangeChart({
   defaultRange = "1D",
   defaultEngine = "pennysia",
   initialData = null,
+  initialEvents,
   initialOrderbook = null,
   defaultOrderbookOpen = false,
   orderbookOpen: controlledOrderbookOpen,
@@ -64,6 +69,9 @@ export function MultiRangeChart({
   const [mode, setMode] = useState<ChartMode>("dots");
   const [localOrderbookOpen, setLocalOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [eventsOn, setEventsOn] = useState<boolean>(true);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const tokenEvents = useTokenChartEvents(mint, initialEvents);
   const externalOrderbook = onToggleOrderbook !== undefined;
   const orderbookOpen = controlledOrderbookOpen ?? localOrderbookOpen;
   const handleToggleOrderbook = onToggleOrderbook ?? (() => setLocalOrderbookOpen((prev) => !prev));
@@ -80,6 +88,7 @@ export function MultiRangeChart({
     (next: ChartRange) => {
       setRange(next);
       setHoverIdx(null);
+      setSelectedEventId(null);
       resetRetry();
     },
     [resetRetry],
@@ -125,6 +134,14 @@ export function MultiRangeChart({
         : { volumeBars: [], lines: [], notes: {} },
     [geometry, range, activeOverlays, activeData],
   );
+
+  const eventClusters = useMemo(() => {
+    if (!eventsOn || geometry === null || tokenEvents.length === 0) return [];
+    const pts = geometry.points.map((p) => ({ t: p.candle.t, x: p.x, y: p.y }));
+    return projectChartEventClusters(tokenEvents, pts, PAD_LEFT, PAD_LEFT + PLOT_W);
+  }, [eventsOn, geometry, tokenEvents]);
+  const selectedEventIdx =
+    selectedEventId === null ? -1 : eventClusters.findIndex((c) => c.id === selectedEventId);
 
   const baseOpen = candles[0]?.o ?? candles[0]?.c ?? null;
   const latestClose = candles[candles.length - 1]?.c ?? null;
@@ -189,6 +206,8 @@ export function MultiRangeChart({
               candles={tvCandles}
               volumePoints={volumePoints}
               volumePeriodMs={volumePeriodMs}
+              events={tokenEvents}
+              eventsVisible={eventsOn}
             />
           ) : engine === "pennysia" && geometry !== null ? (
             anythingSelected ? (
@@ -205,6 +224,9 @@ export function MultiRangeChart({
                 toneColor={toneColor}
                 activeIdx={hoverIdx !== null && hoverIdx < candles.length ? hoverIdx : null}
                 onHoverIndex={setHoverIdx}
+                eventClusters={eventClusters}
+                selectedEventId={selectedEventId}
+                onSelectEvent={(c) => setSelectedEventId((cur) => (cur === c.id ? null : c.id))}
               />
             ) : (
               <div className={styles["emptyPlot"]} role="status">
@@ -239,6 +261,28 @@ export function MultiRangeChart({
           />
         ) : null}
       </div>
+
+      {engine === "pennysia" && selectedEventIdx >= 0 ? (
+        <ChartEventPopover
+          symbol={symbol}
+          clusters={eventClusters}
+          selectedIndex={selectedEventIdx}
+          onSelectIndex={(i) => setSelectedEventId(eventClusters[i]?.id ?? null)}
+          onClose={() => setSelectedEventId(null)}
+        />
+      ) : null}
+
+      <ChartEventsBar
+        totalEvents={tokenEvents.length}
+        visibleClusters={eventClusters.length}
+        eventsOn={eventsOn}
+        range={range}
+        onToggle={() => {
+          setEventsOn((prev) => !prev);
+          setSelectedEventId(null);
+        }}
+        onExpandRange={() => selectRange("1W")}
+      />
 
       {engine === "pennysia" ? (
         <ChartOverlayToggles

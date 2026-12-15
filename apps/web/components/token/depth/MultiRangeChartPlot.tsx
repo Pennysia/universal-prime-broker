@@ -7,8 +7,10 @@
 
 import { type PointerEvent, useRef } from "react";
 import { useMeasuredWidth } from "../../visuals/ResponsiveDotSpark";
+import { ChartEventSvgPins } from "./ChartEventMarkers";
 import { buildHoverRows, ChartHoverBubble, nearestPointIndex } from "./ChartHoverBubble";
 import { ChartPriceMarks } from "./ChartPriceMarks";
+import type { ChartEventCluster } from "./chart-events";
 import {
   BASE_Y,
   buildCandleGeometry,
@@ -49,6 +51,9 @@ export interface MultiRangeChartPlotProps {
   readonly toneColor: string;
   readonly activeIdx: number | null;
   readonly onHoverIndex: (idx: number | null) => void;
+  readonly eventClusters?: readonly ChartEventCluster[];
+  readonly selectedEventId?: string | null;
+  readonly onSelectEvent?: (cluster: ChartEventCluster) => void;
 }
 
 export function MultiRangeChartPlot({
@@ -64,6 +69,9 @@ export function MultiRangeChartPlot({
   toneColor,
   activeIdx,
   onHoverIndex,
+  eventClusters = [],
+  selectedEventId = null,
+  onSelectEvent,
 }: MultiRangeChartPlotProps) {
   const plotRef = useRef<HTMLDivElement>(null);
   const plotWidth = useMeasuredWidth(plotRef, 960);
@@ -259,6 +267,16 @@ export function MultiRangeChartPlot({
               {pillLabel}
             </text>
           </g>
+        ) : null}
+
+        {eventClusters.length > 0 && onSelectEvent !== undefined ? (
+          <ChartEventSvgPins
+            clusters={eventClusters}
+            baseY={BASE_Y}
+            padTop={PAD_TOP}
+            selectedId={selectedEventId}
+            onSelect={onSelectEvent}
+          />
         ) : null}
 
         {geometry.xTicks.map((tick, idx) => (

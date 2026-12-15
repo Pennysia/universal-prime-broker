@@ -14,6 +14,11 @@ import type { Clock } from "@upb/core/model/runtime";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
+import {
+  createCalendarLoader,
+  type MarketCalendarResponse,
+  type TokenEventsResponse,
+} from "./calendar";
 import { createMarketHealthLoader, type MarketHealthQuery } from "./health";
 import { isKnownIndustry } from "./health-taxonomy";
 import type { MarketHealthScope, MarketHealthWire } from "./health-types";
@@ -119,6 +124,9 @@ export interface MarketProRoutesDeps {
       | "topMovers"
       | "categories"
       | "news"
+      | "coinNews"
+      | "marketNewsFeed"
+      | "newCoinsList"
       | "guides"
       | "trendingSolanaPools"
       | "coinProfile"
@@ -164,6 +172,14 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
   });
 
   const health = createMarketHealthLoader({
+    coingecko: deps.coingecko,
+    universe,
+    cache: deps.cache,
+    clock: deps.clock,
+    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+  });
+
+  const calendar = createCalendarLoader({
     coingecko: deps.coingecko,
     universe,
     cache: deps.cache,
@@ -237,5 +253,44 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     },
   };
 
-  return [intelligenceRoute, healthRoute, universeRoute, profileRoute];
+  const calendarRoute: Route<unknown, unknown, MarketCalendarResponse | Response> = {
+    method: "GET",
+    path: "/api/v1/market/calendar",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    cache: { maxAgeS: 120, swrS: 600 },
+    deadlineMs: 12_000,
+    async handler() {
+      const data = await calendar.loadMarket();
+      if (data.source === null) return json(data, 200, "no-store");
+      return data;
+    },
+  };
+
+  const tokenEventsRoute: Route<unknown, unknown, TokenEventsResponse | Response> = {
+    method: "GET",
+    path: "/api/v1/tokens/:key/events",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    cache: { maxAgeS: 180, swrS: 900 },
+    deadlineMs: 10_000,
+    async handler(ctx) {
+      const rawKey = ctx.params["key"];
+      if (rawKey === undefined || rawKey.trim().length === 0 || rawKey.length > 128) {
+        throw new ApiError("bad_request", "invalid token key", { reason: "key" });
+      }
+      const data = await calendar.loadToken(rawKey);
+      if (data.source === null) return json(data, 200, "no-store");
+      return data;
+    },
+  };
+
+  return [
+    intelligenceRoute,
+    healthRoute,
+    universeRoute,
+    profileRoute,
+    calendarRoute,
+    tokenEventsRoute,
+  ];
 }
