@@ -9,13 +9,27 @@ export const SOLANA_NATIVE_PERPS_VENUES = [
   "phoenix",
   "jupiter_perps",
   "gmtrade",
+  "bulk",
 ] as const;
-export const OMNICHAIN_PERPS_VENUES = ["hyperliquid", "orderly", "lighter", "aster"] as const;
+export const OMNICHAIN_PERPS_VENUES = [
+  "hyperliquid",
+  "orderly",
+  "lighter",
+  "aster",
+  "backpack",
+] as const;
 export const ALL_PERPS_VENUES = [...SOLANA_NATIVE_PERPS_VENUES, ...OMNICHAIN_PERPS_VENUES] as const;
 
 export type PerpsVenueId = (typeof ALL_PERPS_VENUES)[number];
 
-export const L2_PERPS_VENUES = ["pacifica", "phoenix", "hyperliquid", "aster"] as const;
+export const L2_PERPS_VENUES = [
+  "pacifica",
+  "phoenix",
+  "bulk",
+  "hyperliquid",
+  "aster",
+  "backpack",
+] as const;
 export type L2PerpsVenueId = (typeof L2_PERPS_VENUES)[number];
 
 export type PerpsSide = "long" | "short";
@@ -28,10 +42,12 @@ export const PERPS_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsEx
     jupiter_perps: Object.freeze(["open", "close"] as const),
     phoenix: Object.freeze(["deposit", "withdraw"] as const),
     gmtrade: Object.freeze([] as const),
+    bulk: Object.freeze([] as const),
     hyperliquid: Object.freeze([] as const),
     orderly: Object.freeze([] as const),
     lighter: Object.freeze([] as const),
     aster: Object.freeze([] as const),
+    backpack: Object.freeze([] as const),
   });
 
 export interface PerpsSourceRef {

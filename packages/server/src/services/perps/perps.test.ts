@@ -140,6 +140,7 @@ describe("perps/venues & parse", () => {
       { ok: false, venue: "phoenix", reason: "rate_limited" },
       { ok: false, venue: "jupiter_perps", reason: "bad_response" },
       { ok: false, venue: "gmtrade", reason: "unreachable" },
+      { ok: false, venue: "bulk", reason: "bad_response" },
     ]);
     // Failed calls are not cached: retrying hits upstream again.
     const callsBefore = calls;
@@ -301,6 +302,11 @@ const OMNI_FIXTURES: Readonly<Record<string, string>> = {
     '[{"symbol":"SOLUSDT","markPrice":"100.15","indexPrice":"100.15","lastFundingRate":"0.0001"}]',
   exchangeInfo:
     '{"symbols":[{"symbol":"SOLUSDT","baseAsset":"SOL","quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING","requiredMarginPercent":"5","maintMarginPercent":"2.5","filters":[{"filterType":"MIN_NOTIONAL","notional":"5"}]}]}',
+  "backpack.exchange/api/v1/markets":
+    '[{"symbol":"SOL_USDC_PERP","baseSymbol":"SOL","quoteSymbol":"USDC","marketType":"PERP","orderBookState":"Open","visible":true,"fundingInterval":3600000,"imfFunction":{"base":"0.02"},"mmfFunction":{"base":"0.0135"}}]',
+  "backpack.exchange/api/v1/markPrices":
+    '[{"symbol":"SOL_USDC_PERP","markPrice":"100.12","indexPrice":"100.12","fundingRate":"0.0000125"}]',
+  "backpack.exchange/api/v1/openInterest": '[{"symbol":"SOL_USDC_PERP","openInterest":"50000"}]',
 };
 
 describe("perps/routes", () => {
@@ -328,6 +334,27 @@ describe("perps/routes", () => {
       }
       if (url.includes("jup.ag")) return okJson(sampleJupiter());
       if (url.includes("gmxapi")) return okJson(sampleGmtrade());
+      if (url.includes("bulk.trade") && url.endsWith("/exchangeInfo")) {
+        return okJson([
+          {
+            symbol: "SOL-USD",
+            baseAsset: "SOL",
+            quoteAsset: "USD",
+            status: "TRADING",
+            minNotional: 10,
+            maxLeverage: 20,
+          },
+        ]);
+      }
+      if (url.includes("bulk.trade") && url.includes("/ticker/SOL-USD")) {
+        return okJson({
+          symbol: "SOL-USD",
+          markPrice: 100.25,
+          oraclePrice: 100.25,
+          openInterest: 10000,
+          fundingRate: 0.00003,
+        });
+      }
       if (opts.includeOmnichain) {
         const hit = Object.entries(OMNI_FIXTURES).find(([needle]) => url.includes(needle));
         if (hit !== undefined) return new Response(hit[1], { status: 200 });
@@ -362,6 +389,7 @@ describe("perps/routes", () => {
       "pacifica",
       "jupiter_perps",
       "gmtrade",
+      "bulk",
     ]);
     expect(body.venues.find((v) => v.venue === "phoenix")?.ok).toBe(false);
 
@@ -394,11 +422,12 @@ describe("perps/routes", () => {
       refusals: unknown[];
       guardrails: { perpsEnabled: boolean; maxLeverage: number; maxNotionalUsd: number };
     };
-    expect(body.previews).toHaveLength(4);
-    // Ranked lowest all-in cost first for a long: phoenix < gmtrade < jupiter_perps < pacifica
+    expect(body.previews).toHaveLength(5);
+    // Ranked lowest all-in cost first for a long: phoenix < gmtrade < bulk < jupiter_perps < pacifica
     expect(body.previews.map((p) => p.venue)).toEqual([
       "phoenix",
       "gmtrade",
+      "bulk",
       "jupiter_perps",
       "pacifica",
     ]);
@@ -438,7 +467,7 @@ describe("perps/routes", () => {
     expect(disabledRes.status).toBe(503);
   });
 
-  it("lists and ranks all 8 Solana-native and omnichain venues on /markets and /preview", async () => {
+  it("lists and ranks all 10 Solana-native and omnichain venues on /markets and /preview", async () => {
     const { app } = setup({ includeOmnichain: true });
     const mRes = await app.fetch("/api/v1/perps/markets");
     expect(mRes.status).toBe(200);
@@ -461,7 +490,7 @@ describe("perps/routes", () => {
     expect(pRes.status).toBe(200);
     const pBody = (await pRes.json()) as { previews: { venue: string }[]; refusals: unknown[] };
     expect(pBody.refusals).toHaveLength(0);
-    expect(pBody.previews).toHaveLength(8);
+    expect(pBody.previews).toHaveLength(10);
     expect(pBody.previews[0]?.venue).toBe("lighter");
     expect(pBody.previews[pBody.previews.length - 1]?.venue).toBe("pacifica");
   });

@@ -367,6 +367,14 @@ describe("perps live feeds, orderbook, and account routes", () => {
         positionCount: 1,
       },
       { venue: "phoenix", ok: false, reason: "unreachable" },
+      {
+        venue: "bulk",
+        ok: true,
+        initialized: false,
+        collateralUsd: "0",
+        unrealizedPnlUsd: "0",
+        positionCount: 0,
+      },
     ]);
 
     // Rejects off-curve PDA address

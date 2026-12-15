@@ -6,6 +6,8 @@
 import type { UnixMs } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import { BACKPACK_BASE_URL, backpackBookSymbol, parseBackpackBook } from "./adapters/backpack";
+import { BULK_BASE_URL, bulkBookSymbol, parseBulkBook } from "./adapters/bulk";
 import {
   asterBookSymbol,
   type ParsedL2Book,
@@ -90,8 +92,10 @@ function buildSide(levels: readonly RawBookLevel[], desc: boolean): PerpsBookLev
 const PARSERS: Readonly<Record<L2PerpsVenueId, (j: unknown) => ParsedL2Book | null>> = {
   pacifica: parsePacificaBook,
   phoenix: parsePhoenixBook,
+  bulk: parseBulkBook,
   hyperliquid: parseHyperliquidBook,
   aster: parseAsterBook,
+  backpack: parseBackpackBook,
 };
 
 function consolidateBooks(
@@ -170,8 +174,10 @@ export interface PerpsOrderbookOptions {
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
+  readonly bulkBaseUrl?: string;
   readonly hyperliquidInfoUrl?: string;
   readonly asterBaseUrl?: string;
+  readonly backpackBaseUrl?: string;
 }
 
 export interface PerpsOrderbookLoader {
@@ -220,6 +226,12 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
         url = `${options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL}/book?symbol=${enc}`;
       } else if (venue === "phoenix") {
         url = `${options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL}/v1/view/orderbook/${enc}`;
+      } else if (venue === "bulk") {
+        const coin = encodeURIComponent(bulkBookSymbol(symbol));
+        url = `${options.bulkBaseUrl ?? BULK_BASE_URL}/l2book?type=l2book&coin=${coin}`;
+      } else if (venue === "backpack") {
+        const sym = encodeURIComponent(backpackBookSymbol(symbol));
+        url = `${options.backpackBaseUrl ?? BACKPACK_BASE_URL}/depth?symbol=${sym}`;
       } else {
         const sym = encodeURIComponent(asterBookSymbol(symbol));
         url = `${options.asterBaseUrl ?? ASTER_BASE_URL}/fapi/v1/depth?symbol=${sym}&limit=20`;

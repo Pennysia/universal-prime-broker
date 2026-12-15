@@ -20,54 +20,34 @@ export const OFFER_FILTER_TABS: readonly {
   { id: "protocol", label: "Protocol" },
 ];
 
-const PROVIDER_GROUP: Readonly<Record<ProviderId, Exclude<OfferFilterGroup, "all">>> = {
-  jupiter: "dexs",
-  raptor: "dexs",
-  zerox: "dexs",
-  titan: "dexs",
-  okx: "dexs",
-  bitget: "dexs",
-  binance: "dexs",
-  liquidmesh: "dexs",
-  delora: "dexs",
-  sunrise: "dexs",
-  lifi: "dexs",
-  rubic: "dexs",
-  rango: "dexs",
-  rocketx: "dexs",
-  oneinch: "intent",
-  dflow: "intent",
-  relay: "intent",
-  debridge: "intent",
-  hashflow: "mm",
-  jupiterz: "mm",
-  raydium: "protocol",
-  raydium_cpmm: "protocol",
-  raydium_amm: "protocol",
-  raydium_clmm: "protocol",
-  orca: "protocol",
-  meteora_dlmm: "protocol",
-  meteora_damm_v2: "protocol",
-  meteora_damm_v1: "protocol",
-  meteora_dbc: "protocol",
-  pumpswap: "protocol",
-  pumpfun: "protocol",
-  launchlab: "protocol",
-  pancakeswap: "protocol",
-  byreal: "protocol",
-  saber: "protocol",
-  sanctum: "protocol",
-  sanctum_infinity: "protocol",
-  manifest: "protocol",
-  archer: "protocol",
-  deriverse: "protocol",
-  dooar: "protocol",
-  metadao: "protocol",
-  omnipair: "protocol",
-};
+const DEX_PROVIDERS: readonly ProviderId[] = [
+  "jupiter",
+  "raptor",
+  "zerox",
+  "titan",
+  "okx",
+  "bitget",
+  "binance",
+  "liquidmesh",
+  "delora",
+  "sunrise",
+  "lifi",
+  "rubic",
+  "rango",
+  "rocketx",
+];
+const INTENT_PROVIDERS: readonly ProviderId[] = ["oneinch", "dflow", "relay", "debridge"];
+const MM_PROVIDERS: readonly ProviderId[] = ["hashflow", "jupiterz"];
+
+const DEX_SET: ReadonlySet<ProviderId> = new Set(DEX_PROVIDERS);
+const INTENT_SET: ReadonlySet<ProviderId> = new Set(INTENT_PROVIDERS);
+const MM_SET: ReadonlySet<ProviderId> = new Set(MM_PROVIDERS);
 
 export function offerGroupOf(provider: ProviderId): Exclude<OfferFilterGroup, "all"> {
-  return PROVIDER_GROUP[provider];
+  if (DEX_SET.has(provider)) return "dexs";
+  if (INTENT_SET.has(provider)) return "intent";
+  if (MM_SET.has(provider)) return "mm";
+  return "protocol";
 }
 
 export type PerpsVenueId =
@@ -75,11 +55,13 @@ export type PerpsVenueId =
   | "phoenix"
   | "jupiter_perps"
   | "gmtrade"
+  | "bulk"
   | "hyperliquid"
   | "orderly"
   | "lighter"
-  | "aster";
-export type L2PerpsVenueId = "pacifica" | "phoenix" | "hyperliquid" | "aster";
+  | "aster"
+  | "backpack";
+export type L2PerpsVenueId = "pacifica" | "phoenix" | "bulk" | "hyperliquid" | "aster" | "backpack";
 export type PerpsSide = "long" | "short";
 export type PerpsExecutableAction = "open" | "close" | "deposit" | "withdraw";
 
@@ -88,10 +70,12 @@ const DEFAULT_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecuta
   jupiter_perps: ["open", "close"],
   phoenix: ["deposit", "withdraw"],
   gmtrade: [],
+  bulk: [],
   hyperliquid: [],
   orderly: [],
   lighter: [],
   aster: [],
+  backpack: [],
 };
 
 export function canExecutePerpsAction(
@@ -215,52 +199,43 @@ const VENUE_DISPLAY_NAMES: Readonly<Record<PerpsVenueId, string>> = {
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
   gmtrade: "GMTrade",
+  bulk: "Bulk",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",
   aster: "Aster",
+  backpack: "Backpack",
 };
 
 export function venueDisplayName(venue: PerpsVenueId): string {
   return VENUE_DISPLAY_NAMES[venue];
 }
 
-/** Parses a positive integer string digit-by-digit; null when invalid. */
 export function parsePositiveInt(raw: string): number | null {
   const trimmed = raw.trim();
   if (!/^\d{1,6}$/.test(trimmed)) return null;
   let value = 0;
-  for (let i = 0; i < trimmed.length; i += 1) {
-    value = value * 10 + (trimmed.charCodeAt(i) - 48);
-  }
+  for (let i = 0; i < trimmed.length; i += 1) value = value * 10 + (trimmed.charCodeAt(i) - 48);
   return value > 0 ? value : null;
 }
 
-/** Parses a positive decimal (up to 2 decimal places) digit-by-digit; null when invalid. */
 export function parsePositiveDecimal(raw: string): number | null {
   const trimmed = raw.trim();
   if (!/^\d{1,4}(?:\.\d{1,2})?$/.test(trimmed)) return null;
   const [wholePart = "0", fracPart = ""] = trimmed.split(".");
   let whole = 0;
-  for (let i = 0; i < wholePart.length; i += 1) {
-    whole = whole * 10 + (wholePart.charCodeAt(i) - 48);
-  }
+  for (let i = 0; i < wholePart.length; i += 1) whole = whole * 10 + (wholePart.charCodeAt(i) - 48);
   let frac = 0;
-  for (let i = 0; i < fracPart.length; i += 1) {
-    frac = frac * 10 + (fracPart.charCodeAt(i) - 48);
-  }
+  for (let i = 0; i < fracPart.length; i += 1) frac = frac * 10 + (fracPart.charCodeAt(i) - 48);
   const scale = fracPart.length === 0 ? 1 : 10 ** fracPart.length;
   const value = whole + frac / scale;
   return value > 0 ? Math.round(value * 100) / 100 : null;
 }
 
-/** Formats leverage without trailing zeroes (e.g. 1.25 -> "1.25", 2 -> "2"). */
 export function formatLeverage(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return String(rounded);
+  return String(Math.round(value * 100) / 100);
 }
 
-/** Formats a decimal string USD figure cleanly using string grouping. */
 export function formatDecimalUsd(raw: string | null | undefined): string {
   if (raw === null || raw === undefined) return "—";
   const trimmed = raw.trim();
@@ -278,7 +253,6 @@ const MARKETS_TTL_MS = 30_000;
 let cachedMarkets: { readonly data: PerpsMarketsPayload; readonly at: number } | null = null;
 let inflightMarkets: Promise<PerpsMarketsPayload | null> | null = null;
 
-/** Module-level cached fetch of `/api/v1/perps/markets` with single-flight deduplication. */
 export function fetchPerpsMarketsCached(): Promise<PerpsMarketsPayload | null> {
   const now = Date.now();
   if (cachedMarkets !== null && now - cachedMarkets.at < MARKETS_TTL_MS) {

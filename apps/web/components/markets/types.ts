@@ -8,11 +8,13 @@ export type PerpsVenueId =
   | "phoenix"
   | "jupiter_perps"
   | "gmtrade"
+  | "bulk"
   | "hyperliquid"
   | "orderly"
   | "lighter"
-  | "aster";
-export type L2PerpsVenueId = "pacifica" | "phoenix" | "hyperliquid" | "aster";
+  | "aster"
+  | "backpack";
+export type L2PerpsVenueId = "pacifica" | "phoenix" | "bulk" | "hyperliquid" | "aster" | "backpack";
 export type PerpsSide = "long" | "short";
 
 export interface PerpsSourceRef {

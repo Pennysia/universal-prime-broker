@@ -189,8 +189,10 @@ export function PerpsOrderbookPanel({
                 ["all", "All"],
                 ["pacifica", "Pacifica"],
                 ["phoenix", "Phoenix"],
+                ["bulk", "Bulk"],
                 ["hyperliquid", "Hyperliquid"],
                 ["aster", "Aster"],
+                ["backpack", "Backpack"],
               ] as const
             ).map(([key, label]) => (
               <button

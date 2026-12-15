@@ -7,7 +7,7 @@ export interface PerpsVenueProfile {
   readonly summary: string;
 }
 
-/** Pure server- and client-safe catalog of all 8 integrated perpetual futures venues. */
+/** Pure server- and client-safe catalog of all 10 integrated perpetual futures venues. */
 export const PERPS_VENUE_META: readonly PerpsVenueProfile[] = [
   {
     id: "pacifica",
@@ -37,6 +37,13 @@ export const PERPS_VENUE_META: readonly PerpsVenueProfile[] = [
       "Solana-native perpetual futures venue with oracle-priced execution and on-chain margin.",
   },
   {
+    id: "bulk",
+    name: "Bulk",
+    kind: "Solana-native · Validator CLOB",
+    summary:
+      "Validator-embedded Solana perpetual orderbook with live L2 depth, portfolio margin, and hourly funding.",
+  },
+  {
     id: "hyperliquid",
     name: "Hyperliquid",
     kind: "Omnichain · L1 CLOB",
@@ -63,5 +70,12 @@ export const PERPS_VENUE_META: readonly PerpsVenueProfile[] = [
     kind: "Omnichain · Multi-chain CLOB",
     summary:
       "Multi-chain perpetual exchange with live L2 orderbook depth and deep USDT-quoted pairs.",
+  },
+  {
+    id: "backpack",
+    name: "Backpack",
+    kind: "Omnichain · USDC CLOB",
+    summary:
+      "Solana-ecosystem perpetual exchange with deep live L2 orderbook depth, hourly funding, and USDC margin.",
   },
 ];

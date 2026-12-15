@@ -42,3 +42,23 @@ Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**
   - **Funding:** `funding_rate` is % per `funding_interval_minutes` (60m) where positive = longs pay shorts -> `fundingRateHourlyBps = funding_rate * 100 * (60 / intervalMin)`.
   - **Open interest USD:** `open_interest` is already in USD.
   - **Fees / Margin:** `takerFeeBps: 2.4` (conservative skew-widening rate per GMTrade 2.0-2.4 bps schedule), `maxLeverage: 100`, `minNotionalUsd: "10"`, `maintenanceMarginBps: 50`.
+
+## 6. Bulk.trade (`bulk`) — Solana-native
+- **Verified live:** **2026-12-15**
+- **Docs:** `https://docs.bulk.trade` (`https://docs.bulk.trade/api-reference/openapi.yaml`, `https://docs.bulk.trade/bulk-exchange/fees.md`)
+- **Markets:** `GET https://mainnet-api1.bulk.trade/api/v1/exchangeInfo` (27 live `TRADING` markets) joined with per-symbol `GET /ticker/{symbol}` (`markPrice`, `oraclePrice`, `openInterest` in base units, hourly `fundingRate` decimal -> `* 10_000` bps/hr).
+- **L2 Book:** `GET https://mainnet-api1.bulk.trade/api/v1/l2book?type=l2book&coin=<SYM>-USD` (`levels: [bids, asks]` with `{ px, sz, n }`; maps `SP500` -> `US500-USD`).
+- **Account (keyless):** `POST https://mainnet-api1.bulk.trade/api/v1/account` with `{"type":"fullAccount","user":"<solanaPubkey>"}` returning `margin` and `positions` (including isolated rows `iso: true`).
+- **Fees / Margin:** Tier 1 (<\$1M 14-day vol) `takerFeeBps: 3.5`, 0 bps maker; `maintenanceMarginBps = max(50, round(5000 / maxLeverage))`.
+
+## 7. Backpack Exchange (`backpack`)
+- **Verified live:** **2026-12-15**
+- **Docs:** `https://docs.backpack.exchange/`
+- **Markets:** `GET https://api.backpack.exchange/api/v1/markets` (88 live `PERP` markets with `orderBookState: "Open"`, `visible !== false`) joined with single-call `GET /markPrices` (`markPrice`, `indexPrice`, `fundingRate` per `fundingInterval` = `3600000` ms) and `GET /openInterest` (base units * `markPrice`). Normalizes `.US` equity suffixes (`NVDA.US` -> `NVDA`) to match canonical perp symbols.
+- **L2 Book:** `GET https://api.backpack.exchange/api/v1/depth?symbol=<SYM>_USDC_PERP` (`bids: [[price, size]], asks: [[price, size]]`; maps `KBONK`/`KPEPE`/`KSHIB` -> `kBONK_USDC_PERP`/`kPEPE_USDC_PERP`/`kSHIB_USDC_PERP`).
+- **Fees / Margin:** Tier 1 (<\$500k 30d futures vol) `takerFeeBps: 5.0` (`0.050%`); `maxLeverage = clamp(round(1 / imfFunction.base))`, `maintenanceMarginBps = max(25, round(mmfFunction.base * 10_000))`.
+
+## Evaluated & Skipped: Axiom.trade (Spot & Perps)
+- **Verified:** **2026-12-15**
+- **Perps:** Axiom routes perpetuals through Hyperliquid (already integrated directly via `hyperliquid`) rather than running an independent Solana perp engine.
+- **Spot:** Axiom (`axiom.trade`) is a consumer trading terminal with no official public REST quote/swap developer API (`api.axiom.trade` is session/Cloudflare-gated; unofficial community wrappers require raw private keys or session scraping, violating non-custodial signing rules). Its spot routing executes against Solana AMMs (Raydium, Orca, Meteora, PumpSwap/pump.fun) which Pennysia already quotes directly on-chain.

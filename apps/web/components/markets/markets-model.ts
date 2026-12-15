@@ -19,10 +19,12 @@ export const PERPS_VENUE_LABELS: Readonly<Record<PerpsVenueId, string>> = {
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
   gmtrade: "GMTrade",
+  bulk: "Bulk",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",
   aster: "Aster",
+  backpack: "Backpack",
 };
 
 const PRIORITY_PERP_SYMBOLS = ["SOL", "BTC", "ETH", "JUP", "kBONK", "WIF", "PUMP", "HYPE"] as const;

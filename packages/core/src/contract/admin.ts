@@ -20,10 +20,12 @@ export const DEFAULT_PERPS_ALLOWED_VENUES = [
   "phoenix",
   "jupiter_perps",
   "gmtrade",
+  "bulk",
   "hyperliquid",
   "orderly",
   "lighter",
   "aster",
+  "backpack",
 ] as const;
 
 export const ADMIN_POLICY_FIELDS = [

@@ -12,10 +12,12 @@ export type PerpsAccountVenueId =
   | "phoenix"
   | "jupiter_perps"
   | "gmtrade"
+  | "bulk"
   | "hyperliquid"
   | "orderly"
   | "lighter"
-  | "aster";
+  | "aster"
+  | "backpack";
 export type PerpsAccountSide = "long" | "short";
 
 export interface PerpsAccountPositionWire {
@@ -152,10 +154,12 @@ export const PERPS_ACCOUNT_VENUE_LABELS: Readonly<Record<PerpsAccountVenueId, st
   phoenix: "Phoenix Perps",
   jupiter_perps: "Jupiter Perps",
   gmtrade: "GMTrade",
+  bulk: "Bulk",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",
   aster: "Aster",
+  backpack: "Backpack",
 };
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);

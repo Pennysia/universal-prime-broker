@@ -17,6 +17,7 @@ import {
   parsePhoenixAccount,
   type VenueAccountResult,
 } from "./account-parse";
+import { loadBulkAccount } from "./adapters/bulk-account";
 import { fetchPacifica } from "./pacifica-http";
 import type { PerpsAccountResponse, PerpsVenueErrorReason, PerpsVenueId } from "./types";
 import { PACIFICA_BASE_URL, type PerpsVenueRegistry, PHOENIX_BASE_URL } from "./venues";
@@ -34,6 +35,7 @@ export interface PerpsAccountOptions {
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
+  readonly bulkBaseUrl?: string;
 }
 
 export interface PerpsAccountLoader {
@@ -241,6 +243,19 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     return parseJupiterPositions(slots, accounts, markBySymbol);
   }
 
+  async function loadBulk(wallet: string, signal: AbortSignal): Promise<VenueAccountResult> {
+    const markBySymbol = new Map<string, string>();
+    const mRes = await options.venues.fetchVenue("bulk", signal);
+    if (mRes.ok) for (const m of mRes.markets) markBySymbol.set(m.symbol, m.markPriceUsd);
+    return loadBulkAccount({
+      fetchFn: options.fetchFn,
+      wallet,
+      signal,
+      markBySymbol,
+      ...(options.bulkBaseUrl !== undefined ? { baseUrl: options.bulkBaseUrl } : {}),
+    });
+  }
+
   return {
     async load(wallet, signal) {
       try {
@@ -249,6 +264,7 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
           const loaders: Promise<VenueAccountResult>[] = [
             loadPacifica(wallet, combined),
             loadPhoenix(wallet, combined),
+            loadBulk(wallet, combined),
           ];
           if (options.rpc !== undefined || options.fallbackRpcUrl !== undefined) {
             loaders.push(loadJupiterPerps(wallet, combined));

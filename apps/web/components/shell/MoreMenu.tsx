@@ -106,7 +106,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                 <RichLink
                   href="/perps"
                   label="Perps"
-                  hint="Perpetual futures across 8 venues"
+                  hint="Perpetual futures across 10 venues"
                   icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
                   onSelect={close}
                 />

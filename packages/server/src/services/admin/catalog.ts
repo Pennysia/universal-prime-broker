@@ -221,6 +221,13 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     notes: "Keyless Solana-native perps market & funding comparison",
   },
   {
+    id: "bulk",
+    name: "Bulk",
+    kind: "solana_clob",
+    envKeys: [],
+    notes: "Keyless Solana-native validator-embedded CLOB perps (L2 orderbook, accounts, funding)",
+  },
+  {
     id: "hyperliquid",
     name: "Hyperliquid",
     kind: "omnichain_perps",
@@ -247,6 +254,13 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     kind: "omnichain_perps",
     envKeys: [],
     notes: "Keyless omnichain perps L2 orderbook & funding comparison",
+  },
+  {
+    id: "backpack",
+    name: "Backpack",
+    kind: "omnichain_perps",
+    envKeys: [],
+    notes: "Keyless Solana-ecosystem USDC perps L2 orderbook, open interest & hourly funding",
   },
 ]);
 

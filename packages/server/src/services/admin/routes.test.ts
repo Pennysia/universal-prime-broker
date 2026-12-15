@@ -280,7 +280,7 @@ describe("GET /internal/admin/state inventory & zero-secret guarantee", () => {
     expect(spotItems.map((i) => i.id)).toEqual([...PROVIDER_ORDER]);
     expect(spotItems).toHaveLength(43);
     expect(perpsItems.map((i) => i.id)).toEqual([...DEFAULT_PERPS_ALLOWED_VENUES]);
-    expect(perpsItems).toHaveLength(8);
+    expect(perpsItems).toHaveLength(10);
     expect(infraItems.map((i) => i.id)).toEqual([...INFRA_IDS]);
     expect(infraItems).toHaveLength(10);
 
@@ -453,7 +453,7 @@ describe("admin mutations, validation, audit trail & reset", () => {
       PEER,
     );
     const snap = await decodeSnapshot(stateRes);
-    expect(snap.integrations).toHaveLength(61);
+    expect(snap.integrations).toHaveLength(63);
     expect(snap.system.internalTokenConfigured).toBe(true);
 
     const patchRes = await app.fetch(

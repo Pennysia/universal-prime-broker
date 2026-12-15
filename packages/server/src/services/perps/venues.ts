@@ -6,6 +6,8 @@
 import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
+import { loadBackpackMarkets } from "./adapters/backpack";
+import { loadBulkMarkets } from "./adapters/bulk";
 import { loadGmtradeMarkets } from "./adapters/gmtrade";
 import {
   ASTER_BASE_URL,
@@ -50,6 +52,8 @@ export interface PerpsVenueOptions {
   /** Optional legacy JSON endpoint override for tests; production uses on-chain RPC. */
   readonly jupiterPerpsUrl?: string;
   readonly gmtradeBaseUrl?: string;
+  readonly bulkBaseUrl?: string;
+  readonly backpackBaseUrl?: string;
   readonly hyperliquidInfoUrl?: string;
   readonly orderlyBaseUrl?: string;
   readonly lighterBaseUrl?: string;
@@ -83,20 +87,11 @@ async function reqJson(fetchFn: FetchFn, url: string, init: RequestInit): Promis
   }
 }
 
-const fetchJson = (
-  fetchFn: FetchFn,
-  url: string,
-  signal: AbortSignal,
-  headers: Record<string, string> = {},
-) => reqJson(fetchFn, url, { headers: { accept: "application/json", ...headers }, signal });
+const fetchJson = (f: FetchFn, url: string, signal: AbortSignal, h: Record<string, string> = {}) =>
+  reqJson(f, url, { headers: { accept: "application/json", ...h }, signal });
 
-const postJson = (
-  fetchFn: FetchFn,
-  url: string,
-  body: Record<string, unknown>,
-  signal: AbortSignal,
-) =>
-  reqJson(fetchFn, url, {
+const postJson = (f: FetchFn, url: string, body: Record<string, unknown>, signal: AbortSignal) =>
+  reqJson(f, url, {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -106,21 +101,20 @@ const postJson = (
 function createMemorySwr<V>(clock: Clock, freshMs: number, staleMs: number): SwrCache<V> {
   const maxAge = Math.min(MAX_CACHE_AGE_MS, freshMs + staleMs);
   const store = new Map<string, { value: V; storedAt: number }>();
+  const fresh = (k: string) => {
+    const h = store.get(k);
+    return h !== undefined && clock.now() - h.storedAt < maxAge ? h.value : undefined;
+  };
   return {
     async get(key, load) {
-      const hit = store.get(key);
-      if (hit !== undefined && clock.now() - hit.storedAt < maxAge) return hit.value;
+      const hit = fresh(key);
+      if (hit !== undefined) return hit;
       const value = await load(new AbortController().signal);
       store.set(key, { value, storedAt: clock.now() });
       return value;
     },
-    peek(key) {
-      const hit = store.get(key);
-      return hit === undefined || clock.now() - hit.storedAt >= maxAge ? undefined : hit.value;
-    },
-    delete(key) {
-      store.delete(key);
-    },
+    peek: fresh,
+    delete: (key) => void store.delete(key),
   };
 }
 
@@ -146,12 +140,17 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       })
     : createMemorySwr<readonly PerpsMarket[]>(options.clock, freshMs, staleMs);
 
-  async function loadVenue(
-    venue: PerpsVenueId,
-    signal: AbortSignal,
-  ): Promise<readonly PerpsMarket[]> {
+  async function loadVenue(v: PerpsVenueId, signal: AbortSignal): Promise<readonly PerpsMarket[]> {
     const now = options.clock.now();
-    if (venue === "pacifica") {
+    const unwrap = (r: PerpsVenueResult): readonly PerpsMarket[] => {
+      if (!r.ok) throw new VenueFetchError(r.reason);
+      return r.markets;
+    };
+    const needNonEmpty = (m: readonly PerpsMarket[] | null): readonly PerpsMarket[] => {
+      if (m === null || m.length === 0) throw new VenueFetchError("bad_response");
+      return m;
+    };
+    if (v === "pacifica") {
       const base = options.pacificaBaseUrl ?? PACIFICA_BASE_URL;
       const pFetch: FetchFn = (u, i) =>
         fetchPacifica(options.fetchFn, String(u), i ?? {}, options.pacificaApiKey);
@@ -164,66 +163,64 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       if (parsed === null) throw new VenueFetchError("bad_response");
       return parsed;
     }
-    if (venue === "phoenix") {
+    if (v === "phoenix") {
       const base = options.phoenixBaseUrl ?? PHOENIX_BASE_URL;
-      const [marketsBody, statsBody] = await Promise.all([
+      const [m, s] = await Promise.all([
         fetchJson(options.fetchFn, `${base}/v1/view/exchange/markets`, signal),
         fetchJson(options.fetchFn, `${base}/v1/markets/stats/latest`, signal).catch(() => null),
       ]);
-      const parsed = parsePhoenixMarkets(marketsBody, now, statsBody);
-      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
-      return parsed;
+      return needNonEmpty(parsePhoenixMarkets(m, now, s));
     }
-    if (venue === "gmtrade") {
-      const res = await loadGmtradeMarkets({
-        fetchFn: options.fetchFn,
-        now,
-        signal,
-        ...(options.gmtradeBaseUrl !== undefined ? { baseUrl: options.gmtradeBaseUrl } : {}),
-      });
-      if (!res.ok) throw new VenueFetchError(res.reason);
-      return res.markets;
+    const optBase = (url: string | undefined) => (url !== undefined ? { baseUrl: url } : {});
+    if (v === "gmtrade" || v === "bulk" || v === "backpack") {
+      const load =
+        v === "gmtrade" ? loadGmtradeMarkets : v === "bulk" ? loadBulkMarkets : loadBackpackMarkets;
+      const baseUrl =
+        v === "gmtrade"
+          ? options.gmtradeBaseUrl
+          : v === "bulk"
+            ? options.bulkBaseUrl
+            : options.backpackBaseUrl;
+      return unwrap(await load({ fetchFn: options.fetchFn, now, signal, ...optBase(baseUrl) }));
     }
-    if (venue === "hyperliquid") {
+    if (v === "hyperliquid") {
       const url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
-      const body = await postJson(options.fetchFn, url, { type: "metaAndAssetCtxs" }, signal);
-      const parsed = parseHyperliquidMarkets(body, now);
-      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
-      return parsed;
+      return needNonEmpty(
+        parseHyperliquidMarkets(
+          await postJson(options.fetchFn, url, { type: "metaAndAssetCtxs" }, signal),
+          now,
+        ),
+      );
     }
-    if (venue === "orderly") {
+    if (v === "orderly") {
       const base = options.orderlyBaseUrl ?? ORDERLY_BASE_URL;
-      const [futuresBody, infoBody] = await Promise.all([
+      const [f, i] = await Promise.all([
         fetchJson(options.fetchFn, `${base}/v1/public/futures`, signal),
         fetchJson(options.fetchFn, `${base}/v1/public/info`, signal).catch(() => null),
       ]);
-      const parsed = parseOrderlyMarkets(futuresBody, infoBody, now);
-      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
-      return parsed;
+      return needNonEmpty(parseOrderlyMarkets(f, i, now));
     }
-    if (venue === "lighter") {
+    if (v === "lighter") {
       const base = options.lighterBaseUrl ?? LIGHTER_BASE_URL;
-      const [detailsBody, fundingBody] = await Promise.all([
+      const [d, f] = await Promise.all([
         fetchJson(options.fetchFn, `${base}/api/v1/orderBookDetails`, signal),
         fetchJson(options.fetchFn, `${base}/api/v1/funding-rates`, signal).catch(() => null),
       ]);
-      const parsed = parseLighterMarkets(detailsBody, fundingBody, now);
-      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
-      return parsed;
+      return needNonEmpty(parseLighterMarkets(d, f, now));
     }
-    if (venue === "aster") {
+    if (v === "aster") {
       const base = options.asterBaseUrl ?? ASTER_BASE_URL;
-      const [premiumBody, exchangeInfoBody] = await Promise.all([
+      const [p, e] = await Promise.all([
         fetchJson(options.fetchFn, `${base}/fapi/v1/premiumIndex`, signal),
         fetchJson(options.fetchFn, `${base}/fapi/v1/exchangeInfo`, signal).catch(() => null),
       ]);
-      const parsed = parseAsterMarkets(premiumBody, exchangeInfoBody, now);
-      if (parsed === null || parsed.length === 0) throw new VenueFetchError("bad_response");
-      return parsed;
+      return needNonEmpty(parseAsterMarkets(p, e, now));
     }
     if (options.jupiterPerpsUrl !== undefined) {
-      const body = await fetchJson(options.fetchFn, options.jupiterPerpsUrl, signal);
-      const parsed = parseJupiterPerpsMarkets(body, now);
+      const parsed = parseJupiterPerpsMarkets(
+        await fetchJson(options.fetchFn, options.jupiterPerpsUrl, signal),
+        now,
+      );
       if (parsed === null) throw new VenueFetchError("bad_response");
       return parsed;
     }
