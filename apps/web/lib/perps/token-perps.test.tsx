@@ -146,10 +146,15 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     expect(cardHtml).not.toMatch(/ style\s*=/);
 
     const listHtml = markup(<TokenList tokens={enriched} onSort={() => {}} />);
-    expect(listHtml).toContain(">Open Interest<");
+    expect(listHtml).toContain(">M Cap<");
+    expect(listHtml).toContain(">Vol.<");
+    expect(listHtml).toContain(">Liquidity<");
+    expect(listHtml).toContain(">OI<");
     expect(listHtml).toContain(">Funding<");
-    expect(listHtml).toContain('aria-label="Sort by Open Interest"');
+    expect(listHtml).toContain('aria-label="Sort by OI"');
     expect(listHtml).toContain('aria-label="Sort by Funding"');
+    expect(listHtml.indexOf(">Vol.<")).toBeLessThan(listHtml.indexOf(">Liquidity<"));
+    expect(listHtml.indexOf(">Liquidity<")).toBeLessThan(listHtml.indexOf(">OI<"));
     expect(listHtml).toContain(">250x<");
     expect(listHtml.indexOf(">250x<")).toBeLessThan(listHtml.indexOf('alt="Verified"'));
     expect(listHtml).toContain("$250M");

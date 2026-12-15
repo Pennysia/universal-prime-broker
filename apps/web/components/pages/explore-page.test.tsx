@@ -245,8 +245,10 @@ describe("Explore tokens page (/explore)", () => {
       </ApiProvider>,
     );
     expect(listHtml).toContain('aria-label="Sort by Price"');
-    expect(listHtml).toContain("Market cap");
-    expect(listHtml).toContain("Volume 24h");
+    expect(listHtml).toContain(">M Cap<");
+    expect(listHtml).toContain(">Vol.<");
+    expect(listHtml).toContain(">Liquidity<");
+    expect(listHtml).toContain(">OI<");
     expect(listHtml).toContain('aria-label="Reset sort to default order"');
     expect(listHtml).toContain('viewBox="0 0 8 12"');
     expect(listHtml).not.toMatch(/ style\s*=/);

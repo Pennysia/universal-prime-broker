@@ -228,6 +228,14 @@ export function TokenList({
                   {formatCompact(token.volume24hUsd)}
                 </MetricTd>
                 <MetricTd
+                  metric="liquidity"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
+                >
+                  {formatCompact(token.liquidityUsd)}
+                </MetricTd>
+                <MetricTd
                   metric="openInterest"
                   token={token}
                   href={href}
@@ -251,17 +259,9 @@ export function TokenList({
                   metric="buyFlow"
                   token={token}
                   href={href}
-                  cls={cx(styles["num"], styles["hideMd"])}
-                >
-                  <BuyFlowBar pct={token.buySharePct} />
-                </MetricTd>
-                <MetricTd
-                  metric="liquidity"
-                  token={token}
-                  href={href}
                   cls={cx(styles["num"], styles["hideMd"], styles["hideLg"])}
                 >
-                  {formatCompact(token.liquidityUsd)}
+                  <BuyFlowBar pct={token.buySharePct} />
                 </MetricTd>
                 <MetricTd
                   metric="holders"

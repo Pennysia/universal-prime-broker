@@ -3,7 +3,12 @@
 import { cx } from "../../lib/ui/cx";
 import { SortTriangles } from "../ui/SortTriangles";
 import styles from "./TokenList.module.css";
-import { LIST_SORT_LABELS, type ListColumnSort, type ListSortKey } from "./token-list-sort";
+import {
+  LIST_SORT_LABELS,
+  LIST_SORT_TITLES,
+  type ListColumnSort,
+  type ListSortKey,
+} from "./token-list-sort";
 
 function SortHead({
   col,
@@ -17,8 +22,13 @@ function SortHead({
   readonly onSort: ((key: ListSortKey) => void) | undefined;
 }) {
   const label = LIST_SORT_LABELS[col];
+  const fullTitle = LIST_SORT_TITLES[col];
   if (onSort === undefined) {
-    return <span className={cx(styles["end"], className)}>{label}</span>;
+    return (
+      <span className={cx(styles["end"], className)} title={fullTitle}>
+        {label}
+      </span>
+    );
   }
   const active = sort?.key === col;
   const dirLabel = active ? (sort?.dir === "asc" ? ", smallest first" : ", biggest first") : "";
@@ -29,6 +39,7 @@ function SortHead({
         className={cx(styles["sortBtn"], active && styles["sortBtnActive"])}
         aria-pressed={active}
         aria-label={`Sort by ${label}${dirLabel}`}
+        title={fullTitle}
         onClick={() => onSort(col)}
       >
         <span>{label}</span>
@@ -80,7 +91,7 @@ export function TokenListHeader({
       ) : (
         <SortHead col="change24h" sort={sort} onSort={onSort} />
       )}
-      {(["marketCap", "volume24h", "openInterest", "funding", "buyShare"] as const).map((col) => (
+      {(["marketCap", "volume24h", "liquidity", "openInterest", "funding"] as const).map((col) => (
         <SortHead
           key={col}
           col={col}
@@ -89,7 +100,7 @@ export function TokenListHeader({
           onSort={onSort}
         />
       ))}
-      {(["liquidity", "holders"] as const).map((col) => (
+      {(["buyShare", "holders"] as const).map((col) => (
         <SortHead
           key={col}
           col={col}

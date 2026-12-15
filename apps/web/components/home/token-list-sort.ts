@@ -24,13 +24,19 @@ export interface ListColumnSort {
 export const LIST_SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
   price: "Price",
   change24h: "24h%",
-  marketCap: "Market cap",
-  volume24h: "Volume 24h",
-  openInterest: "Open Interest",
+  marketCap: "M Cap",
+  volume24h: "Vol.",
+  openInterest: "OI",
   funding: "Funding",
   buyShare: "Buy Flow",
   liquidity: "Liquidity",
   holders: "Holders",
+};
+
+export const LIST_SORT_TITLES: Readonly<Partial<Record<ListSortKey, string>>> = {
+  marketCap: "Market Cap",
+  volume24h: "Volume 24h",
+  openInterest: "Open Interest",
 };
 
 const METRIC: Readonly<Record<ListSortKey, (t: EnrichedToken) => number | null>> = {
