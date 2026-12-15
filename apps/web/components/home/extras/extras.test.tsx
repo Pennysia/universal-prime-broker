@@ -269,6 +269,7 @@ describe("BundleCards", () => {
       "LST bundle",
       "Meme bundle",
       "Stock bundle",
+      "Fund bundle",
     ]);
 
     // Mag 7 equal-weighted: (1.5 + 2.5 + 0.5 + 3.0 + 5.0 + 2.0 - 0.5) / 7 = 2.0%

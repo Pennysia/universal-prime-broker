@@ -60,7 +60,7 @@ export const TOKEN_CATEGORIES: readonly TokenCategoryMeta[] = [
     id: "fund",
     slug: "fund",
     label: "Fund",
-    about: "Fund and pool tokens, biggest first.",
+    about: "Tokenized ETFs, treasury funds, and index portfolios, biggest first.",
   },
   {
     id: "commodity",
@@ -87,6 +87,7 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   BP: "token",
   SKR: "token",
   ARC: "token",
+  JLP: "token",
   // Stablecoin
   USDC: "stable",
   USDT: "stable",
@@ -130,8 +131,6 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   NVDAX: "stock",
   METAX: "stock",
   TSLAX: "stock",
-  SPYX: "stock",
-  QQQX: "stock",
   CRCLX: "stock",
   MSTRX: "stock",
   GMEX: "stock",
@@ -142,10 +141,16 @@ export const CATEGORY_BY_SYMBOL: Readonly<Record<string, TokenCategory>> = {
   AMZN: "stock",
   AMD: "stock",
   SKHY: "stock",
-  // Fund
-  JLP: "fund",
+  // Fund (ETFs, treasury funds, and index portfolios)
+  SPYX: "fund",
+  QQQX: "fund",
   // Commodity
   GLDX: "commodity",
+  PAXG: "commodity",
+  XAUT0: "commodity",
+  XAUT: "commodity",
+  XAUM: "commodity",
+  SLVON: "commodity",
 };
 
 /** Stablecoins pegged to a non-USD currency (excluded from $1 peg watch checks). */
@@ -156,9 +161,19 @@ export const tokenCategory = (symbol: string): TokenCategory =>
   CATEGORY_BY_SYMBOL[symbol.toUpperCase()] ?? "token";
 
 const EXTRA_STABLES: ReadonlySet<string> = new Set(
-  "DAI FDUSD USDE SUSDE USYC AUSD USX USDY BUIDL UXD USDH USDP TUSD FRAX GUSD LUSD CRVUSD RLUSD EURS AGEUR GYEN ZUSD".split(
+  "DAI FDUSD USDE SUSDE USYC AUSD USX USDY UXD USDH USDP TUSD FRAX GUSD LUSD CRVUSD RLUSD EURS AGEUR GYEN ZUSD".split(
     " ",
   ),
+);
+
+const EXTRA_FUNDS: ReadonlySet<string> = new Set(
+  "BUIDL USTB JAAA OUSG ACRED VBILL HINC DEJAAA IVVON SPYON QQQON SGOVON TLTON IEFAON AGGON BLKGRWON BRAINON MAG7XON".split(
+    " ",
+  ),
+);
+
+const EXTRA_COMMODITIES: ReadonlySet<string> = new Set(
+  "PAXG XAUT XAUT0 XAUM GLDX SLVX SLVON".split(" "),
 );
 
 const EXTRA_WRAPPED: ReadonlySet<string> = new Set(
@@ -185,6 +200,18 @@ export function inferTokenCategory(symbol: string, name = ""): TokenCategory {
   if (exact !== undefined) return exact;
 
   const lowerName = name.trim().toLowerCase();
+  if (EXTRA_COMMODITIES.has(upper) || lowerName.includes("gold") || lowerName.includes("silver")) {
+    return "commodity";
+  }
+  if (
+    EXTRA_FUNDS.has(upper) ||
+    lowerName.includes("tokenized etf") ||
+    /\betf\b/.test(lowerName) ||
+    /\bfund\b/.test(lowerName) ||
+    lowerName.includes("portfolio")
+  ) {
+    return "fund";
+  }
   if (
     EXTRA_STABLES.has(upper) ||
     lowerName.includes("stablecoin") ||
@@ -208,16 +235,12 @@ export function inferTokenCategory(symbol: string, name = ""): TokenCategory {
   ) {
     return "wrapped";
   }
-  if (lowerName.includes("xstock") || lowerName.includes("tokenized stock")) {
-    return "stock";
-  }
   if (
-    lowerName.includes("gold") ||
-    lowerName.includes("silver") ||
-    upper === "XAUT" ||
-    upper === "PAXG"
+    lowerName.includes("xstock") ||
+    lowerName.includes("tokenized stock") ||
+    lowerName.includes("(ondo tokenized)")
   ) {
-    return "commodity";
+    return "stock";
   }
   if (
     EXTRA_MEMES.has(upper) ||

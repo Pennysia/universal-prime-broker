@@ -142,7 +142,8 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/category/commodities")).toBe("/explore?cat=commodity");
     expect(resolveCategoryTabHref("/t/cbBTC")).toBe("/explore?cat=wrapped");
     expect(resolveCategoryTabHref("/t/AAPLx")).toBe("/explore?cat=stock");
-    expect(resolveCategoryTabHref("/t/JLP")).toBe("/explore?cat=fund");
+    expect(resolveCategoryTabHref("/t/JLP")).toBe("/explore?cat=token");
+    expect(resolveCategoryTabHref("/t/SPYx")).toBe("/explore?cat=fund");
     expect(resolveCategoryTabHref("/t/GLDx")).toBe("/explore?cat=commodity");
   });
 

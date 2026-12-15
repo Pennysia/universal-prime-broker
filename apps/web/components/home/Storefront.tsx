@@ -54,7 +54,7 @@ export function StorefrontView({
         movers={movers}
         meta={meta}
         intelligence={intelligence}
-        belowHealth={<MarketOverviewSection tokens={tokens} />}
+        belowHealth={<MarketOverviewSection tokens={exploreTokens} />}
       />
       <Explore tokens={exploreTokens} activeProviders={activeProviders} />
       <MarketNewsPanel tokens={tokens} intelligence={intelligence} />

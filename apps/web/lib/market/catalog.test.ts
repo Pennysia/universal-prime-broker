@@ -81,7 +81,7 @@ describe("token classification", () => {
         id: "fund",
         slug: "fund",
         label: "Fund",
-        about: "Fund and pool tokens, biggest first.",
+        about: "Tokenized ETFs, treasury funds, and index portfolios, biggest first.",
       },
       {
         id: "commodity",
@@ -121,6 +121,7 @@ describe("token classification", () => {
       "DBR",
       "ORE",
       "PUMP",
+      "JLP",
       "BP",
       "SKR",
       "ARC",
@@ -166,8 +167,6 @@ describe("token classification", () => {
       "NVDAx",
       "METAx",
       "TSLAx",
-      "SPYx",
-      "QQQx",
       "CRCLx",
       "MSTRx",
       "GMEx",
@@ -179,7 +178,7 @@ describe("token classification", () => {
       "AMD",
       "SKHY",
     ]);
-    expect(grouped.get("fund")).toEqual(["JLP"]);
+    expect(grouped.get("fund")).toEqual(["SPYx", "QQQx"]);
     expect(grouped.get("commodity")).toEqual(["GLDx"]);
 
     // Every category has at least one token.

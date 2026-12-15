@@ -137,7 +137,7 @@ describe("percentage bigint math and fail-closed helpers", () => {
       ["mSOL", "lst", "LST"],
       ["BONK", "meme", "Meme"],
       ["AAPLx", "stock", "Stock"],
-      ["JLP", "fund", "Fund"],
+      ["SPYx", "fund", "Fund"],
       ["GLDx", "commodity", "Commodity"],
     ] as const) {
       expect(categoryMetaFor(sym)).toMatchObject({ slug, label });
@@ -147,9 +147,9 @@ describe("percentage bigint math and fail-closed helpers", () => {
       bundleLinkFor(sym, categoryMetaFor(sym), n)?.href;
     expect(bundleHref("SOL", 12)).toBe("/explore?cat=token#bundle");
     expect(bundleHref("AAPLx", 12)).toBe("/explore?cat=stock#bundle-mag7");
-    expect(bundleHref("SPYx", 12)).toBe("/explore?cat=stock#bundle");
+    expect(bundleHref("SPYx", 12)).toBe("/explore?cat=fund#bundle");
     expect(bundleLinkFor("USDC", categoryMetaFor("USDC"), 7)).toBeNull();
-    expect(bundleLinkFor("JLP", categoryMetaFor("JLP"), 1)).toBeNull();
+    expect(bundleLinkFor("GLDx", categoryMetaFor("GLDx"), 1)).toBeNull();
   });
 });
 

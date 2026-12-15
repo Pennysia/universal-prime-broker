@@ -319,6 +319,20 @@ describe("Explore tokens page (/explore)", () => {
     expect(merged.length).toBe(reviewed.length + 2);
     expect(inferTokenCategory("POPCAT", "Popcat")).toBe("meme");
     expect(inferTokenCategory("VSOL", "The Vault Staked SOL")).toBe("lst");
+    expect(inferTokenCategory("PAXG", "PAX Gold")).toBe("commodity");
+    expect(inferTokenCategory("XAUT0", "Tether Gold Tokens")).toBe("commodity");
+    expect(inferTokenCategory("XAUM", "Matrixdock Gold")).toBe("commodity");
+    expect(inferTokenCategory("SLVON", "iShares Silver Trust (Ondo Tokenized Stock)")).toBe(
+      "commodity",
+    );
+    expect(inferTokenCategory("BUIDL", "BlackRock USD Institutional Digital Liquidity Fund")).toBe(
+      "fund",
+    );
+    expect(inferTokenCategory("SPYON", "SPDR S&P 500 ETF (Ondo Tokenized ETF)")).toBe("fund");
+    expect(inferTokenCategory("USTB", "Invesco Short Duration US Government Securities Fund")).toBe(
+      "fund",
+    );
+    expect(inferTokenCategory("JLP", "Jupiter Perps LP")).toBe("token");
     const popcat = merged.find((t) => t.mint === popcatMint);
     expect(popcat?.verified).toBe(false);
     expect(popcat?.category).toBe("meme");
