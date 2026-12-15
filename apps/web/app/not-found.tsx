@@ -1,24 +1,22 @@
 import Link from "next/link";
+import { DotCode } from "../components/visuals/DotCode";
 import styles from "./error.module.css";
 
-/** Custom 404 page styled with CSS Modules (no Next.js default inline styles). */
+/** Custom 404 page rendered directly on the canvas with Pennysia's dot-matrix display. */
 export default function NotFound() {
   return (
     <main className={styles["page"]}>
-      <section className={styles["panel"]} aria-labelledby="not-found-title">
-        <p className={styles["code"]}>404</p>
+      <section className={styles["status"]} aria-labelledby="not-found-title">
+        <DotCode code="404" className={styles["mark"]} />
         <h1 id="not-found-title" className={styles["title"]}>
           Page not found
         </h1>
-        <p className={styles["message"]}>
-          This page does not exist, or the order or report it pointed to has expired.
-        </p>
-        <div className={styles["actions"]}>
-          <Link href="/" className={styles["primary"]}>
-            Go to Trade
+        <div className={styles["statusActions"]}>
+          <Link href="/" className={styles["pillPrimary"]}>
+            Back home
           </Link>
-          <Link href="/report" className={styles["secondary"]}>
-            Go to Report
+          <Link href="/explore" className={styles["pillSecondary"]}>
+            Explore
           </Link>
         </div>
       </section>

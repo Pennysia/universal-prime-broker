@@ -1,37 +1,41 @@
+/* Full-page status views (404 / error) and shared inline recovery banners. */
+
 .page {
   flex: 1;
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-7) var(--gutter);
+  min-height: calc(100svh - var(--header-h) - 220px);
+  padding: 56px 20px 84px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.panel {
+.status {
   width: 100%;
   max-width: 480px;
-  padding: var(--space-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  align-items: center;
+  text-align: center;
 }
 
-.code {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
+.mark {
+  display: block;
+  width: min(100%, 440px);
+  height: auto;
+  color: var(--text);
+  user-select: none;
 }
 
 .title {
-  margin: 0;
+  margin: 8px 0 0;
   font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.25;
+  color: var(--text);
 }
 
 .message {
@@ -41,11 +45,77 @@
 }
 
 .digest {
-  margin: 0;
+  margin: 8px 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--text-faint);
 }
+
+.statusActions {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pillPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 22px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
+}
+
+.pillPrimary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  text-decoration: none;
+}
+
+.pillPrimary:active {
+  opacity: 0.86;
+}
+
+.pillSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.pillSecondary:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+/* Inline recovery banners used across trade, token, order, and report screens. */
 
 .actions {
   display: flex;
@@ -114,4 +184,24 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+}
+
+@media (max-width: 760px) {
+  .page {
+    min-height: calc(100svh - var(--header-h) - var(--bottomnav-h) - 120px);
+    padding: 40px 20px 64px;
+  }
+
+  .mark {
+    width: min(100%, 340px);
+  }
+
+  .title {
+    margin-top: 6px;
+    font-size: var(--text-lg);
+  }
+
+  .statusActions {
+    margin-top: 20px;
+  }
 }
