@@ -162,6 +162,19 @@ describe("Explore tokens page (/explore)", () => {
     });
     expect(memes.every((t) => t.category === "meme")).toBe(true);
     expect(memes.some((t) => t.symbol === "BONK")).toBe(true);
+
+    // SOL stays #1 in default Explore order even when another token has a larger market cap.
+    const withBiggerCap = tokens.map((t) =>
+      t.symbol === "USDC" ? { ...t, marketCapUsd: 2_000_000_000_000 } : t,
+    );
+    const defaultOrdered = filterAndOrderExploreTokens(withBiggerCap, {
+      feed: "all",
+      category: "all",
+      query: "",
+      sortOverride: null,
+    });
+    expect(defaultOrdered[0]?.symbol).toBe("SOL");
+    expect(defaultOrdered[1]?.symbol).toBe("USDC");
   });
 
   it("renders 5 Top-5 highlight cards, Top-10 modal, original category capsules, Verified filter, and Price sort with zero inline styles", () => {

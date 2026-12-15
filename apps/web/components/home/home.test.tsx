@@ -459,6 +459,8 @@ describe("Explore", () => {
       "USDC",
       null,
     ]);
+    const bigUsdc = tokens.map((t) => (t.symbol === "USDC" ? { ...t, marketCapUsd: 2e12 } : t));
+    expect(filterAndSortTokens(bigUsdc, "all", "", "mcap")[0]?.symbol).toBe("SOL");
     expect(
       filterAndSortTokens(tokens, "stable", "", "name", new Set())
         .map((t) => t.symbol)

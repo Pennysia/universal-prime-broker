@@ -1,5 +1,6 @@
 "use client";
 
+import { SOL_MINT } from "@upb/core/fees";
 import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -71,14 +72,14 @@ export function filterAndSortTokens(
   }
 
   return [...filtered].sort((a, b) => {
+    if (sort === "mcap" && a.mint !== b.mint) {
+      if (a.mint === SOL_MINT) return -1;
+      if (b.mint === SOL_MINT) return 1;
+    }
     if (sort === "name") return a.name.localeCompare(b.name);
-    const metric =
-      sort === "volume"
-        ? compareNullable(a.volume24hUsd, b.volume24hUsd)
-        : sort === "price"
-          ? compareNullable(a.priceUsd, b.priceUsd)
-          : compareNullable(a.marketCapUsd, b.marketCapUsd);
-    return metric || a.symbol.localeCompare(b.symbol);
+    const val = (t: EnrichedToken) =>
+      sort === "volume" ? t.volume24hUsd : sort === "price" ? t.priceUsd : t.marketCapUsd;
+    return compareNullable(val(a), val(b)) || a.symbol.localeCompare(b.symbol);
   });
 }
 

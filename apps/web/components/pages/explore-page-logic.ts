@@ -1,6 +1,7 @@
 /**
  * Pure feed-tab filtering, category filtering, sorting, and URL sync helpers for `/explore`.
  */
+import { SOL_MINT } from "@upb/core/fees";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import type { ExploreSort } from "../home/MarketTools";
 
@@ -42,6 +43,12 @@ function asc(a: number | null, b: number | null): number {
   if (a === null) return 1;
   if (b === null) return -1;
   return a - b;
+}
+
+function compareByMcapSolFirst(a: EnrichedToken, b: EnrichedToken): number {
+  if (a.mint === SOL_MINT && b.mint !== SOL_MINT) return -1;
+  if (b.mint === SOL_MINT && a.mint !== SOL_MINT) return 1;
+  return desc(a.marketCapUsd, b.marketCapUsd) || a.symbol.localeCompare(b.symbol);
 }
 
 /** Default sort key corresponding to each main feed tab. */
@@ -115,9 +122,7 @@ export function filterAndOrderExploreTokens(
     );
   }
 
-  return [...base].sort(
-    (a, b) => desc(a.marketCapUsd, b.marketCapUsd) || a.symbol.localeCompare(b.symbol),
-  );
+  return [...base].sort(compareByMcapSolFirst);
 }
 
 function sortByExplicit(tokens: readonly EnrichedToken[], sort: ExploreSort): EnrichedToken[] {
@@ -142,9 +147,7 @@ function sortByExplicit(tokens: readonly EnrichedToken[], sort: ExploreSort): En
       (a, b) => desc(a.priceUsd, b.priceUsd) || a.symbol.localeCompare(b.symbol),
     );
   }
-  return [...tokens].sort(
-    (a, b) => desc(a.marketCapUsd, b.marketCapUsd) || a.symbol.localeCompare(b.symbol),
-  );
+  return [...tokens].sort(compareByMcapSolFirst);
 }
 
 /** Parses `/explore?tab=...&cat=...&verified=1` into validated feed, category, and verified state. */
