@@ -1,25 +1,22 @@
 "use client";
 
-import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
 import { useResource } from "../../lib/api/useResource";
-import {
-  type ProviderCategoryId,
-  type ProviderProfile,
-  tokenPath,
-} from "../../lib/providers/catalog";
+import type { ProviderCategoryId, ProviderProfile } from "../../lib/providers/catalog";
 import { ProviderLogo } from "../ui/ProviderLogo";
-import { TokenLogo } from "../ui/TokenLogo";
+import { type ProviderDetailTabId, ProviderDetailTabs } from "./ProviderDetailTabs";
 import styles from "./providers.module.css";
 
-const ICON_PATHS = {
+const X_BRAND_PATH =
+  "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z";
+
+const LINE_ICON_PATHS = {
   globe: (
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
     </>
   ),
-  x: <path d="M4 4l16 16M20 4L4 20" />,
   docs: (
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
@@ -33,25 +30,31 @@ function ExternalButton({
   label,
   icon,
 }: {
-  href: string;
-  label: string;
-  icon: keyof typeof ICON_PATHS;
+  readonly href: string;
+  readonly label: string;
+  readonly icon: "globe" | "x" | "docs";
 }) {
   return (
     <a className={styles["extBtn"]} href={href} target="_blank" rel="noopener noreferrer">
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {ICON_PATHS[icon]}
-      </svg>
+      {icon === "x" ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d={X_BRAND_PATH} />
+        </svg>
+      ) : (
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {LINE_ICON_PATHS[icon]}
+        </svg>
+      )}
       <span>{label}</span>
     </a>
   );
@@ -63,13 +66,17 @@ const CATEGORY_NOTE: Readonly<Record<ProviderCategoryId, string>> = {
   amm: "Direct on-chain Solana liquidity pools & orderbooks",
 };
 
-/** Single provider detail page: live status, official links, differences, and security model. */
-export function ProviderDetail({ profile }: { profile: ProviderProfile }) {
+/** Single provider detail page: live status, official brand links, stats, and tabbed details. */
+export function ProviderDetail({
+  profile,
+  initialTab = "overview",
+}: {
+  readonly profile: ProviderProfile;
+  readonly initialTab?: ProviderDetailTabId;
+}) {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const live = meta.data?.providers.find((p) => p.id === profile.id) ?? null;
-
   const statusText = live === null ? "Checking…" : live.enabled ? "Quoting" : "Offline";
-
   const statusDetail =
     live === null
       ? "Checking live venue availability"
@@ -131,65 +138,7 @@ export function ProviderDetail({ profile }: { profile: ProviderProfile }) {
         </div>
       </dl>
 
-      <section className={styles["section"]} aria-labelledby="diff-heading">
-        <h2 id="diff-heading" className={styles["sectionHeading"]}>
-          How it&apos;s different
-        </h2>
-        <dl className={styles["facts"]}>
-          {profile.differences.map((d) => (
-            <div key={d.label} className={styles["factRow"]}>
-              <dt>{d.label}</dt>
-              <dd>{d.text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className={styles["section"]} aria-labelledby="how-heading">
-        <h2 id="how-heading" className={styles["sectionHeading"]}>
-          How Pennysia uses it
-        </h2>
-        <dl className={styles["facts"]}>
-          <div className={styles["factRow"]}>
-            <dt>Instruction check</dt>
-            <dd>
-              Pennysia accepts only one swap instruction from {profile.name}, checks it against an
-              explicit program allowlist, and refuses foreign signers, sponsors, or delegate
-              approvals.
-            </dd>
-          </div>
-          <div className={styles["factRow"]}>
-            <dt>Simulation</dt>
-            <dd>
-              The composed transaction is simulated on Solana RPC before your wallet is asked to
-              sign, and only the exact stored message bytes can be submitted.
-            </dd>
-          </div>
-          <div className={styles["factRow"]}>
-            <dt>Ranking</dt>
-            <dd>
-              Offers from {profile.name} compete side by side with every other enabled provider,
-              ranked by what reaches your wallet after priority fees and account rent.
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className={styles["section"]} aria-labelledby="trade-tokens-heading">
-        <h2 id="trade-tokens-heading" className={styles["sectionHeading"]}>
-          Trade reviewed tokens
-        </h2>
-        <ul className={styles["tokens"]}>
-          {REVIEWED_TOKENS.map((t) => (
-            <li key={t.mint}>
-              <Link href={tokenPath(t.symbol)} className={styles["tokenPill"]}>
-                <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={20} />
-                {t.symbol}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ProviderDetailTabs profile={profile} initialTab={initialTab} />
 
       <p className={styles["footNote"]}>
         <Link href="/providers">All providers</Link> · <Link href="/faq">FAQ</Link> ·{" "}

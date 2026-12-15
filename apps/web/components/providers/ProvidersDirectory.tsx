@@ -11,10 +11,11 @@ import {
   matchesVenueQuery,
   PERPS_VENUE_META,
 } from "./ExecutionLayers";
-import { ProviderCard } from "./ProviderCard";
+import { ProviderCard, ProviderListRow } from "./ProviderCard";
 import {
   buildProvidersUrl,
   ProvidersToolbar,
+  type ProvidersViewMode,
   type ProviderTabId,
   parseProvidersUrl,
 } from "./ProvidersToolbar";
@@ -26,15 +27,18 @@ const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 export interface ProvidersDirectoryProps {
   readonly initialTab?: ProviderTabId;
   readonly initialLiveOnly?: boolean;
+  readonly initialView?: ProvidersViewMode;
 }
 
-/** Providers Hub: live status strip, sticky capsule tabs (mirroring /explore), and all 3 execution layers. */
+/** Providers Hub: live status strip, sticky capsule tabs, List/Cards toggle, and all 3 execution layers. */
 export function ProvidersDirectory({
   initialTab = "all",
   initialLiveOnly = false,
+  initialView = "list",
 }: ProvidersDirectoryProps = {}) {
   const [tab, setTab] = useState<ProviderTabId>(initialTab);
   const [liveOnly, setLiveOnly] = useState(initialLiveOnly);
+  const [view, setView] = useState<ProvidersViewMode>(initialView);
   const [query, setQuery] = useState("");
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
@@ -44,6 +48,7 @@ export function ProvidersDirectory({
       const parsed = parseProvidersUrl(window.location.search);
       setTab(parsed.tab);
       setLiveOnly(parsed.liveOnly);
+      setView(parsed.view);
     }
     const ctrl = new AbortController();
     void defaultFetch("/api/v1/perps/markets", {
@@ -60,22 +65,30 @@ export function ProvidersDirectory({
     return () => ctrl.abort();
   }, []);
 
-  const syncUrl = useCallback((nextTab: ProviderTabId, nextLive: boolean) => {
-    if (typeof window === "undefined") return;
-    const nextUrl = buildProvidersUrl(nextTab, nextLive);
-    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
-    }
-  }, []);
+  const syncUrl = useCallback(
+    (nextTab: ProviderTabId, nextLive: boolean, nextView: ProvidersViewMode) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildProvidersUrl(nextTab, nextLive, nextView);
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    [],
+  );
 
   const selectTab = (next: ProviderTabId) => {
     setTab(next);
-    syncUrl(next, liveOnly);
+    syncUrl(next, liveOnly, view);
   };
 
   const toggleLiveOnly = (next: boolean) => {
     setLiveOnly(next);
-    syncUrl(tab, next);
+    syncUrl(tab, next, view);
+  };
+
+  const selectView = (next: ProvidersViewMode) => {
+    setView(next);
+    syncUrl(tab, liveOnly, next);
   };
 
   const byId = useMemo(
@@ -195,9 +208,11 @@ export function ProvidersDirectory({
         tab={tab}
         query={query}
         liveOnly={liveOnly}
+        view={view}
         onSelectTab={selectTab}
         onQuery={setQuery}
         onLiveOnly={toggleLiveOnly}
+        onView={selectView}
       />
 
       {totalVisible === 0 ? (
@@ -220,10 +235,14 @@ export function ProvidersDirectory({
                 </h2>
                 <p>{category.about}</p>
               </div>
-              <ul className={styles["cards"]}>
+              <ul className={view === "list" ? styles["list"] : styles["cards"]}>
                 {members.map((profile) => (
                   <li key={profile.id}>
-                    <ProviderCard profile={profile} view={byId.get(profile.id)} />
+                    {view === "list" ? (
+                      <ProviderListRow profile={profile} view={byId.get(profile.id)} />
+                    ) : (
+                      <ProviderCard profile={profile} view={byId.get(profile.id)} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -236,6 +255,7 @@ export function ProvidersDirectory({
             showPerps={showPerps}
             query={query}
             liveOnly={liveOnly}
+            view={view}
           />
         </>
       )}

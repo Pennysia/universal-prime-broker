@@ -61,3 +61,36 @@ export function ProviderCard({
     </Link>
   );
 }
+
+/** Compact single-row spot liquidity provider entry for the default `/providers` list view. */
+export function ProviderListRow({
+  profile,
+  view,
+}: {
+  readonly profile: ProviderProfile;
+  readonly view: ProviderView | undefined;
+}) {
+  const status = statusOf(view);
+  return (
+    <Link href={providerPath(profile.id)} className={styles["listRow"]}>
+      <span className={styles["listIdentity"]}>
+        <ProviderLogo provider={profile.id} label={profile.name} size={32} />
+        <span className={styles["listNameBlock"]}>
+          <span className={styles["listName"]}>{profile.name}</span>
+          <span className={styles["listKind"]}>{profile.kindLabel}</span>
+        </span>
+      </span>
+      <span className={styles["listSummary"]}>{profile.summary}</span>
+      <span className={styles["listRight"]}>
+        {status === null ? null : (
+          <span className={cx(styles["status"], styles[STATUS_CLASS[status.tone]])}>
+            {status.text}
+          </span>
+        )}
+        <span className={styles["listChev"]} aria-hidden="true">
+          ›
+        </span>
+      </span>
+    </Link>
+  );
+}

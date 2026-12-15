@@ -6,6 +6,7 @@ import { PERPS_VENUE_META } from "../../lib/providers/perps-meta";
 import { cx } from "../../lib/ui/cx";
 import type { PerpsVenueStatus } from "../markets/types";
 import { PerpsVenueLogo, ProviderLogo } from "../ui/ProviderLogo";
+import type { ProvidersViewMode } from "./ProvidersToolbar";
 import styles from "./providers.module.css";
 
 export { PERPS_VENUE_META };
@@ -121,12 +122,14 @@ export function ExecutionLayers({
   showPerps = true,
   query = "",
   liveOnly = false,
+  view = "list",
 }: {
   readonly perpsVenues: readonly PerpsVenueStatus[] | null;
   readonly showDirect?: boolean;
   readonly showPerps?: boolean;
   readonly query?: string;
   readonly liveOnly?: boolean;
+  readonly view?: ProvidersViewMode;
 }) {
   const perpsById = new Map((perpsVenues ?? []).map((v) => [v.venue, v]));
   const amms = showDirect ? DIRECT_SOLANA_AMMS.filter((a) => matchesVenueQuery(a, query)) : [];
@@ -148,24 +151,48 @@ export function ExecutionLayers({
             </h2>
             <p>Native Solana liquidity pools &amp; orderbooks accessed through direct routing</p>
           </div>
-          <ul className={styles["ammGrid"]}>
-            {amms.map((amm) => (
-              <li key={amm.id} className={styles["ammCard"]}>
-                <div className={styles["ammTop"]}>
-                  <span className={styles["cardHead"]}>
+          {view === "list" ? (
+            <ul className={styles["list"]}>
+              {amms.map((amm) => (
+                <li key={amm.id} className={styles["listRowStatic"]}>
+                  <span className={styles["listIdentity"]}>
                     {amm.logoProvider !== undefined ? (
-                      <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
+                      <ProviderLogo provider={amm.logoProvider} label={amm.name} size={32} />
                     ) : amm.id === "phoenix" ? (
-                      <PerpsVenueLogo venue="phoenix" label={amm.name} size={22} />
+                      <PerpsVenueLogo venue="phoenix" label={amm.name} size={32} />
                     ) : null}
-                    <span className={styles["ammName"]}>{amm.name}</span>
+                    <span className={styles["listNameBlock"]}>
+                      <span className={styles["listName"]}>{amm.name}</span>
+                      <span className={styles["listKind"]}>{amm.kind}</span>
+                    </span>
                   </span>
-                  <span className={styles["ammKind"]}>{amm.kind}</span>
-                </div>
-                <p className={styles["about"]}>{amm.summary}</p>
-              </li>
-            ))}
-          </ul>
+                  <span className={styles["listSummary"]}>{amm.summary}</span>
+                  <span className={styles["listRight"]}>
+                    <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className={styles["ammGrid"]}>
+              {amms.map((amm) => (
+                <li key={amm.id} className={styles["ammCard"]}>
+                  <div className={styles["ammTop"]}>
+                    <span className={styles["cardHead"]}>
+                      {amm.logoProvider !== undefined ? (
+                        <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
+                      ) : amm.id === "phoenix" ? (
+                        <PerpsVenueLogo venue="phoenix" label={amm.name} size={22} />
+                      ) : null}
+                      <span className={styles["ammName"]}>{amm.name}</span>
+                    </span>
+                    <span className={styles["ammKind"]}>{amm.kind}</span>
+                  </div>
+                  <p className={styles["about"]}>{amm.summary}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -177,7 +204,7 @@ export function ExecutionLayers({
             </h2>
             <p>Live cross-venue perpetual markets, L2 orderbooks, and margin comparison</p>
           </div>
-          <ul className={styles["cards"]}>
+          <ul className={view === "list" ? styles["list"] : styles["cards"]}>
             {perps.map((venue) => {
               const live = perpsById.get(venue.id);
               const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
@@ -185,20 +212,39 @@ export function ExecutionLayers({
                 live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
               return (
                 <li key={venue.id}>
-                  <Link href="/perps" className={styles["card"]}>
-                    <span className={styles["cardHead"]}>
-                      <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
-                      <span className={styles["cardName"]}>{venue.name}</span>
-                      <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
-                    </span>
-                    <span className={styles["about"]}>{venue.summary}</span>
-                    <span className={styles["cardFoot"]}>
-                      <span>{venue.kind}</span>
-                      <span className={styles["go"]} aria-hidden="true">
-                        Open Perps →
+                  {view === "list" ? (
+                    <Link href="/perps" className={styles["listRow"]}>
+                      <span className={styles["listIdentity"]}>
+                        <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
+                        <span className={styles["listNameBlock"]}>
+                          <span className={styles["listName"]}>{venue.name}</span>
+                          <span className={styles["listKind"]}>{venue.kind}</span>
+                        </span>
                       </span>
-                    </span>
-                  </Link>
+                      <span className={styles["listSummary"]}>{venue.summary}</span>
+                      <span className={styles["listRight"]}>
+                        <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
+                        <span className={styles["listChev"]} aria-hidden="true">
+                          ›
+                        </span>
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link href="/perps" className={styles["card"]}>
+                      <span className={styles["cardHead"]}>
+                        <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
+                        <span className={styles["cardName"]}>{venue.name}</span>
+                        <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
+                      </span>
+                      <span className={styles["about"]}>{venue.summary}</span>
+                      <span className={styles["cardFoot"]}>
+                        <span>{venue.kind}</span>
+                        <span className={styles["go"]} aria-hidden="true">
+                          Open Perps →
+                        </span>
+                      </span>
+                    </Link>
+                  )}
                 </li>
               );
             })}

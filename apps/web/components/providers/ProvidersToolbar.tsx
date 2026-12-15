@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import exploreStyles from "../home/Explore.module.css";
 import { CategoryMenu, MarketSearch } from "../home/MarketTools";
 import { setHeaderSuppressed } from "../shell/useHeaderScroll";
 import styles from "./providers.module.css";
 
 export type ProviderTabId = "all" | "aggregator" | "rfq" | "amm" | "direct" | "perps";
+export type ProvidersViewMode = "list" | "grid";
 
 export const PROVIDER_TABS: readonly {
   readonly id: ProviderTabId;
@@ -25,20 +27,28 @@ const TAB_SET: ReadonlySet<string> = new Set(PROVIDER_TABS.map((t) => t.id));
 export function parseProvidersUrl(search: string): {
   readonly tab: ProviderTabId;
   readonly liveOnly: boolean;
+  readonly view: ProvidersViewMode;
 } {
   const qs = new URLSearchParams(search);
   const rawTab = (qs.get("tab") ?? "").trim().toLowerCase();
   const rawLive = (qs.get("live") ?? "").trim().toLowerCase();
+  const rawView = (qs.get("view") ?? "").trim().toLowerCase();
   return {
     tab: TAB_SET.has(rawTab) ? (rawTab as ProviderTabId) : "all",
     liveOnly: rawLive === "1" || rawLive === "true",
+    view: rawView === "grid" || rawView === "cards" ? "grid" : "list",
   };
 }
 
-export function buildProvidersUrl(tab: ProviderTabId, liveOnly: boolean): string {
+export function buildProvidersUrl(
+  tab: ProviderTabId,
+  liveOnly: boolean,
+  view: ProvidersViewMode = "list",
+): string {
   const qs = new URLSearchParams();
   if (tab !== "all") qs.set("tab", tab);
   if (liveOnly) qs.set("live", "1");
+  if (view === "grid") qs.set("view", "grid");
   const q = qs.toString();
   return q.length > 0 ? `/providers?${q}` : "/providers";
 }
@@ -47,22 +57,26 @@ export interface ProvidersToolbarProps {
   readonly tab: ProviderTabId;
   readonly query: string;
   readonly liveOnly: boolean;
+  readonly view: ProvidersViewMode;
   readonly onSelectTab: (next: ProviderTabId) => void;
   readonly onQuery: (next: string) => void;
   readonly onLiveOnly: (next: boolean) => void;
+  readonly onView: (next: ProvidersViewMode) => void;
 }
 
 /**
  * Sticky `/providers` toolbar mirroring `/explore`: capsule tabs on desktop, category dropdown
- * on mobile, expandable search, and `Live only` toggle. Suppresses the global navbar while stuck.
+ * on mobile, expandable search, animated Cards/List toggle, and `Live only` filter.
  */
 export function ProvidersToolbar({
   tab,
   query,
   liveOnly,
+  view,
   onSelectTab,
   onQuery,
   onLiveOnly,
+  onView,
 }: ProvidersToolbarProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -90,6 +104,8 @@ export function ProvidersToolbar({
       setHeaderSuppressed(false);
     };
   }, []);
+
+  const toggleView = () => onView(view === "grid" ? "list" : "grid");
 
   return (
     <>
@@ -126,6 +142,69 @@ export function ProvidersToolbar({
             ariaLabel="Search providers"
             regionLabel="Providers"
           />
+          <fieldset
+            className={cx(
+              exploreStyles["toggle"],
+              view === "list" && exploreStyles["toggleList"],
+              styles["layoutToggle"],
+            )}
+            data-active={view}
+            aria-label="Provider layout"
+          >
+            <button
+              type="button"
+              className={cx(
+                exploreStyles["toggleBtn"],
+                styles["layoutToggleBtn"],
+                view === "grid" && exploreStyles["toggleActive"],
+              )}
+              aria-label="Grid view"
+              aria-pressed={view === "grid"}
+              onClick={toggleView}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                <rect x="13" y="13" width="7" height="7" rx="1.5" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={cx(
+                exploreStyles["toggleBtn"],
+                styles["layoutToggleBtn"],
+                view === "list" && exploreStyles["toggleActive"],
+              )}
+              aria-label="List view"
+              aria-pressed={view === "list"}
+              onClick={toggleView}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </fieldset>
           <span className={styles["barDivider"]} aria-hidden="true" />
           <label className={cx(styles["liveToggle"], liveOnly && styles["liveToggleOn"])}>
             <input

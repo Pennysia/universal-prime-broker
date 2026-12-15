@@ -102,6 +102,14 @@ describe("Pennysia provider catalog and pages", () => {
         expect(detailHtml).toContain(`<h1>${profile.name}</h1>`);
         expect(detailHtml).toContain("How Pennysia uses it");
         expect(detailHtml).toContain("Venue type");
+        expect(detailHtml).toContain('role="tablist"');
+        expect(detailHtml).toContain(">Overview<");
+        expect(detailHtml).toContain(">Supported tokens<");
+        expect(detailHtml).toContain(">Delivery record<");
+        if (profile.x !== undefined) {
+          expect(detailHtml).toContain("M18.244 2.25h3.308");
+          expect(detailHtml).not.toContain("M4 4l16 16M20 4L4 20");
+        }
         for (const internal of [
           "Keyless",
           "API key",
