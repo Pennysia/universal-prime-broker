@@ -6,6 +6,7 @@
  * and fails closed on keyless/demo tiers without synthesizing traders or holder history.
  */
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { fetchTokenIntelCached, type TokenIntelPayload } from "../../lib/market/token-intel";
@@ -178,19 +179,25 @@ export function TokenSmartMoneyPanel({
                       <td className={styles["rank"]}>{idx + 1}</td>
                       <td>
                         <span className={styles["walletCell"]}>
+                          <Link
+                            href={`/wallet/${encodeURIComponent(t.address)}`}
+                            className={styles["walletLink"]}
+                            title={t.address}
+                          >
+                            {shortAddress(t.address)}
+                          </Link>
                           {href !== null ? (
                             <a
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className={styles["walletLink"]}
-                              title={t.address}
+                              className={styles["labelPill"]}
+                              aria-label={`View ${shortAddress(t.address)} on Solscan`}
+                              title="View on Solscan"
                             >
-                              {shortAddress(t.address)}
+                              ↗
                             </a>
-                          ) : (
-                            <span className={styles["walletLink"]}>{shortAddress(t.address)}</span>
-                          )}
+                          ) : null}
                           {t.label ? (
                             <span className={styles["labelPill"]} title={t.label}>
                               {t.label}

@@ -136,6 +136,8 @@ describe("TokenSmartMoneyMath and TokenSmartMoneyPanel", () => {
     expect(html).toContain("Smart-Money Top 10 Traders");
     expect(html).toContain("Avg entry $");
     expect(html).toContain("Smart Fund A");
+    expect(html).toContain(`/wallet/${WALLET_BASE}0`);
+    expect(html).toContain(`/wallet/${WALLET_BASE}9`);
     expect(html).toContain(`https://solscan.io/account/${WALLET_BASE}0`);
     expect(html).toContain(`https://solscan.io/account/${WALLET_BASE}9`);
     expect(html).toContain("+14.3%"); // live 160 vs trader 0 avgBuy 140

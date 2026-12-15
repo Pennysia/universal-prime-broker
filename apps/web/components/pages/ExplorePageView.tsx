@@ -17,6 +17,7 @@ import {
   TokenList,
 } from "../home/TokenList";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
+import { LaunchpadResearchDrawer } from "../launchpad/LaunchpadResearchDrawer";
 import type { LaunchpadToken } from "../markets/types";
 import { ProvidersDirectory } from "../providers/ProvidersDirectory";
 import { ExploreBundlesTab } from "./ExploreBundlesTab";
@@ -35,7 +36,6 @@ import {
   filterAndOrderExploreTokens,
   parseExploreUrl,
 } from "./explore-page-logic";
-import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 import { RankingPageView } from "./RankingPageView";
 
 export type ExplorePageViewMode = "grid" | "list";

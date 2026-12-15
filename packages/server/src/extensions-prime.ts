@@ -24,7 +24,11 @@ import { INTENT_SOLVERS } from "./services/intents/chains";
 import { createIntentRoutes } from "./services/intents/routes";
 import { createIntentRouter } from "./services/intents/solvers";
 import { createAnalystRoutes } from "./services/market/analyst-routes";
+import { createMacroRegimeRoute } from "./services/market/macro-regime";
+import type { PerpMarketsLoader } from "./services/market/macro-regime-types";
 import { createScreenerRoutes } from "./services/market/screener-routes";
+import { createTokenCexDepthRoute } from "./services/market/token-cex";
+import { createTokenLpRoute } from "./services/market/token-lp";
 import { ALL_PERPS_VENUES } from "./services/perps/types";
 
 const MAX_PORTFOLIO_PRICE_AGE_MS = 300_000;
@@ -66,6 +70,7 @@ export interface PrimeExtensionsParams {
     signal: AbortSignal,
   ) => Promise<ReadonlyMap<Mint, MarketPriceQuote>>;
   readonly getWalletOrders: (wallet: Wallet) => readonly OrderView[];
+  readonly listPerps?: PerpMarketsLoader;
 }
 
 export function mountPrimeExtensions(params: PrimeExtensionsParams): readonly AnyRoute[] {
@@ -117,6 +122,32 @@ export function mountPrimeExtensions(params: PrimeExtensionsParams): readonly An
     clock,
     tokens: REVIEWED_TOKENS,
   });
+  const macroRegimeRoute = createMacroRegimeRoute({
+    coingecko,
+    cache,
+    clock,
+    ...(params.listPerps === undefined ? {} : { listPerps: params.listPerps }),
+  });
+  const tokenLpRoute = createTokenLpRoute({
+    coingecko,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+  });
+  const tokenCexDepthRoute = createTokenCexDepthRoute({
+    coingecko,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+  });
 
-  return [...intentRoutes, primeAccountRoute, ...analystRoutes, ...screenerRoutes];
+  return [
+    ...intentRoutes,
+    primeAccountRoute,
+    ...analystRoutes,
+    ...screenerRoutes,
+    macroRegimeRoute,
+    tokenLpRoute,
+    tokenCexDepthRoute,
+  ];
 }

@@ -11,73 +11,38 @@
  */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
-import { isAddress, type Mint, type TokenInfo, mint as toMint } from "@upb/core/model/amount";
-import { ApiError } from "@upb/core/model/errors";
+import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Logger, Secret, SecretUrl, Timers } from "@upb/core/model/runtime";
 import type { ProviderRegistry } from "@upb/sources/types";
 import { json } from "../../http/respond";
-import type { AnyRoute, Route, Schema } from "../../http/types";
+import type { AnyRoute, Route } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
-import { createChartLoader } from "./chart";
+import { createChartLoader, type ScopedTokenChartResponse } from "./chart";
 import { createDepthLoader } from "./depth";
 import { createHoldersLoader } from "./holders";
 import { createTokenOrderbookLoader, type ExternalL2Loader } from "./orderbook";
-import { createPoolsService } from "./pools";
-import { createStreamHandler } from "./stream";
+import { createPoolsService, type ScopedTokenTradesResponse } from "./pools";
 import {
-  type ChartMetric,
-  type ChartRange,
-  isChartRange,
-  type OrderbookResponse,
-  type StreamMarketEvent,
-  type TokenChartResponse,
-  type TokenDepthResponse,
-  type TokenHoldersResponse,
-  type TokenPoolsResponse,
-  type TokenTradesResponse,
+  type ChartQuery,
+  chartQuerySchema,
+  requireMintParam,
+  type TradesQuery,
+  tradesQuerySchema,
+} from "./routes-schemas";
+import { createStreamHandler } from "./stream";
+import type {
+  OrderbookResponse,
+  StreamMarketEvent,
+  TokenDepthResponse,
+  TokenHoldersResponse,
+  TokenPoolsResponse,
 } from "./types";
 
-export interface ChartQuery {
-  range: ChartRange;
-  metric: ChartMetric;
-}
-
-const chartQuerySchema: Schema<ChartQuery> = {
-  parse(input) {
-    if (typeof input !== "object" || input === null) {
-      return { ok: false, issues: ["query must be an object"] };
-    }
-    const record = input as Record<string, unknown>;
-    for (const key of Object.keys(record)) {
-      if (key !== "range" && key !== "metric") {
-        return { ok: false, issues: [`unknown query parameter: ${key}`] };
-      }
-    }
-    const rawRange = record["range"];
-    const range: ChartRange = rawRange === undefined ? "1D" : (rawRange as ChartRange);
-    if (rawRange !== undefined && !isChartRange(rawRange)) {
-      return { ok: false, issues: ["range must be one of 1H, 1D, 1W, 1M, 1Y, ALL"] };
-    }
-    const rawMetric = record["metric"];
-    if (rawMetric !== undefined && rawMetric !== "price" && rawMetric !== "mcap") {
-      return { ok: false, issues: ["metric must be price or mcap"] };
-    }
-    const metric: ChartMetric = rawMetric === "mcap" ? "mcap" : "price";
-    return { ok: true, value: { range, metric } };
-  },
-};
-
-function requireMintParam(params: Readonly<Record<string, string>>): Mint {
-  const rawMint = params["mint"];
-  if (rawMint === undefined || !isAddress(rawMint)) {
-    throw new ApiError("bad_request", "invalid token mint address", { reason: "mint" });
-  }
-  return toMint(rawMint);
-}
+export type { ChartQuery, TradesQuery };
 
 export interface MarketIntelligenceDeps {
   coingecko: Pick<CoinGecko, "plan" | "tokenPools" | "shopPrices"> &
-    Partial<Pick<CoinGeckoExtras, "marketChart">>;
+    Partial<Pick<CoinGeckoExtras, "marketChart" | "solanaTokenOhlcv" | "solanaTokenTrades" | "ws">>;
   coingeckoKey?: Secret | null;
   providers: ProviderRegistry;
   rpcUrl: SecretUrl;
@@ -165,6 +130,7 @@ export function createMarketIntelligenceService(
 
   const stream = createStreamHandler({
     coingecko: deps.coingecko,
+    ...(deps.coingecko.ws === undefined ? {} : { ws: deps.coingecko.ws }),
     clock: deps.clock,
     timers: deps.timers,
     log: deps.log,
@@ -178,7 +144,7 @@ export function createMarketIntelligenceService(
       : { maxLifetimeMs: deps.stream.maxLifetimeMs }),
   });
 
-  const chartRoute: Route<ChartQuery, unknown, TokenChartResponse> = {
+  const chartRoute: Route<ChartQuery, unknown, ScopedTokenChartResponse> = {
     method: "GET",
     path: "/api/v1/tokens/:mint/chart",
     access: "public",
@@ -190,6 +156,7 @@ export function createMarketIntelligenceService(
       const targetMint = requireMintParam(ctx.params);
       const data = await chart.load(targetMint, ctx.query.range, {
         metric: ctx.query.metric,
+        scope: ctx.query.scope,
         signal: ctx.signal,
       });
       if (data.source === null) {
@@ -211,15 +178,19 @@ export function createMarketIntelligenceService(
     },
   };
 
-  const tradesRoute: Route<unknown, unknown, TokenTradesResponse> = {
+  const tradesRoute: Route<TradesQuery, unknown, ScopedTokenTradesResponse> = {
     method: "GET",
     path: "/api/v1/tokens/:mint/trades",
     access: "public",
     limit: { perClient: { perMinute: 60, burst: 20 } },
+    query: tradesQuerySchema,
     cache: { maxAgeS: 30, swrS: 60 },
     deadlineMs: 10_000,
     async handler(ctx) {
-      return pools.trades(requireMintParam(ctx.params), ctx.signal);
+      return pools.trades(requireMintParam(ctx.params), {
+        scope: ctx.query.scope,
+        signal: ctx.signal,
+      });
     },
   };
 

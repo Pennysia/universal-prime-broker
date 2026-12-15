@@ -2,29 +2,25 @@
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Config } from "@upb/config/schema";
-import type { UnixMs, Wallet } from "@upb/core/model/amount";
-import type { OrderView } from "@upb/core/model/order";
+import type { Wallet } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { createSender } from "@upb/solana/send/sender";
 import type { Rpc } from "@upb/solana/types";
 import type { ProviderRegistry } from "@upb/sources/types";
-import type { OrderStore, StoredOrder } from "./apis";
+import { type ObservedOrders, observeOrderStore } from "./extensions-orders";
 import { makeMarketPriceLookup, mountPrimeExtensions } from "./extensions-prime";
 import type { AnyRoute } from "./http/types";
 import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
 import type { RandomFn, SwrCacheFactory } from "./module";
-import { createDeliveryTracker, type DeliveryTracker } from "./services/account/delivery";
 import { createAccountRoutes } from "./services/account/routes";
 import { createAlertRoutes } from "./services/alerts/routes";
 import { AlertStore } from "./services/alerts/store";
 import { loadVapidConfig } from "./services/alerts/vapid";
-import { NewTokenFeed } from "./services/launchpad/feed";
-import { createLaunchpadRoutes } from "./services/launchpad/routes";
+import { createLaunchpadService } from "./services/launchpad/module";
 import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { createJupiterStatsLoader } from "./services/meta/jupiter-stats";
-import { viewOf } from "./services/orders/view";
 import { createPerpsAccountLoader } from "./services/perps/account";
 import { createLivePerpsConfig } from "./services/perps/module";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
@@ -32,76 +28,7 @@ import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
 import { createPerpsRoutes } from "./services/perps/routes";
 import { createPerpsVenueRegistry, PUBLIC_MAINNET_RPC_URL } from "./services/perps/venues";
 
-const MAX_ORDERS_PER_WALLET = 200;
-
-export interface ObservedOrders {
-  readonly store: OrderStore;
-  readonly delivery: DeliveryTracker;
-  readonly ordersForWallet: (wallet: Wallet, now: UnixMs) => readonly OrderView[];
-}
-
-/** Wraps OrderStore to index per-wallet orders and record execution delivery accuracy. */
-export function observeOrderStore(inner: OrderStore): ObservedOrders {
-  const delivery = createDeliveryTracker();
-  const byWallet = new Map<Wallet, Map<string, StoredOrder>>();
-  const recorded = new Set<string>();
-
-  const index = (order: StoredOrder) => {
-    const bucket = byWallet.get(order.taker) ?? new Map<string, StoredOrder>();
-    byWallet.set(order.taker, bucket);
-    bucket.set(order.id, order);
-    if (bucket.size > MAX_ORDERS_PER_WALLET) {
-      const oldest = bucket.keys().next().value;
-      if (oldest !== undefined) bucket.delete(oldest);
-    }
-    if (order.state === "landed" && order.receipt !== null && !recorded.has(order.id)) {
-      recorded.add(order.id);
-      const quoted = order.offer.out.raw;
-      const minOut = order.terms.minOut.raw;
-      const slippageBps =
-        quoted > 0n && quoted >= minOut ? Number(((quoted - minOut) * 10_000n) / quoted) : 0;
-      delivery.record({
-        provider: order.offer.provider,
-        quotedOutRaw: quoted,
-        landedOutRaw: order.receipt.row.stages.landed,
-        slippageBps,
-        landedAt: order.settledAt ?? order.createdAt,
-        sellMint: order.offer.sell.mint,
-        buyMint: order.offer.out.mint,
-      });
-    }
-  };
-
-  const store: OrderStore = {
-    put(order) {
-      inner.put(order);
-      index(order);
-    },
-    get: (id) => inner.get(id),
-    findBySignature: (sig) => inner.findBySignature(sig),
-    claimSubmit(id, now, signature, signedWire) {
-      const res = inner.claimSubmit(id, now, signature, signedWire);
-      if (res.ok) index(res.order);
-      return res;
-    },
-    update(id, change) {
-      const updated = inner.update(id, change);
-      if (updated !== null) index(updated);
-      return updated;
-    },
-    inFlight: () => inner.inFlight(),
-  };
-
-  return {
-    store,
-    delivery,
-    ordersForWallet(wallet, now) {
-      return [...(byWallet.get(wallet)?.values() ?? [])]
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .map((order) => viewOf(order, now));
-    },
-  };
-}
+export { type ObservedOrders, observeOrderStore };
 
 export interface ExtensionsInput {
   readonly config: Config;
@@ -214,6 +141,13 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     delivery: input.observedOrders.delivery,
     getWalletOrders,
     getMarketPrices,
+    coingecko: cgExtras,
+    cache,
+    fetch: fetchFn,
+    async listPerpMarkets(signal) {
+      const results = await listPerps(signal);
+      return results.flatMap((r) => (r.ok ? r.markets : []));
+    },
   });
 
   const { vapidPublicKey, vapidPrivateKey, vapidSubject } = ext.alerts;
@@ -232,9 +166,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     apiKey: config.providers.jupiter?.key ?? null,
     timers,
   });
-  const launchpadFeed = new NewTokenFeed({
+  const launchpad = createLaunchpadService({
+    coingecko: cgExtras,
+    providers,
     fetchFn,
     clock,
+    timers,
     log,
     cache,
     tokensXyzApiKey: ext.launchpad.tokensXyzApiKey,
@@ -248,7 +185,6 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       );
     },
   });
-  const launchpadRoutes = createLaunchpadRoutes({ feed: launchpadFeed });
   const perpsRoutes = createPerpsRoutes({
     venues: perpsVenues,
     config: perpsConfig,
@@ -275,6 +211,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     perpsAccount,
     getMarketPrices,
     getWalletOrders,
+    listPerps,
   });
 
   return {
@@ -283,11 +220,14 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...market.routes,
       ...accountRoutes,
       ...alertRoutes,
-      ...launchpadRoutes,
+      ...launchpad.routes,
       ...perpsRoutes,
       ...perpsOrderRoutes,
       ...primeRoutes,
     ],
-    stop: () => market.closeStreams(),
+    stop: () => {
+      market.closeStreams();
+      launchpad.closeStreams();
+    },
   };
 }

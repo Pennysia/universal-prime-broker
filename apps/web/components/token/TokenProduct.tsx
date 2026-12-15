@@ -3,10 +3,7 @@
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
 import { useState } from "react";
-import errorStyles from "../../app/error.module.css";
-import { orderPath } from "../../lib/trade/order-page";
 import { cx } from "../../lib/ui/cx";
-import { errorCopy } from "../../lib/ui/errors";
 import { OrderProgress } from "../trade/OrderProgress";
 import { Receipt } from "../trade/Receipt";
 import { BuyBox } from "./BuyBox";
@@ -22,12 +19,15 @@ import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
 import { SecurityBountyCard } from "./SecurityBountyCard";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
+import { TokenCexDepthCard } from "./TokenCexDepthCard";
 import { TokenSafetyStack } from "./TokenGtScoreCard";
 import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
+import { TokenLpRadar } from "./TokenLpRadar";
 import { TokenOffersPanel } from "./TokenOffersPanel";
 import { TokenomicsPanel } from "./TokenomicsPanel";
 import styles from "./TokenProduct.module.css";
+import { TokenProductNotices } from "./TokenProductNotices";
 import { TokenRail } from "./TokenRail";
 import { TokenSentimentCard } from "./TokenSentimentCard";
 import { TopHoldersPanel } from "./TopHoldersPanel";
@@ -121,41 +121,14 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         </div>
 
         <div className={styles["offersArea"]}>
-          {vm.bootError !== null ? (
-            <div className={errorStyles["retryRow"]} role="alert">
-              <p className={styles["error"]}>
-                {vm.bootErrorPrefix}
-                {errorCopy(vm.bootError, "read").line}
-              </p>
-              <button type="button" className={errorStyles["secondary"]} onClick={vm.retryBoot}>
-                Retry
-              </button>
-            </div>
-          ) : null}
-
-          {vm.event === null && vm.recoveredOrderId !== null ? (
-            <div className={errorStyles["retryRow"]} role="status">
-              <p className={errorStyles["message"]}>
-                An order was still in progress before this page reloaded.
-              </p>
-              <div className={errorStyles["actions"]}>
-                <Link
-                  href={orderPath(vm.recoveredOrderId)}
-                  className={errorStyles["primary"]}
-                  onClick={vm.dismissRecovered}
-                >
-                  Check order
-                </Link>
-                <button
-                  type="button"
-                  className={errorStyles["secondary"]}
-                  onClick={vm.dismissRecovered}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ) : null}
+          <TokenProductNotices
+            bootError={vm.bootError}
+            bootErrorPrefix={vm.bootErrorPrefix}
+            onRetryBoot={vm.retryBoot}
+            hasActiveEvent={vm.event !== null}
+            recoveredOrderId={vm.recoveredOrderId}
+            onDismissRecovered={vm.dismissRecovered}
+          />
 
           {orderProgress}
 
@@ -208,7 +181,12 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                 marketByMint={vm.marketByMint}
                 profile={liveProfile}
                 sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
-                depth={<TokenDepthCard {...baseProps} decimals={token.decimals} />}
+                depth={
+                  <>
+                    <TokenDepthCard {...baseProps} decimals={token.decimals} />
+                    <TokenCexDepthCard {...baseProps} coinKey={token.coingeckoId ?? token.mint} />
+                  </>
+                }
               />
             }
             tokenomics={<TokenomicsPanel {...tokenMeta} />}
@@ -217,6 +195,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               <>
                 <SecurityBountyCard {...tokenMeta} />
                 <TokenSafetyStack {...baseProps} />
+                <TokenLpRadar {...baseProps} />
               </>
             }
             holders={<TopHoldersPanel {...baseProps} currentPriceUsd={livePriceUsd} />}

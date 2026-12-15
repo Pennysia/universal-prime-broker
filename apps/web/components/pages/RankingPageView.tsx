@@ -13,10 +13,10 @@ import {
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
 import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
+import { LaunchpadResearchDrawer } from "../launchpad/LaunchpadResearchDrawer";
 import type { LaunchpadToken } from "../markets/types";
 import { ExploreToolbar } from "./ExploreToolbar";
 import type { ExploreCategoryFilter } from "./explore-page-logic";
-import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 import { RankingBoardCard } from "./RankingBoardCard";
 import { RankingDistributionCard } from "./RankingDistributionCard";
 import styles from "./RankingPage.module.css";
