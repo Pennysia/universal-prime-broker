@@ -412,8 +412,8 @@ describe("Explore", () => {
     const tokens = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
     const html = markup(<Explore tokens={tokens} initialView="list" />);
     hasAll(html, [
-      ">#<",
       ">Token<",
+      ">1.<",
       ">Price<",
       ">24h%<",
       ">M Cap<",
@@ -424,6 +424,7 @@ describe("Explore", () => {
       ">Buy Flow<",
       ">Holders<",
       ">Providers<",
+      'aria-label="Sort by Token, first to last"',
       'aria-label="Sort by Price"',
       'aria-label="Sort by M Cap"',
       'aria-label="Sort by Buy Flow"',
@@ -437,7 +438,7 @@ describe("Explore", () => {
       "$17.0M",
       "3.8M",
     ]);
-    expect(html).not.toContain(">Chart<");
+    expect(html).not.toMatch(/>(#|Chart)</);
     expect(html).toContain('aria-label="24-hour trend for Solana"');
     expect(html).not.toMatch(/ style\s*=/);
     const s1 = nextListSort(null, "holders");

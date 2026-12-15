@@ -49,43 +49,41 @@ function SortHead({
   );
 }
 
-/** 13-column sortable header row for TokenList (with inline 24h% chart, OI, and Funding). */
+/** 12-column sortable header row for TokenList (merged Token/rank sort, inline sparkline, OI, Funding). */
 export function TokenListHeader({
   hasLaunchpad,
   sort,
   onSort,
-  onResetSort,
 }: {
   readonly hasLaunchpad: boolean;
   readonly sort: ListColumnSort | null;
   readonly onSort: ((key: ListSortKey) => void) | undefined;
-  readonly onResetSort: (() => void) | undefined;
 }) {
+  const rankActive = sort === null || sort.key === "rank";
+  const rankDir = sort === null ? "asc" : sort.key === "rank" ? sort.dir : null;
+
   return (
     <div className={cx(styles["row"], styles["head"])}>
       <span className={styles["bookmarkSlot"]} aria-hidden="true" />
       <span className={styles["tokenHead"]}>
-        <span className={cx(styles["rank"], styles["hideSm"])}>
-          {onResetSort !== undefined ? (
-            <button
-              type="button"
-              className={cx(
-                styles["sortBtn"],
-                styles["rankSortBtn"],
-                sort === null && styles["sortBtnActive"],
-              )}
-              aria-label="Reset sort to default order"
-              title="Reset to default order"
-              onClick={onResetSort}
-            >
-              <span>#</span>
-              <SortTriangles dir={sort === null ? "asc" : null} />
-            </button>
-          ) : (
-            "#"
-          )}
-        </span>
-        <span>Token</span>
+        {onSort !== undefined ? (
+          <button
+            type="button"
+            className={cx(
+              styles["sortBtn"],
+              styles["rankSortBtn"],
+              rankActive && styles["sortBtnActive"],
+            )}
+            aria-pressed={rankActive}
+            aria-label={`Sort by Token${rankDir === "desc" ? ", last to first" : ", first to last"}`}
+            onClick={() => onSort("rank")}
+          >
+            <span>Token</span>
+            <SortTriangles dir={rankDir} />
+          </button>
+        ) : (
+          "Token"
+        )}
       </span>
       <SortHead col="price" sort={sort} onSort={onSort} />
       {hasLaunchpad ? (

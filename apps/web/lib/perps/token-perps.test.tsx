@@ -2,7 +2,7 @@ import { unixMs } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { TokenCard } from "../../components/home/TokenCard";
-import { sortTokensByColumn, TokenList } from "../../components/home/TokenList";
+import { nextListSort, sortTokensByColumn, TokenList } from "../../components/home/TokenList";
 import { FundingPopover, OpenInterestPopover } from "../../components/home/TokenPerpsPopovers";
 import type { PerpsMarketItem, PerpsMarketsPayload } from "../../components/token/provider-groups";
 import { enrichTokens } from "../market/catalog";
@@ -166,6 +166,24 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     expect(byOi[0]?.symbol).toBe("SOL");
     const byFunding = sortTokensByColumn(enriched, { key: "funding", dir: "desc" });
     expect(byFunding[0]?.symbol).toBe("SOL");
+
+    // Token column sort toggles 1->N and N->1 (reversing order and displayed index numbers)
+    expect(nextListSort(null, "rank")).toEqual({ key: "rank", dir: "desc" });
+    expect(nextListSort({ key: "price", dir: "desc" }, "rank")).toEqual({
+      key: "rank",
+      dir: "asc",
+    });
+    expect(nextListSort({ key: "rank", dir: "asc" }, "rank")).toEqual({
+      key: "rank",
+      dir: "desc",
+    });
+    const rev = sortTokensByColumn(enriched, { key: "rank", dir: "desc" });
+    expect(rev[0]?.symbol).toBe(enriched.at(-1)?.symbol);
+    expect(rev.at(-1)?.symbol).toBe(enriched[0]?.symbol);
+    const revHtml = markup(
+      <TokenList tokens={rev} totalCount={enriched.length} sort={{ key: "rank", dir: "desc" }} />,
+    );
+    expect(revHtml).toContain(`>${enriched.length}.<`);
 
     // Hover popovers display per-venue OI & Funding breakdowns
     const oiPop = markup(<OpenInterestPopover token={sol} />);

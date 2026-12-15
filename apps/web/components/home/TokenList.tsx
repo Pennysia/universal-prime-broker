@@ -42,9 +42,9 @@ export const LIST_DOT_GRID = { cols: 50, rows: 16, scale: 0.58 } as const;
 
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
+  readonly totalCount?: number;
   readonly sort?: ListColumnSort | null;
   readonly onSort?: (key: ListSortKey) => void;
-  readonly onResetSort?: () => void;
   readonly activeProviders?: readonly ProviderId[] | null;
   readonly onInspectSafety?: (token: LaunchpadToken) => void;
 }
@@ -81,21 +81,18 @@ function MetricTd({
 /** 14-column sortable market list with interactive hover popovers, OI/Funding, and leverage badges. */
 export function TokenList({
   tokens,
+  totalCount,
   sort = null,
   onSort,
-  onResetSort,
   activeProviders = null,
   onInspectSafety,
 }: TokenListProps) {
   const hasLaunchpad = tokens.some((t) => t.launchpad != null);
+  const rankTotal = totalCount ?? tokens.length;
+  const reverseRank = sort?.key === "rank" && sort.dir === "desc";
   return (
     <div className={styles["list"]}>
-      <TokenListHeader
-        hasLaunchpad={hasLaunchpad}
-        sort={sort}
-        onSort={onSort}
-        onResetSort={onResetSort}
-      />
+      <TokenListHeader hasLaunchpad={hasLaunchpad} sort={sort} onSort={onSort} />
 
       <ol className={styles["rows"]}>
         {tokens.map((token, idx) => {
@@ -136,17 +133,17 @@ export function TokenList({
                 />
                 <span className={styles["bookmarkSlot"]} aria-hidden="true" />
                 <span className={styles["token"]}>
-                  <span
-                    className={cx(styles["muted"], styles["num"], styles["rank"], styles["hideSm"])}
-                  >
-                    {idx + 1}
+                  <span className={styles["tokenLead"]}>
+                    <span className={cx(styles["muted"], styles["num"], styles["rank"])}>
+                      {reverseRank ? rankTotal - idx : idx + 1}.
+                    </span>
+                    <TokenLogo
+                      url={token.logoUrl}
+                      mint={token.mint}
+                      symbol={token.symbol}
+                      size={32}
+                    />
                   </span>
-                  <TokenLogo
-                    url={token.logoUrl}
-                    mint={token.mint}
-                    symbol={token.symbol}
-                    size={32}
-                  />
                   {hasSpark ? (
                     <DotSpark
                       values={sparkValues}

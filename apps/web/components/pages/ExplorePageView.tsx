@@ -185,13 +185,10 @@ export function ExplorePageView({
         ) : (
           <TokenList
             tokens={shown}
+            totalCount={visible.length}
             sort={columnSort}
             activeProviders={activeProviders}
             onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
-            onResetSort={() => {
-              setColumnSort(null);
-              setSort("mcap");
-            }}
           />
         )}
         {hasMore ? (

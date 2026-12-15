@@ -272,13 +272,10 @@ export function Explore({ tokens, initialView = "grid", activeProviders = null }
         ) : (
           <TokenList
             tokens={shown}
+            totalCount={visible.length}
             sort={columnSort}
             activeProviders={activeProviders}
             onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
-            onResetSort={() => {
-              setColumnSort(null);
-              setSort("mcap");
-            }}
           />
         )}
         {hasMore ? (

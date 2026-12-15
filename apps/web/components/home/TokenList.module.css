@@ -98,14 +98,21 @@
 .tokenHead {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
   min-width: 0;
+}
+
+.tokenLead {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .rank {
   flex: none;
-  width: 24px;
-  text-align: left;
+  min-width: 22px;
+  text-align: right;
+  font-size: var(--text-sm);
 }
 
 .token {
@@ -129,7 +136,7 @@
   top: calc(50% + 2px);
   left: auto;
   right: -4px;
-  width: min(calc(100% - 76px), 260px);
+  width: min(calc(100% - 68px), 260px);
   height: 44px;
   transform: translateY(-50%);
   display: block;
@@ -170,7 +177,7 @@
   display: flex;
   flex-direction: column;
   width: fit-content;
-  max-width: calc(100% - 80px);
+  max-width: calc(100% - 72px);
   min-width: 0;
   pointer-events: none;
 }
@@ -362,12 +369,21 @@
 
 @media (max-width: 760px) {
   .item .bookmark,
-  .bookmarkSlot {
+  .bookmarkSlot,
+  .rank {
     display: none;
   }
 
   .row {
     grid-template-columns: minmax(185px, 2.2fr) minmax(78px, 0.88fr) minmax(72px, 0.86fr);
+  }
+
+  .names {
+    max-width: calc(100% - 44px);
+  }
+
+  .token .tokenSpark {
+    width: min(calc(100% - 44px), 220px);
   }
 }
 
@@ -380,10 +396,6 @@
     grid-template-columns: minmax(168px, 2.15fr) minmax(74px, 0.92fr) minmax(66px, 0.86fr);
     column-gap: var(--space-2);
     padding: 0 var(--space-3);
-  }
-
-  .names {
-    max-width: calc(100% - 44px);
   }
 
   .token .tokenSpark {
