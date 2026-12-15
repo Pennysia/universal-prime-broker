@@ -1,15 +1,16 @@
 .wrap {
   display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .svg {
-  width: 56px;
-  height: 6px;
+  width: 64px;
+  height: 5px;
   display: block;
   flex: none;
 }
@@ -23,8 +24,9 @@
 }
 
 .pct {
-  min-width: 32px;
   text-align: right;
+  font-size: var(--text-xs);
+  line-height: 1.1;
   font-weight: var(--weight-medium);
   color: var(--text);
 }

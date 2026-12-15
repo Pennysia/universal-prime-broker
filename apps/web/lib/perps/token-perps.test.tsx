@@ -151,6 +151,7 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     expect(listHtml).toContain('aria-label="Sort by Open Interest"');
     expect(listHtml).toContain('aria-label="Sort by Funding"');
     expect(listHtml).toContain(">250x<");
+    expect(listHtml.indexOf(">250x<")).toBeLessThan(listHtml.indexOf('alt="Verified"'));
     expect(listHtml).toContain("$250M");
     expect(listHtml).toContain("+0.0012%");
     expect(listHtml).not.toMatch(/ style\s*=/);

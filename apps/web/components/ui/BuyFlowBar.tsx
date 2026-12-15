@@ -16,6 +16,7 @@ export function BuyFlowBar({ pct }: BuyFlowBarProps) {
 
   return (
     <span className={styles["wrap"]} title={`${buyRound}% buys / ${sellRound}% sells`}>
+      <span className={styles["pct"]}>{buyRound}%</span>
       <svg
         className={styles["svg"]}
         viewBox="0 0 100 6"
@@ -32,7 +33,6 @@ export function BuyFlowBar({ pct }: BuyFlowBarProps) {
           className={styles["sellFill"]}
         />
       </svg>
-      <span className={styles["pct"]}>{buyRound}%</span>
     </span>
   );
 }

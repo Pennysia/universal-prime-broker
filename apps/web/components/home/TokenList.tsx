@@ -144,6 +144,14 @@ export function TokenList({
                       <Link href={href} className={styles["rowOverlayLink"]} prefetch={false}>
                         <span className={styles["sym"]}>{token.symbol}</span>
                       </Link>
+                      {maxLev !== null ? (
+                        <span
+                          className={styles["levBadge"]}
+                          title={`Up to ${maxLev} perpetual leverage`}
+                        >
+                          {maxLev}
+                        </span>
+                      ) : null}
                       {isVerified ? (
                         // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
                         <img
@@ -153,14 +161,6 @@ export function TokenList({
                           height={17}
                           alt="Verified"
                         />
-                      ) : null}
-                      {maxLev !== null ? (
-                        <span
-                          className={styles["levBadge"]}
-                          title={`Up to ${maxLev} perpetual leverage`}
-                        >
-                          {maxLev}
-                        </span>
                       ) : null}
                     </span>
                     <span className={styles["name"]}>{subtitle}</span>
