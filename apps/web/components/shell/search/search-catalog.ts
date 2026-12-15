@@ -54,10 +54,10 @@ export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
 
 export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
   {
-    href: "/swap",
-    label: "Swap",
-    description: "Compare live quotes across 15 Solana sources",
-    keywords: ["trade", "exchange", "quote", "spot", "buy", "sell"],
+    href: "/t/SOL",
+    label: "Trade",
+    description: "Trade spot & perps across Solana venues",
+    keywords: ["swap", "trade", "exchange", "quote", "spot", "buy", "sell"],
   },
   {
     href: "/report",

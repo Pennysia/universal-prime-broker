@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { type EnrichedToken, TOKEN_CATEGORIES } from "../../../lib/market/catalog";
+import { tokenPath } from "../../../lib/providers/catalog";
 import { cx } from "../../../lib/ui/cx";
 import { TokenLogo } from "../../ui/TokenLogo";
 import { ChangeBadge } from "../../visuals/Change";
@@ -143,7 +144,7 @@ export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleS
     title: entry.title,
     href: entry.href,
     compareHref: bundleCompareHref(entry.members.map((m) => m.symbol)),
-    swapHref: "/swap",
+    swapHref: tokenPath(entry.members[0]?.symbol ?? "SOL"),
     members: entry.members,
     change24hPct: basketChange(entry.members),
     spark24h: basketIndex(entry.members),

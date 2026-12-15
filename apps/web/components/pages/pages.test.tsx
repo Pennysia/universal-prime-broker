@@ -456,7 +456,6 @@ describe("/category/[slug] pages", () => {
       "Mag 7 bundle",
       'id="bundle"',
       'href="/compare?tokens=',
-      'href="/swap"',
       ...MAG7_SYMBOLS.map((sym) => `href="/t/${sym}"`),
     ]);
 

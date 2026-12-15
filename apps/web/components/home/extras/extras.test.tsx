@@ -346,7 +346,6 @@ describe("PWA manifest, robots, and sitemap", () => {
 
     for (const path of [
       "/",
-      "/swap",
       "/report",
       "/compare",
       ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
@@ -355,6 +354,7 @@ describe("PWA manifest, robots, and sitemap", () => {
     ]) {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
+    expect(urls.has("https://pennysia.com/swap")).toBe(false);
 
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);

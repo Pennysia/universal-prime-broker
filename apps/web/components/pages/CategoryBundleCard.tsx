@@ -25,6 +25,7 @@ export function CategoryBundleCard({ anchor, title, about, tokens }: CategoryBun
     .map((t) => t.symbol)
     .join(",");
   const compareHref = `/compare?tokens=${encodeURIComponent(compareSymbols)}`;
+  const tradeHref = tokenPath(tokens[0]?.symbol ?? "SOL");
   const headingId = `${anchor}-heading`;
 
   return (
@@ -43,8 +44,8 @@ export function CategoryBundleCard({ anchor, title, about, tokens }: CategoryBun
           <Link href={compareHref} className={styles["ghostLink"]}>
             Compare basket
           </Link>
-          <Link href="/swap" className={styles["ghostLink"]}>
-            Single swap →
+          <Link href={tradeHref} className={styles["ghostLink"]}>
+            Trade single →
           </Link>
         </div>
       </div>

@@ -152,7 +152,6 @@ describe("CategoryBar and RootLayout shell", () => {
 
     const moreSource = readFileSync(join(import.meta.dirname, "MoreMenu.tsx"), "utf8");
     for (const s of [
-      'href="/swap"',
       'href="/perps"',
       'href="/screener"',
       'href="/report"',
@@ -166,6 +165,7 @@ describe("CategoryBar and RootLayout shell", () => {
     }
     for (const removed of [
       'href="/"',
+      'href="/swap"',
       'href="/methodology"',
       'href="/status"',
       'href="/help"',

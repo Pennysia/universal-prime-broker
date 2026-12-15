@@ -32,7 +32,6 @@ import { Card } from "../ui/Card";
 import { WalletButton } from "../wallet/WalletButton";
 import { WalletPicker } from "../wallet/WalletPicker";
 import { amountProblem } from "./AmountInput";
-import { CrossChainIntentPanel } from "./CrossChainIntentPanel";
 import { FundsLine } from "./FundsLine";
 import { OfferTable } from "./OfferTable";
 import { OrderProgress } from "./OrderProgress";
@@ -176,120 +175,113 @@ export function TradeScreen({ initialPair }: { initialPair?: InitialPair } = {})
   const touch = () => store.touch();
 
   return (
-    <>
-      <div className={styles["layout"]}>
-        <Card title="Swap" aside={<WalletButton />}>
-          <TradeForm
-            tokens={tokens ?? []}
-            inputs={state.inputs}
+    <div className={styles["layout"]}>
+      <Card title="Swap" aside={<WalletButton />}>
+        <TradeForm
+          tokens={tokens ?? []}
+          inputs={state.inputs}
+          offer={offer}
+          rankedBy={rankedBy}
+          locked={locked}
+          onInputs={(patch) => store.setInputs(patch)}
+          onFlip={() => store.flip()}
+        />
+        {offer !== null && sell !== null && buy !== null ? (
+          <FundsLine offer={offer} sell={sell} buy={buy} meta={meta} />
+        ) : null}
+        {offer !== null && state.key !== null ? (
+          <RiskTick
             offer={offer}
-            rankedBy={rankedBy}
-            locked={locked}
-            onInputs={(patch) => store.setInputs(patch)}
-            onFlip={() => store.flip()}
+            quoteKey={state.key}
+            tick={tick}
+            disabled={locked}
+            onChange={setTick}
           />
-          {offer !== null && sell !== null && buy !== null ? (
-            <FundsLine offer={offer} sell={sell} buy={buy} meta={meta} />
-          ) : null}
-          {offer !== null && state.key !== null ? (
-            <RiskTick
-              offer={offer}
-              quoteKey={state.key}
-              tick={tick}
-              disabled={locked}
-              onChange={setTick}
-            />
-          ) : null}
-          <SwapButton state={cta} onAction={onAction} />
-          {picker ? (
-            <WalletPicker
-              wallets={wallets}
-              connecting={wallet.status === "connecting" ? wallet.name : null}
-              error={wallet.error}
-              onPick={(name) => {
-                const target = wallets.find((w) => w.name === name);
-                if (target !== undefined) void walletStore.connect(target);
-              }}
-              onCancel={() => walletStore.cancelConnect()}
-            />
-          ) : null}
-        </Card>
-        <div className={styles["column"]}>
-          {bootError !== null ? (
-            <div className={errorStyles["retryRow"]} role="alert">
-              <p className={styles["error"]}>
-                {tokensResource.error !== null
-                  ? "Could not load token list: "
-                  : "Could not load service info: "}
-                {errorCopy(bootError, "read").line}
-              </p>
-              <button type="button" className={errorStyles["secondary"]} onClick={retryBoot}>
-                Retry
+        ) : null}
+        <SwapButton state={cta} onAction={onAction} />
+        {picker ? (
+          <WalletPicker
+            wallets={wallets}
+            connecting={wallet.status === "connecting" ? wallet.name : null}
+            error={wallet.error}
+            onPick={(name) => {
+              const target = wallets.find((w) => w.name === name);
+              if (target !== undefined) void walletStore.connect(target);
+            }}
+            onCancel={() => walletStore.cancelConnect()}
+          />
+        ) : null}
+      </Card>
+      <div className={styles["column"]}>
+        {bootError !== null ? (
+          <div className={errorStyles["retryRow"]} role="alert">
+            <p className={styles["error"]}>
+              {tokensResource.error !== null
+                ? "Could not load token list: "
+                : "Could not load service info: "}
+              {errorCopy(bootError, "read").line}
+            </p>
+            <button type="button" className={errorStyles["secondary"]} onClick={retryBoot}>
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {event === null && recoveredOrderId !== null ? (
+          <div className={errorStyles["retryRow"]} role="status">
+            <p className={errorStyles["message"]}>
+              An order was still in progress before this page reloaded.
+            </p>
+            <div className={errorStyles["actions"]}>
+              <Link
+                href={orderPath(recoveredOrderId)}
+                className={errorStyles["primary"]}
+                onClick={dismissRecovered}
+              >
+                Check order
+              </Link>
+              <button type="button" className={errorStyles["secondary"]} onClick={dismissRecovered}>
+                Dismiss
               </button>
             </div>
-          ) : null}
-          {event === null && recoveredOrderId !== null ? (
-            <div className={errorStyles["retryRow"]} role="status">
-              <p className={errorStyles["message"]}>
-                An order was still in progress before this page reloaded.
-              </p>
-              <div className={errorStyles["actions"]}>
-                <Link
-                  href={orderPath(recoveredOrderId)}
-                  className={errorStyles["primary"]}
-                  onClick={dismissRecovered}
-                >
-                  Check order
-                </Link>
-                <button
-                  type="button"
-                  className={errorStyles["secondary"]}
-                  onClick={dismissRecovered}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {event !== null ? (
-            <OrderProgress
-              event={event}
+          </div>
+        ) : null}
+        {event !== null ? (
+          <OrderProgress
+            event={event}
+            tokens={lookup}
+            onConfirm={() => runner.confirmSign()}
+            onRebuild={onRebuild}
+            onDismiss={() => runner.dismiss()}
+          />
+        ) : null}
+        {event?.phase === "done" && event.order.receipt !== null ? (
+          <Receipt row={event.order.receipt.row} bookMarketOut={startedMarketOut.current} />
+        ) : null}
+        {book !== null ? (
+          <>
+            <OfferTable
+              book={book}
               tokens={lookup}
-              onConfirm={() => runner.confirmSign()}
-              onRebuild={onRebuild}
-              onDismiss={() => runner.dismiss()}
+              selectedId={offer?.id ?? null}
+              expandedId={expanded}
+              disabled={locked}
+              onSelect={(id) => {
+                touch();
+                store.select(id);
+              }}
+              onToggle={(id) => {
+                touch();
+                setExpanded((open) => (open === id ? null : id));
+              }}
             />
-          ) : null}
-          {event?.phase === "done" && event.order.receipt !== null ? (
-            <Receipt row={event.order.receipt.row} bookMarketOut={startedMarketOut.current} />
-          ) : null}
-          {book !== null ? (
-            <>
-              <OfferTable
-                book={book}
-                tokens={lookup}
-                selectedId={offer?.id ?? null}
-                expandedId={expanded}
-                disabled={locked}
-                onSelect={(id) => {
-                  touch();
-                  store.select(id);
-                }}
-                onToggle={(id) => {
-                  touch();
-                  setExpanded((open) => (open === id ? null : id));
-                }}
-              />
-              <ReferenceLine book={book} tokens={lookup} attribution={meta?.attribution ?? null} />
-            </>
-          ) : error !== null ? (
-            <p className={styles["error"]}>{errorCopy(error, "read").line}</p>
-          ) : (
-            <p className={styles["empty"]}>{state.loading ? "Quoting…" : "No offers yet"}</p>
-          )}
-        </div>
+            <ReferenceLine book={book} tokens={lookup} attribution={meta?.attribution ?? null} />
+          </>
+        ) : error !== null ? (
+          <p className={styles["error"]}>{errorCopy(error, "read").line}</p>
+        ) : (
+          <p className={styles["empty"]}>{state.loading ? "Quoting…" : "No offers yet"}</p>
+        )}
       </div>
-      <CrossChainIntentPanel />
-    </>
+    </div>
   );
 }

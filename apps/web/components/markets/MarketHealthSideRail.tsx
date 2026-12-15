@@ -126,8 +126,8 @@ export function MarketHealthSideRail({
             <p className={styles["holdingsPromptText"]}>
               No reviewed Solana balances found for this wallet yet.
             </p>
-            <Link href="/swap" className={styles["compactGhostBtn"]}>
-              Swap tokens →
+            <Link href="/t/SOL" className={styles["compactGhostBtn"]}>
+              Trade tokens →
             </Link>
           </div>
         ) : (

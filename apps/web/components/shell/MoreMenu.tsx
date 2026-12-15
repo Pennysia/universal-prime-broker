@@ -8,7 +8,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(markets|screener|news|swap|perps|report|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(markets|screener|news|perps|report|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -103,13 +103,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
             <div className={menuStyles["col"]}>
               <fieldset className={menuStyles["group"]}>
                 <legend className={menuStyles["groupLabel"]}>Trade</legend>
-                <RichLink
-                  href="/swap"
-                  label="Swap"
-                  hint="Best-price Solana spot swaps"
-                  icon={<path d="M7 7h11l-3-3M17 17H6l3 3" />}
-                  onSelect={close}
-                />
                 <RichLink
                   href="/perps"
                   label="Perps"

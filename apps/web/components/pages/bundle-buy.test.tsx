@@ -328,7 +328,8 @@ describe("CategoryBundleCard & BundleBuyCard SSR markup", () => {
     );
     expect(cardHtml).toContain('id="bundle-mag7"');
     expect(cardHtml).toContain("Compare basket");
-    expect(cardHtml).toContain('href="/swap"');
+    expect(cardHtml).toContain('href="/t/AAPLx"');
+    expect(cardHtml).toContain("Trade single");
     expect(cardHtml).toContain("$50");
     expect(cardHtml).toContain("$100");
     expect(cardHtml).toContain("$250");

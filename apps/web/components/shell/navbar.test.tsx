@@ -129,7 +129,6 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     for (const s of [
       'aria-label="More"',
       'href="/markets"',
-      'href="/swap"',
       'href="/perps"',
       'href="/screener"',
       'href="/providers"',
@@ -138,6 +137,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     ]) {
       expect(moreHtml).toContain(s);
     }
+    expect(moreHtml).not.toContain('href="/swap"');
     expect(moreHtml).toContain("linkOn");
 
     const mobileHtml = markup(<PrimaryNav pathname="/explore" variant="bottom" />);
