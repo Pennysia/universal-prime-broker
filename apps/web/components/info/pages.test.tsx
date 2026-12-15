@@ -68,8 +68,10 @@ describe("Pennysia provider catalog and pages", () => {
         <ProvidersPage />
       </ApiProvider>,
     );
-    expect(dirHtml).toContain("<h1>All venues</h1>");
+    expect(dirHtml).toContain(">All venues<");
+    expect(dirHtml).toContain(">Track record<");
     expect(dirHtml).toContain('aria-label="Live system status"');
+    expect(dirHtml).not.toContain("Delivery track record");
     expect(dirHtml).toContain("Jupiter");
     expect(dirHtml).toContain("Hashflow");
     expect(dirHtml).toContain("Raydium CPMM");

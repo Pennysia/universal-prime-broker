@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { PROVIDER_CATEGORIES, PROVIDER_PROFILES } from "../../lib/providers/catalog";
+import { cx } from "../../lib/ui/cx";
+import { DeliveryRecordCard } from "../account/DeliveryRecordCard";
 import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
 import {
   DIRECT_SOLANA_AMMS,
@@ -14,6 +16,7 @@ import {
 import { ProviderCard, ProviderListRow } from "./ProviderCard";
 import {
   buildProvidersUrl,
+  type ProvidersSectionId,
   ProvidersToolbar,
   type ProvidersViewMode,
   type ProviderTabId,
@@ -25,17 +28,20 @@ import { SystemStatusStrip } from "./SystemStatusStrip";
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface ProvidersDirectoryProps {
+  readonly initialSection?: ProvidersSectionId;
   readonly initialTab?: ProviderTabId;
   readonly initialLiveOnly?: boolean;
   readonly initialView?: ProvidersViewMode;
 }
 
-/** Providers Hub: live status strip, sticky capsule tabs, List/Cards toggle, and all 3 execution layers. */
+/** Providers Hub: status capsule, All venues | Track record switcher, sticky tabs, and 3 venue layers. */
 export function ProvidersDirectory({
+  initialSection = "venues",
   initialTab = "all",
   initialLiveOnly = false,
   initialView = "grid",
 }: ProvidersDirectoryProps = {}) {
+  const [section, setSection] = useState<ProvidersSectionId>(initialSection);
   const [tab, setTab] = useState<ProviderTabId>(initialTab);
   const [liveOnly, setLiveOnly] = useState(initialLiveOnly);
   const [view, setView] = useState<ProvidersViewMode>(initialView);
@@ -46,6 +52,7 @@ export function ProvidersDirectory({
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.search.length > 1) {
       const parsed = parseProvidersUrl(window.location.search);
+      setSection(parsed.section);
       setTab(parsed.tab);
       setLiveOnly(parsed.liveOnly);
       setView(parsed.view);
@@ -66,9 +73,14 @@ export function ProvidersDirectory({
   }, []);
 
   const syncUrl = useCallback(
-    (nextTab: ProviderTabId, nextLive: boolean, nextView: ProvidersViewMode) => {
+    (
+      nextTab: ProviderTabId,
+      nextLive: boolean,
+      nextView: ProvidersViewMode,
+      nextSection: ProvidersSectionId,
+    ) => {
       if (typeof window === "undefined") return;
-      const nextUrl = buildProvidersUrl(nextTab, nextLive, nextView);
+      const nextUrl = buildProvidersUrl(nextTab, nextLive, nextView, nextSection);
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
         window.history.replaceState(null, "", nextUrl);
       }
@@ -76,19 +88,24 @@ export function ProvidersDirectory({
     [],
   );
 
+  const selectSection = (next: ProvidersSectionId) => {
+    setSection(next);
+    syncUrl(tab, liveOnly, view, next);
+  };
+
   const selectTab = (next: ProviderTabId) => {
     setTab(next);
-    syncUrl(next, liveOnly, view);
+    syncUrl(next, liveOnly, view, section);
   };
 
   const toggleLiveOnly = (next: boolean) => {
     setLiveOnly(next);
-    syncUrl(tab, next, view);
+    syncUrl(tab, next, view, section);
   };
 
   const selectView = (next: ProvidersViewMode) => {
     setView(next);
-    syncUrl(tab, liveOnly, next);
+    syncUrl(tab, liveOnly, next, section);
   };
 
   const byId = useMemo(
@@ -153,67 +170,94 @@ export function ProvidersDirectory({
       />
 
       <header className={styles["dirHead"]}>
-        <div className={styles["dirTitleRow"]}>
-          <h1>All venues</h1>
-          <span className={styles["countPill"]}>
-            {totalVisible} {totalVisible === 1 ? "venue" : "venues"}
-          </span>
+        <h1 className={styles["srOnly"]}>
+          {section === "track-record" ? "Track record" : "All venues"}
+        </h1>
+        <div className={styles["dirTitleRow"]} role="tablist" aria-label="Providers sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "venues"}
+            className={cx(styles["dirTab"], section === "venues" && styles["dirTabActive"])}
+            onClick={() => selectSection("venues")}
+          >
+            <span>All venues</span>
+            <span className={styles["countPill"]}>
+              {totalVisible} {totalVisible === 1 ? "venue" : "venues"}
+            </span>
+          </button>
+          <span className={styles["dirDivider"]} aria-hidden="true" />
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === "track-record"}
+            className={cx(styles["dirTab"], section === "track-record" && styles["dirTabActive"])}
+            onClick={() => selectSection("track-record")}
+          >
+            Track record
+          </button>
         </div>
       </header>
 
-      <ProvidersToolbar
-        tab={tab}
-        query={query}
-        liveOnly={liveOnly}
-        view={view}
-        onSelectTab={selectTab}
-        onQuery={setQuery}
-        onLiveOnly={toggleLiveOnly}
-        onView={selectView}
-      />
-
-      {totalVisible === 0 ? (
-        <div className={styles["empty"]}>
-          {q !== ""
-            ? "No provider matches your search. Try another name or category."
-            : "No live venues match the current filter right now."}
-        </div>
+      {section === "track-record" ? (
+        <DeliveryRecordCard />
       ) : (
         <>
-          {visibleSpotCategories.map(({ category, members }) => (
-            <section
-              key={category.id}
-              className={styles["section"]}
-              aria-labelledby={`cat-${category.id}`}
-            >
-              <div className={styles["catHead"]}>
-                <h2 id={`cat-${category.id}`}>
-                  {category.label} <span className={styles["count"]}>{members.length}</span>
-                </h2>
-                <p>{category.about}</p>
-              </div>
-              <ul className={view === "list" ? styles["list"] : styles["cards"]}>
-                {members.map((profile) => (
-                  <li key={profile.id}>
-                    {view === "list" ? (
-                      <ProviderListRow profile={profile} view={byId.get(profile.id)} />
-                    ) : (
-                      <ProviderCard profile={profile} view={byId.get(profile.id)} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-
-          <ExecutionLayers
-            perpsVenues={perpsVenues}
-            showDirect={showDirect}
-            showPerps={showPerps}
+          <ProvidersToolbar
+            tab={tab}
             query={query}
             liveOnly={liveOnly}
             view={view}
+            onSelectTab={selectTab}
+            onQuery={setQuery}
+            onLiveOnly={toggleLiveOnly}
+            onView={selectView}
           />
+
+          {totalVisible === 0 ? (
+            <div className={styles["empty"]}>
+              {q !== ""
+                ? "No provider matches your search. Try another name or category."
+                : "No live venues match the current filter right now."}
+            </div>
+          ) : (
+            <>
+              {visibleSpotCategories.map(({ category, members }) => (
+                <section
+                  key={category.id}
+                  className={styles["section"]}
+                  aria-labelledby={`cat-${category.id}`}
+                >
+                  <div className={styles["catHead"]}>
+                    <h2 id={`cat-${category.id}`}>
+                      {category.label} <span className={styles["count"]}>{members.length}</span>
+                    </h2>
+                    <p>{category.about}</p>
+                  </div>
+                  <ul className={view === "list" ? styles["list"] : styles["cards"]}>
+                    {members.map((profile) => (
+                      <li key={profile.id}>
+                        {view === "list" ? (
+                          <ProviderListRow profile={profile} view={byId.get(profile.id)} />
+                        ) : (
+                          <ProviderCard profile={profile} view={byId.get(profile.id)} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+
+              <ExecutionLayers
+                perpsVenues={perpsVenues}
+                showDirect={showDirect}
+                showPerps={showPerps}
+                query={query}
+                liveOnly={liveOnly}
+                view={view}
+              />
+            </>
+          )}
         </>
       )}
 

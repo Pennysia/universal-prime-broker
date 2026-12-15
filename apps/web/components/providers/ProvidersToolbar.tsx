@@ -9,6 +9,7 @@ import styles from "./providers.module.css";
 
 export type ProviderTabId = "all" | "aggregator" | "rfq" | "amm" | "direct" | "perps";
 export type ProvidersViewMode = "list" | "grid";
+export type ProvidersSectionId = "venues" | "track-record";
 
 export const PROVIDER_TABS: readonly {
   readonly id: ProviderTabId;
@@ -25,15 +26,18 @@ export const PROVIDER_TABS: readonly {
 const TAB_SET: ReadonlySet<string> = new Set(PROVIDER_TABS.map((t) => t.id));
 
 export function parseProvidersUrl(search: string): {
+  readonly section: ProvidersSectionId;
   readonly tab: ProviderTabId;
   readonly liveOnly: boolean;
   readonly view: ProvidersViewMode;
 } {
   const qs = new URLSearchParams(search);
+  const rawSection = (qs.get("section") ?? "").trim().toLowerCase();
   const rawTab = (qs.get("tab") ?? "").trim().toLowerCase();
   const rawLive = (qs.get("live") ?? "").trim().toLowerCase();
   const rawView = (qs.get("view") ?? "").trim().toLowerCase();
   return {
+    section: rawSection === "track-record" ? "track-record" : "venues",
     tab: TAB_SET.has(rawTab) ? (rawTab as ProviderTabId) : "all",
     liveOnly: rawLive === "1" || rawLive === "true",
     view: rawView === "list" ? "list" : "grid",
@@ -44,11 +48,16 @@ export function buildProvidersUrl(
   tab: ProviderTabId,
   liveOnly: boolean,
   view: ProvidersViewMode = "grid",
+  section: ProvidersSectionId = "venues",
 ): string {
   const qs = new URLSearchParams();
-  if (tab !== "all") qs.set("tab", tab);
-  if (liveOnly) qs.set("live", "1");
-  if (view === "list") qs.set("view", "list");
+  if (section === "track-record") {
+    qs.set("section", "track-record");
+  } else {
+    if (tab !== "all") qs.set("tab", tab);
+    if (liveOnly) qs.set("live", "1");
+    if (view === "list") qs.set("view", "list");
+  }
   const q = qs.toString();
   return q.length > 0 ? `/providers?${q}` : "/providers";
 }

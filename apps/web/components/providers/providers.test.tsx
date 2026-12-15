@@ -12,22 +12,34 @@ import { buildProvidersUrl, parseProvidersUrl } from "./ProvidersToolbar";
 describe("/providers 3-layer hub", () => {
   it("renders all 43 spot providers, direct AMMs, 8 perps venues, sticky category tabs, and Cards/List toggle with zero inline styles", () => {
     expect(parseProvidersUrl("?tab=perps&live=1")).toEqual({
+      section: "venues",
       tab: "perps",
       liveOnly: true,
       view: "grid",
     });
     expect(parseProvidersUrl("?tab=amm&view=list")).toEqual({
+      section: "venues",
       tab: "amm",
       liveOnly: false,
       view: "list",
     });
+    expect(parseProvidersUrl("?section=track-record")).toEqual({
+      section: "track-record",
+      tab: "all",
+      liveOnly: false,
+      view: "grid",
+    });
     expect(parseProvidersUrl("?tab=invalid")).toEqual({
+      section: "venues",
       tab: "all",
       liveOnly: false,
       view: "grid",
     });
     expect(buildProvidersUrl("perps", true)).toBe("/providers?tab=perps&live=1");
     expect(buildProvidersUrl("perps", false, "list")).toBe("/providers?tab=perps&view=list");
+    expect(buildProvidersUrl("all", false, "grid", "track-record")).toBe(
+      "/providers?section=track-record",
+    );
     expect(buildProvidersUrl("all", false)).toBe("/providers");
 
     const html = markup(
@@ -35,8 +47,10 @@ describe("/providers 3-layer hub", () => {
         <ProvidersDirectory />
       </ApiProvider>,
     );
-    expect(html).toContain("<h1>All venues</h1>");
+    expect(html).toContain(">All venues<");
+    expect(html).toContain(">Track record<");
     expect(html).toContain('aria-label="Live system status"');
+    expect(html).not.toContain("Delivery track record");
     expect(html).toContain('aria-label="Filter providers by category"');
     expect(html).toContain('aria-label="Provider layout"');
     expect(html).toContain('data-active="grid"');
@@ -90,6 +104,15 @@ describe("/providers 3-layer hub", () => {
     expect(perpsOnlyHtml).not.toContain("Direct on-chain Solana AMMs");
     expect(perpsOnlyHtml).not.toContain("Raydium CPMM");
     expect(perpsOnlyHtml).not.toMatch(/ style\s*=/);
+
+    const trackHtml = markup(
+      <ApiProvider>
+        <ProvidersDirectory initialSection="track-record" />
+      </ApiProvider>,
+    );
+    expect(trackHtml).toContain("Delivery track record");
+    expect(trackHtml).not.toContain('aria-label="Filter providers by category"');
+    expect(trackHtml).not.toMatch(/ style\s*=/);
   });
 
   it("maps every spot provider, direct AMM, and perps venue to an existing self-hosted brand PNG", () => {
