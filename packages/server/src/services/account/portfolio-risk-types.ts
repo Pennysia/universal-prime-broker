@@ -57,6 +57,7 @@ export interface PortfolioHoldingRisk {
   readonly supplyReason: string | null;
   readonly mintAuthority: AuthorityFlag;
   readonly freezeAuthority: AuthorityFlag;
+  readonly regulatedIssuer?: boolean;
   readonly isHoneypot: HoneypotFlag;
   readonly gtScore: number | null;
   readonly top10HolderPct: number | null;
@@ -194,6 +195,7 @@ export function evaluateHoldingFlags(input: {
   readonly nonCirculatingOverhangPct: number | null;
   readonly mintAuthority: AuthorityFlag;
   readonly freezeAuthority: AuthorityFlag;
+  readonly isRegulatedIssuer?: boolean;
   readonly isHoneypot: HoneypotFlag;
   readonly gtScore: number | null;
   readonly rugCheck: PortfolioRugCheckSummary | null;
@@ -201,6 +203,7 @@ export function evaluateHoldingFlags(input: {
   const flags: string[] = [];
   let high = false;
   let medium = false;
+  const regulated = input.isRegulatedIssuer === true;
   const hasAnySignal =
     input.nonCirculatingOverhangPct !== null ||
     input.mintAuthority !== null ||
@@ -213,11 +216,11 @@ export function evaluateHoldingFlags(input: {
     flags.push("Honeypot flagged");
     high = true;
   }
-  if (input.mintAuthority === "yes") {
+  if (!regulated && input.mintAuthority === "yes") {
     flags.push("Mint authority active");
     high = true;
   }
-  if (input.freezeAuthority === "yes") {
+  if (!regulated && input.freezeAuthority === "yes") {
     flags.push("Freeze authority active");
     high = true;
   }

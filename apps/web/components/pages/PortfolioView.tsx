@@ -23,7 +23,6 @@ import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { PortfolioInsights } from "./PortfolioInsights";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
-import { PrimeEquityBanner } from "./PrimeEquityBanner";
 import { ProfileCredentialsCard } from "./ProfileCredentialsCard";
 import styles from "./pages.module.css";
 import { fetchPortfolioNews } from "./portfolio-bag-intel";
@@ -177,20 +176,15 @@ export function PortfolioView({
         <h2 className={styles["pfSectionHeading"]}>Portfolio</h2>
         {connectedAddress !== null ? (
           <>
-            <PrimeEquityBanner
-              wallet={connectedAddress}
-              refreshKey={refreshKey}
-              fetchFn={fetchFn}
+            <UnifiedSummaryStrip
+              summary={summary}
+              perpsAccount={perpsAccount}
+              perpsLoading={perpsLoading}
             />
             <PortfolioPnlStrip
               wallet={connectedAddress}
               intel={intel.walletIntel}
               loading={intel.intelLoading}
-            />
-            <UnifiedSummaryStrip
-              summary={summary}
-              perpsAccount={perpsAccount}
-              perpsLoading={perpsLoading}
             />
             <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
           </>

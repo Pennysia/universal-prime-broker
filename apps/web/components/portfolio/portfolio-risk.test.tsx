@@ -148,12 +148,24 @@ const SAMPLE_INTEL: WalletIntelWire = {
 };
 
 describe("Portfolio PnL strip, Overhang/Risk Radar, and enriched HoldingBriefDrawer", () => {
-  it("renders PortfolioPnlStrip with realized/unrealized PnL and links to /wallet/[addr]", () => {
+  it("renders PortfolioPnlStrip with realized/unrealized PnL and human-readable error states", () => {
     const html = markup(<PortfolioPnlStrip wallet={WALLET} intel={SAMPLE_INTEL} />);
-    expect(html).toContain("SPL Wallet PnL");
+    expect(html).toContain("On-chain PnL");
     expect(html).toContain("75.0%");
     expect(html).toContain(`href="/wallet/${WALLET}"`);
     expect(html).not.toMatch(/ style\s*=/);
+
+    const errHtml = markup(
+      <PortfolioPnlStrip
+        wallet={WALLET}
+        intel={{
+          ...SAMPLE_INTEL,
+          errors: { pnl: "bad_response", balances: null, transfers: null },
+        }}
+      />,
+    );
+    expect(errHtml).not.toContain("bad_response");
+    expect(errHtml).toContain("temporarily unavailable");
 
     const tierHtml = markup(
       <PortfolioPnlStrip
@@ -174,7 +186,7 @@ describe("Portfolio PnL strip, Overhang/Risk Radar, and enriched HoldingBriefDra
 
   it("renders PortfolioRiskRadar with overhang %, top locked wallet, flags, and 1-click Hedge on Perps", () => {
     const html = markup(<PortfolioRiskRadar risk={SAMPLE_RISK_RESPONSE} />);
-    expect(html).toContain("Supply Overhang");
+    expect(html).toContain("Holdings safety");
     expect(html).toContain("48.5%");
     expect(html).toContain("Foundation Treasury (22.4%)");
     expect(html).toContain("Freeze authority active");

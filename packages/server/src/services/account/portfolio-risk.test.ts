@@ -314,4 +314,77 @@ describe("GET /api/v1/account/risk", () => {
     expect(body.summary.totalHoldings).toBe(12);
     expect(body.holdings).toHaveLength(10);
   });
+
+  it("rates verified regulated stablecoins like USDT as low risk despite active issuer mint/freeze authorities", async () => {
+    const clock = fixedClock(NOW);
+    const USDT_MINT = mint("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
+    const usdtToken: TokenInfo = {
+      mint: USDT_MINT,
+      symbol: "USDT",
+      name: "Tether USD",
+      decimals: 6,
+      program: "spl-token",
+      coingeckoId: "tether",
+      logoUrl: null,
+      referencePool: null,
+    };
+    const usdtInfo: SolanaOnchainTokenInfo = {
+      mint: USDT_MINT,
+      name: "Tether USD",
+      symbol: "USDT",
+      decimals: 6,
+      coingeckoCoinId: "tether",
+      gtScore: 79,
+      gtScoreDetails: null,
+      mintAuthority: "yes",
+      freezeAuthority: "yes",
+      isHoneypot: "no",
+      holdersCount: 5_000_000,
+      holderDistribution: null,
+      imageUrl: null,
+      description: null,
+      websites: [],
+      twitterHandle: null,
+      telegramHandle: null,
+      discordUrl: null,
+      observedAt: NOW,
+    };
+    const usdtSupply: CoinSupplyBreakdownData = {
+      id: "tether",
+      symbol: "USDT",
+      name: "Tether USD",
+      circulatingSupply: 96_900_000_000,
+      totalSupply: 100_000_000_000,
+      outstandingSupply: 100_000_000_000,
+      nonCirculatingSupply: 3_100_000_000,
+      lastUpdated: "2026-12-15T10:00:00Z",
+      wallets: [],
+      observedAt: NOW,
+    };
+    const route = createPortfolioRiskRoute({
+      clock,
+      tokens: [usdtToken],
+      loadPortfolio: async () => ({
+        wallet: OWNER,
+        totalUsd: 2.49,
+        holdings: [holding(usdtToken, 2.49)],
+        unpricedCount: 0,
+        recentOrders: [],
+        fetchedAt: NOW,
+      }),
+      coingecko: {
+        coinSupplyBreakdown: async () => ({ ok: true, value: usdtSupply }),
+        solanaTokenInfo: { load: async () => ({ ok: true, value: usdtInfo }) },
+      },
+      fetch: async () => new Response("not found", { status: 404 }),
+    });
+    const app = routeHarness([route], { clock, log: captureLog(), timers: fakeTimers(clock) });
+    const res = await app.fetch(`/api/v1/account/risk?wallet=${OWNER}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as PortfolioRiskResponse;
+    expect(body.summary.authorityRiskCount).toBe(0);
+    expect(body.holdings[0]?.regulatedIssuer).toBe(true);
+    expect(body.holdings[0]?.severity).toBe("low");
+    expect(body.holdings[0]?.flags).toEqual([]);
+  });
 });

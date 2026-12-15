@@ -164,3 +164,24 @@ export function walletTokenHref(
 export function walletProfilerHref(addr: string): string {
   return `/wallet/${encodeURIComponent(addr)}`;
 }
+
+/** Maps raw server/CoinGecko error codes into concise, human-readable status copy. */
+export function formatWalletIntelError(
+  reason: string | null,
+  tierRequired: boolean,
+): string | null {
+  if (tierRequired) return ANALYST_TIER_REQUIRED_COPY;
+  if (reason === null) return null;
+  const key = reason.trim().toLowerCase();
+  if (key.length === 0) return null;
+  if (key === "not_found" || key === "no_data") {
+    return "No on-chain swap PnL history found for this wallet yet.";
+  }
+  if (key === "rate_limited") {
+    return "On-chain PnL is temporarily rate-limited — try again shortly.";
+  }
+  if (key === "bad_response" || key === "unreachable" || key === "timeout" || key === "upstream") {
+    return "On-chain PnL is temporarily unavailable for this wallet.";
+  }
+  return reason;
+}

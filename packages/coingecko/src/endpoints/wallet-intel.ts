@@ -84,14 +84,14 @@ const mintOf = (v: unknown): Mint | null => {
 export const walletPnlRequest = (addr: Wallet): CgCallRequest => ({
   host: "onchain",
   path: `/wallets/${addr}/pnl`,
-  query: {},
+  query: { networks: "solana" },
   endpoint: "CG onchain/wallets/pnl",
 });
 
 export const walletBalancesRequest = (addr: Wallet): CgCallRequest => ({
   host: "onchain",
   path: `/wallets/${addr}/balances`,
-  query: {},
+  query: { networks: "solana" },
   endpoint: "CG onchain/wallets/balances",
 });
 

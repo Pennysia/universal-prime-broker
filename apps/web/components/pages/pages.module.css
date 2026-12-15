@@ -174,9 +174,9 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 

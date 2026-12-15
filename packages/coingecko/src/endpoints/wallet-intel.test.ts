@@ -102,10 +102,10 @@ const TRANSFERS_BODY = {
 describe("coingecko wallet-intel endpoints", () => {
   it("builds Analyst on-chain URLs for pnl, balances, and solana transfers", () => {
     expect(routeOf("analyst", walletPnlRequest(ADDR))).toBe(
-      `GET https://pro-api.coingecko.com/api/v3/onchain/wallets/${ADDR}/pnl`,
+      `GET https://pro-api.coingecko.com/api/v3/onchain/wallets/${ADDR}/pnl?networks=solana`,
     );
     expect(routeOf("analyst", walletBalancesRequest(ADDR))).toBe(
-      `GET https://pro-api.coingecko.com/api/v3/onchain/wallets/${ADDR}/balances`,
+      `GET https://pro-api.coingecko.com/api/v3/onchain/wallets/${ADDR}/balances?networks=solana`,
     );
     expect(routeOf("analyst", walletTransfersRequest(ADDR))).toBe(
       `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/wallets/${ADDR}/transfers`,

@@ -13,6 +13,7 @@ import {
   type Wallet,
 } from "@upb/core/model/amount";
 import type { Clock, FetchFn } from "@upb/core/model/runtime";
+import { isRegulatedIssuerAsset } from "@upb/core/screener-gates";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { json } from "../../http/respond";
 import type { Route, Schema } from "../../http/types";
@@ -211,6 +212,7 @@ export function createPortfolioRiskRoute(
     const overhang = extractSupplyOverhang(supplyData);
     const mintAuthority = info?.mintAuthority ?? null;
     const freezeAuthority = info?.freezeAuthority ?? null;
+    const regulatedIssuer = isRegulatedIssuerAsset(token);
     const isHoneypot = info?.isHoneypot ?? null;
     const gtScore = info?.gtScore ?? null;
     const top10HolderPct = info?.holderDistribution?.top10Pct ?? null;
@@ -219,6 +221,7 @@ export function createPortfolioRiskRoute(
       nonCirculatingOverhangPct: overhang.nonCirculatingOverhangPct,
       mintAuthority,
       freezeAuthority,
+      isRegulatedIssuer: regulatedIssuer,
       isHoneypot,
       gtScore,
       rugCheck,
@@ -233,6 +236,7 @@ export function createPortfolioRiskRoute(
       supplyReason,
       mintAuthority,
       freezeAuthority,
+      regulatedIssuer,
       isHoneypot,
       gtScore,
       top10HolderPct,
@@ -277,7 +281,8 @@ export function createPortfolioRiskRoute(
           ).length,
           authorityRiskCount: audited.filter(
             (h) =>
-              h.mintAuthority === "yes" || h.freezeAuthority === "yes" || h.isHoneypot === "yes",
+              h.isHoneypot === "yes" ||
+              (!h.regulatedIssuer && (h.mintAuthority === "yes" || h.freezeAuthority === "yes")),
           ).length,
           rugDangerCount: audited.filter((h) => h.rugCheck !== null && h.rugCheck.dangerCount > 0)
             .length,

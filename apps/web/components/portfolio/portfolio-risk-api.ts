@@ -44,6 +44,7 @@ export interface PortfolioHoldingRiskWire {
   readonly supplyReason: string | null;
   readonly mintAuthority: "yes" | "no" | null;
   readonly freezeAuthority: "yes" | "no" | null;
+  readonly regulatedIssuer?: boolean;
   readonly isHoneypot: "yes" | "no" | "unknown" | null;
   readonly gtScore: number | null;
   readonly top10HolderPct: number | null;

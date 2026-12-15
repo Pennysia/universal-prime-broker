@@ -24,15 +24,20 @@ function severityPillClass(severity: PortfolioHoldingRiskWire["severity"]): stri
   return styles["pillMuted"] ?? "";
 }
 
-/** Supply Overhang, Authority Risk & 1-Click Perp Hedge Radar strip for `/portfolio`. */
+function severityLabel(severity: PortfolioHoldingRiskWire["severity"]): string {
+  if (severity === "high") return "High risk";
+  if (severity === "medium") return "Caution";
+  if (severity === "low") return "Low risk";
+  return "Unverified";
+}
+
+/** Clean holdings safety, supply overhang, and perp-hedge summary strip for `/profile`. */
 export function PortfolioRiskRadar({ risk, loading = false }: PortfolioRiskRadarProps) {
   if (risk === null) {
     if (!loading) return null;
     return (
-      <section className={styles["card"]} aria-label="Portfolio overhang and risk radar">
-        <p className={styles["loadingNote"]}>
-          Auditing supply overhang, authorities &amp; perp hedges…
-        </p>
+      <section className={styles["card"]} aria-label="Holdings safety">
+        <p className={styles["loadingNote"]}>Checking holdings safety &amp; supply overhang…</p>
       </section>
     );
   }
@@ -40,6 +45,9 @@ export function PortfolioRiskRadar({ risk, loading = false }: PortfolioRiskRadar
   if (risk.holdings.length === 0) return null;
 
   const { summary } = risk;
+  const warningCount = risk.holdings.filter(
+    (h) => h.severity === "high" || h.severity === "medium",
+  ).length;
   const spotlight = [...risk.holdings]
     .sort((a, b) => {
       const rank = { high: 3, medium: 2, low: 1, unknown: 0 };
@@ -50,83 +58,92 @@ export function PortfolioRiskRadar({ risk, loading = false }: PortfolioRiskRadar
     .slice(0, 5);
 
   return (
-    <section className={styles["card"]} aria-label="Portfolio overhang and risk radar">
+    <section className={styles["card"]} aria-label="Holdings safety">
       <div className={styles["head"]}>
         <div className={styles["headLeft"]}>
-          <h2 className={styles["title"]}>Supply Overhang &amp; Authority Risk Radar</h2>
+          <h3 className={styles["title"]}>Holdings safety</h3>
           <span className={styles["sub"]}>
-            Top {summary.auditedCount} holdings · {summary.highOverhangCount} high overhang ·{" "}
-            {summary.authorityRiskCount} authority · {summary.hedgeableCount} perp-hedgeable
+            {summary.auditedCount} audited ·{" "}
+            {warningCount === 0
+              ? "No risk flags"
+              : `${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`}
           </span>
         </div>
       </div>
 
       <ul className={styles["radarList"]}>
-        {spotlight.map((row) => (
-          <li key={row.mint} className={styles["radarRow"]}>
-            <div className={styles["radarMain"]}>
-              <div className={styles["radarTokenLine"]}>
-                <Link href={tokenPath(row.symbol)} className={styles["symLink"]}>
-                  {row.symbol}
-                </Link>
-                <span className={cx(styles["sevPill"], severityPillClass(row.severity))}>
-                  {row.severity === "unknown" ? "Unverified" : row.severity}
-                </span>
-                <span className={styles["metaText"]}>
-                  Overhang: <strong>{formatOverhangPct(row.nonCirculatingOverhangPct)}</strong>
-                </span>
-                {row.gtScore !== null ? (
-                  <span className={styles["metaText"]}>GT {Math.round(row.gtScore)}</span>
-                ) : null}
-              </div>
-
-              <div className={styles["flagRow"]}>
-                {row.topNonCirculatingWallet !== null ? (
-                  <span className={styles["flagChip"]}>
-                    Top locked: {row.topNonCirculatingWallet.label}
-                    {row.topNonCirculatingWallet.pctOfTotal !== null
-                      ? ` (${row.topNonCirculatingWallet.pctOfTotal.toFixed(1)}%)`
-                      : ""}
+        {spotlight.map((row) => {
+          const hasRegulatedAuthority =
+            row.regulatedIssuer === true &&
+            (row.mintAuthority === "yes" || row.freezeAuthority === "yes");
+          return (
+            <li key={row.mint} className={styles["radarRow"]}>
+              <div className={styles["radarMain"]}>
+                <div className={styles["radarTokenLine"]}>
+                  <Link href={tokenPath(row.symbol)} className={styles["symLink"]}>
+                    {row.symbol}
+                  </Link>
+                  <span className={cx(styles["sevPill"], severityPillClass(row.severity))}>
+                    {severityLabel(row.severity)}
                   </span>
-                ) : null}
-                {row.flags.length > 0 ? (
-                  row.flags.map((flag) => (
-                    <span
-                      key={flag}
-                      className={cx(
-                        styles["flagChip"],
-                        row.severity === "high" ? styles["flagDanger"] : styles["flagWarn"],
-                      )}
-                    >
-                      {flag}
+                  {row.nonCirculatingOverhangPct !== null ? (
+                    <span className={styles["metaText"]}>
+                      Overhang {formatOverhangPct(row.nonCirculatingOverhangPct)}
                     </span>
-                  ))
-                ) : row.nonCirculatingOverhangPct === null && row.mintAuthority === null ? (
-                  <span className={styles["metaText"]}>
-                    Supply breakdown &amp; authority audit unavailable
-                  </span>
-                ) : (
-                  <span className={styles["safeText"]}>No active authority or rug flags</span>
-                )}
-              </div>
-            </div>
+                  ) : null}
+                  {row.gtScore !== null ? (
+                    <span className={styles["metaText"]}>GT {Math.round(row.gtScore)}</span>
+                  ) : null}
+                </div>
 
-            <div className={styles["radarRight"]}>
+                <div className={styles["flagRow"]}>
+                  {row.topNonCirculatingWallet !== null ? (
+                    <span className={styles["flagChip"]}>
+                      Top locked: {row.topNonCirculatingWallet.label}
+                      {row.topNonCirculatingWallet.pctOfTotal !== null
+                        ? ` (${row.topNonCirculatingWallet.pctOfTotal.toFixed(1)}%)`
+                        : ""}
+                    </span>
+                  ) : null}
+                  {row.flags.length > 0 ? (
+                    row.flags.map((flag) => (
+                      <span
+                        key={flag}
+                        className={cx(
+                          styles["flagChip"],
+                          row.severity === "high" ? styles["flagDanger"] : styles["flagWarn"],
+                        )}
+                      >
+                        {flag}
+                      </span>
+                    ))
+                  ) : hasRegulatedAuthority ? (
+                    <span className={styles["safeText"]}>
+                      Verified regulated issuer · mint &amp; freeze managed by issuer
+                    </span>
+                  ) : row.nonCirculatingOverhangPct === null && row.mintAuthority === null ? (
+                    <span className={styles["metaText"]}>
+                      Supply breakdown &amp; authority audit unavailable
+                    </span>
+                  ) : (
+                    <span className={styles["safeText"]}>No active authority or rug flags</span>
+                  )}
+                </div>
+              </div>
+
               {row.perpHedge !== null ? (
-                <>
+                <div className={styles["radarRight"]}>
                   <span className={styles["hedgeMeta"]}>
                     {formatShortHedgeBadge(row.perpHedge)}
                   </span>
                   <Link href={perpShortHedgeHref(row.symbol)} className={styles["hedgeBtn"]}>
                     Hedge on Perps →
                   </Link>
-                </>
-              ) : (
-                <span className={styles["metaText"]}>No perp hedge venue</span>
-              )}
-            </div>
-          </li>
-        ))}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
