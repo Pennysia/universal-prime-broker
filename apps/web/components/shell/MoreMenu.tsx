@@ -118,18 +118,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
-                  href="/explore?tab=rankings"
-                  label="Rankings"
-                  hint="Top 10 trending, gainers, losers & new"
-                  icon={
-                    <>
-                      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
-                      <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
-                    </>
-                  }
-                  onSelect={close}
-                />
-                <RichLink
                   href="/report"
                   label="Fill Report"
                   hint="Audit past swap execution"
@@ -163,13 +151,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   label="Compare"
                   hint="Compare up to four tokens side by side"
                   icon={<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />}
-                  onSelect={close}
-                />
-                <RichLink
-                  href="/explore?tab=providers"
-                  label="Providers"
-                  hint="Venues, live quoting & feed health"
-                  icon={<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />}
                   onSelect={close}
                 />
                 <RichLink

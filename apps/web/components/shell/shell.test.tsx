@@ -155,11 +155,9 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const s of [
       'href="/perps"',
       'href="/screener"',
-      'href="/explore?tab=rankings"',
       'href="/report"',
       'href="/markets"',
       'href="/compare"',
-      'href="/explore?tab=providers"',
       'href="/faq"',
       "Research &amp; Info",
     ]) {
@@ -168,6 +166,8 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const removed of [
       'href="/"',
       'href="/swap"',
+      'href="/explore?tab=rankings"',
+      'href="/explore?tab=providers"',
       'href="/methodology"',
       'href="/status"',
       'href="/help"',
