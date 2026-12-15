@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
+import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
 import { cx } from "../../lib/ui/cx";
 import type { ExploreSort } from "../home/MarketTools";
 import { TokenCard } from "../home/TokenCard";
@@ -108,7 +109,7 @@ export function ExplorePageView({
   };
 
   const reviewedEnriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
-  const catalog = useExpandedCatalog(reviewedEnriched);
+  const catalog = usePerpsEnrichedTokens(useExpandedCatalog(reviewedEnriched));
   const visible = useMemo(() => {
     const base = filterAndOrderExploreTokens(catalog, {
       feed: "all",

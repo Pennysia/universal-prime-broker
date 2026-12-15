@@ -5,6 +5,7 @@ import {
   formatCompactCount,
   formatUsd,
 } from "../../lib/market/catalog";
+import { formatMaxLeverageBadge } from "../../lib/perps/token-perps";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { formatDecimalUsd } from "../markets/markets-model";
@@ -49,6 +50,7 @@ export function TokenCard({
   const launchpad = token.launchpad ?? null;
   const href = isVerified ? tokenPath(token.symbol) : tokenPath(token.mint);
   const gateCounts = launchpad ? launchpadGateCounts(launchpad) : null;
+  const maxLev = formatMaxLeverageBadge(token.perps);
 
   return (
     <div className={cx(styles["wrap"], edgeToEdge && styles["edge"])}>
@@ -69,7 +71,14 @@ export function TokenCard({
                 />
               ) : null}
             </span>
-            <span className={styles["sym"]}>{token.symbol}</span>
+            <span className={styles["symRow"]}>
+              <span className={styles["sym"]}>{token.symbol}</span>
+              {maxLev !== null ? (
+                <span className={styles["levBadge"]} title={`Up to ${maxLev} perpetual leverage`}>
+                  {maxLev}
+                </span>
+              ) : null}
+            </span>
           </span>
         </span>
 

@@ -13,6 +13,7 @@ import {
 } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
+import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
 import { Explore } from "./Explore";
 import { FeaturedArticlesPanel } from "./FeaturedArticlesPanel";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -68,7 +69,7 @@ export function Storefront() {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const intelligence = useMarketIntelligence();
   const reviewed = useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]);
-  const expandedTokens = useExpandedCatalog(reviewed);
+  const expandedTokens = usePerpsEnrichedTokens(useExpandedCatalog(reviewed));
 
   return (
     <StorefrontView

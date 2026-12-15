@@ -10,6 +10,8 @@ export type ListSortKey =
   | "change24h"
   | "marketCap"
   | "volume24h"
+  | "openInterest"
+  | "funding"
   | "buyShare"
   | "liquidity"
   | "holders";
@@ -24,6 +26,8 @@ export const LIST_SORT_LABELS: Readonly<Record<ListSortKey, string>> = {
   change24h: "24h%",
   marketCap: "Market cap",
   volume24h: "Volume 24h",
+  openInterest: "Open Interest",
+  funding: "Funding",
   buyShare: "Buy Flow",
   liquidity: "Liquidity",
   holders: "Holders",
@@ -34,6 +38,8 @@ const METRIC: Readonly<Record<ListSortKey, (t: EnrichedToken) => number | null>>
   change24h: (t) => t.change24hPct,
   marketCap: (t) => t.marketCapUsd,
   volume24h: (t) => t.volume24hUsd,
+  openInterest: (t) => t.perps?.totalOpenInterestUsd ?? null,
+  funding: (t) => t.perps?.fundingRateHourlyBps ?? null,
   buyShare: (t) => t.buySharePct,
   liquidity: (t) => t.liquidityUsd,
   holders: (t) => t.holders,

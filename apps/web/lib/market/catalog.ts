@@ -1,11 +1,8 @@
-/**
- * Client-safe market catalog helpers: token classification, display formatting, and pure
- * market analytics over reviewed tokens paired with live market snapshots.
- */
-
+/** Client-safe market catalog helpers: classification, formatting, and market analytics. */
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { LaunchpadToken } from "../../components/markets/types";
+import type { TokenPerpsSummary } from "../perps/token-perps";
 import {
   CATEGORY_BY_SYMBOL,
   categoryLabelOf,
@@ -58,9 +55,9 @@ export interface EnrichedToken
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
   readonly sparkline24h: readonly number[] | null;
-  /** True for reviewed verified tokens; false for unverified launchpad discoveries. */
   readonly verified?: boolean;
   readonly launchpad?: LaunchpadToken | null;
+  readonly perps?: TokenPerpsSummary | null;
 }
 
 type MarketLookup =

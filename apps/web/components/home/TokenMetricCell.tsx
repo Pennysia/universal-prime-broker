@@ -16,12 +16,15 @@ import {
   LiquidityPopover,
   ProvidersPopover,
 } from "./TokenOnchainPopovers";
+import { FundingPopover, OpenInterestPopover } from "./TokenPerpsPopovers";
 
 export type TokenMetricKind =
   | "price"
   | "change"
   | "mcap"
   | "volume"
+  | "openInterest"
+  | "funding"
   | "buyFlow"
   | "liquidity"
   | "holders"
@@ -37,6 +40,8 @@ const CELL_META: Readonly<
   change: { title: "Price change", align: "center" },
   mcap: { title: "Market cap", align: "center" },
   volume: { title: "24h volume", align: "center" },
+  openInterest: { title: "Open interest", align: "center", wide: true },
+  funding: { title: "Funding rate", align: "center", wide: true },
   buyFlow: { title: "Buy flow", align: "center" },
   liquidity: { title: "Liquidity", align: "right" },
   holders: { title: "Holders", align: "right" },
@@ -70,6 +75,10 @@ export function TokenMetricCell({
         return <MarketCapPopover token={token} />;
       case "volume":
         return <VolumePopover token={token} />;
+      case "openInterest":
+        return <OpenInterestPopover token={token} />;
+      case "funding":
+        return <FundingPopover token={token} />;
       case "buyFlow":
         return <BuyFlowPopover token={token} />;
       case "liquidity":

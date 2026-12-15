@@ -8,6 +8,7 @@ import {
   formatCompactCount,
   formatUsd,
 } from "../../lib/market/catalog";
+import { formatFundingHourlyPct, formatMaxLeverageBadge } from "../../lib/perps/token-perps";
 import { tokenPath } from "../../lib/providers/catalog";
 import { eligibleProvidersForToken } from "../../lib/providers/token-eligibility";
 import { cx } from "../../lib/ui/cx";
@@ -22,15 +23,14 @@ import {
 } from "../pages/explore-launchpad";
 import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { ProviderLogoStack } from "../ui/ProviderLogoStack";
-import { SortTriangles } from "../ui/SortTriangles";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenList.module.css";
-import { TokenMetricCell } from "./TokenMetricCell";
+import { TokenListHeader } from "./TokenListHeader";
+import { TokenMetricCell, type TokenMetricKind } from "./TokenMetricCell";
 import {
-  LIST_SORT_LABELS,
   type ListColumnSort,
   type ListSortKey,
   nextListSort,
@@ -39,39 +39,6 @@ import {
 
 export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
 export const LIST_DOT_GRID = { cols: 30, rows: 9, scale: 0.55 } as const;
-
-function SortHead({
-  col,
-  className,
-  sort,
-  onSort,
-}: {
-  readonly col: ListSortKey;
-  readonly className?: string;
-  readonly sort: ListColumnSort | null;
-  readonly onSort: ((key: ListSortKey) => void) | undefined;
-}) {
-  const label = LIST_SORT_LABELS[col];
-  if (onSort === undefined) {
-    return <span className={cx(styles["end"], className)}>{label}</span>;
-  }
-  const active = sort?.key === col;
-  const dirLabel = active ? (sort?.dir === "asc" ? ", smallest first" : ", biggest first") : "";
-  return (
-    <span className={cx(styles["end"], className)}>
-      <button
-        type="button"
-        className={cx(styles["sortBtn"], active && styles["sortBtnActive"])}
-        aria-pressed={active}
-        aria-label={`Sort by ${label}${dirLabel}`}
-        onClick={() => onSort(col)}
-      >
-        <span>{label}</span>
-        <SortTriangles dir={active ? (sort?.dir ?? null) : null} />
-      </button>
-    </span>
-  );
-}
 
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
@@ -82,7 +49,36 @@ export interface TokenListProps {
   readonly onInspectSafety?: (token: LaunchpadToken) => void;
 }
 
-/** 12-column sortable market list with interactive column hover popovers and token-specific providers. */
+function MetricTd({
+  metric,
+  token,
+  href,
+  cls,
+  activeProviders,
+  children,
+}: {
+  readonly metric: TokenMetricKind;
+  readonly token: EnrichedToken;
+  readonly href: string;
+  readonly cls?: string | undefined;
+  readonly activeProviders?: readonly ProviderId[] | null;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <span className={cx(styles["end"], cls)}>
+      <TokenMetricCell
+        metric={metric}
+        token={token}
+        href={href}
+        activeProviders={activeProviders ?? null}
+      >
+        {children}
+      </TokenMetricCell>
+    </span>
+  );
+}
+
+/** 14-column sortable market list with interactive hover popovers, OI/Funding, and leverage badges. */
 export function TokenList({
   tokens,
   sort = null,
@@ -94,51 +90,12 @@ export function TokenList({
   const hasLaunchpad = tokens.some((t) => t.launchpad != null);
   return (
     <div className={styles["list"]}>
-      <div className={cx(styles["row"], styles["head"])}>
-        <span aria-hidden="true" />
-        <span className={styles["hideSm"]}>
-          {onResetSort !== undefined ? (
-            <button
-              type="button"
-              className={cx(
-                styles["sortBtn"],
-                styles["rankSortBtn"],
-                sort === null && styles["sortBtnActive"],
-              )}
-              aria-label="Reset sort to default order"
-              title="Reset to default order"
-              onClick={onResetSort}
-            >
-              <span>#</span>
-              <SortTriangles dir={sort === null ? "asc" : null} />
-            </button>
-          ) : (
-            "#"
-          )}
-        </span>
-        <span>Token</span>
-        <SortHead col="price" sort={sort} onSort={onSort} />
-        <SortHead col="change24h" sort={sort} onSort={onSort} />
-        <span className={cx(styles["end"], styles["hideSm"])}>
-          {hasLaunchpad ? "Safety" : "Chart"}
-        </span>
-        {(["marketCap", "volume24h", "buyShare", "liquidity"] as const).map((col) => (
-          <SortHead
-            key={col}
-            col={col}
-            className={styles["hideMd"] ?? ""}
-            sort={sort}
-            onSort={onSort}
-          />
-        ))}
-        <SortHead
-          col="holders"
-          className={cx(styles["hideMd"], styles["hideLg"])}
-          sort={sort}
-          onSort={onSort}
-        />
-        <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>Providers</span>
-      </div>
+      <TokenListHeader
+        hasLaunchpad={hasLaunchpad}
+        sort={sort}
+        onSort={onSort}
+        onResetSort={onResetSort}
+      />
 
       <ol className={styles["rows"]}>
         {tokens.map((token, idx) => {
@@ -153,6 +110,15 @@ export function TokenList({
               ? `${token.name} · ${formatDexName(launchpad.dex)} · ${formatLaunchpadAge(launchpad.createdAt, launchpad.observedAt)}`
               : token.name;
           const eligible = eligibleProvidersForToken(token, activeProviders);
+          const maxLev = formatMaxLeverageBadge(token.perps);
+          const oiUsd = token.perps?.totalOpenInterestUsd ?? null;
+          const fundingBps = token.perps?.fundingRateHourlyBps ?? null;
+          const fundingClass =
+            fundingBps === null || Math.abs(fundingBps) < 0.005
+              ? styles["muted"]
+              : fundingBps > 0
+                ? styles["fundingPos"]
+                : styles["fundingNeg"];
 
           return (
             <li key={token.mint} className={styles["item"]}>
@@ -183,24 +149,33 @@ export function TokenList({
                           alt="Verified"
                         />
                       ) : null}
+                      {maxLev !== null ? (
+                        <span
+                          className={styles["levBadge"]}
+                          title={`Up to ${maxLev} perpetual leverage`}
+                        >
+                          {maxLev}
+                        </span>
+                      ) : null}
                     </span>
                     <span className={styles["name"]}>{subtitle}</span>
                   </span>
                 </span>
-                <span className={cx(styles["end"], styles["num"], styles["price"])}>
-                  <TokenMetricCell metric="price" token={token} href={href}>
-                    {priceText}
-                  </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["num"])}>
-                  <TokenMetricCell metric="change" token={token} href={href}>
-                    <ChangeBadge
-                      value={token.change24hPct}
-                      variant="arrow"
-                      className={styles["change"] ?? ""}
-                    />
-                  </TokenMetricCell>
-                </span>
+                <MetricTd
+                  metric="price"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["price"])}
+                >
+                  {priceText}
+                </MetricTd>
+                <MetricTd metric="change" token={token} href={href} cls={styles["num"]}>
+                  <ChangeBadge
+                    value={token.change24hPct}
+                    variant="arrow"
+                    className={styles["change"] ?? ""}
+                  />
+                </MetricTd>
                 <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
                   {launchpad !== null && counts !== null ? (
                     <button
@@ -225,43 +200,75 @@ export function TokenList({
                     />
                   )}
                 </span>
-                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                  <TokenMetricCell metric="mcap" token={token} href={href}>
-                    {formatCompact(token.marketCapUsd)}
-                  </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                  <TokenMetricCell metric="volume" token={token} href={href}>
-                    {formatCompact(token.volume24hUsd)}
-                  </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                  <TokenMetricCell metric="buyFlow" token={token} href={href}>
-                    <BuyFlowBar pct={token.buySharePct} />
-                  </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
-                  <TokenMetricCell metric="liquidity" token={token} href={href}>
-                    {formatCompact(token.liquidityUsd)}
-                  </TokenMetricCell>
-                </span>
-                <span
-                  className={cx(styles["end"], styles["num"], styles["hideMd"], styles["hideLg"])}
+                <MetricTd
+                  metric="mcap"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
                 >
-                  <TokenMetricCell metric="holders" token={token} href={href}>
-                    {formatCompactCount(token.holders)}
-                  </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
-                  <TokenMetricCell
-                    metric="providers"
-                    token={token}
-                    href={href}
-                    activeProviders={activeProviders}
-                  >
-                    <ProviderLogoStack providers={eligible.ordered} />
-                  </TokenMetricCell>
-                </span>
+                  {formatCompact(token.marketCapUsd)}
+                </MetricTd>
+                <MetricTd
+                  metric="volume"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
+                >
+                  {formatCompact(token.volume24hUsd)}
+                </MetricTd>
+                <MetricTd
+                  metric="openInterest"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
+                >
+                  {oiUsd === null ? (
+                    <span className={styles["muted"]}>—</span>
+                  ) : (
+                    formatCompact(oiUsd)
+                  )}
+                </MetricTd>
+                <MetricTd
+                  metric="funding"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
+                >
+                  <span className={fundingClass}>{formatFundingHourlyPct(fundingBps)}</span>
+                </MetricTd>
+                <MetricTd
+                  metric="buyFlow"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"])}
+                >
+                  <BuyFlowBar pct={token.buySharePct} />
+                </MetricTd>
+                <MetricTd
+                  metric="liquidity"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"], styles["hideLg"])}
+                >
+                  {formatCompact(token.liquidityUsd)}
+                </MetricTd>
+                <MetricTd
+                  metric="holders"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["num"], styles["hideMd"], styles["hideLg"])}
+                >
+                  {formatCompactCount(token.holders)}
+                </MetricTd>
+                <MetricTd
+                  metric="providers"
+                  token={token}
+                  href={href}
+                  cls={cx(styles["hideMd"], styles["hideLg"])}
+                  activeProviders={activeProviders}
+                >
+                  <ProviderLogoStack providers={eligible.ordered} />
+                </MetricTd>
               </div>
               <BookmarkButton
                 mint={token.mint}

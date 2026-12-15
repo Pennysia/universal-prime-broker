@@ -7,6 +7,7 @@ import {
   formatCompactCount,
   formatUsd,
 } from "../../lib/market/catalog";
+import { formatMaxLeverageBadge } from "../../lib/perps/token-perps";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
@@ -90,6 +91,7 @@ export interface TokenCardProps {
 /** Hairline Pennysia token card matching homepage Explore: 40px logo, price, 24h% | MCap | Holders, DotSpark. */
 export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
   const href = tokenPath(token.symbol);
+  const maxLev = formatMaxLeverageBadge(token.perps);
   const sparkValues =
     token.sparkline24h && token.sparkline24h.length >= 2 ? token.sparkline24h : token.sparkline7d;
 
@@ -110,7 +112,17 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
                 alt="Verified"
               />
             </span>
-            <span className={styles["cardSym"]}>{token.symbol}</span>
+            <span className={styles["cardSymRow"]}>
+              <span className={styles["cardSym"]}>{token.symbol}</span>
+              {maxLev !== null ? (
+                <span
+                  className={styles["cardLevBadge"]}
+                  title={`Up to ${maxLev} perpetual leverage`}
+                >
+                  {maxLev}
+                </span>
+              ) : null}
+            </span>
           </div>
         </div>
 

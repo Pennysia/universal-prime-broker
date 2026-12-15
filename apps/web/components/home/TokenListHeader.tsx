@@ -1,0 +1,103 @@
+"use client";
+
+import { cx } from "../../lib/ui/cx";
+import { SortTriangles } from "../ui/SortTriangles";
+import styles from "./TokenList.module.css";
+import { LIST_SORT_LABELS, type ListColumnSort, type ListSortKey } from "./token-list-sort";
+
+function SortHead({
+  col,
+  className,
+  sort,
+  onSort,
+}: {
+  readonly col: ListSortKey;
+  readonly className?: string;
+  readonly sort: ListColumnSort | null;
+  readonly onSort: ((key: ListSortKey) => void) | undefined;
+}) {
+  const label = LIST_SORT_LABELS[col];
+  if (onSort === undefined) {
+    return <span className={cx(styles["end"], className)}>{label}</span>;
+  }
+  const active = sort?.key === col;
+  const dirLabel = active ? (sort?.dir === "asc" ? ", smallest first" : ", biggest first") : "";
+  return (
+    <span className={cx(styles["end"], className)}>
+      <button
+        type="button"
+        className={cx(styles["sortBtn"], active && styles["sortBtnActive"])}
+        aria-pressed={active}
+        aria-label={`Sort by ${label}${dirLabel}`}
+        onClick={() => onSort(col)}
+      >
+        <span>{label}</span>
+        <SortTriangles dir={active ? (sort?.dir ?? null) : null} />
+      </button>
+    </span>
+  );
+}
+
+/** 14-column sortable header row for TokenList (including Open Interest & Funding). */
+export function TokenListHeader({
+  hasLaunchpad,
+  sort,
+  onSort,
+  onResetSort,
+}: {
+  readonly hasLaunchpad: boolean;
+  readonly sort: ListColumnSort | null;
+  readonly onSort: ((key: ListSortKey) => void) | undefined;
+  readonly onResetSort: (() => void) | undefined;
+}) {
+  return (
+    <div className={cx(styles["row"], styles["head"])}>
+      <span aria-hidden="true" />
+      <span className={styles["hideSm"]}>
+        {onResetSort !== undefined ? (
+          <button
+            type="button"
+            className={cx(
+              styles["sortBtn"],
+              styles["rankSortBtn"],
+              sort === null && styles["sortBtnActive"],
+            )}
+            aria-label="Reset sort to default order"
+            title="Reset to default order"
+            onClick={onResetSort}
+          >
+            <span>#</span>
+            <SortTriangles dir={sort === null ? "asc" : null} />
+          </button>
+        ) : (
+          "#"
+        )}
+      </span>
+      <span>Token</span>
+      <SortHead col="price" sort={sort} onSort={onSort} />
+      <SortHead col="change24h" sort={sort} onSort={onSort} />
+      <span className={cx(styles["end"], styles["hideSm"])}>
+        {hasLaunchpad ? "Safety" : "Chart"}
+      </span>
+      {(["marketCap", "volume24h", "openInterest", "funding", "buyShare"] as const).map((col) => (
+        <SortHead
+          key={col}
+          col={col}
+          className={styles["hideMd"] ?? ""}
+          sort={sort}
+          onSort={onSort}
+        />
+      ))}
+      {(["liquidity", "holders"] as const).map((col) => (
+        <SortHead
+          key={col}
+          col={col}
+          className={cx(styles["hideMd"], styles["hideLg"])}
+          sort={sort}
+          onSort={onSort}
+        />
+      ))}
+      <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>Providers</span>
+    </div>
+  );
+}

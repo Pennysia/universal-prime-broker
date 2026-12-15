@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
+import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
 import { TokenLogo } from "../ui/TokenLogo";
 import { downloadTokensCsv } from "./csv-export";
 import styles from "./pages.module.css";
@@ -32,7 +33,9 @@ export function BookmarksView({ initialMarket, initialBookmarks }: BookmarksView
   const marketRows = market.data?.tokens ?? initialMarket;
   const bookmarkIds = initialBookmarks ?? bookmarks.ids;
 
-  const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
+  const enriched = usePerpsEnrichedTokens(
+    useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]),
+  );
 
   const saved = useMemo(
     () => enriched.filter((token) => bookmarkIds.has(token.mint)),

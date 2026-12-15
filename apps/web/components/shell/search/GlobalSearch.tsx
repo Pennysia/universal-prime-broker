@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useResource } from "../../../lib/api/useResource";
 import { type EnrichedToken, enrichTokens } from "../../../lib/market/catalog";
+import { usePerpsEnrichedTokens } from "../../../lib/perps/token-perps";
 import { PROVIDER_PROFILES, type ProviderProfile } from "../../../lib/providers/catalog";
 import { usePresence } from "../../../lib/trade/use-popover";
 import { cx } from "../../../lib/ui/cx";
@@ -253,7 +254,9 @@ export function GlobalSearch(props: GlobalSearchProps) {
   );
   const [newTokensLoading, setNewTokensLoading] = useState(false);
 
-  const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]);
+  const enriched = usePerpsEnrichedTokens(
+    useMemo(() => enrichTokens(REVIEWED_TOKENS, market.data?.tokens), [market.data]),
+  );
   const searchTokens = useMemo(
     () => mergeUniverseTokens(props.tokens ?? enriched, universe),
     [props.tokens, enriched, universe],

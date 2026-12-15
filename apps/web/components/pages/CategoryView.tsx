@@ -12,6 +12,7 @@ import {
   marketPulse,
   type TokenMarketData,
 } from "../../lib/market/catalog";
+import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
 import { cx } from "../../lib/ui/cx";
 import { ChangeBadge } from "../visuals/Change";
 import { CategoryBundleCard } from "./CategoryBundleCard";
@@ -48,7 +49,9 @@ export function CategoryView({ category, initialMarket }: CategoryViewProps) {
     [meta.data],
   );
 
-  const allTokens = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
+  const allTokens = usePerpsEnrichedTokens(
+    useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]),
+  );
   const matching = useMemo(() => filterCategoryTokens(category, allTokens), [category, allTokens]);
   const sorted = useMemo(() => sortCategoryTokens(matching, sortBy), [matching, sortBy]);
 
