@@ -1,6 +1,8 @@
 "use client";
 
+import { rawToUsd } from "@upb/core/format";
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import {
@@ -17,7 +19,9 @@ import {
   type WalletIntelWire,
   walletProfilerHref,
 } from "../wallet-profiler/wallet-intel-api";
+import { type PortfolioChartHover, PortfolioDotChart } from "./PortfolioDotChart";
 import styles from "./pages.module.css";
+import { buildPortfolioEquitySeries, type PortfolioChartRange } from "./portfolio-equity-chart";
 import type { PortfolioSummary } from "./portfolio-math";
 
 export interface UnifiedSummaryStripProps {
@@ -43,12 +47,42 @@ export function UnifiedSummaryStrip({
   walletIntel = null,
   intelLoading = false,
 }: UnifiedSummaryStripProps) {
+  const [chartRange, setChartRange] = useState<PortfolioChartRange>("1D");
+  const [hoverPoint, setHoverPoint] = useState<PortfolioChartHover | null>(null);
+
   const unifiedEquityText = computeUnifiedEquityText(
     summary?.totalReviewedUsd ?? null,
     perpsAccount,
   );
+  const perpCollE18 =
+    perpsAccount !== null ? parseSignedUsdE18(perpsAccount.totalCollateralUsd) : null;
   const perpPnlE18 =
     perpsAccount !== null ? parseSignedUsdE18(perpsAccount.totalUnrealizedPnlUsd) : null;
+  const perpNetE18 = (perpCollE18 ?? 0n) + (perpPnlE18 ?? 0n);
+  const perpEquityUsd =
+    perpNetE18 > 0n
+      ? (rawToUsd(perpNetE18, 18, 1) ?? 0)
+      : perpNetE18 < 0n
+        ? -(rawToUsd(-perpNetE18, 18, 1) ?? 0)
+        : 0;
+  const holdings = summary?.holdings ?? [];
+  const has7d = useMemo(
+    () => holdings.some((h) => (h.token.sparkline7d?.length ?? 0) >= 2),
+    [holdings],
+  );
+  const activeRange: PortfolioChartRange = chartRange === "7D" && !has7d ? "1D" : chartRange;
+  const equitySeries = useMemo(
+    () => buildPortfolioEquitySeries(holdings, activeRange, perpEquityUsd),
+    [holdings, activeRange, perpEquityUsd],
+  );
+  const displayEquity = hoverPoint !== null ? formatUsd(hoverPoint.valueUsd) : unifiedEquityText;
+  const displayPct =
+    hoverPoint !== null
+      ? hoverPoint.changePct
+      : (equitySeries?.changePct ?? summary?.weightedChange24hPct ?? null);
+  const displayDeltaUsd =
+    hoverPoint !== null ? hoverPoint.deltaUsd : (equitySeries?.deltaUsd ?? null);
+
   const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
   const perpPnlTone =
     perpPnlE18 !== null && perpPnlE18 > 0n
@@ -66,18 +100,33 @@ export function UnifiedSummaryStrip({
 
   return (
     <section className={styles["pfOverviewCard"]} aria-label="Portfolio overview">
-      <div className={styles["pfOverviewHead"]}>
-        <div className={styles["pfTotalRow"]}>
-          <p className={styles["pfTotalValue"]}>{unifiedEquityText}</p>
-          {summary?.weightedChange24hPct !== null && summary?.weightedChange24hPct !== undefined ? (
-            <ChangeBadge value={summary.weightedChange24hPct} variant="pill" />
-          ) : null}
+      <div className={styles["pfOverviewHero"]}>
+        <div className={styles["pfHeroLeft"]}>
+          <div className={styles["pfTotalRow"]}>
+            <p className={styles["pfTotalValue"]}>{displayEquity}</p>
+            {displayPct !== null ? <ChangeBadge value={displayPct} variant="pill" /> : null}
+          </div>
+          <div className={styles["pfHeroSubRow"]}>
+            {displayDeltaUsd !== null ? (
+              <span className={cx(styles["pfDeltaSub"], pnlToneClass(displayDeltaUsd))}>
+                {formatSignedUsdValue(displayDeltaUsd)} · {activeRange}
+              </span>
+            ) : null}
+            {wallet !== null ? (
+              <Link href={walletProfilerHref(wallet)} className={styles["pfProfilerLink"]}>
+                Wallet Profiler →
+              </Link>
+            ) : null}
+          </div>
         </div>
-        {wallet !== null ? (
-          <Link href={walletProfilerHref(wallet)} className={styles["pfProfilerLink"]}>
-            Wallet Profiler →
-          </Link>
-        ) : null}
+
+        <PortfolioDotChart
+          range={activeRange}
+          series={equitySeries}
+          has7d={has7d}
+          onRangeChange={setChartRange}
+          onHoverChange={setHoverPoint}
+        />
       </div>
 
       <dl className={styles["pfMetricRow"]} aria-label="Account balances">

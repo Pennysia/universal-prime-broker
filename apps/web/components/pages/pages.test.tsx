@@ -223,6 +223,7 @@ describe("/portfolio page and bigint valuation", () => {
       "Sign out",
       "Trade Spot &amp; Perps",
       "Portfolio overview",
+      "Portfolio 1D value chart",
       "Wallet Profiler →",
       "Perp margin",
       "Open perps",
@@ -236,6 +237,8 @@ describe("/portfolio page and bigint valuation", () => {
       "3 SOL",
       "Swap →",
     ]);
+    expect(holdingsHtml).not.toContain("Holdings safety");
+    expect(holdingsHtml).not.toContain("Historical date valuation");
     expectAll(renderPf({ initialTab: "analytics" }), [
       "Allocation by category",
       "Watchlist top movers (24h)",

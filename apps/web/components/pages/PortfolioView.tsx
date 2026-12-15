@@ -16,7 +16,6 @@ import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
 import type { NewsArticleWire } from "../markets/intelligence-types";
-import { PortfolioRiskRadar } from "../portfolio/PortfolioRiskRadar";
 import { usePortfolioIntel } from "../portfolio/use-portfolio-intel";
 import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { PortfolioInsights } from "./PortfolioInsights";
@@ -228,11 +227,6 @@ export function PortfolioView({
             loadError={balances.status === "error"}
             news={news}
             riskByMint={intel.riskByMint}
-            safetySection={
-              connectedAddress !== null ? (
-                <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
-              ) : null
-            }
           />
         ) : activeTab === "positions" ? (
           <PortfolioPerpsSection

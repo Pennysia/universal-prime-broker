@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, useState } from "react";
 import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import type { NewsArticleWire } from "../markets/intelligence-types";
-import { HistoricalValuationLookup } from "../portfolio/HistoricalValuationLookup";
 import type { PortfolioHoldingRiskWire } from "../portfolio/portfolio-risk-api";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -27,12 +26,11 @@ export interface HoldingsPanelProps {
   readonly loadError: boolean;
   readonly news?: readonly NewsArticleWire[];
   readonly riskByMint?: ReadonlyMap<string, PortfolioHoldingRiskWire>;
-  readonly safetySection?: ReactNode;
   readonly nowMs?: number;
 }
 
 export function HoldingsPanel(props: HoldingsPanelProps) {
-  const { connected, summary, loadError, news = [], riskByMint, safetySection, nowMs = 0 } = props;
+  const { connected, summary, loadError, news = [], riskByMint, nowMs = 0 } = props;
   const [expandedMint, setExpandedMint] = useState<string | null>(null);
   return (
     <section
@@ -186,8 +184,6 @@ export function HoldingsPanel(props: HoldingsPanelProps) {
           ) : null}
         </>
       )}
-      {safetySection}
-      <HistoricalValuationLookup holdings={summary?.holdings ?? []} nowMs={nowMs} />
     </section>
   );
 }
