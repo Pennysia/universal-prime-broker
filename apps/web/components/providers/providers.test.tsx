@@ -27,7 +27,7 @@ describe("/providers 3-layer hub", () => {
     });
     expect(parseProvidersUrl("?section=track-record")).toEqual({
       section: "track-record",
-      tab: "all",
+      tab: "track-record",
       liveOnly: false,
       view: "grid",
     });
@@ -51,16 +51,21 @@ describe("/providers 3-layer hub", () => {
         <ProvidersDirectory />
       </ApiProvider>,
     );
-    expect(html).toContain(">All venues<");
+    expect(html).not.toContain(">All venues<");
     expect(html).toContain(">Track record<");
+    expect(html).toContain("tabCatDivider");
+    expect(html.indexOf(">Perps<")).toBeLessThan(html.indexOf("tabCatDivider"));
+    expect(html.indexOf("tabCatDivider")).toBeLessThan(html.indexOf(">Track record<"));
+    expect(html).toContain('aria-label="Filter providers by category"');
     expect(html).toContain('aria-label="Live system status"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('data-open="false"');
+    expect(html.indexOf('aria-label="Filter providers by category"')).toBeLessThan(
+      html.indexOf('aria-label="Live system status"'),
+    );
+    expect(html).toContain(">System status<");
     expect(html).toContain(">Venues<");
     expect(html.indexOf(">Venues<")).toBeLessThan(html.indexOf(">Spot<"));
     expect(html).not.toContain("63 venues");
     expect(html).not.toContain("Delivery track record");
-    expect(html).toContain('aria-label="Filter providers by category"');
     expect(html).toContain('aria-label="Provider layout"');
     expect(html).toContain('data-active="grid"');
     expect(html).toContain('aria-label="Grid view"');
@@ -127,7 +132,9 @@ describe("/providers 3-layer hub", () => {
       </ApiProvider>,
     );
     expect(trackHtml).toContain("Delivery track record");
-    expect(trackHtml).not.toContain('aria-label="Filter providers by category"');
+    expect(trackHtml).toContain('aria-label="Filter providers by category"');
+    expect(trackHtml).toContain('aria-label="Live system status"');
+    expect(trackHtml).not.toContain('aria-label="Provider layout"');
     expect(trackHtml).not.toMatch(/ style\s*=/);
   });
 

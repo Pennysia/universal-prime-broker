@@ -706,6 +706,20 @@
   border: 0;
 }
 
+.statusValRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tabCatDivider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin-inline: 4px;
+  background: var(--border-strong);
+}
+
 .tabCapsule {
   display: inline-flex;
   align-items: center;

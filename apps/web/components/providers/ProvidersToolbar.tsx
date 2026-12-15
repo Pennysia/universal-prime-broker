@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import exploreStyles from "../home/Explore.module.css";
 import { CategoryMenu, MarketSearch } from "../home/MarketTools";
 import { setHeaderSuppressed } from "../shell/useHeaderScroll";
 import styles from "./providers.module.css";
 
-export type ProviderTabId = "all" | "aggregator" | "rfq" | "amm" | "direct" | "perps";
+export type ProviderTabId =
+  | "all"
+  | "aggregator"
+  | "rfq"
+  | "amm"
+  | "direct"
+  | "perps"
+  | "track-record";
 export type ProvidersViewMode = "list" | "grid";
 export type ProvidersSectionId = "venues" | "track-record";
 
@@ -21,6 +28,7 @@ export const PROVIDER_TABS: readonly {
   { id: "amm", label: "AMM pools" },
   { id: "direct", label: "Direct AMMs" },
   { id: "perps", label: "Perps" },
+  { id: "track-record", label: "Track record" },
 ];
 
 const TAB_SET: ReadonlySet<string> = new Set(PROVIDER_TABS.map((t) => t.id));
@@ -36,9 +44,15 @@ export function parseProvidersUrl(search: string): {
   const rawTab = (qs.get("venue") ?? qs.get("tab") ?? "").trim().toLowerCase();
   const rawLive = (qs.get("live") ?? "").trim().toLowerCase();
   const rawView = (qs.get("view") ?? "").trim().toLowerCase();
+  const isTrack = rawSection === "track-record" || rawTab === "track-record";
+  const tab: ProviderTabId = isTrack
+    ? "track-record"
+    : TAB_SET.has(rawTab)
+      ? (rawTab as ProviderTabId)
+      : "all";
   return {
-    section: rawSection === "track-record" ? "track-record" : "venues",
-    tab: TAB_SET.has(rawTab) ? (rawTab as ProviderTabId) : "all",
+    section: isTrack ? "track-record" : "venues",
+    tab,
     liveOnly: rawLive === "1" || rawLive === "true",
     view: rawView === "list" ? "list" : "grid",
   };
@@ -52,7 +66,7 @@ export function buildProvidersUrl(
 ): string {
   const qs = new URLSearchParams();
   qs.set("tab", "providers");
-  if (section === "track-record") {
+  if (section === "track-record" || tab === "track-record") {
     qs.set("section", "track-record");
   } else {
     if (tab !== "all") qs.set("venue", tab);
@@ -129,119 +143,125 @@ export function ProvidersToolbar({
             {PROVIDER_TABS.map((item) => {
               const active = tab === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  className={cx(styles["tabCapsule"], active && styles["tabCapsuleActive"])}
-                  onClick={() => onSelectTab(item.id)}
-                >
-                  {item.label}
-                </button>
+                <Fragment key={item.id}>
+                  {item.id === "track-record" ? (
+                    <span className={styles["tabCatDivider"]} aria-hidden="true" />
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    className={cx(styles["tabCapsule"], active && styles["tabCapsuleActive"])}
+                    onClick={() => onSelectTab(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                </Fragment>
               );
             })}
           </fieldset>
         </div>
 
-        <div className={styles["barTools"]}>
-          <MarketSearch
-            query={query}
-            onQuery={onQuery}
-            placeholder="Search providers"
-            ariaLabel="Search providers"
-            regionLabel="Providers"
-          />
-          <fieldset
-            className={cx(
-              exploreStyles["toggle"],
-              view === "list" && exploreStyles["toggleList"],
-              styles["layoutToggle"],
-            )}
-            data-active={view}
-            aria-label="Provider layout"
-          >
-            <button
-              type="button"
-              className={cx(
-                exploreStyles["toggleBtn"],
-                styles["layoutToggleBtn"],
-                view === "grid" && exploreStyles["toggleActive"],
-              )}
-              aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              onClick={toggleView}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="4" y="4" width="7" height="7" rx="1.5" />
-                <rect x="13" y="4" width="7" height="7" rx="1.5" />
-                <rect x="4" y="13" width="7" height="7" rx="1.5" />
-                <rect x="13" y="13" width="7" height="7" rx="1.5" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={cx(
-                exploreStyles["toggleBtn"],
-                styles["layoutToggleBtn"],
-                view === "list" && exploreStyles["toggleActive"],
-              )}
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={toggleView}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-          </fieldset>
-          <span className={styles["barDivider"]} aria-hidden="true" />
-          <label className={cx(styles["liveToggle"], liveOnly && styles["liveToggleOn"])}>
-            <input
-              type="checkbox"
-              className={styles["liveInput"]}
-              checked={liveOnly}
-              onChange={(e) => onLiveOnly(e.target.checked)}
+        {tab !== "track-record" ? (
+          <div className={styles["barTools"]}>
+            <MarketSearch
+              query={query}
+              onQuery={onQuery}
+              placeholder="Search providers"
+              ariaLabel="Search providers"
+              regionLabel="Providers"
             />
-            <span className={styles["liveBox"]} aria-hidden="true">
-              {liveOnly ? (
+            <fieldset
+              className={cx(
+                exploreStyles["toggle"],
+                view === "list" && exploreStyles["toggleList"],
+                styles["layoutToggle"],
+              )}
+              data-active={view}
+              aria-label="Provider layout"
+            >
+              <button
+                type="button"
+                className={cx(
+                  exploreStyles["toggleBtn"],
+                  styles["layoutToggleBtn"],
+                  view === "grid" && exploreStyles["toggleActive"],
+                )}
+                aria-label="Grid view"
+                aria-pressed={view === "grid"}
+                onClick={toggleView}
+              >
                 <svg
-                  width="11"
-                  height="11"
+                  width="18"
+                  height="18"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="3.2"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="13" width="7" height="7" rx="1.5" />
                 </svg>
-              ) : null}
-            </span>
-            <span className={styles["liveLabel"]}>Live only</span>
-          </label>
-        </div>
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  exploreStyles["toggleBtn"],
+                  styles["layoutToggleBtn"],
+                  view === "list" && exploreStyles["toggleActive"],
+                )}
+                aria-label="List view"
+                aria-pressed={view === "list"}
+                onClick={toggleView}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+            </fieldset>
+            <span className={styles["barDivider"]} aria-hidden="true" />
+            <label className={cx(styles["liveToggle"], liveOnly && styles["liveToggleOn"])}>
+              <input
+                type="checkbox"
+                className={styles["liveInput"]}
+                checked={liveOnly}
+                onChange={(e) => onLiveOnly(e.target.checked)}
+              />
+              <span className={styles["liveBox"]} aria-hidden="true">
+                {liveOnly ? (
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : null}
+              </span>
+              <span className={styles["liveLabel"]}>Live only</span>
+            </label>
+          </div>
+        ) : null}
       </div>
     </>
   );

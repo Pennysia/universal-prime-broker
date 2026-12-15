@@ -68,8 +68,9 @@ describe("Pennysia provider catalog and pages", () => {
         <ExplorePageView initialSection="providers" />
       </ApiProvider>,
     );
-    expect(dirHtml).toContain(">All venues<");
+    expect(dirHtml).not.toContain(">All venues<");
     expect(dirHtml).toContain(">Track record<");
+    expect(dirHtml).toContain('aria-label="Filter providers by category"');
     expect(dirHtml).toContain('aria-label="Live system status"');
     expect(dirHtml).not.toContain("Delivery track record");
     expect(dirHtml).toContain("Jupiter");

@@ -345,9 +345,10 @@ describe("Explore tokens page (/explore)", () => {
         <ExplorePageView initialSection="providers" initialMarket={SAMPLE_MARKET} />
       </ApiProvider>,
     );
-    expect(providersHtml).toContain('aria-label="Providers sections"');
-    expect(providersHtml).toContain(">All venues<");
+    expect(providersHtml).toContain('aria-label="Filter providers by category"');
+    expect(providersHtml).toContain('aria-label="Live system status"');
     expect(providersHtml).toContain(">Track record<");
+    expect(providersHtml).not.toContain(">All venues<");
     expect(providersHtml).not.toMatch(/ style\s*=/);
 
     const txHtml = markup(

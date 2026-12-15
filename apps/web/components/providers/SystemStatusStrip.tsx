@@ -1,9 +1,10 @@
 "use client";
 
 import type { MetaView } from "@upb/core/contract/meta";
-import { useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
+import explorePageStyles from "../pages/ExplorePage.module.css";
 import styles from "./providers.module.css";
 
 function formatSolCompact(raw: bigint | null): string {
@@ -21,7 +22,58 @@ export interface SystemStatusStripProps {
   readonly livePerpMarkets: number | null;
 }
 
-/** Single-row operational status bar at `/providers#status` (zero redundant KPI slabs). */
+interface StatusCellProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly info: string;
+  readonly open: boolean;
+  readonly onToggle: (id: string) => void;
+  readonly onClose: () => void;
+}
+
+function StatusCell({ id, label, value, info, open, onToggle, onClose }: StatusCellProps) {
+  const tipId = `provider-status-tip-${id}`;
+  return (
+    <div className={explorePageStyles["catStat"]}>
+      <dt className={explorePageStyles["catStatHead"]}>
+        <span>{label}</span>
+        <button
+          type="button"
+          className={explorePageStyles["catStatInfoBtn"]}
+          aria-label={`About ${label}`}
+          aria-describedby={tipId}
+          aria-expanded={open}
+          onClick={() => onToggle(id)}
+          onBlur={onClose}
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+          <span id={tipId} role="tooltip" className={explorePageStyles["catStatTip"]}>
+            {info}
+          </span>
+        </button>
+      </dt>
+      <dd className={explorePageStyles["catStatVal"]}>{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * 4-figure live providers status strip underneath the Providers category row, matching
+ * ExploreCategoryStats' exact hairline grid, typography, and hover/tap info popovers.
+ */
 export function SystemStatusStrip({
   meta,
   hasError,
@@ -29,8 +81,7 @@ export function SystemStatusStrip({
   perpsVenueCount,
   livePerpMarkets,
 }: SystemStatusStripProps) {
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
+  const [openTip, setOpenTip] = useState<string | null>(null);
   const activeProviders = meta ? meta.providers.filter((p) => p.enabled).length : null;
   const marketOk = meta?.plan.state === "resolved";
   const ordersOk = meta?.capabilities.orders ?? false;
@@ -45,99 +96,89 @@ export function SystemStatusStrip({
 
   const overallLabel =
     overallTone === "down"
-      ? "Service unavailable"
+      ? "Unavailable"
       : overallTone === "checking"
-        ? "Checking live status"
+        ? "Checking"
         : overallTone === "up"
-          ? "All systems operational"
-          : "Partial degradation";
+          ? "Operational"
+          : "Degraded";
 
+  const feedsText =
+    meta === null || meta.plan.state === "unresolved" ? "Checking" : marketOk ? "Live" : "Limited";
+  const execText = meta === null ? "Checking" : ordersOk ? "Ready" : "Paused";
+  const rentText = formatSolCompact(meta?.rent["spl-token"] ?? null);
   const totalVenues = PROVIDER_PROFILES.length + directAmmCount + perpsVenueCount;
 
-  const items: readonly { readonly label: string; readonly value: string }[] = [
-    { label: "Venues", value: String(totalVenues) },
-    {
-      label: "Spot",
-      value:
-        activeProviders === null
-          ? `${PROVIDER_PROFILES.length}`
-          : `${activeProviders} / ${PROVIDER_PROFILES.length}`,
-    },
-    { label: "Direct AMMs", value: String(directAmmCount) },
-    {
-      label: "Perps",
-      value:
-        livePerpMarkets !== null
-          ? `${perpsVenueCount} (${livePerpMarkets.toLocaleString("en-US")})`
-          : String(perpsVenueCount),
-    },
-    {
-      label: "Feeds",
-      value:
-        meta === null || meta.plan.state === "unresolved" ? "…" : marketOk ? "Live" : "Limited",
-    },
-    {
-      label: "Execution",
-      value: meta === null ? "…" : ordersOk ? "Ready" : "Paused",
-    },
-    {
-      label: "Account rent",
-      value: formatSolCompact(meta?.rent["spl-token"] ?? null),
-    },
-  ];
+  const toggleTip = (id: string) => {
+    setOpenTip((prev) => (prev === id ? null : id));
+  };
+  const closeTip = () => setOpenTip(null);
 
   return (
     <section
       id="status"
-      className={styles["statusBar"]}
-      data-open={open ? "true" : "false"}
+      className={explorePageStyles["catOverview"]}
       aria-label="Live system status"
     >
-      <button
-        type="button"
-        className={styles["statusLead"]}
-        aria-expanded={open}
-        aria-controls={detailsId}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span
-          className={cx(
-            styles["statusDot"],
-            overallTone === "up" && styles["statusDotUp"],
-            overallTone === "warn" && styles["statusDotWarn"],
-            overallTone === "down" && styles["statusDotDown"],
-          )}
-          aria-hidden="true"
+      <dl className={explorePageStyles["catStats"]}>
+        <StatusCell
+          id="health"
+          label="System status"
+          value={
+            <span className={styles["statusValRow"]}>
+              <span
+                className={cx(
+                  styles["statusDot"],
+                  overallTone === "up" && styles["statusDotUp"],
+                  overallTone === "warn" && styles["statusDotWarn"],
+                  overallTone === "down" && styles["statusDotDown"],
+                )}
+                aria-hidden="true"
+              />
+              <span>{overallLabel}</span>
+            </span>
+          }
+          info={`Feeds: ${feedsText} · Execution: ${execText} · Account rent: ${rentText}`}
+          open={openTip === "health"}
+          onToggle={toggleTip}
+          onClose={closeTip}
         />
-        <span className={styles["statusText"]}>{overallLabel}</span>
-        <svg
-          className={styles["statusChev"]}
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-
-      <div id={detailsId} className={styles["statusDetails"]} data-open={open ? "true" : "false"}>
-        <div className={styles["statusDetailsInner"]}>
-          <dl className={styles["statusMetrics"]}>
-            {items.map((item) => (
-              <div key={item.label} className={styles["statusMetric"]}>
-                <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
+        <StatusCell
+          id="venues"
+          label="Venues"
+          value={totalVenues}
+          info={`${PROVIDER_PROFILES.length} spot providers · ${directAmmCount} direct on-chain AMMs · ${perpsVenueCount} perpetuals venues`}
+          open={openTip === "venues"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatusCell
+          id="spot"
+          label="Spot"
+          value={
+            activeProviders === null
+              ? `${PROVIDER_PROFILES.length}`
+              : `${activeProviders} / ${PROVIDER_PROFILES.length}`
+          }
+          info={`Live quoting spot aggregators, RFQ market makers, and AMM routers (+ ${directAmmCount} direct on-chain Solana AMMs)`}
+          open={openTip === "spot"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatusCell
+          id="perps"
+          label="Perps"
+          value={perpsVenueCount}
+          info={
+            livePerpMarkets !== null
+              ? `${perpsVenueCount} integrated perpetuals venues · ${livePerpMarkets.toLocaleString("en-US")} live markets`
+              : `${perpsVenueCount} integrated Solana & omnichain perpetuals venues`
+          }
+          open={openTip === "perps"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+      </dl>
     </section>
   );
 }
