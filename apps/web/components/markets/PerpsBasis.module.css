@@ -1,0 +1,94 @@
+.edgeCell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.edgePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.edgePositive {
+  color: var(--positive);
+  border-color: var(--positive);
+}
+
+.edgeNegative {
+  color: var(--negative);
+  border-color: var(--negative);
+}
+
+.edgeNeutral {
+  color: var(--text-muted);
+}
+
+.edgePopover {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  min-width: 224px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  text-align: left;
+  font-size: var(--text-xs);
+  color: var(--text);
+  pointer-events: none;
+}
+
+.edgeCell:hover .edgePopover,
+.edgeCell:focus-within .edgePopover {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.popoverTitle {
+  font-weight: var(--weight-bold);
+  color: var(--text);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.popoverRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.popoverLabel {
+  color: var(--text-muted);
+}
+
+.previewBtn {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.previewBtn:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}

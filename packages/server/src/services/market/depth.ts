@@ -1,15 +1,25 @@
 /**
  * Multi-tier USDC price-impact depth ladder (`100`, `1_000`, `10_000`, `50_000` USDC).
- * Quotes each tier against enabled wallet-free providers using exact `bigint` amounts and
- * computes price impact in basis points relative to the smallest available tier. Unavailable
- * tiers are reported cleanly without synthesizing quotes.
+ * Quotes each tier against enabled wallet-free providers using exact `bigint` amounts,
+ * computes price impact relative to the smallest available tier, and compares each tier's
+ * executable fill against CoinGecko's live global reference (`shopPrices`, gated by
+ * `MAX_AGE_MS.shopGate`). Unavailable tiers or stale references fail closed to `null`.
  */
+import type { CoinGecko } from "@upb/coingecko/types";
 import { ceilDiv } from "@upb/core/bps";
-import { type Mint, type Raw, mint as toMint, raw as toRaw } from "@upb/core/model/amount";
+import {
+  type Mint,
+  type Raw,
+  type TokenInfo,
+  mint as toMint,
+  raw as toRaw,
+} from "@upb/core/model/amount";
 import type { ProviderId } from "@upb/core/model/offer";
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { Provider, ProviderRegistry } from "@upb/sources/types";
 import type { SwrCacheFactory } from "../../module";
+import { computeVsReferenceBps, isDepthReferenceFresh, loadDepthReference } from "./depth-ref";
 import type { DepthTier, TokenDepthResponse } from "./types";
 
 export const USDC_MINT: Mint = toMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -51,9 +61,39 @@ function unavailableTiers(): DepthTier[] {
     sizeUsd,
     outRaw: null,
     impactBps: null,
+    vsReferenceBps: null,
     provider: null,
     available: false,
   }));
+}
+
+function unavailableResponse(
+  targetMint: Mint,
+  clock: Clock,
+  referenceReason: string | null = "no_reference",
+): TokenDepthResponse {
+  return {
+    mint: targetMint,
+    quoteMint: USDC_MINT,
+    tiers: unavailableTiers(),
+    referencePriceUsd: null,
+    referenceObservedAt: null,
+    referenceReason,
+    observedAt: clock.now(),
+    source: "providers",
+  };
+}
+
+function stripStaleReference(res: TokenDepthResponse, clock: Clock): TokenDepthResponse {
+  if (res.referenceObservedAt === null || res.referenceObservedAt === undefined) return res;
+  if (isDepthReferenceFresh(res.referenceObservedAt, clock.now())) return res;
+  return {
+    ...res,
+    tiers: res.tiers.map((tier) => ({ ...tier, vsReferenceBps: null })),
+    referencePriceUsd: null,
+    referenceObservedAt: null,
+    referenceReason: "stale_reference",
+  };
 }
 
 async function quoteTier(
@@ -103,6 +143,8 @@ async function quoteTier(
 
 export interface DepthLoaderDeps {
   providers: ProviderRegistry;
+  coingecko?: Pick<CoinGecko, "shopPrices">;
+  tokens?: readonly TokenInfo[];
   fetch: FetchFn;
   cache: SwrCacheFactory;
   clock: Clock;
@@ -124,8 +166,12 @@ class AllTiersUnavailableError extends Error {
 }
 
 export function createDepthLoader(deps: DepthLoaderDeps): DepthLoader {
-  const { providers, fetch, clock, timers, log } = deps;
+  const { providers, coingecko, fetch, clock, timers, log } = deps;
   const timeoutMs = deps.timeoutMs ?? DEPTH_QUOTE_TIMEOUT_MS;
+  const decimalsByMint = new Map<Mint, number>();
+  for (const token of deps.tokens ?? REVIEWED_TOKENS) {
+    decimalsByMint.set(token.mint, token.decimals);
+  }
 
   const swr = deps.cache.create<TokenDepthResponse>("market.depth", {
     freshMs: DEPTH_FRESH_MS,
@@ -135,42 +181,37 @@ export function createDepthLoader(deps: DepthLoaderDeps): DepthLoader {
 
   return {
     async load(targetMint, signal) {
-      if (targetMint === USDC_MINT) {
-        return {
-          mint: targetMint,
-          quoteMint: USDC_MINT,
-          tiers: unavailableTiers(),
-          observedAt: clock.now(),
-          source: "providers",
-        };
-      }
+      if (targetMint === USDC_MINT) return unavailableResponse(targetMint, clock);
 
       const eligible = providers.list().filter((provider) => !provider.needsWallet);
-      if (eligible.length === 0) {
-        return {
-          mint: targetMint,
-          quoteMint: USDC_MINT,
-          tiers: unavailableTiers(),
-          observedAt: clock.now(),
-          source: "providers",
-        };
-      }
+      if (eligible.length === 0) return unavailableResponse(targetMint, clock);
 
       try {
-        return await swr.get(targetMint, async (cacheSignal) => {
+        const res = await swr.get(targetMint, async (cacheSignal) => {
           const combined =
             signal === undefined ? cacheSignal : AbortSignal.any([signal, cacheSignal]);
-          const results = await Promise.all(
-            DEPTH_TIERS_USD.map((sizeUsd) =>
-              quoteTier(
-                targetMint,
-                sizeUsd,
-                eligible,
-                { fetch, clock, log, timers, timeoutMs },
-                combined,
+          const [results, ref] = await Promise.all([
+            Promise.all(
+              DEPTH_TIERS_USD.map((sizeUsd) =>
+                quoteTier(
+                  targetMint,
+                  sizeUsd,
+                  eligible,
+                  { fetch, clock, log, timers, timeoutMs },
+                  combined,
+                ),
               ),
             ),
-          );
+            loadDepthReference({
+              usdcMint: USDC_MINT,
+              targetMint,
+              targetDecimals: decimalsByMint.get(targetMint) ?? null,
+              coingecko,
+              now: clock.now(),
+              signal: combined,
+              log,
+            }),
+          ]);
 
           const baseline = results.find((entry): entry is TierBest => entry !== null) ?? null;
           const tiers: DepthTier[] = DEPTH_TIERS_USD.map((sizeUsd, index) => {
@@ -180,14 +221,25 @@ export function createDepthLoader(deps: DepthLoaderDeps): DepthLoader {
                 sizeUsd,
                 outRaw: null,
                 impactBps: null,
+                vsReferenceBps: null,
                 provider: null,
                 available: false,
               };
             }
+            const vsReferenceBps = ref.ok
+              ? computeVsReferenceBps({
+                  amountIn: best.amountIn,
+                  out: best.out,
+                  targetDecimals: ref.targetDecimals,
+                  usdcPriceUsdE18: ref.usdcPriceUsdE18,
+                  targetPriceUsdE18: ref.targetPriceUsdE18,
+                })
+              : null;
             return {
               sizeUsd,
               outRaw: best.out.toString(),
               impactBps: computeImpactBps(baseline, best),
+              vsReferenceBps,
               provider: best.provider,
               available: true,
             };
@@ -197,25 +249,19 @@ export function createDepthLoader(deps: DepthLoaderDeps): DepthLoader {
             mint: targetMint,
             quoteMint: USDC_MINT,
             tiers,
+            referencePriceUsd: ref.ok ? ref.referencePriceUsd : null,
+            referenceObservedAt: ref.ok ? ref.referenceObservedAt : null,
+            referenceReason: ref.ok ? null : ref.reason,
             observedAt: clock.now(),
             source: "providers",
           };
-          if (baseline === null) {
-            throw new AllTiersUnavailableError(response);
-          }
+          if (baseline === null) throw new AllTiersUnavailableError(response);
           return response;
         });
+        return stripStaleReference(res, clock);
       } catch (thrown) {
-        if (thrown instanceof AllTiersUnavailableError) {
-          return thrown.response;
-        }
-        return {
-          mint: targetMint,
-          quoteMint: USDC_MINT,
-          tiers: unavailableTiers(),
-          observedAt: clock.now(),
-          source: "providers",
-        };
+        if (thrown instanceof AllTiersUnavailableError) return thrown.response;
+        return unavailableResponse(targetMint, clock);
       }
     },
   };

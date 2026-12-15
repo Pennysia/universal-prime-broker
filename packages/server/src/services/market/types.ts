@@ -118,6 +118,8 @@ export interface DepthTier {
   sizeUsd: number;
   outRaw: string | null;
   impactBps: number | null;
+  /** Executable fill vs CoinGecko global USD reference in bps (positive = worse, null if stale/absent). */
+  vsReferenceBps?: number | null;
   provider: ProviderId | null;
   available: boolean;
 }
@@ -126,6 +128,12 @@ export interface TokenDepthResponse {
   mint: string;
   quoteMint: string;
   tiers: DepthTier[];
+  /** Canonical decimal USD global reference price (CoinGecko), null when stale/absent. */
+  referencePriceUsd?: string | null;
+  /** Observation timestamp of the global reference price, null when stale/absent. */
+  referenceObservedAt?: UnixMs | null;
+  /** Explicit fail-closed reason when global reference comparison is unavailable. */
+  referenceReason?: string | null;
   observedAt: UnixMs;
   source: "providers";
 }

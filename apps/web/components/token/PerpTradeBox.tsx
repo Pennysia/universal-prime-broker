@@ -8,8 +8,10 @@
 
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
+import type { PerpsCexEdge } from "../markets/types";
 import styles from "./BuyBox.module.css";
 import { PerpExecBanner, PerpPositionsList } from "./PerpExecStatus";
+import { PerpTradeBoxCexPill } from "./PerpTradeBoxCexPill";
 import type { PerpExecState } from "./perp-exec";
 import {
   canExecutePerpsAction,
@@ -28,9 +30,11 @@ export interface PerpTradeBoxProps {
   readonly side: "buy" | "sell";
   readonly leverage: number;
   readonly collateralUsd: string;
-  readonly previews: readonly PerpsPreviewItem[];
+  readonly previews: readonly (PerpsPreviewItem & { readonly cexEdge?: PerpsCexEdge | null })[];
   readonly selectedVenue: PerpsVenueId | null;
   readonly guardrails: PerpsGuardrailsView | null;
+  readonly cexEdge?: PerpsCexEdge | null;
+  readonly nowMs?: number;
   readonly loading: boolean;
   readonly error: string | null;
   readonly positions: readonly PerpsPositionItem[];
@@ -59,6 +63,8 @@ export function PerpTradeBox({
   previews,
   selectedVenue,
   guardrails,
+  cexEdge,
+  nowMs,
   loading,
   error,
   positions,
@@ -177,27 +183,36 @@ export function PerpTradeBox({
           {error}
         </p>
       ) : active !== null ? (
-        <dl className={styles["kv"]}>
-          <dt>Venue</dt>
-          <dd className={styles["kvProvider"]}>
-            <span className={styles["providerName"]}>{venueDisplayName(active.venue)}</span>
-            {active.savingsBpsVsNext != null && active.savingsBpsVsNext > 0 ? (
-              <span className={styles["perpEdge"]}>
-                saves {active.savingsBpsVsNext.toFixed(1)} bps
-              </span>
-            ) : null}
-          </dd>
-          <dt>Entry price</dt>
-          <dd>{formatDecimalUsd(active.entryPriceUsd)}</dd>
-          <dt>Est. fee</dt>
-          <dd>{formatDecimalUsd(active.estimatedFeeUsd)}</dd>
-          <dt>Funding / hr</dt>
-          <dd>{formatFunding(active.fundingHourlyBps)}</dd>
-          <dt>24h carry</dt>
-          <dd>{formatDecimalUsd(active.carry24hUsd)}</dd>
-          <dt>Est. liquidation</dt>
-          <dd>{formatDecimalUsd(active.estLiquidationPriceUsd)}</dd>
-        </dl>
+        <>
+          <PerpTradeBoxCexPill
+            symbol={symbol}
+            entryPriceUsd={active.entryPriceUsd}
+            fundingHourlyBps={active.fundingHourlyBps}
+            serverEdge={cexEdge !== undefined ? cexEdge : active.cexEdge}
+            {...(nowMs === undefined ? {} : { nowMs })}
+          />
+          <dl className={styles["kv"]}>
+            <dt>Venue</dt>
+            <dd className={styles["kvProvider"]}>
+              <span className={styles["providerName"]}>{venueDisplayName(active.venue)}</span>
+              {active.savingsBpsVsNext != null && active.savingsBpsVsNext > 0 ? (
+                <span className={styles["perpEdge"]}>
+                  saves {active.savingsBpsVsNext.toFixed(1)} bps
+                </span>
+              ) : null}
+            </dd>
+            <dt>Entry price</dt>
+            <dd>{formatDecimalUsd(active.entryPriceUsd)}</dd>
+            <dt>Est. fee</dt>
+            <dd>{formatDecimalUsd(active.estimatedFeeUsd)}</dd>
+            <dt>Funding / hr</dt>
+            <dd>{formatFunding(active.fundingHourlyBps)}</dd>
+            <dt>24h carry</dt>
+            <dd>{formatDecimalUsd(active.carry24hUsd)}</dd>
+            <dt>Est. liquidation</dt>
+            <dd>{formatDecimalUsd(active.estLiquidationPriceUsd)}</dd>
+          </dl>
+        </>
       ) : (
         <p className={styles["perpNote"]} role="status">
           {loading

@@ -147,6 +147,8 @@ export function createMarketIntelligenceService(
 
   const depth = createDepthLoader({
     providers: deps.providers,
+    coingecko: deps.coingecko,
+    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
     fetch: deps.fetch,
     cache: deps.cache,
     clock: deps.clock,

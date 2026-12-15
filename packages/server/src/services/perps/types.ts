@@ -55,6 +55,40 @@ export interface PerpsSourceRef {
   readonly endpoint: string;
 }
 
+export interface PerpsCexBenchmark {
+  readonly exchangeLabel: string;
+  readonly market: string;
+  readonly symbol: string;
+  readonly canonicalSymbol: string;
+  readonly indexId: string | null;
+  readonly priceUsd: number | null;
+  readonly fundingRatePct: number | null;
+  readonly fundingRate24hBps: number | null;
+  readonly basisPct: number | null;
+  readonly spreadPct: number | null;
+  readonly openInterestUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly observedAt: UnixMs;
+}
+
+export interface PerpsCexEdge {
+  readonly exchangeLabel: string;
+  readonly cexMarket: string;
+  readonly cexSymbol: string;
+  readonly cexPriceUsd: number | null;
+  readonly cexFundingRate24hBps: number | null;
+  readonly onchainFundingRate24hBps: number | null;
+  /** CEX 24h funding minus onchain 24h funding in bps (positive = onchain cheaper for longs). */
+  readonly fundingEdge24hBps: number | null;
+  /** Onchain mark vs CEX reference price in bps via exact bigint math (positive = onchain premium). */
+  readonly basisSpreadBps: number | null;
+  readonly cexBasisPct: number | null;
+  readonly cexSpreadPct: number | null;
+  readonly cexOpenInterestUsd: number | null;
+  readonly cexVolume24hUsd: number | null;
+  readonly observedAt: UnixMs;
+}
+
 export interface PerpsMarket {
   readonly symbol: string;
   readonly venue: PerpsVenueId;
@@ -83,6 +117,8 @@ export interface PerpsMarket {
   readonly source: PerpsSourceRef;
   /** Non-custodial actions currently executable on this venue. */
   readonly executableActions?: readonly PerpsExecutableAction[];
+  /** Canonical CEX funding & basis comparison (null when unmatched or stale). */
+  readonly cexEdge?: PerpsCexEdge | null;
 }
 
 export interface PerpsOrderInput {
@@ -120,6 +156,8 @@ export interface PerpsOrderPreview {
   readonly source: PerpsSourceRef;
   /** Non-custodial actions currently executable on this venue. */
   readonly executableActions?: readonly PerpsExecutableAction[];
+  /** Canonical CEX funding & basis comparison (null when unmatched or stale). */
+  readonly cexEdge?: PerpsCexEdge | null;
 }
 
 export interface PerpsGuardrailsSummary {

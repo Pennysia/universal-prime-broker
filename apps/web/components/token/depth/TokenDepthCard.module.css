@@ -1,0 +1,12 @@
+.refDash {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.refCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}

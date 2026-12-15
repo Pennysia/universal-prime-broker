@@ -254,6 +254,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     config: perpsConfig,
     orderbook: perpsOrderbook,
     account: perpsAccount,
+    ...(cgExtras.derivatives === undefined ? {} : { derivatives: cgExtras.derivatives }),
   });
   const perpsOrderRoutes = createPerpsOrderRoutes({
     venues: perpsVenues,

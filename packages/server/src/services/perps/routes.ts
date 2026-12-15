@@ -1,21 +1,24 @@
 /**
  * Solana Perps HTTP routes (`access: "public"`):
- * - GET  /api/v1/perps/markets — all live venue markets side by side, grouped by symbol
+ * - GET  /api/v1/perps/markets — all live venue markets side by side, grouped by symbol (+ CEX edge)
  * - GET  /api/v1/perps/book    — live L2 consolidated/per-venue orderbook (?symbol=<SYM>[&venue=])
  * - GET  /api/v1/perps/account — wallet perp account & positions (?wallet=<ON_CURVE_WALLET>)
- * - POST /api/v1/perps/preview — ranked order previews with savingsBpsVsNext & guardrails
+ * - POST /api/v1/perps/preview — ranked order previews with savingsBpsVsNext, CEX edge & guardrails
  */
-import { isOnCurve } from "@upb/core/contract/on-curve";
-import { base58Decode } from "@upb/core/model/base58";
+import type { DerivativesLoader } from "@upb/coingecko/endpoints/derivatives";
 import { errorOf, json } from "../../http/respond";
-import type { AnyRoute, Route, Schema } from "../../http/types";
+import type { AnyRoute, Route } from "../../http/types";
 import type { PerpsAccountLoader } from "./account";
+import {
+  annotateMarketsWithCexEdge,
+  annotatePreviewsWithCexEdge,
+  loadCexSnapshot,
+} from "./cex-basis";
 import { rankAndAnnotatePreviews, summarizeGuardrails, validatePerpsOrder } from "./guardrails";
 import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
-import { type L2PerpsVenueId, normalizeBookSymbol, type PerpsOrderbookLoader } from "./orderbook";
+import type { L2PerpsVenueId, PerpsOrderbookLoader } from "./orderbook";
+import { AccountQuerySchema, BookQuerySchema, PreviewBodySchema } from "./route-schemas";
 import {
-  ALL_PERPS_VENUES,
-  L2_PERPS_VENUES,
   PERPS_VENUE_ACTIONS,
   type PerpsMarket,
   type PerpsOrderInput,
@@ -31,113 +34,14 @@ export const PERPS_ACCOUNT_PATH = "/api/v1/perps/account";
 export const PERPS_PREVIEW_PATH = "/api/v1/perps/preview";
 
 const MAX_BODY_BYTES = 2_048;
-const SYMBOL_RE = /^[A-Z0-9]{1,16}$/;
-const VALID_VENUES: ReadonlySet<string> = new Set<PerpsVenueId>(ALL_PERPS_VENUES);
-const VALID_L2_VENUES: ReadonlySet<string> = new Set<L2PerpsVenueId>(L2_PERPS_VENUES);
 
 export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly orderbook?: PerpsOrderbookLoader;
   readonly account?: PerpsAccountLoader;
+  readonly derivatives?: DerivativesLoader;
 }
-
-const BookQuerySchema: Schema<{ symbol: string; venue?: L2PerpsVenueId }> = {
-  parse(input) {
-    if (typeof input !== "object" || input === null) {
-      return { ok: false, issues: ["query must be an object"] };
-    }
-    const obj = input as Record<string, unknown>;
-    for (const key of Object.keys(obj)) {
-      if (key !== "symbol" && key !== "venue") {
-        return { ok: false, issues: [`unknown query parameter: ${key}`] };
-      }
-    }
-    const rawSym = typeof obj["symbol"] === "string" ? obj["symbol"] : "";
-    const symbol = normalizeBookSymbol(rawSym);
-    if (symbol === null) {
-      return { ok: false, issues: ["symbol must be 1-16 alphanumeric characters"] };
-    }
-    const rawVenue = obj["venue"];
-    if (rawVenue !== undefined) {
-      if (typeof rawVenue !== "string" || !VALID_L2_VENUES.has(rawVenue)) {
-        return { ok: false, issues: [`venue must be one of: ${L2_PERPS_VENUES.join(", ")}`] };
-      }
-      return { ok: true, value: { symbol, venue: rawVenue as L2PerpsVenueId } };
-    }
-    return { ok: true, value: { symbol } };
-  },
-};
-
-const AccountQuerySchema: Schema<{ wallet: string }> = {
-  parse(input) {
-    if (typeof input !== "object" || input === null) {
-      return { ok: false, issues: ["query must be an object"] };
-    }
-    const obj = input as Record<string, unknown>;
-    for (const key of Object.keys(obj)) {
-      if (key !== "wallet") return { ok: false, issues: [`unknown query parameter: ${key}`] };
-    }
-    const raw = typeof obj["wallet"] === "string" ? obj["wallet"].trim() : "";
-    const bytes = raw.length >= 32 && raw.length <= 44 ? base58Decode(raw) : null;
-    if (bytes === null || bytes.length !== 32 || !isOnCurve(bytes)) {
-      return { ok: false, issues: ["wallet must be a valid on-curve Solana address"] };
-    }
-    return { ok: true, value: { wallet: raw } };
-  },
-};
-
-const PreviewBodySchema: Schema<PerpsOrderInput> = {
-  parse(input) {
-    const obj =
-      typeof input === "object" && input !== null && !Array.isArray(input)
-        ? (input as Record<string, unknown>)
-        : null;
-    if (obj === null) return { ok: false, issues: ["body must be a JSON object"] };
-
-    const rawSymbol = typeof obj["symbol"] === "string" ? obj["symbol"].trim().toUpperCase() : "";
-    if (!SYMBOL_RE.test(rawSymbol)) {
-      return { ok: false, issues: ["symbol must be 1-16 uppercase alphanumeric characters"] };
-    }
-    const side = obj["side"];
-    if (side !== "long" && side !== "short") {
-      return { ok: false, issues: ["side must be 'long' or 'short'"] };
-    }
-    const rawCol = obj["collateralUsd"];
-    const collateralUsd =
-      typeof rawCol === "string"
-        ? rawCol.trim()
-        : typeof rawCol === "number" && Number.isFinite(rawCol)
-          ? String(rawCol)
-          : "";
-    if (collateralUsd === "") {
-      return { ok: false, issues: ["collateralUsd is required"] };
-    }
-    const leverage = obj["leverage"];
-    if (typeof leverage !== "number" || !Number.isFinite(leverage)) {
-      return { ok: false, issues: ["leverage must be a finite number"] };
-    }
-    const rawVenue = obj["venue"];
-    let venue: PerpsVenueId | undefined;
-    if (rawVenue !== undefined) {
-      if (typeof rawVenue !== "string" || !VALID_VENUES.has(rawVenue)) {
-        return { ok: false, issues: [`venue must be one of: ${ALL_PERPS_VENUES.join(", ")}`] };
-      }
-      venue = rawVenue as PerpsVenueId;
-    }
-
-    return {
-      ok: true,
-      value: {
-        symbol: rawSymbol,
-        side,
-        collateralUsd,
-        leverage,
-        ...(venue !== undefined ? { venue } : {}),
-      },
-    };
-  },
-};
 
 export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
   const marketsRoute: Route<unknown, unknown, Response> = {
@@ -148,19 +52,23 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
     cache: { maxAgeS: 5, swrS: 25 },
     deadlineMs: 6_000,
     async handler(ctx) {
-      const results = await deps.venues.listAll(ctx.signal);
-      const marketsBySymbol: Record<string, PerpsMarket[]> = {};
+      const [results, cex] = await Promise.all([
+        deps.venues.listAll(ctx.signal),
+        loadCexSnapshot(deps.derivatives, ctx.now),
+      ]);
+      const rawBySymbol: Record<string, PerpsMarket[]> = {};
       let okCount = 0;
 
       const venues = results.map((r) => {
         const executableActions = PERPS_VENUE_ACTIONS[r.venue];
-        if (!r.ok)
+        if (!r.ok) {
           return { venue: r.venue, ok: false as const, reason: r.reason, executableActions };
+        }
         okCount++;
         for (const market of r.markets) {
-          const bucket = marketsBySymbol[market.symbol] ?? [];
+          const bucket = rawBySymbol[market.symbol] ?? [];
           bucket.push(market);
-          marketsBySymbol[market.symbol] = bucket;
+          rawBySymbol[market.symbol] = bucket;
         }
         return { venue: r.venue, ok: true as const, count: r.markets.length, executableActions };
       });
@@ -168,7 +76,22 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       if (okCount === 0) {
         return errorOf("upstream_unavailable", { reason: "all_perps_venues_unavailable" });
       }
-      return json({ marketsBySymbol, venues, observedAt: ctx.now }, 200, { maxAgeS: 5, swrS: 25 });
+      const enriched =
+        cex.observedAt !== null
+          ? annotateMarketsWithCexEdge(rawBySymbol, cex.tickers, cex.observedAt, ctx.now)
+          : { marketsBySymbol: rawBySymbol, cexBenchmarks: {} };
+      return json(
+        {
+          marketsBySymbol: enriched.marketsBySymbol,
+          venues,
+          ...(cex.observedAt !== null
+            ? { cexBenchmarks: enriched.cexBenchmarks, cexObservedAt: cex.observedAt }
+            : {}),
+          observedAt: ctx.now,
+        },
+        200,
+        { maxAgeS: 5, swrS: 25 },
+      );
     },
   };
 
@@ -182,9 +105,7 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
     deadlineMs: 6_000,
     async handler(ctx) {
       const config = resolvePerpsConfig(deps.config);
-      if (!config.perpsEnabled) {
-        return errorOf("unavailable", { reason: "perps_disabled" });
-      }
+      if (!config.perpsEnabled) return errorOf("unavailable", { reason: "perps_disabled" });
       const targetVenues = ctx.body.venue !== undefined ? [ctx.body.venue] : config.allowedVenues;
       if (ctx.body.venue !== undefined && !config.allowedVenues.includes(ctx.body.venue)) {
         return errorOf("policy_refused", {
@@ -199,7 +120,10 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
         });
       }
 
-      const results = await deps.venues.listAll(ctx.signal, targetVenues);
+      const [results, cex] = await Promise.all([
+        deps.venues.listAll(ctx.signal, targetVenues),
+        loadCexSnapshot(deps.derivatives, ctx.now),
+      ]);
       const matching: PerpsMarket[] = [];
       let venueSuccesses = 0;
       for (const r of results) {
@@ -213,34 +137,27 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       if (venueSuccesses === 0) {
         return errorOf("upstream_unavailable", { reason: "all_perps_venues_unavailable" });
       }
-      if (matching.length === 0) {
-        return errorOf("not_found", { reason: "market_not_found" });
-      }
+      if (matching.length === 0) return errorOf("not_found", { reason: "market_not_found" });
 
       const valid: PerpsOrderPreview[] = [];
       const refusals: { venue: PerpsVenueId; code: PerpsRefusalCode; reason: string }[] = [];
-
       for (const market of matching) {
         const res = validatePerpsOrder(ctx.body, market, config, ctx.now);
         if (res.ok) valid.push(res.preview);
         else refusals.push({ venue: market.venue, code: res.code, reason: res.reason });
       }
 
-      const previews = rankAndAnnotatePreviews(valid);
+      const ranked = rankAndAnnotatePreviews(valid);
+      const previews =
+        cex.observedAt !== null
+          ? annotatePreviewsWithCexEdge(ranked, cex.tickers, cex.observedAt, ctx.now)
+          : ranked;
       if (previews.length === 0 && refusals[0] !== undefined) {
-        return errorOf("policy_refused", {
-          code: refusals[0].code,
-          reason: refusals[0].reason,
-        });
+        return errorOf("policy_refused", { code: refusals[0].code, reason: refusals[0].reason });
       }
 
       return json(
-        {
-          previews,
-          refusals,
-          guardrails: summarizeGuardrails(config),
-          observedAt: ctx.now,
-        },
+        { previews, refusals, guardrails: summarizeGuardrails(config), observedAt: ctx.now },
         200,
         "no-store",
       );

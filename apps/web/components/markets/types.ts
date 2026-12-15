@@ -22,6 +22,68 @@ export interface PerpsSourceRef {
   readonly endpoint: string;
 }
 
+export interface DerivativesExchangeRow {
+  readonly id: string;
+  readonly name: string;
+  readonly openInterestBtc: number | null;
+  readonly tradeVolume24hBtc: number | null;
+  readonly perpetualsCount: number | null;
+  readonly futuresCount: number | null;
+  readonly yearEstablished: number | null;
+  readonly image: string | null;
+}
+
+export interface DerivativesTickerRow {
+  readonly market: string;
+  readonly symbol: string;
+  readonly indexId: string | null;
+  readonly priceUsd: number | null;
+  readonly priceChange24hPct: number | null;
+  readonly fundingRatePct: number | null;
+  readonly openInterestUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly basisPct: number | null;
+  readonly spreadPct: number | null;
+}
+
+export interface DerivativesMacroWire {
+  readonly exchanges: readonly DerivativesExchangeRow[];
+  readonly tickers: readonly DerivativesTickerRow[];
+  readonly observedAt: number;
+}
+
+export interface PerpsCexBenchmark {
+  readonly exchangeLabel: string;
+  readonly market: string;
+  readonly symbol: string;
+  readonly canonicalSymbol: string;
+  readonly indexId: string | null;
+  readonly priceUsd: number | null;
+  readonly fundingRatePct: number | null;
+  readonly fundingRate24hBps: number | null;
+  readonly basisPct: number | null;
+  readonly spreadPct: number | null;
+  readonly openInterestUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly observedAt: number;
+}
+
+export interface PerpsCexEdge {
+  readonly exchangeLabel: string;
+  readonly cexMarket: string;
+  readonly cexSymbol: string;
+  readonly cexPriceUsd: number | null;
+  readonly cexFundingRate24hBps: number | null;
+  readonly onchainFundingRate24hBps: number | null;
+  readonly fundingEdge24hBps: number | null;
+  readonly basisSpreadBps: number | null;
+  readonly cexBasisPct: number | null;
+  readonly cexSpreadPct: number | null;
+  readonly cexOpenInterestUsd: number | null;
+  readonly cexVolume24hUsd: number | null;
+  readonly observedAt: number;
+}
+
 export interface PerpsMarket {
   readonly symbol: string;
   readonly venue: PerpsVenueId;
@@ -37,6 +99,7 @@ export interface PerpsMarket {
   readonly maintenanceMarginBps: number;
   readonly observedAt: number;
   readonly source: PerpsSourceRef;
+  readonly cexEdge?: PerpsCexEdge | null;
 }
 
 export type PerpsVenueStatus =
@@ -46,6 +109,8 @@ export type PerpsVenueStatus =
 export interface PerpsMarketsResponse {
   readonly marketsBySymbol: Readonly<Record<string, readonly PerpsMarket[]>>;
   readonly venues: readonly PerpsVenueStatus[];
+  readonly cexBenchmarks?: Readonly<Record<string, PerpsCexBenchmark>>;
+  readonly cexObservedAt?: number;
   readonly observedAt: number;
 }
 
@@ -68,6 +133,7 @@ export interface PerpsOrderPreview {
   readonly savingsBpsVsNext?: number | null;
   readonly observedAt: number;
   readonly source: PerpsSourceRef;
+  readonly cexEdge?: PerpsCexEdge | null;
 }
 
 export interface PerpsGuardrailsSummary {

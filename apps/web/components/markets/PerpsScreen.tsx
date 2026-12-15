@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
-import { DerivativesMacroStrip } from "./DerivativesMacroStrip";
+import { DerivativesMacroStrip, type DerivativesMacroWire } from "./DerivativesMacroStrip";
 import styles from "./Markets.module.css";
 import { sortPerpsSymbols, venueLabel } from "./markets-model";
 import { PerpsMarketTable } from "./PerpsMarketTable";
 import { PerpsOrderbookPanel } from "./PerpsOrderbookPanel";
 import { PerpsPreviewPanel } from "./PerpsPreviewPanel";
+import { indexCexBenchmarks } from "./perps-cex-edge";
+import { fetchPerpsMarketsLive, useDerivativesMacro } from "./perps-cex-format";
 import type {
-  ApiErrorEnvelope,
   PerpsMarket,
   PerpsMarketsResponse,
   PerpsOrderbookResponse,
@@ -25,6 +26,8 @@ export interface PerpsScreenProps {
   readonly initialPreview?: PerpsPreviewResponse | null;
   readonly initialPreviewError?: PerpsPreviewError | null;
   readonly initialOrderbook?: PerpsOrderbookResponse | null;
+  readonly initialDerivatives?: DerivativesMacroWire | null;
+  readonly nowMs?: number;
 }
 
 export function PerpsScreen({
@@ -33,6 +36,8 @@ export function PerpsScreen({
   initialPreview = null,
   initialPreviewError = null,
   initialOrderbook,
+  initialDerivatives,
+  nowMs,
 }: PerpsScreenProps) {
   const [data, setData] = useState<PerpsMarketsResponse | null>(initialMarkets);
   const [error, setError] = useState<string | null>(initialMarketsError);
@@ -41,36 +46,19 @@ export function PerpsScreen({
   const [searchText, setSearchText] = useState("");
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   const [previewSymbol, setPreviewSymbol] = useState<string>("SOL");
+  const { data: derivatives } = useDerivativesMacro(initialDerivatives);
 
   const loadMarkets = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
-    try {
-      const init: RequestInit =
-        signal === undefined
-          ? { headers: { accept: "application/json" } }
-          : { headers: { accept: "application/json" }, signal };
-      const response = await fetch("/api/v1/perps/markets", init);
-      const body = (await response.json().catch(() => null)) as
-        | PerpsMarketsResponse
-        | ApiErrorEnvelope
-        | null;
-      if (!response.ok || body === null || !("marketsBySymbol" in body)) {
-        const msg =
-          (body as ApiErrorEnvelope | null)?.error?.message ??
-          "Unable to load live Solana perps markets right now.";
-        setData(null);
-        setError(msg);
-        return;
-      }
-      setData(body);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
+    const res = await fetchPerpsMarketsLive(signal);
+    if (res.ok) {
+      setData(res.data);
+    } else if (!res.aborted) {
       setData(null);
-      setError("Unable to reach the Solana perps market feed.");
-    } finally {
-      setLoading(false);
+      setError(res.message);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -109,6 +97,12 @@ export function PerpsScreen({
     selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
   const onlineVenues = data ? data.venues.filter((v) => v.ok).length : 0;
   const totalVenues = data ? data.venues.length : 8;
+  const effectiveNow = nowMs ?? data?.observedAt ?? derivatives?.observedAt ?? Date.now();
+  const cexMap = useMemo(
+    () =>
+      indexCexBenchmarks(derivatives?.tickers ?? [], derivatives?.observedAt ?? null, effectiveNow),
+    [derivatives, effectiveNow],
+  );
 
   return (
     <article className={styles["page"]}>
@@ -181,7 +175,12 @@ export function PerpsScreen({
         </div>
       </dl>
 
-      <DerivativesMacroStrip />
+      <DerivativesMacroStrip
+        initialData={derivatives}
+        onPreview={setPreviewSymbol}
+        nowMs={effectiveNow}
+        {...(data === null ? {} : { marketsBySymbol: data.marketsBySymbol })}
+      />
 
       <div className={styles["perpsGrid"]}>
         <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">
@@ -257,6 +256,8 @@ export function PerpsScreen({
                   symbol={sym}
                   rows={data?.marketsBySymbol[sym] ?? []}
                   onPreview={setPreviewSymbol}
+                  cexMap={cexMap}
+                  nowMs={effectiveNow}
                 />
               ))}
               {filteredSymbols.length > visibleSymbols.length ? (
