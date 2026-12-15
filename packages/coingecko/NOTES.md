@@ -179,3 +179,8 @@ always finds the pool at run time. Run-to-run numbers are annotated by the test,
   channel actions for `C1` (`CGSimplePrice`), `G1` (`OnchainSimpleTokenPrice`), `G2` (`OnchainTrade`),
   `G4` (`OnchainNewToken`). 10 s ping / 20 s pong watchdog, exponential backoff reconnect,
   ref-counted subscriptions, fail-closed `disabled` state on keyless/demo.
+- **Coins Megafilter (`endpoints/coins-megafilter.ts`, verified 2026-12-16)**: `GET /coins/megafilter`
+  (Analyst+) requires `vs_currency=usd`, uses `volume_usd_min` (not `volume_24h_usd_min`),
+  pairs `price_change_percentage_min` with `price_change_percentage_duration=24h`, accepts
+  `price_change_percentage=1h,24h,7d` for multi-window response fields, and returns up to 20 coins
+  per page (no `per_page` parameter). Source: https://docs.coingecko.com/reference/coins-megafilter

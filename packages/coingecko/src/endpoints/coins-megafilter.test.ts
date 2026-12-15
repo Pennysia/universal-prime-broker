@@ -48,16 +48,18 @@ describe("endpoints/coins-megafilter", () => {
     expect(req.host).toBe("coins");
     expect(req.path).toBe("/coins/megafilter");
     expect(req.query).toEqual({
+      vs_currency: "usd",
+      price_change_percentage: "1h,24h,7d",
       category: "solana-ecosystem",
       market_cap_usd_min: "10000000",
       market_cap_usd_max: "500000000",
-      volume_24h_usd_min: "1000000",
+      volume_usd_min: "1000000",
       fdv_usd_min: "20000000",
       fdv_usd_max: "1000000000",
-      price_change_percentage_24h_min: "-10",
+      price_change_percentage_min: "-10",
+      price_change_percentage_duration: "24h",
       order: "volume_desc",
       page: "2",
-      per_page: "25",
     });
   });
 

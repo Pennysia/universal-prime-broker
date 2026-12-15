@@ -118,7 +118,10 @@ function addNonNeg(out: Record<string, string>, key: string, value: number | und
 export function buildCoinsMegafilterRequest(
   params: CoinsMegafilterParams = {},
 ): CgCallRequest | null {
-  const query: Record<string, string> = {};
+  const query: Record<string, string> = {
+    vs_currency: "usd",
+    price_change_percentage: "1h,24h,7d",
+  };
   if (params.category !== undefined) {
     const slug = params.category.trim().toLowerCase();
     if (!CATEGORY_RE.test(slug)) return null;
@@ -133,7 +136,7 @@ export function buildCoinsMegafilterRequest(
   ) {
     return null;
   }
-  if (!addNonNeg(query, "volume_24h_usd_min", params.volume24hUsdMin)) return null;
+  if (!addNonNeg(query, "volume_usd_min", params.volume24hUsdMin)) return null;
   if (!addNonNeg(query, "fdv_usd_min", params.fdvUsdMin)) return null;
   if (!addNonNeg(query, "fdv_usd_max", params.fdvUsdMax)) return null;
   if (
@@ -151,7 +154,8 @@ export function buildCoinsMegafilterRequest(
     ) {
       return null;
     }
-    query["price_change_percentage_24h_min"] = String(params.priceChange24hMin);
+    query["price_change_percentage_min"] = String(params.priceChange24hMin);
+    query["price_change_percentage_duration"] = "24h";
   }
   const order = params.order ?? "market_cap_desc";
   if (!ORDER_SET.has(order)) return null;
@@ -165,7 +169,6 @@ export function buildCoinsMegafilterRequest(
     if (!Number.isInteger(params.perPage) || params.perPage < 1 || params.perPage > MAX_COINS) {
       return null;
     }
-    query["per_page"] = String(params.perPage);
   }
   return {
     host: "coins",
