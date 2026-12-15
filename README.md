@@ -1,20 +1,79 @@
-# Universal Prime Broker
+# Pennysia — Universal Prime Broker
 
-Best-price spot trading on Solana, and an honest receipt for every fill.
+**Unified on-chain liquidity on Solana.** Pennysia connects heterogeneous spot and perpetual
+exchanges—AMMs, CLOBs, aggregators, RFQ/intent solvers, and perp engines—regardless of their
+underlying architecture, and settles on Solana so traders can access every venue from **one
+non-custodial account and one interface**.
 
-- **Shop:** one order is quoted across several Solana aggregators at once; the server builds the
-  transaction, checks it and simulates it; your wallet signs it.
-- **Audit:** for any Solana wallet, each swap is compared with the market price at that moment
-  (CoinGecko data), and the hidden cost of slippage is totalled, with every assumption shown.
+- **Live Web Application:** **[https://pennysia.com](https://pennysia.com)**
+  - Explore & Market Data Hub: [pennysia.com/explore](https://pennysia.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
+  - Unified Spot + Perps Token Terminal: [pennysia.com/t/SOL](https://pennysia.com/t/SOL)
+  - Perpetual Futures Matrix: [pennysia.com/perps](https://pennysia.com/perps)
+  - Unified Profile & Portfolio: [pennysia.com/profile](https://pennysia.com/profile)
+  - Execution Audit Report: [pennysia.com/report](https://pennysia.com/report)
+- **Built for:** CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn, December 2026).
 
-Built for the CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn,
-December 2026).
+| Metric | Live Implementation |
+|---|---|
+| **Spot liquidity venues** | **43** (18 aggregators & meta-routers, 3 RFQ market makers, 22 direct on-chain Solana AMM/CLOB pools) |
+| **Perpetual futures venues** | **10** (5 Solana-native + 5 omnichain venues; unified `1x` spot-to-perps leverage wheel) |
+| **Cross-chain intent solvers** | **4** (Mayan Swift, deBridge DLN, LI.FI, Relay) |
+| **CoinGecko API coverage** | **36** endpoint modules (Coins API + Onchain/GeckoTerminal API) + Pro WebSocket (G1/G4) |
+| **Token universe** | **67** audited core tokens + dynamic Solana ecosystem index (CoinGecko + Solana Foundation `tokens.xyz`) |
+| **Settlement & custody** | **100% non-custodial Solana Mainnet** — server builds, checks & simulates; wallet signs only |
+| **Automated verification** | **492** test files / **4,519** unit tests (exact-math invariants, attack simulations, rule enforcement) |
 
 | Trade | Receipt |
 |---|---|
 | ![Trade: offers ranked by net output, each against the CoinGecko market price](docs/screenshots/trade-offers.jpg) | ![Receipt: market, quoted, minimum, simulated and landed output](docs/screenshots/receipt-ladder.placeholder.svg) |
 | **Report** | **Fill drawer** |
 | ![Report: execution cost, improvement and noise for a wallet's swaps](docs/screenshots/report-summary.placeholder.svg) | ![Fill drawer: reference method, pool, age and band](docs/screenshots/fill-drawer.placeholder.svg) |
+
+## Mainnet vs. Devnet & Live Capabilities
+
+Pennysia is **Solana Mainnet-first**. None of the trading, routing, or indexing flows rely on
+Devnet stubs or synthetic quotes:
+
+| Layer | Network / Mode | Details |
+|---|---|---|
+| **Spot routing & settlement** | **Solana Mainnet** | All 43 spot providers quote and build against live Solana Mainnet pools, IDLs, and lookup tables. Transactions are guarded by Mainnet Lighthouse assertions, simulated on Mainnet RPC, signed by the user's wallet, and landed via Helius Sender + RPC. |
+| **Direct on-chain AMM builders** | **Solana Mainnet** | All 22 direct Solana AMM/CLOB venues read real Mainnet pool/vault state over RPC and compose verified swap instructions directly—zero third-party aggregator hop required. |
+| **Perpetual futures** | **Solana Mainnet** (and omnichain mainnet APIs) | Live market data, funding, OI, and L2 orderbooks across 9 active venues (**Orderly** stays offline until a broker API key is enabled). Non-custodial order execution & margin flows are wired on Mainnet for **Pacifica**, **Jupiter Perps**, **Phoenix Perps**, **GMTrade**, and **Bulk.trade**. |
+| **Market data & token intelligence** | **Mainnet / Production APIs** | CoinGecko Coins + Onchain (GeckoTerminal) REST & Pro WS, plus Solana Foundation `tokens.xyz` verified registry. Keyless works out of the box; Demo or Pro keys unlock deeper budgets and Analyst endpoints. |
+| **Wallets & funding** | **Mainnet + configurable fiat sandbox** | Browser Wallet Standard (`solana:mainnet`) + optional Privy embedded Solana wallets. Fiat on-ramp defaults to `NEXT_PUBLIC_FUNDING_ENV=sandbox` (safe test mode) until explicitly switched to `production`. |
+| **Gasless sponsorship** | **Mainnet (opt-in)** | Kora fee-payer sponsorship (`GASLESS_ENABLED`) and Privy native Solana gas sponsorship (`PRIVY_SPONSOR_ENABLED`) are implemented for Mainnet and fail closed (disabled) unless configured. |
+| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,519 unit tests run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`) run read-only against Mainnet APIs and never sign. |
+
+## Integrated Protocols & Liquidity Stack
+
+Pennysia abstracts exchange-specific mechanics behind typed adapters so every venue competes in one
+ranked order book with exact `bigint` amounts and unified `vs market` CoinGecko scoring.
+
+### Spot Liquidity Venues (43)
+
+- **Aggregators & Meta-Routers (18):**
+  - *Keyless / optional key:* **Jupiter** (`/swap/v2/build`), **Raptor** (Solana Tracker), **Raydium Trade API**, **LI.FI**, **Relay**, **deBridge**, **Rubic**.
+  - *Keyed when configured:* **0x**, **Titan**, **OKX DEX**, **DFlow**, **Bitget Wallet**, **Binance Wallet Web3**, **1inch Solana**, **Delora**, **Sunrise**, **Rango**, **RocketX**.
+- **RFQ & Intent Market Makers (3):** **JupiterZ RFQ**, **Hashflow RFQ**, **LiquidMesh** (Ed25519 JWT-signed).
+- **Direct On-Chain Solana AMM & CLOB Pools (22, keyless RPC-decoded & composed directly):**
+  - *CPMM / AMM:* **Raydium CPMM**, **Raydium AMM v4**, **Meteora DAMM v1**, **Meteora DAMM v2**, **PumpSwap**, **DOOAR V2**, **MetaDAO AMM**, **Omnipair**.
+  - *CLMM / DLMM:* **Orca Whirlpool**, **Raydium CLMM**, **Meteora DLMM**, **PancakeSwap CLMM**, **Byreal CLMM**.
+  - *Bonding / Launchpad:* **pump.fun**, **Raydium LaunchLab**, **Meteora DBC**.
+  - *Stableswap / LST / CLOB:* **Saber**, **Sanctum** (SPL Stake Pool), **Sanctum Infinity**, **Manifest**, **Archer**, **Deriverse**.
+
+### Perpetual Futures Venues (10) & Cross-Chain Intents (4)
+
+| Category | Venues | Capabilities |
+|---|---|---|
+| **Solana-Native Perps (5)** | **Pacifica**, **Jupiter Perps** (on-chain RPC custody decoding), **Phoenix Perps**, **GMTrade**, **Bulk.trade** | Live mark/oracle/funding/OI + L2 books (Pacifica, Phoenix, Bulk) + non-custodial execution (`open`/`close`/`deposit`/`withdraw` per venue). |
+| **Omnichain Perps (5)** | **Hyperliquid**, **Lighter**, **Aster**, **Backpack**, **Orderly** *(offline until broker key configured)* | Live cross-venue mark, funding, OI, basis comparison, and L2 orderbook reads (Hyperliquid, Aster, Backpack) benchmarked against CEX derivatives via CoinGecko. |
+| **Cross-Chain Intent Solvers (4)** | **Mayan Swift**, **deBridge DLN**, **LI.FI**, **Relay** | Parallel multi-solver intent routing into and out of Solana with bounded 4.5 s per-solver timeouts and exact `bigint` ranking. |
+
+### Data, RPC, Execution & Wallet Infrastructure
+
+- **Market & On-Chain Intelligence:** **CoinGecko** (Coins API, Onchain/GeckoTerminal API, Pro WebSocket G1/G4), **Solana Foundation `tokens.xyz`** (verified token metadata, prioritizing CoinGecko where overlapping), **TradingView** & **GeckoTerminal** embedded chart widgets.
+- **RPC & Transaction Landing:** **Solana JSON-RPC** (`SOLANA_RPC_URL` with automatic `SOLANA_RPC_FALLBACK_URL` failover on 429/5xx/timeout and adaptive per-method pacing), **Helius Sender** (`swqos_only=true` dual-broadcast landing), **Lighthouse** on-chain pre/post-swap assertion program.
+- **Account, Wallets & Alerts:** **Wallet Standard** (`@wallet-standard/app`), **Privy** (email/Google/Apple embedded Solana wallets + fiat card/Apple Pay/Google Pay on-ramp + optional gas sponsorship), **Kora** (optional USDC-repaid gasless fee payer), **Web Push** (P-256 VAPID price alerts) & **CoinGecko Webhook** receiver.
 
 ## Where this comes from
 
@@ -83,20 +142,35 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
 
 ## Try it
 
-**Trade** (http://localhost:3000). No wallet is needed to see prices.
+You can test the hosted app at **[https://pennysia.com](https://pennysia.com)** or locally at
+http://localhost:3000. No wallet is needed to inspect live quotes, charts, market data, or reports.
 
-1. The screen opens on SOL → USDC. Type `1` as the sell amount.
-2. Jupiter, Raptor and Raydium are asked at once; within 3 s the offers appear, ranked by
-   **You get (net)**. Each row shows **vs market (gross)** against CoinGecko's price, the
-   **Minimum** the transaction will enforce, the **Fees** in the output token and an
-   **Expires** countdown. The **Market** line under the table gives the market output and each
-   token's CoinGecko price with its age. Open a row for gross, minimum and net output, each fee,
-   and the route.
-3. **Connect** lists the Wallet Standard wallets in your browser. **Swap** has the server build,
-   check and simulate the transaction, then asks the wallet only to sign it (Build, Sign,
-   Submit, Confirm). A gap to the market of 5 % or more, an unknown gap, or one resting on a
-   price older than 60 s needs a tick first. Signing sends a real mainnet transaction; the
-   order page then shows its receipt: market, quoted, minimum, simulated and landed output.
+**Explore & Market Data** (`/explore`). Unified discovery hub combining **Explore tokens**,
+**Rankings**, **Bundles**, **Market Data** (Market Map treemap, Macro & Fear/Greed, DEX Pool
+Screener & decision log, Derivatives, Calendar, News & Articles), **Providers** (all 43 spot
+providers + 10 perps venues + execution track record), and live **Transactions**.
+
+**Token Terminal — Unified Spot & Perps** (`/t/SOL` or any reviewed/ecosystem token).
+
+1. Opens on the token's live `1D` LED dot-matrix price & volume chart (with instant switchers to
+   **TradingView** and **GeckoTerminal** candlestick widgets, multi-series overlays including Market
+   Cap, Circulation, Smart-Money Avg Entry, and clickable event pins, plus a split L2 Orderbook).
+2. Enter an amount in the trade card (or drag the `1x` leverage wheel to switch seamlessly from
+   spot into perps). Enabled providers—including keyless Jupiter, Raptor, Raydium, and 22 direct
+   Solana AMMs plus any configured keyed providers—are asked at once; within 3 s the offers appear,
+   ranked by **You get (net)** inside the **Offers** tab. Each row shows **vs market (gross)**
+   against CoinGecko's price, the **Minimum** the transaction will enforce, the **Fees** in the
+   output token and an **Expires** countdown. The **Market** line under the table gives the market
+   output and each token's CoinGecko price with its age. Open a row for gross, minimum and net
+   output, each fee, and the route.
+3. **Connect** lists Wallet Standard wallets in your browser (plus email/Google/Apple embedded
+   Solana wallets when Privy is configured). **Swap** has the server build, check and simulate the
+   transaction, then asks the wallet only to sign it (Build, Sign, Submit, Confirm). A gap to the
+   market of 5 % or more, an unknown gap, or one resting on a price older than 60 s needs a tick
+   first. Signing sends a real mainnet transaction; the order page then shows its receipt: market,
+   quoted, minimum, simulated and landed output.
+4. Browse token intelligence tabs alongside **Offers**: **About**, **Tokenomics**, **Security**
+   (GT Score + LP Drain Radar), **Holders**, **Financials**, **Pools**, **Trades**, and **My orders**.
 
 The Trade list is 67 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY, mSOL,
 ORCA, KMNO, MPLX, MET, DBR, ORE, PUMP, PYUSD, USDG, USD1, USDS, EURC, cbBTC, WBTC, ETH, ZEC,
@@ -104,14 +178,19 @@ HYPE, JitoSOL, JupSOL, BNSOL, dSOL, INF, bSOL, TRUMP, PENGU, FARTCOIN, AAPLx, MS
 AMZNx, NVDAx, METAx, TSLAx, SPYx, QQQx, CRCLx, MSTRx, GMEx, JLP, GLDx, CASH, JupUSD, PSOL,
 bbSOL, hSOL, BP, SKR, ARC, USELESS, jellyjelly, SPCX, TTWO, NVDA, TSLA, AMZN, AMD and SKHY.
 Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
-chain, then reviewed and committed (`scripts/tokens/generate.ts`). The report reads any token,
-long tail included.
+chain, then reviewed and committed (`scripts/tokens/generate.ts`). Beyond the 67 core tokens,
+dynamic discovery indexes Solana ecosystem tokens from CoinGecko and `tokens.xyz`, and the report
+reads any token, long tail included.
 
-**Report** (http://localhost:3000/report). Paste any Solana wallet address and press
-**Run report** (`/report?wallet=<address>` fills the form). Keyless, it covers the wallet's
-last 10 swaps in the past 2 days and takes a few minutes ([Run it](#run-it)); the progress line
-shows what was scanned, the swaps found, how many are priced and when the next price can run.
-Running the same wallet again within 10 minutes shows the same report.
+**Profile & Portfolio** (`/profile`). Unified Solana account hub with Deposit/Withdraw modal
+(crypto QR + Privy fiat on-ramp), Watchlist, interactive dot-matrix equity chart, live SPL/SOL
+spot holdings + expandable per-token intel, on-chain wallet PnL, and active perp positions.
+
+**Report** (`/report`). Paste any Solana wallet address and press **Run report**
+(`/report?wallet=<address>` fills the form). Keyless, it covers the wallet's last 10 swaps in the
+past 2 days and takes a few minutes ([Run it](#run-it)); the progress line shows what was scanned,
+the swaps found, how many are priced and when the next price can run. Running the same wallet
+again within 10 minutes shows the same report.
 
 | Column | Meaning |
 |---|---|
@@ -132,18 +211,54 @@ Token-2022 extension that changes amounts), **Precision**, **Bad response** or *
 unsafe**. Hover a reason for its detail; the guard reasons are explained under
 [Guards](#how-the-numbers-are-computed).
 
+## Architecture
+
+Two processes, one monorepo: the **API** (`apps/server`, `@upb/server`) holds every key and talks
+to Solana RPC, all spot/perps/intent liquidity venues, and CoinGecko; the **web** (`apps/web`,
+Next.js 16) holds zero secrets and proxies same-origin `/api/*` requests to the API. Deep layering
+rules and paths live in [ARCHITECTURE.md](ARCHITECTURE.md); production ops in
+[docs/operations/runbook.md](docs/operations/runbook.md); per-provider setup in
+[docs/operations/providers.md](docs/operations/providers.md).
+
+```mermaid
+flowchart LR
+  W["Wallet<br/>Wallet Standard / Privy"] -- "signs only" --> B[Browser]
+  B -- "/api/* + SSE" --> N["Next.js 16 web<br/>nonce CSP, no secrets"]
+  N -- rewrite --> A["API server<br/>router, rate limits, ops guardrails"]
+  A --> Q["43 Spot Providers<br/>18 aggregators, 3 RFQ, 22 direct AMMs"]
+  A --> P["10 Perps Venues + 4 Intent Solvers<br/>Pacifica, Jupiter, Phoenix, GMTrade, Bulk + omnichain"]
+  A --> C["CoinGecko API & Pro WS<br/>36 endpoints + GeckoTerminal + tokens.xyz"]
+  A --> T["Solana Tx Security Core<br/>compose v0, Lighthouse guards, policy, simulation"]
+  T --> R["Solana Mainnet RPC<br/>paced + automatic failover"]
+  A --> S["Helius Sender + RPC<br/>dual broadcast & settler"]
+  A --> R
+```
+
+| Package / App | Responsibility |
+|---|---|
+| `packages/core` | Pure isomorphic model types, exact `bigint` math (`decimal`, `bps`, `fees`, `rank`, `market`, `report-math`, `summary`), reviewed token list, wire contracts |
+| `packages/config` | Single `process.env` reader -> frozen, typed runtime configuration (fails closed on bad values) |
+| `packages/coingecko` | Plan auto-resolution, per-host sliding budgets, 36 REST endpoint modules, Pro WebSocket client, fill-reference engine, attribution helpers |
+| `packages/solana` | Paced RPC + failover, SPL/Token-2022 balance & swap reader, 22 direct on-chain AMM decoders/builders, perps tx builders (GMTrade/Bulk/Pacifica/Jupiter), v0 composer, Lighthouse policy & attack verifier, exact-bytes signed verifier, Helius Sender + Kora gasless support |
+| `packages/sources` | One isolated adapter folder per quote provider + 22 direct on-chain Solana AMM entries + unified `ProviderRegistry` |
+| `packages/server` | HTTP router (CSRF, bearer access, rate limits, deadlines, geoblocking), SWR caches, durable optional JSONL stores, and 11 domain services: `meta`, `quote`, `orders`, `report`, `market`, `perps`, `intents`, `account`, `alerts`, `launchpad`, `admin` |
+| `packages/testkit` | Injected clocks, fake timers, fixture fetch, fake RPC, log capture, test keypairs |
+| `apps/server`, `apps/web` | Thin Node/tsx API entry point and Next.js 16 App Router UI with strict per-request nonce CSP |
+
 ## How CoinGecko API is used
 
 CoinGecko is the independent market reference behind every number the product shows. Prices
 from the quote providers are never mixed into it. With a key, every call goes to the key's
 CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls go to
-`api.coingecko.com/api/v3` and the on-chain calls to `api.geckoterminal.com/api/v2`.
+`api.coingecko.com/api/v3` and the on-chain calls to `api.geckoterminal.com/api/v2`. When an
+Analyst/Pro key is present, a single server-side CoinGecko Pro WebSocket client (`G1` simple prices
+and `G4` on-chain pool trades) multiplexes real-time SSE ticks to token pages and the launchpad.
 
 | Endpoint | Plans | What it feeds on screen | Code |
 |---|---|---|---|
 | `/simple/token_price/solana?contract_addresses=…&vs_currencies=usd&include_last_updated_at=true` | all | Trade: **vs market** for each offer, and the price conversion of SOL fees into the output token for **You get (net)**. Priced by mint, so a bridged token is never priced as its underlying; the age is CoinGecko's `last_updated_at`. | `packages/coingecko/src/endpoints/simple-price.ts` |
 | `/coins/markets?vs_currency=usd&ids=…&sparkline=true&price_change_percentage=1h,24h,7d` | all | Storefront: prices, 1h/24h/7d changes, market cap, 24h volume, 24h range and 7d sparklines for the reviewed tokens (`GET /api/v1/market`). Missing fields stay `null`, never `0`. | `packages/coingecko/src/endpoints/markets.ts` |
-| `/coins/{id}/market_chart?vs_currency=usd&days=…` | all | Token chart: historical USD price and market-cap series when `metric=mcap`, when pool OHLCV is empty, or to extend `1Y`/`ALL` history; cached in memory only (≤ 6 h). | `packages/coingecko/src/endpoints/market-chart.ts` |
+| `/coins/{id}/market_chart?vs_currency=usd&days=…` | all | Token chart: canonical USD price, market-cap, derived circulating supply, and full-span fallback volume across `1H`–`ALL`; cached in memory only (≤ 6 h). | `packages/coingecko/src/endpoints/market-chart.ts` |
 | `/coins/{id}` (runtime profile) | all | Token page: community sentiment, ATH/ATL, supply, market-cap rank, description and verified links (`GET /api/v1/tokens/:key/profile`); cached in memory only (10 min). | `packages/coingecko/src/endpoints/coin-profile.ts` |
 | `/coins/{id}/supply_breakdown` | Analyst | Token page Tokenomics tab: circulating, non-circulating, outstanding and total supply plus labeled non-circulating wallets (`GET /api/v1/tokens/:key/fundamentals`); cached in memory only (15 min). | `packages/coingecko/src/endpoints/supply-breakdown.ts` |
 | `/coins/list?include_platform=true` and `/coins/markets?category=solana-ecosystem` | all | Markets & search: verified Solana mint map (6 h TTL) and top 200 Solana ecosystem coins merged with the reviewed catalog (`GET /api/v1/tokens/universe`); memory-only (10 min). | `packages/coingecko/src/endpoints/solana-universe.ts` |
@@ -156,11 +271,11 @@ CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls g
 | `/onchain/pools/megafilter` | Analyst | Deep Solana DEX pools intelligence: top Solana liquidity pools ranked by 24h volume, reserve USD, FDV, and buy/sell counts (`GET /api/v1/market/pools/top`); memory-only (5 min). | `packages/coingecko/src/endpoints/pools-megafilter.ts` |
 | `/onchain/pools/megafilter` (parameterized screener) | Analyst | Solana Trading Screener: filters Solana DEX pools by DEX, quote token, liquidity, volume, FDV band, pool age, transaction count, trending sorts, and GT Score / social checks (`GET /api/v1/market/screener`); memory-only (5 min). | `packages/coingecko/src/endpoints/pools-screener.ts` |
 | `/onchain/networks/solana/tokens/{mint}/info` | Analyst | Pre-trade token intelligence & safety: GeckoTerminal GT Score (5-pillar breakdown), mint/freeze authority flags, holder distribution bands, and social metadata (`GET /api/v1/tokens/:key/intel`); memory-only (10 min). | `packages/coingecko/src/endpoints/token-info.ts` |
-| `/onchain/networks/solana/tokens/{mint}/top_traders` | Analyst | On-demand smart-money breakdown inside the screener Risk drawer: top Solana wallets by realized/unrealized PnL and buy/sell volume (`GET /api/v1/tokens/:key/intel?deep=1`); memory-only (15 min), never pre-fetched. | `packages/coingecko/src/endpoints/top-traders.ts` |
-| `/onchain/networks/solana/tokens/{mint}/holders_chart` | Analyst | On-demand 7-day holder growth trend inside the screener Risk drawer (`GET /api/v1/tokens/:key/intel?deep=1`); memory-only (30 min), never pre-fetched. | `packages/coingecko/src/endpoints/holders-chart.ts` |
+| `/onchain/networks/solana/tokens/{mint}/top_traders` | Analyst | Smart-Money Avg Entry chart overlay & Risk drawer breakdown: top Solana wallets by realized/unrealized PnL and buy/sell volume (`GET /api/v1/tokens/:key/intel?deep=1`); memory-only (15 min), never pre-fetched. | `packages/coingecko/src/endpoints/top-traders.ts` |
+| `/onchain/networks/solana/tokens/{mint}/holders_chart` | Analyst | On-demand 7-day holder growth trend inside the Risk drawer (`GET /api/v1/tokens/:key/intel?deep=1`); memory-only (30 min), never pre-fetched. | `packages/coingecko/src/endpoints/holders-chart.ts` |
 | `/onchain/networks/solana/new_pools?include=base_token,dex` | all | Launchpad discovery: newly created Solana DEX pools routed through the budgeted Pro/Demo/keyless client; memory-only (60 s). | `packages/coingecko/src/endpoints/new-pools.ts` |
-| `/onchain/networks/solana/pools/{pool}/liquidity_events` | Analyst | Pool liquidity intelligence: add/remove liquidity events for a Solana pool; memory-only (2 min). | `packages/coingecko/src/endpoints/liquidity-events.ts` |
-| `/onchain/networks/solana/tokens/{mint}/ohlcv/minute` and `/onchain/networks/solana/tokens/{mint}/trades` | Analyst | Token-level OHLCV candles (with volume) and recent DEX trades across Solana pools; memory-only (60 s). | `packages/coingecko/src/endpoints/token-market.ts` |
+| `/onchain/networks/solana/pools/{pool}/liquidity_events` | Analyst | Pool liquidity intelligence & LP Drain Radar: add/remove liquidity events for a Solana pool; memory-only (2 min). | `packages/coingecko/src/endpoints/liquidity-events.ts` |
+| `/onchain/networks/solana/tokens/{mint}/ohlcv/minute` and `/onchain/networks/solana/tokens/{mint}/trades` | Analyst | Token-wide multi-pool OHLCV candles (with volume) and recent DEX trades across Solana pools; memory-only (60 s). | `packages/coingecko/src/endpoints/token-market.ts` |
 | `/coins/{id}/tickers?include_exchange_logo=true&depth=true` | Demo, Analyst | Exchange ticker & 2% orderbook depth comparison (`cost_to_move_up_usd`, `cost_to_move_down_usd`, bid/ask spread, USD volume); memory-only (3 min). | `packages/coingecko/src/endpoints/tickers.ts` |
 | `/onchain/wallets/{addr}/pnl`, `/onchain/wallets/{addr}/balances`, `/onchain/networks/solana/wallets/{addr}/transfers` | Analyst | Wallet intelligence: realized/unrealized PnL, multi-chain token balances (decimal strings), and Solana token transfers; memory-only (2 min). | `packages/coingecko/src/endpoints/wallet-intel.ts` |
 | `/insights`, `/global/fear_and_greed_chart`, `/global/market_cap_chart` | Analyst | Macro intelligence: editorial coin insights (15 min) plus historical Fear & Greed and global market-cap charts (1 h); memory-only. | `packages/coingecko/src/endpoints/macro-insights.ts` |
@@ -178,7 +293,7 @@ CoinGecko host (on-chain paths under `/onchain`); keyless, the aggregate calls g
 | `/onchain/networks/solana/pools/{pool}/trades` | Keyless, Demo | Report: the `prior_trade` method, the long-tail fallback for a pool too quiet for candles. The pool's last 300 trades of the past 24 hours; the reference is the last one from an earlier slot than the fill, never the wallet's own and never one flagged anomalous. Only slot, time, sender, mints and amounts are read, never GeckoTerminal's own price fields. | `endpoints/trades.ts`, `reference/prior-trade.ts` |
 | `/onchain/networks/solana/pools/{pool}/trades/range` | Analyst | The same method, with every trade in a window around the fill instead of the latest 300. An answer with a next page is not used, since it may lack the very trade the fill needs. | `endpoints/trades.ts` |
 | `/onchain/networks/solana/wallets/{wallet}/trades` | Analyst | Report: a second listing of the wallet's swaps when the signature scan hits its cap. Only transaction hash, pools and time are kept; every amount still comes from `getTransaction`. | `endpoints/wallet-trades.ts` |
-| `/key` (pro host), `/ping` (demo host) | Demo, Analyst | The plan badge. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
+| `/key` (pro host), `/ping` (demo host) | Demo, Analyst | The plan badge & live Admin credit telemetry. At start, one probe per host tried: one for a paid key, two for a Demo key on `auto`; none keyless. | `packages/coingecko/src/resolve.ts` |
 | `/coins/{id}` | keyless (offline script) | Nothing at run time: the offline token-list script reads each token's Solana address and logo, cross-checked against the chain, and the result is committed. | `scripts/tokens/generate.ts` |
 
 **Plan behaviour.** The plan is resolved once at start and frozen (table in [Run it](#run-it)).
@@ -197,9 +312,9 @@ served stale for up to 5 minutes while one refresh runs; pool lists are kept for
 trades for 60 s; a candle series whose every candle is final (2 minutes after it ends, to cover
 the indexing lag) up to 24 hours, and a recent series for 2 minutes, so a fill retried after a
 budget wait reuses it (each candle is still judged final against the series' own fetch time,
-so a reuse can only make a row pending). The wallet listing is never cached. Every entry lives in memory and expires within 24 hours; nothing from CoinGecko is written
-to disk, and a report keeps only the identifiers needed to fetch its reference again (pool,
-mint, timeframe, candle start).
+so a reuse can only make a row pending). The wallet listing is never cached. Every entry lives in
+memory and expires within 24 hours; nothing from CoinGecko is written to disk, and a report keeps
+only the identifiers needed to fetch its reference again (pool, mint, timeframe, candle start).
 
 **Attribution.** The lines are worded as CoinGecko's
 [attribution guide](https://brand.coingecko.com/resources/attribution-guide) asks, linked, and
@@ -217,21 +332,25 @@ placed next to the data they credit (`packages/coingecko/src/attribution.ts`):
 **Wallets sign, they never send.** The web finds wallets through the
 [Wallet Standard](https://github.com/wallet-standard/wallet-standard) (`@wallet-standard/app`)
 and lists every one that supports `solana:mainnet`, `standard:connect` and
-`solana:signTransaction` for version 0 transactions. The web asks the wallet only to sign;
-there is no send path in the web at all.
+`solana:signTransaction` for version 0 transactions—alongside optional Privy embedded Solana
+wallets. The web asks the wallet only to sign; there is no send path in the web at all.
 
-**Quotes cost no RPC call.** One order is quoted across all enabled providers at once — three
-keyless providers out of the box (Jupiter `/swap/v2/build`, Raptor `/quote`, Raydium Trade API
-`/compute/swap-base-in`) plus up to eight optional keyed providers when configured (0x, Titan,
-OKX DEX, DFlow, Bitget Wallet, Binance Wallet, Hashflow RFQ and LiquidMesh; see
-[docs/operations/providers.md](docs/operations/providers.md)) — each from the endpoint we later
-build from, so the price shown is the price built. A provider that fails returns a typed error,
-never a made-up offer.
+**Unified routing across 43 spot venues & 10 perp venues.** One order is quoted across all enabled
+spot providers at once—keyless aggregators (Jupiter `/swap/v2/build`, Raptor `/quote`, Raydium
+Trade API `/compute/swap-base-in`, LI.FI, Relay, deBridge, Rubic), 22 keyless direct on-chain
+Solana AMMs (reading pool reserves/ticks via a shared coalescing RPC reader), and up to 14
+optional keyed aggregators/RFQ market makers (0x, Titan, OKX DEX, DFlow, Bitget Wallet, Binance
+Wallet, Hashflow RFQ, LiquidMesh, JupiterZ, 1inch, Delora, Sunrise, Rango, RocketX; see
+[docs/operations/providers.md](docs/operations/providers.md))—each from the endpoint we later
+build from, so the price shown is the price built. For perps, Jupiter Perps market/custody state
+is decoded directly from Solana on-chain accounts, while Pacifica, Phoenix Perps, GMTrade, and
+Bulk.trade build non-custodial Solana transactions or wallet-signed payloads for margin & orders.
+A provider that fails returns a typed error, never a made-up offer.
 
-**The server builds every transaction.** For the chosen offer it asks the provider again for
-the real wallet, keeps only the provider's one swap instruction (its setup, cleanup and compute
-budget are discarded) and composes a v0 message in this order and no other
-(`packages/solana/src/tx/compose.ts`):
+**The server builds every transaction.** For the chosen spot offer it asks the provider again for
+the real wallet (or encodes the direct AMM instruction locally), keeps only the provider's one
+swap instruction (its setup, cleanup and compute budget are discarded) and composes a v0 message
+in this order and no other (`packages/solana/src/tx/compose.ts`):
 
 ```
 compute budget   limit and price, set by us (priority fee capped at 0.001 SOL)
@@ -255,9 +374,10 @@ refusal, never a warning:
    the same bytes.
 2. **Grammar:** the sequence above, with exactly one swap and nothing between the swap and its
    guards.
-3. **Value rules:** one signer (the wallet, as fee payer); the guards name the accounts we
-   derived, with the reviewed minimum and the exact amount; the tip is within bounds and goes to
-   a published tip account.
+3. **Value rules:** one signer (the wallet, as fee payer, or an explicitly configured Kora/Privy
+   fee-payer sponsor with bounded repayment); the guards name the accounts we derived, with the
+   reviewed minimum and the exact amount; the tip is within bounds and goes to a published tip
+   account.
 4. **Swap rules:** the swap's program and its first data bytes (the instruction discriminator)
    are on a per-provider allowlist read from the programs' on-chain IDLs; the only wallet-owned
    writable accounts it may touch are the input, the output and the wSOL account.
@@ -277,21 +397,21 @@ serialization (`packages/solana/src/tx/verify-signed.ts`).
 
 **Sending.** The same bytes go to Helius Sender (keyless, `swqos_only=true`) and to the
 configured RPC at once, with `skipPreflight: true, maxRetries: 0`; the server confirms and
-resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=off` sends through the RPC alone
-and drops the tip from both the composer and the checks.
+resends until the blockhash expires (`packages/solana/src/send/`). `SENDER_URL=off` sends through
+the RPC alone and drops the tip from both the composer and the checks.
 
 **Reading swaps for the report.** `getSignaturesForAddress` for the window, then
 `getTransaction` (jsonParsed, `maxSupportedTransactionVersion: 1`) for each signature: in
 batches of 10, except on the default public endpoint, where it goes one call at a time (below).
-Amounts
-are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
+Amounts are read as exact bigints even above 2^53. A transaction is the wallet's swap only if the
 wallet signed it and it succeeded; balances are summed per account the wallet owns, with wSOL
 merged into SOL; the network fee counts only when the wallet paid it; rent comes from the
 accounts actually opened and closed; tips and other SOL sent outside the swap path are listed
 as fees, not as execution cost. A swap must end with exactly one token out and one token in.
 Token-2022 mints with an extension that changes amounts, their meaning or who controls them
 (transfer fee, interest-bearing, transfer hook, permanent delegate, scaled amount, pausable,
-confidential transfer fee, or any extension not reviewed) are shown as unsupported (`packages/solana/src/read/`).
+confidential transfer fee, or any extension not reviewed) are shown as unsupported
+(`packages/solana/src/read/`).
 
 **Pacing.** The RPC client paces every URL below the public endpoint's published limits (about
 100 requests per 10 s per IP, 40 per method). It counts items, not requests (a batch of 10
@@ -302,7 +422,8 @@ second per method (`packages/solana/src/rpc/pace.ts`). The default endpoint,
 all passed. So on that endpoint `getTransaction` goes one call at a time, at least 1.3 s apart;
 this spacing is what sets a report's duration ([Run it](#run-it)). A call that would wait more
 than 15 s for its turn fails at once as paced instead of queueing, and after a 429 every call
-fails at once for 5 s: the client never retries into a 429.
+fails at once for 5 s: the client never retries into a 429. Paid RPCs can raise the ceiling via
+`SOLANA_RPC_RPS` and fail over automatically to `SOLANA_RPC_FALLBACK_URL`.
 
 ## How the numbers are computed
 
@@ -433,64 +554,32 @@ value above against them.
 
 ## Security model
 
-There is no external audit, so the rules are enforced by code and tests
-(`scripts/check-rules.test.ts`, the attack tests in `packages/solana/src/tx/attacks.test.ts`):
+There is no external audit, so every invariant is enforced by code and automated tests
+(`scripts/check-rules.test.ts`, attack simulations in `packages/solana/src/tx/attacks.test.ts`):
 
-- **Non-custodial.** The server never holds a key or user funds. Wallets sign; the server
-  sends only the bytes it built and checked.
-- **Exact bytes.** A signed transaction is accepted only as one signature over the exact
-  message the server stored; one changed byte, a second signature or trailing bytes is refused.
-- **Instruction grammar, not just a program allowlist.** One swap instruction from an
-  allowlisted program and discriminator, bracketed by two Lighthouse guards, checked by one
-  simulation.
-- **No token approvals, ever.** A transaction that adds a delegate, raises a delegated amount,
-  changes an owner or sets a close authority to anyone but the wallet is refused.
-- **Never synthesize.** A failing provider or price source is an error result; missing is
-  `null` with a reason, never 0. Example payloads live only in tests, and the smoke test checks
-  that none reaches the production build.
-- **No secrets in git.** Every variable is in `.env.example` with an empty value; `.env` is
-  ignored; CI scans every commit with gitleaks. The API holds every key; the web holds none.
-- **Strict CSP.** Every page gets a fresh nonce; scripts are nonce-only
-  (`'nonce-…' 'strict-dynamic'`), with no `'unsafe-inline'` and, in production, no exception at
-  all (`apps/web/lib/csp.ts`, [decision 0002](docs/decisions/0002-dev-csp-exceptions.md) for
-  development). No inline styles.
-- **Fail closed.** Internal routes need a bearer token (SHA-256, timing-safe compare) and answer
-  503 when none is configured; a bad config value stops the start; cross-site requests are
-  refused; every `/api` route has a rate limit, and every route a deadline.
-- **Pinned supply chain.** Exact dependency versions, a committed lockfile, CI actions pinned by
-  commit SHA.
-
-## Architecture
-
-Two processes, one repository: the API (`apps/server`, `@upb/server`) holds every key and
-talks to Solana, the quote providers and CoinGecko; the web (`apps/web`, Next.js) holds no
-secrets and reaches the API through same-origin `/api/*`. Details, layering rules and the
-request, order and report paths: [ARCHITECTURE.md](ARCHITECTURE.md). Production deployment,
-monitoring and incident playbooks: [docs/operations/runbook.md](docs/operations/runbook.md).
-Per-provider setup and allowlists: [docs/operations/providers.md](docs/operations/providers.md).
-
-```mermaid
-flowchart LR
-  W[Wallet<br/>Wallet Standard] -- signs only --> B[Browser]
-  B -- "/api/*" --> N[Next.js web<br/>nonce CSP, no secrets]
-  N -- rewrite --> A[API server<br/>router, rate limits]
-  A --> Q[Quote providers<br/>3 keyless + 8 optional keyed]
-  A --> C[CoinGecko API<br/>and GeckoTerminal]
-  A --> T[Transaction checks<br/>grammar, guards, simulation]
-  T --> R[Solana RPC]
-  A --> S[Helius Sender<br/>and RPC]
-  A --> R
-```
-
-| Package | Role |
-|---|---|
-| `packages/core` | Pure model, exact bigint math, formatting, the wire contract |
-| `packages/config` | Environment → one frozen, typed config (the only reader of `process.env`) |
-| `packages/coingecko` | Plan, budgets, endpoints, fill references, attribution |
-| `packages/solana` | RPC, reading swaps, composing and checking transactions, sending |
-| `packages/sources` | One folder per quote provider, plus the registry |
-| `packages/server` | Router, infrastructure, and the meta, quote, orders and report services |
-| `apps/server`, `apps/web` | The API process and the Next.js front end |
+- **Non-custodial.** The server never holds user keys or funds. Wallets sign; the server sends
+  only the exact bytes it built, verified, and simulated.
+- **Exact bytes.** A signed transaction is accepted only as one signature over the exact message
+  stored; one modified byte, a second signature, or trailing bytes is refused.
+- **Instruction grammar + Lighthouse guards.** One swap instruction from an IDL-verified program
+  and discriminator allowlist, bracketed by two Lighthouse balance-assertion guards and verified
+  by simulation.
+- **Zero standing token approvals.** Any transaction that adds a delegate, raises
+  `delegatedAmount`, changes an owner, or assigns close authority to anyone other than the wallet
+  is refused.
+- **Never synthesize.** A failing provider or price feed returns an error result; missing values
+  are `null` with a reason, never `0`.
+- **No secrets in git.** Every variable lives in `.env.example` with an empty value; `.env*` is
+  gitignored; pre-commit hooks and CI gitleaks scan every commit. The API holds all secrets; the
+  web holds none.
+- **Strict nonce CSP & zero inline styles.** Every response gets a fresh per-request script nonce
+  (`'nonce-…' 'strict-dynamic'`), zero `'unsafe-inline'` in `script-src`, and zero inline `style=`
+  attributes (`apps/web/lib/csp.ts`, [decision 0002](docs/decisions/0002-dev-csp-exceptions.md)).
+- **Fail closed & operator guardrails.** Internal/admin routes require a SHA-256 timing-safe
+  bearer token (503 when unset); bad config stops boot; cross-site mutations are refused; every
+  route has rate limits, deadlines, optional geoblocking (`HTTP 451`), and runtime pause/notional
+  caps.
+- **Pinned supply chain.** Exact dependency versions, committed lockfile, CI actions pinned by SHA.
 
 ## Configuration
 
@@ -549,9 +638,9 @@ stops the start with a message naming the variable, never its value.
 | `VAPID_PUBLIC_KEY` | unset (off) | Base64url P-256 public VAPID key for Web Push price alerts |
 | `VAPID_PRIVATE_KEY` | unset (off) | Private VAPID key for signing Web Push JWTs |
 | `VAPID_SUBJECT` | unset (off) | VAPID contact URI (`mailto:` or `https://`) |
-| `TOKENS_XYZ_API_KEY` | unset (off) | Optional tokens.xyz API key for new-token safety advisories |
+| `TOKENS_XYZ_API_KEY` | unset (off) | Optional tokens.xyz API key for Solana Foundation verified token metadata & advisories |
 | `PERPS_ENABLED` | `false` | Enables Solana perps order previews when `true`/`1` |
-| `PERPS_ALLOWED_VENUES` | all | Comma-separated allowed perps venues (`pacifica`, `phoenix`, `jupiter_perps`) |
+| `PERPS_ALLOWED_VENUES` | all | Comma-separated allowed perps venues (default: all active venues) |
 | `PERPS_MAX_LEVERAGE` | `20` | Maximum allowed perps leverage (`1`–`100`) |
 | `PERPS_MAX_NOTIONAL_USD` | `100000` | Maximum allowed perps order notional in USD |
 | `PACIFICA_API_KEY` | unset | Optional Pacifica perps API key |
@@ -588,9 +677,10 @@ pnpm test:live                             # keyless, read-only calls to the rea
 pnpm smoke                                 # the README path end to end (below)
 ```
 
-- **Unit tests** (Vitest) run with injected clocks and fake fetch and RPC, never the network:
-  exact-math invariants with fast-check, number-correctness fixtures, the security attack
-  tests (each refused), the router's steps in order, and every provider parser.
+- **Unit tests** (Vitest, 492 files / 4,519 tests) run with injected clocks and fake fetch and
+  RPC, never the network: exact-math invariants with fast-check, number-correctness fixtures, the
+  security attack tests (each refused), the router's steps in order, every provider parser, and
+  README/config/rule drift checks (`scripts/readme.test.ts`, `scripts/check-rules.test.ts`).
 - **Live tests** (`*.live.test.ts`) call the real keyless services one file at a time and never
   sign; each skips itself unless `UPB_LIVE=1`.
 - **`pnpm smoke`** starts the API on a free port with every default, builds and starts the
@@ -617,8 +707,11 @@ the first two read "[Data provided by CoinGecko](https://www.coingecko.com/en/ap
 logos are loaded from CoinGecko's image host. This project is not affiliated with or endorsed
 by CoinGecko.
 
-Quotes come from the public APIs of Jupiter, Raptor (Solana Tracker) and Raydium, plus optional
-keyed integrations for 0x, Titan, OKX DEX, DFlow, Bitget Wallet, Binance Wallet, Hashflow RFQ and
-LiquidMesh ([provider guide](docs/operations/providers.md)); on-chain guards use the Lighthouse
-program; transactions land through Helius Sender and Solana RPC. Names and marks belong to their
-owners.
+Quotes and execution integrate Jupiter, Raptor (Solana Tracker), Raydium, 22 direct on-chain
+Solana AMM/CLOB venues, optional keyed aggregators/RFQ market makers (0x, Titan, OKX DEX, DFlow,
+Bitget Wallet, Binance Wallet, Hashflow RFQ, LiquidMesh, JupiterZ, 1inch, Delora, Sunrise, LI.FI,
+Relay, deBridge, Rubic, Rango, RocketX), perpetual venues (Pacifica, Jupiter Perps, Phoenix Perps,
+GMTrade, Bulk.trade, Hyperliquid, Lighter, Aster, Backpack), cross-chain intent solvers (Mayan,
+deBridge DLN, LI.FI, Relay), and Solana Foundation `tokens.xyz`
+([provider guide](docs/operations/providers.md)); on-chain guards use the Lighthouse program;
+transactions land through Helius Sender and Solana RPC. Names and marks belong to their owners.
