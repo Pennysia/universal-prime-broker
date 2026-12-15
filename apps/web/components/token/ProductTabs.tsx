@@ -4,12 +4,29 @@ import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./ProductTabs.module.css";
 
-export type ProductTabId = "about" | "pools" | "trades" | "safety" | "orders";
+export type ProductTabId =
+  | "about"
+  | "tokenomics"
+  | "safety"
+  | "holders"
+  | "financials"
+  | "pools"
+  | "trades"
+  | "orders";
 
-const LAZY_TABS: ReadonlySet<ProductTabId> = new Set(["pools", "trades"]);
+const LAZY_TABS: ReadonlySet<ProductTabId> = new Set([
+  "tokenomics",
+  "holders",
+  "financials",
+  "pools",
+  "trades",
+]);
 
 export interface ProductTabsProps {
   readonly about: ReactNode;
+  readonly tokenomics?: ReactNode;
+  readonly holders?: ReactNode;
+  readonly financials?: ReactNode;
   readonly pools?: ReactNode;
   readonly trades?: ReactNode;
   readonly safety: ReactNode;
@@ -19,12 +36,15 @@ export interface ProductTabsProps {
 }
 
 /**
- * Token detail tabs beneath `Available offers`: About (default), Pools, Trades, Safety checks,
- * and My orders. `pools`, `trades`, and `safetyExtra` mount lazily on first visit while core
- * panels stay SSR-mounted with `hidden`.
+ * Token detail tabs beneath `Available offers`: About (default), Tokenomics, Security, Holders,
+ * Financials, Pools, Trades, and My orders. Heavy data tabs mount lazily on first visit while
+ * core panels stay SSR-mounted with `hidden`.
  */
 export function ProductTabs({
   about,
+  tokenomics,
+  holders,
+  financials,
   pools,
   trades,
   safety,
@@ -42,9 +62,16 @@ export function ProductTabs({
     readonly body: ReactNode;
   }[] = [
     { id: "about" as const, label: "About", body: about },
+    ...(tokenomics !== undefined
+      ? [{ id: "tokenomics" as const, label: "Tokenomics", body: tokenomics }]
+      : []),
+    { id: "safety" as const, label: "Security", body: safety },
+    ...(holders !== undefined ? [{ id: "holders" as const, label: "Holders", body: holders }] : []),
+    ...(financials !== undefined
+      ? [{ id: "financials" as const, label: "Financials", body: financials }]
+      : []),
     ...(pools !== undefined ? [{ id: "pools" as const, label: "Pools", body: pools }] : []),
     ...(trades !== undefined ? [{ id: "trades" as const, label: "Trades", body: trades }] : []),
-    { id: "safety" as const, label: "Safety checks", body: safety },
     ...(orders !== undefined ? [{ id: "orders" as const, label: "My orders", body: orders }] : []),
   ];
 

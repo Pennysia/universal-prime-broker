@@ -39,6 +39,7 @@ import {
   createSolanaEcosystemLoader,
   createSolanaPlatformIndexLoader,
 } from "./endpoints/solana-universe";
+import { createSupplyBreakdownLoader } from "./endpoints/supply-breakdown";
 import { createSolanaTokenInfoLoader } from "./endpoints/token-info";
 import { createTopHoldersLoader } from "./endpoints/top-holders";
 import { createTopTradersLoader } from "./endpoints/top-traders";
@@ -163,6 +164,11 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   const guides = createGuidesLoader(call, clock);
   const trendingSolanaPools = createTrendingPoolsLoader(call, clock);
   const coinProfile = createCoinProfileLoader(call, clock);
+  const rawSupplyBreakdown = createSupplyBreakdownLoader(call, clock);
+  const coinSupplyBreakdown: CoinGeckoExtras["coinSupplyBreakdown"] = (id, p) =>
+    profile()?.id === "analyst"
+      ? rawSupplyBreakdown(id, p)
+      : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null });
   const derivatives = createDerivativesLoader(call, clock);
   const solanaTopHolders = createTopHoldersLoader(call, clock);
   const rawTopTraders = createTopTradersLoader(call, clock);
@@ -237,6 +243,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     guides: (priority) => guides(priority),
     trendingSolanaPools: (priority) => trendingSolanaPools(priority),
     coinProfile: (id, priority) => coinProfile(id, priority),
+    coinSupplyBreakdown,
     solanaPlatformIndex: (priority) => solanaPlatformIndex(priority),
     solanaEcosystem: (priority) => solanaEcosystem(priority),
     derivatives,

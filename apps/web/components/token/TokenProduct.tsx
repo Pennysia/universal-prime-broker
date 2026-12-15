@@ -16,14 +16,17 @@ import { TokenOrderbook } from "./depth/TokenOrderbook";
 import { TokenPoolsTable } from "./depth/TokenPoolsTable";
 import { TokenTradesTable } from "./depth/TokenTradesTable";
 import { MobileBuyBar } from "./depth/TokenUtilityBar";
+import { FinancialsPanel } from "./FinancialsPanel";
 import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
+import { SecurityBountyCard } from "./SecurityBountyCard";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
 import { TokenSafetyStack } from "./TokenGtScoreCard";
 import { TokenHeader } from "./TokenHeader";
 import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
 import { TokenOffersPanel } from "./TokenOffersPanel";
+import { TokenomicsPanel } from "./TokenomicsPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenRail } from "./TokenRail";
 import { TokenSentimentCard } from "./TokenSentimentCard";
@@ -65,6 +68,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         onDismiss={() => runner.dismiss()}
       />
     ) : null;
+  const tokenMeta = { tokenKey: token.mint, symbol: token.symbol, name: token.name };
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
       {orderProgress}
@@ -75,12 +79,21 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         <p className={styles["ordersEmpty"]}>
           No active {token.symbol} order in this session.{" "}
           <Link href="/portfolio" className={styles["ordersLink"]}>
-            View order history & positions →
+            View order history &amp; positions →
           </Link>
         </p>
       ) : null}
     </div>
   );
+
+  const setSideInputs = (next: "buy" | "sell", scroll = false) => {
+    store.setInputs(
+      next === "buy"
+        ? { sell: activeCounter, buy: token, amount: "" }
+        : { sell: token, buy: activeCounter, amount: "" },
+    );
+    if (scroll) focusTradePanel();
+  };
 
   return (
     <div className={styles["shell"]}>
@@ -170,7 +183,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             }}
             onToggleOffer={(id) => {
               store.touch();
-              vm.setExpandedOfferId((open) => (open === id ? null : id));
+              vm.setExpandedOfferId((o) => (o === id ? null : id));
             }}
             perp={{
               previews: perp.previews,
@@ -195,21 +208,26 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                 profile={liveProfile}
                 sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
                 depth={
-                  <>
-                    <TokenDepthCard
-                      mint={token.mint}
-                      symbol={token.symbol}
-                      decimals={token.decimals}
-                    />
-                    <TopHoldersPanel symbol={token.symbol} />
-                  </>
+                  <TokenDepthCard
+                    mint={token.mint}
+                    symbol={token.symbol}
+                    decimals={token.decimals}
+                  />
                 }
               />
             }
+            tokenomics={<TokenomicsPanel {...tokenMeta} />}
+            safety={<TokenSafetyPanel token={token} tier={tier} />}
+            safetyExtra={
+              <>
+                <SecurityBountyCard {...tokenMeta} />
+                <TokenSafetyStack mint={token.mint} symbol={token.symbol} />
+              </>
+            }
+            holders={<TopHoldersPanel symbol={token.symbol} />}
+            financials={<FinancialsPanel {...tokenMeta} />}
             pools={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
             trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
-            safety={<TokenSafetyPanel token={token} tier={tier} />}
-            safetyExtra={<TokenSafetyStack mint={token.mint} symbol={token.symbol} />}
             orders={myOrdersPanel}
           />
         </div>
@@ -242,13 +260,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             walletConnecting={wallet.status === "connecting" ? wallet.name : null}
             walletError={wallet.error}
             perp={perp}
-            onSideChange={(next) =>
-              store.setInputs(
-                next === "sell"
-                  ? { sell: token, buy: activeCounter, amount: "" }
-                  : { sell: activeCounter, buy: token, amount: "" },
-              )
-            }
+            onSideChange={(next) => setSideInputs(next)}
             onCounterPick={(picked) => {
               vm.setPreferredCounterMint(picked.mint);
               store.setInputs(
@@ -279,14 +291,8 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
       <MobileBuyBar
         symbol={token.symbol}
         priceUsd={resolvedMarket?.priceUsd ?? null}
-        onBuy={() => {
-          store.setInputs({ sell: activeCounter, buy: token, amount: "" });
-          focusTradePanel();
-        }}
-        onSell={() => {
-          store.setInputs({ sell: token, buy: activeCounter, amount: "" });
-          focusTradePanel();
-        }}
+        onBuy={() => setSideInputs("buy", true)}
+        onSell={() => setSideInputs("sell", true)}
       />
     </div>
   );

@@ -310,11 +310,19 @@ describe("BuyBox", () => {
   });
 });
 
+const PRODUCT_TAB_LABELS = [
+  ..."About Tokenomics Security Holders Financials Pools Trades".split(" "),
+  "My orders",
+];
+
 describe("ProductTabs and TokenRail", () => {
-  it("renders About active by default alongside Pools, Trades, Safety checks, and My orders", () => {
+  it("renders About active by default alongside Tokenomics, Security, Holders, Financials, Pools, Trades, and My orders", () => {
     const html = markup(
       <ProductTabs
         about={<TokenAboutPanel token={SOL} />}
+        tokenomics={<p>Tokenomics</p>}
+        holders={<p>Holders</p>}
+        financials={<p>Financials</p>}
         pools={<p>Pools list</p>}
         trades={<p>Trades list</p>}
         safety={<TokenSafetyPanel token={SOL} />}
@@ -323,7 +331,7 @@ describe("ProductTabs and TokenRail", () => {
     );
     expect(html).toContain('id="pd-tab-about"');
     expect(html).toContain('aria-selected="true"');
-    for (const label of ["About", "Pools", "Trades", "Safety checks", "My orders"]) {
+    for (const label of PRODUCT_TAB_LABELS) {
       expect(html).toContain(`>${label}<`);
     }
     expect(html).toContain("Market data");
@@ -338,17 +346,7 @@ describe("ProductTabs and TokenRail", () => {
     );
     expect(html).toContain("Related tokens");
     expect(html).toContain('aria-label="Search tokens"');
-    const orderedLabels = [
-      "All",
-      "Token",
-      "Stablecoin",
-      "Wrapped",
-      "LST",
-      "Meme",
-      "Stock",
-      "Fund",
-      "Commodity",
-    ];
+    const orderedLabels = "All Token Stablecoin Wrapped LST Meme Stock Fund Commodity".split(" ");
     let lastPos = -1;
     for (const label of orderedLabels) {
       const pos = html.indexOf(`>${label}</button>`);
@@ -382,7 +380,7 @@ describe("TokenProduct and /t/[symbol] page", () => {
     for (const filter of ["All", "DEXs", "Intent network", "Market maker", "Protocol"]) {
       expect(html).toContain(`>${filter}</button>`);
     }
-    for (const tab of ["About", "Pools", "Trades", "Safety checks", "My orders"]) {
+    for (const tab of PRODUCT_TAB_LABELS) {
       expect(html).toContain(`>${tab}<`);
     }
     expect(html).toContain("Market data");

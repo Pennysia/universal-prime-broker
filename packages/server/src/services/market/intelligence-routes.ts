@@ -19,6 +19,8 @@ import {
   type MarketCalendarResponse,
   type TokenEventsResponse,
 } from "./calendar";
+import { createFundamentalsLoader } from "./fundamentals";
+import { createFundamentalsRoute } from "./fundamentals-route";
 import { createMarketHealthLoader, type MarketHealthQuery } from "./health";
 import { isKnownIndustry } from "./health-taxonomy";
 import type { MarketHealthScope, MarketHealthWire } from "./health-types";
@@ -130,6 +132,7 @@ export interface MarketProRoutesDeps {
       | "guides"
       | "trendingSolanaPools"
       | "coinProfile"
+      | "coinSupplyBreakdown"
       | "solanaPlatformIndex"
       | "solanaEcosystem"
       | "solanaTokenInfo"
@@ -144,47 +147,30 @@ export interface MarketProRoutesDeps {
 }
 
 export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRoute[] {
-  const intelligence = createIntelligenceLoader({
+  const common = {
     coingecko: deps.coingecko,
     cache: deps.cache,
     clock: deps.clock,
     ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+  };
+  const intelligence = createIntelligenceLoader({
+    ...common,
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
-
   const universe = createUniverseLoader({
-    coingecko: deps.coingecko,
-    cache: deps.cache,
-    clock: deps.clock,
-    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...common,
     ...(deps.getPerpVenues === undefined ? {} : { getPerpVenues: deps.getPerpVenues }),
     ...(deps.getPerpMaxLeverage === undefined
       ? {}
       : { getPerpMaxLeverage: deps.getPerpMaxLeverage }),
   });
-
-  const profile = createProfileLoader({
-    coingecko: deps.coingecko,
+  const profile = createProfileLoader({ ...common, universe });
+  const health = createMarketHealthLoader({ ...common, universe });
+  const calendar = createCalendarLoader({ ...common, universe });
+  const fundamentals = createFundamentalsLoader({
+    ...common,
     universe,
-    cache: deps.cache,
-    clock: deps.clock,
-    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
-  });
-
-  const health = createMarketHealthLoader({
-    coingecko: deps.coingecko,
-    universe,
-    cache: deps.cache,
-    clock: deps.clock,
-    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
-  });
-
-  const calendar = createCalendarLoader({
-    coingecko: deps.coingecko,
-    universe,
-    cache: deps.cache,
-    clock: deps.clock,
-    ...(deps.tokens === undefined ? {} : { tokens: deps.tokens }),
+    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
 
   const intelligenceRoute: Route<unknown, unknown, MarketIntelligenceResponse | Response> = {
@@ -292,5 +278,6 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
     profileRoute,
     calendarRoute,
     tokenEventsRoute,
+    createFundamentalsRoute(fundamentals),
   ];
 }
