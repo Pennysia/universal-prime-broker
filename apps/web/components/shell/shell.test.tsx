@@ -105,6 +105,7 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(populated).toContain('aria-label="Watchlist"');
     expect(populated).toContain('role="dialog"');
     expect(populated).toContain('href="/bookmarks"');
+    expect(populated).toContain('href="/explore"');
     for (const symbol of DEFAULT_WATCHLIST_SYMBOLS) {
       expect(populated).toContain(`href="/t/${symbol}"`);
       expect(populated).toContain(`Remove ${symbol} from watchlist`);
@@ -114,7 +115,7 @@ describe("CategoryBar and RootLayout shell", () => {
     const empty = markup(<WatchlistButtonView initialOpen initialIds={[]} />);
     expect(empty).toContain("Your watchlist is empty");
     expect(empty).toContain("Add SOL to watchlist");
-    expect(empty).toContain('href="/markets"');
+    expect(empty).toContain('href="/explore"');
     expect(empty).not.toMatch(/ style\s*=/);
   });
 

@@ -184,6 +184,10 @@
   background: var(--raised);
 }
 
+.cardClear {
+  background: transparent;
+}
+
 .sectorsCard,
 .watchCard,
 .mapCard {

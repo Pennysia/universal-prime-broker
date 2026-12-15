@@ -124,7 +124,7 @@ export function MarketHealthSectors({
         )}
       </section>
 
-      <section className={styles["card"]} aria-labelledby="mh-breadth-h">
+      <section className={cx(styles["card"], styles["cardClear"])} aria-labelledby="mh-breadth-h">
         <div className={styles["cardHead"]}>
           <h2 id="mh-breadth-h" className={styles["cardTitle"]}>
             Breadth

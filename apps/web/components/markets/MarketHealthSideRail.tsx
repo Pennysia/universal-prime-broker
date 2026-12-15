@@ -89,7 +89,7 @@ export function MarketHealthSideRail({
 
   return (
     <div className={styles["rightCol"]}>
-      <section className={styles["card"]} aria-labelledby="mh-holdings-h">
+      <section className={cx(styles["card"], styles["cardClear"])} aria-labelledby="mh-holdings-h">
         <div className={styles["cardHead"]}>
           <h2 id="mh-holdings-h" className={styles["cardTitle"]}>
             Your holdings

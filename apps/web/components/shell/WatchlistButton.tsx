@@ -174,7 +174,7 @@ export function WatchlistButtonView({
                 ))}
               </ul>
               <div className={styles["foot"]}>
-                <Link href="/markets" className={styles["addLink"]} onClick={close}>
+                <Link href="/explore" className={styles["addLink"]} onClick={close}>
                   + Add more tokens
                 </Link>
               </div>
@@ -214,8 +214,8 @@ export function WatchlistButtonView({
                 </div>
               ) : null}
 
-              <Link href="/markets" className={styles["exploreBtn"]} onClick={close}>
-                Explore markets →
+              <Link href="/explore" className={styles["exploreBtn"]} onClick={close}>
+                Explore tokens →
               </Link>
             </div>
           )}

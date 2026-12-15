@@ -14,7 +14,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--text);
+  color: var(--text-muted);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
@@ -33,7 +33,7 @@
 
 .trigger:hover,
 .triggerOpen {
-  color: var(--ink-2);
+  color: var(--text);
 }
 
 .trigger:focus-visible {
