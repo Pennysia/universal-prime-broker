@@ -246,6 +246,10 @@ describe("Explore tokens page (/explore)", () => {
       gridHtml.indexOf('aria-label="Category figures"'),
     );
     expect(gridHtml).toContain("Combined market cap");
+    expect(gridHtml).toContain('aria-label="About Combined market cap"');
+    expect(gridHtml).toContain('id="cat-stat-tip-mcap" role="tooltip"');
+    expect(gridHtml).toContain('aria-label="About 24h volume"');
+    expect(gridHtml).toContain('aria-label="About Listed tokens"');
     expect(gridHtml).not.toMatch(/ style\s*=/);
 
     const listHtml = markup(

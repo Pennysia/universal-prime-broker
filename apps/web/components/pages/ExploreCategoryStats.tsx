@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   categoryIndex,
   type EnrichedToken,
@@ -20,6 +20,54 @@ export interface ExploreCategoryStatsProps {
   readonly matchingTokens: readonly EnrichedToken[];
 }
 
+interface StatCellProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly info: ReactNode;
+  readonly open: boolean;
+  readonly onToggle: (id: string) => void;
+  readonly onClose: () => void;
+}
+
+function StatCell({ id, label, value, info, open, onToggle, onClose }: StatCellProps) {
+  const tipId = `cat-stat-tip-${id}`;
+  return (
+    <div className={styles["catStat"]}>
+      <dt className={styles["catStatHead"]}>
+        <span>{label}</span>
+        <button
+          type="button"
+          className={styles["catStatInfoBtn"]}
+          aria-label={`About ${label}`}
+          aria-describedby={tipId}
+          aria-expanded={open}
+          onClick={() => onToggle(id)}
+          onBlur={onClose}
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+          <span id={tipId} role="tooltip" className={styles["catStatTip"]}>
+            {info}
+          </span>
+        </button>
+      </dt>
+      <dd className={styles["catStatVal"]}>{value}</dd>
+    </div>
+  );
+}
+
 /**
  * Compact 4-figure category status bar rendered on `/explore` directly underneath the
  * category tabs and above the token grid/list, plus anchorable bundle cards per category.
@@ -29,6 +77,7 @@ export function ExploreCategoryStats({
   allTokens,
   matchingTokens,
 }: ExploreCategoryStatsProps) {
+  const [openTip, setOpenTip] = useState<string | null>(null);
   const pulse = useMemo(() => marketPulse(matchingTokens), [matchingTokens]);
   const meta = useMemo(
     () => (category === "all" ? null : (TOKEN_CATEGORIES.find((c) => c.id === category) ?? null)),
@@ -51,47 +100,62 @@ export function ExploreCategoryStats({
     [category, isStable, matchingTokens],
   );
 
+  const toggleTip = (id: string) => {
+    setOpenTip((prev) => (prev === id ? null : id));
+  };
+  const closeTip = () => setOpenTip(null);
+
+  const moveInfo: ReactNode = isStable ? (
+    "Fiat-pegged settlement assets"
+  ) : pulse.upCount + pulse.downCount > 0 ? (
+    <>
+      Market-cap weighted 24h change · <span className={styles["statUp"]}>{pulse.upCount} up</span>
+      {" / "}
+      <span className={styles["statDown"]}>{pulse.downCount} down</span>
+    </>
+  ) : (
+    "Market-cap weighted 24h change"
+  );
+
   return (
     <div className={styles["catOverview"]}>
       <dl className={styles["catStats"]} aria-label="Category figures">
-        <div className={styles["catStat"]}>
-          <dt>Combined market cap</dt>
-          <dd className={styles["catStatVal"]}>{formatCompact(pulse.totalMarketCap)}</dd>
-          <dd className={styles["catStatNote"]}>
-            {isStable ? "Listed stablecoins (by supply)" : "Sum of priced tokens"}
-          </dd>
-        </div>
-        <div className={styles["catStat"]}>
-          <dt>24h volume</dt>
-          <dd className={styles["catStatVal"]}>{formatCompact(pulse.totalVolume24h)}</dd>
-          <dd className={styles["catStatNote"]}>Spot turnover across venues</dd>
-        </div>
-        <div className={styles["catStat"]}>
-          <dt>{meta ? `24h ${meta.label.toLowerCase()} move` : "24h market move"}</dt>
-          <dd className={styles["catStatVal"]}>
-            {isStable ? "—" : <ChangeBadge value={move24h} variant="arrow" />}
-          </dd>
-          <dd className={styles["catStatNote"]}>
-            {isStable ? (
-              "Fiat-pegged settlement assets"
-            ) : pulse.upCount + pulse.downCount > 0 ? (
-              <>
-                <span className={styles["statUp"]}>{pulse.upCount} up</span>
-                {" / "}
-                <span className={styles["statDown"]}>{pulse.downCount} down</span>
-              </>
-            ) : (
-              "Market-cap weighted 24h change"
-            )}
-          </dd>
-        </div>
-        <div className={styles["catStat"]}>
-          <dt>Listed tokens</dt>
-          <dd className={styles["catStatVal"]}>{matchingTokens.length}</dd>
-          <dd className={styles["catStatNote"]}>
-            {meta ? meta.about : "Reviewed Solana spot & perp markets"}
-          </dd>
-        </div>
+        <StatCell
+          id="mcap"
+          label="Combined market cap"
+          value={formatCompact(pulse.totalMarketCap)}
+          info={isStable ? "Listed stablecoins (by supply)" : "Sum of priced tokens"}
+          open={openTip === "mcap"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatCell
+          id="vol"
+          label="24h volume"
+          value={formatCompact(pulse.totalVolume24h)}
+          info="Spot turnover across venues"
+          open={openTip === "vol"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatCell
+          id="move"
+          label={meta ? `24h ${meta.label.toLowerCase()} move` : "24h market move"}
+          value={isStable ? "—" : <ChangeBadge value={move24h} variant="arrow" />}
+          info={moveInfo}
+          open={openTip === "move"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatCell
+          id="count"
+          label="Listed tokens"
+          value={matchingTokens.length}
+          info={meta ? meta.about : "Reviewed Solana spot & perp markets"}
+          open={openTip === "count"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
       </dl>
 
       {mag7Tokens.length >= 2 ? (
