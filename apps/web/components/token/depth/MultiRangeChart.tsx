@@ -13,13 +13,13 @@ import type { MarketCalendarEventWire } from "../../markets/calendar-model";
 import { ChartEventPopover, ChartEventsBar } from "./ChartEventMarkers";
 import { ChartOverlayToggles, type OverlayToggleItem } from "./ChartOverlayToggles";
 import { ChartToolbar, RANGE_LABELS } from "./ChartToolbar";
+import { ChartWidgetEmbed } from "./ChartWidgetEmbed";
 import { projectChartEventClusters, useTokenChartEvents } from "./chart-events";
 import { buildCandleGeometry, buildOverlayGeometry, PAD_LEFT, PLOT_W } from "./chart-geometry";
 import { OVERLAYS, overlayPointsOf, VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
 import { MultiRangeChartPlot } from "./MultiRangeChartPlot";
 import { TokenOrderbook } from "./TokenOrderbook";
-import { TradingViewChart } from "./TradingViewChart";
 import type {
   ChartEngine,
   ChartMode,
@@ -98,11 +98,7 @@ export function MultiRangeChart({
     () => buildPlotCandles(activeData, mode, currentPriceUsd),
     [activeData, mode, currentPriceUsd],
   );
-  const tvCandles = useMemo(() => {
-    const raw = buildPlotCandles(activeData, "candles", currentPriceUsd);
-    return raw.length >= 2 ? raw : buildPlotCandles(activeData, "dots", currentPriceUsd);
-  }, [activeData, currentPriceUsd]);
-  const hasSeries = engine === "tradingview" ? tvCandles.length >= 2 : candles.length >= 2;
+  const hasSeries = candles.length >= 2;
   const volumePoints = useMemo(() => overlayPointsOf(activeData?.overlays, "volume"), [activeData]);
   const volumePeriodMs = activeData?.overlays?.volumePeriodMs ?? null;
   const volumeOn = activeOverlays.includes("volume");
@@ -199,17 +195,16 @@ export function MultiRangeChart({
         )}
       >
         <div className={styles["chartMain"]}>
-          {engine === "tradingview" && tvCandles.length >= 2 ? (
-            <TradingViewChart
+          {engine === "tradingview" || engine === "geckoterminal" ? (
+            <ChartWidgetEmbed
+              engine={engine}
+              mint={mint}
               symbol={symbol}
               range={range}
-              candles={tvCandles}
-              volumePoints={volumePoints}
-              volumePeriodMs={volumePeriodMs}
-              events={tokenEvents}
-              eventsVisible={eventsOn}
+              poolAddress={activeData?.poolAddress ?? null}
+              onSwitchEngine={setEngine}
             />
-          ) : engine === "pennysia" && geometry !== null ? (
+          ) : geometry !== null ? (
             anythingSelected ? (
               <MultiRangeChartPlot
                 symbol={symbol}
@@ -272,17 +267,19 @@ export function MultiRangeChart({
         />
       ) : null}
 
-      <ChartEventsBar
-        totalEvents={tokenEvents.length}
-        visibleClusters={eventClusters.length}
-        eventsOn={eventsOn}
-        range={range}
-        onToggle={() => {
-          setEventsOn((prev) => !prev);
-          setSelectedEventId(null);
-        }}
-        onExpandRange={() => selectRange("1W")}
-      />
+      {engine === "pennysia" ? (
+        <ChartEventsBar
+          totalEvents={tokenEvents.length}
+          visibleClusters={eventClusters.length}
+          eventsOn={eventsOn}
+          range={range}
+          onToggle={() => {
+            setEventsOn((prev) => !prev);
+            setSelectedEventId(null);
+          }}
+          onExpandRange={() => selectRange("1W")}
+        />
+      ) : null}
 
       {engine === "pennysia" ? (
         <ChartOverlayToggles

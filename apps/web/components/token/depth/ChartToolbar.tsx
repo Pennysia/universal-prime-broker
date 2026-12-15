@@ -67,26 +67,76 @@ export function ChartToolbar({
       </div>
 
       <div className={styles["toolbarRight"]}>
-        <fieldset
-          className={cx(styles["engineGroup"], engine === "tradingview" && styles["engineGroupTv"])}
-          data-active={engine}
-        >
-          <legend className={styles["srOnly"]}>Chart view</legend>
+        <fieldset className={styles["engineGroup"]} data-active={engine}>
+          <legend className={styles["srOnly"]}>Chart provider</legend>
           <button
             type="button"
             className={cx(styles["engineBtn"], engine === "pennysia" && styles["engineBtnOn"])}
             aria-pressed={engine === "pennysia"}
-            onClick={() => onEngineChange(engine === "pennysia" ? "tradingview" : "pennysia")}
+            aria-label="Pennysia chart"
+            title="Pennysia chart"
+            onClick={() => onEngineChange("pennysia")}
           >
-            Pennysia
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 5v14h16" />
+              <path d="m7.5 14 4-4 3 3 5-5.5" />
+            </svg>
           </button>
           <button
             type="button"
             className={cx(styles["engineBtn"], engine === "tradingview" && styles["engineBtnOn"])}
             aria-pressed={engine === "tradingview"}
-            onClick={() => onEngineChange(engine === "pennysia" ? "tradingview" : "pennysia")}
+            aria-label="TradingView chart"
+            title="TradingView chart"
+            onClick={() => onEngineChange("tradingview")}
           >
-            TradingView
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className={styles["tvBrandIcon"]}
+            >
+              <rect x="2" y="2" width="20" height="20" rx="4" className={styles["tvBadgeBg"]} />
+              <path
+                d="M5.5 8.5h5.8v2.2H9.4v5.8H7.2v-5.8H5.5V8.5Z"
+                className={styles["tvBadgeInk"]}
+              />
+              <circle cx="13.1" cy="10.2" r="1.45" className={styles["tvBadgeInk"]} />
+              <path d="M15.9 8.5h2.4l-3.4 8h-2.4l3.4-8Z" className={styles["tvBadgeInk"]} />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={cx(styles["engineBtn"], engine === "geckoterminal" && styles["engineBtnOn"])}
+            aria-pressed={engine === "geckoterminal"}
+            aria-label="GeckoTerminal chart"
+            title="GeckoTerminal chart"
+            onClick={() => onEngineChange("geckoterminal")}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 2.4c2.1 0 3.7 1.2 4.7 2.8 1.9.7 3.8 2.1 4.2 4.3.4 2.2-.7 4.4-2.2 5.9-.5 2.1-1.9 4.5-4.4 5.6-2.4 1.1-5.5.7-7.4-1.2-1.8-1.8-2.3-4.3-3.1-6.5-.8-2.1-.6-4.7 1-6.5C6.4 4.8 9.2 2.4 12 2.4Z"
+                className={styles["gtBadgeOuter"]}
+              />
+              <path
+                d="M12.3 6.2c2.5 0 4.5 1.8 4.8 4.2.3 2.5-1.1 5.3-3.1 7.1-1.2 1.1-3.1 1.1-4.3 0-1.4-1.3-2.1-3.3-2.5-5.1-.5-2.6 1.5-6.2 5.1-6.2Z"
+                className={styles["gtBadgeInner"]}
+              />
+              <circle cx="11.2" cy="10.1" r="1.9" className={styles["gtEyeWhite"]} />
+              <circle cx="11.6" cy="9.9" r="0.95" className={styles["gtEyePupil"]} />
+            </svg>
           </button>
         </fieldset>
 

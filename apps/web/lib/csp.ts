@@ -12,6 +12,13 @@ export const IMAGE_HOSTS = [
   "https://assets.geckoterminal.com",
 ] as const;
 
+/** Official third-party chart widget origins embedded via sandboxed iframes on `/t/[symbol]`. */
+export const CHART_FRAME_HOSTS = [
+  "https://s.tradingview.com",
+  "https://www.tradingview.com",
+  "https://www.geckoterminal.com",
+] as const;
+
 /** Privy's documented Solana-only CSP origins (docs.privy.io). */
 export const PRIVY_IMAGE_HOSTS = ["https://explorer-api.walletconnect.com"] as const;
 
@@ -64,7 +71,11 @@ export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): st
   if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(nonce)) throw new RangeError("csp: bad nonce");
   const privy = opts.privy === true;
   const funding = privy && opts.funding === true;
-  const frameHosts = [...PRIVY_FRAME_HOSTS, ...(funding ? STRIPE_FRAME_HOSTS : [])];
+  const frameHosts = [
+    ...CHART_FRAME_HOSTS,
+    ...(privy ? PRIVY_FRAME_HOSTS : []),
+    ...(funding ? STRIPE_FRAME_HOSTS : []),
+  ];
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
     ["script-src", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
@@ -88,13 +99,9 @@ export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): st
       ...(privy ? PRIVY_CONNECT_HOSTS : []),
       ...(funding ? STRIPE_CONNECT_HOSTS : []),
     ],
-    ...(privy
-      ? ([
-          ["frame-src", ...frameHosts],
-          ["child-src", ...frameHosts],
-          ["worker-src", "'self'"],
-        ] as [string, ...string[]][])
-      : []),
+    ["frame-src", ...frameHosts],
+    ["child-src", ...frameHosts],
+    ...(privy ? ([["worker-src", "'self'"]] as [string, ...string[]][]) : []),
     ["object-src", "'none'"],
     ["base-uri", "'none'"],
     ["frame-ancestors", "'none'"],

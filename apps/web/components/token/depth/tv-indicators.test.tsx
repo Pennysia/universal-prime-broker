@@ -1,6 +1,11 @@
 import type { UnixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { markup } from "../../../lib/ui/testing";
+import {
+  buildGeckoTerminalEmbedUrl,
+  buildTradingViewEmbedUrl,
+  resolveTradingViewSymbol,
+} from "./chart-widgets";
 import { MultiRangeChart } from "./MultiRangeChart";
 import { TradingViewChart } from "./TradingViewChart";
 import { computeBollinger, computeEma, computeSma } from "./tv-indicators";
@@ -9,7 +14,7 @@ import { parseStoredEngine } from "./useChartData";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const NOW_MS = Date.UTC(2026, 11, 12, 12, 0, 0) as UnixMs;
-const INLINE_ATTR = ["sty", "le="].join("");
+const INLINE_ATTR_RE = new RegExp(["\\s", "sty", "le\\s*="].join(""), "i");
 
 function makeCandles(count: number): CandlePoint[] {
   return Array.from({ length: count }, (_, i) => {
@@ -51,10 +56,30 @@ describe("TradingView technical indicators", () => {
     expect(computeBollinger(candles.slice(0, 10), 20, 2).mid).toEqual(Array(10).fill(null));
   });
 
-  it("parses stored chart engine safely", () => {
+  it("parses stored chart engine safely and builds validated widget embed URLs", () => {
     expect(parseStoredEngine(null)).toBe("pennysia");
     expect(parseStoredEngine("tradingview")).toBe("tradingview");
+    expect(parseStoredEngine("geckoterminal")).toBe("geckoterminal");
     expect(parseStoredEngine("unknown")).toBe("pennysia");
+
+    expect(resolveTradingViewSymbol("SOL")).toBe("BINANCE:SOLUSDT");
+    expect(resolveTradingViewSymbol("NVDAx")).toBe("NASDAQ:NVDA");
+    expect(resolveTradingViewSymbol("UNKNOWNMEME")).toBeNull();
+
+    const tvUrl = buildTradingViewEmbedUrl("SOL", "1D", "dark");
+    expect(tvUrl).toContain("https://s.tradingview.com/widgetembed/?");
+    expect(tvUrl).toContain("symbol=BINANCE%3ASOLUSDT");
+    expect(tvUrl).toContain("interval=15");
+    expect(tvUrl).toContain("theme=dark");
+    expect(buildTradingViewEmbedUrl("UNKNOWNMEME", "1D", "dark")).toBeNull();
+
+    const pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+    const gtUrl = buildGeckoTerminalEmbedUrl(pool, "1W", "light");
+    expect(gtUrl).toContain(`https://www.geckoterminal.com/solana/pools/${pool}?`);
+    expect(gtUrl).toContain("embed=1");
+    expect(gtUrl).toContain("light_chart=1");
+    expect(gtUrl).toContain("resolution=1h");
+    expect(buildGeckoTerminalEmbedUrl("not-a-mint", "1D", "dark")).toBeNull();
   });
 });
 
@@ -62,7 +87,7 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
   it("renders OHLCV legend, EMA/MA/BB toggles, candlesticks, indicator paths, zoom, and zero inline styles", () => {
     const candles = makeCandles(30);
     const html = markup(<TradingViewChart symbol="SOL" range="1D" candles={candles} />);
-    expect(html).not.toContain(INLINE_ATTR);
+    expect(html).not.toMatch(INLINE_ATTR_RE);
     expect(html).toContain("SOL/USD · 1D");
     for (const ind of ["EMA 9", "EMA 21", "MA 50", "BB"]) {
       expect(html).toContain(`>${ind}<`);
@@ -76,11 +101,12 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(html).toContain("<rect");
   });
 
-  it("toggles cleanly between Pennysia and TradingView modes in MultiRangeChart", () => {
+  it("switches cleanly between Pennysia (default), TradingView widget, and GeckoTerminal widget in MultiRangeChart", () => {
+    const pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
     const sample: TokenChartResponse = {
       mint: SOL_MINT,
       range: "1D",
-      poolAddress: null,
+      poolAddress: pool,
       candles: makeCandles(24),
       source: "geckoterminal",
       observedAt: NOW_MS,
@@ -90,8 +116,9 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     const pennysiaHtml = markup(
       <MultiRangeChart mint={SOL_MINT} symbol="SOL" initialData={sample} />,
     );
-    expect(pennysiaHtml).toContain(">Pennysia</button>");
-    expect(pennysiaHtml).toContain(">TradingView</button>");
+    expect(pennysiaHtml).toContain('aria-label="Pennysia chart"');
+    expect(pennysiaHtml).toContain('aria-label="TradingView chart"');
+    expect(pennysiaHtml).toContain('aria-label="GeckoTerminal chart"');
     expect(pennysiaHtml).toContain('aria-label="Dot matrix chart"');
     expect(pennysiaHtml).toContain("Market cap");
 
@@ -103,13 +130,38 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
         initialData={sample}
       />,
     );
-    expect(tvHtml).not.toContain(INLINE_ATTR);
-    expect(tvHtml).toContain(">Pennysia</button>");
-    expect(tvHtml).toContain(">TradingView</button>");
-    expect(tvHtml).toContain("SOL/USD · 1D");
-    expect(tvHtml).toContain("EMA 9");
+    expect(tvHtml).not.toMatch(INLINE_ATTR_RE);
+    expect(tvHtml).toContain("<iframe");
+    expect(tvHtml).toContain("https://s.tradingview.com/widgetembed/?");
+    expect(tvHtml).toContain("BINANCE%3ASOLUSDT");
+    expect(tvHtml).toContain("Widget provided by TradingView");
     expect(tvHtml).toContain('aria-label="Show orderbook"');
     expect(tvHtml).not.toContain('aria-label="Dot matrix chart"');
     expect(tvHtml).not.toContain(">Circulation<");
+
+    const gtHtml = markup(
+      <MultiRangeChart
+        mint={SOL_MINT}
+        symbol="SOL"
+        defaultEngine="geckoterminal"
+        initialData={sample}
+      />,
+    );
+    expect(gtHtml).not.toMatch(INLINE_ATTR_RE);
+    expect(gtHtml).toContain("<iframe");
+    expect(gtHtml).toContain(`https://www.geckoterminal.com/solana/pools/${pool}?`);
+    expect(gtHtml).toContain("Open on GeckoTerminal");
+    expect(gtHtml).not.toContain('aria-label="Dot matrix chart"');
+
+    const unmappedTvHtml = markup(
+      <MultiRangeChart
+        mint={SOL_MINT}
+        symbol="UNKNOWNMEME"
+        defaultEngine="tradingview"
+        initialData={sample}
+      />,
+    );
+    expect(unmappedTvHtml).toContain("TradingView chart is not listed for UNKNOWNMEME");
+    expect(unmappedTvHtml).toContain("Open GeckoTerminal chart");
   });
 });

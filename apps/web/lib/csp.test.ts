@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { proxy } from "../proxy";
-import { buildCsp, IMAGE_HOSTS, newNonce, stripForwarding } from "./csp";
+import { buildCsp, CHART_FRAME_HOSTS, IMAGE_HOSTS, newNonce, stripForwarding } from "./csp";
 
 const NONCE = "AAECAwQFBgcICQoLDA0ODw==";
 
@@ -76,7 +76,8 @@ describe("buildCsp", () => {
   it("admits exact Privy Solana-only origins only when privy is enabled", () => {
     const withoutPrivy = buildCsp(NONCE, false);
     expect(withoutPrivy).not.toContain("auth.privy.io");
-    expect(withoutPrivy).not.toContain("frame-src");
+    expect(directive(withoutPrivy, "frame-src")).toEqual([...CHART_FRAME_HOSTS]);
+    expect(directive(withoutPrivy, "child-src")).toEqual([...CHART_FRAME_HOSTS]);
 
     const withPrivy = buildCsp(NONCE, false, { privy: true });
     expect(directive(withPrivy, "frame-src")).toContain("https://auth.privy.io");

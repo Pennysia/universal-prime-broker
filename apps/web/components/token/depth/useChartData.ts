@@ -21,7 +21,8 @@ import type { CandlePoint, ChartEngine, ChartMode, ChartRange, TokenChartRespons
 export const CHART_ENGINE_STORAGE_KEY = "upb.chart.engine";
 
 export function parseStoredEngine(raw: string | null): ChartEngine {
-  return raw === "tradingview" ? "tradingview" : "pennysia";
+  if (raw === "tradingview" || raw === "geckoterminal") return raw;
+  return "pennysia";
 }
 
 const CACHE_TTL_MS: Readonly<Record<ChartRange, number>> = {

@@ -16,7 +16,7 @@ export const CHART_RANGES: readonly ChartRange[] = ["1H", "1D", "1W", "1M", "1Y"
 export type ChartMetric = "price" | "mcap";
 
 export type ChartMode = "dots" | "candles";
-export type ChartEngine = "pennysia" | "tradingview";
+export type ChartEngine = "pennysia" | "tradingview" | "geckoterminal";
 
 export interface SeriesPoint {
   readonly t: number;
