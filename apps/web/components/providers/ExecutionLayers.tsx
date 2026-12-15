@@ -78,7 +78,7 @@ export function ExecutionLayers({
           <ul className={styles["listRows"]}>
             {perps.map((venue, idx) => {
               const live = perpsById.get(venue.id);
-              const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
+              const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusMuted";
               const statusText =
                 live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
               return (
@@ -109,7 +109,7 @@ export function ExecutionLayers({
         <ul className={styles["cards"]}>
           {perps.map((venue) => {
             const live = perpsById.get(venue.id);
-            const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
+            const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusMuted";
             const statusText =
               live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
             return (

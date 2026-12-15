@@ -15,6 +15,7 @@ import { unsignedTransaction } from "@upb/solana/tx/serialize";
 import type { Address, Ix, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
 import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
+import { buildBulkMessages } from "./order-build-bulk";
 import { buildPacificaMessages } from "./order-build-pacifica";
 import { buildVenueInstructions } from "./order-build-tx";
 import { PERPS_TICKET_TTL_MS, type PerpsOrderStore } from "./order-store";
@@ -26,7 +27,8 @@ export interface PerpsOrderBuildDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly store: PerpsOrderStore;
-  readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction">;
+  readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction"> &
+    Partial<Pick<Rpc, "getMultipleAccounts">>;
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly log: Logger;
@@ -59,20 +61,35 @@ export async function buildPerpsOrder(
   const orderId = newOrderId(deps.random);
   const expiresAt = unixMs(now + PERPS_TICKET_TTL_MS);
 
-  if (req.venue === "pacifica" && req.action !== "deposit") {
-    const { messages, review } = await buildPacificaMessages({
-      req,
-      symbolUpper,
-      bookSymbol,
-      now,
-      venues: deps.venues,
-      config,
-      random: deps.random,
-      signal,
-    });
+  const isMessageOrder =
+    (req.venue === "pacifica" && req.action !== "deposit") ||
+    (req.venue === "bulk" && (req.action === "open" || req.action === "close"));
+
+  if (isMessageOrder) {
+    const { messages, review } =
+      req.venue === "bulk"
+        ? await buildBulkMessages({
+            req,
+            symbolUpper,
+            now,
+            venues: deps.venues,
+            config,
+            random: deps.random,
+            signal,
+          })
+        : await buildPacificaMessages({
+            req,
+            symbolUpper,
+            bookSymbol,
+            now,
+            venues: deps.venues,
+            config,
+            random: deps.random,
+            signal,
+          });
     deps.store.put({
       orderId,
-      venue: "pacifica",
+      venue: req.venue,
       action: req.action,
       symbol: symbolUpper,
       wallet: req.wallet,
@@ -86,10 +103,10 @@ export async function buildPerpsOrder(
       signature: null,
       updatedAt: now,
     });
-    deps.log.info("order.perps_built", { venue: "pacifica", action: req.action, kind: "message" });
+    deps.log.info("order.perps_built", { venue: req.venue, action: req.action, kind: "message" });
     return {
       orderId,
-      venue: "pacifica",
+      venue: req.venue,
       action: req.action,
       kind: "message",
       messages: messages.map(({ id, type, signingBytesB64, summary }) => ({
@@ -111,6 +128,9 @@ export async function buildPerpsOrder(
     venues: deps.venues,
     config,
     fetchFn: deps.fetchFn,
+    ...(deps.rpc.getMultipleAccounts === undefined
+      ? {}
+      : { rpc: { getMultipleAccounts: deps.rpc.getMultipleAccounts } }),
     random: deps.random,
     ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),
     signal,

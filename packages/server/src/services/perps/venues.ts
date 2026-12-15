@@ -56,6 +56,8 @@ export interface PerpsVenueOptions {
   readonly backpackBaseUrl?: string;
   readonly hyperliquidInfoUrl?: string;
   readonly orderlyBaseUrl?: string;
+  /** Orderly stays offline until an Orderly Broker ID / API integration is enabled. */
+  readonly orderlyEnabled?: boolean;
   readonly lighterBaseUrl?: string;
   readonly asterBaseUrl?: string;
   readonly freshMs?: number;
@@ -193,6 +195,7 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       );
     }
     if (v === "orderly") {
+      if (options.orderlyEnabled !== true) throw new VenueFetchError("unreachable");
       const base = options.orderlyBaseUrl ?? ORDERLY_BASE_URL;
       const [f, i] = await Promise.all([
         fetchJson(options.fetchFn, `${base}/v1/public/futures`, signal),

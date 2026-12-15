@@ -42,13 +42,15 @@ Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**
   - **Funding:** `funding_rate` is % per `funding_interval_minutes` (60m) where positive = longs pay shorts -> `fundingRateHourlyBps = funding_rate * 100 * (60 / intervalMin)`.
   - **Open interest USD:** `open_interest` is already in USD.
   - **Fees / Margin:** `takerFeeBps: 2.4` (conservative skew-widening rate per GMTrade 2.0-2.4 bps schedule), `maxLeverage: 100`, `minNotionalUsd: "10"`, `maintenanceMarginBps: 50`.
+- **Execution (verified live 2026-12-16):** On-chain Solana `gmsol_store` (`Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo`, default Store PDA `CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN`). Uses `prepare_user`, `prepare_position`, and `create_order_v2` (`MarketIncrease` / `MarketDecrease`) with USDC collateral and `MIN_EXECUTION_LAMPORTS_FOR_ORDER = 300_000`. Live `MarketMeta` decoded at byte offset 88 from `Market` PDA derived from `pool_id`; `Position` PDAs decoded on-chain for open positions & full-size close.
 
 ## 6. Bulk.trade (`bulk`) — Solana-native
-- **Verified live:** **2026-12-15**
-- **Docs:** `https://docs.bulk.trade` (`https://docs.bulk.trade/api-reference/openapi.yaml`, `https://docs.bulk.trade/bulk-exchange/fees.md`)
+- **Verified live:** **2026-12-15** (execution verified **2026-12-16** against `Bulk-trade/bulk-keychain`)
+- **Docs:** `https://docs.bulk.trade` (`https://docs.bulk.trade/api-reference/openapi.yaml`, `https://docs.bulk.trade/api-reference/signing.md`, `https://github.com/Bulk-trade/bulk-keychain`)
 - **Markets:** `GET https://mainnet-api1.bulk.trade/api/v1/exchangeInfo` (27 live `TRADING` markets) joined with per-symbol `GET /ticker/{symbol}` (`markPrice`, `oraclePrice`, `openInterest` in base units, hourly `fundingRate` decimal -> `* 10_000` bps/hr).
 - **L2 Book:** `GET https://mainnet-api1.bulk.trade/api/v1/l2book?type=l2book&coin=<SYM>-USD` (`levels: [bids, asks]` with `{ px, sz, n }`; maps `SP500` -> `US500-USD`).
 - **Account (keyless):** `POST https://mainnet-api1.bulk.trade/api/v1/account` with `{"type":"fullAccount","user":"<solanaPubkey>"}` returning `margin` and `positions` (including isolated rows `iso: true`).
+- **Execution:** On-chain USDC vault `deposit` (`disc 2`) and `request_withdraw` (`disc 4`) on `BULK2CNYn3mbgfYXEXiBBFxmmDChznpjQ4oRfce8w6R4` (Vault PDA `7Wpp33Dn5KKUFjaij4zKYy1XZ9kdBtHjUatAT6NcjjGt`, Vault ATA `HwdwwKH1tMXo7ggTKcA5cdQrpcgqSoVib2eQh3BiyEQL`). Off-chain market `open`/`close` via `POST /api/v1/order` (`x-bulk-sig-mode: base58`) using canonical `SigningLayout::Slippage` binary encoding wrapped in UTF-8 Base58 and verified against official `wallet-mode-vectors.json`.
 - **Fees / Margin:** Tier 1 (<\$1M 14-day vol) `takerFeeBps: 3.5`, 0 bps maker; `maintenanceMarginBps = max(50, round(5000 / maxLeverage))`.
 
 ## 7. Backpack Exchange (`backpack`)

@@ -8,11 +8,13 @@
 import { base58Decode, base58Encode } from "@upb/core/model/base58";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, FetchFn, Logger, Secret } from "@upb/core/model/runtime";
+import { buildBulkSignedOrderBody } from "@upb/solana/perps/bulk";
 import { buildPacificaSignedBody, verifyEd25519Message } from "@upb/solana/perps/pacifica";
 import type { Sender } from "@upb/solana/send/sender";
 import { signedTransaction } from "@upb/solana/tx/serialize";
 import { SIGNATURE_BYTES, verifySigned } from "@upb/solana/tx/verify-signed";
 import type { Address, Rpc } from "@upb/solana/types";
+import { BULK_BASE_URL } from "./adapters/bulk";
 import type { PerpsOrderStore } from "./order-store";
 import type { PerpsOrderSubmitRequest, PerpsOrderSubmitResponse } from "./order-types";
 import { fetchPacifica } from "./pacifica-http";
@@ -27,6 +29,7 @@ export interface PerpsOrderSubmitDeps {
   readonly log: Logger;
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
+  readonly bulkBaseUrl?: string;
 }
 
 function decodeSignature64(raw: string): Uint8Array | null {
@@ -91,7 +94,10 @@ export async function submitPerpsOrder(
       verified.push({ msg, sig58: base58Encode(sigBytes) });
     }
 
-    const base = deps.pacificaBaseUrl ?? PACIFICA_BASE_URL;
+    const isBulk = ticket.venue === "bulk";
+    const base = isBulk
+      ? (deps.bulkBaseUrl ?? BULK_BASE_URL).replace(/\/+$/, "")
+      : (deps.pacificaBaseUrl ?? PACIFICA_BASE_URL);
     const headers: Record<string, string> = {
       "content-type": "application/json",
       accept: "application/json",
@@ -102,6 +108,52 @@ export async function submitPerpsOrder(
 
     for (const { msg, sig58 } of verified) {
       lastSig = sig58;
+      if (isBulk) {
+        if (msg.bulkBody === undefined) {
+          throw new ApiError("internal", "Ticket missing Bulk order payload");
+        }
+        const res = await deps.fetchFn(`${base}${msg.endpoint}`, {
+          method: "POST",
+          headers: { ...headers, "x-bulk-sig-mode": msg.sigMode ?? "base58" },
+          body: JSON.stringify(buildBulkSignedOrderBody(msg.bulkBody, ticket.wallet, sig58)),
+          signal,
+        });
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const respData = (json?.["response"] as Record<string, unknown> | undefined)?.["data"] as
+          | Record<string, unknown>
+          | undefined;
+        const statuses = Array.isArray(respData?.["statuses"])
+          ? (respData["statuses"] as Record<string, unknown>[])
+          : [];
+        const errRow = statuses.find(
+          (s) => s?.["status"] === "error" || typeof s?.["error"] === "string",
+        );
+        const bulkErr =
+          typeof errRow?.["error"] === "string"
+            ? errRow["error"].trim()
+            : typeof json?.["error"] === "string"
+              ? json["error"].trim()
+              : null;
+        if (!res.ok || json?.["status"] === "err" || errRow !== undefined) {
+          deps.store.complete(orderId, { status: "failed" });
+          const detail = bulkErr !== null && bulkErr !== "" ? `: ${bulkErr}` : ` (${res.status})`;
+          throw new ApiError(
+            "upstream_unavailable",
+            `Bulk rejected ${msg.type}${detail}`,
+            bulkErr !== null && bulkErr !== "" ? { reason: bulkErr } : undefined,
+          );
+        }
+        const oid =
+          statuses[0]?.["oid"] ??
+          (statuses[0]?.["filled"] as Record<string, unknown> | undefined)?.["oid"] ??
+          (statuses[0]?.["resting"] as Record<string, unknown> | undefined)?.["oid"];
+        if (typeof oid === "string" || typeof oid === "number") venueOrderId = String(oid);
+        continue;
+      }
+
+      if (msg.payload === undefined) {
+        throw new ApiError("internal", "Ticket missing Pacifica payload");
+      }
       const res = await fetchPacifica(
         deps.fetchFn,
         `${base}${msg.endpoint}`,

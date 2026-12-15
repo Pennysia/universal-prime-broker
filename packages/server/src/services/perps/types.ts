@@ -41,8 +41,8 @@ export const PERPS_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsEx
     pacifica: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
     jupiter_perps: Object.freeze(["open", "close"] as const),
     phoenix: Object.freeze(["deposit", "withdraw"] as const),
-    gmtrade: Object.freeze([] as const),
-    bulk: Object.freeze([] as const),
+    gmtrade: Object.freeze(["open", "close"] as const),
+    bulk: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
     hyperliquid: Object.freeze([] as const),
     orderly: Object.freeze([] as const),
     lighter: Object.freeze([] as const),
@@ -109,6 +109,8 @@ export interface PerpsMarket {
   readonly minNotionalUsd: string;
   /** Minimum base-size lot increment (decimal string, e.g. "0.01" for SOL on Pacifica). */
   readonly lotSize?: string | null;
+  /** Optional on-chain market token mint (e.g. GMTrade `pool_id` SPL mint for PDA derivation). */
+  readonly marketTokenMint?: string;
   /** Taker fee in basis points; null fails closed in order previews. */
   readonly takerFeeBps: number | null;
   /** Maintenance margin ratio in basis points of notional (e.g. 50 = 0.5%, 200 = 2%). */

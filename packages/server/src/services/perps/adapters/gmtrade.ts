@@ -16,7 +16,7 @@
  * parsed sets return `null` / error. Never synthesizes fallback prices, rates, or open interest.
  */
 import { parseDecimal, plainDecimalFromNumber, toDecimalString } from "@upb/core/decimal";
-import type { UnixMs } from "@upb/core/model/amount";
+import { isAddress, type UnixMs } from "@upb/core/model/amount";
 import type { FetchFn } from "@upb/core/model/runtime";
 import type { PerpsMarket, PerpsVenueResult } from "../types";
 
@@ -132,6 +132,8 @@ export function parseGmtradeMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
       Math.round(5_000 / maxLeverage),
     );
     const tickerId = typeof row["ticker_id"] === "string" ? row["ticker_id"] : "";
+    const rawPoolId = typeof row["pool_id"] === "string" ? row["pool_id"].trim() : "";
+    const marketTokenMint = rawPoolId !== "" && isAddress(rawPoolId) ? rawPoolId : undefined;
 
     const candidate: PoolCandidate = {
       market: {
@@ -145,6 +147,7 @@ export function parseGmtradeMarkets(body: unknown, now: UnixMs): PerpsMarket[] |
         minLeverage: 1.1,
         leverageStep: 0.01,
         minNotionalUsd: GMTRADE_MIN_NOTIONAL_USD,
+        ...(marketTokenMint !== undefined ? { marketTokenMint } : {}),
         takerFeeBps: GMTRADE_TAKER_FEE_BPS,
         maintenanceMarginBps,
         observedAt: now,

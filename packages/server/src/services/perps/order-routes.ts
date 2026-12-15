@@ -43,7 +43,10 @@ const BuildBodySchema: Schema<PerpsOrderBuildRequest> = {
     if (obj === null) return { ok: false, issues: ["body must be a JSON object"] };
     const venue = obj["venue"];
     if (typeof venue !== "string" || !VALID_VENUES.has(venue as PerpsVenueId)) {
-      return { ok: false, issues: ["venue must be pacifica, phoenix, or jupiter_perps"] };
+      return {
+        ok: false,
+        issues: ["venue must be pacifica, phoenix, jupiter_perps, gmtrade, or bulk"],
+      };
     }
     const action = obj["action"];
     if (typeof action !== "string" || !VALID_ACTIONS.has(action as PerpsOrderAction)) {
@@ -141,7 +144,8 @@ const SubmitBodySchema: Schema<PerpsOrderSubmitRequest> = {
 export interface PerpsOrderRoutesDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
-  readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction" | "sendTransaction">;
+  readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction" | "sendTransaction"> &
+    Partial<Pick<Rpc, "getMultipleAccounts">>;
   readonly sender?: Sender | null;
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
@@ -150,6 +154,7 @@ export interface PerpsOrderRoutesDeps {
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
+  readonly bulkBaseUrl?: string;
 }
 
 export function createPerpsOrderRoutes(deps: PerpsOrderRoutesDeps): readonly AnyRoute[] {

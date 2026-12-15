@@ -3,10 +3,7 @@
  * integration surfaced in the Admin Console snapshot. Never holds credentials or URLs.
  */
 import { type KeyedProvider, PROVIDER_VARS } from "@upb/config/schema";
-import type {
-  AdminIntegrationCategory,
-  DEFAULT_PERPS_ALLOWED_VENUES,
-} from "@upb/core/contract/admin";
+import type { AdminIntegrationCategory, ALL_PERPS_VENUE_IDS } from "@upb/core/contract/admin";
 import type { ProviderId, ProviderKind } from "@upb/core/model/offer";
 import { DIRECT_VENUE_IDS } from "@upb/sources/direct/entries";
 import { PROVIDER_ENTRIES, type ProviderEntry } from "@upb/sources/registry";
@@ -22,7 +19,7 @@ export interface SpotProviderMeta {
 }
 
 export interface PerpsVenueMeta {
-  readonly id: (typeof DEFAULT_PERPS_ALLOWED_VENUES)[number];
+  readonly id: (typeof ALL_PERPS_VENUE_IDS)[number];
   readonly name: string;
   readonly kind: string;
   readonly envKeys: readonly string[];
@@ -218,14 +215,14 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     name: "GMTrade",
     kind: "solana_perps",
     envKeys: [],
-    notes: "Keyless Solana-native perps market & funding comparison",
+    notes: "Keyless on-chain Solana perps via gmsol_store RPC (open, close, live positions)",
   },
   {
     id: "bulk",
     name: "Bulk",
     kind: "solana_clob",
     envKeys: [],
-    notes: "Keyless Solana-native validator-embedded CLOB perps (L2 orderbook, accounts, funding)",
+    notes: "Keyless Solana-native validator-embedded CLOB perps (open, close, deposit, withdraw)",
   },
   {
     id: "hyperliquid",
@@ -239,7 +236,7 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     name: "Orderly",
     kind: "omnichain_perps",
     envKeys: [],
-    notes: "Keyless omnichain perps market & funding comparison",
+    notes: "Offline until Orderly Broker ID & credentials are configured",
   },
   {
     id: "lighter",

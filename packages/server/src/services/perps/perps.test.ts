@@ -366,6 +366,7 @@ describe("perps/routes", () => {
       fetchFn,
       clock,
       jupiterPerpsUrl: "https://perps.jup.ag/v1/market-stats",
+      orderlyEnabled: opts.includeOmnichain ?? false,
     });
     const config = baseConfig({
       perpsEnabled: opts.perpsEnabled ?? true,

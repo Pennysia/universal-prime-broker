@@ -1,8 +1,4 @@
-/**
- * Wire contract for the operator Admin Console: live policy rules, strict partial patches,
- * integration inventory items, audit trail entries, and full snapshots. Every schema fails
- * closed on unknown keys, out-of-range caps (maxProtocolFeeBps <= 100), or secret-shaped fields.
- */
+/** Wire contract for the operator Admin Console: policy rules, patches, inventory, audit, snapshots. */
 import * as v from "valibot";
 import { MAX_PROTOCOL_FEE_BPS } from "../fees";
 import { MAX_SLIPPAGE_BPS, type UnixMs } from "../model/amount";
@@ -18,7 +14,7 @@ export const ADMIN_MAX_PERPS_LEVERAGE = 500;
 export const ADMIN_MAX_BANNER_LENGTH = 200;
 export const ADMIN_AUDIT_MAX_ENTRIES = 200;
 
-export const DEFAULT_PERPS_ALLOWED_VENUES = [
+export const ALL_PERPS_VENUE_IDS = [
   "pacifica",
   "phoenix",
   "jupiter_perps",
@@ -30,6 +26,10 @@ export const DEFAULT_PERPS_ALLOWED_VENUES = [
   "aster",
   "backpack",
 ] as const;
+
+export const DEFAULT_PERPS_ALLOWED_VENUES = ALL_PERPS_VENUE_IDS.filter(
+  (v): v is Exclude<(typeof ALL_PERPS_VENUE_IDS)[number], "orderly"> => v !== "orderly",
+);
 
 export const ADMIN_POLICY_FIELDS = [
   "ordersPaused",

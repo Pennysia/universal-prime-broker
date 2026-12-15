@@ -25,9 +25,11 @@ import {
 } from "@upb/solana/perps/phoenix-perps";
 import { deriveAta } from "@upb/solana/tx/ata";
 import { createAtaIdempotent } from "@upb/solana/tx/builders";
-import type { Address, Ix } from "@upb/solana/types";
+import type { Address, Ix, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
 import { validatePerpsOrder } from "./guardrails";
+import { buildBulkVaultInstructions } from "./order-build-bulk";
+import { buildGmtradeInstructions } from "./order-build-gmtrade";
 import type { PerpsOrderBuildRequest, PerpsOrderReview } from "./order-types";
 import type { PerpsGuardrailConfig } from "./types";
 import { type PerpsVenueRegistry, PHOENIX_BASE_URL } from "./venues";
@@ -80,11 +82,31 @@ export async function buildVenueInstructions(params: {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsGuardrailConfig;
   readonly fetchFn: FetchFn;
+  readonly rpc?: Pick<Rpc, "getMultipleAccounts">;
   readonly random: RandomFn;
   readonly phoenixBaseUrl?: string;
   readonly signal: AbortSignal;
-}): Promise<{ venueIxs: Ix[]; review: PerpsOrderReview }> {
-  const { req, symbolUpper, walletAddr, now, venues, config, fetchFn, random, signal } = params;
+}): Promise<{ venueIxs: readonly Ix[]; review: PerpsOrderReview }> {
+  const { req, symbolUpper, walletAddr, now, venues, config, fetchFn, rpc, random, signal } =
+    params;
+
+  if (req.venue === "bulk" && (req.action === "deposit" || req.action === "withdraw")) {
+    return buildBulkVaultInstructions({ req, walletAddr });
+  }
+
+  if (req.venue === "gmtrade" && (req.action === "open" || req.action === "close")) {
+    return buildGmtradeInstructions({
+      req,
+      symbolUpper,
+      walletAddr,
+      now,
+      venues,
+      config,
+      ...(rpc === undefined ? {} : { rpc }),
+      random,
+      signal,
+    });
+  }
 
   if (req.venue === "pacifica" && req.action === "deposit") {
     const amountRaw = parseUsdRaw(req.collateralUsd);

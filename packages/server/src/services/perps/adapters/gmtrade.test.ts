@@ -334,7 +334,7 @@ describe("gmtrade loader, venues registry, and guardrails integration", () => {
       sizeUsd: "500",
       estFeeUsd: "0.12",
       fundingRateHourlyBps: 0.2914,
-      executableActions: [],
+      executableActions: ["open", "close"],
     });
 
     // Guardrail refuses stale GMTrade snapshot (> 60s old).

@@ -18,6 +18,7 @@ import {
   type VenueAccountResult,
 } from "./account-parse";
 import { loadBulkAccount } from "./adapters/bulk-account";
+import { loadGmtradeAccount } from "./adapters/gmtrade-account";
 import { fetchPacifica } from "./pacifica-http";
 import type { PerpsAccountResponse, PerpsVenueErrorReason, PerpsVenueId } from "./types";
 import { PACIFICA_BASE_URL, type PerpsVenueRegistry, PHOENIX_BASE_URL } from "./venues";
@@ -256,6 +257,15 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     });
   }
 
+  async function loadGmtrade(wallet: string, signal: AbortSignal): Promise<VenueAccountResult> {
+    const mRes = await options.venues.fetchVenue("gmtrade", signal);
+    return loadGmtradeAccount({
+      wallet: wallet as Address,
+      markets: mRes.ok ? mRes.markets : [],
+      ...(options.rpc ? { rpc: options.rpc } : {}),
+    });
+  }
+
   return {
     async load(wallet, signal) {
       try {
@@ -265,10 +275,9 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
             loadPacifica(wallet, combined),
             loadPhoenix(wallet, combined),
             loadBulk(wallet, combined),
+            ...(options.rpc ? [loadGmtrade(wallet, combined)] : []),
+            ...(options.rpc || options.fallbackRpcUrl ? [loadJupiterPerps(wallet, combined)] : []),
           ];
-          if (options.rpc !== undefined || options.fallbackRpcUrl !== undefined) {
-            loaders.push(loadJupiterPerps(wallet, combined));
-          }
           const results = await Promise.all(loaders);
           if (results.every((r) => !r.status.ok)) throw new Error("all_venues_failed");
           const totalCollateralE6 = results.reduce((sum, r) => sum + r.collateralE6, 0n);

@@ -33,7 +33,9 @@ describe("TopHoldersPanel", () => {
     expect(offerGroupOf("sanctum")).toBe("protocol");
     expect(offerGroupOf("manifest")).toBe("protocol");
     expect(venueDisplayName("gmtrade")).toBe("GMTrade");
-    expect(canExecutePerpsAction("gmtrade", "open")).toBe(false);
+    expect(canExecutePerpsAction("gmtrade", "open")).toBe(true);
+    expect(canExecutePerpsAction("bulk", "open")).toBe(true);
+    expect(canExecutePerpsAction("orderly", "open")).toBe(false);
     expect(concentrationTone(24.9)).toBe("low");
     expect(concentrationTone(30)).toBe("mod");
     expect(concentrationTone(59.9)).toBe("mod");

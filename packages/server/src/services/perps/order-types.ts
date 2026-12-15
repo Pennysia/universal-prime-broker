@@ -5,6 +5,7 @@
  * - GET  /api/v1/perps/orders/:id
  */
 import type { UnixMs } from "@upb/core/model/amount";
+import type { BulkPreparedMarketOrder } from "@upb/solana/perps/bulk";
 import type { PacificaSignedMessage } from "@upb/solana/perps/pacifica";
 import type { PerpsSide, PerpsVenueId } from "./types";
 
@@ -48,7 +49,9 @@ export interface PerpsSignableMessage {
 export interface StoredSignableMessage extends PerpsSignableMessage {
   readonly signingBytes: Uint8Array;
   readonly endpoint: string;
-  readonly payload: PacificaSignedMessage;
+  readonly payload?: PacificaSignedMessage;
+  readonly bulkBody?: Pick<BulkPreparedMarketOrder, "wireAction" | "nonceStr">;
+  readonly sigMode?: "base58";
 }
 
 export type PerpsOrderBuildResponse =
