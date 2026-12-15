@@ -121,21 +121,9 @@
   border-color: var(--border-strong);
 }
 
-.tabPanel {
+.bundleSection {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.subFilters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
   min-width: 0;
 }
 
@@ -144,6 +132,14 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+}
+
+@media (min-width: 1120px) {
+  .bundleGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 
 .stickySentinel {
@@ -559,17 +555,6 @@
   .sectionArrowBtn {
     width: 28px;
     height: 28px;
-  }
-
-  .subFilters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-inline: var(--space-3);
-  }
-
-  .subFilters::-webkit-scrollbar {
-    display: none;
   }
 
   .bundleList {

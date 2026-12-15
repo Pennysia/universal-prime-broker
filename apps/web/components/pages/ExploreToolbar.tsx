@@ -40,13 +40,15 @@ function SvgIcon({
   );
 }
 
-export interface ExploreToolbarProps {
-  readonly category: ExploreCategoryFilter;
+export interface ExploreToolbarProps<T extends string = ExploreCategoryFilter> {
+  readonly category: T;
+  readonly categories?: readonly { readonly id: T; readonly label: string }[];
+  readonly categoriesLabel?: string;
   readonly query: string;
   readonly activeSort: ExploreSort;
   readonly view: "grid" | "list";
   readonly verifiedOnly: boolean;
-  readonly onSelectCategory: (next: ExploreCategoryFilter) => void;
+  readonly onSelectCategory: (next: T) => void;
   readonly onQuery: (next: string) => void;
   readonly onSort: (next: ExploreSort) => void;
   readonly onView: (next: "grid" | "list") => void;
@@ -58,8 +60,10 @@ export interface ExploreToolbarProps {
  * search/sort/layout tools, and the far-right Verified only checkbox.
  * Suppresses the global navbar while stuck at top so it cleanly serves as the active nav bar.
  */
-export function ExploreToolbar({
+export function ExploreToolbar<T extends string = ExploreCategoryFilter>({
   category,
+  categories,
+  categoriesLabel = "Filter tokens by category",
   query,
   activeSort,
   view,
@@ -69,7 +73,11 @@ export function ExploreToolbar({
   onSort,
   onView,
   onVerifiedOnly,
-}: ExploreToolbarProps) {
+}: ExploreToolbarProps<T>) {
+  const options = (categories ?? CAPSULE_CATEGORIES) as readonly {
+    readonly id: T;
+    readonly label: string;
+  }[];
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
 
@@ -105,9 +113,9 @@ export function ExploreToolbar({
         data-stuck={stuck ? "true" : undefined}
       >
         <div className={styles["barLeft"]}>
-          <CategoryMenu options={CAPSULE_CATEGORIES} value={category} onChange={onSelectCategory} />
-          <fieldset className={styles["catCapsules"]} aria-label="Filter tokens by category">
-            {CAPSULE_CATEGORIES.map((chip) => {
+          <CategoryMenu options={options} value={category} onChange={onSelectCategory} />
+          <fieldset className={styles["catCapsules"]} aria-label={categoriesLabel}>
+            {options.map((chip) => {
               const active = category === chip.id;
               return (
                 <button

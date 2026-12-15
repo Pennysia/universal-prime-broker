@@ -327,6 +327,9 @@ describe("Explore tokens page (/explore)", () => {
         <ExplorePageView initialSection="bundles" initialMarket={SAMPLE_MARKET} />
       </ApiProvider>,
     );
+    expect(bundlesHtml).toContain('aria-label="Filter bundles"');
+    expect(bundlesHtml).toContain('aria-label="Token layout"');
+    expect(bundlesHtml).toContain("Verified only");
     expect(bundlesHtml).toContain('aria-label="Token bundles"');
     expect(bundlesHtml).toContain('id="bundle-mag7"');
     expect(bundlesHtml).toContain("Mag 7 bundle");

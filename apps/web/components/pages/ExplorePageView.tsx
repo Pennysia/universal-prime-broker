@@ -242,7 +242,12 @@ export function ExplorePageView({
           loadingNewOverride={loadingNew}
         />
       ) : section === "bundles" ? (
-        <ExploreBundlesTab tokens={catalog} initialFilter={category === "all" ? "all" : category} />
+        <ExploreBundlesTab
+          tokens={catalog}
+          initialFilter={category === "all" ? "all" : category}
+          verifiedOnly={verifiedOnly}
+          onVerifiedOnly={toggleVerified}
+        />
       ) : section === "providers" ? (
         <ProvidersDirectory embedded />
       ) : (
