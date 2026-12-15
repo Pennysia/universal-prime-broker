@@ -12,8 +12,8 @@
 .row {
   display: grid;
   grid-template-columns:
-    28px 38px minmax(150px, 2fr) minmax(100px, 1.1fr) minmax(0, 0.85fr) minmax(0, 0.85fr)
-    minmax(0, 0.85fr) minmax(98px, 0.9fr) minmax(0, 0.85fr) minmax(0, 0.7fr) minmax(110px, 1fr)
+    28px 38px minmax(150px, 2fr) minmax(100px, 1.1fr) minmax(0, 0.85fr) minmax(110px, 1fr)
+    minmax(0, 0.85fr) minmax(0, 0.85fr) minmax(98px, 0.9fr) minmax(0, 0.85fr) minmax(0, 0.7fr)
     minmax(106px, 0.95fr);
   column-gap: var(--space-4);
   align-items: center;
@@ -236,8 +236,8 @@
 
   .row {
     grid-template-columns:
-      28px 38px minmax(140px, 2fr) minmax(100px, 1.1fr) minmax(0, 0.85fr) minmax(0, 0.85fr)
-      minmax(0, 0.85fr) minmax(98px, 0.9fr) minmax(0, 0.85fr) minmax(110px, 1fr);
+      28px 38px minmax(140px, 2fr) minmax(100px, 1.1fr) minmax(0, 0.85fr) minmax(110px, 1fr)
+      minmax(0, 0.85fr) minmax(0, 0.85fr) minmax(98px, 0.9fr) minmax(0, 0.85fr);
   }
 }
 

@@ -119,6 +119,9 @@ export function TokenList({
         <span>Token</span>
         <SortHead col="price" sort={sort} onSort={onSort} />
         <SortHead col="change24h" sort={sort} onSort={onSort} />
+        <span className={cx(styles["end"], styles["hideSm"])}>
+          {hasLaunchpad ? "Safety" : "Chart"}
+        </span>
         {(["marketCap", "volume24h", "buyShare", "liquidity"] as const).map((col) => (
           <SortHead
             key={col}
@@ -134,9 +137,6 @@ export function TokenList({
           sort={sort}
           onSort={onSort}
         />
-        <span className={cx(styles["end"], styles["hideSm"])}>
-          {hasLaunchpad ? "Safety" : "Chart"}
-        </span>
         <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>Providers</span>
       </div>
 
@@ -201,6 +201,30 @@ export function TokenList({
                     />
                   </TokenMetricCell>
                 </span>
+                <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
+                  {launchpad !== null && counts !== null ? (
+                    <button
+                      type="button"
+                      className={cx(
+                        styles["gateBtn"],
+                        styles[LAUNCHPAD_GATE_CLASS[launchpad.gates.grade]],
+                      )}
+                      aria-label={`Inspect safety research for ${token.symbol}`}
+                      onClick={() => onInspectSafety?.(launchpad)}
+                    >
+                      {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
+                    </button>
+                  ) : (
+                    <DotSpark
+                      values={token.sparkline24h ?? token.sparkline7d}
+                      change={token.change24hPct}
+                      size="mini"
+                      grid={LIST_DOT_GRID}
+                      className={styles["spark"] ?? ""}
+                      label={`24-hour trend for ${token.name}`}
+                    />
+                  )}
+                </span>
                 <span className={cx(styles["end"], styles["num"], styles["hideMd"])}>
                   <TokenMetricCell metric="mcap" token={token} href={href}>
                     {formatCompact(token.marketCapUsd)}
@@ -227,30 +251,6 @@ export function TokenList({
                   <TokenMetricCell metric="holders" token={token} href={href}>
                     {formatCompactCount(token.holders)}
                   </TokenMetricCell>
-                </span>
-                <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
-                  {launchpad !== null && counts !== null ? (
-                    <button
-                      type="button"
-                      className={cx(
-                        styles["gateBtn"],
-                        styles[LAUNCHPAD_GATE_CLASS[launchpad.gates.grade]],
-                      )}
-                      aria-label={`Inspect safety research for ${token.symbol}`}
-                      onClick={() => onInspectSafety?.(launchpad)}
-                    >
-                      {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
-                    </button>
-                  ) : (
-                    <DotSpark
-                      values={token.sparkline24h ?? token.sparkline7d}
-                      change={token.change24hPct}
-                      size="mini"
-                      grid={LIST_DOT_GRID}
-                      className={styles["spark"] ?? ""}
-                      label={`24-hour trend for ${token.name}`}
-                    />
-                  )}
                 </span>
                 <span className={cx(styles["end"], styles["hideMd"], styles["hideLg"])}>
                   <TokenMetricCell
