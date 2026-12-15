@@ -1,0 +1,271 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.headText {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.scopePill {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.modeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.modeBtn {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.modeBtn:hover {
+  color: var(--text);
+}
+
+.modeBtnActive,
+.modeBtnActive:hover {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.zeroLine {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.axisLabel {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quadLabel {
+  fill: var(--text-faint);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.dotGroup {
+  cursor: pointer;
+  outline: none;
+}
+
+.dot {
+  opacity: 0.78;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.dotActive .dot,
+.dotGroup:hover .dot,
+.dotGroup:focus-visible .dot {
+  opacity: 1;
+}
+
+.dotRing {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.dotLabel {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.fillUp {
+  fill: var(--positive);
+}
+
+.fillDown {
+  fill: var(--negative);
+}
+
+.fillFlat {
+  fill: var(--border-strong);
+}
+
+.barTrack {
+  fill: var(--surface);
+}
+
+.barRow {
+  cursor: pointer;
+  outline: none;
+}
+
+.barRowStatic {
+  cursor: default;
+}
+
+.barRow:hover .barTrack,
+.barRow:focus-visible .barTrack {
+  fill: var(--surface-raised);
+}
+
+.barName {
+  fill: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.barSub {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+
+.barVal {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.barMetaUp {
+  fill: var(--positive);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.barMetaDown {
+  fill: var(--negative);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.barMetaFlat {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 22px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+
+.inspector {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+
+.inspectorSym {
+  font-weight: var(--weight-bold);
+}
+
+.inspectorLink {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.toneUp {
+  color: var(--positive);
+  font-weight: var(--weight-medium);
+}
+
+.toneDown {
+  color: var(--negative);
+  font-weight: var(--weight-medium);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 196px;
+  padding: 20px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .card {
+    border-inline: 0;
+    border-radius: 0;
+    padding: 16px var(--space-3) 14px;
+  }
+}

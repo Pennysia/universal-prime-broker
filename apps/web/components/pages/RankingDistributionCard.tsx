@@ -4,8 +4,8 @@ import { cx } from "../../lib/ui/cx";
 import styles from "./RankingPage.module.css";
 import type { PriceDistribution } from "./ranking-logic";
 
-const CHART_W = 880;
-const CHART_H = 190;
+const CHART_W = 540;
+const CHART_H = 216;
 const PAD_TOP = 26;
 const PAD_BOTTOM = 28;
 const PLOT_H = CHART_H - PAD_TOP - PAD_BOTTOM;
@@ -22,7 +22,7 @@ export function RankingDistributionCard({
   const totalMoved = upCount + downCount;
   const upWidth = totalMoved > 0 ? Math.round((upCount / totalMoved) * CHART_W) : CHART_W / 2;
   const slotW = CHART_W / buckets.length;
-  const barW = Math.min(34, slotW * 0.48);
+  const barW = Math.min(28, slotW * 0.56);
 
   return (
     <section className={styles["distCard"]} aria-label="Price change distribution">

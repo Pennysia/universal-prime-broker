@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
@@ -5,6 +7,7 @@ import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { markup } from "../../lib/ui/testing";
 import type { LaunchpadToken } from "../markets/types";
 import { RankingPageView } from "./RankingPageView";
+import { buildMomentumScatter, buildOrderFlowSummary, buildVolumeShare } from "./ranking-analytics";
 import { buildPriceDistribution, selectRankingTokens } from "./ranking-logic";
 
 const SAMPLE_MARKET: readonly TokenMarketData[] = [
@@ -16,6 +19,7 @@ const SAMPLE_MARKET: readonly TokenMarketData[] = [
     change7dPct: 12,
     volume24hUsd: 4_500_000_000,
     marketCapUsd: 92_000_000_000,
+    buySharePct: 62,
     high24hUsd: 190,
     low24hUsd: 170,
     sparkline7d: [170, 178, 185.4],
@@ -42,6 +46,7 @@ const SAMPLE_MARKET: readonly TokenMarketData[] = [
     change7dPct: -8,
     volume24hUsd: 620_000_000,
     marketCapUsd: 1_900_000_000,
+    buySharePct: 38,
     high24hUsd: 0.000028,
     low24hUsd: 0.000023,
     sparkline7d: [0.000027, 0.000025, 0.000024],
@@ -157,6 +162,11 @@ describe("RankingPageView and ranking-logic", () => {
       "Price Change Distribution",
       "Price up: 2",
       "Price down: 1",
+      "Market Pulse",
+      ">Momentum<",
+      ">Volume<",
+      ">Order Flow<",
+      "High-vol gainers",
     ]) {
       expect(html).toContain(expected);
     }
@@ -164,5 +174,36 @@ describe("RankingPageView and ranking-logic", () => {
       html.indexOf('id="trending"'),
     );
     expect(html).not.toMatch(/ style\s*=/);
+  });
+
+  it("builds scatter, volume share, and order flow analytics and matches Explore verified toggle + colHead divider CSS", () => {
+    const tokens = enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET);
+
+    const scatter = buildMomentumScatter(tokens, "all");
+    expect(scatter.points.map((p) => p.symbol)).toEqual(["SOL", "BONK", "JUP"]);
+    expect(scatter.xTicks.length).toBeGreaterThanOrEqual(2);
+
+    const volAll = buildVolumeShare(tokens, "all");
+    expect(volAll.mode).toBe("categories");
+    expect(volAll.rows[0]?.id).toBe("stable");
+    expect(volAll.rows[1]?.id).toBe("token");
+
+    const volToken = buildVolumeShare(
+      tokens.filter((t) => t.category === "token"),
+      "token",
+    );
+    expect(volToken.mode).toBe("tokens");
+    expect(volToken.rows[0]?.label).toBe("SOL");
+
+    const flow = buildOrderFlowSummary(tokens);
+    expect(flow.buyLeaning).toBe(1);
+    expect(flow.sellLeaning).toBe(1);
+    expect(flow.rows.map((r) => r.symbol)).toEqual(["SOL", "BONK"]);
+
+    const css = readFileSync(join(import.meta.dirname, "RankingPage.module.css"), "utf8");
+    expect(css).toContain("border-color: var(--positive);");
+    expect(css).toContain("background: var(--positive-soft);");
+    expect(css).toContain("background: var(--positive);");
+    expect(css).toMatch(/\.colHead\s*\{[^}]*border-bottom:\s*1px solid var\(--border\);/s);
   });
 });

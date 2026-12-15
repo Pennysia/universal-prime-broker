@@ -18,13 +18,7 @@ export interface PrimaryNavProps {
   readonly initialOpenMenu?: "more";
 }
 
-const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set([
-  "/explore",
-  "/ranking#trending",
-  "/ranking#gainers",
-  "/ranking#losers",
-  "/new-tokens",
-]);
+const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set(["/explore", "/new-tokens"]);
 
 function resolveNavActive(pathname: string | null): string | null {
   if (pathname?.startsWith("/t/")) return null;
@@ -72,10 +66,7 @@ export function PrimaryNav({
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
   const exploreActive =
-    active !== null &&
-    (EXPLORE_ACTIVE_HREFS.has(active) ||
-      active.startsWith("/explore?") ||
-      active.startsWith("/ranking"));
+    active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/explore?"));
   const tradeActive = Boolean(pathname?.startsWith("/t/"));
   const profileActive = pathname === "/portfolio";
   const bottom = variant === "bottom";

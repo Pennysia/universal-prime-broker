@@ -22,6 +22,8 @@ import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 import { RankingBoardCard } from "./RankingBoardCard";
 import { RankingDistributionCard } from "./RankingDistributionCard";
 import styles from "./RankingPage.module.css";
+import { RankingPulseCard } from "./RankingPulseCard";
+import { buildMomentumScatter, buildOrderFlowSummary, buildVolumeShare } from "./ranking-analytics";
 import {
   buildPriceDistribution,
   filterCatalogForRanking,
@@ -91,6 +93,15 @@ export function RankingPageView({
     [catalog, category, verifiedOnly],
   );
   const distribution = useMemo(() => buildPriceDistribution(scopedTokens), [scopedTokens]);
+  const scatter = useMemo(
+    () => buildMomentumScatter(scopedTokens, category),
+    [scopedTokens, category],
+  );
+  const volumeShare = useMemo(
+    () => buildVolumeShare(scopedTokens, category),
+    [scopedTokens, category],
+  );
+  const orderFlow = useMemo(() => buildOrderFlowSummary(scopedTokens), [scopedTokens]);
   const activeCatLabel = RANKING_CATEGORIES.find((c) => c.id === category)?.label ?? "All";
 
   return (
@@ -181,7 +192,16 @@ export function RankingPageView({
         ))}
       </div>
 
-      <RankingDistributionCard distribution={distribution} categoryLabel={activeCatLabel} />
+      <div className={styles["chartsGrid"]}>
+        <RankingDistributionCard distribution={distribution} categoryLabel={activeCatLabel} />
+        <RankingPulseCard
+          categoryLabel={activeCatLabel}
+          scatter={scatter}
+          volumeShare={volumeShare}
+          orderFlow={orderFlow}
+          onSelectCategory={setCategory}
+        />
+      </div>
 
       <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
 

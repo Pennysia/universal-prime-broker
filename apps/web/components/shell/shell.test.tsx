@@ -155,6 +155,7 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const s of [
       'href="/perps"',
       'href="/screener"',
+      'href="/ranking"',
       'href="/report"',
       'href="/markets"',
       'href="/compare"',

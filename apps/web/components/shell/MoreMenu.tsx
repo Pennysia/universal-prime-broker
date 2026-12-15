@@ -8,7 +8,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(markets|screener|news|perps|report|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(ranking|markets|screener|news|perps|report|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -115,6 +115,18 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   label="Screener"
                   hint="Filter Solana pools & 200+ tokens"
                   icon={<path d="M3 5h18l-7 8v6l-4-2v-4z" />}
+                  onSelect={close}
+                />
+                <RichLink
+                  href="/ranking"
+                  label="Rankings"
+                  hint="Top 10 trending, gainers, losers & new"
+                  icon={
+                    <>
+                      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+                      <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+                    </>
+                  }
                   onSelect={close}
                 />
                 <RichLink
