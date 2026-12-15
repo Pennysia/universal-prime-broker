@@ -63,7 +63,7 @@ export const PRIMARY_TABS = [
 ] as const;
 
 export const DISCOVER_TABS = [
-  { href: "/screener", label: "Screener" },
+  { href: "/explore?tab=markets&section=pools", label: "DEX Pools" },
   { href: "/explore?tab=rankings#trending", label: "Trending" },
   { href: "/explore?tab=rankings#gainers", label: "Top Gainers" },
   { href: "/explore?tab=rankings#losers", label: "Top Losers" },
@@ -112,7 +112,9 @@ export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
   if (path === "/markets" || path.startsWith("/markets/")) return "/explore?tab=markets";
-  if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
+  if (path === "/screener" || path.startsWith("/screener/")) {
+    return "/explore?tab=markets&section=pools";
+  }
   if (path === "/news" || path.startsWith("/news/")) return "/explore?tab=markets&section=news";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
   const cat = /^\/category\/([^/]+)/.exec(path);

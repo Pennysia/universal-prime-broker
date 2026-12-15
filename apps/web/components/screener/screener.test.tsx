@@ -78,7 +78,9 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
   it("renders pool screener mode with presets, KPIs, flow SVG, signals, Risk button, and zero inline styles", () => {
     const html = markup(<ScreenerTerminal initialPools={SAMPLE_POOLS} />);
     for (const text of [
-      "Screener",
+      "Pool Screener",
+      "Top &amp; Trending",
+      "Decision Log (1)",
       "Quality Momentum",
       "Trending (1h)",
       "Fresh Launches (&lt;24h)",

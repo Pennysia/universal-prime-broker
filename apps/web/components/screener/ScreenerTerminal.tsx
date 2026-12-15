@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
-import type { TokenUniverseWire } from "../markets/intelligence-types";
+import { type DeepPoolRow, DeepPoolsPanel } from "../markets/DeepPoolsPanel";
+import type { TokenUniverseWire, TrendingPoolWire } from "../markets/intelligence-types";
+import { TrendingPoolsCard } from "../markets/MarketsTrendingPools";
 import styles from "./Screener.module.css";
 import { ScreenerCategoryPills } from "./ScreenerCategoryPills";
 import { ScreenerDecisionLog } from "./ScreenerDecisionLog";
@@ -15,18 +17,25 @@ import type { ScreenedPoolWire, ScreenerMode } from "./screener-types";
 import { useScreenerState } from "./use-screener-state";
 
 export interface ScreenerTerminalProps {
+  /** When true (embedded inside `/explore?tab=markets&section=pools`), omits page-level chrome. */
+  readonly embedded?: boolean;
   readonly initialMode?: ScreenerMode;
   readonly initialPools?: readonly ScreenedPoolWire[] | null;
+  readonly trendingPools?: readonly TrendingPoolWire[];
+  readonly initialDeepPools?: readonly DeepPoolRow[] | null;
   readonly initialCategories?: readonly OnchainCategoryWire[] | null;
   readonly initialCategoriesTierRequired?: "analyst" | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/screener` — Solana DEX Pool Screener powered by CoinGecko Onchain Megafilters. */
+/** Unified Solana DEX Pools & Screener desk (Pool Screener, Top & Trending, Decision Log). */
 export function ScreenerTerminal({
+  embedded = false,
   initialMode = "pools",
   initialPools,
+  trendingPools = [],
+  initialDeepPools,
   initialCategories,
   initialCategoriesTierRequired = null,
   initialUniverse,
@@ -39,15 +48,16 @@ export function ScreenerTerminal({
     fetchFn,
   });
 
-  return (
-    <article className={styles["page"]}>
+  const body = (
+    <>
       <header className={styles["header"]}>
         <div className={styles["titleRow"]}>
-          <h1 className={styles["srOnly"]}>Screener</h1>
-          <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
+          {embedded ? null : <h1 className={styles["srOnly"]}>DEX Pools &amp; Screener</h1>}
+          <div className={styles["modeTabs"]} role="tablist" aria-label="DEX Pools view">
             {(
               [
-                ["pools", "Pools", s.mode === "pools"],
+                ["pools", "Pool Screener", s.mode === "pools"],
+                ["top", "Top & Trending", s.mode === "top"],
                 ["log", `Decision Log (${s.decisionLog.length})`, s.mode === "log"],
               ] as const
             ).map(([id, label, active]) => (
@@ -140,27 +150,46 @@ export function ScreenerTerminal({
             />
           ) : null}
         </>
+      ) : s.mode === "top" ? (
+        <div className={styles["topStack"]}>
+          <TrendingPoolsCard pools={trendingPools} />
+          <DeepPoolsPanel
+            fetchFn={fetchFn}
+            {...(initialDeepPools !== undefined ? { initialPools: initialDeepPools } : {})}
+          />
+        </div>
       ) : (
         <ScreenerDecisionLog entries={s.decisionLog} onClear={s.handleClearLog} />
       )}
 
-      <p className={styles["footNote"]}>
-        Data provided by{" "}
-        <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
-          CoinGecko
-        </a>{" "}
-        &amp;{" "}
-        <a
-          href="https://www.geckoterminal.com/solana/pools"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GeckoTerminal
-        </a>
-        . Scores &amp; verdicts computed by Pennysia (not CoinGecko fields).{" "}
-        <Link href="/explore?tab=markets">Market Data</Link> ·{" "}
-        <Link href="/new-tokens">New launches</Link> · <Link href="/perps">Perps</Link>
-      </p>
-    </article>
+      {embedded ? null : (
+        <p className={styles["footNote"]}>
+          Data provided by{" "}
+          <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
+            CoinGecko
+          </a>{" "}
+          &amp;{" "}
+          <a
+            href="https://www.geckoterminal.com/solana/pools"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GeckoTerminal
+          </a>
+          . Scores &amp; verdicts computed by Pennysia (not CoinGecko fields).{" "}
+          <Link href="/new-tokens">New launches</Link> · <Link href="/perps">Perps</Link>
+        </p>
+      )}
+    </>
   );
+
+  if (embedded) {
+    return (
+      <section id="pools" className={styles["page"]} aria-label="Solana DEX pools and screener">
+        {body}
+      </section>
+    );
+  }
+
+  return <article className={styles["page"]}>{body}</article>;
 }

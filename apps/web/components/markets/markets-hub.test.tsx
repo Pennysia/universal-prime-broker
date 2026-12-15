@@ -202,6 +202,7 @@ describe("/markets tabbed subpages & /news editorial page", () => {
     expect(parseMarketsSectionFromUrl("?tab=universe", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=rwa", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=markets&section=pools", "")).toBe("pools");
+    expect(parseMarketsSectionFromUrl("?tab=markets&section=screener", "")).toBe("pools");
     expect(parseMarketsSectionFromUrl("?tab=news", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=insights", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=articles", "")).toBe("articles");
@@ -264,11 +265,25 @@ describe("/markets tabbed subpages & /news editorial page", () => {
       />,
     );
     expect(poolsHtml).toContain('id="pools"');
-    expect(poolsHtml).toContain("SOL / USDC");
-    expect(poolsHtml).toContain("1200B / 800S");
-    expect(poolsHtml).toContain("POOL8 / USDC");
+    expect(poolsHtml).toContain("Pool Screener");
+    expect(poolsHtml).toContain("Top &amp; Trending");
+    expect(poolsHtml).toContain("Decision Log (0)");
     expect(poolsHtml).not.toContain('id="overview"');
     expect(poolsHtml).not.toMatch(/ style\s*=/);
+
+    const topPoolsHtml = markup(
+      <MarketsHub
+        initialSection="pools"
+        initialPoolsView="top"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(topPoolsHtml).toContain("SOL / USDC");
+    expect(topPoolsHtml).toContain("1200B / 800S");
+    expect(topPoolsHtml).toContain("POOL8 / USDC");
+    expect(topPoolsHtml).not.toMatch(/ style\s*=/);
 
     const calendarHtml = markup(
       <MarketsHub

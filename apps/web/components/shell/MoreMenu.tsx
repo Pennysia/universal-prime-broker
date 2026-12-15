@@ -10,7 +10,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(screener|news|perps|compare|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(news|perps|compare|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -43,13 +43,6 @@ function MoreMenuSections({
             label="Perps"
             hint="Perpetual futures across 10 venues"
             icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
-            onSelect={onSelect}
-          />
-          <RichLink
-            href="/screener"
-            label="Screener"
-            hint="Filter Solana pools & 500+ tokens"
-            icon={<path d="M3 5h18l-7 8v6l-4-2v-4z" />}
             onSelect={onSelect}
           />
         </fieldset>

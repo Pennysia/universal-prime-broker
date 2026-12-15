@@ -139,11 +139,10 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(tokenBottomHtml).toContain('aria-current="page"');
     expect(tokenBottomHtml).toContain("linkOn");
 
-    const moreHtml = markup(<PrimaryNav pathname="/screener" initialOpenMenu="more" />);
+    const moreHtml = markup(<PrimaryNav pathname="/perps" initialOpenMenu="more" />);
     for (const s of [
       'aria-label="More"',
       'href="/perps"',
-      'href="/screener"',
       'href="/compare"',
       'href="/faq"',
       "Research &amp; Info",
@@ -151,6 +150,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       expect(moreHtml).toContain(s);
     }
     expect(moreHtml).not.toContain('href="/markets"');
+    expect(moreHtml).not.toContain('href="/screener"');
     expect(moreHtml).not.toContain('href="/swap"');
     expect(moreHtml).not.toContain('href="/explore?tab=rankings"');
     expect(moreHtml).not.toContain('href="/explore?tab=providers"');
@@ -181,13 +181,14 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(mobileHtml).not.toMatch(/ style\s*=/);
 
     const mobileMoreHtml = markup(
-      <PrimaryNav pathname="/screener" variant="bottom" initialOpenMenu="more" />,
+      <PrimaryNav pathname="/perps" variant="bottom" initialOpenMenu="more" />,
     );
     expect(mobileMoreHtml).toContain("sheetCard");
     expect(mobileMoreHtml).toContain("cols1");
     expect(mobileMoreHtml).toContain("sheetHandle");
     expect(mobileMoreHtml).toContain('role="dialog"');
     expect(mobileMoreHtml).not.toContain('href="/markets"');
+    expect(mobileMoreHtml).not.toContain('href="/screener"');
     expect(mobileMoreHtml).toContain('href="/faq"');
     expect(mobileMoreHtml).toContain("linkOn");
 

@@ -22,9 +22,13 @@
 }
 
 .modeTabs {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 24px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -39,22 +43,36 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  padding: 0;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
-  transition: color var(--dur-1) var(--ease);
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
-.modeBtn:hover,
-.modeBtnActive {
+.modeBtn:hover {
   color: var(--text);
+}
+
+.modeBtnActive,
+.modeBtnActive:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.topStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .statsBar {

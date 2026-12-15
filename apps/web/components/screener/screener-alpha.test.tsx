@@ -80,7 +80,7 @@ describe("Execution-verified alpha screener presets, columns, and Execution Real
     expect(parsed.filters.preset).toBe("surge_1h");
     expect(parsed.filters.buys24hMin).toBe("350");
     expect(buildScreenerPageUrl("pools", parsed.filters)).toBe(
-      "/screener?preset=surge_1h&buys24hMin=350",
+      "/explore?tab=markets&section=pools&preset=surge_1h&buys24hMin=350",
     );
   });
 

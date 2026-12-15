@@ -3,7 +3,7 @@
  */
 import type { AssetProfile, ScreenerEvaluation } from "@upb/core/screener-score";
 
-export type ScreenerMode = "pools" | "log";
+export type ScreenerMode = "pools" | "top" | "log";
 
 export type ScreenerPresetId =
   | "quality_momentum"

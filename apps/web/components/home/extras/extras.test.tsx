@@ -351,6 +351,7 @@ describe("PWA manifest, robots, and sitemap", () => {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
     expect(urls.has("https://pennysia.com/markets")).toBe(false);
+    expect(urls.has("https://pennysia.com/screener")).toBe(false);
     expect(urls.has("https://pennysia.com/report")).toBe(false);
     expect(urls.has("https://pennysia.com/swap")).toBe(false);
 

@@ -176,17 +176,17 @@ const DEFAULT_PRESET = SCREENER_PRESETS[0] as (typeof SCREENER_PRESETS)[number];
 const PRESET_MAP = new Map<string, (typeof SCREENER_PRESETS)[number]>(
   SCREENER_PRESETS.map((p) => [p.id, p]),
 );
-const ALLOWED_MODES: ReadonlySet<string> = new Set(["pools", "log"]);
+const ALLOWED_MODES: ReadonlySet<string> = new Set(["pools", "top", "log"]);
 const ALLOWED_QUOTES: ReadonlySet<string> = new Set(["sol", "usdc", "usdt"]);
 const PAGE_MAP: Readonly<Record<string, number>> = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 };
 
-/** Parses shareable `/screener?...` URL query string into mode + filter state. */
+/** Parses shareable `/explore?tab=markets&section=pools...` URL query string into mode + filter state. */
 export function parseScreenerUrlState(search: string): {
   readonly mode: ScreenerMode;
   readonly filters: PoolFilterState;
 } {
   const qs = new URLSearchParams(search);
-  const rawMode = qs.get("tab") ?? "";
+  const rawMode = (qs.get("view") ?? qs.get("tab") ?? "").trim().toLowerCase();
   const mode: ScreenerMode = ALLOWED_MODES.has(rawMode) ? (rawMode as ScreenerMode) : "pools";
 
   const rawPreset = qs.get("preset") ?? "";
@@ -226,10 +226,12 @@ export function parseScreenerUrlState(search: string): {
   };
 }
 
-/** Builds a clean shareable `/screener?...` path omitting default values. */
+/** Builds a clean shareable `/explore?tab=markets&section=pools...` path omitting default values. */
 export function buildScreenerPageUrl(mode: ScreenerMode, f: PoolFilterState): string {
   const qs = new URLSearchParams();
-  if (mode !== "pools") qs.set("tab", mode);
+  qs.set("tab", "markets");
+  qs.set("section", "pools");
+  if (mode !== "pools") qs.set("view", mode);
   const presetMeta = PRESET_MAP.get(f.preset);
   if (f.preset !== DEFAULT_PRESET.id) qs.set("preset", f.preset);
   const base = presetMeta?.defaults ?? DEFAULT_PRESET.defaults;
@@ -257,8 +259,7 @@ export function buildScreenerPageUrl(mode: ScreenerMode, f: PoolFilterState): st
   }
   if (f.page > 1) qs.set("page", String(f.page));
 
-  const query = qs.toString();
-  return query.length > 0 ? `/screener?${query}` : "/screener";
+  return `/explore?${qs.toString()}`;
 }
 
 /** Formats elapsed time since last observed screener update. */

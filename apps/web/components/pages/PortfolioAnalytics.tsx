@@ -72,7 +72,7 @@ export function PortfolioAnalytics({
             </span>
           ) : null}
         </div>
-        <Link href="/screener" className={styles["actionLink"]}>
+        <Link href="/explore?tab=markets&section=pools" className={styles["actionLink"]}>
           Screen opportunities →
         </Link>
       </div>

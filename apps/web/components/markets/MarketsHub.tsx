@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ExploreToolbar } from "../pages/ExploreToolbar";
+import { ScreenerTerminal } from "../screener/ScreenerTerminal";
+import type { ScreenerMode } from "../screener/screener-types";
 import type { MarketCalendarWire } from "./calendar-model";
-import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
@@ -13,7 +14,6 @@ import { MarketsCalendarSection } from "./MarketsCalendarSection";
 import styles from "./MarketsHub.module.css";
 import { type MarketsNewsFeed, MarketsNewsHub } from "./MarketsNewsHub";
 import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
-import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import type { MacroRegimeWire } from "./macro-regime-types";
 import {
   buildMarketsUrl,
@@ -32,6 +32,7 @@ export interface MarketsHubProps {
   /** When true (inside `/explore?tab=markets`), renders ExploreToolbar capsules directly in Explore's flow. */
   readonly embedded?: boolean;
   readonly initialSection?: MarketsSectionId;
+  readonly initialPoolsView?: ScreenerMode;
   readonly initialNewsFeed?: MarketsNewsFeed;
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
@@ -48,6 +49,7 @@ export interface MarketsHubProps {
 export function MarketsHub({
   embedded = false,
   initialSection = "overview",
+  initialPoolsView = "pools",
   initialNewsFeed = "all",
   initialHealth,
   initialIntelligence,
@@ -176,17 +178,13 @@ export function MarketsHub({
             />
           </div>
         ) : activeSection === "pools" ? (
-          <section id="pools" className={styles["section"]} aria-labelledby="pools-heading">
-            <div className={styles["sectionHead"]}>
-              <h2 id="pools-heading">Solana DEX pools</h2>
-              <span className={styles["sectionHint"]}>
-                Live on-chain liquidity &amp; order flow ·{" "}
-                <Link href="/screener">Open Trading Screener →</Link>
-              </span>
-            </div>
-            <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} />
-            <DeepPoolsPanel fetchFn={fetchFn} />
-          </section>
+          <ScreenerTerminal
+            embedded
+            initialMode={initialPoolsView}
+            trendingPools={intelligence?.trendingPools ?? []}
+            {...(initialUniverse !== undefined ? { initialUniverse } : {})}
+            fetchFn={fetchFn}
+          />
         ) : activeSection === "treasuries" ? (
           <TreasuriesPanel
             fetchFn={fetchFn}
@@ -249,8 +247,8 @@ export function MarketsHub({
       <p className={styles["footNote"]}>
         Market health map, sectors, breadth, trending pools, treasuries, news, and articles powered
         by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
-        <Link href="/explore">Explore tokens</Link> · <Link href="/screener">Trading Screener</Link>{" "}
-        · <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
+        <Link href="/explore">Explore tokens</Link> · <Link href="/methodology">Methodology</Link> ·{" "}
+        <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
   );
