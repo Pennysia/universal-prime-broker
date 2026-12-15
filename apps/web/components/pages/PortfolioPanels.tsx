@@ -6,6 +6,7 @@ import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/c
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import type { NewsArticleWire } from "../markets/intelligence-types";
+import { HistoricalValuationLookup } from "../portfolio/HistoricalValuationLookup";
 import type { PortfolioHoldingRiskWire } from "../portfolio/portfolio-risk-api";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -184,6 +185,7 @@ export function HoldingsPanel(props: HoldingsPanelProps) {
           ) : null}
         </>
       )}
+      <HistoricalValuationLookup holdings={summary?.holdings ?? []} nowMs={nowMs} />
     </section>
   );
 }
@@ -223,22 +225,18 @@ export function WatchlistTabPanel({
           <table className={styles["table"]}>
             <thead>
               <tr>
-                <th scope="col">Token</th>
-                <th scope="col" className={styles["num"]}>
-                  Price
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  24h
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  24h Volume
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  Trend
-                </th>
-                <th scope="col" className={styles["num"]}>
-                  Action
-                </th>
+                {[
+                  ["Token", undefined],
+                  ["Price", styles["num"]],
+                  ["24h", styles["num"]],
+                  ["24h Volume", styles["num"]],
+                  ["Trend", styles["num"]],
+                  ["Action", styles["num"]],
+                ].map(([label, cls]) => (
+                  <th key={label} scope="col" className={cls}>
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
