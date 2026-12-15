@@ -176,7 +176,9 @@ export function TokenList({
                         />
                       ) : null}
                     </span>
-                    <span className={styles["name"]}>{subtitle}</span>
+                    <span className={styles["name"]} title={subtitle}>
+                      {subtitle}
+                    </span>
                   </span>
                 </span>
                 <MetricTd
