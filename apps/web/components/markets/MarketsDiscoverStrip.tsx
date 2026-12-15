@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { formatCompact, formatUsd, tokenCategory } from "../../lib/market/catalog";
+import { formatCompact, formatUsd } from "../../lib/market/catalog";
+import { inferTokenCategory } from "../../lib/market/categories";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
 import { TokenLogo } from "../ui/TokenLogo";
@@ -11,6 +12,7 @@ import {
   formatRelativeAge,
   type TokenUniverseWire,
   type UniverseTokenWire,
+  universeTokenHref,
 } from "./intelligence-types";
 import styles from "./MarketsHub.module.css";
 import { formatDecimalUsd } from "./markets-model";
@@ -63,10 +65,7 @@ function TokenDiscoverCard({
         <ul className={styles["discoverList"]}>
           {tokens.map((token) => (
             <li key={token.mint}>
-              <Link
-                href={`/t/${encodeURIComponent(token.symbol)}`}
-                className={styles["discoverRow"]}
-              >
+              <Link href={universeTokenHref(token)} className={styles["discoverRow"]}>
                 <span className={styles["discoverId"]}>
                   <TokenLogo
                     url={token.logoUrl}
@@ -113,26 +112,25 @@ export function MarketsDiscoverStrip({
   const { trending, hot, universeByMint } = useMemo(() => {
     const all = universe?.tokens ?? [];
     const byMint = new Map<string, UniverseTokenWire>(all.map((t) => [t.mint, t]));
-    const reviewed = all.filter((t) => t.tier === "reviewed");
+    const nonStables = all.filter((t) => inferTokenCategory(t.symbol, t.name) !== "stable");
+    const pool = nonStables.length > 0 ? nonStables : all;
 
-    const topTrending = [...reviewed]
+    const topTrending = [...pool]
       .sort(
         (a, b) =>
           compareNullableDesc(a.volume24hUsd, b.volume24hUsd) || a.symbol.localeCompare(b.symbol),
       )
       .slice(0, TOP_LIMIT);
 
-    const topHot = reviewed
-      .filter(
-        (t) =>
-          tokenCategory(t.symbol) !== "stable" &&
-          t.change24hPct !== null &&
-          Number.isFinite(t.change24hPct),
+    const positive = pool.filter(
+      (t) => t.change24hPct !== null && Number.isFinite(t.change24hPct) && t.change24hPct > 0,
+    );
+    const hotPool = positive.length > 0 ? positive : pool;
+    const topHot = [...hotPool]
+      .sort(
+        (a, b) =>
+          compareNullableDesc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
       )
-      .sort((a, b) => {
-        const diff = Math.abs(b.change24hPct ?? 0) - Math.abs(a.change24hPct ?? 0);
-        return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
-      })
       .slice(0, TOP_LIMIT);
 
     return { trending: topTrending, hot: topHot, universeByMint: byMint };

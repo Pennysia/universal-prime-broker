@@ -139,10 +139,15 @@ export const HEALTH_SCOPES: readonly {
   readonly id: MarketHealthScope;
   readonly label: string;
 }[] = [
-  { id: "global", label: "All Crypto" },
   { id: "solana", label: "Solana" },
+  { id: "global", label: "All Crypto" },
   { id: "rwa", label: "RWA" },
 ];
+
+/** Display label for the active Market Health scope. */
+export function scopeLabel(scope: MarketHealthScope): string {
+  return HEALTH_SCOPES.find((s) => s.id === scope)?.label ?? "Solana";
+}
 
 const SHORT_SECTOR_LABELS: Readonly<Record<string, string>> = {
   "smart-contract-platform": "Smart L1",

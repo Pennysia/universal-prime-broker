@@ -312,10 +312,12 @@ describe("GET /api/v1/market/health", () => {
     const jupMover = body.gainers.find((m) => m.symbol === "JUP");
     expect(jupMover?.maxPerpLeverage).toBe(10);
 
-    // Movers sorted accurately.
+    // Movers sorted accurately with stablecoins excluded from non-stable scopes.
     expect(body.gainers[0]?.symbol).toBe("BONK");
     expect(body.losers[0]?.symbol).toBe("DOGE");
-    expect(body.mostActive[0]?.symbol).toBe("USDT");
+    expect(body.mostActive[0]?.symbol).toBe("BTC");
+    expect(body.mostActive.some((m) => m.symbol === "USDT")).toBe(false);
+    expect(body.gainers.some((m) => m.symbol === "USDT")).toBe(false);
   });
 
   it("supports submarket drill-down, solana scope grouping, rwa scope, and strict query validation", async () => {

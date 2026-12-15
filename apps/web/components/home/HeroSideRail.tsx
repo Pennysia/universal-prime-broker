@@ -32,7 +32,9 @@ export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken
   const withVol = nonStables.filter((t) => t.volume24hUsd !== null && t.volume24hUsd > 0);
   if (withVol.length >= TOP_LIMIT) {
     return [...withVol]
-      .sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0))
+      .sort(
+        (a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0) || a.symbol.localeCompare(b.symbol),
+      )
       .slice(0, TOP_LIMIT);
   }
   const picked = FALLBACK_HOT_SYMBOLS.flatMap((sym) => {

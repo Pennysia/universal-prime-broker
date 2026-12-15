@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import { formatSignedPct, type HealthMoverRow, pctTone } from "./health-types";
+import {
+  formatSignedPct,
+  type HealthMoverRow,
+  type MarketHealthScope,
+  pctTone,
+  scopeLabel,
+} from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
 
 function MoverMark({ row }: { readonly row: HealthMoverRow }) {
@@ -23,6 +29,7 @@ function MoverMark({ row }: { readonly row: HealthMoverRow }) {
 function MoverCard({
   id,
   title,
+  scopeTag,
   columnLabel,
   mode,
   rows,
@@ -31,6 +38,7 @@ function MoverCard({
 }: {
   readonly id: string;
   readonly title: string;
+  readonly scopeTag: string;
   readonly columnLabel: string;
   readonly mode: "change" | "volume";
   readonly rows: readonly HealthMoverRow[];
@@ -41,9 +49,12 @@ function MoverCard({
   return (
     <section className={styles["card"]} aria-labelledby={id}>
       <div className={styles["cardHead"]}>
-        <h2 id={id} className={styles["cardTitle"]}>
-          {title}
-        </h2>
+        <div className={styles["cardTitleGroup"]}>
+          <h2 id={id} className={styles["cardTitle"]}>
+            {title}
+          </h2>
+          <span className={styles["cardHint"]}>{scopeTag}</span>
+        </div>
         {onSeeAll !== undefined ? (
           <button type="button" className={styles["seeAllBtn"]} onClick={onSeeAll}>
             See all →
@@ -117,6 +128,8 @@ function MoverCard({
 }
 
 export interface MarketHealthMoversProps {
+  readonly scope?: MarketHealthScope;
+  readonly submarketName?: string | null;
   readonly gainers: readonly HealthMoverRow[];
   readonly losers: readonly HealthMoverRow[];
   readonly mostActive: readonly HealthMoverRow[];
@@ -124,19 +137,23 @@ export interface MarketHealthMoversProps {
   readonly onSeeAllUniverse?: (() => void) | undefined;
 }
 
-/** Bottom 3-up equal cards: Gainers, Losers, and Most active. */
+/** Bottom 3-up equal cards: Gainers, Losers, and Most active (non-stablecoins in active scope). */
 export function MarketHealthMovers({
+  scope = "solana",
+  submarketName = null,
   gainers,
   losers,
   mostActive,
   loading,
   onSeeAllUniverse,
 }: MarketHealthMoversProps) {
+  const scopeTag = submarketName ?? scopeLabel(scope);
   return (
     <div className={styles["bottomGrid"]}>
       <MoverCard
         id="mh-gainers-h"
         title="Gainers"
+        scopeTag={scopeTag}
         columnLabel="Change"
         mode="change"
         rows={gainers}
@@ -146,6 +163,7 @@ export function MarketHealthMovers({
       <MoverCard
         id="mh-losers-h"
         title="Losers"
+        scopeTag={scopeTag}
         columnLabel="Change"
         mode="change"
         rows={losers}
@@ -155,6 +173,7 @@ export function MarketHealthMovers({
       <MoverCard
         id="mh-active-h"
         title="Most active"
+        scopeTag={scopeTag}
         columnLabel="Traded"
         mode="volume"
         rows={mostActive}

@@ -62,7 +62,10 @@ function matchTradable(
     return { tradeHref: null, hasPerp: false, maxPerpLeverage: null, solanaMint: null };
   }
   return {
-    tradeHref: `/t/${encodeURIComponent(matched.symbol)}`,
+    tradeHref:
+      matched.tier === "reviewed"
+        ? `/t/${encodeURIComponent(matched.symbol)}`
+        : `/t/${encodeURIComponent(matched.mint)}`,
     hasPerp: matched.hasPerp,
     maxPerpLeverage: matched.maxPerpLeverage,
     solanaMint: matched.mint,
@@ -119,7 +122,10 @@ export function enrichUniverseToken(
     athChangePct: u.coingeckoId !== null ? (athById.get(u.coingeckoId) ?? null) : null,
     high24hUsd: u.high24hUsd,
     low24hUsd: u.low24hUsd,
-    tradeHref: `/t/${encodeURIComponent(u.symbol)}`,
+    tradeHref:
+      u.tier === "reviewed"
+        ? `/t/${encodeURIComponent(u.symbol)}`
+        : `/t/${encodeURIComponent(u.mint)}`,
     hasPerp: u.hasPerp,
     maxPerpLeverage: u.maxPerpLeverage,
     solanaMint: u.mint,

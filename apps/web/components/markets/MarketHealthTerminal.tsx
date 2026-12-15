@@ -60,7 +60,7 @@ export function MarketHealthTerminal({
   onSeeAllUniverse,
   fetchFn = defaultFetch,
 }: MarketHealthTerminalProps) {
-  const [scope, setScope] = useState<MarketHealthScope>(initialHealth?.scope ?? "global");
+  const [scope, setScope] = useState<MarketHealthScope>(initialHealth?.scope ?? "solana");
   const [industry, setIndustry] = useState<string | null>(initialHealth?.industry ?? null);
   const [submarket, setSubmarket] = useState<string | null>(initialHealth?.submarket ?? null);
   const [metric, setMetric] = useState<HealthMapMetric>("marketCap");
@@ -231,6 +231,8 @@ export function MarketHealthTerminal({
       </div>
 
       <MarketHealthMovers
+        scope={health?.scope ?? scope}
+        submarketName={health?.submarketName ?? null}
         gainers={health?.gainers ?? []}
         losers={health?.losers ?? []}
         mostActive={health?.mostActive ?? []}

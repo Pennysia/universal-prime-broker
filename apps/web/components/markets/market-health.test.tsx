@@ -362,6 +362,12 @@ describe("MarketHealthTerminal & MarketsHub SSR markup", () => {
     expect(html).not.toMatch(/ style\s*=/);
     // Deduplicated breadcrumb chip when industry name === submarket name ("Layer 1").
     expect(html.match(/Clear (industry|submarket) filter/g)).toHaveLength(1);
+
+    // Defaults to Solana scope when mounted without an explicit initialHealth scope.
+    const defaultHtml = markup(<MarketHealthTerminal initialHealth={null} />);
+    expect(defaultHtml).toContain('aria-pressed="true" class="');
+    expect(defaultHtml).toMatch(/aria-pressed="true"[^>]*>Solana<\/button>/);
+    expect(defaultHtml).toContain(">Solana</span>");
   });
 
   it("mounts MarketHealthTerminal cleanly inside MarketsHub Overview tab", () => {

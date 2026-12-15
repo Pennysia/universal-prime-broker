@@ -9,6 +9,7 @@ import type {
 } from "@upb/coingecko/endpoints/intelligence-feed";
 import type { CoinMarketItem } from "@upb/coingecko/endpoints/markets";
 import type { TokenInfo } from "@upb/core/model/amount";
+import { isStablecoinToken } from "./health-taxonomy";
 import type {
   EnrichedHealthToken,
   HealthBenchmark,
@@ -78,19 +79,33 @@ export function buildMovers(tokens: readonly EnrichedHealthToken[]): {
   losers: HealthMoverRow[];
   mostActive: HealthMoverRow[];
 } {
-  const gainers = tokens
+  const nonStables = tokens.filter(
+    (t) =>
+      t.submarketId !== "stablecoins" &&
+      t.industryId !== "stablecoins" &&
+      !isStablecoinToken(t.symbol, t.name),
+  );
+  const pool = nonStables.length > 0 ? nonStables : tokens;
+
+  const gainers = pool
     .filter((t) => t.change24hPct !== null && t.change24hPct > 0)
-    .sort((a, b) => (b.change24hPct ?? 0) - (a.change24hPct ?? 0))
+    .sort(
+      (a, b) => (b.change24hPct ?? 0) - (a.change24hPct ?? 0) || a.symbol.localeCompare(b.symbol),
+    )
     .slice(0, 8)
     .map(toMover);
-  const losers = tokens
+  const losers = pool
     .filter((t) => t.change24hPct !== null && t.change24hPct < 0)
-    .sort((a, b) => (a.change24hPct ?? 0) - (b.change24hPct ?? 0))
+    .sort(
+      (a, b) => (a.change24hPct ?? 0) - (b.change24hPct ?? 0) || a.symbol.localeCompare(b.symbol),
+    )
     .slice(0, 8)
     .map(toMover);
-  const mostActive = tokens
+  const mostActive = pool
     .filter((t) => t.volume24hUsd !== null && t.volume24hUsd > 0)
-    .sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0))
+    .sort(
+      (a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0) || a.symbol.localeCompare(b.symbol),
+    )
     .slice(0, 8)
     .map(toMover);
   return { gainers, losers, mostActive };

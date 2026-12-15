@@ -42,14 +42,14 @@ export function StorefrontView({
     () => (meta ? meta.providers.filter((p) => p.enabled).map((p) => p.id) : null),
     [meta],
   );
-  const pulse = useMemo(() => marketPulse(tokens), [tokens]);
-  const movers = useMemo(() => biggestMovers(tokens), [tokens]);
+  const pulse = useMemo(() => marketPulse(exploreTokens), [exploreTokens]);
+  const movers = useMemo(() => biggestMovers(exploreTokens), [exploreTokens]);
 
   return (
     <div className={styles["stack"]}>
       <h1 className={styles["srOnly"]}>Pennysia — Solana Spot &amp; Perps Prime Broker</h1>
       <HeroSpotlight
-        tokens={tokens}
+        tokens={exploreTokens}
         pulse={pulse}
         movers={movers}
         meta={meta}

@@ -67,20 +67,20 @@ export const SOLANA_SUBMARKETS: readonly SliceDef[] = [
 
 const SOLANA_SLICE_BY_ID = new Map(SOLANA_SUBMARKETS.map((s) => [s.categoryId, s]));
 
-const STABLE_SYMS = new Set([
-  "USDC",
-  "USDT",
-  "PYUSD",
-  "USDG",
-  "USD1",
-  "USDS",
-  "EURC",
-  "CASH",
-  "JUPUSD",
-  "USDE",
-  "FDUSD",
-  "DAI",
-]);
+const STABLE_SYMS = new Set(
+  "USDC USDT PYUSD USDG USD1 USDS EURC CASH JUPUSD USDE SUSDE FDUSD DAI USYC AUSD USX USDY UXD USDH USDP TUSD FRAX GUSD LUSD CRVUSD RLUSD EURS AGEUR GYEN ZUSD".split(
+    " ",
+  ),
+);
+
+/** Returns true when a symbol/name represents a fiat-pegged stablecoin. */
+export function isStablecoinToken(symbol: string, name = ""): boolean {
+  const sym = symbol.trim().toUpperCase();
+  if (STABLE_SYMS.has(sym)) return true;
+  const lower = name.trim().toLowerCase();
+  if (lower.includes("stablecoin")) return true;
+  return sym.includes("USD") && (lower.includes("dollar") || lower.includes("usd"));
+}
 const WRAPPED_SYMS = new Set(["CBBTC", "WBTC", "ETH", "WETH", "ZEC", "HYPE", "TBTC", "ZBTC"]);
 const RWA_SYMS = new Set([
   "AAPLX",
@@ -157,7 +157,7 @@ export function classifySolanaSubmarket(symbol: string, name: string): SliceDef 
   const sym = symbol.toUpperCase();
   const lower = name.toLowerCase();
   const get = (id: string): SliceDef => SOLANA_SLICE_BY_ID.get(id) ?? SOLANA_L1_SLICE;
-  if (STABLE_SYMS.has(sym) || lower.includes("usd")) return get("stablecoins");
+  if (isStablecoinToken(sym, name)) return get("stablecoins");
   if (RWA_SYMS.has(sym) || (sym.endsWith("X") && lower.includes("xstock"))) {
     return get("tokenized-stock");
   }
