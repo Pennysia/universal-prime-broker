@@ -21,10 +21,7 @@ export const LEGAL_LINKS: readonly FooterLink[] = [
 ];
 
 /** Informational routes linked from the site footer. */
-export const SITE_LINKS: readonly FooterLink[] = [
-  { href: "/faq", label: "FAQ" },
-  { href: "/providers", label: "Providers & Status" },
-];
+export const SITE_LINKS: readonly FooterLink[] = [{ href: "/faq", label: "FAQ" }];
 
 /**
  * The footer line is the same on every plan (design 4.5), so it shows before meta answers or

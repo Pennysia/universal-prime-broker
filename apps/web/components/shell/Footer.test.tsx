@@ -41,6 +41,9 @@ describe("Footer legal links", () => {
       </ApiProvider>,
     );
     expect(html).toContain('href="https://www.coingecko.com/en/api/"');
+    expect(html).toContain('<a href="/faq">FAQ</a>');
+    expect(html).not.toContain('href="/providers"');
+    expect(html).not.toContain("Providers &amp; Status");
     expect(html).toContain('<a href="/terms">Terms</a>');
     expect(html).toContain('<a href="/privacy">Privacy</a>');
     expect(html).toContain('<a href="/terms">IMPORTANT DISCLAIMER:</a>');
