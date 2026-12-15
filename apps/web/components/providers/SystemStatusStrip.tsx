@@ -1,4 +1,7 @@
+"use client";
+
 import type { MetaView } from "@upb/core/contract/meta";
+import { useId, useState } from "react";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import styles from "./providers.module.css";
@@ -26,6 +29,8 @@ export function SystemStatusStrip({
   perpsVenueCount,
   livePerpMarkets,
 }: SystemStatusStripProps) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
   const activeProviders = meta ? meta.providers.filter((p) => p.enabled).length : null;
   const marketOk = meta?.plan.state === "resolved";
   const ordersOk = meta?.capabilities.orders ?? false;
@@ -82,8 +87,19 @@ export function SystemStatusStrip({
   ];
 
   return (
-    <section id="status" className={styles["statusBar"]} aria-label="Live system status">
-      <div className={styles["statusLead"]}>
+    <section
+      id="status"
+      className={styles["statusBar"]}
+      data-open={open ? "true" : "false"}
+      aria-label="Live system status"
+    >
+      <button
+        type="button"
+        className={styles["statusLead"]}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((prev) => !prev)}
+      >
         <span
           className={cx(
             styles["statusDot"],
@@ -94,16 +110,34 @@ export function SystemStatusStrip({
           aria-hidden="true"
         />
         <span className={styles["statusText"]}>{overallLabel}</span>
-      </div>
+        <svg
+          className={styles["statusChev"]}
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
 
-      <dl className={styles["statusMetrics"]}>
-        {items.map((item) => (
-          <div key={item.label} className={styles["statusMetric"]}>
-            <dt>{item.label}</dt>
-            <dd>{item.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div id={detailsId} className={styles["statusDetails"]} data-open={open ? "true" : "false"}>
+        <div className={styles["statusDetailsInner"]}>
+          <dl className={styles["statusMetrics"]}>
+            {items.map((item) => (
+              <div key={item.label} className={styles["statusMetric"]}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
     </section>
   );
 }
