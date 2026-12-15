@@ -118,7 +118,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
-                  href="/ranking"
+                  href="/explore?tab=rankings"
                   label="Rankings"
                   hint="Top 10 trending, gainers, losers & new"
                   icon={

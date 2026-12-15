@@ -347,7 +347,7 @@ describe("PWA manifest, robots, and sitemap", () => {
     const entries = sitemap();
     const urls = new Set(entries.map((entry) => entry.url));
 
-    for (const path of ["/", "/explore", "/ranking", "/report", "/compare"]) {
+    for (const path of ["/", "/explore", "/report", "/compare"]) {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
     expect(urls.has("https://pennysia.com/swap")).toBe(false);

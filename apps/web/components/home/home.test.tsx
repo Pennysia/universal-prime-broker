@@ -261,7 +261,7 @@ describe("HomePage", () => {
       "Market health",
       ">Trending<",
       'href="/markets"',
-      'href="/ranking#trending"',
+      'href="/explore?tab=rankings#trending"',
       'aria-label="Show Featured token"',
       'aria-label="Show Top movers"',
       'aria-label="Show Trending &amp; pools"',

@@ -125,11 +125,10 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref("/markets")).toBe("/markets");
     expect(resolveCategoryTabHref("/news")).toBe("/news");
     expect(resolveCategoryTabHref("/news/latest")).toBe("/news");
-    expect(resolveCategoryTabHref("/ranking")).toBe("/ranking#trending");
-    expect(resolveCategoryTabHref("/category/trending")).toBe("/ranking#trending");
-    expect(resolveCategoryTabHref("/category/hot")).toBe("/ranking#trending");
-    expect(resolveCategoryTabHref("/category/gainers")).toBe("/ranking#gainers");
-    expect(resolveCategoryTabHref("/category/top-gainers")).toBe("/ranking#gainers");
+    expect(resolveCategoryTabHref("/category/trending")).toBe("/explore?tab=rankings#trending");
+    expect(resolveCategoryTabHref("/category/hot")).toBe("/explore?tab=rankings#trending");
+    expect(resolveCategoryTabHref("/category/gainers")).toBe("/explore?tab=rankings#gainers");
+    expect(resolveCategoryTabHref("/category/top-gainers")).toBe("/explore?tab=rankings#gainers");
     expect(resolveCategoryTabHref("/new-tokens")).toBe("/new-tokens");
     expect(resolveCategoryTabHref("/category/tokens")).toBe("/explore?cat=token");
     expect(resolveCategoryTabHref("/category/stables")).toBe("/explore?cat=stable");
@@ -156,7 +155,7 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const s of [
       'href="/perps"',
       'href="/screener"',
-      'href="/ranking"',
+      'href="/explore?tab=rankings"',
       'href="/report"',
       'href="/markets"',
       'href="/compare"',

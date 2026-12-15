@@ -40,13 +40,20 @@ export interface RankingPageViewProps {
   readonly initialCategory?: ExploreCategoryFilter;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
+  /** When true (inside `/explore?tab=rankings`), omits duplicate H1 header/footer and reuses Explore's catalog. */
+  readonly embedded?: boolean;
+  readonly catalogOverride?: readonly EnrichedToken[];
+  readonly loadingNewOverride?: boolean;
 }
 
-/** Dedicated `/ranking` page with category tabs, Top-10 ranking cards, and price distribution. */
+/** Rankings board with category tabs, Top-10 ranking cards, price distribution, and pulse analytics. */
 export function RankingPageView({
   initialCategory = "all",
   initialMarket,
   initialNewTokens,
+  embedded = false,
+  catalogOverride,
+  loadingNewOverride,
 }: RankingPageViewProps) {
   const [category, setCategory] = useState<ExploreCategoryFilter>(initialCategory);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -55,8 +62,18 @@ export function RankingPageView({
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
-  const { tokens: liveNewTokens, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
+  const liveNew = useLiveNewTokens(initialNewTokens);
+  const liveNewTokens = initialNewTokens !== undefined ? initialNewTokens : liveNew.tokens;
+  const loadingNew = loadingNewOverride ?? liveNew.loading;
   const marketRows = market.data?.tokens ?? initialMarket;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash.replace(/^#/, "");
+    if (hash === "") return;
+    const el = document.getElementById(hash);
+    if (el !== null) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   useEffect(() => {
     let frame = 0;
@@ -83,7 +100,8 @@ export function RankingPageView({
   }, []);
 
   const reviewedEnriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
-  const catalog = usePerpsEnrichedTokens(useExpandedCatalog(reviewedEnriched));
+  const loadedCatalog = usePerpsEnrichedTokens(useExpandedCatalog(reviewedEnriched));
+  const catalog = catalogOverride ?? loadedCatalog;
   const byMint = useMemo(
     () => new Map<string, EnrichedToken>(catalog.map((t) => [t.mint, t])),
     [catalog],
@@ -106,18 +124,20 @@ export function RankingPageView({
 
   return (
     <article className={styles["page"]}>
-      <header className={styles["sectionHead"]}>
-        <div className={styles["titleRow"]}>
-          <h1>Rankings</h1>
-          <span className={styles["countPill"]}>
-            {scopedTokens.length} {scopedTokens.length === 1 ? "token" : "tokens"}
-          </span>
-        </div>
-        <p className={styles["subtitle"]}>
-          Top 10 Solana tokens across Trending, Top Gainers, Top Losers, and Newly Listed — filtered
-          by category.
-        </p>
-      </header>
+      {!embedded ? (
+        <header className={styles["sectionHead"]}>
+          <div className={styles["titleRow"]}>
+            <h1>Rankings</h1>
+            <span className={styles["countPill"]}>
+              {scopedTokens.length} {scopedTokens.length === 1 ? "token" : "tokens"}
+            </span>
+          </div>
+          <p className={styles["subtitle"]}>
+            Top 10 Solana tokens across Trending, Top Gainers, Top Losers, and Newly Listed —
+            filtered by category.
+          </p>
+        </header>
+      ) : null}
 
       <div ref={sentinelRef} className={styles["stickySentinel"]} aria-hidden="true" />
       <div
@@ -205,14 +225,16 @@ export function RankingPageView({
 
       <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
 
-      <p className={styles["footNote"]}>
-        Data provided by{" "}
-        <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
-          CoinGecko
-        </a>
-        . <Link href="/explore">Explore tokens</Link> · <Link href="/markets">Markets</Link> ·{" "}
-        <Link href="/perps">Perps</Link>
-      </p>
+      {!embedded ? (
+        <p className={styles["footNote"]}>
+          Data provided by{" "}
+          <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
+            CoinGecko
+          </a>
+          . <Link href="/explore">Explore tokens</Link> · <Link href="/markets">Markets</Link> ·{" "}
+          <Link href="/perps">Perps</Link>
+        </p>
+      ) : null}
     </article>
   );
 }

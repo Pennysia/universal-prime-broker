@@ -35,6 +35,7 @@ import {
   parseExploreUrl,
 } from "./explore-page-logic";
 import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
+import { RankingPageView } from "./RankingPageView";
 
 export type ExplorePageViewMode = "grid" | "list";
 
@@ -148,6 +149,18 @@ export function ExplorePageView({
         newTokens={liveNewTokens ?? []}
         loadingNew={loadingNew}
         verifiedOnly={verifiedOnly}
+        onOpenRanking={(feedId) => {
+          selectSection("rankings");
+          if (typeof window !== "undefined") {
+            const url = `/explore?tab=rankings#${feedId}`;
+            window.history.replaceState(null, "", url);
+            window.requestAnimationFrame(() => {
+              document
+                .getElementById(feedId)
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }
+        }}
       />
 
       <header className={styles["sectionHead"]}>
@@ -237,6 +250,14 @@ export function ExplorePageView({
             ) : null}
           </div>
         </>
+      ) : section === "rankings" ? (
+        <RankingPageView
+          embedded
+          initialCategory={category}
+          initialNewTokens={liveNewTokens}
+          catalogOverride={catalog}
+          loadingNewOverride={loadingNew}
+        />
       ) : section === "bundles" ? (
         <ExploreBundlesTab tokens={catalog} initialFilter={category === "all" ? "all" : category} />
       ) : section === "providers" ? (
@@ -255,8 +276,8 @@ export function ExplorePageView({
         <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
           CoinGecko
         </a>
-        . <Link href="/ranking">Rankings</Link> · <Link href="/screener">Pool Screener</Link> ·{" "}
-        <Link href="/markets">Markets</Link> · <Link href="/perps">Perps</Link>
+        . <Link href="/screener">Pool Screener</Link> · <Link href="/markets">Markets</Link> ·{" "}
+        <Link href="/perps">Perps</Link>
       </p>
     </article>
   );

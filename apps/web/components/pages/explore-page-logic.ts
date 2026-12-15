@@ -5,7 +5,7 @@ import { SOL_MINT } from "@upb/core/fees";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import type { ExploreSort } from "../home/MarketTools";
 
-export type ExploreSectionTab = "tokens" | "bundles" | "providers" | "transactions";
+export type ExploreSectionTab = "tokens" | "rankings" | "bundles" | "providers" | "transactions";
 export type ExploreFeedTab = "all" | "trending" | "hot" | "gainers" | "losers" | "new";
 export type ExploreCategoryFilter = "all" | TokenCategory;
 
@@ -14,6 +14,7 @@ export const EXPLORE_SECTION_TABS: readonly {
   readonly label: string;
 }[] = [
   { id: "tokens", label: "Explore tokens" },
+  { id: "rankings", label: "Rankings" },
   { id: "bundles", label: "Bundles" },
   { id: "providers", label: "Providers" },
   { id: "transactions", label: "Transactions" },
@@ -191,11 +192,18 @@ export function parseExploreUrl(
   const normalizedCat = CAT_ALIAS[rawCat] ?? rawCat;
   const rawVerified = (qs.get("verified") ?? "").toLowerCase();
   const normalizedHash = hash.toLowerCase();
+  const isRankingHash =
+    normalizedHash === "#trending" ||
+    normalizedHash === "#gainers" ||
+    normalizedHash === "#losers" ||
+    normalizedHash === "#new";
   const section: ExploreSectionTab = SECTION_SET.has(rawTab)
     ? (rawTab as ExploreSectionTab)
     : normalizedHash.startsWith("#bundle")
       ? "bundles"
-      : "tokens";
+      : isRankingHash
+        ? "rankings"
+        : "tokens";
   return {
     section,
     feed: FEED_SET.has(rawTab) ? (rawTab as ExploreFeedTab) : "all",
@@ -214,7 +222,9 @@ export function buildExploreUrl(
   const qs = new URLSearchParams();
   if (section !== "tokens") {
     qs.set("tab", section);
-    if (section === "bundles" && category !== "all") qs.set("cat", category);
+    if ((section === "bundles" || section === "rankings") && category !== "all") {
+      qs.set("cat", category);
+    }
     const q = qs.toString();
     return q.length > 0 ? `/explore?${q}` : "/explore";
   }

@@ -410,11 +410,11 @@ describe("/explore category stats and sitemap", () => {
     expect(stableHtml).not.toContain('id="bundle-stable"');
   });
 
-  it("includes /explore, /ranking, and all reviewed tokens in sitemap.ts without /category/ routes", () => {
+  it("includes /explore and all reviewed tokens in sitemap.ts without /ranking or /category/ routes", () => {
     const urls = new Set(sitemap().map((entry) => entry.url));
     expect(REVIEWED_TOKENS.length).toBeGreaterThanOrEqual(67);
     expect(urls.has("https://pennysia.com/explore")).toBe(true);
-    expect(urls.has("https://pennysia.com/ranking")).toBe(true);
+    expect(urls.has("https://pennysia.com/ranking")).toBe(false);
     expect([...urls].some((u) => u.includes("/category/"))).toBe(false);
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);

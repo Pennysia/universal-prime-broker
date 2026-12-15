@@ -29,21 +29,21 @@ const CATEGORY_KEYWORDS: Readonly<Record<TokenCategory, readonly string[]>> = {
 export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
   {
     slug: "trending",
-    href: "/ranking#trending",
+    href: "/explore?tab=rankings#trending",
     label: "Trending",
     about: "Reviewed Solana tokens ranked by 24-hour spot volume",
     keywords: ["volume", "popular", "active", "feed"],
   },
   {
     slug: "hot",
-    href: "/ranking#gainers",
+    href: "/explore?tab=rankings#gainers",
     label: "Hot",
     about: "Non-stable Solana tokens with the largest 24-hour moves",
     keywords: ["movers", "losers", "volatile"],
   },
   {
     slug: "gainers",
-    href: "/ranking#gainers",
+    href: "/explore?tab=rankings#gainers",
     label: "Top Gainers",
     about: "Non-stable Solana tokens ranked by largest 24-hour price gains",
     keywords: ["gainers", "top-gainers", "winners", "rising", "green"],
@@ -110,7 +110,7 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
     keywords: ["launches", "fresh", "new", "listings"],
   },
   {
-    href: "/ranking",
+    href: "/explore?tab=rankings",
     label: "Rankings",
     description: "Top 10 Trending, Gainers, Losers, and Newly Listed by category",
     keywords: ["ranking", "rankings", "leaderboard", "top 10", "gainers", "losers", "trending"],

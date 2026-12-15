@@ -13,7 +13,6 @@ interface StaticSitemapRoute {
 const STATIC_ROUTES: readonly StaticSitemapRoute[] = [
   { path: "/", changeFrequency: "hourly", priority: 1.0 },
   { path: "/explore", changeFrequency: "hourly", priority: 0.95 },
-  { path: "/ranking", changeFrequency: "hourly", priority: 0.92 },
   { path: "/markets", changeFrequency: "hourly", priority: 0.95 },
   { path: "/screener", changeFrequency: "hourly", priority: 0.92 },
   { path: "/perps", changeFrequency: "hourly", priority: 0.85 },

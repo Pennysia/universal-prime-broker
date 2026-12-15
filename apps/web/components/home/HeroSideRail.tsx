@@ -55,7 +55,7 @@ function RailSection(p: {
   return (
     <section className={styles["railSection"]} aria-labelledby={p.id}>
       <Link
-        href={`/ranking#${p.kind}`}
+        href={`/explore?tab=rankings#${p.kind}`}
         className={styles["hotHead"]}
         aria-label={`View ${p.title} rankings`}
         prefetch={false}

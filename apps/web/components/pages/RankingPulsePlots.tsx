@@ -218,7 +218,7 @@ export function VolumeSharePlot({
           return (
             <a
               key={row.id}
-              href={`/ranking?cat=${catId}`}
+              href={`/explore?tab=rankings&cat=${catId}`}
               className={styles["barRow"]}
               aria-label={`Filter rankings to ${row.label}`}
               onClick={(e) => {

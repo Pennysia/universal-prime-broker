@@ -186,6 +186,8 @@ describe("Explore tokens page (/explore)", () => {
       category: "meme",
       verifiedOnly: true,
     });
+    expect(parseExploreUrl("?tab=rankings").section).toBe("rankings");
+    expect(parseExploreUrl("", "#trending").section).toBe("rankings");
     expect(parseExploreUrl("?tab=bundles&cat=stock").section).toBe("bundles");
     expect(parseExploreUrl("?tab=providers").section).toBe("providers");
     expect(parseExploreUrl("?tab=transactions").section).toBe("transactions");
@@ -193,6 +195,7 @@ describe("Explore tokens page (/explore)", () => {
     expect(buildExploreUrl("gainers", "meme", true)).toBe(
       "/explore?tab=gainers&cat=meme&verified=1",
     );
+    expect(buildExploreUrl("all", "all", false, "rankings")).toBe("/explore?tab=rankings");
     expect(buildExploreUrl("all", "all", false, "bundles")).toBe("/explore?tab=bundles");
     expect(buildExploreUrl("all", "all", false, "providers")).toBe("/explore?tab=providers");
     expect(buildExploreUrl("all", "all", false, "transactions")).toBe("/explore?tab=transactions");
@@ -220,10 +223,10 @@ describe("Explore tokens page (/explore)", () => {
     );
     for (const expected of [
       'aria-label="Top 3 token highlights"',
-      'href="/ranking#trending"',
-      'href="/ranking#gainers"',
-      'href="/ranking#losers"',
-      'href="/ranking#new"',
+      'href="/explore?tab=rankings#trending"',
+      'href="/explore?tab=rankings#gainers"',
+      'href="/explore?tab=rankings#losers"',
+      'href="/explore?tab=rankings#new"',
       'aria-label="View Trending rankings"',
       'aria-label="View Top Gainers rankings"',
       'aria-label="View Top Losers rankings"',
@@ -236,6 +239,7 @@ describe("Explore tokens page (/explore)", () => {
       "LAUNCH",
       'aria-label="Explore sections"',
       ">Explore tokens<",
+      ">Rankings<",
       ">Bundles<",
       ">Providers<",
       ">Transactions<",
@@ -249,6 +253,8 @@ describe("Explore tokens page (/explore)", () => {
     ]) {
       expect(gridHtml).toContain(expected);
     }
+    expect(gridHtml.indexOf(">Explore tokens<")).toBeLessThan(gridHtml.indexOf(">Rankings<"));
+    expect(gridHtml.indexOf(">Rankings<")).toBeLessThan(gridHtml.indexOf(">Bundles<"));
     expect(gridHtml).not.toMatch(/\d+\s+tokens<\/span>/);
     expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
@@ -299,6 +305,21 @@ describe("Explore tokens page (/explore)", () => {
     expect(drawerHtml).toContain("Fail-closed safety screening");
     expect(drawerHtml).toContain("Open token &amp; trade →");
     expect(drawerHtml).not.toMatch(/ style\s*=/);
+
+    const rankingsHtml = markup(
+      <ApiProvider>
+        <ExplorePageView
+          initialSection="rankings"
+          initialMarket={SAMPLE_MARKET}
+          initialNewTokens={[SAMPLE_LAUNCHPAD]}
+        />
+      </ApiProvider>,
+    );
+    expect(rankingsHtml).toContain('aria-label="Filter rankings by category"');
+    expect(rankingsHtml).toContain('id="trending"');
+    expect(rankingsHtml).toContain('id="gainers"');
+    expect(rankingsHtml).toContain("Price Change Distribution");
+    expect(rankingsHtml).not.toMatch(/ style\s*=/);
 
     const bundlesHtml = markup(
       <ApiProvider>

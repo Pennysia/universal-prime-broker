@@ -149,14 +149,16 @@ export interface ExploreFeedCardsProps {
   readonly newTokens: readonly LaunchpadToken[];
   readonly loadingNew: boolean;
   readonly verifiedOnly: boolean;
+  readonly onOpenRanking?: (feedId: HighlightFeedId) => void;
 }
 
-/** Four separate homepage-style Top 3 highlight cards at the top of `/explore`, linking to `/ranking`. */
+/** Four separate homepage-style Top 3 highlight cards at the top of `/explore`, opening the Rankings tab. */
 export function ExploreFeedCards({
   tokens,
   newTokens,
   loadingNew,
   verifiedOnly,
+  onOpenRanking,
 }: ExploreFeedCardsProps) {
   const byMint = new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t]));
 
@@ -167,10 +169,21 @@ export function ExploreFeedCards({
         return (
           <div key={meta.id} className={styles["card"]}>
             <Link
-              href={`/ranking#${meta.id}`}
+              href={`/explore?tab=rankings#${meta.id}`}
               className={styles["cardBgTrigger"]}
               aria-label={`View ${meta.title} rankings`}
               prefetch={false}
+              {...(onOpenRanking === undefined
+                ? {}
+                : {
+                    onClick: (e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                        return;
+                      }
+                      e.preventDefault();
+                      onOpenRanking(meta.id);
+                    },
+                  })}
             />
             <div className={styles["cardHead"]}>
               <span className={styles["headLeft"]}>

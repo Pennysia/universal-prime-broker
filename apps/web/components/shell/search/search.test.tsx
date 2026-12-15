@@ -61,9 +61,9 @@ describe("searchCatalog", () => {
 
     const commodity = searchCatalog("gold");
     expect(commodity.categories.some((c) => c.href === "/explore?cat=commodity")).toBe(true);
-    expect(searchCatalog("gainers").categories.some((c) => c.href === "/ranking#gainers")).toBe(
-      true,
-    );
+    expect(
+      searchCatalog("gainers").categories.some((c) => c.href === "/explore?tab=rankings#gainers"),
+    ).toBe(true);
 
     const hashflow = searchCatalog("hashflow");
     expect(hashflow.providers[0]?.href).toBe("/providers/hashflow");

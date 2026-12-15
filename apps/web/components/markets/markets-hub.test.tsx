@@ -221,9 +221,9 @@ describe("/markets scrollable overview & /news editorial page", () => {
 
     // Discover 3-column strip (Trending | Hot | New capped at top 5)
     expect(html).toContain('id="discover"');
-    expect(html).toContain('href="/ranking#trending"');
+    expect(html).toContain('href="/explore?tab=rankings#trending"');
     expect(html).toContain("All trending →");
-    expect(html).toContain('href="/ranking#gainers"');
+    expect(html).toContain('href="/explore?tab=rankings#gainers"');
     expect(html).toContain("All hot →");
     expect(html).toContain('href="/new-tokens"');
     expect(html).toContain("All new →");

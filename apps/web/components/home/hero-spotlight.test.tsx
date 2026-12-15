@@ -243,11 +243,11 @@ describe("HeroSideRail", () => {
     );
     hasAll(html, [
       ">Trending<",
-      'href="/ranking#trending"',
+      'href="/explore?tab=rankings#trending"',
       ">Top Gainers<",
-      'href="/ranking#gainers"',
+      'href="/explore?tab=rankings#gainers"',
       ">Newly Listed<",
-      'href="/ranking#new"',
+      'href="/explore?tab=rankings#new"',
       ">More ›<",
       "$6.85B vol",
       "$3.18B vol",
@@ -467,8 +467,8 @@ describe("TopDiscoverStrip", () => {
     const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS} />);
     hasAll(html, [
       'aria-label="Discover markets"',
-      'href="/ranking#trending"',
-      'href="/ranking#gainers"',
+      'href="/explore?tab=rankings#trending"',
+      'href="/explore?tab=rankings#gainers"',
       'href="/new-tokens"',
       ">Hot<",
       ">Top Gainers<",

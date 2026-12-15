@@ -64,9 +64,9 @@ export const PRIMARY_TABS = [
 
 export const DISCOVER_TABS = [
   { href: "/screener", label: "Screener" },
-  { href: "/ranking#trending", label: "Trending" },
-  { href: "/ranking#gainers", label: "Top Gainers" },
-  { href: "/ranking#losers", label: "Top Losers" },
+  { href: "/explore?tab=rankings#trending", label: "Trending" },
+  { href: "/explore?tab=rankings#gainers", label: "Top Gainers" },
+  { href: "/explore?tab=rankings#losers", label: "Top Losers" },
   { href: "/new-tokens", label: "Newly Listed" },
 ] as const;
 
@@ -107,11 +107,10 @@ const SLUG_TO_HREF: Readonly<Record<string, string>> = {
   commodities: "/explore?cat=commodity",
 };
 
-/** Maps a route pathname (`/explore`, `/ranking`, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
+/** Maps a route pathname (`/explore`, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
-  if (path === "/ranking" || path.startsWith("/ranking/")) return "/ranking#trending";
   if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
   if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
   if (path === "/news" || path.startsWith("/news/")) return "/news";
@@ -119,8 +118,8 @@ export function resolveCategoryTabHref(path: string | null): string | null {
   const cat = /^\/category\/([^/]+)/.exec(path);
   if (cat?.[1]) {
     const key = cat[1].toLowerCase();
-    if (key === "trending" || key === "hot") return "/ranking#trending";
-    if (key === "gainers" || key === "top-gainers") return "/ranking#gainers";
+    if (key === "trending" || key === "hot") return "/explore?tab=rankings#trending";
+    if (key === "gainers" || key === "top-gainers") return "/explore?tab=rankings#gainers";
     return SLUG_TO_HREF[key] ?? null;
   }
   const tok = /^\/t\/([^/]+)/.exec(path);
