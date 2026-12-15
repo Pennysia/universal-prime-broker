@@ -178,8 +178,8 @@ export function ExploreFeedCards({
               <span className={styles["headLeft"]}>
                 <svg
                   className={cx(styles["headIcon"], styles[meta.iconClass])}
-                  width="17"
-                  height="17"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -189,7 +189,7 @@ export function ExploreFeedCards({
                 <h2 className={styles["cardTitle"]}>{meta.title}</h2>
               </span>
               <span className={styles["expandHint"]} aria-hidden="true">
-                Top 10 ›
+                More ›
               </span>
             </div>
 

@@ -64,21 +64,23 @@ function RailSection(p: {
         aria-label={`Expand ${p.title} top 10`}
         onClick={p.onOpen}
       >
-        <svg
-          className={RAIL_ICON_CLS[p.kind]}
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d={RAIL_ICON_PATHS[p.kind]} />
-        </svg>
-        <h2 id={p.id} className={styles["hotTitle"]}>
-          {p.title}
-        </h2>
-        <span className={styles["hotChev"]} aria-hidden="true">
-          ›
+        <span className={styles["hotHeadLeft"]}>
+          <svg
+            className={RAIL_ICON_CLS[p.kind]}
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d={RAIL_ICON_PATHS[p.kind]} />
+          </svg>
+          <h2 id={p.id} className={styles["hotTitle"]}>
+            {p.title}
+          </h2>
+        </span>
+        <span className={styles["hotMore"]} aria-hidden="true">
+          More ›
         </span>
       </button>
       <div className={styles["railCard"]}>{p.children}</div>
