@@ -239,6 +239,18 @@ export function buildHealthUrl(params: {
   return `/api/v1/market/health?${qs.toString()}`;
 }
 
+export function resolveSubmarketFilter(
+  currentSubmarket: string | null,
+  nextSubmarketId: string | null,
+  sectors: readonly HealthSectorRow[],
+): { readonly industry: string | null; readonly submarket: string | null } {
+  if (nextSubmarketId === null || currentSubmarket === nextSubmarketId) {
+    return { industry: null, submarket: null };
+  }
+  const matched = sectors.find((s) => s.id === nextSubmarketId);
+  return { industry: matched?.industryId ?? null, submarket: nextSubmarketId };
+}
+
 export function isHealthWire(value: unknown): value is MarketHealthWire {
   return (
     typeof value === "object" &&

@@ -12,6 +12,7 @@ import {
   isHealthWire,
   type MarketHealthWire,
   pctTone,
+  resolveSubmarketFilter,
   sectorBarScaleMax,
   shortSectorLabel,
 } from "./health-types";
@@ -288,6 +289,25 @@ describe("health-types helpers", () => {
     expect(parseHealthParamsFromSearch("?scope=bad&submarket=../etc/passwd")).toEqual({
       scope: null,
       submarket: null,
+    });
+    // Clearing back to All or toggling off a selected segment clears both industry and submarket.
+    expect(resolveSubmarketFilter(null, "layer-1", SAMPLE_HEALTH.sectors)).toEqual({
+      industry: "layer1",
+      submarket: "layer-1",
+    });
+    expect(resolveSubmarketFilter("layer-1", null, SAMPLE_HEALTH.sectors)).toEqual({
+      industry: null,
+      submarket: null,
+    });
+    expect(resolveSubmarketFilter("layer-1", "layer-1", SAMPLE_HEALTH.sectors)).toEqual({
+      industry: null,
+      submarket: null,
+    });
+    expect(
+      resolveSubmarketFilter("layer-1", "decentralized-finance-defi", SAMPLE_HEALTH.sectors),
+    ).toEqual({
+      industry: "defi",
+      submarket: "decentralized-finance-defi",
     });
   });
 });

@@ -12,6 +12,7 @@ import {
   isHealthWire,
   type MarketHealthScope,
   type MarketHealthWire,
+  resolveSubmarketFilter,
 } from "./health-types";
 import { MacroRegimeChart } from "./MacroRegimeChart";
 import { MarketHealthMovers } from "./MarketHealthMovers";
@@ -182,29 +183,22 @@ export function MarketHealthTerminal({
     setSubmarket(null);
   };
 
+  const applySubmarket = (nextSubmarketId: string | null) => {
+    const next = resolveSubmarketFilter(submarket, nextSubmarketId, health?.sectors ?? []);
+    setIndustry(next.industry);
+    setSubmarket(next.submarket);
+  };
+
   const handleToggleSubmarket = (sector: HealthSectorRow) => {
-    if (submarket === sector.id) {
-      setSubmarket(null);
-    } else {
-      setIndustry(sector.industryId);
-      setSubmarket(sector.id);
-    }
+    applySubmarket(sector.id);
   };
 
   const handleSelectMapSubmarket = (submarketId: string) => {
-    if (submarket === submarketId) {
-      setSubmarket(null);
-      return;
-    }
-    const matched = health?.sectors.find((s) => s.id === submarketId);
-    if (matched !== undefined) {
-      setIndustry(matched.industryId);
-    }
-    setSubmarket(submarketId);
+    applySubmarket(submarketId);
   };
 
   const handleClearSubmarket = () => {
-    setSubmarket(null);
+    applySubmarket(null);
   };
 
   return (

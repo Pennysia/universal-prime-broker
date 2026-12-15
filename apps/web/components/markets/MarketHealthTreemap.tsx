@@ -175,7 +175,11 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
       tileGap: 2,
     });
   }, [groups, activeSubmarket, box.w, box.h, metric, period, singleCategory]);
-  const readout = hovered ?? layout[0]?.tiles[0]?.token ?? null;
+  const visibleHovered =
+    hovered !== null && layout.some((g) => g.tiles.some((t) => t.token.id === hovered.id))
+      ? hovered
+      : null;
+  const readout = visibleHovered ?? layout[0]?.tiles[0]?.token ?? null;
   const mapLabel = `Interactive market map sized by ${metric === "volume" ? "24h volume" : "market cap"} and colored by ${period} performance`;
 
   return (
