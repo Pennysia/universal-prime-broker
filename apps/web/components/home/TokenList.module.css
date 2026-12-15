@@ -126,11 +126,11 @@
 
 .token .tokenSpark {
   position: absolute;
-  top: 50%;
+  top: calc(50% + 2px);
   left: auto;
   right: -4px;
   width: min(calc(100% - 76px), 260px);
-  height: 58px;
+  height: 44px;
   transform: translateY(-50%);
   display: block;
   border: 0;
@@ -387,10 +387,11 @@
   }
 
   .token .tokenSpark {
+    top: calc(50% + 2px);
     left: auto;
     right: -2px;
     width: min(calc(100% - 42px), 176px);
-    height: 50px;
+    height: 40px;
   }
 
   .namesOverSpark::before {

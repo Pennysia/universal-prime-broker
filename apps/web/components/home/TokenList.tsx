@@ -38,7 +38,7 @@ import {
 } from "./token-list-sort";
 
 export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
-export const LIST_DOT_GRID = { cols: 50, rows: 19, scale: 0.62 } as const;
+export const LIST_DOT_GRID = { cols: 50, rows: 16, scale: 0.58 } as const;
 
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
