@@ -162,19 +162,14 @@ export function FeaturedArticlesPanel({ tokens, intelligence = null }: FeaturedA
   return (
     <section className={s["section"]} aria-labelledby="featured-articles-heading">
       <div className={s["head"]}>
-        <a
-          href={COINGECKO_LEARN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={s["headLink"]}
-        >
+        <Link href="/markets?tab=articles" className={s["headLink"]} prefetch={false}>
           <h2 id="featured-articles-heading" className={s["sectionTitle"]}>
             Featured Articles
           </h2>
           <span className={s["chev"]} aria-hidden="true">
             ›
           </span>
-        </a>
+        </Link>
       </div>
       <div className={s["grid"]}>
         {articles.map((article) => (

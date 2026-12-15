@@ -99,16 +99,16 @@
   box-shadow: var(--shadow-1);
 }
 
-/* Interactive HUD metric readout strip */
+/* Interactive HUD metric readout strip (borderless & transparent on the card surface) */
 .hudRow {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   font-variant-numeric: tabular-nums;
 }
 
@@ -339,104 +339,111 @@
   color: var(--text-muted);
 }
 
-/* DeFi pulse + Trending categories + Perps funding bar */
-.metaStrip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* Structured 3-column terminal footer: DeFi pulse · Trending sectors · Perps funding */
+.metaGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
 
-.defiFacts {
+.metaCol {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.defiFact {
-  display: inline-flex;
-  align-items: baseline;
+  flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  padding: 0 var(--space-4);
 }
 
-.defiFact dt {
+.metaCol:first-child {
+  padding-left: 0;
+}
+
+.metaCol:last-child {
+  padding-right: 0;
+}
+
+.metaCol + .metaCol {
+  border-left: 1px solid var(--border);
+}
+
+.metaColTitle {
+  margin: 0 0 2px;
   font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   color: var(--text-muted);
 }
 
-.defiFact dd {
-  margin: 0;
-  font-weight: var(--weight-medium);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.trendingCats {
+.metaList {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.catPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  transition: border-color var(--dur-1) var(--ease);
-}
-
-.catPill:hover {
-  border-color: var(--border-strong);
-  text-decoration: none;
-}
-
-.fundingStrip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.fundingLabel {
-  color: var(--text-muted);
-  margin-right: 4px;
+.metaRow,
+.metaLinkRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: 2px 0;
 }
 
-.fundingChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  color: var(--ink-2);
-}
-
-.fundingCat {
-  font-weight: var(--weight-medium);
+.metaLinkRow {
   color: var(--text);
+  text-decoration: none;
+  transition: color var(--dur-1) var(--ease);
 }
 
-.fundingRegime {
+.metaLinkRow:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.metaKey {
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.metaRowName {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaVal {
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  flex: none;
+}
+
+.metaFundingVal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+  flex: none;
+}
+
+.metaRegime {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
 }
 
 /* AI Insights Rail & Page list */
@@ -606,6 +613,24 @@
 @media (max-width: 820px) {
   .hudRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .metaGrid {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .metaCol {
+    padding: 0;
+  }
+
+  .metaCol + .metaCol {
+    padding-top: var(--space-3);
+    border-left: 0;
+    border-top: 1px solid var(--border);
   }
 
   .plotBox {

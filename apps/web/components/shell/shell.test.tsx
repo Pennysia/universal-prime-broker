@@ -124,8 +124,8 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(resolveCategoryTabHref(null)).toBe("/");
     expect(resolveCategoryTabHref("/explore")).toBe("/explore");
     expect(resolveCategoryTabHref("/markets")).toBe("/markets");
-    expect(resolveCategoryTabHref("/news")).toBe("/news");
-    expect(resolveCategoryTabHref("/news/latest")).toBe("/news");
+    expect(resolveCategoryTabHref("/news")).toBe("/markets?tab=news");
+    expect(resolveCategoryTabHref("/news/latest")).toBe("/markets?tab=news");
     expect(resolveCategoryTabHref("/category/trending")).toBe("/explore?tab=rankings#trending");
     expect(resolveCategoryTabHref("/category/hot")).toBe("/explore?tab=rankings#trending");
     expect(resolveCategoryTabHref("/category/gainers")).toBe("/explore?tab=rankings#gainers");

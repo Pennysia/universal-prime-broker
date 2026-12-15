@@ -59,7 +59,7 @@ const TOKEN_BY_KEY = new Map<string, (typeof REVIEWED_TOKENS)[number]>(
 export const PRIMARY_TABS = [
   { href: "/", label: "Home" },
   { href: "/markets", label: "Market" },
-  { href: "/news", label: "News" },
+  { href: "/markets?tab=news", label: "News" },
 ] as const;
 
 export const DISCOVER_TABS = [
@@ -113,7 +113,7 @@ export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
   if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
   if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
-  if (path === "/news" || path.startsWith("/news/")) return "/news";
+  if (path === "/news" || path.startsWith("/news/")) return "/markets?tab=news";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
   const cat = /^\/category\/([^/]+)/.exec(path);
   if (cat?.[1]) {

@@ -88,7 +88,7 @@ export function resolveHeroPromos(
       tone: "orange",
       headline: "Market news",
       description: "Live crypto headlines & briefings",
-      href: "/news",
+      href: "/markets?tab=news",
     },
     {
       tone: "violet",

@@ -7,65 +7,34 @@ import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
+import { MarketsArticlesSection } from "./MarketsArticlesSection";
 import { MarketsCalendarSection } from "./MarketsCalendarSection";
 import styles from "./MarketsHub.module.css";
-import { MarketsNewsSection } from "./MarketsNewsSection";
+import { type MarketsNewsFeed, MarketsNewsHub } from "./MarketsNewsHub";
 import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
 import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
+import type { MacroRegimeWire } from "./macro-regime-types";
+import {
+  buildMarketsUrl,
+  parseMarketsNewsFeedFromUrl,
+  parseMarketsSectionFromUrl,
+} from "./markets-url";
 import { RwaDeskPanel, type RwasWire } from "./RwaDeskPanel";
 import { TreasuriesPanel, type TreasuriesWire } from "./TreasuriesPanel";
 import type { LaunchpadToken } from "./types";
 
-export type { MarketsSectionId };
-
-const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
-  overview: "overview",
-  discover: "overview",
-  universe: "universe",
-  pools: "pools",
-  rwa: "rwa",
-  rwas: "rwa",
-  treasuries: "treasuries",
-  calendar: "calendar",
-  news: "news",
-};
-
-const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
-  "#overview": "overview",
-  "#health": "overview",
-  "#discover": "overview",
-  "#universe": "universe",
-  "#pools": "pools",
-  "#rwa": "rwa",
-  "#rwas": "rwa",
-  "#treasuries": "treasuries",
-  "#calendar": "calendar",
-  "#events": "calendar",
-  "#trending": "overview",
-  "#movers": "overview",
-  "#news": "news",
-};
-
-/** Parses `?tab=...` or `#discover`/`#universe`/`#pools`/`#calendar`/`#news` deep links into a section id. */
-export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
-  const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
-  const fromQuery = VALID_SECTIONS[rawTab];
-  if (fromQuery !== undefined) return fromQuery;
-  return HASH_TO_SECTION[hash.trim().toLowerCase()] ?? null;
-}
-
-/** Builds clean shareable `/markets?...` URL omitting the default `overview` tab. */
-export function buildMarketsUrl(section: MarketsSectionId): string {
-  return section === "overview" ? "/markets" : `/markets?tab=${section}`;
-}
+export type { MarketsNewsFeed, MarketsSectionId };
+export { buildMarketsUrl, parseMarketsNewsFeedFromUrl, parseMarketsSectionFromUrl };
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
   readonly initialSection?: MarketsSectionId;
+  readonly initialNewsFeed?: MarketsNewsFeed;
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
+  readonly initialMacroRegime?: MacroRegimeWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
   readonly initialCalendar?: MarketCalendarWire | null;
@@ -75,11 +44,13 @@ export interface MarketsHubProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` tabbed intelligence hub: Overview, Discover, Universe, DEX Pools, Calendar, and News subpages. */
+/** `/markets` tabbed intelligence hub: Overview, Universe, DEX Pools, RWAs, Treasuries, Calendar, News & Insights, and Articles. */
 export function MarketsHub({
   initialSection = "overview",
+  initialNewsFeed = "all",
   initialHealth,
   initialIntelligence,
+  initialMacroRegime,
   initialUniverse,
   initialCalendar,
   initialRwas,
@@ -88,6 +59,7 @@ export function MarketsHub({
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
   const [activeSection, setActiveSection] = useState<MarketsSectionId>(initialSection);
+  const [newsFeed, setNewsFeed] = useState<MarketsNewsFeed>(initialNewsFeed);
   const [intelligence, setIntelligence] = useState<MarketIntelligenceWire | null>(
     initialIntelligence ?? null,
   );
@@ -137,20 +109,38 @@ export function MarketsHub({
     [fetchFn],
   );
 
-  const selectSection = useCallback((nextSection: MarketsSectionId) => {
-    setActiveSection(nextSection);
+  const syncUrl = useCallback((nextSection: MarketsSectionId, nextFeed: MarketsNewsFeed) => {
     if (typeof window === "undefined") return;
-    const nextUrl = buildMarketsUrl(nextSection);
+    const nextUrl = buildMarketsUrl(nextSection, nextFeed);
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
       window.history.replaceState(null, "", nextUrl);
     }
   }, []);
+
+  const selectSection = useCallback(
+    (nextSection: MarketsSectionId) => {
+      setActiveSection(nextSection);
+      syncUrl(nextSection, nextSection === "news" ? newsFeed : "all");
+    },
+    [newsFeed, syncUrl],
+  );
+
+  const selectNewsFeed = useCallback(
+    (nextFeed: MarketsNewsFeed) => {
+      setNewsFeed(nextFeed);
+      syncUrl("news", nextFeed);
+    },
+    [syncUrl],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const syncFromUrl = () => {
       const target = parseMarketsSectionFromUrl(window.location.search, window.location.hash);
       if (target !== null) setActiveSection(target);
+      if (target === "news") {
+        setNewsFeed(parseMarketsNewsFeedFromUrl(window.location.search, window.location.hash));
+      }
     };
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -241,20 +231,30 @@ export function MarketsHub({
                 ? { initialCalendar: null }
                 : {})}
           />
-        ) : (
-          <MarketsNewsSection
+        ) : activeSection === "news" ? (
+          <MarketsNewsHub
             news={intelligence?.news ?? []}
+            loading={loading}
             nowMs={effectiveNow}
-            allNewsHref="/news"
-            showEmpty
+            activeFeed={newsFeed}
+            onSelectFeed={selectNewsFeed}
+            fetchFn={fetchFn}
+            {...(initialMacroRegime !== undefined ? { initialMacroRegime } : {})}
+          />
+        ) : (
+          <MarketsArticlesSection
+            articles={intelligence?.articles ?? []}
+            universe={universe}
+            loading={loading}
+            nowMs={effectiveNow}
           />
         )}
       </div>
 
       <p className={styles["footNote"]}>
-        Market health map, sectors, breadth, trending pools, ecosystem markets, and news powered by
-        CoinGecko API. Missing values appear as — and are never synthesized.{" "}
-        <Link href="/screener">Trading Screener</Link> · <Link href="/news">All news</Link> ·{" "}
+        Market health map, sectors, breadth, trending pools, ecosystem markets, news, and articles
+        powered by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
+        <Link href="/screener">Trading Screener</Link> ·{" "}
         <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
       </p>
     </article>

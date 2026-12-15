@@ -103,6 +103,7 @@ export interface MarketIntelligenceWire {
   readonly trendingPools: readonly TrendingPoolWire[];
   readonly sectors: readonly SectorWire[];
   readonly news: readonly NewsArticleWire[];
+  readonly articles?: readonly NewsArticleWire[];
   readonly observedAt: number;
   readonly source: "coingecko" | null;
 }

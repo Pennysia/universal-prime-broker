@@ -270,7 +270,7 @@ describe("HomePage", () => {
       'aria-label="Market overview"',
       ">Categories<",
       ">Latest News<",
-      'href="/news"',
+      'href="/markets?tab=news"',
       "Top Gainers",
       "Newly Listed",
       'width="28"',
@@ -343,7 +343,7 @@ describe("StorefrontView", () => {
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
-      ...['href="/markets"', 'href="/news"', 'role="img"'],
+      ...['href="/markets"', 'href="/markets?tab=news"', 'role="img"'],
     ]);
     const catStart = html.indexOf('aria-label="Token categories"');
     const logoIdx = html.indexOf('width="28"', catStart);

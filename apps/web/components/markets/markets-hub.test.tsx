@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import MarketsPage, { metadata as marketsMetadata } from "../../app/markets/page";
-import NewsPage, { metadata as newsMetadata } from "../../app/news/page";
+import { metadata as newsMetadata } from "../../app/news/page";
 import sitemap from "../../app/sitemap";
 import { markup } from "../../lib/ui/testing";
 import {
@@ -12,7 +12,13 @@ import {
   type TokenUniverseWire,
   universeTokenHref,
 } from "./intelligence-types";
-import { buildMarketsUrl, MarketsHub, parseMarketsSectionFromUrl } from "./MarketsHub";
+import {
+  buildMarketsUrl,
+  MarketsHub,
+  parseMarketsNewsFeedFromUrl,
+  parseMarketsSectionFromUrl,
+} from "./MarketsHub";
+import { resolveLegacyNewsRedirect } from "./markets-url";
 import { NewsScreen } from "./NewsScreen";
 import type { LaunchpadToken } from "./types";
 
@@ -195,15 +201,26 @@ describe("/markets tabbed subpages & /news editorial page", () => {
 
     expect(parseMarketsSectionFromUrl("?tab=discover", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=news", "")).toBe("news");
+    expect(parseMarketsSectionFromUrl("?tab=insights", "")).toBe("news");
+    expect(parseMarketsSectionFromUrl("?tab=articles", "")).toBe("articles");
     expect(parseMarketsSectionFromUrl("?tab=universe", "")).toBe("universe");
     expect(parseMarketsSectionFromUrl("", "#discover")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#pools")).toBe("pools");
     expect(parseMarketsSectionFromUrl("", "#trending")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#news")).toBe("news");
+    expect(parseMarketsSectionFromUrl("", "#insights")).toBe("news");
+    expect(parseMarketsSectionFromUrl("", "#articles")).toBe("articles");
     expect(parseMarketsSectionFromUrl("?tab=invalid", "")).toBeNull();
+    expect(parseMarketsNewsFeedFromUrl("?tab=news&feed=insights", "")).toBe("insights");
+    expect(parseMarketsNewsFeedFromUrl("?tab=insights", "")).toBe("insights");
+    expect(parseMarketsNewsFeedFromUrl("?tab=news", "#insights")).toBe("insights");
+    expect(parseMarketsNewsFeedFromUrl("?tab=news", "")).toBe("all");
     expect(buildMarketsUrl("overview")).toBe("/markets");
     expect(buildMarketsUrl("universe")).toBe("/markets?tab=universe");
     expect(buildMarketsUrl("pools")).toBe("/markets?tab=pools");
+    expect(buildMarketsUrl("news")).toBe("/markets?tab=news");
+    expect(buildMarketsUrl("news", "insights")).toBe("/markets?tab=news&feed=insights");
+    expect(buildMarketsUrl("articles")).toBe("/markets?tab=articles");
   });
 
   it("renders each /markets tab as an isolated subpage with Explore-style tablist semantics and zero inline styles", () => {
@@ -224,6 +241,7 @@ describe("/markets tabbed subpages & /news editorial page", () => {
     expect(overviewHtml).toContain(">DEX Pools</button>");
     expect(overviewHtml).toContain(">Calendar</button>");
     expect(overviewHtml).toContain(">News</button>");
+    expect(overviewHtml).toContain(">Articles</button>");
     expect(overviewHtml).toContain('id="overview"');
     expect(overviewHtml).toContain("Market map");
     expect(overviewHtml).not.toContain('id="universe"');
@@ -282,17 +300,62 @@ describe("/markets tabbed subpages & /news editorial page", () => {
       />,
     );
     expect(newsHtml).toContain('id="news"');
-    expect(newsHtml).toContain('href="/news"');
-    expect(newsHtml).toContain("All news →");
+    expect(newsHtml).toContain(">All News</button>");
+    expect(newsHtml).toContain(">AI Insights</button>");
+    expect(newsHtml).toContain(">CoinGecko News</button>");
+    expect(newsHtml).toContain(">Decrypt</button>");
+    expect(newsHtml).not.toContain('href="/news"');
     expect(newsHtml).toContain("Story 1 headline");
     expect(newsHtml).toContain("Story 6 headline");
     expect(newsHtml).not.toContain("evil.example.com");
     expect(newsHtml).not.toContain("javascript:alert(1)");
     expect(newsHtml).not.toContain('id="overview"');
     expect(newsHtml).not.toMatch(/ style\s*=/);
+
+    const articlesHtml = markup(
+      <MarketsHub
+        initialSection="articles"
+        initialIntelligence={{
+          ...SAMPLE_INTEL,
+          articles: [
+            {
+              title: "What Are Solana Token Accounts",
+              url: "https://www.coingecko.com/learn/what-are-solana-token-accounts",
+              imageUrl: "https://coin-images.coingecko.com/posts/images/1/large/sol.png",
+              sourceName: "CoinGecko",
+              author: "CoinGecko Research",
+              postedAt: NOW - 86_400_000,
+              relatedCoinIds: ["solana"],
+            },
+            {
+              title: "What Are Solana Token Accounts",
+              url: "https://www.coingecko.com/learn/what-are-solana-token-accounts",
+              imageUrl: "https://evil.example.com/dup.png",
+              sourceName: "CoinGecko",
+              author: null,
+              postedAt: NOW - 86_400_000,
+              relatedCoinIds: ["solana"],
+            },
+          ],
+        }}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(articlesHtml).toContain('id="articles"');
+    expect(articlesHtml).toContain("What Are Solana Token Accounts");
+    expect(articlesHtml).toContain("CoinGecko · CoinGecko Research");
+    expect(articlesHtml).toContain('href="/t/SOL"');
+    expect(articlesHtml).not.toContain("evil.example.com");
+    expect(articlesHtml).not.toMatch(/ style\s*=/);
   });
 
-  it("renders dedicated /news editorial page with all stories, publisher filters, and Back to Market link", () => {
+  it("redirects legacy /news URLs into consolidated /markets tabs and preserves NewsScreen", () => {
+    expect(resolveLegacyNewsRedirect()).toBe("/markets?tab=news");
+    expect(resolveLegacyNewsRedirect("insights")).toBe("/markets?tab=news&feed=insights");
+    expect(resolveLegacyNewsRedirect("articles")).toBe("/markets?tab=articles");
+    expect(newsMetadata.title).toContain("Crypto news");
+
     const newsHtml = markup(<NewsScreen initialIntelligence={SAMPLE_INTEL} nowMs={NOW} />);
     expect(newsHtml).toContain('href="/markets"');
     expect(newsHtml).toContain("← Back to Market");
@@ -305,11 +368,6 @@ describe("/markets tabbed subpages & /news editorial page", () => {
     expect(newsHtml).not.toContain("evil.example.com");
     expect(newsHtml).not.toContain("javascript:alert(1)");
     expect(newsHtml).not.toMatch(/ style\s*=/);
-
-    const routeHtml = markup(<NewsPage />);
-    expect(routeHtml).toContain('<main id="main" tabindex="-1">');
-    expect(newsMetadata.title).toContain("Crypto news");
-    expect(routeHtml).not.toMatch(/ style\s*=/);
 
     const marketsRouteHtml = markup(<MarketsPage />);
     expect(marketsRouteHtml).toContain('<main id="main" tabindex="-1">');

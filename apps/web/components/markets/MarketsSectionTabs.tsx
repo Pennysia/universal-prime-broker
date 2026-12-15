@@ -11,7 +11,8 @@ export type MarketsSectionId =
   | "rwa"
   | "treasuries"
   | "calendar"
-  | "news";
+  | "news"
+  | "articles";
 
 export const MARKETS_SECTIONS: readonly {
   readonly id: MarketsSectionId;
@@ -24,6 +25,7 @@ export const MARKETS_SECTIONS: readonly {
   { id: "treasuries", label: "Treasuries" },
   { id: "calendar", label: "Calendar" },
   { id: "news", label: "News" },
+  { id: "articles", label: "Articles" },
 ];
 
 export interface MarketsSectionTabsProps {

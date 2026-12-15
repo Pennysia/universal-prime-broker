@@ -205,7 +205,7 @@ export interface MarketNewsPanelProps {
   readonly intelligence?: HeroIntelligenceData | null;
 }
 
-/** Static 4-card editorial news grid with live related-token pills and header link to /news. */
+/** Static 4-card editorial news grid with live related-token pills and header link to /markets?tab=news. */
 export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanelProps) {
   const cards = useMemo(() => buildNewsSlides(tokens, intelligence), [tokens, intelligence]);
   if (cards.length === 0) return null;
@@ -213,7 +213,7 @@ export function MarketNewsPanel({ tokens, intelligence = null }: MarketNewsPanel
   return (
     <section className={s["section"]} aria-labelledby="market-news-heading">
       <div className={s["head"]}>
-        <Link href="/news" className={s["headLink"]} prefetch={false}>
+        <Link href="/markets?tab=news" className={s["headLink"]} prefetch={false}>
           <h2 id="market-news-heading" className={s["sectionTitle"]}>
             Latest News
           </h2>

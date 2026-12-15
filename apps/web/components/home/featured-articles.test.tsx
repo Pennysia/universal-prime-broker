@@ -5,7 +5,6 @@ import { markup } from "../../lib/ui/testing";
 import {
   ARTICLES_LIMIT,
   buildFeaturedArticles,
-  COINGECKO_LEARN_URL,
   FeaturedArticlesPanel,
 } from "./FeaturedArticlesPanel";
 import type { HeroIntelligenceData } from "./HeroIntelCards";
@@ -95,7 +94,7 @@ describe("FeaturedArticlesPanel", () => {
 
     const html = markup(<FeaturedArticlesPanel tokens={tokens} intelligence={SAMPLE_INTEL} />);
     expect(html).toContain(">Featured Articles<");
-    expect(html).toContain(`href="${COINGECKO_LEARN_URL}"`);
+    expect(html).toContain('href="/markets?tab=articles"');
     expect(html).toContain("What Are Crypto Narratives? Top 10 Narratives for 2026 (UPDATED)");
     expect(html).toContain("CoinGecko · Ru Jun Ang");
     expect(html).toContain("Jul 15, 2026");

@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { NewsInsightsPage } from "../../components/news/NewsInsightsPage";
+import { redirect } from "next/navigation";
+import { resolveLegacyNewsRedirect } from "../../components/markets/markets-url";
 
 export const metadata: Metadata = {
   title: "Crypto news & AI insights · Pennysia",
   description:
-    "Live crypto newsroom and AI market insights curated by CoinGecko API with publisher filters, related Solana tokens, and direct publisher links.",
+    "Live crypto newsroom, CoinGecko AI market insights, and featured CoinGecko Learn articles consolidated under Markets.",
 };
 
-export default function NewsPage() {
-  return (
-    <main id="main" tabIndex={-1}>
-      <NewsInsightsPage />
-    </main>
-  );
+interface NewsPageProps {
+  readonly searchParams?: Promise<{ readonly tab?: string | string[] }>;
+}
+
+export default async function NewsPage({ searchParams }: NewsPageProps) {
+  const params = searchParams ? await searchParams : undefined;
+  redirect(resolveLegacyNewsRedirect(params?.tab));
 }

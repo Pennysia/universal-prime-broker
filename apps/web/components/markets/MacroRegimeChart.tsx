@@ -1,13 +1,12 @@
 "use client";
 
 import { DASH } from "@upb/core/format";
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { ChangeBadge } from "../visuals/Change";
-import { formatDominancePct } from "./intelligence-types";
 import styles from "./MacroRegime.module.css";
+import { MacroRegimeMeta } from "./MacroRegimeMeta";
 import { MacroRegimePlot } from "./MacroRegimePlot";
 import {
   buildInteractiveMacroPlot,
@@ -17,13 +16,10 @@ import {
 import {
   type FearGreedRegime,
   fearGreedRegimeLabel,
-  formatFundingHourlyBps,
-  fundingRegimeLabel,
   type MacroRegimeWire,
   macroReasonMessage,
 } from "./macro-regime-types";
 
-const SUBMARKET_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const TIMEFRAMES: readonly { readonly id: MacroTimeframe; readonly label: string }[] = [
   { id: "7d", label: "7D" },
   { id: "14d", label: "14D" },
@@ -237,63 +233,7 @@ export function MacroRegimeChart({ regime, loading }: MacroRegimeChartProps) {
         </p>
       )}
 
-      {defi !== null || trendingCats.length > 0 || sectorFunding.length > 0 ? (
-        <div className={styles["metaStrip"]}>
-          {defi !== null ? (
-            <dl className={styles["defiFacts"]} aria-label="DeFi pulse">
-              <div className={styles["defiFact"]}>
-                <dt>DeFi Cap</dt>
-                <dd>{formatCompact(defi.defiMarketCapUsd)}</dd>
-              </div>
-              <div className={styles["defiFact"]}>
-                <dt>DeFi 24h Vol</dt>
-                <dd>{formatCompact(defi.tradingVolume24hUsd)}</dd>
-              </div>
-              <div className={styles["defiFact"]}>
-                <dt>DeFi Share</dt>
-                <dd>{formatDominancePct(defi.defiDominancePct)}</dd>
-              </div>
-              <div className={styles["defiFact"]}>
-                <dt>Top DeFi</dt>
-                <dd>{defi.topCoinName ?? DASH}</dd>
-              </div>
-            </dl>
-          ) : null}
-
-          {trendingCats.length > 0 ? (
-            <ul className={styles["trendingCats"]} aria-label="Trending crypto categories">
-              {trendingCats.slice(0, 6).map((cat) => {
-                const href = SUBMARKET_SLUG_RE.test(cat.id)
-                  ? `/markets?scope=global&submarket=${encodeURIComponent(cat.id)}`
-                  : "/explore?tab=bundles";
-                return (
-                  <li key={cat.id}>
-                    <Link href={href} className={styles["catPill"]}>
-                      <span>{cat.name}</span>
-                      <ChangeBadge value={cat.change24hPct} variant="arrow" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-
-          {sectorFunding.length > 0 ? (
-            <div className={styles["fundingStrip"]}>
-              <span className={styles["fundingLabel"]}>Perps funding</span>
-              {sectorFunding.slice(0, 4).map((s) => (
-                <span key={s.categoryId} className={styles["fundingChip"]}>
-                  <span className={styles["fundingCat"]}>{s.label}</span>
-                  <span>{formatFundingHourlyBps(s.avgFundingHourlyBps)}</span>
-                  <span className={styles["fundingRegime"]}>
-                    {fundingRegimeLabel(s.fundingRegime)}
-                  </span>
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <MacroRegimeMeta defi={defi} trendingCats={trendingCats} sectorFunding={sectorFunding} />
     </section>
   );
 }
