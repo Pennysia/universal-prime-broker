@@ -38,6 +38,10 @@ export interface WalletAuth {
   readonly exportKey: (() => Promise<void>) | null;
   /** Privy fiat card/bank funding actions when signed in with Privy funding enabled. */
   readonly funding?: WalletFunding | null;
+  /** Verified user email when signed in via Privy email/Google/Apple. */
+  readonly email?: string | null;
+  /** Sign-in provider label (e.g. "Google", "Apple", "Email"). */
+  readonly loginMethod?: string | null;
 }
 
 export interface WalletContextValue {

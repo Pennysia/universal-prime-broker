@@ -178,8 +178,8 @@ export function Receipt({ row, bookMarketOut = null, provider, initialDelivery }
             <span>Post-trade review</span>
           </div>
           <div className={styles["postLinks"]}>
-            <Link href="/portfolio" className={styles["postLink"]}>
-              Portfolio analytics →
+            <Link href="/profile" className={styles["postLink"]}>
+              Profile &amp; portfolio →
             </Link>
           </div>
         </div>

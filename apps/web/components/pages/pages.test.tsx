@@ -174,7 +174,9 @@ describe("/portfolio page and bigint valuation", () => {
       </ApiProvider>,
     );
     expectAll(html, [
-      "<h1>Portfolio</h1>",
+      "<h1>Profile</h1>",
+      "Portfolio",
+      'aria-label="Account credentials"',
       'aria-label="Watchlist"',
       'href="/bookmarks"',
       "Manage →",
@@ -214,8 +216,11 @@ describe("/portfolio page and bigint valuation", () => {
 
     const holdingsHtml = renderPf();
     expectAll(holdingsHtml, [
-      "Run Fill Report →",
-      `/report?wallet=${TEST_WALLET}`,
+      "<h1>Profile</h1>",
+      "Portfolio",
+      "Copy address",
+      "Sign out",
+      "Trade Spot &amp; Perps",
       "Total reviewed value",
       "24h weighted",
       "Analytics",

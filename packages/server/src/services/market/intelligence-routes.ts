@@ -58,7 +58,7 @@ const universeQuerySchema: Schema<UniverseQuery> = {
       q = rawQ.trim();
     }
     const rawLimit = rec["limit"];
-    let limit = 600;
+    let limit = 1000;
     if (rawLimit !== undefined) {
       if (typeof rawLimit !== "string" || !/^\d{1,4}$/.test(rawLimit)) {
         return { ok: false, issues: ["limit must be an integer between 1 and 1000"] };

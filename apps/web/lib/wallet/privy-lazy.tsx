@@ -62,6 +62,8 @@ export function resolvePrivyAuth(
     openSignIn: failed ? retryLoad : (snapshot?.openSignIn ?? (readyTimedOut ? retryLoad : null)),
     exportKey: snapshot?.exportKey ?? null,
     funding: snapshot?.funding ?? null,
+    email: snapshot?.email ?? null,
+    loginMethod: snapshot?.loginMethod ?? null,
   };
 }
 

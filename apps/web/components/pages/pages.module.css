@@ -365,6 +365,19 @@
   gap: var(--space-3);
 }
 
+.pfHead .headerText {
+  width: 100%;
+  gap: var(--space-3);
+}
+
+.pfSectionHeading {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
 .pfAddress {
   display: flex;
   align-items: center;

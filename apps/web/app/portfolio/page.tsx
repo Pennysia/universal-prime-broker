@@ -3,9 +3,9 @@ import { PortfolioView } from "../../components/pages/PortfolioView";
 import { parsePortfolioTab } from "../../components/pages/query-params";
 
 export const metadata: Metadata = {
-  title: "Portfolio · Pennysia",
+  title: "Profile · Pennysia",
   description:
-    "Your connected Solana wallet balances at live prices and your local token watchlist.",
+    "Your Pennysia profile credentials, Solana wallet controls, unified portfolio, and watchlist.",
   robots: { index: false, follow: false },
 };
 

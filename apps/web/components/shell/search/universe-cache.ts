@@ -1,7 +1,7 @@
 import type { SearchableToken, TokenTier } from "./search-index";
 
 export const UNIVERSE_CACHE_TTL_MS = 5 * 60_000;
-const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=600";
+const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=1000";
 
 export interface UniverseSearchToken extends SearchableToken {
   readonly tier: TokenTier;

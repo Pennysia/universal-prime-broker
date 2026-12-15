@@ -1,5 +1,6 @@
 import { type UnixMs, unixMs, wallet } from "@upb/core/model/amount";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProfileCredentialsCard } from "../../components/pages/ProfileCredentialsCard";
 import { Avatar } from "../../components/wallet/Avatar";
 import { PrivyWalletButtonView } from "../../components/wallet/PrivyWalletButtonView";
 import { SignInModalView, type SignInModalViewProps } from "../../components/wallet/SignInModal";
@@ -278,45 +279,59 @@ describe("PrivyWalletButtonView", () => {
     expect(html).toContain("Setting up wallet… · Sign out");
   });
 
-  it("shows Avatar and embedded wallet menu including Export wallet (private key)", () => {
+  it("links the desktop Avatar directly to /profile and renders embedded controls on ProfileCredentialsCard", () => {
     const connected: WalletState = {
       status: "connected",
       name: "Pennysia wallet",
       address: ADDR,
       error: null,
     };
-    const html = render(
-      connected,
-      { ...baseAuth, signedIn: true, embedded: true, exportKey: asyncNoop },
-      true,
-    );
-    expect(html).toContain("<svg ");
-    expect(html).toContain("1111…1111");
-    expect(html).toContain("Pennysia wallet");
-    expect(html).toContain("Copy address");
-    expect(html).toContain('href="/portfolio"');
-    expect(html).toContain('href="/report?wallet=11111111111111111111111111111111"');
-    expect(html).toContain("Export wallet (private key)");
-    expect(html).toContain("Sign out");
-  });
-
-  it("omits Export wallet (private key) for external Solana wallets connected through Privy", () => {
-    const connected: WalletState = {
-      status: "connected",
-      name: "Phantom",
-      address: ADDR,
-      error: null,
+    const auth = {
+      ...baseAuth,
+      signedIn: true,
+      embedded: true,
+      email: "trader@pennysia.com",
+      loginMethod: "Google",
+      exportKey: asyncNoop,
     };
-    const html = render(
-      connected,
+    const navHtml = render(connected, auth, true);
+    expect(navHtml).toContain("<svg ");
+    expect(navHtml).toContain("1111…1111");
+    expect(navHtml).toContain('href="/profile"');
+
+    const renderProfile = (walletName: string, auth: WalletAuth, copied: boolean) =>
+      structure(
+        <ProfileCredentialsCard
+          connectedAddress={ADDR}
+          walletName={walletName}
+          auth={auth}
+          copied={copied}
+          onCopy={noop}
+          onDeposit={noop}
+          onWithdraw={noop}
+          onExportKey={noop}
+          onSignOut={noop}
+          onSignIn={noop}
+        />,
+      );
+
+    const profileHtml = renderProfile("Pennysia wallet", auth, false);
+    expect(profileHtml).toContain("trader@pennysia.com");
+    expect(profileHtml).toContain("Signed in with Google");
+    expect(profileHtml).toContain("Pennysia wallet");
+    expect(profileHtml).toContain("Copy address");
+    expect(profileHtml).toContain("Export wallet (private key)");
+    expect(profileHtml).toContain("Sign out");
+
+    const extHtml = renderProfile(
+      "Phantom",
       { ...baseAuth, signedIn: true, embedded: false, exportKey: null },
       true,
-      true,
     );
-    expect(html).toContain("Phantom");
-    expect(html).toContain("Address copied");
-    expect(html).not.toContain("Export wallet (private key)");
-    expect(html).toContain("Sign out");
+    expect(extHtml).toContain("Phantom");
+    expect(extHtml).toContain("Address copied");
+    expect(extHtml).not.toContain("Export wallet (private key)");
+    expect(extHtml).toContain("Sign out");
   });
 });
 

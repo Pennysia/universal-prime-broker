@@ -231,12 +231,9 @@ export function PortfolioSide({
               <ActionIcon path="M12 16V4M6 10l6-6 6 6M5 20h14" />
               <span>Withdraw</span>
             </button>
-            <Link
-              href={`/report?wallet=${encodeURIComponent(connectedAddress)}`}
-              className={styles["pfAction"]}
-            >
-              <ActionIcon path="M4 19h16M7 15v-4M12 15V7M17 15v-6" />
-              <span>Run Fill Report →</span>
+            <Link href="/t/SOL" className={styles["pfAction"]}>
+              <ActionIcon path="M7 7h11l-3-3M17 17H6l3 3" />
+              <span>Trade Spot &amp; Perps</span>
             </Link>
             <a
               href={`https://solscan.io/account/${encodeURIComponent(connectedAddress)}`}

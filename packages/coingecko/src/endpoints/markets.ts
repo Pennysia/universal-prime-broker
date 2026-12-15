@@ -14,6 +14,7 @@ const MAX_SPARKLINE_POINTS = 500;
 
 export interface CoinMarketItem {
   id: string;
+  logoUrl?: string | null;
   priceUsd: number | null;
   change1hPct: number | null;
   change24hPct: number | null;
@@ -100,8 +101,14 @@ export function parseMarkets(json: unknown): Map<string, CoinMarketItem> | null 
     const change24hPct =
       finiteNumber(rec["price_change_percentage_24h_in_currency"]) ??
       finiteNumber(rec["price_change_percentage_24h"]);
+    const rawImg = rec["image"];
+    const logoUrl =
+      typeof rawImg === "string" && rawImg.startsWith("https://coin-images.coingecko.com/")
+        ? rawImg
+        : undefined;
     out.set(id, {
       id,
+      ...(logoUrl !== undefined ? { logoUrl } : {}),
       priceUsd: positiveFinite(rec["current_price"]),
       change1hPct: finiteNumber(rec["price_change_percentage_1h_in_currency"]),
       change24hPct,

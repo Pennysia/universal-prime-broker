@@ -113,7 +113,15 @@ function PrivyBridge({
   const address = validSolanaWallet(active?.address);
   const embedded = active !== null && isEmbeddedWallet(active);
   const walletName = active ? "Pennysia wallet" : null;
-  const funding = usePrivyFunding(address, user?.email?.address, fundingConfig);
+  const email = user?.email?.address ?? user?.google?.email ?? user?.apple?.email ?? null;
+  const loginMethod = user?.google
+    ? "Google"
+    : user?.apple
+      ? "Apple"
+      : user?.email
+        ? "Email"
+        : null;
+  const funding = usePrivyFunding(address, email ?? undefined, fundingConfig);
   const latest = useRef({
     login,
     logout,
@@ -231,6 +239,8 @@ function PrivyBridge({
       signAllTransactions,
       exportKey: embedded ? exportKey : null,
       funding,
+      email,
+      loginMethod,
     });
   }, [
     ready,
@@ -246,6 +256,8 @@ function PrivyBridge({
     signAllTransactions,
     exportKey,
     funding,
+    email,
+    loginMethod,
   ]);
 
   const presence = usePresence(modal.open, 240);

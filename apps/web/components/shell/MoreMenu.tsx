@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopover, usePresence } from "../../lib/trade/use-popover";
@@ -181,13 +180,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           <div className={menuStyles["sheetBody"]}>
             <MoreMenuSections singleColumn onSelect={close} />
           </div>
-
-          <div className={menuStyles["sheetFoot"]}>
-            <span>0% Pennysia fee. Rankings aren&apos;t for sale.</span>
-            <Link href="/faq?topic=fees" className={menuStyles["footLink"]} onClick={close}>
-              Safety &amp; fees
-            </Link>
-          </div>
         </div>
       </div>
     ) : null;
@@ -256,12 +248,6 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           data-state={presence.state}
         >
           <MoreMenuSections singleColumn={false} onSelect={close} />
-          <div className={menuStyles["foot"]}>
-            <span>0% Pennysia fee. Rankings aren&apos;t for sale.</span>
-            <Link href="/faq?topic=fees" className={menuStyles["footLink"]} onClick={close}>
-              Safety &amp; fees
-            </Link>
-          </div>
         </div>
       ) : null}
 

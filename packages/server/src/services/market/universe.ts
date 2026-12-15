@@ -23,7 +23,8 @@ const UNIVERSE_FRESH_MS = 60_000;
 const UNIVERSE_STALE_MS = 5 * 60_000;
 const UNIVERSE_BUILD_TIMEOUT_MS = 9_500;
 const PERPS_SOFT_TIMEOUT_MS = 4_000;
-const DEFAULT_LIMIT = 600;
+const DEFAULT_LIMIT = 1000;
+const EXTRA_CG_MARKETS_CAP = 250;
 
 function withSoftTimeout<T>(
   work: (signal: AbortSignal) => Promise<T>,
@@ -175,11 +176,32 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       merged.push(buildEcosystemUniverseRow(solMint, c, txyz, perpsMap, perpLevMap));
     }
 
-    for (const t of txyz.tokens) {
+    const pendingTxyz = txyz.tokens.filter((t) => !seenMints.has(t.mint));
+    const extraCgIds = [
+      ...new Set(
+        pendingTxyz
+          .map((t) => byMintMeta.get(t.mint)?.id)
+          .filter((id): id is string => id !== undefined && !revMarkets.has(id)),
+      ),
+    ].slice(0, EXTRA_CG_MARKETS_CAP);
+    const extraMarketsRes =
+      cg.coinMarkets && extraCgIds.length > 0
+        ? await cg.coinMarkets(extraCgIds, "interactive").catch(() => null)
+        : null;
+    const extraMarkets: ReadonlyMap<string, CoinMarketItem> = extraMarketsRes?.ok
+      ? extraMarketsRes.value
+      : new Map();
+
+    for (const t of pendingTxyz) {
       if (seenMints.has(t.mint)) continue;
       seenMints.add(t.mint);
       ecosystemCount += 1;
-      merged.push(buildTokensXyzUniverseRow(t, byMintMeta.get(t.mint), perpsMap, perpLevMap));
+      const cgMeta = byMintMeta.get(t.mint);
+      const cgMarket =
+        cgMeta !== undefined
+          ? (extraMarkets.get(cgMeta.id) ?? revMarkets.get(cgMeta.id))
+          : undefined;
+      merged.push(buildTokensXyzUniverseRow(t, cgMeta, perpsMap, perpLevMap, cgMarket));
     }
 
     const usedCg = ecoList.length > 0 || revMarkets.size > 0;

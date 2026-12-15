@@ -7,9 +7,8 @@ import { useResource } from "../../lib/api/useResource";
 import { useBookmarks } from "../../lib/market/bookmarks";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
-import { useWallet } from "../../lib/wallet/WalletProvider";
+import { useWallet, useWalletAuth, useWalletStore } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
 import { useDeposit } from "../account/DepositProvider";
 import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
@@ -25,6 +24,7 @@ import { PortfolioInsights } from "./PortfolioInsights";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
 import { PrimeEquityBanner } from "./PrimeEquityBanner";
+import { ProfileCredentialsCard } from "./ProfileCredentialsCard";
 import styles from "./pages.module.css";
 import { fetchPortfolioNews } from "./portfolio-bag-intel";
 import { buildPortfolioSummary } from "./portfolio-math";
@@ -45,21 +45,19 @@ export interface PortfolioViewProps {
   readonly fetchFn?: typeof fetch;
 }
 
-export function PortfolioView(props: PortfolioViewProps) {
-  const {
-    initialTab = "holdings",
-    initialMarket,
-    initialBalances,
-    initialPerpsAccount,
-    initialNews,
-    initialBookmarks,
-    walletOverride,
-    fetchFn = defaultFetch,
-  } = props;
+export function PortfolioView({
+  initialTab = "holdings",
+  initialMarket,
+  initialBalances,
+  initialPerpsAccount,
+  initialNews,
+  initialBookmarks,
+  walletOverride,
+  fetchFn = defaultFetch,
+}: PortfolioViewProps) {
   const [tab, setTab] = useState<PortfolioTab>(initialTab);
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [perpsAccount, setPerpsAccount] = useState<PerpsAccountWire | null>(
     initialPerpsAccount ?? null,
   );
@@ -69,19 +67,23 @@ export function PortfolioView(props: PortfolioViewProps) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const liveWallet = useWallet();
+  const walletAuth = useWalletAuth();
+  const walletStore = useWalletStore();
   const wallet = walletOverride ?? liveWallet;
   const connectedAddress = wallet.status === "connected" ? wallet.address : null;
   const intel = usePortfolioIntel(connectedAddress, refreshKey, fetchFn);
+  const openDeposit = () =>
+    openSharedDeposit !== null ? openSharedDeposit() : setDepositOpen(true);
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const balances = useResource(
     connectedAddress !== null && initialBalances === undefined
       ? `balances:${connectedAddress}:${refreshKey}`
       : null,
-    (api, signal) => {
-      if (connectedAddress === null) return Promise.reject(new Error("disconnected"));
-      return api.balances(connectedAddress, { signal });
-    },
+    (api, signal) =>
+      connectedAddress === null
+        ? Promise.reject(new Error("disconnected"))
+        : api.balances(connectedAddress, { signal }),
   );
 
   const fetchPerps = useCallback(
@@ -146,14 +148,6 @@ export function PortfolioView(props: PortfolioViewProps) {
     window.history.replaceState(null, "", url);
   };
 
-  const handleCopyAddress = () => {
-    if (connectedAddress === null || typeof navigator === "undefined") return;
-    void navigator.clipboard?.writeText(connectedAddress).then(
-      () => setCopied(true),
-      () => undefined,
-    );
-  };
-
   const tabs = buildPortfolioTabs(connectedAddress !== null, {
     holdings: summary?.holdings.length ?? null,
     positions: perpPositionsCount,
@@ -165,38 +159,47 @@ export function PortfolioView(props: PortfolioViewProps) {
     <article className={styles["pfProduct"]}>
       <header className={styles["pfHead"]}>
         <div className={styles["headerText"]}>
-          <h1>Portfolio</h1>
-          {connectedAddress !== null ? (
-            <p className={styles["pfAddress"]}>
-              <span className={styles["mono"]}>{shortAddress(connectedAddress)}</span>
-              <button type="button" className={styles["pfCopyBtn"]} onClick={handleCopyAddress}>
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </p>
-          ) : (
-            <p className={styles["lede"]}>
-              Unified Solana spot holdings, perpetual positions, and browser watchlist.
-            </p>
-          )}
+          <h1>Profile</h1>
+          <ProfileCredentialsCard
+            connectedAddress={connectedAddress}
+            walletName={wallet.name}
+            auth={walletAuth}
+            onDeposit={openDeposit}
+            onWithdraw={() => setWithdrawOpen(true)}
+            onExportKey={() => void walletAuth.exportKey?.().catch(() => undefined)}
+            onSignOut={() => walletStore.disconnect()}
+            onSignIn={() => walletAuth.openSignIn?.()}
+          />
         </div>
       </header>
 
-      {connectedAddress !== null ? (
-        <div className={styles["pfSummaryArea"]}>
-          <PrimeEquityBanner wallet={connectedAddress} refreshKey={refreshKey} fetchFn={fetchFn} />
-          <PortfolioPnlStrip
-            wallet={connectedAddress}
-            intel={intel.walletIntel}
-            loading={intel.intelLoading}
-          />
-          <UnifiedSummaryStrip
-            summary={summary}
-            perpsAccount={perpsAccount}
-            perpsLoading={perpsLoading}
-          />
-          <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
-        </div>
-      ) : null}
+      <div className={styles["pfSummaryArea"]}>
+        <h2 className={styles["pfSectionHeading"]}>Portfolio</h2>
+        {connectedAddress !== null ? (
+          <>
+            <PrimeEquityBanner
+              wallet={connectedAddress}
+              refreshKey={refreshKey}
+              fetchFn={fetchFn}
+            />
+            <PortfolioPnlStrip
+              wallet={connectedAddress}
+              intel={intel.walletIntel}
+              loading={intel.intelLoading}
+            />
+            <UnifiedSummaryStrip
+              summary={summary}
+              perpsAccount={perpsAccount}
+              perpsLoading={perpsLoading}
+            />
+            <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
+          </>
+        ) : (
+          <p className={styles["lede"]}>
+            Unified Solana spot holdings, perpetual positions, and browser watchlist.
+          </p>
+        )}
+      </div>
 
       <PortfolioSide
         connectedAddress={connectedAddress}
@@ -204,10 +207,7 @@ export function PortfolioView(props: PortfolioViewProps) {
         perpPositionsCount={perpPositionsCount}
         savedTokens={savedTokens}
         onToggleBookmark={(mint) => liveBookmarks.toggle(mint)}
-        onDeposit={() => {
-          if (openSharedDeposit !== null) openSharedDeposit();
-          else setDepositOpen(true);
-        }}
+        onDeposit={openDeposit}
         onWithdraw={() => setWithdrawOpen(true)}
       />
 

@@ -68,7 +68,7 @@ export function PrimaryNav({
   const exploreActive =
     active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/explore?"));
   const tradeActive = Boolean(pathname?.startsWith("/t/"));
-  const profileActive = pathname === "/portfolio";
+  const profileActive = pathname === "/profile" || pathname === "/portfolio";
   const bottom = variant === "bottom";
   const walletCtx = useContext(WalletContext);
   const signedIn = walletCtx?.auth.signedIn ?? false;
@@ -158,7 +158,7 @@ export function PrimaryNav({
       {bottom ? (
         signedIn ? (
           <Link
-            href="/portfolio"
+            href="/profile"
             className={cx(styles["link"], styles["tabItem"], profileActive && styles["linkOn"])}
             aria-current={profileActive ? "page" : undefined}
             prefetch={false}

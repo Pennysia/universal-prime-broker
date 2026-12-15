@@ -175,6 +175,8 @@ export interface PrivySnapshot {
   ) => Promise<readonly Uint8Array[]>;
   readonly exportKey: (() => Promise<void>) | null;
   readonly funding?: WalletFunding | null;
+  readonly email?: string | null;
+  readonly loginMethod?: string | null;
 }
 
 export async function submitPrivyEmail(deps: {

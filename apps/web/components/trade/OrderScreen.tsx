@@ -83,8 +83,8 @@ export function OrderScreen({ orderId }: { orderId: string }) {
             you can review your balances in your portfolio.
           </p>
           <div className={errorStyles["actions"]}>
-            <Link href="/portfolio" className={errorStyles["primary"]}>
-              Go to Portfolio
+            <Link href="/profile" className={errorStyles["primary"]}>
+              Go to Profile
             </Link>
             <button type="button" className={errorStyles["secondary"]} onClick={retry}>
               Retry

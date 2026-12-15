@@ -33,7 +33,7 @@ describe("searchCatalog", () => {
     expect(res.isEmptyQuery).toBe(true);
     expect(res.tokens.length).toBeGreaterThan(0);
     expect(res.tokens[0]?.sublabel).toBe("SOL");
-    expect(res.routes.map((r) => r.href)).toEqual(["/t/SOL", "/markets", "/compare", "/portfolio"]);
+    expect(res.routes.map((r) => r.href)).toEqual(["/t/SOL", "/markets", "/compare", "/profile"]);
     expect(res.items.length).toBe(res.tokens.length + res.routes.length);
   });
 
@@ -73,7 +73,8 @@ describe("searchCatalog", () => {
       ["macro", "/markets"],
       ["swap", "/t/SOL"],
       ["compare", "/compare"],
-      ["portfolio", "/portfolio"],
+      ["portfolio", "/profile"],
+      ["profile", "/profile"],
       ["perps", "/perps"],
       ["new-tokens", "/new-tokens"],
     ] as const) {
@@ -289,7 +290,7 @@ describe("lazy universe cache and merging", () => {
     let nowMs = 1_000_000;
     const mockFetch: typeof fetch = async (input) => {
       calls += 1;
-      expect(String(input)).toBe("/api/v1/tokens/universe?limit=600");
+      expect(String(input)).toBe("/api/v1/tokens/universe?limit=1000");
       return new Response(
         JSON.stringify({
           tokens: [

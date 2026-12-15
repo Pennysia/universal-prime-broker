@@ -68,6 +68,10 @@
 }
 
 @media (max-width: 1024px) {
+  .profileAnchor {
+    display: none;
+  }
+
   .panel {
     top: calc(100% + 17px);
     max-height: calc(

@@ -108,7 +108,7 @@ export function MarketsHub({
       try {
         const [intelRes, uniRes] = await Promise.all([
           fetchFn("/api/v1/market/intelligence", init).catch(() => null),
-          fetchFn("/api/v1/tokens/universe?limit=600", init).catch(() => null),
+          fetchFn("/api/v1/tokens/universe?limit=1000", init).catch(() => null),
         ]);
         if (signal?.aborted) return;
 

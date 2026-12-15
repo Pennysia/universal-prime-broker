@@ -86,10 +86,10 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
     keywords: ["chart", "rebased", "benchmark", "basket", "bundle"],
   },
   {
-    href: "/portfolio",
-    label: "Portfolio",
-    description: "View connected wallet balances and holdings",
-    keywords: ["balances", "holdings", "wallet", "account"],
+    href: "/profile",
+    label: "Profile",
+    description: "Account credentials, wallet controls, and unified portfolio",
+    keywords: ["profile", "portfolio", "balances", "holdings", "wallet", "account"],
   },
   {
     href: "/perps",

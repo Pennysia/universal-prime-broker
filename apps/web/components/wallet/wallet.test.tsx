@@ -241,6 +241,8 @@ describe("PrivyWalletButtonView", () => {
     );
     expect(html).toContain(">Deposit<");
     expect(html).toContain("primaryButton");
+    expect(html).toContain('href="/profile"');
+    expect(html).toContain("profileAnchor");
     expect(html).toContain('width="30" height="30"');
     expect(html.indexOf(">Deposit<")).toBeLessThan(html.indexOf('aria-label="Account 1111…1111"'));
     expect(html).not.toMatch(/ style\s*=/);
@@ -248,5 +250,6 @@ describe("PrivyWalletButtonView", () => {
     const walletCss = readFileSync(join(import.meta.dirname, "Wallet.module.css"), "utf8");
     expect(walletCss).toContain("width: 30px;\n  height: 30px;");
     expect(walletCss).toContain("width: 28px;\n    height: 28px;");
+    expect(walletCss).toContain(".profileAnchor {\n    display: none;\n  }");
   });
 });

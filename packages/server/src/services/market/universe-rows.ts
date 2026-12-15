@@ -122,8 +122,9 @@ export function buildTokensXyzUniverseRow(
   cgMeta: SolanaCoinMeta | undefined,
   perpsMap: ReadonlyMap<string, readonly string[]>,
   perpLevMap: ReadonlyMap<string, number>,
+  cgMarket?: CoinMarketItem,
 ): UniverseToken {
-  // Prioritize CoinGecko metadata (symbol, name, id) whenever CoinGecko knows this mint;
+  // Prioritize CoinGecko metadata, logos, and live market data whenever CoinGecko knows this mint;
   // every token from Tokens.xyz curated lists is verified (Solana Foundation list).
   const symbol = cgMeta?.symbol ?? t.symbol;
   const name = cgMeta?.name ?? t.name;
@@ -137,17 +138,17 @@ export function buildTokensXyzUniverseRow(
     decimals: t.decimals,
     program: null,
     coingeckoId: cgMeta?.id ?? null,
-    logoUrl: t.logoUrl,
-    priceUsd: null,
-    change1hPct: null,
-    change24hPct: null,
-    change7dPct: null,
-    marketCapUsd: null,
+    logoUrl: cgMarket?.logoUrl ?? t.logoUrl,
+    priceUsd: cgMarket?.priceUsd ?? null,
+    change1hPct: cgMarket?.change1hPct ?? null,
+    change24hPct: cgMarket?.change24hPct ?? null,
+    change7dPct: cgMarket?.change7dPct ?? null,
+    marketCapUsd: cgMarket?.marketCapUsd ?? null,
     marketCapRank: t.rank,
-    volume24hUsd: null,
-    high24hUsd: null,
-    low24hUsd: null,
-    sparkline7d: null,
+    volume24hUsd: cgMarket?.volume24hUsd ?? null,
+    high24hUsd: cgMarket?.high24hUsd ?? null,
+    low24hUsd: cgMarket?.low24hUsd ?? null,
+    sparkline7d: cgMarket?.sparkline7d ?? null,
     hasPerp: venues.length > 0,
     maxPerpLeverage: perpLeverageLookup(symbol, perpLevMap),
     perpVenues: venues,
