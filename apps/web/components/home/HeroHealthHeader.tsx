@@ -76,15 +76,6 @@ export function HeroHealthHeader({
         </Link>
 
         <div className={styles["headTools"]}>
-          <span className={styles["legend"]} aria-hidden="true">
-            <span className={styles["legendLabel"]}>−7%</span>
-            <span className={styles["legendSwatches"]}>
-              {LEGEND_TONES.map((t) => (
-                <span key={t} className={cx(styles["legendSwatch"], SWATCH_CLASS[t])} />
-              ))}
-            </span>
-            <span className={styles["legendLabel"]}>+7%</span>
-          </span>
           <fieldset className={styles["periodGroup"]} aria-label="Heatmap change period">
             {HERO_PERIODS.map(([id, label]) => (
               <button
@@ -101,25 +92,37 @@ export function HeroHealthHeader({
         </div>
       </div>
 
-      {segmentTabs.length > 1 ? (
-        <div className={styles["segTabs"]} role="tablist" aria-label="Market heatmap segments">
-          {segmentTabs.map((item) => {
-            const active = activeSegment === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={cx(styles["segTab"], active && styles["segTabActive"])}
-                onClick={() => onSelectSegment(item.id)}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <div className={styles["segRow"]}>
+        {segmentTabs.length > 1 ? (
+          <div className={styles["segTabs"]} role="tablist" aria-label="Market heatmap segments">
+            {segmentTabs.map((item) => {
+              const active = activeSegment === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={cx(styles["segTab"], active && styles["segTabActive"])}
+                  onClick={() => onSelectSegment(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <span className={styles["legend"]} aria-hidden="true">
+          <span className={styles["legendLabel"]}>−7%</span>
+          <span className={styles["legendSwatches"]}>
+            {LEGEND_TONES.map((t) => (
+              <span key={t} className={cx(styles["legendSwatch"], SWATCH_CLASS[t])} />
+            ))}
+          </span>
+          <span className={styles["legendLabel"]}>+7%</span>
+        </span>
+      </div>
     </>
   );
 }
