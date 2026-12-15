@@ -13,64 +13,19 @@ import {
 } from "@upb/coingecko/endpoints/pools-screener";
 import { type Mint, mint as toMint } from "@upb/core/model/amount";
 import type { Schema } from "../../http/types";
+import {
+  PRESET_QUERIES,
+  SCREENER_PRESET_IDS,
+  type ScreenerPresetId,
+  screenerQueryCacheKey,
+} from "./screener-presets";
 
-export const SCREENER_PRESET_IDS = [
-  "quality_momentum",
-  "trending_1h",
-  "fresh_launches",
-  "high_activity",
-  "deep_liquidity",
-  "top_gainers",
-  "early_gems",
-  "custom",
-] as const;
-export type ScreenerPresetId = (typeof SCREENER_PRESET_IDS)[number];
+export { PRESET_QUERIES, SCREENER_PRESET_IDS, type ScreenerPresetId, screenerQueryCacheKey };
 
 const QUOTE_MINTS: Readonly<Record<string, Mint>> = {
   sol: toMint("So11111111111111111111111111111111111111112"),
   usdc: toMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
   usdt: toMint("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"),
-};
-
-export const PRESET_QUERIES: Readonly<Record<ScreenerPresetId, SolanaPoolScreenerQuery>> = {
-  quality_momentum: {
-    sort: "h24_volume_usd_desc",
-    volume24hUsdMin: 100_000,
-    reserveUsdMin: 50_000,
-    checks: ["good_gt_score"],
-  },
-  trending_1h: {
-    sort: "h1_trending",
-    volume24hUsdMin: 50_000,
-    reserveUsdMin: 25_000,
-  },
-  fresh_launches: {
-    sort: "pool_created_at_desc",
-    poolCreatedHourMax: 24,
-    volume24hUsdMin: 25_000,
-    reserveUsdMin: 10_000,
-  },
-  high_activity: {
-    sort: "h24_tx_count_desc",
-    reserveUsdMin: 25_000,
-  },
-  deep_liquidity: {
-    sort: "reserve_in_usd_desc",
-    reserveUsdMin: 250_000,
-  },
-  top_gainers: {
-    sort: "h24_price_change_percentage_desc",
-    volume24hUsdMin: 50_000,
-    reserveUsdMin: 25_000,
-  },
-  early_gems: {
-    sort: "h24_volume_usd_desc",
-    fdvUsdMin: 100_000,
-    fdvUsdMax: 25_000_000,
-    volume24hUsdMin: 50_000,
-    checks: ["good_gt_score"],
-  },
-  custom: { sort: "h24_volume_usd_desc" },
 };
 
 const PRESET_SET: ReadonlySet<string> = new Set(SCREENER_PRESET_IDS);
@@ -87,6 +42,7 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "volMin",
   "ageMaxHours",
   "txMin",
+  "buys24hMin",
   "goodGtScore",
   "onCoingecko",
   "hasSocial",
@@ -197,6 +153,7 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
     const volMin = parsePosNum(r["volMin"], "volMin", 1e12);
     const ageMax = parsePosNum(r["ageMaxHours"], "ageMaxHours", 8_760);
     const txMin = parsePosNum(r["txMin"], "txMin", 10_000_000);
+    const buysMin = parsePosNum(r["buys24hMin"], "buys24hMin", 10_000_000);
     const pageRaw = parsePage(r["page"]);
     const goodGt = parseBool(r["goodGtScore"], "goodGtScore");
     const onCg = parseBool(r["onCoingecko"], "onCoingecko");
@@ -222,6 +179,7 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
       volMin,
       ageMax,
       txMin,
+      buysMin,
       pageRaw,
       goodGt,
       onCg,
@@ -267,6 +225,9 @@ export const screenerQuerySchema: Schema<ParsedScreenerRouteQuery> = {
         ? {}
         : { poolCreatedHourMax: (ageMax as number | undefined) ?? base.poolCreatedHourMax }),
       ...(txMin === undefined ? {} : { txCount24hMin: txMin as number }),
+      ...(((buysMin as number | undefined) ?? base.buys24hMin) === undefined
+        ? {}
+        : { buys24hMin: (buysMin as number | undefined) ?? base.buys24hMin }),
       ...(checkSet.size > 0 ? { checks: [...checkSet] } : {}),
       page: pageRaw === undefined ? 1 : (pageRaw as number),
     };

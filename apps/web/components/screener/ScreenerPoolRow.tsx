@@ -17,6 +17,7 @@ import { profileLabel } from "./decision-log";
 import styles from "./Screener.module.css";
 import { ScreenerRiskDrawer } from "./ScreenerRiskDrawer";
 import type { ScreenedPoolWire, ScreenerSignalWire } from "./screener-types";
+import { resolveFdvToReserve } from "./screener-view";
 
 const LOGO_BY_MINT = new Map<string, string | null>(
   REVIEWED_TOKENS.map((t) => [t.mint, t.logoUrl ?? null]),
@@ -42,6 +43,20 @@ function formatAge(hours: number | null): string {
   return `${Math.round(hours / 24)}d`;
 }
 
+function formatFdvToLiq(ratio: number | null): string {
+  if (ratio === null || !Number.isFinite(ratio) || ratio <= 0) return "—";
+  if (ratio >= 1000) return `${(ratio / 1000).toFixed(1)}Kx`;
+  if (ratio >= 100) return `${Math.round(ratio)}x`;
+  return `${ratio.toFixed(1)}x`;
+}
+
+function flow1hTone(buys1h: number | null | undefined, sells1h: number | null | undefined): string {
+  if (buys1h == null || sells1h == null) return styles["mutedText"] ?? "";
+  if (buys1h > sells1h) return styles["buyUp"] ?? "";
+  if (buys1h < sells1h) return styles["buyDown"] ?? "";
+  return styles["mutedText"] ?? "";
+}
+
 export interface ScreenerPoolRowProps {
   readonly rank: number;
   readonly pool: ScreenedPoolWire;
@@ -50,6 +65,7 @@ export interface ScreenerPoolRowProps {
   readonly isOpen: boolean;
   readonly intel: TokenIntelPayload | null;
   readonly isLoadingIntel: boolean;
+  readonly fetchFn?: typeof fetch;
   readonly onToggleInspect: (pool: ScreenedPoolWire) => void;
 }
 
@@ -62,6 +78,7 @@ export function ScreenerPoolRow({
   isOpen,
   intel,
   isLoadingIntel,
+  fetchFn,
   onToggleInspect,
 }: ScreenerPoolRowProps) {
   const [copied, setCopied] = useState(false);
@@ -73,6 +90,8 @@ export function ScreenerPoolRow({
     intel?.info?.imageUrl ??
     null;
   const buyPct = pool.buyPressurePct;
+  const fdvToLiq = resolveFdvToReserve(pool);
+  const has1hTx = pool.buys1h != null || pool.sells1h != null;
 
   const copyMint = () => {
     if (pool.baseTokenMint === null || typeof navigator === "undefined" || !navigator.clipboard) {
@@ -181,13 +200,31 @@ export function ScreenerPoolRow({
         <td className={cx(styles["num"], styles["priceCell"])}>{formatUsd(pool.priceUsd)}</td>
         <td className={styles["num"]}>
           <ChangeBadge
+            value={pool.change5mPct}
+            variant="arrow"
+            className={styles["tableChange"] ?? ""}
+          />
+        </td>
+        <td className={styles["num"]}>
+          <ChangeBadge
             value={pool.change24hPct}
             variant="arrow"
             className={styles["tableChange"] ?? ""}
           />
         </td>
+        <td className={styles["num"]}>
+          <div className={styles["flow1hCell"]}>
+            <span>{formatCompact(pool.volume1hUsd ?? null)}</span>
+            {has1hTx ? (
+              <span className={cx(styles["flow1hMeta"], flow1hTone(pool.buys1h, pool.sells1h))}>
+                {pool.buys1h ?? "—"}B / {pool.sells1h ?? "—"}S
+              </span>
+            ) : null}
+          </div>
+        </td>
         <td className={styles["num"]}>{formatCompact(pool.volume24hUsd)}</td>
         <td className={styles["num"]}>{formatCompact(pool.reserveUsd)}</td>
+        <td className={styles["num"]}>{formatFdvToLiq(fdvToLiq)}</td>
         <td className={styles["num"]}>
           {pool.turnoverRatio !== null ? `${pool.turnoverRatio.toFixed(2)}x` : "—"}
         </td>
@@ -231,12 +268,14 @@ export function ScreenerPoolRow({
 
       {isOpen ? (
         <tr>
-          <td colSpan={14} className={styles["drawerCell"]}>
+          <td colSpan={17} className={styles["drawerCell"]}>
             <ScreenerRiskDrawer
+              mint={pool.baseTokenMint}
               loading={isLoadingIntel}
               intel={intel}
               evaluation={evaluation}
               tradeHref={tradeHref}
+              {...(fetchFn === undefined ? {} : { fetchFn })}
             />
           </td>
         </tr>

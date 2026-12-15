@@ -1,6 +1,5 @@
 /**
- * Shared types, CoinGecko Trading Screener recipe presets, query builders,
- * and pool summary helpers for `/screener`.
+ * Shared wire types, query builders, and pool summary helpers for `/screener`.
  */
 import type { AssetProfile, ScreenerEvaluation } from "@upb/core/screener-score";
 
@@ -8,6 +7,9 @@ export type ScreenerMode = "pools" | "log" | "tokens";
 
 export type ScreenerPresetId =
   | "quality_momentum"
+  | "surge_1h"
+  | "breakout_5m"
+  | "low_fdv_deep_liq"
   | "trending_1h"
   | "fresh_launches"
   | "high_activity"
@@ -15,6 +17,22 @@ export type ScreenerPresetId =
   | "top_gainers"
   | "early_gems"
   | "custom";
+
+export type PoolSortKey =
+  | "default"
+  | "score"
+  | "price"
+  | "change5m"
+  | "change24h"
+  | "flow1h"
+  | "vol24h"
+  | "liq"
+  | "fdvToLiq"
+  | "turnover"
+  | "age"
+  | "buyFlow";
+
+export type PoolSortDir = "desc" | "asc";
 
 export interface ScreenerSignalWire {
   readonly code: string;
@@ -49,6 +67,9 @@ export interface ScreenedPoolWire {
   readonly assetProfile?: AssetProfile;
   readonly buyPressurePct: number | null;
   readonly turnoverRatio: number | null;
+  readonly volAcceleration1h?: number | null;
+  readonly buyerSellerRatio?: number | null;
+  readonly fdvToReserve?: number | null;
   readonly ageHours: number | null;
   readonly signals: readonly ScreenerSignalWire[];
   readonly evaluation?: ScreenerEvaluation;
@@ -68,6 +89,7 @@ export interface PoolFilterState {
   readonly quote: string;
   readonly liqMin: string;
   readonly volMin: string;
+  readonly buys24hMin: string;
   readonly fdvBand: string;
   readonly ageMaxHours: string;
   readonly goodGtScore: boolean;
@@ -75,165 +97,6 @@ export interface PoolFilterState {
   readonly hasSocial: boolean;
   readonly page: number;
 }
-
-export interface ScreenerPresetMeta {
-  readonly id: Exclude<ScreenerPresetId, "custom">;
-  readonly label: string;
-  readonly hint: string;
-  readonly defaults: PoolFilterState;
-}
-
-export const SCREENER_PRESETS: readonly ScreenerPresetMeta[] = [
-  {
-    id: "quality_momentum",
-    label: "Quality Momentum",
-    hint: "GT Score ≥ 75 · $100K+ vol · $50K+ liq",
-    defaults: {
-      preset: "quality_momentum",
-      sort: "h24_volume_usd_desc",
-      dex: "",
-      quote: "",
-      liqMin: "50000",
-      volMin: "100000",
-      fdvBand: "",
-      ageMaxHours: "",
-      goodGtScore: true,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "trending_1h",
-    label: "Trending (1h)",
-    hint: "Live 1h trending · $50K+ vol · $25K+ liq",
-    defaults: {
-      preset: "trending_1h",
-      sort: "h1_trending",
-      dex: "",
-      quote: "",
-      liqMin: "25000",
-      volMin: "50000",
-      fdvBand: "",
-      ageMaxHours: "",
-      goodGtScore: false,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "fresh_launches",
-    label: "Fresh Launches (<24h)",
-    hint: "Pools created ≤ 24h · $25K+ vol",
-    defaults: {
-      preset: "fresh_launches",
-      sort: "pool_created_at_desc",
-      dex: "",
-      quote: "",
-      liqMin: "10000",
-      volMin: "25000",
-      fdvBand: "",
-      ageMaxHours: "24",
-      goodGtScore: false,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "high_activity",
-    label: "High Activity Flow",
-    hint: "Highest 24h transaction count",
-    defaults: {
-      preset: "high_activity",
-      sort: "h24_tx_count_desc",
-      dex: "",
-      quote: "",
-      liqMin: "25000",
-      volMin: "",
-      fdvBand: "",
-      ageMaxHours: "",
-      goodGtScore: false,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "deep_liquidity",
-    label: "Deep Liquidity",
-    hint: "Sorted by reserve · $250K+ pools",
-    defaults: {
-      preset: "deep_liquidity",
-      sort: "reserve_in_usd_desc",
-      dex: "",
-      quote: "",
-      liqMin: "250000",
-      volMin: "",
-      fdvBand: "",
-      ageMaxHours: "",
-      goodGtScore: false,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "top_gainers",
-    label: "Top Gainers (24h)",
-    hint: "Strongest 24h price expansion",
-    defaults: {
-      preset: "top_gainers",
-      sort: "h24_price_change_percentage_desc",
-      dex: "",
-      quote: "",
-      liqMin: "25000",
-      volMin: "50000",
-      fdvBand: "",
-      ageMaxHours: "",
-      goodGtScore: false,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-  {
-    id: "early_gems",
-    label: "Early Gems",
-    hint: "FDV $100K–$25M · GT Score ≥ 75",
-    defaults: {
-      preset: "early_gems",
-      sort: "h24_volume_usd_desc",
-      dex: "",
-      quote: "",
-      liqMin: "",
-      volMin: "50000",
-      fdvBand: "100000-25000000",
-      ageMaxHours: "",
-      goodGtScore: true,
-      onCoingecko: false,
-      hasSocial: false,
-      page: 1,
-    },
-  },
-];
-
-export const DEX_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "All Solana DEXes" },
-  { value: "raydium", label: "Raydium" },
-  { value: "raydium-clmm", label: "Raydium CLMM" },
-  { value: "raydium-launchlab", label: "Raydium LaunchLab" },
-  { value: "orca", label: "Orca" },
-  { value: "meteora", label: "Meteora" },
-  { value: "meteora-damm-v2", label: "Meteora DAMM v2" },
-  { value: "meteora-dbc", label: "Meteora DBC" },
-  { value: "pumpswap", label: "PumpSwap" },
-  { value: "pump-fun", label: "Pump.fun" },
-  { value: "pancakeswap-v3-solana", label: "PancakeSwap v3" },
-  { value: "manifest", label: "Manifest" },
-  { value: "saros-dlmm", label: "Saros DLMM" },
-];
 
 export function buildScreenerApiUrl(f: PoolFilterState): string {
   const qs = new URLSearchParams();
@@ -243,6 +106,7 @@ export function buildScreenerApiUrl(f: PoolFilterState): string {
   if (f.quote) qs.set("quote", f.quote);
   if (f.liqMin) qs.set("liqMin", f.liqMin);
   if (f.volMin) qs.set("volMin", f.volMin);
+  if (f.buys24hMin) qs.set("buys24hMin", f.buys24hMin);
   if (f.ageMaxHours) qs.set("ageMaxHours", f.ageMaxHours);
   if (f.fdvBand) {
     const [minStr, maxStr] = f.fdvBand.split("-");

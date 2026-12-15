@@ -6,26 +6,17 @@
  * - Relative freshness formatting
  */
 import type { ScreenerEvaluation } from "@upb/core/screener-score";
-import {
-  type PoolFilterState,
-  SCREENER_PRESETS,
-  type ScreenedPoolWire,
-  type ScreenerMode,
-  type ScreenerPresetId,
+import { SCREENER_PRESETS } from "./screener-presets";
+import type {
+  PoolFilterState,
+  PoolSortDir,
+  PoolSortKey,
+  ScreenedPoolWire,
+  ScreenerMode,
+  ScreenerPresetId,
 } from "./screener-types";
 
-export type PoolSortKey =
-  | "default"
-  | "score"
-  | "price"
-  | "change24h"
-  | "vol24h"
-  | "liq"
-  | "turnover"
-  | "age"
-  | "buyFlow";
-
-export type PoolSortDir = "desc" | "asc";
+export type { PoolSortDir, PoolSortKey };
 
 export interface PoolViewOptions {
   readonly uniqueTokens: boolean;
@@ -76,18 +67,45 @@ export interface ScreenedPoolRow {
   readonly extraPools: number;
 }
 
+/** Fail-closed FDV / Reserve multiple: honors explicit backend null; never returns 0/NaN/Infinity. */
+export function resolveFdvToReserve(pool: ScreenedPoolWire): number | null {
+  if (pool.fdvToReserve !== undefined) {
+    return pool.fdvToReserve !== null && Number.isFinite(pool.fdvToReserve) && pool.fdvToReserve > 0
+      ? pool.fdvToReserve
+      : null;
+  }
+  if (
+    pool.fdvUsd === null ||
+    pool.reserveUsd === null ||
+    !Number.isFinite(pool.fdvUsd) ||
+    !Number.isFinite(pool.reserveUsd) ||
+    pool.fdvUsd <= 0 ||
+    pool.reserveUsd <= 0
+  ) {
+    return null;
+  }
+  const ratio = pool.fdvUsd / pool.reserveUsd;
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
+}
+
 function sortMetric(row: ScreenedPoolRow, key: PoolSortKey): number | null {
   switch (key) {
     case "score":
       return row.evaluation.score;
     case "price":
       return row.pool.priceUsd;
+    case "change5m":
+      return row.pool.change5mPct;
     case "change24h":
       return row.pool.change24hPct;
+    case "flow1h":
+      return row.pool.volume1hUsd ?? null;
     case "vol24h":
       return row.pool.volume24hUsd;
     case "liq":
       return row.pool.reserveUsd;
+    case "fdvToLiq":
+      return resolveFdvToReserve(row.pool);
     case "turnover":
       return row.pool.turnoverRatio;
     case "age":
@@ -197,6 +215,7 @@ export function parseScreenerUrlState(search: string): {
       quote,
       liqMin: qs.get("liqMin") ?? base.liqMin,
       volMin: qs.get("volMin") ?? base.volMin,
+      buys24hMin: qs.get("buys24hMin") ?? base.buys24hMin,
       fdvBand: qs.get("fdv") ?? base.fdvBand,
       ageMaxHours: qs.get("age") ?? base.ageMaxHours,
       goodGtScore: parseBoolParam("gt", base.goodGtScore),
@@ -220,6 +239,9 @@ export function buildScreenerPageUrl(mode: ScreenerMode, f: PoolFilterState): st
   if (f.quote) qs.set("quote", f.quote);
   if (f.preset === "custom" ? f.liqMin : f.liqMin !== base.liqMin) qs.set("liqMin", f.liqMin);
   if (f.preset === "custom" ? f.volMin : f.volMin !== base.volMin) qs.set("volMin", f.volMin);
+  if (f.preset === "custom" ? f.buys24hMin : f.buys24hMin !== base.buys24hMin) {
+    qs.set("buys24hMin", f.buys24hMin);
+  }
   if (f.fdvBand && (f.preset === "custom" || f.fdvBand !== base.fdvBand)) qs.set("fdv", f.fdvBand);
   if (f.ageMaxHours && (f.preset === "custom" || f.ageMaxHours !== base.ageMaxHours)) {
     qs.set("age", f.ageMaxHours);

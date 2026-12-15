@@ -7,12 +7,17 @@ import { cx } from "../../lib/ui/cx";
 import { profileLabel, verdictLabel } from "./decision-log";
 import styles from "./Screener.module.css";
 import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
+import { ScreenerExecutionCheck } from "./ScreenerExecutionCheck";
+import type { ExecutionRealityData } from "./screener-execution";
 
 export interface ScreenerRiskDrawerProps {
+  readonly mint?: string | null;
   readonly loading: boolean;
   readonly intel: TokenIntelPayload | null;
   readonly evaluation: ScreenerEvaluation;
   readonly tradeHref: string | null;
+  readonly fetchFn?: typeof fetch;
+  readonly initialExecution?: ExecutionRealityData | null;
 }
 
 function alertToneClass(sev: "danger" | "warn" | "info" | "ok"): string {
@@ -24,12 +29,16 @@ function alertToneClass(sev: "danger" | "warn" | "info" | "ok"): string {
 
 /** Lazy-loaded Stage 2 Hard Gates, Stage 3 Pennysia Score breakdown, and CoinGecko risk drawer. */
 export function ScreenerRiskDrawer({
+  mint,
   loading,
   intel,
   evaluation,
   tradeHref,
+  fetchFn,
+  initialExecution,
 }: ScreenerRiskDrawerProps) {
   const bd = evaluation.breakdown;
+  const resolvedMint = mint !== undefined ? mint : (intel?.mint ?? null);
   return (
     <div className={styles["drawerInner"]}>
       <div className={styles["drawerTop"]}>
@@ -49,6 +58,13 @@ export function ScreenerRiskDrawer({
           </Link>
         ) : null}
       </div>
+
+      <ScreenerExecutionCheck
+        mint={resolvedMint}
+        tradeHref={tradeHref}
+        {...(fetchFn === undefined ? {} : { fetchFn })}
+        {...(initialExecution === undefined ? {} : { initialData: initialExecution })}
+      />
 
       <ul className={styles["gateGrid"]} aria-label="Stage 2 hard-gate checks">
         {evaluation.gates.map((gate) => (

@@ -11,14 +11,13 @@ import {
   type DecisionLogEntry,
   evaluatePoolWithIntel,
 } from "./decision-log";
+import { SCREENER_PRESETS, type ScreenerPresetMeta } from "./screener-presets";
 import {
   buildScreenerApiUrl,
   type PoolFilterState,
-  SCREENER_PRESETS,
   type ScreenedPoolWire,
   type ScreenerApiResponse,
   type ScreenerMode,
-  type ScreenerPresetMeta,
   summarizeScreenedPools,
 } from "./screener-types";
 import {
@@ -207,6 +206,18 @@ export function useScreenerState({
     [mode, runPoolScreen, syncUrl],
   );
 
+  const selectPreset = useCallback(
+    (preset: ScreenerPresetMeta) => {
+      setViewOpts((prev) => ({
+        ...prev,
+        sortKey: preset.recommendedSort?.sortKey ?? "default",
+        sortDir: preset.recommendedSort?.sortDir ?? "desc",
+      }));
+      applyAndFetch(preset.defaults);
+    },
+    [applyAndFetch],
+  );
+
   const selectMode = useCallback(
     (nextMode: ScreenerMode) => {
       setMode(nextMode);
@@ -221,6 +232,7 @@ export function useScreenerState({
     filters,
     setFilters,
     applyAndFetch,
+    selectPreset,
     refreshPools: () => void runPoolScreen(filters),
     pools,
     visibleRows,

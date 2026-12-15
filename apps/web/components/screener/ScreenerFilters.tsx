@@ -3,12 +3,8 @@
 import { useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Screener.module.css";
-import {
-  DEX_OPTIONS,
-  type PoolFilterState,
-  SCREENER_PRESETS,
-  type ScreenerPresetMeta,
-} from "./screener-types";
+import { DEX_OPTIONS, SCREENER_PRESETS, type ScreenerPresetMeta } from "./screener-presets";
+import type { PoolFilterState } from "./screener-types";
 
 export interface ScreenerFiltersProps {
   readonly filters: PoolFilterState;
@@ -24,6 +20,7 @@ function countActiveFilters(f: PoolFilterState): number {
   if (f.quote) n += 1;
   if (f.liqMin) n += 1;
   if (f.volMin) n += 1;
+  if (f.buys24hMin) n += 1;
   if (f.fdvBand) n += 1;
   if (f.ageMaxHours) n += 1;
   if (f.goodGtScore) n += 1;
@@ -57,7 +54,11 @@ export function ScreenerFilters({
                 type="button"
                 aria-pressed={active}
                 title={preset.hint}
-                className={cx(styles["presetPill"], active && styles["presetPillActive"])}
+                className={cx(
+                  styles["presetPill"],
+                  preset.quickAlpha && styles["presetPillAlpha"],
+                  active && styles["presetPillActive"],
+                )}
                 onClick={() => onSelectPreset(preset)}
               >
                 {preset.label}
@@ -131,7 +132,9 @@ export function ScreenerFilters({
               >
                 <option value="">Any</option>
                 <option value="10000">$10K+</option>
+                <option value="25000">$25K+</option>
                 <option value="50000">$50K+</option>
+                <option value="100000">$100K+</option>
                 <option value="250000">$250K+</option>
                 <option value="1000000">$1M+</option>
               </select>
@@ -153,6 +156,21 @@ export function ScreenerFilters({
             </label>
 
             <label className={styles["field"]}>
+              <span className={styles["fieldLabel"]}>Min 24h Buys</span>
+              <select
+                className={styles["select"]}
+                value={filters.buys24hMin}
+                onChange={(e) => update({ buys24hMin: e.target.value })}
+              >
+                <option value="">Any</option>
+                <option value="50">50+</option>
+                <option value="100">100+</option>
+                <option value="200">200+</option>
+                <option value="500">500+</option>
+              </select>
+            </label>
+
+            <label className={styles["field"]}>
               <span className={styles["fieldLabel"]}>FDV</span>
               <select
                 className={styles["select"]}
@@ -160,6 +178,7 @@ export function ScreenerFilters({
                 onChange={(e) => update({ fdvBand: e.target.value })}
               >
                 <option value="">Any</option>
+                <option value="-25000000">≤ $25M</option>
                 <option value="100000-10000000">$100K – $10M</option>
                 <option value="100000-25000000">$100K – $25M</option>
                 <option value="10000000-250000000">$10M – $250M</option>

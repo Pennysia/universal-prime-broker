@@ -18,13 +18,79 @@ export interface ScreenerSignal {
 }
 
 export interface EnrichedScreenedPool extends ScreenedSolanaPool {
+  readonly change5mPct: number | null;
+  readonly change6hPct: number | null;
+  readonly volume1hUsd: number | null;
+  readonly buys1h: number | null;
+  readonly sells1h: number | null;
+  readonly fdvUsd: number | null;
+  readonly marketCapUsd: number | null;
+  readonly sellers24h: number | null;
+  readonly quoteTokenMint: ScreenedSolanaPool["quoteTokenMint"];
   readonly reviewedSymbol: string | null;
   readonly assetProfile: AssetProfile;
   readonly buyPressurePct: number | null;
   readonly turnoverRatio: number | null;
+  readonly volAcceleration1h: number | null;
+  readonly buyerSellerRatio: number | null;
+  readonly fdvToReserve: number | null;
   readonly ageHours: number | null;
   readonly signals: readonly ScreenerSignal[];
   readonly evaluation: ScreenerEvaluation;
+}
+
+function safePositiveRatio(
+  numerator: number | null | undefined,
+  denominator: number | null | undefined,
+): number | null {
+  if (
+    numerator === null ||
+    numerator === undefined ||
+    denominator === null ||
+    denominator === undefined ||
+    !Number.isFinite(numerator) ||
+    !Number.isFinite(denominator) ||
+    numerator <= 0 ||
+    denominator <= 0
+  ) {
+    return null;
+  }
+  const ratio = numerator / denominator;
+  if (!Number.isFinite(ratio) || ratio <= 0) return null;
+  const rounded = Math.round(ratio * 100) / 100;
+  return rounded > 0 ? rounded : ratio;
+}
+
+/** Pure fail-closed 1h volume acceleration (`volume1hUsd / (volume24hUsd / 24)`). */
+export function computeVolAcceleration1h(
+  volume1hUsd: number | null | undefined,
+  volume24hUsd: number | null | undefined,
+): number | null {
+  if (
+    volume24hUsd === null ||
+    volume24hUsd === undefined ||
+    !Number.isFinite(volume24hUsd) ||
+    volume24hUsd <= 0
+  ) {
+    return null;
+  }
+  return safePositiveRatio(volume1hUsd, volume24hUsd / 24);
+}
+
+/** Pure fail-closed unique buyer/seller ratio (`buyers24h / sellers24h`). */
+export function computeBuyerSellerRatio(
+  buyers24h: number | null | undefined,
+  sellers24h: number | null | undefined,
+): number | null {
+  return safePositiveRatio(buyers24h, sellers24h);
+}
+
+/** Pure fail-closed FDV-to-pool-reserve multiple (`fdvUsd / reserveUsd`). */
+export function computeFdvToReserve(
+  fdvUsd: number | null | undefined,
+  reserveUsd: number | null | undefined,
+): number | null {
+  return safePositiveRatio(fdvUsd, reserveUsd);
 }
 
 export function enrichScreenedPool(
@@ -87,12 +153,31 @@ export function enrichScreenedPool(
     ageHours,
   });
 
+  const volume1hUsd = pool.volume1hUsd ?? null;
+  const buys1h = pool.buys1h ?? null;
+  const sells1h = pool.sells1h ?? null;
+  const volAcceleration1h = computeVolAcceleration1h(volume1hUsd, pool.volume24hUsd);
+  const buyerSellerRatio = computeBuyerSellerRatio(pool.buyers24h, pool.sellers24h);
+  const fdvToReserve = computeFdvToReserve(pool.fdvUsd, pool.reserveUsd);
+
   return {
     ...pool,
+    change5mPct: pool.change5mPct ?? null,
+    change6hPct: pool.change6hPct ?? null,
+    volume1hUsd,
+    buys1h,
+    sells1h,
+    fdvUsd: pool.fdvUsd ?? null,
+    marketCapUsd: pool.marketCapUsd ?? null,
+    sellers24h: pool.sellers24h ?? null,
+    quoteTokenMint: pool.quoteTokenMint ?? null,
     reviewedSymbol: reviewed?.symbol ?? null,
     assetProfile,
     buyPressurePct,
     turnoverRatio,
+    volAcceleration1h,
+    buyerSellerRatio,
+    fdvToReserve,
     ageHours,
     signals,
     evaluation,

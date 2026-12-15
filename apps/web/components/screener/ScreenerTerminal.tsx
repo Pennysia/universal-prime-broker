@@ -75,7 +75,7 @@ export function ScreenerTerminal({
           <ScreenerFilters
             filters={s.filters}
             loading={s.poolsLoading}
-            onSelectPreset={(preset) => s.applyAndFetch(preset.defaults)}
+            onSelectPreset={s.selectPreset}
             onChange={(next) => s.setFilters({ ...next, page: 1 })}
             onApply={() => s.applyAndFetch({ ...s.filters, page: 1 })}
           />

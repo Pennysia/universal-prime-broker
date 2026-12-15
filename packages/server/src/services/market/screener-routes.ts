@@ -26,13 +26,13 @@ import {
   type ParsedIntelQuery,
   type ParsedScreenerRouteQuery,
   type ScreenerPresetId,
+  screenerQueryCacheKey,
   screenerQuerySchema,
 } from "./screener-logic";
 import {
   emptyIntel,
   evaluateTokenIntel,
   maxPoolReserveUsd,
-  screenerCacheKey,
   type TokenIntelRouteResponse,
 } from "./token-intel";
 
@@ -122,7 +122,7 @@ export function createScreenerRoutes(deps: ScreenerRoutesDeps): readonly AnyRout
             "no-store",
           );
         }
-        const key = screenerCacheKey(ctx.query);
+        const key = screenerQueryCacheKey(ctx.query);
         try {
           return await screenerCache.get(key, async () => {
             const res = await loader.screen(ctx.query.query, "interactive").catch(() => ({

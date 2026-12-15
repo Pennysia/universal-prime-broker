@@ -37,9 +37,12 @@ const SORTABLE_NUM_COLS: readonly {
   readonly label: string;
 }[] = [
   { key: "price", label: "Price" },
+  { key: "change5m", label: "5m %" },
   { key: "change24h", label: "24h%" },
+  { key: "flow1h", label: "1h Flow" },
   { key: "vol24h", label: "Volume 24h" },
   { key: "liq", label: "Liquidity" },
+  { key: "fdvToLiq", label: "FDV / Liq" },
   { key: "turnover", label: "Vol/Liq" },
   { key: "age", label: "Age" },
   { key: "buyFlow", label: "Buy Flow" },
@@ -250,6 +253,7 @@ export function ScreenerPoolTable({
                   isOpen={expandedPool === pool.poolAddress}
                   intel={intel}
                   isLoadingIntel={isLoadingIntel}
+                  fetchFn={fetchFn}
                   onToggleInspect={toggleInspect}
                 />
               );

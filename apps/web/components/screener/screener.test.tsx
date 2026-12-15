@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { markup } from "../../lib/ui/testing";
 import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
 import { ScreenerTerminal } from "./ScreenerTerminal";
+import { SCREENER_PRESETS } from "./screener-presets";
 import {
   buildScreenerApiUrl,
-  SCREENER_PRESETS,
   type ScreenedPoolWire,
   summarizeScreenedPools,
 } from "./screener-types";
