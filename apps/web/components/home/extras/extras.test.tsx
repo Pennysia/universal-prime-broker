@@ -243,7 +243,7 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
 
     expect(html).toContain("Built to be relied on");
     expect(html).toContain("15 aggregators, AMMs, and RFQ market makers");
-    expect(html).toContain('href="/providers"');
+    expect(html).toContain('href="/explore?tab=providers"');
     expect(html).toContain('href="/methodology"');
     expect(html).toContain('href="/faq?topic=safety"');
     expect(html).toContain('href="/faq?topic=fees"');

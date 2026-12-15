@@ -57,7 +57,7 @@ export function TrustSection({ providerCount }: TrustSectionProps) {
       icon: "compete" as const,
       title: "Every provider competes",
       body: `${providerCount} aggregators, AMMs, and RFQ market makers quote each swap live, ranked strictly by net output to your wallet.`,
-      href: "/providers",
+      href: "/explore?tab=providers",
       linkLabel: "See the providers",
     },
     {

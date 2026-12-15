@@ -159,7 +159,7 @@ describe("CategoryBar and RootLayout shell", () => {
       'href="/report"',
       'href="/markets"',
       'href="/compare"',
-      'href="/providers"',
+      'href="/explore?tab=providers"',
       'href="/faq"',
       "Research &amp; Info",
     ]) {

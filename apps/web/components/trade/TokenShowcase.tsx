@@ -10,7 +10,11 @@ import styles from "./TokenShowcase.module.css";
 
 const HERO_FACTS = [
   { value: String(REVIEWED_TOKENS.length), label: "tokens to swap", href: "#reviewed-tokens" },
-  { value: String(PROVIDER_ORDER.length), label: "liquidity sources", href: "/providers" },
+  {
+    value: String(PROVIDER_ORDER.length),
+    label: "liquidity sources",
+    href: "/explore?tab=providers",
+  },
   { value: "0%", label: "Pennysia fee", href: "/faq?topic=fees" },
   { value: "On-chain", label: "minimum guard", href: "/faq?topic=safety" },
   { value: "Live", label: "fill-quality audit", href: "/report" },
@@ -20,7 +24,7 @@ const TRUST_ITEMS = [
   {
     title: "Every provider competes",
     body: `${PROVIDER_ORDER.length} aggregators, AMMs, and RFQ market makers quote side by side, ranked strictly by net output to your wallet.`,
-    href: "/providers",
+    href: "/explore?tab=providers",
     linkLabel: "See the providers",
   },
   {
@@ -92,7 +96,7 @@ export function TokenShowcase() {
             </span>
             <span className={styles["promoSep"]} aria-hidden="true" />
             <span className={styles["promoNote"]}>Aggregators, AMMs, and RFQ makers</span>
-            <Link href="/providers" className={styles["promoCta"]}>
+            <Link href="/explore?tab=providers" className={styles["promoCta"]}>
               See more ›
             </Link>
           </div>
@@ -110,7 +114,7 @@ export function TokenShowcase() {
                 </Link>
               ))}
             </div>
-            <Link href="/providers" className={styles["promoAction"]}>
+            <Link href="/explore?tab=providers" className={styles["promoAction"]}>
               Explore all {PROVIDER_PROFILES.length} providers →
             </Link>
           </div>
@@ -141,7 +145,7 @@ export function TokenShowcase() {
       <section id="reviewed-tokens" className={styles["section"]} aria-labelledby="tokens-heading">
         <div className={styles["sectionHead"]}>
           <h2 id="tokens-heading">Explore reviewed tokens</h2>
-          <Link href="/providers" className={styles["moreLink"]}>
+          <Link href="/explore?tab=providers" className={styles["moreLink"]}>
             Compare across {PROVIDER_ORDER.length} providers →
           </Link>
         </div>

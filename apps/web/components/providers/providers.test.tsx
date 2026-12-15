@@ -37,12 +37,14 @@ describe("/providers 3-layer hub", () => {
       liveOnly: false,
       view: "grid",
     });
-    expect(buildProvidersUrl("perps", true)).toBe("/providers?tab=perps&live=1");
-    expect(buildProvidersUrl("perps", false, "list")).toBe("/providers?tab=perps&view=list");
-    expect(buildProvidersUrl("all", false, "grid", "track-record")).toBe(
-      "/providers?section=track-record",
+    expect(buildProvidersUrl("perps", true)).toBe("/explore?tab=providers&venue=perps&live=1");
+    expect(buildProvidersUrl("perps", false, "list")).toBe(
+      "/explore?tab=providers&venue=perps&view=list",
     );
-    expect(buildProvidersUrl("all", false)).toBe("/providers");
+    expect(buildProvidersUrl("all", false, "grid", "track-record")).toBe(
+      "/explore?tab=providers&section=track-record",
+    );
+    expect(buildProvidersUrl("all", false)).toBe("/explore?tab=providers");
 
     const html = markup(
       <ApiProvider>

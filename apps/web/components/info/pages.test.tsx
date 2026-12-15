@@ -2,11 +2,11 @@ import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import FaqPage from "../../app/faq/page";
-import ProvidersPage from "../../app/providers/page";
 import TokenPage from "../../app/t/[symbol]/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { PROVIDER_PROFILES, providerProfile } from "../../lib/providers/catalog";
 import { markup } from "../../lib/ui/testing";
+import { ExplorePageView } from "../pages/ExplorePageView";
 import { ProviderDetail } from "../providers/ProviderDetail";
 import { Announcement } from "../shell/Announcement";
 import { BrandMenu } from "../shell/BrandMenu";
@@ -62,10 +62,10 @@ describe("Pennysia provider catalog and pages", () => {
     expect(providerProfile("omnipair")?.name).toBe("Omnipair");
   });
 
-  it("renders /providers and /providers/[id] without inline styles", () => {
+  it("renders /explore?tab=providers and /providers/[id] without inline styles", () => {
     const dirHtml = markup(
       <ApiProvider>
-        <ProvidersPage />
+        <ExplorePageView initialSection="providers" />
       </ApiProvider>,
     );
     expect(dirHtml).toContain(">All venues<");

@@ -131,7 +131,8 @@ export function StatusView() {
 
       <p className={styles["linksRow"]}>
         <Link href="/methodology">Data &amp; methodology</Link> ·{" "}
-        <Link href="/providers">Providers directory</Link> · <Link href="/">Back to Trade</Link>
+        <Link href="/explore?tab=providers">Providers directory</Link> ·{" "}
+        <Link href="/">Back to Trade</Link>
       </p>
     </article>
   );

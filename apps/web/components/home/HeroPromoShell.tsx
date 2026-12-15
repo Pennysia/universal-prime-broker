@@ -94,7 +94,7 @@ export function resolveHeroPromos(
       tone: "violet",
       headline: "Liquidity & Perps",
       description: `${PROVIDER_PROFILES.length} competing routing sources`,
-      href: "/providers",
+      href: "/explore?tab=providers",
     },
   ];
 }

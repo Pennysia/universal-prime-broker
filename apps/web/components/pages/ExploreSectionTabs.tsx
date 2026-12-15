@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./ExplorePage.module.css";
 import { EXPLORE_SECTION_TABS, type ExploreSectionTab } from "./explore-page-logic";
@@ -78,23 +78,27 @@ export function ExploreSectionTabs({ active, onSelect }: ExploreSectionTabsProps
         aria-label="Explore sections"
       >
         {EXPLORE_SECTION_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={active === tab.id}
-            className={cx(styles["sectionTab"], active === tab.id && styles["sectionTabActive"])}
-            onClick={(e) => {
-              onSelect(tab.id);
-              e.currentTarget.scrollIntoView({
-                behavior: "smooth",
-                block: "nearest",
-                inline: "nearest",
-              });
-            }}
-          >
-            {tab.label}
-          </button>
+          <Fragment key={tab.id}>
+            {tab.id === "providers" ? (
+              <span className={styles["sectionDivider"]} aria-hidden="true" />
+            ) : null}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={active === tab.id}
+              className={cx(styles["sectionTab"], active === tab.id && styles["sectionTabActive"])}
+              onClick={(e) => {
+                onSelect(tab.id);
+                e.currentTarget.scrollIntoView({
+                  behavior: "smooth",
+                  block: "nearest",
+                  inline: "nearest",
+                });
+              }}
+            >
+              {tab.label}
+            </button>
+          </Fragment>
         ))}
       </div>
 

@@ -74,6 +74,13 @@
   color: var(--text);
 }
 
+.sectionDivider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--border-strong);
+}
+
 .sectionArrowFade {
   position: absolute;
   top: 0;
@@ -423,7 +430,6 @@
   margin: 0;
   padding: 12px 0;
   border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
 }
 
 .catStat {
@@ -550,6 +556,10 @@
 
   .sectionTab {
     font-size: var(--text-xl);
+  }
+
+  .sectionDivider {
+    height: 18px;
   }
 
   .sectionArrowBtn {

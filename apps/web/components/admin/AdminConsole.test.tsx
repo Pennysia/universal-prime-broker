@@ -3,9 +3,9 @@ import type { UnixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import AdminLayout from "../../app/admin/layout";
 import AdminPage from "../../app/admin/page";
-import ProvidersPage from "../../app/providers/page";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { markup } from "../../lib/ui/testing";
+import { ExplorePageView } from "../pages/ExplorePageView";
 import { AdminAuthGate } from "./AdminAuthGate";
 import { AdminConsole } from "./AdminConsole";
 import { AuditLogPanel } from "./AuditLogPanel";
@@ -288,10 +288,10 @@ describe("Integrations filter and Rules form validation", () => {
     });
   });
 
-  it("does not expose any public /admin link on /providers", () => {
+  it("does not expose any public /admin link on /explore?tab=providers", () => {
     const html = markup(
       <ApiProvider>
-        <ProvidersPage />
+        <ExplorePageView initialSection="providers" />
       </ApiProvider>,
     );
     expect(html).not.toContain("Admin Console");

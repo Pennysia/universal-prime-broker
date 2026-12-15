@@ -131,7 +131,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       'href="/markets"',
       'href="/perps"',
       'href="/screener"',
-      'href="/providers"',
+      'href="/explore?tab=providers"',
       'href="/faq"',
       "Research &amp; Info",
     ]) {

@@ -254,7 +254,7 @@ export function ProvidersPopover({
         >
           Compare live quotes →
         </Link>
-        <Link href="/providers" className={styles["actionBtn"]} prefetch={false}>
+        <Link href="/explore?tab=providers" className={styles["actionBtn"]} prefetch={false}>
           All providers
         </Link>
       </div>

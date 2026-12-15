@@ -29,7 +29,7 @@ export function LiquidityPerpsSlide({
       title="Liquidity & Perps"
       tag="Live"
       note={`${total} spot sources (incl. 22 direct Solana AMMs) & 8 perps venues.`}
-      cta={["/providers", "All providers →"]}
+      cta={["/explore?tab=providers", "All providers →"]}
       big={active !== null ? `${active}/${total}` : `${total} Spot`}
       sub={
         active !== null

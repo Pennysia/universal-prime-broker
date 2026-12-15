@@ -415,6 +415,8 @@ describe("/explore category stats and sitemap", () => {
     expect(REVIEWED_TOKENS.length).toBeGreaterThanOrEqual(67);
     expect(urls.has("https://pennysia.com/explore")).toBe(true);
     expect(urls.has("https://pennysia.com/ranking")).toBe(false);
+    expect(urls.has("https://pennysia.com/providers")).toBe(false);
+    expect(urls.has("https://pennysia.com/providers/jupiter")).toBe(true);
     expect([...urls].some((u) => u.includes("/category/"))).toBe(false);
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);

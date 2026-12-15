@@ -166,7 +166,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
                   onSelect={close}
                 />
                 <RichLink
-                  href="/providers"
+                  href="/explore?tab=providers"
                   label="Providers"
                   hint="Venues, live quoting & feed health"
                   icon={<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />}

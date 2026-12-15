@@ -53,7 +53,7 @@ export function ProvidersDirectory({
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
 
   useEffect(() => {
-    if (!embedded && typeof window !== "undefined" && window.location.search.length > 1) {
+    if (typeof window !== "undefined" && window.location.search.length > 1) {
       const parsed = parseProvidersUrl(window.location.search);
       setSection(parsed.section);
       setTab(parsed.tab);
@@ -73,7 +73,7 @@ export function ProvidersDirectory({
       })
       .catch(() => undefined);
     return () => ctrl.abort();
-  }, [embedded]);
+  }, []);
 
   const syncUrl = useCallback(
     (
@@ -82,13 +82,13 @@ export function ProvidersDirectory({
       nextView: ProvidersViewMode,
       nextSection: ProvidersSectionId,
     ) => {
-      if (embedded || typeof window === "undefined") return;
+      if (typeof window === "undefined") return;
       const nextUrl = buildProvidersUrl(nextTab, nextLive, nextView, nextSection);
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
         window.history.replaceState(null, "", nextUrl);
       }
     },
-    [embedded],
+    [],
   );
 
   const selectSection = (next: ProvidersSectionId) => {
@@ -287,10 +287,12 @@ export function ProvidersDirectory({
         </>
       )}
 
-      <p className={styles["footNote"]}>
-        How offers are ranked and protected: <Link href="/faq">FAQ</Link> ·{" "}
-        <Link href="/perps">Solana Perps</Link>
-      </p>
+      {!embedded ? (
+        <p className={styles["footNote"]}>
+          How offers are ranked and protected: <Link href="/faq">FAQ</Link> ·{" "}
+          <Link href="/perps">Solana Perps</Link>
+        </p>
+      ) : null}
     </article>
   );
 }

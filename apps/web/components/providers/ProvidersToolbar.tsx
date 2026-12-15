@@ -33,7 +33,7 @@ export function parseProvidersUrl(search: string): {
 } {
   const qs = new URLSearchParams(search);
   const rawSection = (qs.get("section") ?? "").trim().toLowerCase();
-  const rawTab = (qs.get("tab") ?? "").trim().toLowerCase();
+  const rawTab = (qs.get("venue") ?? qs.get("tab") ?? "").trim().toLowerCase();
   const rawLive = (qs.get("live") ?? "").trim().toLowerCase();
   const rawView = (qs.get("view") ?? "").trim().toLowerCase();
   return {
@@ -51,15 +51,15 @@ export function buildProvidersUrl(
   section: ProvidersSectionId = "venues",
 ): string {
   const qs = new URLSearchParams();
+  qs.set("tab", "providers");
   if (section === "track-record") {
     qs.set("section", "track-record");
   } else {
-    if (tab !== "all") qs.set("tab", tab);
+    if (tab !== "all") qs.set("venue", tab);
     if (liveOnly) qs.set("live", "1");
     if (view === "list") qs.set("view", "list");
   }
-  const q = qs.toString();
-  return q.length > 0 ? `/providers?${q}` : "/providers";
+  return `/explore?${qs.toString()}`;
 }
 
 export interface ProvidersToolbarProps {

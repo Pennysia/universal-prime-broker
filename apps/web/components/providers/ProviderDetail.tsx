@@ -87,7 +87,7 @@ export function ProviderDetail({
   return (
     <article className={styles["page"]}>
       <nav className={styles["crumbs"]} aria-label="Breadcrumb">
-        <Link href="/providers">Providers</Link>
+        <Link href="/explore?tab=providers">Providers</Link>
         <span aria-hidden="true">/</span>
         <span className={styles["crumbCurrent"]} aria-current="page">
           {profile.name}
@@ -141,7 +141,7 @@ export function ProviderDetail({
       <ProviderDetailTabs profile={profile} initialTab={initialTab} />
 
       <p className={styles["footNote"]}>
-        <Link href="/providers">All providers</Link> · <Link href="/faq">FAQ</Link> ·{" "}
+        <Link href="/explore?tab=providers">All providers</Link> · <Link href="/faq">FAQ</Link> ·{" "}
         <Link href="/providers#status">Live status</Link>
       </p>
     </article>
