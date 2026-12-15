@@ -38,7 +38,7 @@ function SortHead({
   );
 }
 
-/** 14-column sortable header row for TokenList (including Open Interest & Funding). */
+/** 13-column sortable header row for TokenList (with inline 24h% chart, OI, and Funding). */
 export function TokenListHeader({
   hasLaunchpad,
   sort,
@@ -75,10 +75,11 @@ export function TokenListHeader({
       </span>
       <span>Token</span>
       <SortHead col="price" sort={sort} onSort={onSort} />
-      <SortHead col="change24h" sort={sort} onSort={onSort} />
-      <span className={cx(styles["end"], styles["hideSm"])}>
-        {hasLaunchpad ? "Safety" : "Chart"}
-      </span>
+      {hasLaunchpad ? (
+        <span className={styles["end"]}>Safety</span>
+      ) : (
+        <SortHead col="change24h" sort={sort} onSort={onSort} />
+      )}
       {(["marketCap", "volume24h", "openInterest", "funding", "buyShare"] as const).map((col) => (
         <SortHead
           key={col}

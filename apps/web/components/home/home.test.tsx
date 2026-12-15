@@ -418,10 +418,11 @@ describe("Explore", () => {
       ">24h%<",
       ">Market cap<",
       ">Volume 24h<",
+      ">Open Interest<",
+      ">Funding<",
       ">Buy Flow<",
       ">Liquidity<",
       ">Holders<",
-      ">Chart<",
       ">Providers<",
       'aria-label="Sort by Price"',
       'aria-label="Sort by Market cap"',
@@ -436,8 +437,8 @@ describe("Explore", () => {
       "$17.0M",
       "3.8M",
     ]);
-    expect(html.indexOf(">24h%<")).toBeLessThan(html.indexOf(">Chart<"));
-    expect(html.indexOf(">Chart<")).toBeLessThan(html.indexOf(">Market cap<"));
+    expect(html).not.toContain(">Chart<");
+    expect(html).toContain('aria-label="24-hour trend for Solana"');
     expect(html).not.toMatch(/ style\s*=/);
     const s1 = nextListSort(null, "holders");
     const s2 = nextListSort(s1, "holders");

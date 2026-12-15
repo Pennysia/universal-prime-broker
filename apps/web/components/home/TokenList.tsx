@@ -113,6 +113,11 @@ export function TokenList({
           const maxLev = formatMaxLeverageBadge(token.perps);
           const oiUsd = token.perps?.totalOpenInterestUsd ?? null;
           const fundingBps = token.perps?.fundingRateHourlyBps ?? null;
+          const sparkValues =
+            token.sparkline24h && token.sparkline24h.length >= 2
+              ? token.sparkline24h
+              : token.sparkline7d;
+          const hasSpark = sparkValues !== null && sparkValues.length >= 2;
           const fundingClass =
             fundingBps === null || Math.abs(fundingBps) < 0.005
               ? styles["muted"]
@@ -169,15 +174,8 @@ export function TokenList({
                 >
                   {priceText}
                 </MetricTd>
-                <MetricTd metric="change" token={token} href={href} cls={styles["num"]}>
-                  <ChangeBadge
-                    value={token.change24hPct}
-                    variant="arrow"
-                    className={styles["change"] ?? ""}
-                  />
-                </MetricTd>
-                <span className={cx(styles["end"], styles["hideSm"], styles["sparkCell"])}>
-                  {launchpad !== null && counts !== null ? (
+                {launchpad !== null && counts !== null ? (
+                  <span className={styles["end"]}>
                     <button
                       type="button"
                       className={cx(
@@ -189,17 +187,31 @@ export function TokenList({
                     >
                       {LAUNCHPAD_GATE_LABEL[launchpad.gates.grade]} {counts.passed}/{counts.total}
                     </button>
-                  ) : (
-                    <DotSpark
-                      values={token.sparkline24h ?? token.sparkline7d}
-                      change={token.change24hPct}
-                      size="mini"
-                      grid={LIST_DOT_GRID}
-                      className={styles["spark"] ?? ""}
-                      label={`24-hour trend for ${token.name}`}
-                    />
-                  )}
-                </span>
+                  </span>
+                ) : (
+                  <MetricTd metric="change" token={token} href={href} cls={styles["num"]}>
+                    <span className={styles["changeChart"]}>
+                      {hasSpark ? (
+                        <DotSpark
+                          values={sparkValues}
+                          change={token.change24hPct}
+                          size="mini"
+                          grid={LIST_DOT_GRID}
+                          className={styles["sparkBg"] ?? ""}
+                          label={`24-hour trend for ${token.name}`}
+                        />
+                      ) : null}
+                      <ChangeBadge
+                        value={token.change24hPct}
+                        variant="arrow"
+                        className={cx(
+                          styles["changeOverlay"],
+                          hasSpark && styles["changeOverSpark"],
+                        )}
+                      />
+                    </span>
+                  </MetricTd>
+                )}
                 <MetricTd
                   metric="mcap"
                   token={token}
