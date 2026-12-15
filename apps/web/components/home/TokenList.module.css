@@ -102,7 +102,7 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  min-height: 54px;
+  min-height: 58px;
 }
 
 .token > :first-child {
@@ -111,13 +111,13 @@
   pointer-events: none;
 }
 
-.tokenSpark {
+.token .tokenSpark {
   position: absolute;
   top: 50%;
-  left: 44px;
-  right: 26px;
-  width: calc(100% - 70px);
-  height: 54px;
+  left: auto;
+  right: 32px;
+  width: min(calc(100% - 84px), 210px);
+  height: 58px;
   transform: translateY(-50%);
   display: block;
   border: 0;
@@ -127,16 +127,18 @@
   z-index: 0;
   -webkit-mask-image: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.35) 0%,
-    rgba(0, 0, 0, 0.85) 24%,
-    #000 46%,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.28) 24%,
+    rgba(0, 0, 0, 0.72) 50%,
+    #000 72%,
     #000 100%
   );
   mask-image: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.35) 0%,
-    rgba(0, 0, 0, 0.85) 24%,
-    #000 46%,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.28) 24%,
+    rgba(0, 0, 0, 0.72) 50%,
+    #000 72%,
     #000 100%
   );
 }
@@ -153,11 +155,37 @@
 }
 
 .namesOverSpark {
-  padding: 6px 12px 6px 6px;
-  margin: -6px 0 -6px -6px;
-  border-radius: var(--radius-sm);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  padding: 4px 10px 4px 4px;
+  margin: -4px 0 -4px -4px;
+}
+
+.namesOverSpark::before {
+  content: "";
+  position: absolute;
+  inset: -6px -28px -6px -6px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bg) 90%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 78%, transparent) 60%,
+    color-mix(in srgb, var(--bg) 36%, transparent) 82%,
+    transparent 100%
+  );
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 66%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 66%, transparent 100%);
+}
+
+.rows .row:hover .namesOverSpark::before {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface) 90%, transparent) 0%,
+    color-mix(in srgb, var(--surface) 78%, transparent) 60%,
+    color-mix(in srgb, var(--surface) 36%, transparent) 82%,
+    transparent 100%
+  );
 }
 
 .symRow {
@@ -320,11 +348,11 @@
     padding: 0 var(--space-2);
   }
 
-  .tokenSpark {
-    left: 42px;
+  .token .tokenSpark {
+    left: auto;
     right: 18px;
-    width: calc(100% - 60px);
-    height: 48px;
+    width: min(calc(100% - 62px), 146px);
+    height: 50px;
   }
 
   .bookmark {
