@@ -55,35 +55,34 @@
   font-weight: var(--weight-medium);
 }
 
-/* Compact borderless stats row with vertical dividers */
+/* Light-surface stat cards matching homepage bundle cards & Explore stat strips */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
+  gap: var(--space-3);
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: 0;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px var(--space-5);
-  background: transparent;
-  border-radius: 0;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
   min-width: 0;
 }
 
-.stat:first-child {
-  padding-left: 0;
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .stat {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
 }
 
-.stat:last-child {
-  padding-right: 0;
-}
-
-.stat + .stat {
-  border-left: 1px solid var(--border);
+:global(:root[data-theme="dark"]) .stat {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 .stat dt {
@@ -1109,21 +1108,11 @@
 @media (max-width: 900px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-4);
+    gap: var(--space-2);
   }
 
   .stat {
-    padding: 0 var(--space-4);
-  }
-
-  .stat:nth-child(odd) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .stat:nth-child(even) {
-    padding-right: 0;
-    border-left: 1px solid var(--border);
+    padding: 12px 14px;
   }
 
   .listRow,
