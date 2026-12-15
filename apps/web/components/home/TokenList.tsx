@@ -134,7 +134,7 @@ export function TokenList({
                   aria-label={`${token.name} (${token.symbol})`}
                   prefetch={false}
                 />
-                <span aria-hidden="true" />
+                <span className={styles["bookmarkSlot"]} aria-hidden="true" />
                 <span className={styles["token"]}>
                   <span
                     className={cx(styles["muted"], styles["num"], styles["rank"], styles["hideSm"])}

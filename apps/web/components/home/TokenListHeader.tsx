@@ -63,7 +63,7 @@ export function TokenListHeader({
 }) {
   return (
     <div className={cx(styles["row"], styles["head"])}>
-      <span aria-hidden="true" />
+      <span className={styles["bookmarkSlot"]} aria-hidden="true" />
       <span className={styles["tokenHead"]}>
         <span className={cx(styles["rank"], styles["hideSm"])}>
           {onResetSort !== undefined ? (
