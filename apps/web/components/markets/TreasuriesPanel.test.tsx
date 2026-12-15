@@ -108,14 +108,16 @@ const SAMPLE_TREASURIES: TreasuriesWire = {
 };
 
 describe("Markets institutional tabs (RwaDeskPanel, TreasuriesPanel, MarketsHub)", () => {
-  it("parses and builds ?tab=rwa and ?tab=treasuries URLs", () => {
-    expect(parseMarketsSectionFromUrl("?tab=rwa", "")).toBe("rwa");
-    expect(parseMarketsSectionFromUrl("?tab=rwas", "")).toBe("rwa");
+  it("parses and builds ?tab=treasuries URLs and routes legacy ?tab=rwa to overview", () => {
+    expect(parseMarketsSectionFromUrl("?tab=rwa", "")).toBe("overview");
+    expect(parseMarketsSectionFromUrl("?tab=rwas", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=treasuries", "")).toBe("treasuries");
-    expect(parseMarketsSectionFromUrl("", "#rwa")).toBe("rwa");
+    expect(parseMarketsSectionFromUrl("", "#rwa")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#treasuries")).toBe("treasuries");
-    expect(buildMarketsUrl("rwa")).toBe("/markets?tab=rwa");
     expect(buildMarketsUrl("treasuries")).toBe("/markets?tab=treasuries");
+    expect(buildMarketsUrl("treasuries", "all", true)).toBe(
+      "/explore?tab=markets&section=treasuries",
+    );
   });
 
   it("renders RwaDeskPanel with Trade on Solana CTA and fail-closed unavailable notice", () => {
@@ -160,20 +162,21 @@ describe("Markets institutional tabs (RwaDeskPanel, TreasuriesPanel, MarketsHub)
     expect(html).toContain("Governments:");
     expect(html).not.toMatch(/ style\s*=/);
 
-    const hubRwaHtml = markup(
+    const embeddedHubHtml = markup(
       <MarketsHub
-        initialSection="rwa"
+        embedded
+        initialSection="treasuries"
         initialIntelligence={null}
         initialUniverse={null}
-        initialRwas={SAMPLE_RWAS}
+        initialTreasuries={SAMPLE_TREASURIES}
         nowMs={NOW}
       />,
     );
-    expect(hubRwaHtml).toContain(">RWAs</button>");
-    expect(hubRwaHtml).toContain(">Treasuries</button>");
-    expect(hubRwaHtml).toContain('id="rwa"');
-    expect(hubRwaHtml).toContain('href="/t/AAPLx"');
-    expect(hubRwaHtml).not.toMatch(/ style\s*=/);
+    expect(embeddedHubHtml).toContain('aria-label="Filter market data"');
+    expect(embeddedHubHtml).not.toContain(">RWAs</button>");
+    expect(embeddedHubHtml).toContain(">Treasuries</button>");
+    expect(embeddedHubHtml).toContain('id="treasuries"');
+    expect(embeddedHubHtml).not.toMatch(/ style\s*=/);
 
     const hubTreasuriesHtml = markup(
       <MarketsHub

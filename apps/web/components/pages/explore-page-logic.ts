@@ -5,7 +5,13 @@ import { SOL_MINT } from "@upb/core/fees";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import type { ExploreSort } from "../home/MarketTools";
 
-export type ExploreSectionTab = "tokens" | "rankings" | "bundles" | "providers" | "transactions";
+export type ExploreSectionTab =
+  | "tokens"
+  | "rankings"
+  | "bundles"
+  | "markets"
+  | "providers"
+  | "transactions";
 export type ExploreFeedTab = "all" | "trending" | "hot" | "gainers" | "losers" | "new";
 export type ExploreCategoryFilter = "all" | TokenCategory;
 
@@ -16,6 +22,7 @@ export const EXPLORE_SECTION_TABS: readonly {
   { id: "tokens", label: "Explore tokens" },
   { id: "rankings", label: "Rankings" },
   { id: "bundles", label: "Bundles" },
+  { id: "markets", label: "Market Data" },
   { id: "providers", label: "Providers" },
   { id: "transactions", label: "Transactions" },
 ];

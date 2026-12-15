@@ -79,7 +79,7 @@ export function ExploreSectionTabs({ active, onSelect }: ExploreSectionTabsProps
       >
         {EXPLORE_SECTION_TABS.map((tab) => (
           <Fragment key={tab.id}>
-            {tab.id === "providers" ? (
+            {tab.id === "markets" || tab.id === "providers" ? (
               <span className={styles["sectionDivider"]} aria-hidden="true" />
             ) : null}
             <button

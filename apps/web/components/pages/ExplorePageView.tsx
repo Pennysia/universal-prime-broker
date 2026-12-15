@@ -18,6 +18,7 @@ import {
 } from "../home/TokenList";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
 import { LaunchpadResearchDrawer } from "../launchpad/LaunchpadResearchDrawer";
+import { MarketsHub } from "../markets/MarketsHub";
 import type { LaunchpadToken } from "../markets/types";
 import { ProvidersDirectory } from "../providers/ProvidersDirectory";
 import { ExploreBundlesTab } from "./ExploreBundlesTab";
@@ -268,6 +269,8 @@ export function ExplorePageView({
           verifiedOnly={verifiedOnly}
           onVerifiedOnly={toggleVerified}
         />
+      ) : section === "markets" ? (
+        <MarketsHub embedded />
       ) : section === "providers" ? (
         <ProvidersDirectory embedded />
       ) : (

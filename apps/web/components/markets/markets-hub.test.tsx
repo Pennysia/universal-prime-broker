@@ -201,11 +201,14 @@ describe("/markets tabbed subpages & /news editorial page", () => {
 
     expect(parseMarketsSectionFromUrl("?tab=discover", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=universe", "")).toBe("overview");
+    expect(parseMarketsSectionFromUrl("?tab=rwa", "")).toBe("overview");
+    expect(parseMarketsSectionFromUrl("?tab=markets&section=pools", "")).toBe("pools");
     expect(parseMarketsSectionFromUrl("?tab=news", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=insights", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=articles", "")).toBe("articles");
     expect(parseMarketsSectionFromUrl("", "#discover")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#universe")).toBe("overview");
+    expect(parseMarketsSectionFromUrl("", "#rwa")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#pools")).toBe("pools");
     expect(parseMarketsSectionFromUrl("", "#trending")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#news")).toBe("news");
@@ -218,6 +221,11 @@ describe("/markets tabbed subpages & /news editorial page", () => {
     expect(parseMarketsNewsFeedFromUrl("?tab=news", "")).toBe("all");
     expect(buildMarketsUrl("overview")).toBe("/markets");
     expect(buildMarketsUrl("pools")).toBe("/markets?tab=pools");
+    expect(buildMarketsUrl("overview", "all", true)).toBe("/explore?tab=markets");
+    expect(buildMarketsUrl("pools", "all", true)).toBe("/explore?tab=markets&section=pools");
+    expect(buildMarketsUrl("news", "insights", true)).toBe(
+      "/explore?tab=markets&section=news&feed=insights",
+    );
     expect(buildMarketsUrl("news")).toBe("/markets?tab=news");
     expect(buildMarketsUrl("news", "insights")).toBe("/markets?tab=news&feed=insights");
     expect(buildMarketsUrl("articles")).toBe("/markets?tab=articles");
@@ -232,14 +240,14 @@ describe("/markets tabbed subpages & /news editorial page", () => {
         nowMs={NOW}
       />,
     );
-    // Explore-style section tablist (Discover & Universe removed as redundant with /explore)
+    // Explore-style section tablist (Discover, Universe & RWAs removed as redundant with /explore)
     expect(overviewHtml).toContain('role="tablist"');
     expect(overviewHtml).toContain('role="tabpanel"');
     expect(overviewHtml).toContain(">Overview</button>");
     expect(overviewHtml).not.toContain(">Discover</button>");
     expect(overviewHtml).not.toContain(">Universe</button>");
+    expect(overviewHtml).not.toContain(">RWAs</button>");
     expect(overviewHtml).toContain(">DEX Pools</button>");
-    expect(overviewHtml).toContain(">RWAs</button>");
     expect(overviewHtml).toContain(">Treasuries</button>");
     expect(overviewHtml).toContain(">Calendar</button>");
     expect(overviewHtml).toContain(">News</button>");

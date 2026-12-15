@@ -189,6 +189,7 @@ describe("Explore tokens page (/explore)", () => {
     expect(parseExploreUrl("?tab=rankings").section).toBe("rankings");
     expect(parseExploreUrl("", "#trending").section).toBe("rankings");
     expect(parseExploreUrl("?tab=bundles&cat=stock").section).toBe("bundles");
+    expect(parseExploreUrl("?tab=markets").section).toBe("markets");
     expect(parseExploreUrl("?tab=providers").section).toBe("providers");
     expect(parseExploreUrl("?tab=transactions").section).toBe("transactions");
     expect(parseExploreUrl("?cat=stock", "#bundle-mag7").section).toBe("bundles");
@@ -197,6 +198,7 @@ describe("Explore tokens page (/explore)", () => {
     );
     expect(buildExploreUrl("all", "all", false, "rankings")).toBe("/explore?tab=rankings");
     expect(buildExploreUrl("all", "all", false, "bundles")).toBe("/explore?tab=bundles");
+    expect(buildExploreUrl("all", "all", false, "markets")).toBe("/explore?tab=markets");
     expect(buildExploreUrl("all", "all", false, "providers")).toBe("/explore?tab=providers");
     expect(buildExploreUrl("all", "all", false, "transactions")).toBe("/explore?tab=transactions");
     expect(buildExploreUrl("all", "all", false)).toBe("/explore");
@@ -241,6 +243,7 @@ describe("Explore tokens page (/explore)", () => {
       ">Explore tokens<",
       ">Rankings<",
       ">Bundles<",
+      ">Market Data<",
       ">Providers<",
       ">Transactions<",
       'aria-label="Filter tokens by category"',
@@ -255,10 +258,16 @@ describe("Explore tokens page (/explore)", () => {
     }
     expect(gridHtml.indexOf(">Explore tokens<")).toBeLessThan(gridHtml.indexOf(">Rankings<"));
     expect(gridHtml.indexOf(">Rankings<")).toBeLessThan(gridHtml.indexOf(">Bundles<"));
+    expect(gridHtml.indexOf(">Bundles<")).toBeLessThan(gridHtml.indexOf(">Market Data<"));
+    expect(gridHtml.indexOf(">Market Data<")).toBeLessThan(gridHtml.indexOf(">Providers<"));
     const dividerMatches = gridHtml.match(/sectionDivider/g) ?? [];
-    expect(dividerMatches).toHaveLength(1);
-    expect(gridHtml.indexOf(">Bundles<")).toBeLessThan(gridHtml.indexOf("sectionDivider"));
-    expect(gridHtml.indexOf("sectionDivider")).toBeLessThan(gridHtml.indexOf(">Providers<"));
+    expect(dividerMatches).toHaveLength(2);
+    const firstDivider = gridHtml.indexOf("sectionDivider");
+    const secondDivider = gridHtml.indexOf("sectionDivider", firstDivider + 1);
+    expect(gridHtml.indexOf(">Bundles<")).toBeLessThan(firstDivider);
+    expect(firstDivider).toBeLessThan(gridHtml.indexOf(">Market Data<"));
+    expect(gridHtml.indexOf(">Market Data<")).toBeLessThan(secondDivider);
+    expect(secondDivider).toBeLessThan(gridHtml.indexOf(">Providers<"));
     expect(gridHtml).not.toMatch(/\d+\s+tokens<\/span>/);
     expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');

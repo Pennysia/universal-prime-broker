@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ExploreToolbar } from "../pages/ExploreToolbar";
 import type { MarketCalendarWire } from "./calendar-model";
 import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
@@ -19,7 +20,6 @@ import {
   parseMarketsNewsFeedFromUrl,
   parseMarketsSectionFromUrl,
 } from "./markets-url";
-import { RwaDeskPanel, type RwasWire } from "./RwaDeskPanel";
 import { TreasuriesPanel, type TreasuriesWire } from "./TreasuriesPanel";
 import type { LaunchpadToken } from "./types";
 
@@ -29,6 +29,8 @@ export { buildMarketsUrl, parseMarketsNewsFeedFromUrl, parseMarketsSectionFromUr
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
+  /** When true (inside `/explore?tab=markets`), renders ExploreToolbar capsules directly in Explore's flow. */
+  readonly embedded?: boolean;
   readonly initialSection?: MarketsSectionId;
   readonly initialNewsFeed?: MarketsNewsFeed;
   readonly initialHealth?: MarketHealthWire | null;
@@ -37,14 +39,14 @@ export interface MarketsHubProps {
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
   readonly initialCalendar?: MarketCalendarWire | null;
-  readonly initialRwas?: RwasWire | null;
   readonly initialTreasuries?: TreasuriesWire | null;
   readonly nowMs?: number;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` tabbed intelligence hub: Overview, DEX Pools, RWAs, Treasuries, Calendar, News & Insights, and Articles. */
+/** Tabbed Market Data hub: Overview, DEX Pools, Treasuries, Calendar, News & Insights, and Articles. */
 export function MarketsHub({
+  embedded = false,
   initialSection = "overview",
   initialNewsFeed = "all",
   initialHealth,
@@ -52,7 +54,6 @@ export function MarketsHub({
   initialMacroRegime,
   initialUniverse,
   initialCalendar,
-  initialRwas,
   initialTreasuries,
   nowMs,
   fetchFn = defaultFetch,
@@ -92,13 +93,18 @@ export function MarketsHub({
     [fetchFn],
   );
 
-  const syncUrl = useCallback((nextSection: MarketsSectionId, nextFeed: MarketsNewsFeed) => {
-    if (typeof window === "undefined") return;
-    const nextUrl = buildMarketsUrl(nextSection, nextFeed);
-    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
-    }
-  }, []);
+  const syncUrl = useCallback(
+    (nextSection: MarketsSectionId, nextFeed: MarketsNewsFeed) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildMarketsUrl(nextSection, nextFeed, embedded);
+      if (
+        `${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl
+      ) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    [embedded],
+  );
 
   const selectSection = useCallback(
     (nextSection: MarketsSectionId) => {
@@ -151,13 +157,8 @@ export function MarketsHub({
   const activeTabLabel =
     MARKETS_SECTIONS.find((section) => section.id === activeSection)?.label ?? "Overview";
 
-  return (
-    <article className={styles["page"]}>
-      <header className={styles["sectionHeadBar"]}>
-        <h1 className={styles["srOnly"]}>Markets · {activeTabLabel}</h1>
-        <MarketsSectionTabs active={activeSection} onSelect={selectSection} />
-      </header>
-
+  const panelBody = (
+    <>
       {error !== null ? (
         <p className={styles["warnBox"]} role="alert">
           {error}
@@ -167,7 +168,7 @@ export function MarketsHub({
       <div
         role="tabpanel"
         id={`markets-panel-${activeSection}`}
-        aria-labelledby={`markets-tab-${activeSection}`}
+        aria-labelledby={embedded ? undefined : `markets-tab-${activeSection}`}
         className={styles["tabPanelStack"]}
       >
         {activeSection === "overview" ? (
@@ -191,11 +192,6 @@ export function MarketsHub({
             <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} />
             <DeepPoolsPanel fetchFn={fetchFn} />
           </section>
-        ) : activeSection === "rwa" ? (
-          <RwaDeskPanel
-            fetchFn={fetchFn}
-            {...(initialRwas !== undefined ? { initialData: initialRwas } : {})}
-          />
         ) : activeSection === "treasuries" ? (
           <TreasuriesPanel
             fetchFn={fetchFn}
@@ -231,10 +227,33 @@ export function MarketsHub({
           />
         )}
       </div>
+    </>
+  );
 
+  if (embedded) {
+    return (
+      <>
+        <ExploreToolbar
+          category={activeSection}
+          categories={MARKETS_SECTIONS}
+          categoriesLabel="Filter market data"
+          onSelectCategory={selectSection}
+        />
+        {panelBody}
+      </>
+    );
+  }
+
+  return (
+    <article className={styles["page"]}>
+      <header className={styles["sectionHeadBar"]}>
+        <h1 className={styles["srOnly"]}>Markets · {activeTabLabel}</h1>
+        <MarketsSectionTabs active={activeSection} onSelect={selectSection} />
+      </header>
+      {panelBody}
       <p className={styles["footNote"]}>
-        Market health map, sectors, breadth, trending pools, RWAs, treasuries, news, and articles
-        powered by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
+        Market health map, sectors, breadth, trending pools, treasuries, news, and articles powered
+        by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
         <Link href="/explore">Explore tokens</Link> · <Link href="/screener">Trading Screener</Link>{" "}
         · <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
       </p>

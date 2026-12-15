@@ -6,8 +6,8 @@ const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   discover: "overview",
   universe: "overview",
   pools: "pools",
-  rwa: "rwa",
-  rwas: "rwa",
+  rwa: "overview",
+  rwas: "overview",
   treasuries: "treasuries",
   calendar: "calendar",
   news: "news",
@@ -21,8 +21,8 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#discover": "overview",
   "#universe": "overview",
   "#pools": "pools",
-  "#rwa": "rwa",
-  "#rwas": "rwa",
+  "#rwa": "overview",
+  "#rwas": "overview",
   "#treasuries": "treasuries",
   "#calendar": "calendar",
   "#events": "calendar",
@@ -33,9 +33,13 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#articles": "articles",
 };
 
-/** Parses `?tab=...` or `#pools`/`#calendar`/`#news`/`#articles` deep links into a section id. */
+/** Parses `?tab=...`, `?section=...`, or `#pools`/`#calendar`/`#news`/`#articles` deep links into a section id. */
 export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
-  const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
+  const params = new URLSearchParams(search);
+  const rawSection = params.get("section")?.trim().toLowerCase() ?? "";
+  const fromSection = VALID_SECTIONS[rawSection];
+  if (fromSection !== undefined) return fromSection;
+  const rawTab = params.get("tab")?.trim().toLowerCase() ?? "";
   const fromQuery = VALID_SECTIONS[rawTab];
   if (fromQuery !== undefined) return fromQuery;
   return HASH_TO_SECTION[hash.trim().toLowerCase()] ?? null;
@@ -52,11 +56,19 @@ export function parseMarketsNewsFeedFromUrl(search: string, hash: string): Marke
   return "all";
 }
 
-/** Builds clean shareable `/markets?...` URL omitting the default `overview` tab and `all` news feed. */
+/** Builds clean shareable `/markets?...` or `/explore?tab=markets...` URL omitting defaults. */
 export function buildMarketsUrl(
   section: MarketsSectionId,
   newsFeed: MarketsNewsFeed = "all",
+  embedded = false,
 ): string {
+  if (embedded) {
+    if (section === "overview") return "/explore?tab=markets";
+    if (section === "news" && newsFeed === "insights") {
+      return "/explore?tab=markets&section=news&feed=insights";
+    }
+    return `/explore?tab=markets&section=${section}`;
+  }
   if (section === "overview") return "/markets";
   if (section === "news" && newsFeed === "insights") return "/markets?tab=news&feed=insights";
   return `/markets?tab=${section}`;

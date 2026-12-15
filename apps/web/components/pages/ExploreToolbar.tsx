@@ -47,12 +47,12 @@ export interface ExploreToolbarProps<T extends string = ExploreCategoryFilter> {
   readonly query?: string;
   readonly activeSort?: ExploreSort;
   readonly view?: "grid" | "list";
-  readonly verifiedOnly: boolean;
+  readonly verifiedOnly?: boolean;
   readonly onSelectCategory: (next: T) => void;
   readonly onQuery?: (next: string) => void;
   readonly onSort?: (next: ExploreSort) => void;
   readonly onView?: (next: "grid" | "list") => void;
-  readonly onVerifiedOnly: (next: boolean) => void;
+  readonly onVerifiedOnly?: (next: boolean) => void;
 }
 
 /**
@@ -132,80 +132,88 @@ export function ExploreToolbar<T extends string = ExploreCategoryFilter>({
           </fieldset>
         </div>
 
-        <div className={styles["tools"]}>
-          {onQuery !== undefined ? <MarketSearch query={query ?? ""} onQuery={onQuery} /> : null}
-          {activeSort !== undefined && onSort !== undefined ? (
-            <SortMenu sort={activeSort} onSort={onSort} />
-          ) : null}
-          {view !== undefined && onView !== undefined ? (
-            <fieldset
-              className={cx(
-                exploreStyles["toggle"],
-                view === "list" && exploreStyles["toggleList"],
-                styles["layoutToggle"],
-              )}
-              data-active={view}
-              aria-label="Token layout"
-            >
-              <button
-                type="button"
+        {onQuery !== undefined ||
+        (activeSort !== undefined && onSort !== undefined) ||
+        (view !== undefined && onView !== undefined) ||
+        onVerifiedOnly !== undefined ? (
+          <div className={styles["tools"]}>
+            {onQuery !== undefined ? <MarketSearch query={query ?? ""} onQuery={onQuery} /> : null}
+            {activeSort !== undefined && onSort !== undefined ? (
+              <SortMenu sort={activeSort} onSort={onSort} />
+            ) : null}
+            {view !== undefined && onView !== undefined ? (
+              <fieldset
                 className={cx(
-                  exploreStyles["toggleBtn"],
-                  styles["layoutToggleBtn"],
-                  view === "grid" && exploreStyles["toggleActive"],
+                  exploreStyles["toggle"],
+                  view === "list" && exploreStyles["toggleList"],
+                  styles["layoutToggle"],
                 )}
-                aria-label="Grid view"
-                aria-pressed={view === "grid"}
-                onClick={() => onView(view === "grid" ? "list" : "grid")}
+                data-active={view}
+                aria-label="Token layout"
               >
-                <SvgIcon size={18} strokeWidth={1.8}>
-                  <rect x="4" y="4" width="7" height="7" rx="1.5" />
-                  <rect x="13" y="4" width="7" height="7" rx="1.5" />
-                  <rect x="4" y="13" width="7" height="7" rx="1.5" />
-                  <rect x="13" y="13" width="7" height="7" rx="1.5" />
-                </SvgIcon>
-              </button>
-              <button
-                type="button"
-                className={cx(
-                  exploreStyles["toggleBtn"],
-                  styles["layoutToggleBtn"],
-                  view === "list" && exploreStyles["toggleActive"],
-                )}
-                aria-label="List view"
-                aria-pressed={view === "list"}
-                onClick={() => onView(view === "grid" ? "list" : "grid")}
+                <button
+                  type="button"
+                  className={cx(
+                    exploreStyles["toggleBtn"],
+                    styles["layoutToggleBtn"],
+                    view === "grid" && exploreStyles["toggleActive"],
+                  )}
+                  aria-label="Grid view"
+                  aria-pressed={view === "grid"}
+                  onClick={() => onView(view === "grid" ? "list" : "grid")}
+                >
+                  <SvgIcon size={18} strokeWidth={1.8}>
+                    <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                    <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                    <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                    <rect x="13" y="13" width="7" height="7" rx="1.5" />
+                  </SvgIcon>
+                </button>
+                <button
+                  type="button"
+                  className={cx(
+                    exploreStyles["toggleBtn"],
+                    styles["layoutToggleBtn"],
+                    view === "list" && exploreStyles["toggleActive"],
+                  )}
+                  aria-label="List view"
+                  aria-pressed={view === "list"}
+                  onClick={() => onView(view === "grid" ? "list" : "grid")}
+                >
+                  <SvgIcon size={18} strokeWidth={1.8}>
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                  </SvgIcon>
+                </button>
+              </fieldset>
+            ) : null}
+
+            {onVerifiedOnly !== undefined &&
+            (onQuery !== undefined || onSort !== undefined || onView !== undefined) ? (
+              <span className={styles["barDivider"]} aria-hidden="true" />
+            ) : null}
+
+            {onVerifiedOnly !== undefined ? (
+              <label
+                className={cx(styles["verifiedToggle"], verifiedOnly && styles["verifiedToggleOn"])}
               >
-                <SvgIcon size={18} strokeWidth={1.8}>
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </SvgIcon>
-              </button>
-            </fieldset>
-          ) : null}
-
-          {onQuery !== undefined || onSort !== undefined || onView !== undefined ? (
-            <span className={styles["barDivider"]} aria-hidden="true" />
-          ) : null}
-
-          <label
-            className={cx(styles["verifiedToggle"], verifiedOnly && styles["verifiedToggleOn"])}
-          >
-            <input
-              type="checkbox"
-              className={styles["verifiedInput"]}
-              checked={verifiedOnly}
-              onChange={(e) => onVerifiedOnly(e.target.checked)}
-            />
-            <span className={styles["verifiedBox"]} aria-hidden="true">
-              {verifiedOnly ? (
-                <SvgIcon size={11} strokeWidth={3.2}>
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </SvgIcon>
-              ) : null}
-            </span>
-            <span className={styles["verifiedLabel"]}>Verified only</span>
-          </label>
-        </div>
+                <input
+                  type="checkbox"
+                  className={styles["verifiedInput"]}
+                  checked={verifiedOnly === true}
+                  onChange={(e) => onVerifiedOnly(e.target.checked)}
+                />
+                <span className={styles["verifiedBox"]} aria-hidden="true">
+                  {verifiedOnly ? (
+                    <SvgIcon size={11} strokeWidth={3.2}>
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </SvgIcon>
+                  ) : null}
+                </span>
+                <span className={styles["verifiedLabel"]}>Verified only</span>
+              </label>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </>
   );
