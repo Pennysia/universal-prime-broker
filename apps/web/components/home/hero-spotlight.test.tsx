@@ -230,24 +230,24 @@ describe("HeroSpotlightChart", () => {
 });
 
 describe("HeroSideRail", () => {
-  it("renders Trending, Top Gainers, Newly Listed (top 3 each, no Hot or Explore all) and wide Market health treemap", () => {
+  it("renders Trending, Top Gainers, Top Losers, Newly Listed (top 3 each) and wide Market health treemap", () => {
     const tokens = liveTokens();
     expect(selectHotTokens(tokens).map((t) => t.symbol)).toEqual(["ETH", "SOL", "ZEC"]);
 
     const html = markup(
       <HeroSideRail tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS.slice(0, 5)} />,
     );
-    expect((html.match(/<ol\b/g) ?? []).length).toBe(3);
+    expect((html.match(/<ol\b/g) ?? []).length).toBe(4);
     expect([...html.matchAll(/railRank[^>]*>([1-5])<\/span>/g)].map((m) => m[1]).join("")).toBe(
-      "123123123",
+      "1231231123",
+    );
+    const titles = [">Trending<", ">Top Gainers<", ">Top Losers<", ">Newly Listed<"];
+    expect(titles.map((s) => html.indexOf(s))).toEqual(
+      titles.map((s) => html.indexOf(s)).sort((a, b) => a - b),
     );
     hasAll(html, [
-      ">Trending<",
-      'href="/explore?tab=rankings#trending"',
-      ">Top Gainers<",
-      'href="/explore?tab=rankings#gainers"',
-      ">Newly Listed<",
-      'href="/explore?tab=rankings#new"',
+      ...["trending", "gainers", "losers", "new"].map((k) => `href="/explore?tab=rankings#${k}"`),
+      ...titles,
       ">More ›<",
       "$6.85B vol",
       "$3.18B vol",

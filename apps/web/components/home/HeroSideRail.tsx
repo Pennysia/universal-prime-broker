@@ -18,13 +18,35 @@ const RAIL_ICON_PATHS = {
   trending:
     "M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z",
   gainers: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6z",
+  losers: "M16 18l2.3-2.3-4.9-4.9-4 4L2 7.4 3.4 6l6 6 4-4 6.3 6.3L22 12v6z",
   new: "M12 2.5 14.4 9l6.6 2.4-6.6 2.4L12 20.5l-2.4-6.7L3 11.4 9.6 9 12 2.5z",
 } as const;
 const RAIL_ICON_CLS = {
   trending: styles["hotHeadIcon"],
   gainers: styles["gainersHeadIcon"],
+  losers: styles["losersHeadIcon"],
   new: styles["newHeadIcon"],
 } as const;
+
+function compareNullableAsc(a: number | null, b: number | null): number {
+  return a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a - b;
+}
+
+/** Picks top 3 non-stable tokens by sharpest 24h % decline (matching Explore Top Losers). */
+export function selectTopLosers(
+  tokens: readonly EnrichedToken[],
+  limit = TOP_LIMIT,
+): EnrichedToken[] {
+  const nonStables = tokens.filter((t) => t.category !== "stable");
+  const neg = nonStables.filter((t) => t.change24hPct !== null && t.change24hPct < 0);
+  const pool = neg.length > 0 ? neg : nonStables;
+  return [...pool]
+    .sort(
+      (a, b) =>
+        compareNullableAsc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),
+    )
+    .slice(0, limit);
+}
 
 /** Picks top 3 non-stable tokens by 24h volume, falling back to flagship symbols before load. */
 export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken[] {
@@ -114,7 +136,7 @@ export interface HeroSideRailProps {
 
 function ReviewedRail(p: {
   id: string;
-  kind: "trending" | "gainers";
+  kind: "trending" | "gainers" | "losers";
   title: string;
   rows: readonly EnrichedToken[];
   renderRight: (t: EnrichedToken) => ReactNode;
@@ -126,7 +148,7 @@ function ReviewedRail(p: {
           <li key={t.mint}>
             <RailRow
               rank={idx + 1}
-              href={tokenPath(t.symbol)}
+              href={t.verified === false ? tokenPath(t.mint) : tokenPath(t.symbol)}
               url={t.logoUrl}
               mint={t.mint}
               symbol={t.symbol}
@@ -139,13 +161,14 @@ function ReviewedRail(p: {
   );
 }
 
-/** Right-column Hero rail stacking Trending, Top Gainers, and Newly Listed cards linking to `/ranking`. */
+/** Right-column Hero rail stacking Trending, Top Gainers, Top Losers, and Newly Listed cards linking to `/explore?tab=rankings`. */
 export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   const { tokens: liveNew, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
-  const { trending, gainers, byMint } = useMemo(
+  const { trending, gainers, losers, byMint } = useMemo(
     () => ({
       trending: selectHotTokens(tokens),
       gainers: selectTopGainersTop5(tokens).slice(0, TOP_LIMIT),
+      losers: selectTopLosers(tokens),
       byMint: new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t])),
     }),
     [tokens],
@@ -185,6 +208,19 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
         kind="gainers"
         title="Top Gainers"
         rows={gainers}
+        renderRight={(t) => (
+          <ChangeBadge
+            value={t.change24hPct}
+            variant="arrow"
+            className={styles["railChange"] ?? ""}
+          />
+        )}
+      />
+      <ReviewedRail
+        id="losers-tokens-title"
+        kind="losers"
+        title="Top Losers"
+        rows={losers}
         renderRight={(t) => (
           <ChangeBadge
             value={t.change24hPct}

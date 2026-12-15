@@ -654,6 +654,11 @@
   flex: none;
 }
 
+.losersHeadIcon {
+  color: var(--negative);
+  flex: none;
+}
+
 .newHeadIcon {
   color: var(--chart-s3);
   flex: none;
