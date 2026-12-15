@@ -130,7 +130,17 @@ export function ExploreCategoryStats({
         <StatCell
           id="move"
           label={meta ? `24h ${meta.label.toLowerCase()} move` : "24h market move"}
-          value={isStable ? "—" : <ChangeBadge value={move24h} variant="arrow" />}
+          value={
+            isStable ? (
+              "—"
+            ) : (
+              <ChangeBadge
+                value={move24h}
+                variant="arrow"
+                className={styles["catStatChange"] ?? ""}
+              />
+            )
+          }
           info={moveInfo}
           open={openTip === "move"}
           onToggle={toggleTip}
