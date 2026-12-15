@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { cx } from "../../lib/ui/cx";
 import type { MarketCalendarWire } from "./calendar-model";
 import { DeepPoolsPanel } from "./DeepPoolsPanel";
 import type { MarketHealthWire } from "./health-types";
@@ -12,20 +11,12 @@ import { MarketsCalendarSection } from "./MarketsCalendarSection";
 import { MarketsDiscoverStrip } from "./MarketsDiscoverStrip";
 import styles from "./MarketsHub.module.css";
 import { MarketsNewsSection } from "./MarketsNewsSection";
+import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
 import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
 import type { LaunchpadToken, NewTokensResponse } from "./types";
 
-export type MarketsSectionId = "overview" | "discover" | "universe" | "pools" | "calendar" | "news";
-
-const MARKETS_SECTIONS: readonly { readonly id: MarketsSectionId; readonly label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "discover", label: "Discover" },
-  { id: "universe", label: "Universe" },
-  { id: "pools", label: "DEX Pools" },
-  { id: "calendar", label: "Calendar" },
-  { id: "news", label: "News" },
-];
+export type { MarketsSectionId };
 
 const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   overview: "overview",
@@ -49,7 +40,7 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#news": "news",
 };
 
-/** Parses `?tab=...` or `#discover`/`#universe`/`#pools`/`#news` anchor links into a section id. */
+/** Parses `?tab=...` or `#discover`/`#universe`/`#pools`/`#calendar`/`#news` deep links into a section id. */
 export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
   const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
   const fromQuery = VALID_SECTIONS[rawTab];
@@ -57,9 +48,15 @@ export function parseMarketsSectionFromUrl(search: string, hash: string): Market
   return HASH_TO_SECTION[hash.trim().toLowerCase()] ?? null;
 }
 
+/** Builds clean shareable `/markets?...` URL omitting the default `overview` tab. */
+export function buildMarketsUrl(section: MarketsSectionId): string {
+  return section === "overview" ? "/markets" : `/markets?tab=${section}`;
+}
+
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface MarketsHubProps {
+  readonly initialSection?: MarketsSectionId;
   readonly initialHealth?: MarketHealthWire | null;
   readonly initialIntelligence?: MarketIntelligenceWire | null;
   readonly initialUniverse?: TokenUniverseWire | null;
@@ -69,8 +66,9 @@ export interface MarketsHubProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` Scrollable Curated Overview (Health Map, Discover, Universe, DEX Pools, Calendar, News). */
+/** `/markets` tabbed intelligence hub: Overview, Discover, Universe, DEX Pools, Calendar, and News subpages. */
 export function MarketsHub({
+  initialSection = "overview",
   initialHealth,
   initialIntelligence,
   initialUniverse,
@@ -79,7 +77,7 @@ export function MarketsHub({
   nowMs,
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
-  const [activeSection, setActiveSection] = useState<MarketsSectionId>("overview");
+  const [activeSection, setActiveSection] = useState<MarketsSectionId>(initialSection);
   const [intelligence, setIntelligence] = useState<MarketIntelligenceWire | null>(
     initialIntelligence ?? null,
   );
@@ -148,38 +146,28 @@ export function MarketsHub({
     [fetchFn],
   );
 
-  const scrollToSection = useCallback((id: MarketsSectionId) => {
-    setActiveSection(id);
-    if (typeof document === "undefined") return;
-    const el = document.getElementById(id);
-    if (el !== null) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  const selectSection = useCallback((nextSection: MarketsSectionId) => {
+    setActiveSection(nextSection);
+    if (typeof window === "undefined") return;
+    const nextUrl = buildMarketsUrl(nextSection);
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const target = parseMarketsSectionFromUrl(window.location.search, window.location.hash);
-    if (target !== null && target !== "overview") scrollToSection(target);
-  }, [scrollToSection]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
-    const elements = MARKETS_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => el !== null,
-    );
-    if (elements.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const matched = VALID_SECTIONS[entry.target.id];
-            if (matched !== undefined) setActiveSection(matched);
-          }
-        }
-      },
-      { rootMargin: "-20% 0px -65% 0px", threshold: 0 },
-    );
-    for (const el of elements) observer.observe(el);
-    return () => observer.disconnect();
+    const syncFromUrl = () => {
+      const target = parseMarketsSectionFromUrl(window.location.search, window.location.hash);
+      if (target !== null) setActiveSection(target);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("hashchange", syncFromUrl);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("hashchange", syncFromUrl);
+    };
   }, []);
 
   useEffect(() => {
@@ -196,35 +184,15 @@ export function MarketsHub({
       : initialIntelligence !== undefined || initialUniverse !== undefined
         ? null
         : undefined;
+  const activeTabLabel =
+    MARKETS_SECTIONS.find((section) => section.id === activeSection)?.label ?? "Overview";
 
   return (
     <article className={styles["page"]}>
-      <h1 className={styles["srOnly"]}>Markets</h1>
-
-      <nav className={styles["tabBar"]} aria-label="Market overview sections">
-        {MARKETS_SECTIONS.map((item) => {
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={active ? "location" : undefined}
-              className={cx(styles["tabBtn"], active && styles["tabBtnActive"])}
-              onClick={() => scrollToSection(item.id)}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div id="overview" className={styles["anchorSection"]}>
-        <MarketHealthTerminal
-          fetchFn={fetchFn}
-          onSeeAllUniverse={() => scrollToSection("universe")}
-          {...(resolvedInitialHealth === undefined ? {} : { initialHealth: resolvedInitialHealth })}
-        />
-      </div>
+      <header className={styles["sectionHeadBar"]}>
+        <h1 className={styles["srOnly"]}>Markets · {activeTabLabel}</h1>
+        <MarketsSectionTabs active={activeSection} onSelect={selectSection} />
+      </header>
 
       {error !== null ? (
         <p className={styles["warnBox"]} role="alert">
@@ -232,50 +200,62 @@ export function MarketsHub({
         </p>
       ) : null}
 
-      <div className={styles["sectionsStack"]}>
-        <MarketsDiscoverStrip
-          universe={universe}
-          newTokens={newTokens}
-          loadingUniverse={loading}
-          loadingNew={loadingNew}
-          nowMs={effectiveNow}
-        />
-
-        <MarketsUniverseTable universe={universe} loading={loading} previewLimit={10} />
-
-        <section
-          id="pools"
-          className={cx(styles["section"], styles["anchorSection"])}
-          aria-labelledby="pools-heading"
-        >
-          <div className={styles["sectionHead"]}>
-            <h2 id="pools-heading">Solana DEX pools</h2>
-            <span className={styles["sectionHint"]}>
-              Live on-chain liquidity &amp; order flow ·{" "}
-              <Link href="/screener">Open Trading Screener →</Link>
-            </span>
+      <div
+        role="tabpanel"
+        id={`markets-panel-${activeSection}`}
+        aria-labelledby={`markets-tab-${activeSection}`}
+        className={styles["tabPanelStack"]}
+      >
+        {activeSection === "overview" ? (
+          <div id="overview">
+            <MarketHealthTerminal
+              fetchFn={fetchFn}
+              onSeeAllUniverse={() => selectSection("universe")}
+              {...(resolvedInitialHealth === undefined
+                ? {}
+                : { initialHealth: resolvedInitialHealth })}
+            />
           </div>
-          <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} previewLimit={6} />
-          <DeepPoolsPanel fetchFn={fetchFn} />
-        </section>
-
-        <MarketsCalendarSection
-          nowMs={effectiveNow}
-          fetchFn={fetchFn}
-          {...(initialCalendar !== undefined
-            ? { initialCalendar }
-            : initialIntelligence !== undefined || initialUniverse !== undefined
-              ? { initialCalendar: null }
-              : {})}
-        />
-
-        <MarketsNewsSection
-          news={intelligence?.news ?? []}
-          nowMs={effectiveNow}
-          previewCount={4}
-          allNewsHref="/news"
-          showEmpty
-        />
+        ) : activeSection === "discover" ? (
+          <MarketsDiscoverStrip
+            universe={universe}
+            newTokens={newTokens}
+            loadingUniverse={loading}
+            loadingNew={loadingNew}
+            nowMs={effectiveNow}
+          />
+        ) : activeSection === "universe" ? (
+          <MarketsUniverseTable universe={universe} loading={loading} />
+        ) : activeSection === "pools" ? (
+          <section id="pools" className={styles["section"]} aria-labelledby="pools-heading">
+            <div className={styles["sectionHead"]}>
+              <h2 id="pools-heading">Solana DEX pools</h2>
+              <span className={styles["sectionHint"]}>
+                Live on-chain liquidity &amp; order flow ·{" "}
+                <Link href="/screener">Open Trading Screener →</Link>
+              </span>
+            </div>
+            <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} />
+            <DeepPoolsPanel fetchFn={fetchFn} />
+          </section>
+        ) : activeSection === "calendar" ? (
+          <MarketsCalendarSection
+            nowMs={effectiveNow}
+            fetchFn={fetchFn}
+            {...(initialCalendar !== undefined
+              ? { initialCalendar }
+              : initialIntelligence !== undefined || initialUniverse !== undefined
+                ? { initialCalendar: null }
+                : {})}
+          />
+        ) : (
+          <MarketsNewsSection
+            news={intelligence?.news ?? []}
+            nowMs={effectiveNow}
+            allNewsHref="/news"
+            showEmpty
+          />
+        )}
       </div>
 
       <p className={styles["footNote"]}>

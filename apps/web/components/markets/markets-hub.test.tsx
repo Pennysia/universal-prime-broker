@@ -12,7 +12,7 @@ import {
   type TokenUniverseWire,
   universeTokenHref,
 } from "./intelligence-types";
-import { MarketsHub, parseMarketsSectionFromUrl } from "./MarketsHub";
+import { buildMarketsUrl, MarketsHub, parseMarketsSectionFromUrl } from "./MarketsHub";
 import { NewsScreen } from "./NewsScreen";
 import type { LaunchpadToken } from "./types";
 
@@ -175,8 +175,8 @@ const SAMPLE_UNIVERSE: TokenUniverseWire = {
   ],
 };
 
-describe("/markets scrollable overview & /news editorial page", () => {
-  it("formats relative ages, validates URLs & cover images, and parses section anchors", () => {
+describe("/markets tabbed subpages & /news editorial page", () => {
+  it("formats relative ages, validates URLs & cover images, and parses/builds section URLs", () => {
     expect(formatRelativeAge(NOW - 30 * 60_000, NOW)).toBe("30m ago");
     expect(formatRelativeAge(NOW - 3 * 3_600_000, NOW)).toBe("3h ago");
     expect(safeHttpsHref("https://coingecko.com/news")).toBe("https://coingecko.com/news");
@@ -201,10 +201,13 @@ describe("/markets scrollable overview & /news editorial page", () => {
     expect(parseMarketsSectionFromUrl("", "#trending")).toBe("discover");
     expect(parseMarketsSectionFromUrl("", "#news")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=invalid", "")).toBeNull();
+    expect(buildMarketsUrl("overview")).toBe("/markets");
+    expect(buildMarketsUrl("discover")).toBe("/markets?tab=discover");
+    expect(buildMarketsUrl("pools")).toBe("/markets?tab=pools");
   });
 
-  it("renders all 5 curated sections together on /markets with Discover (Trending/Hot/New top 5), preview limits, and zero inline styles", () => {
-    const html = markup(
+  it("renders each /markets tab as an isolated subpage with Explore-style tablist semantics and zero inline styles", () => {
+    const overviewHtml = markup(
       <MarketsHub
         initialIntelligence={SAMPLE_INTEL}
         initialUniverse={SAMPLE_UNIVERSE}
@@ -212,48 +215,104 @@ describe("/markets scrollable overview & /news editorial page", () => {
         nowMs={NOW}
       />,
     );
-    // Scroll-to section nav
-    expect(html).toContain(">Overview</button>");
-    expect(html).toContain(">Discover</button>");
-    expect(html).toContain(">Universe</button>");
-    expect(html).toContain(">DEX Pools</button>");
-    expect(html).toContain(">News</button>");
+    // Explore-style section tablist
+    expect(overviewHtml).toContain('role="tablist"');
+    expect(overviewHtml).toContain('role="tabpanel"');
+    expect(overviewHtml).toContain(">Overview</button>");
+    expect(overviewHtml).toContain(">Discover</button>");
+    expect(overviewHtml).toContain(">Universe</button>");
+    expect(overviewHtml).toContain(">DEX Pools</button>");
+    expect(overviewHtml).toContain(">Calendar</button>");
+    expect(overviewHtml).toContain(">News</button>");
+    expect(overviewHtml).toContain('id="overview"');
+    expect(overviewHtml).toContain("Market map");
+    expect(overviewHtml).not.toContain('id="discover"');
+    expect(overviewHtml).not.toContain('id="universe"');
+    expect(overviewHtml).not.toContain('id="pools"');
+    expect(overviewHtml).not.toContain('id="news"');
+    expect(overviewHtml).not.toMatch(/ style\s*=/);
 
-    // Discover 3-column strip (Trending | Hot | New capped at top 5)
-    expect(html).toContain('id="discover"');
-    expect(html).toContain('href="/explore?tab=rankings#trending"');
-    expect(html).toContain("All trending →");
-    expect(html).toContain('href="/explore?tab=rankings#gainers"');
-    expect(html).toContain("All hot →");
-    expect(html).toContain('href="/new-tokens"');
-    expect(html).toContain("All new →");
-    expect(html).toContain("NEW1");
-    expect(html).toContain("NEW5");
-    expect(html).not.toContain("NEW6");
+    const discoverHtml = markup(
+      <MarketsHub
+        initialSection="discover"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        initialNewTokens={makeNewTokens(7)}
+        nowMs={NOW}
+      />,
+    );
+    expect(discoverHtml).toContain('id="discover"');
+    expect(discoverHtml).toContain('href="/explore?tab=rankings#trending"');
+    expect(discoverHtml).toContain("All trending →");
+    expect(discoverHtml).toContain('href="/explore?tab=rankings#gainers"');
+    expect(discoverHtml).toContain("All hot →");
+    expect(discoverHtml).toContain('href="/new-tokens"');
+    expect(discoverHtml).toContain("All new →");
+    expect(discoverHtml).toContain("NEW1");
+    expect(discoverHtml).toContain("NEW5");
+    expect(discoverHtml).not.toContain("NEW6");
+    expect(discoverHtml).not.toContain('id="overview"');
+    expect(discoverHtml).not.toMatch(/ style\s*=/);
 
-    // All 4 sections present simultaneously on /markets
-    expect(html).toContain('id="overview"');
-    expect(html).toContain("Market map");
-    expect(html).toContain('id="universe"');
-    expect(html).toContain(">20x</span>");
-    expect(html).not.toContain(">Perp<");
-    expect(html).toContain("Show all 12 tokens");
-    expect(html).toContain("ECO9");
-    expect(html).not.toContain("ECO11");
-    expect(html).toContain('id="pools"');
-    expect(html).toContain("SOL / USDC");
-    expect(html).toContain("1200B / 800S");
-    expect(html).toContain("Show all 8 pools");
-    expect(html).not.toContain("POOL7 / USDC");
-    expect(html).toContain('id="news"');
-    expect(html).toContain('href="/news"');
-    expect(html).toContain("All news →");
-    expect(html).toContain("Story 1 headline");
-    expect(html).toContain("Story 4 headline");
-    expect(html).not.toContain("Story 5 headline");
-    expect(html).not.toContain("evil.example.com");
-    expect(html).not.toContain("javascript:alert(1)");
-    expect(html).not.toMatch(/ style\s*=/);
+    const universeHtml = markup(
+      <MarketsHub
+        initialSection="universe"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(universeHtml).toContain('id="universe"');
+    expect(universeHtml).toContain(">20x</span>");
+    expect(universeHtml).not.toContain(">Perp<");
+    expect(universeHtml).toContain("ECO11");
+    expect(universeHtml).not.toContain('id="overview"');
+    expect(universeHtml).not.toMatch(/ style\s*=/);
+
+    const poolsHtml = markup(
+      <MarketsHub
+        initialSection="pools"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(poolsHtml).toContain('id="pools"');
+    expect(poolsHtml).toContain("SOL / USDC");
+    expect(poolsHtml).toContain("1200B / 800S");
+    expect(poolsHtml).toContain("POOL8 / USDC");
+    expect(poolsHtml).not.toContain('id="overview"');
+    expect(poolsHtml).not.toMatch(/ style\s*=/);
+
+    const calendarHtml = markup(
+      <MarketsHub
+        initialSection="calendar"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(calendarHtml).toContain('id="markets-panel-calendar"');
+    expect(calendarHtml).not.toContain('id="overview"');
+    expect(calendarHtml).not.toMatch(/ style\s*=/);
+
+    const newsHtml = markup(
+      <MarketsHub
+        initialSection="news"
+        initialIntelligence={SAMPLE_INTEL}
+        initialUniverse={SAMPLE_UNIVERSE}
+        nowMs={NOW}
+      />,
+    );
+    expect(newsHtml).toContain('id="news"');
+    expect(newsHtml).toContain('href="/news"');
+    expect(newsHtml).toContain("All news →");
+    expect(newsHtml).toContain("Story 1 headline");
+    expect(newsHtml).toContain("Story 6 headline");
+    expect(newsHtml).not.toContain("evil.example.com");
+    expect(newsHtml).not.toContain("javascript:alert(1)");
+    expect(newsHtml).not.toContain('id="overview"');
+    expect(newsHtml).not.toMatch(/ style\s*=/);
   });
 
   it("renders dedicated /news editorial page with all stories, publisher filters, and Back to Market link", () => {
