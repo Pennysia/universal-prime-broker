@@ -139,7 +139,7 @@ export function createMarketHealthLoader(deps: MarketHealthLoaderDeps): MarketHe
         callInteractive(cg.categories),
         callInteractive(cg.trending),
         callInteractive(cg.trendingSolanaPools),
-        deps.universe.load({ limit: 300, ...(signal ? { signal } : {}) }).catch(() => null),
+        deps.universe.load({ limit: 600, ...(signal ? { signal } : {}) }).catch(() => null),
         isSolanaBucketMode
           ? fetchCat("solana-ecosystem", 100)
           : Promise.resolve<readonly CategoryMarketCoin[]>([]),

@@ -10,6 +10,7 @@ export const IMAGE_HOSTS = [
   "https://coin-images.coingecko.com",
   "https://assets.coingecko.com",
   "https://assets.geckoterminal.com",
+  "https://assets.tokens.xyz",
 ] as const;
 
 /** Official third-party chart widget origins embedded via sandboxed iframes on `/t/[symbol]`. */

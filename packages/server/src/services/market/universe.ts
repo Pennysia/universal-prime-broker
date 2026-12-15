@@ -1,23 +1,29 @@
 /**
- * Expanded 200+ Solana ecosystem token universe loader (`GET /api/v1/tokens/universe`).
- * Merges the 67 curated `REVIEWED_TOKENS` (`tier: "reviewed"`) with the top 200 live CoinGecko
- * `solana-ecosystem` coins mapped to verified base58 Solana mints (`tier: "ecosystem"`),
- * deduplicated by mint (reviewed wins), and tagged with live perp venue availability.
+ * Expanded 400+ Solana ecosystem token universe loader (`GET /api/v1/tokens/universe`).
+ * Merges curated `REVIEWED_TOKENS` (`tier: "reviewed"`, `verified: true`), up to 500 live CoinGecko
+ * `solana-ecosystem` coins mapped to base58 Solana mints (`tier: "ecosystem"`), and optional
+ * Tokens.xyz v2 curated Solana lists when `TOKENS_XYZ_API_KEY` is configured.
  */
 import type { CoinMarketItem } from "@upb/coingecko/endpoints/markets";
 import type { EcosystemCoin } from "@upb/coingecko/endpoints/solana-universe";
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { TokenInfo, UnixMs } from "@upb/core/model/amount";
-import type { Clock } from "@upb/core/model/runtime";
+import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { SwrCacheFactory } from "../../module";
-import { resolvePerpSymbol } from "./orderbook";
+import { EMPTY_TOKENS_XYZ_CATALOG, fetchTokensXyzCatalog } from "./tokens-xyz-catalog";
+import {
+  buildEcosystemUniverseRow,
+  buildReviewedUniverseRow,
+  buildTokensXyzUniverseRow,
+  matchesUniverseQuery,
+} from "./universe-rows";
 
 const UNIVERSE_FRESH_MS = 60_000;
 const UNIVERSE_STALE_MS = 5 * 60_000;
 const UNIVERSE_BUILD_TIMEOUT_MS = 9_500;
 const PERPS_SOFT_TIMEOUT_MS = 4_000;
-const DEFAULT_LIMIT = 300;
+const DEFAULT_LIMIT = 600;
 
 function withSoftTimeout<T>(
   work: (signal: AbortSignal) => Promise<T>,
@@ -49,6 +55,7 @@ export interface UniverseToken {
   readonly symbol: string;
   readonly name: string;
   readonly tier: TokenTier;
+  readonly verified: boolean;
   readonly decimals: number | null;
   readonly program: "spl-token" | "token-2022" | null;
   readonly coingeckoId: string | null;
@@ -74,7 +81,7 @@ export interface TokenUniverseResponse {
   readonly ecosystemCount: number;
   readonly tokens: readonly UniverseToken[];
   readonly observedAt: UnixMs;
-  readonly source: "coingecko" | "catalog";
+  readonly source: "coingecko" | "coingecko+tokens.xyz" | "catalog";
 }
 
 export type PerpVenuesMapLoader = (
@@ -92,6 +99,8 @@ export interface UniverseLoaderDeps {
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
+  readonly fetch?: FetchFn;
+  readonly tokensXyzApiKey?: Secret | null;
   readonly getPerpVenues?: PerpVenuesMapLoader;
   readonly getPerpMaxLeverage?: PerpMaxLeverageMapLoader;
 }
@@ -102,37 +111,6 @@ export interface UniverseLoader {
     limit?: number;
     signal?: AbortSignal;
   }): Promise<TokenUniverseResponse>;
-}
-
-function perpLookup(
-  symbol: string,
-  perpsBySymbol: ReadonlyMap<string, readonly string[]>,
-): readonly string[] {
-  const mapped = resolvePerpSymbol(symbol);
-  const key = (mapped ?? symbol).trim().toUpperCase();
-  return perpsBySymbol.get(key) ?? [];
-}
-
-function perpLeverageLookup(
-  symbol: string,
-  leverageBySymbol: ReadonlyMap<string, number>,
-): number | null {
-  const mapped = resolvePerpSymbol(symbol);
-  const key = (mapped ?? symbol).trim().toUpperCase();
-  const raw = leverageBySymbol.get(key);
-  if (raw === undefined || !Number.isFinite(raw)) return null;
-  const floored = Math.floor(raw);
-  return floored >= 2 ? floored : null;
-}
-
-function matchesQuery(token: UniverseToken, q: string): boolean {
-  const lower = q.toLowerCase();
-  return (
-    token.symbol.toLowerCase().includes(lower) ||
-    token.name.toLowerCase().includes(lower) ||
-    token.mint === q ||
-    token.mint.toLowerCase().startsWith(lower)
-  );
 }
 
 export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
@@ -148,33 +126,30 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
     const reviewedIds = reviewed
       .map((t) => t.coingeckoId)
       .filter((id): id is string => id !== null);
+    const emptyPerps = new Map<string, readonly string[]>();
+    const emptyLev = new Map<string, number>();
+    const { getPerpVenues, getPerpMaxLeverage, tokensXyzApiKey, fetch: fetchFn } = deps;
 
-    const [ecoRes, platRes, revMarketsRes, perpsMap, perpLevMap] = await Promise.all([
+    const [ecoRes, platRes, revMarketsRes, perpsMap, perpLevMap, txyz] = await Promise.all([
       cg.solanaEcosystem ? cg.solanaEcosystem("interactive").catch(() => null) : null,
       cg.solanaPlatformIndex ? cg.solanaPlatformIndex("interactive").catch(() => null) : null,
       cg.coinMarkets && reviewedIds.length > 0
         ? cg.coinMarkets(reviewedIds, "interactive").catch(() => null)
         : null,
-      deps.getPerpVenues
-        ? withSoftTimeout(
-            (s) => deps.getPerpVenues?.(s) ?? Promise.resolve(new Map<string, readonly string[]>()),
-            PERPS_SOFT_TIMEOUT_MS,
-            new Map<string, readonly string[]>(),
-            signal,
-          )
-        : Promise.resolve(new Map<string, readonly string[]>()),
-      deps.getPerpMaxLeverage
-        ? withSoftTimeout(
-            (s) => deps.getPerpMaxLeverage?.(s) ?? Promise.resolve(new Map<string, number>()),
-            PERPS_SOFT_TIMEOUT_MS,
-            new Map<string, number>(),
-            signal,
-          )
-        : Promise.resolve(new Map<string, number>()),
+      getPerpVenues
+        ? withSoftTimeout((s) => getPerpVenues(s), PERPS_SOFT_TIMEOUT_MS, emptyPerps, signal)
+        : Promise.resolve(emptyPerps),
+      getPerpMaxLeverage
+        ? withSoftTimeout((s) => getPerpMaxLeverage(s), PERPS_SOFT_TIMEOUT_MS, emptyLev, signal)
+        : Promise.resolve(emptyLev),
+      tokensXyzApiKey != null && fetchFn !== undefined
+        ? fetchTokensXyzCatalog({ apiKey: tokensXyzApiKey, fetchFn, ...(signal ? { signal } : {}) })
+        : Promise.resolve(EMPTY_TOKENS_XYZ_CATALOG),
     ]);
 
     const ecoList: readonly EcosystemCoin[] = ecoRes?.ok ? ecoRes.value : [];
     const byCoinId = platRes?.ok ? platRes.value.byCoinId : new Map<string, string>();
+    const byMintMeta = platRes?.ok ? platRes.value.byMint : new Map();
     const revMarkets: ReadonlyMap<string, CoinMarketItem> = revMarketsRes?.ok
       ? revMarketsRes.value
       : new Map();
@@ -184,80 +159,40 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
     const seenMints = new Set<string>();
     const merged: UniverseToken[] = [];
 
-    // 1. All reviewed tokens first (reviewed wins on mint deduplication).
     for (const t of reviewed) {
       seenMints.add(t.mint);
       const m = t.coingeckoId !== null ? revMarkets.get(t.coingeckoId) : undefined;
       const eco = t.coingeckoId !== null ? ecoById.get(t.coingeckoId) : undefined;
-      const venues = perpLookup(t.symbol, perpsMap);
-      const maxPerpLeverage = perpLeverageLookup(t.symbol, perpLevMap);
-      merged.push({
-        mint: t.mint,
-        symbol: t.symbol,
-        name: t.name,
-        tier: "reviewed",
-        decimals: t.decimals,
-        program: t.program,
-        coingeckoId: t.coingeckoId,
-        logoUrl: t.logoUrl ?? eco?.logoUrl ?? null,
-        priceUsd: m?.priceUsd ?? eco?.priceUsd ?? null,
-        change1hPct: m?.change1hPct ?? eco?.change1hPct ?? null,
-        change24hPct: m?.change24hPct ?? eco?.change24hPct ?? null,
-        change7dPct: m?.change7dPct ?? eco?.change7dPct ?? null,
-        marketCapUsd: m?.marketCapUsd ?? eco?.marketCapUsd ?? null,
-        marketCapRank: eco?.marketCapRank ?? null,
-        volume24hUsd: m?.volume24hUsd ?? eco?.volume24hUsd ?? null,
-        high24hUsd: m?.high24hUsd ?? eco?.high24hUsd ?? null,
-        low24hUsd: m?.low24hUsd ?? eco?.low24hUsd ?? null,
-        sparkline7d: m?.sparkline7d ?? eco?.sparkline7d ?? null,
-        hasPerp: venues.length > 0,
-        maxPerpLeverage,
-        perpVenues: venues,
-      });
+      merged.push(buildReviewedUniverseRow(t, m, eco, perpsMap, perpLevMap));
     }
 
-    // 2. Ecosystem tokens with verified Solana mints (deduplicated against reviewed).
     let ecosystemCount = 0;
     for (const c of ecoList) {
       const solMint = byCoinId.get(c.id);
       if (solMint === undefined || seenMints.has(solMint)) continue;
       seenMints.add(solMint);
       ecosystemCount += 1;
-      const venues = perpLookup(c.symbol, perpsMap);
-      const maxPerpLeverage = perpLeverageLookup(c.symbol, perpLevMap);
-      merged.push({
-        mint: solMint,
-        symbol: c.symbol,
-        name: c.name,
-        tier: "ecosystem",
-        decimals: null,
-        program: null,
-        coingeckoId: c.id,
-        logoUrl: c.logoUrl,
-        priceUsd: c.priceUsd,
-        change1hPct: c.change1hPct,
-        change24hPct: c.change24hPct,
-        change7dPct: c.change7dPct,
-        marketCapUsd: c.marketCapUsd,
-        marketCapRank: c.marketCapRank,
-        volume24hUsd: c.volume24hUsd,
-        high24hUsd: c.high24hUsd,
-        low24hUsd: c.low24hUsd,
-        sparkline7d: c.sparkline7d,
-        hasPerp: venues.length > 0,
-        maxPerpLeverage,
-        perpVenues: venues,
-      });
+      merged.push(buildEcosystemUniverseRow(solMint, c, txyz, perpsMap, perpLevMap));
+    }
+
+    for (const t of txyz.tokens) {
+      if (seenMints.has(t.mint)) continue;
+      seenMints.add(t.mint);
+      ecosystemCount += 1;
+      const cgId = byMintMeta.get(t.mint)?.id ?? null;
+      merged.push(buildTokensXyzUniverseRow(t, cgId, perpsMap, perpLevMap));
     }
 
     const usedCg = ecoList.length > 0 || revMarkets.size > 0;
+    const source =
+      txyz.tokens.length > 0 ? "coingecko+tokens.xyz" : usedCg ? "coingecko" : "catalog";
     return {
       totalCount: merged.length,
       reviewedCount: reviewed.length,
       ecosystemCount,
       tokens: merged,
       observedAt: deps.clock.now(),
-      source: usedCg ? "coingecko" : "catalog",
+      source,
     };
   }
 
@@ -282,7 +217,8 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       const q = options.q?.trim() ?? "";
       const limit = options.limit ?? DEFAULT_LIMIT;
       if (q === "" && limit >= full.tokens.length) return full;
-      const filtered = q === "" ? full.tokens : full.tokens.filter((t) => matchesQuery(t, q));
+      const filtered =
+        q === "" ? full.tokens : full.tokens.filter((t) => matchesUniverseQuery(t, q));
       const sliced = filtered.slice(0, limit);
       const reviewedCount = sliced.filter((t) => t.tier === "reviewed").length;
       return {

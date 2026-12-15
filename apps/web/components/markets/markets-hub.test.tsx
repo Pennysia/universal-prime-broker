@@ -193,16 +193,16 @@ describe("/markets tabbed subpages & /news editorial page", () => {
     if (first !== undefined) expect(universeTokenHref(first)).toBe("/t/SOL");
     if (second !== undefined) expect(universeTokenHref(second)).toBe(`/t/${second.mint}`);
 
-    expect(parseMarketsSectionFromUrl("?tab=discover", "")).toBe("discover");
+    expect(parseMarketsSectionFromUrl("?tab=discover", "")).toBe("overview");
     expect(parseMarketsSectionFromUrl("?tab=news", "")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=universe", "")).toBe("universe");
-    expect(parseMarketsSectionFromUrl("", "#discover")).toBe("discover");
+    expect(parseMarketsSectionFromUrl("", "#discover")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#pools")).toBe("pools");
-    expect(parseMarketsSectionFromUrl("", "#trending")).toBe("discover");
+    expect(parseMarketsSectionFromUrl("", "#trending")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#news")).toBe("news");
     expect(parseMarketsSectionFromUrl("?tab=invalid", "")).toBeNull();
     expect(buildMarketsUrl("overview")).toBe("/markets");
-    expect(buildMarketsUrl("discover")).toBe("/markets?tab=discover");
+    expect(buildMarketsUrl("universe")).toBe("/markets?tab=universe");
     expect(buildMarketsUrl("pools")).toBe("/markets?tab=pools");
   });
 
@@ -215,44 +215,21 @@ describe("/markets tabbed subpages & /news editorial page", () => {
         nowMs={NOW}
       />,
     );
-    // Explore-style section tablist
+    // Explore-style section tablist (Discover removed as redundant with Explore)
     expect(overviewHtml).toContain('role="tablist"');
     expect(overviewHtml).toContain('role="tabpanel"');
     expect(overviewHtml).toContain(">Overview</button>");
-    expect(overviewHtml).toContain(">Discover</button>");
+    expect(overviewHtml).not.toContain(">Discover</button>");
     expect(overviewHtml).toContain(">Universe</button>");
     expect(overviewHtml).toContain(">DEX Pools</button>");
     expect(overviewHtml).toContain(">Calendar</button>");
     expect(overviewHtml).toContain(">News</button>");
     expect(overviewHtml).toContain('id="overview"');
     expect(overviewHtml).toContain("Market map");
-    expect(overviewHtml).not.toContain('id="discover"');
     expect(overviewHtml).not.toContain('id="universe"');
     expect(overviewHtml).not.toContain('id="pools"');
     expect(overviewHtml).not.toContain('id="news"');
     expect(overviewHtml).not.toMatch(/ style\s*=/);
-
-    const discoverHtml = markup(
-      <MarketsHub
-        initialSection="discover"
-        initialIntelligence={SAMPLE_INTEL}
-        initialUniverse={SAMPLE_UNIVERSE}
-        initialNewTokens={makeNewTokens(7)}
-        nowMs={NOW}
-      />,
-    );
-    expect(discoverHtml).toContain('id="discover"');
-    expect(discoverHtml).toContain('href="/explore?tab=rankings#trending"');
-    expect(discoverHtml).toContain("All trending →");
-    expect(discoverHtml).toContain('href="/explore?tab=rankings#gainers"');
-    expect(discoverHtml).toContain("All hot →");
-    expect(discoverHtml).toContain('href="/new-tokens"');
-    expect(discoverHtml).toContain("All new →");
-    expect(discoverHtml).toContain("NEW1");
-    expect(discoverHtml).toContain("NEW5");
-    expect(discoverHtml).not.toContain("NEW6");
-    expect(discoverHtml).not.toContain('id="overview"');
-    expect(discoverHtml).not.toMatch(/ style\s*=/);
 
     const universeHtml = markup(
       <MarketsHub

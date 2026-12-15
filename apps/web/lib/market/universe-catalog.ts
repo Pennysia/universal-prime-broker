@@ -10,8 +10,25 @@ import type { EnrichedToken } from "./catalog";
 import { categoryLabelOf, inferTokenCategory } from "./categories";
 
 /**
- * Merges the 67 curated reviewed tokens (`verified: true`) with CoinGecko's live Solana
- * ecosystem catalog (`verified: false`), deduplicated by mint so reviewed entries win.
+ * Fallback verification heuristic when an ecosystem entry does not carry an explicit server
+ * `verified` flag: established CoinGecko coins (logo + rank <= 1500, or >= $5M cap & >= $100k vol)
+ * are verified; long-tail/unranked entries stay unverified.
+ */
+export function isVerifiedUniverseToken(entry: UniverseSearchToken): boolean {
+  if (entry.tier !== "ecosystem") return true;
+  if (entry.logoUrl === null) return false;
+  if (entry.marketCapRank !== null && entry.marketCapRank <= 1500) return true;
+  return (
+    entry.marketCapUsd != null &&
+    entry.marketCapUsd >= 5_000_000 &&
+    entry.volume24hUsd != null &&
+    entry.volume24hUsd >= 100_000
+  );
+}
+
+/**
+ * Merges the 67 curated reviewed tokens (`verified: true`) with CoinGecko & Tokens.xyz live Solana
+ * ecosystem entries, deduplicated by mint so reviewed entries win.
  */
 export function mergeUniverseEnriched(
   reviewed: readonly EnrichedToken[],
@@ -81,7 +98,7 @@ export function mergeUniverseEnriched(
       sparkline7d,
       sparkline24h,
       observedAt: null,
-      verified: entry.tier !== "ecosystem",
+      verified: entry.verified ?? isVerifiedUniverseToken(entry),
     });
   }
 

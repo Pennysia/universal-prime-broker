@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cx } from "../../lib/ui/cx";
 import { formatRelativeAge } from "./intelligence-types";
 import styles from "./MacroRegime.module.css";
 import {
@@ -36,7 +37,10 @@ export function AiInsightsRail({
   const headingId = variant === "rail" ? "mh-ai-insights-h" : "news-ai-insights-h";
 
   return (
-    <section className={styles["card"]} aria-labelledby={headingId}>
+    <section
+      className={cx(styles["card"], variant === "rail" && styles["insightCardStretch"])}
+      aria-labelledby={headingId}
+    >
       <div className={styles["head"]}>
         <div className={styles["titleGroup"]}>
           <h2 id={headingId} className={styles["title"]}>
@@ -97,6 +101,24 @@ export function AiInsightsRail({
           })}
         </ul>
       )}
+
+      {variant === "rail" ? (
+        <Link href="/news?tab=insights" className={styles["insightBannerLink"]}>
+          {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
+          <img
+            src="/brand/ai-insights-banner.jpg"
+            alt=""
+            className={styles["insightBannerImg"]}
+            aria-hidden="true"
+          />
+          <span className={styles["insightBannerCaption"]}>
+            <span className={styles["insightBannerLabel"]}>Narrative Desk</span>
+            <span className={styles["insightBannerSub"]}>
+              Live CoinGecko market intelligence &amp; catalysts →
+            </span>
+          </span>
+        </Link>
+      ) : null}
     </section>
   );
 }

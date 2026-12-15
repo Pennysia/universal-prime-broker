@@ -162,7 +162,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
   gap: var(--space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .leftCol,

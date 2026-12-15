@@ -1,10 +1,11 @@
 import type { SearchableToken, TokenTier } from "./search-index";
 
 export const UNIVERSE_CACHE_TTL_MS = 5 * 60_000;
-const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=300";
+const UNIVERSE_ENDPOINT = "/api/v1/tokens/universe?limit=600";
 
 export interface UniverseSearchToken extends SearchableToken {
   readonly tier: TokenTier;
+  readonly verified?: boolean;
   readonly decimals?: number | null;
   readonly program?: "spl-token" | "token-2022" | null;
   readonly coingeckoId?: string | null;
@@ -95,6 +96,7 @@ function parseToken(raw: unknown): UniverseSearchToken | null {
     low24hUsd: finiteOrNull(row["low24hUsd"]),
     sparkline7d: sparklineOrNull(row["sparkline7d"]),
     tier,
+    ...(typeof row["verified"] === "boolean" ? { verified: row["verified"] } : {}),
     hasPerp,
     perpVenues,
     maxPerpLeverage: leverageOrNull(row["maxPerpLeverage"]),

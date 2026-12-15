@@ -10,7 +10,7 @@ import { isValidCategorySlug } from "@upb/coingecko/endpoints/market-health";
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { TokenInfo } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
-import type { Clock } from "@upb/core/model/runtime";
+import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
@@ -58,14 +58,14 @@ const universeQuerySchema: Schema<UniverseQuery> = {
       q = rawQ.trim();
     }
     const rawLimit = rec["limit"];
-    let limit = 300;
+    let limit = 600;
     if (rawLimit !== undefined) {
-      if (typeof rawLimit !== "string" || !/^\d{1,3}$/.test(rawLimit)) {
-        return { ok: false, issues: ["limit must be an integer between 1 and 500"] };
+      if (typeof rawLimit !== "string" || !/^\d{1,4}$/.test(rawLimit)) {
+        return { ok: false, issues: ["limit must be an integer between 1 and 1000"] };
       }
       const parsed = Number.parseInt(rawLimit, 10);
-      if (parsed < 1 || parsed > 500) {
-        return { ok: false, issues: ["limit must be between 1 and 500"] };
+      if (parsed < 1 || parsed > 1000) {
+        return { ok: false, issues: ["limit must be between 1 and 1000"] };
       }
       limit = parsed;
     }
@@ -141,7 +141,8 @@ export interface MarketProRoutesDeps {
   readonly cache: SwrCacheFactory;
   readonly clock: Clock;
   readonly tokens?: readonly TokenInfo[];
-  readonly fetch?: typeof globalThis.fetch;
+  readonly fetch?: FetchFn;
+  readonly tokensXyzApiKey?: Secret | null;
   readonly getPerpVenues?: PerpVenuesMapLoader;
   readonly getPerpMaxLeverage?: PerpMaxLeverageMapLoader;
 }
@@ -159,6 +160,8 @@ export function createMarketProRoutes(deps: MarketProRoutesDeps): readonly AnyRo
   });
   const universe = createUniverseLoader({
     ...common,
+    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+    ...(deps.tokensXyzApiKey === undefined ? {} : { tokensXyzApiKey: deps.tokensXyzApiKey }),
     ...(deps.getPerpVenues === undefined ? {} : { getPerpVenues: deps.getPerpVenues }),
     ...(deps.getPerpMaxLeverage === undefined
       ? {}

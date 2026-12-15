@@ -110,4 +110,41 @@ describe("coingecko solana-universe endpoints", () => {
     expect(COIN_LIST_TTL_MS).toBeLessThanOrEqual(24 * 60 * 60_000);
     expect(ECOSYSTEM_TTL_MS).toBeLessThanOrEqual(24 * 60 * 60_000);
   });
+
+  it("fetches page 2 when page 1 is full (250 coins) and deduplicates by coin id", async () => {
+    const clock = fixedClock(NOW);
+    const pagesRequested: string[] = [];
+    const call: CgCall = async (req): Promise<CgCallResult> => {
+      const page = req.query?.["page"] ?? "1";
+      pagesRequested.push(page);
+      if (page === "1") {
+        const page1 = Array.from({ length: 250 }, (_, i) => ({
+          id: `coin-${i}`,
+          symbol: `c${i}`,
+          name: `Coin ${i}`,
+          current_price: 1 + i * 0.01,
+        }));
+        return { ok: true, fetchedAt: clock.now(), json: page1 };
+      }
+      return {
+        ok: true,
+        fetchedAt: clock.now(),
+        json: [
+          { id: "coin-0", symbol: "c0", name: "Coin 0 Duplicate", current_price: 1 },
+          { id: "coin-250", symbol: "c250", name: "Coin 250", current_price: 3.5 },
+          { id: "coin-251", symbol: "c251", name: "Coin 251", current_price: 4.2 },
+        ],
+      };
+    };
+
+    const loadEco = createSolanaEcosystemLoader(call, clock);
+    const res = await loadEco("interactive");
+    expect(pagesRequested).toEqual(["1", "2"]);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value).toHaveLength(252);
+      expect(res.value[250]?.id).toBe("coin-250");
+      expect(res.value[251]?.id).toBe("coin-251");
+    }
+  });
 });

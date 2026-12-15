@@ -343,7 +343,7 @@ describe("market pro routes (intelligence, universe, profile)", () => {
     expect(fBody.totalCount).toBe(1);
     expect(fBody.tokens[0]?.symbol).toBe("ROCKET");
 
-    expect((await app.fetch("/api/v1/tokens/universe?limit=999")).status).toBe(400);
+    expect((await app.fetch("/api/v1/tokens/universe?limit=1500")).status).toBe(400);
   });
 
   it("resolves /api/v1/tokens/:key/profile by symbol, mint, and coingeckoId, and returns 404 when unknown", async () => {

@@ -1,0 +1,151 @@
+/** Pure row builders and lookup helpers for the Solana token universe (`universe.ts`). */
+import type { CoinMarketItem } from "@upb/coingecko/endpoints/markets";
+import type { EcosystemCoin } from "@upb/coingecko/endpoints/solana-universe";
+import type { TokenInfo } from "@upb/core/model/amount";
+import { resolvePerpSymbol } from "./orderbook";
+import {
+  isVerifiedEcosystemCoin,
+  type TokensXyzCatalogEntry,
+  type TokensXyzCatalogResult,
+} from "./tokens-xyz-catalog";
+import type { UniverseToken } from "./universe";
+
+export function perpLookup(
+  symbol: string,
+  perpsBySymbol: ReadonlyMap<string, readonly string[]>,
+): readonly string[] {
+  const mapped = resolvePerpSymbol(symbol);
+  const key = (mapped ?? symbol).trim().toUpperCase();
+  return perpsBySymbol.get(key) ?? [];
+}
+
+export function perpLeverageLookup(
+  symbol: string,
+  leverageBySymbol: ReadonlyMap<string, number>,
+): number | null {
+  const mapped = resolvePerpSymbol(symbol);
+  const key = (mapped ?? symbol).trim().toUpperCase();
+  const raw = leverageBySymbol.get(key);
+  if (raw === undefined || !Number.isFinite(raw)) return null;
+  const floored = Math.floor(raw);
+  return floored >= 2 ? floored : null;
+}
+
+export function matchesUniverseQuery(token: UniverseToken, q: string): boolean {
+  const lower = q.toLowerCase();
+  return (
+    token.symbol.toLowerCase().includes(lower) ||
+    token.name.toLowerCase().includes(lower) ||
+    token.mint === q ||
+    token.mint.toLowerCase().startsWith(lower)
+  );
+}
+
+export function buildReviewedUniverseRow(
+  t: TokenInfo,
+  m: CoinMarketItem | undefined,
+  eco: EcosystemCoin | undefined,
+  perpsMap: ReadonlyMap<string, readonly string[]>,
+  perpLevMap: ReadonlyMap<string, number>,
+): UniverseToken {
+  const venues = perpLookup(t.symbol, perpsMap);
+  return {
+    mint: t.mint,
+    symbol: t.symbol,
+    name: t.name,
+    tier: "reviewed",
+    verified: true,
+    decimals: t.decimals,
+    program: t.program,
+    coingeckoId: t.coingeckoId,
+    logoUrl: t.logoUrl ?? eco?.logoUrl ?? null,
+    priceUsd: m?.priceUsd ?? eco?.priceUsd ?? null,
+    change1hPct: m?.change1hPct ?? eco?.change1hPct ?? null,
+    change24hPct: m?.change24hPct ?? eco?.change24hPct ?? null,
+    change7dPct: m?.change7dPct ?? eco?.change7dPct ?? null,
+    marketCapUsd: m?.marketCapUsd ?? eco?.marketCapUsd ?? null,
+    marketCapRank: eco?.marketCapRank ?? null,
+    volume24hUsd: m?.volume24hUsd ?? eco?.volume24hUsd ?? null,
+    high24hUsd: m?.high24hUsd ?? eco?.high24hUsd ?? null,
+    low24hUsd: m?.low24hUsd ?? eco?.low24hUsd ?? null,
+    sparkline7d: m?.sparkline7d ?? eco?.sparkline7d ?? null,
+    hasPerp: venues.length > 0,
+    maxPerpLeverage: perpLeverageLookup(t.symbol, perpLevMap),
+    perpVenues: venues,
+  };
+}
+
+export function buildEcosystemUniverseRow(
+  solMint: string,
+  c: EcosystemCoin,
+  txyz: TokensXyzCatalogResult,
+  perpsMap: ReadonlyMap<string, readonly string[]>,
+  perpLevMap: ReadonlyMap<string, number>,
+): UniverseToken {
+  const venues = perpLookup(c.symbol, perpsMap);
+  return {
+    mint: solMint,
+    symbol: c.symbol,
+    name: c.name,
+    tier: "ecosystem",
+    verified: isVerifiedEcosystemCoin({
+      mint: solMint,
+      logoUrl: c.logoUrl,
+      marketCapRank: c.marketCapRank,
+      marketCapUsd: c.marketCapUsd,
+      volume24hUsd: c.volume24hUsd,
+      verifiedMints: txyz.verifiedMints,
+      flaggedMints: txyz.flaggedMints,
+    }),
+    decimals: null,
+    program: null,
+    coingeckoId: c.id,
+    logoUrl: c.logoUrl,
+    priceUsd: c.priceUsd,
+    change1hPct: c.change1hPct,
+    change24hPct: c.change24hPct,
+    change7dPct: c.change7dPct,
+    marketCapUsd: c.marketCapUsd,
+    marketCapRank: c.marketCapRank,
+    volume24hUsd: c.volume24hUsd,
+    high24hUsd: c.high24hUsd,
+    low24hUsd: c.low24hUsd,
+    sparkline7d: c.sparkline7d,
+    hasPerp: venues.length > 0,
+    maxPerpLeverage: perpLeverageLookup(c.symbol, perpLevMap),
+    perpVenues: venues,
+  };
+}
+
+export function buildTokensXyzUniverseRow(
+  t: TokensXyzCatalogEntry,
+  coingeckoId: string | null,
+  perpsMap: ReadonlyMap<string, readonly string[]>,
+  perpLevMap: ReadonlyMap<string, number>,
+): UniverseToken {
+  const venues = perpLookup(t.symbol, perpsMap);
+  return {
+    mint: t.mint,
+    symbol: t.symbol,
+    name: t.name,
+    tier: "ecosystem",
+    verified: t.verified && !t.flagged,
+    decimals: t.decimals,
+    program: null,
+    coingeckoId,
+    logoUrl: t.logoUrl,
+    priceUsd: null,
+    change1hPct: null,
+    change24hPct: null,
+    change7dPct: null,
+    marketCapUsd: null,
+    marketCapRank: t.rank,
+    volume24hUsd: null,
+    high24hUsd: null,
+    low24hUsd: null,
+    sparkline7d: null,
+    hasPerp: venues.length > 0,
+    maxPerpLeverage: perpLeverageLookup(t.symbol, perpLevMap),
+    perpVenues: venues,
+  };
+}

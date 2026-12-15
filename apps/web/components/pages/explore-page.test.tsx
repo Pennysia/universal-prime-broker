@@ -391,12 +391,13 @@ describe("Explore tokens page (/explore)", () => {
         mint: popcatMint,
         symbol: "POPCAT",
         name: "Popcat",
-        logoUrl: null,
+        logoUrl: "https://coin-images.coingecko.com/coins/images/33760/large/popcat.png",
         priceUsd: 0.42,
         change24hPct: 12.5,
         marketCapUsd: 410_000_000,
         volume24hUsd: 85_000_000,
         tier: "ecosystem",
+        verified: true,
         hasPerp: false,
         perpVenues: [],
         maxPerpLeverage: null,
@@ -412,6 +413,7 @@ describe("Explore tokens page (/explore)", () => {
         marketCapUsd: 120_000_000,
         volume24hUsd: 5_000_000,
         tier: "ecosystem",
+        verified: false,
         hasPerp: false,
         perpVenues: [],
         maxPerpLeverage: null,
@@ -436,8 +438,10 @@ describe("Explore tokens page (/explore)", () => {
     );
     expect(inferTokenCategory("JLP", "Jupiter Perps LP")).toBe("token");
     const popcat = merged.find((t) => t.mint === popcatMint);
-    expect(popcat?.verified).toBe(false);
+    const vsol = merged.find((t) => t.mint === vsolMint);
+    expect(popcat?.verified).toBe(true);
     expect(popcat?.category).toBe("meme");
+    expect(vsol?.verified).toBe(false);
 
     const verifiedOnly = filterAndOrderExploreTokens(merged, {
       feed: "all",
@@ -446,7 +450,8 @@ describe("Explore tokens page (/explore)", () => {
       sortOverride: "mcap",
       verifiedOnly: true,
     });
-    expect(verifiedOnly.some((t) => t.mint === popcatMint)).toBe(false);
-    expect(verifiedOnly.length).toBe(reviewed.length);
+    expect(verifiedOnly.some((t) => t.mint === popcatMint)).toBe(true);
+    expect(verifiedOnly.some((t) => t.mint === vsolMint)).toBe(false);
+    expect(verifiedOnly.length).toBe(reviewed.length + 1);
   });
 });

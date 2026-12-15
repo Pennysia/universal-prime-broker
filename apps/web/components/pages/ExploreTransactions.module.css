@@ -42,15 +42,53 @@
   box-shadow: var(--shadow-1);
 }
 
+.refreshIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: none;
+  transition:
+    color var(--dur-1) var(--ease),
+    background-color var(--dur-1) var(--ease);
+}
+
+.refreshIconBtn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.refreshIconBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.refreshIconSpin svg {
+  animation: txRefreshSpin 0.8s linear infinite;
+}
+
+@keyframes txRefreshSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .refreshBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
@@ -62,7 +100,6 @@
 
 .refreshBtn:hover:not(:disabled) {
   background: var(--surface);
-  border-color: var(--border-strong);
 }
 
 .refreshBtn:disabled {

@@ -50,19 +50,21 @@ export const GLOBAL_PRIMARY_SLICES: readonly SliceDef[] = [
   { categoryId: "layer-1", name: "Layer 1", industryId: "layer1" },
 ];
 
-const SOLANA_L1_SLICE: SliceDef = {
-  categoryId: "solana-l1",
-  name: "Tokens & L1",
+const SOLANA_TOKEN_SLICE: SliceDef = {
+  categoryId: "solana-token",
+  name: "Token",
   industryId: "solana",
 };
 
 export const SOLANA_SUBMARKETS: readonly SliceDef[] = [
-  SOLANA_L1_SLICE,
-  { categoryId: "solana-defi", name: "DeFi & LST", industryId: "defi" },
-  { categoryId: "solana-meme-coins", name: "Memes", industryId: "memes" },
-  { categoryId: "tokenized-stock", name: "Tokenized Stocks & RWA", industryId: "rwa-stocks" },
-  { categoryId: "stablecoins", name: "Stablecoins", industryId: "stablecoins" },
+  SOLANA_TOKEN_SLICE,
   { categoryId: "solana-wrapped", name: "Wrapped", industryId: "layer1" },
+  { categoryId: "solana-lst", name: "LST", industryId: "defi" },
+  { categoryId: "solana-meme-coins", name: "Meme", industryId: "memes" },
+  { categoryId: "tokenized-stock", name: "Stock", industryId: "rwa-stocks" },
+  { categoryId: "solana-fund", name: "Fund", industryId: "rwa-stocks" },
+  { categoryId: "solana-commodity", name: "Commodity", industryId: "rwa-stocks" },
+  { categoryId: "stablecoins", name: "Stablecoin", industryId: "stablecoins" },
 ];
 
 const SOLANA_SLICE_BY_ID = new Map(SOLANA_SUBMARKETS.map((s) => [s.categoryId, s]));
@@ -82,6 +84,8 @@ export function isStablecoinToken(symbol: string, name = ""): boolean {
   return sym.includes("USD") && (lower.includes("dollar") || lower.includes("usd"));
 }
 const WRAPPED_SYMS = new Set(["CBBTC", "WBTC", "ETH", "WETH", "ZEC", "HYPE", "TBTC", "ZBTC"]);
+const COMMODITY_SYMS = new Set(["PAXG", "XAUT", "GLDX", "SLVX", "KAG", "KAU", "XAUM", "GLD"]);
+const FUND_SYMS = new Set(["SPYX", "QQQX", "OUSG", "USDY", "TBILL", "BUIDL", "ACRED", "VBILL"]);
 const RWA_SYMS = new Set([
   "AAPLX",
   "MSFTX",
@@ -90,12 +94,9 @@ const RWA_SYMS = new Set([
   "NVDAX",
   "METAX",
   "TSLAX",
-  "SPYX",
-  "QQQX",
   "CRCLX",
   "MSTRX",
   "GMEX",
-  "GLDX",
   "NVDA",
   "TSLA",
   "AMZN",
@@ -103,19 +104,13 @@ const RWA_SYMS = new Set([
   "SKHY",
   "TTWO",
   "SPCX",
-  "ONDO",
-  "PAXG",
+  "COINX",
+  "HOODX",
+  "PLTRX",
+  "MCDX",
+  "KOX",
 ]);
-const DEFI_LST_SYMS = new Set([
-  "JUP",
-  "RAY",
-  "ORCA",
-  "KMNO",
-  "JTO",
-  "PYTH",
-  "DRIFT",
-  "MET",
-  "JLP",
+const LST_SYMS = new Set([
   "MSOL",
   "JITOSOL",
   "JUPSOL",
@@ -126,9 +121,10 @@ const DEFI_LST_SYMS = new Set([
   "BBSOL",
   "HSOL",
   "PSOL",
-  "MPLX",
-  "DBR",
-  "ORE",
+  "VSOL",
+  "HUBSOL",
+  "DFDV",
+  "STSOL",
 ]);
 const MEME_SYMS = new Set([
   "BONK",
@@ -136,7 +132,6 @@ const MEME_SYMS = new Set([
   "PENGU",
   "FARTCOIN",
   "TRUMP",
-  "PUMP",
   "POPCAT",
   "MEW",
   "BOME",
@@ -146,23 +141,31 @@ const MEME_SYMS = new Set([
   "MOODENG",
   "USELESS",
   "JELLYJELLY",
-  "BP",
   "AI16Z",
   "ACT",
   "GOAT",
   "FWOG",
+  "MELANIA",
+  "VINE",
+  "CHILLGUY",
 ]);
 
 export function classifySolanaSubmarket(symbol: string, name: string): SliceDef {
   const sym = symbol.toUpperCase();
   const lower = name.toLowerCase();
-  const get = (id: string): SliceDef => SOLANA_SLICE_BY_ID.get(id) ?? SOLANA_L1_SLICE;
+  const get = (id: string): SliceDef => SOLANA_SLICE_BY_ID.get(id) ?? SOLANA_TOKEN_SLICE;
+  if (COMMODITY_SYMS.has(sym) || lower.includes("gold") || lower.includes("silver")) {
+    return get("solana-commodity");
+  }
+  if (FUND_SYMS.has(sym) || lower.includes("etf") || lower.includes("treasury fund")) {
+    return get("solana-fund");
+  }
   if (isStablecoinToken(sym, name)) return get("stablecoins");
   if (RWA_SYMS.has(sym) || (sym.endsWith("X") && lower.includes("xstock"))) {
     return get("tokenized-stock");
   }
   if (WRAPPED_SYMS.has(sym) || lower.includes("wrapped")) return get("solana-wrapped");
-  if (DEFI_LST_SYMS.has(sym) || lower.includes("staked sol")) return get("solana-defi");
+  if (LST_SYMS.has(sym) || lower.includes("staked sol")) return get("solana-lst");
   if (
     MEME_SYMS.has(sym) ||
     lower.includes("meme") ||
@@ -171,7 +174,7 @@ export function classifySolanaSubmarket(symbol: string, name: string): SliceDef 
   ) {
     return get("solana-meme-coins");
   }
-  return SOLANA_L1_SLICE;
+  return SOLANA_TOKEN_SLICE;
 }
 
 export function isStockLikeSymbol(symbol: string): boolean {

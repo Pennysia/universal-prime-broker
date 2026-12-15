@@ -440,6 +440,72 @@
 }
 
 /* AI Insights Rail & Page list */
+.insightCardStretch {
+  height: 100%;
+}
+
+.insightBannerLink {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-height: 92px;
+  margin-top: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: #f4f6f8;
+  text-decoration: none;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.insightBannerLink:hover {
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.insightBannerImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.insightBannerLink:hover .insightBannerImg {
+  transform: scale(1.03);
+}
+
+.insightBannerCaption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  background: linear-gradient(
+    90deg,
+    rgb(14 15 19 / 0.88) 0%,
+    rgb(14 15 19 / 0.45) 65%,
+    transparent 100%
+  );
+}
+
+.insightBannerLabel {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: #ffffff;
+}
+
+.insightBannerSub {
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.78);
+}
+
 .insightList {
   display: flex;
   flex-direction: column;

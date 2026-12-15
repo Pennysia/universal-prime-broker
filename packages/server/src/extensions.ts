@@ -82,8 +82,9 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     coingecko: cgExtras,
     cache,
     clock,
-    fetch,
+    fetch: fetchFn,
     tokens: REVIEWED_TOKENS,
+    tokensXyzApiKey: ext.launchpad.tokensXyzApiKey,
     async getPerpVenues(signal) {
       const map = new Map<string, string[]>();
       for (const r of await listPerps(signal)) {

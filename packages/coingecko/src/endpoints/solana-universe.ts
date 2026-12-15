@@ -1,7 +1,7 @@
 /**
  * Solana ecosystem token universe loaders from CoinGecko:
  * - `/coins/list?include_platform=true` (TTL 6h) -> `byCoinId` and `byMint` Solana maps
- * - `/coins/markets?category=solana-ecosystem&per_page=200` (TTL 10m) -> top 200 live Solana coins
+ * - `/coins/markets?category=solana-ecosystem&per_page=250` (pages 1–2, TTL 10m) -> up to 500 live Solana coins
  * Strictly in-memory TTL cache (<= 24 h), single-flight; validates base58 Solana mints & CSP logos.
  */
 import { isAddress, type Mint, mint as toMint, type UnixMs, unixMs } from "@upb/core/model/amount";
@@ -99,19 +99,22 @@ export const coinsListRequest = (): CgCallRequest => ({
   endpoint: "CG coins/list",
 });
 
-export const solanaEcosystemRequest = (): CgCallRequest => ({
+const ECOSYSTEM_PAGE_SIZE = 250;
+const ECOSYSTEM_MAX_PAGES = 2;
+
+export const solanaEcosystemRequest = (page = 1): CgCallRequest => ({
   host: "coins",
   path: "/coins/markets",
   query: {
     vs_currency: "usd",
     category: "solana-ecosystem",
     order: "market_cap_desc",
-    per_page: "250",
-    page: "1",
+    per_page: String(ECOSYSTEM_PAGE_SIZE),
+    page: String(page),
     sparkline: "true",
     price_change_percentage: "1h,24h,7d",
   },
-  endpoint: "CG coins/markets solana-ecosystem",
+  endpoint: `CG coins/markets solana-ecosystem p${page}`,
 });
 
 /** Extracts strictly valid base58 Solana mints from `/coins/list?include_platform=true`. */
@@ -201,12 +204,30 @@ export function createSolanaEcosystemLoader(call: CgCall, clock: Clock): SolanaE
     const hit = cache.get("solana-ecosystem");
     if (hit !== undefined) return Promise.resolve({ ok: true, value: hit });
     return flight("solana-ecosystem", async () => {
-      const res = await call(solanaEcosystemRequest(), priority);
-      if (!res.ok) return { ok: false, reason: res.reason, retryAt: res.retryAt };
-      const parsed = parseSolanaEcosystem(res.json);
-      if (parsed === null) return { ok: false, reason: "bad_response", retryAt: null };
-      cache.set("solana-ecosystem", parsed, ECOSYSTEM_TTL_MS);
-      return { ok: true, value: parsed };
+      const first = await call(solanaEcosystemRequest(1), priority);
+      if (!first.ok) return { ok: false, reason: first.reason, retryAt: first.retryAt };
+      const page1 = parseSolanaEcosystem(first.json);
+      if (page1 === null) return { ok: false, reason: "bad_response", retryAt: null };
+      const merged: EcosystemCoin[] = [...page1];
+      const seen = new Set(page1.map((c) => c.id));
+      // Fetch subsequent pages only when the previous page was saturated (up to 500 coins).
+      if (page1.length >= ECOSYSTEM_PAGE_SIZE) {
+        for (let page = 2; page <= ECOSYSTEM_MAX_PAGES; page += 1) {
+          const next = await call(solanaEcosystemRequest(page), priority);
+          if (!next.ok) break;
+          const items = parseSolanaEcosystem(next.json);
+          if (items === null || items.length === 0) break;
+          for (const coin of items) {
+            if (!seen.has(coin.id)) {
+              seen.add(coin.id);
+              merged.push(coin);
+            }
+          }
+          if (items.length < ECOSYSTEM_PAGE_SIZE) break;
+        }
+      }
+      cache.set("solana-ecosystem", merged, ECOSYSTEM_TTL_MS);
+      return { ok: true, value: merged };
     });
   };
 }

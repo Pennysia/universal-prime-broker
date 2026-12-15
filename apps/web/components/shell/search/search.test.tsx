@@ -290,7 +290,7 @@ describe("lazy universe cache and merging", () => {
     let nowMs = 1_000_000;
     const mockFetch: typeof fetch = async (input) => {
       calls += 1;
-      expect(String(input)).toBe("/api/v1/tokens/universe?limit=300");
+      expect(String(input)).toBe("/api/v1/tokens/universe?limit=600");
       return new Response(
         JSON.stringify({
           tokens: [

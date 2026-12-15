@@ -277,7 +277,7 @@ describe("health-types helpers", () => {
     expect(shortSectorLabel("decentralized-exchange", "Decentralized Exchange (DEX)")).toBe("DEX");
     expect(shortSectorLabel("real-world-assets-rwa", "Real World Assets (RWA)")).toBe("RWA");
     expect(shortSectorLabel("smart-contract-platform", "Smart Contract Platform")).toBe("Smart L1");
-    expect(shortSectorLabel("tokenized-stock", "Tokenized Stock")).toBe("xStocks");
+    expect(shortSectorLabel("tokenized-stock", "Tokenized Stock")).toBe("Stock");
     expect(sectorBarScaleMax([0.4, -0.8, 1.1, 1.5, 2.2, 75.5])).toBe(2.5);
     expect(
       parseHealthParamsFromSearch("?scope=solana&submarket=decentralized-finance-defi"),

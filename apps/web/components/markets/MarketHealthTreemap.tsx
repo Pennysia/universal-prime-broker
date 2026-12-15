@@ -42,10 +42,10 @@ const SYM_CLASS = {
   none: undefined,
 } as const;
 
-function toneTextClass(val: number | null): string | undefined {
+const toneTextClass = (val: number | null) => {
   const t = pctTone(val);
   return t === "up" ? styles["toneUp"] : t === "down" ? styles["toneDown"] : styles["toneFlat"];
-}
+};
 
 function TileVisual({
   tile,
@@ -139,7 +139,7 @@ export interface MarketHealthTreemapProps {
 
 /** Center column of the Market Health Terminal: interactive graduated-shade categorized Market Map. */
 export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
-  const { groups, sectors, metric, period, activeSubmarket, loading } = props;
+  const { groups, metric, period, activeSubmarket, loading } = props;
   const [hovered, setHovered] = useState<HealthMapToken | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: MAP_W, h: MAP_H });
@@ -161,34 +161,26 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
     return () => ro.disconnect();
   }, []);
 
-  const layout = useMemo(
-    () =>
-      layoutMarketMap(groups, {
-        width: box.w,
-        height: box.h,
-        metric,
-        changeWindow: period,
-        groupHeaderH: singleCategory ? 0 : 22,
-        groupGap: singleCategory ? 0 : 8,
-        tileGap: 2,
-      }),
-    [groups, box.w, box.h, metric, period, singleCategory],
-  );
+  const layout = useMemo(() => {
+    const filtered =
+      activeSubmarket === null ? groups.filter((g) => g.id !== "stablecoins") : groups;
+    const target = filtered.length > 0 ? filtered : groups;
+    return layoutMarketMap(target, {
+      width: box.w,
+      height: box.h,
+      metric,
+      changeWindow: period,
+      groupHeaderH: singleCategory ? 0 : 22,
+      groupGap: singleCategory ? 0 : 8,
+      tileGap: 2,
+    });
+  }, [groups, activeSubmarket, box.w, box.h, metric, period, singleCategory]);
   const readout = hovered ?? layout[0]?.tiles[0]?.token ?? null;
+  const mapLabel = `Interactive market map sized by ${metric === "volume" ? "24h volume" : "market cap"} and colored by ${period} performance`;
 
   return (
     <section className={cx(styles["card"], styles["mapCard"])} aria-labelledby="mh-map-h">
-      <MarketHealthTreemapHeader
-        groups={groups}
-        metric={metric}
-        period={period}
-        activeSubmarket={activeSubmarket}
-        onMetricChange={props.onMetricChange}
-        onPeriodChange={props.onPeriodChange}
-        onSelectSubmarket={props.onSelectSubmarket}
-        onClearSubmarket={props.onClearSubmarket}
-        {...(sectors === undefined ? {} : { sectors })}
-      />
+      <MarketHealthTreemapHeader {...props} />
 
       <div ref={wrapRef} className={styles["mapCanvasWrap"]}>
         {layout.length === 0 ? (
@@ -205,7 +197,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
             viewBox={`0 0 ${box.w} ${box.h}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Interactive market map sized by ${metric === "volume" ? "24h volume" : "market cap"} and colored by ${period} performance`}
+            aria-label={mapLabel}
           >
             <defs>
               {layout.map((g) => (

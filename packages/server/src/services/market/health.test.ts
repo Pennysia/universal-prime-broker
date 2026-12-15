@@ -335,8 +335,8 @@ describe("GET /api/v1/market/health", () => {
     expect(sol.status).toBe(200);
     const solBody = (await sol.json()) as MarketHealthWire;
     expect(solBody.scope).toBe("solana");
-    expect(solBody.mapGroups.some((g) => g.id === "solana-l1")).toBe(true);
-    expect(solBody.sectors.some((s) => s.id === "solana-l1")).toBe(true);
+    expect(solBody.mapGroups.some((g) => g.id === "solana-token")).toBe(true);
+    expect(solBody.sectors.some((s) => s.id === "solana-token")).toBe(true);
 
     const rwa = await app.fetch("/api/v1/market/health?scope=rwa");
     expect(rwa.status).toBe(200);

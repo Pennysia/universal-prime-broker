@@ -8,7 +8,6 @@ import type { MarketHealthWire } from "./health-types";
 import type { MarketIntelligenceWire, TokenUniverseWire } from "./intelligence-types";
 import { MarketHealthTerminal } from "./MarketHealthTerminal";
 import { MarketsCalendarSection } from "./MarketsCalendarSection";
-import { MarketsDiscoverStrip } from "./MarketsDiscoverStrip";
 import styles from "./MarketsHub.module.css";
 import { MarketsNewsSection } from "./MarketsNewsSection";
 import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
@@ -16,13 +15,13 @@ import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
 import { RwaDeskPanel, type RwasWire } from "./RwaDeskPanel";
 import { TreasuriesPanel, type TreasuriesWire } from "./TreasuriesPanel";
-import type { LaunchpadToken, NewTokensResponse } from "./types";
+import type { LaunchpadToken } from "./types";
 
 export type { MarketsSectionId };
 
 const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   overview: "overview",
-  discover: "discover",
+  discover: "overview",
   universe: "universe",
   pools: "pools",
   rwa: "rwa",
@@ -35,7 +34,7 @@ const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
 const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#overview": "overview",
   "#health": "overview",
-  "#discover": "discover",
+  "#discover": "overview",
   "#universe": "universe",
   "#pools": "pools",
   "#rwa": "rwa",
@@ -43,7 +42,7 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#treasuries": "treasuries",
   "#calendar": "calendar",
   "#events": "calendar",
-  "#trending": "discover",
+  "#trending": "overview",
   "#movers": "overview",
   "#news": "news",
 };
@@ -82,7 +81,6 @@ export function MarketsHub({
   initialHealth,
   initialIntelligence,
   initialUniverse,
-  initialNewTokens,
   initialCalendar,
   initialRwas,
   initialTreasuries,
@@ -94,33 +92,23 @@ export function MarketsHub({
     initialIntelligence ?? null,
   );
   const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
-  const [newTokens, setNewTokens] = useState<readonly LaunchpadToken[] | null>(
-    initialNewTokens ?? null,
-  );
   const [loading, setLoading] = useState(
     initialIntelligence === undefined && initialUniverse === undefined,
-  );
-  const [loadingNew, setLoadingNew] = useState(
-    initialNewTokens === undefined &&
-      initialIntelligence === undefined &&
-      initialUniverse === undefined,
   );
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
-      setLoadingNew(true);
       setError(null);
       const init: RequestInit =
         signal === undefined
           ? { headers: { accept: "application/json" } }
           : { headers: { accept: "application/json" }, signal };
       try {
-        const [intelRes, uniRes, newRes] = await Promise.all([
+        const [intelRes, uniRes] = await Promise.all([
           fetchFn("/api/v1/market/intelligence", init).catch(() => null),
-          fetchFn("/api/v1/tokens/universe?limit=300", init).catch(() => null),
-          fetchFn("/api/v1/new-tokens?filter=all", init).catch(() => null),
+          fetchFn("/api/v1/tokens/universe?limit=600", init).catch(() => null),
         ]);
         if (signal?.aborted) return;
 
@@ -139,20 +127,11 @@ export function MarketsHub({
             loadedAny = true;
           }
         }
-        if (newRes?.ok) {
-          const body = (await newRes.json().catch(() => null)) as NewTokensResponse | null;
-          if (body !== null && Array.isArray(body.tokens)) {
-            setNewTokens(body.tokens);
-          }
-        }
         if (!loadedAny) {
           setError("Live market intelligence feeds are temporarily unavailable.");
         }
       } finally {
-        if (!signal?.aborted) {
-          setLoading(false);
-          setLoadingNew(false);
-        }
+        if (!signal?.aborted) setLoading(false);
       }
     },
     [fetchFn],
@@ -228,14 +207,6 @@ export function MarketsHub({
                 : { initialHealth: resolvedInitialHealth })}
             />
           </div>
-        ) : activeSection === "discover" ? (
-          <MarketsDiscoverStrip
-            universe={universe}
-            newTokens={newTokens}
-            loadingUniverse={loading}
-            loadingNew={loadingNew}
-            nowMs={effectiveNow}
-          />
         ) : activeSection === "universe" ? (
           <MarketsUniverseTable universe={universe} loading={loading} />
         ) : activeSection === "pools" ? (
