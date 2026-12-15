@@ -12,6 +12,7 @@ import {
   useWallets,
 } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
+import { useDeposit } from "../account/DepositProvider";
 import { WithdrawModal } from "../account/WithdrawModal";
 import { PrivyWalletButtonView } from "./PrivyWalletButtonView";
 import styles from "./Wallet.module.css";
@@ -89,6 +90,7 @@ export function WalletButton() {
   const state = useWallet();
   const wallets = useWallets();
   const auth = useWalletAuth();
+  const openSharedDeposit = useDeposit();
   const popover = usePopover({ hover: true });
   const [copied, setCopied] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
@@ -120,7 +122,8 @@ export function WalletButton() {
           }}
           onDeposit={() => {
             popover.setOpen(false);
-            setDepositOpen(true);
+            if (openSharedDeposit !== null) openSharedDeposit();
+            else setDepositOpen(true);
           }}
           onWithdraw={() => {
             popover.setOpen(false);
@@ -137,11 +140,13 @@ export function WalletButton() {
         />
         {isConnected && state.address !== null ? (
           <>
-            <DepositModal
-              open={depositOpen}
-              address={state.address}
-              onClose={() => setDepositOpen(false)}
-            />
+            {openSharedDeposit === null ? (
+              <DepositModal
+                open={depositOpen}
+                address={state.address}
+                onClose={() => setDepositOpen(false)}
+              />
+            ) : null}
             <WithdrawModal open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
           </>
         ) : null}

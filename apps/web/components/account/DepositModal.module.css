@@ -1,16 +1,20 @@
-/* Multi-rail Deposit modal: Crypto, Cash (card/Apple Pay/Google Pay via Privy), and Bank transfer. */
+/* Multi-rail Deposit sheet matching original Pennysia (OLN) design, geometry, and motion. */
 
 .dialog {
-  width: min(500px, calc(100% - 2 * var(--space-4)));
-  max-height: calc((100dvh / var(--zoom)) - 2 * var(--space-4));
+  width: min(520px, calc((100vw / var(--zoom)) - 32px));
+  max-height: calc((100dvh / var(--zoom)) - 32px);
   margin: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--raised);
   color: var(--text);
   box-shadow: var(--shadow-3);
   overflow-y: auto;
+}
+
+.dialog[open] {
+  animation: depRise var(--dur-3) var(--ease-out);
 }
 
 .dialog:focus-visible {
@@ -19,14 +23,26 @@
 
 .dialog::backdrop {
   background: var(--overlay);
-  backdrop-filter: blur(var(--overlay-blur));
+  backdrop-filter: blur(2px);
+}
+
+@keyframes depRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--space-5);
+  gap: var(--space-4);
+  padding: var(--space-6);
 }
 
 .view {
@@ -36,17 +52,17 @@
 }
 
 .viewForward {
-  animation: depSlideForward 200ms var(--ease-out) both;
+  animation: depSlideForward 220ms var(--ease-out) both;
 }
 
 .viewBack {
-  animation: depSlideBack 200ms var(--ease-out) both;
+  animation: depSlideBack 220ms var(--ease-out) both;
 }
 
 @keyframes depSlideForward {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
@@ -57,7 +73,7 @@
 @keyframes depSlideBack {
   from {
     opacity: 0;
-    transform: translateX(-16px);
+    transform: translateX(-18px);
   }
   to {
     opacity: 1;
@@ -75,7 +91,7 @@
 .headStack {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -84,12 +100,12 @@
   align-items: center;
   gap: 4px;
   align-self: flex-start;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
-  background: transparent;
+  background: none;
   color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
+  font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -106,9 +122,9 @@
 }
 
 .destRow {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -116,8 +132,8 @@
 }
 
 .destAddr {
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-mono);
@@ -129,7 +145,25 @@
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.cryptoAbout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.cryptoAboutText {
+  font-size: var(--text-sm);
   line-height: 1.4;
+  color: var(--text);
+}
+
+.mutedText {
+  color: var(--text-muted);
 }
 
 .closeBtn {
@@ -139,6 +173,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
+  margin: -6px -6px 0 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -169,22 +204,19 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  padding: 13px 14px;
+  padding: var(--space-3) 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--well);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    background-color var(--dur-1) var(--ease);
+  transition: border-color var(--dur-1) var(--ease);
 }
 
 .methodRow:hover:not(:disabled) {
   border-color: var(--border-strong);
-  background: var(--surface);
 }
 
 .methodRow:disabled {
@@ -193,12 +225,11 @@
 
 .methodIcon {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--surface);
   color: var(--text);
 }
@@ -208,13 +239,13 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .methodHead {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -231,19 +262,29 @@
 }
 
 .methodDivider {
-  width: 1px;
-  height: 13px;
-  background: var(--border);
   flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
 }
 
 .badgeStack {
+  flex: none;
   display: inline-flex;
   align-items: center;
 }
 
+.badgeStack > * {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--well);
+}
+
 .badgeStack > * + * {
-  margin-left: -4px;
+  margin-left: -6px;
+}
+
+.cryptoAbout .badgeStack > * {
+  box-shadow: 0 0 0 1.5px var(--raised);
 }
 
 .methodDetail {
@@ -254,11 +295,11 @@
 
 .methodSoon {
   flex: none;
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
 }
 
@@ -270,10 +311,10 @@
 /* Provider card grid (Deposit cash) */
 .providerGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: var(--space-2);
-  margin: 0;
-  padding: 2px;
+  margin: -3px;
+  padding: 3px;
   list-style: none;
   max-height: max(220px, calc((100dvh / var(--zoom)) - 320px));
   overflow-y: auto;
@@ -284,12 +325,12 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   height: 100%;
-  padding: 13px;
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--well);
   color: var(--text);
   font: inherit;
@@ -314,121 +355,143 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 6px;
-  width: 100%;
+  align-self: stretch;
+  margin-bottom: 6px;
 }
 
 .providerLogo {
   display: block;
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-pill);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   background: #ffffff;
   object-fit: cover;
-  border: 1px solid var(--border);
 }
 
 .providerLogoSm {
   width: 18px;
   height: 18px;
-  border: 1.5px solid var(--raised);
+  box-shadow: 0 0 0 1.5px var(--well);
 }
 
 .providerInitial {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: 15px;
   font-weight: var(--weight-bold);
+  line-height: 1;
 }
 
 .providerInitialSm {
   width: 18px;
   height: 18px;
-  font-size: 10px;
-  border: 1.5px solid var(--raised);
+  background: var(--surface-raised);
+  font-size: 9px;
+  box-shadow: 0 0 0 1.5px var(--well);
 }
 
 .providerTag {
-  padding: 2px 6px;
+  padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: var(--positive-soft);
-  color: var(--positive);
-  font-size: 10.5px;
-  font-weight: var(--weight-bold);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
 .providerName {
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .providerMethods {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.3;
 }
 
 .emptyRegion {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: var(--space-2);
 }
 
 .emptyRegionText {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text);
+  line-height: 1.45;
 }
 
 .emptyRegionMuted {
   color: var(--text-muted);
 }
 
-/* Crypto deposit screen */
-.cryptoLead {
-  display: flex;
+.lightBtn {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+  justify-content: center;
+  align-self: flex-start;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
 }
 
-.cryptoLead strong {
+.lightBtn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+}
+
+/* Crypto deposit screen: dotted QR in theme ink directly on dialog (no tile). */
+.qrWrap {
+  position: relative;
+  align-self: center;
+  width: 236px;
+  height: 236px;
+  margin: var(--space-4) 0;
   color: var(--text);
 }
 
-.qrCard {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.qrImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qrLoading {
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 
-.qrPlate {
-  width: 204px;
-  height: 204px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: #ffffff;
+.qrMark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--raised);
+  transform: translate(-50%, -50%);
 }
 
 .addressWrap {
@@ -437,25 +500,31 @@
   gap: 6px;
 }
 
+.addressHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .addressLabel {
   font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
   color: var(--text-muted);
 }
 
 .addressBtn {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
-  padding: 11px 12px;
+  padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease);
 }
 
 .addressBtn:hover {
@@ -463,11 +532,13 @@
 }
 
 .monoAddress {
+  flex: 1;
+  min-width: 0;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.45;
+  font-size: var(--text-sm);
+  line-height: 1.5;
   color: var(--text-muted);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .addressEdge {
@@ -495,6 +566,7 @@
   border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--on-primary);
+  font: inherit;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   cursor: pointer;
@@ -505,28 +577,54 @@
   border-color: var(--primary-hover);
 }
 
-.warnCallout {
+.facts {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--warn-soft);
-  color: var(--warn);
-  font-size: var(--text-xs);
-  line-height: 1.45;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.warnBody {
-  margin: 0;
-  color: var(--ink-2);
+.fact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.factIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.factGlyph {
+  justify-content: center;
+  width: 28px;
+  color: var(--text-muted);
+}
+
+.warnFact {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.warnFact .factGlyph {
+  color: var(--warn);
+}
+
+.factText {
+  font-size: var(--text-sm);
+  line-height: 1.45;
 }
 
 .trustFoot {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 6px;
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -536,7 +634,7 @@
 .trustIcon {
   flex: none;
   display: inline-flex;
-  color: var(--text-muted);
+  margin-top: 1px;
 }
 
 @media (max-width: 560px) {
@@ -545,10 +643,18 @@
   }
 
   .panel {
-    padding: var(--space-4);
+    padding: var(--space-5);
   }
 
   .providerGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .viewForward,
+  .viewBack {
+    animation: none;
   }
 }

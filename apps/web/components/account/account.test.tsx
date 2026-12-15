@@ -153,8 +153,11 @@ describe("DepositModal", () => {
     expect(cryptoOnly).toContain("Deposit crypto");
     expect(cryptoOnly).toContain(SENDER.wallet.slice(0, 4));
     expect(cryptoOnly).toContain("Copy address");
-    expect(cryptoOnly).toContain("Solana mainnet only (SOL &amp; SPL tokens).");
+    expect(cryptoOnly).toContain("Solana network only.");
+    expect(cryptoOnly).toContain("Your address");
+    expect(cryptoOnly).toContain("<circle");
     expect(cryptoOnly).toContain('viewBox="0 0 37 37"');
+    expect(cryptoOnly).toContain('viewBox="0 0 398 312"');
     expect(cryptoOnly).not.toMatch(/ style\s*=/);
 
     const fakeFunding = {

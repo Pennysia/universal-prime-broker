@@ -6,31 +6,50 @@ import type { CashProvider, FundingOutcome, WalletFunding } from "../../lib/wall
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { DepositCryptoView } from "./DepositCryptoView";
 import styles from "./DepositModal.module.css";
-import { DepositCashView, DepositIcon, DepositMethodsView } from "./DepositViews";
+import { DepositCashView, DepositIcon, DepositMethodsView, TokenBadgeStack } from "./DepositViews";
 import { useCashProviders } from "./use-cash-providers";
 
 export type DepositView = "methods" | "cash" | "crypto";
+
+/** Same-tab navigation fallback when a popup checkout window is blocked (object for test spying). */
+export const checkoutNav = {
+  sameTab(url: string): void {
+    window.location.assign(url);
+  },
+};
+
+export interface CashProvidersState {
+  readonly providers: readonly CashProvider[];
+  readonly refresh: () => Promise<readonly CashProvider[] | null>;
+  readonly getFresh: () => Promise<readonly CashProvider[] | null>;
+}
 
 export interface DepositModalProps {
   readonly open: boolean;
   readonly address: string;
   readonly onClose: () => void;
+  /** Called when a Privy funding flow fails after closing the sheet, reopening on methods. */
+  readonly onReopen?: () => void;
   /** Optional funding override (defaults to active Privy `WalletContext.auth.funding`). */
   readonly funding?: WalletFunding | null;
+  /** Optional shared provider state from `DepositProvider` (avoids redundant quote fetches). */
+  readonly providersState?: CashProvidersState;
   readonly walletName?: string | null;
   readonly initialView?: DepositView;
 }
 
 /**
- * Multi-rail Deposit `<dialog>`: Crypto (Solana QR + copy), Cash (card/Apple Pay/Google Pay via
- * Privy + Meld/Stripe/MoonPay), and Bank transfer (Bridge / Coming soon). Falls straight to Crypto
- * when no fiat funding rail is enabled.
+ * Multi-rail Deposit sheet matching the original Pennysia design: Crypto (dotted Level-H Solana QR
+ * + copy + Solana-only warning), Cash (regional Meld/Stripe/MoonPay card grid opening direct
+ * verified checkouts or Privy's embedded Stripe window), and Bank transfer (Bridge / Coming soon).
  */
 export function DepositModal({
   open,
   address,
   onClose,
+  onReopen,
   funding: fundingProp,
+  providersState,
   walletName: walletNameProp,
   initialView,
 }: DepositModalProps) {
@@ -45,12 +64,17 @@ export function DepositModal({
   const copyTimer = useRef<number | null>(null);
   const cashBusy = useRef(false);
   const titleId = useId();
+  const aboutId = useId();
 
   const [view, setView] = useState<DepositView>(initialView ?? (hasFiat ? "methods" : "crypto"));
   const [motion, setMotion] = useState<"none" | "forward" | "back">("none");
   const [working, setWorking] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { providers, refresh, getFresh } = useCashProviders(funding?.cashProviders, open);
+  const localProviders = useCashProviders(
+    providersState ? null : funding?.cashProviders,
+    providersState ? false : open,
+  );
+  const { providers, refresh, getFresh } = providersState ?? localProviders;
 
   useEffect(() => {
     if (!open) {
@@ -95,8 +119,9 @@ export function DepositModal({
     if (!flow || cashBusy.current) return;
     cashBusy.current = true;
     onClose();
-    await flow().catch(() => "failed" as const);
+    const outcome = await flow().catch(() => "failed" as const);
     cashBusy.current = false;
+    if (outcome === "failed") onReopen?.();
   };
 
   const onPickProvider = async (provider: CashProvider) => {
@@ -107,6 +132,7 @@ export function DepositModal({
       setWorking(true);
       const fresh = await getFresh();
       setWorking(false);
+      // Never let Privy silently substitute another provider if this one isn't in a fresh list.
       if (!fresh?.some((item) => item.id === provider.id)) return;
       void runPrivyFlow(() => buyCard(provider.id));
       return;
@@ -124,7 +150,7 @@ export function DepositModal({
       return;
     }
     if (popup && !popup.closed) popup.location.href = res.url;
-    else window.location.assign(res.url);
+    else checkoutNav.sameTab(res.url);
   };
 
   const onCopy = () => {
@@ -151,6 +177,7 @@ export function DepositModal({
       open
       aria-modal="true"
       aria-labelledby={titleId}
+      aria-describedby={aboutId}
       className={styles["dialog"]}
       onCancel={(e) => {
         e.preventDefault();
@@ -182,18 +209,28 @@ export function DepositModal({
               <h2 id={titleId} className={styles["title"]}>
                 {heading}
               </h2>
-              {view === "methods" ? (
-                <p className={styles["destRow"]}>
+              {view === "cash" ? (
+                <p id={aboutId} className={styles["subtitle"]}>
+                  Choose who processes your card. You&apos;ll set the amount on their page.
+                </p>
+              ) : view === "methods" ? (
+                <p id={aboutId} className={styles["destRow"]}>
                   <span>To {walletName}</span>
                   <span className={styles["destAddr"]}>
                     {address.slice(0, 4)}…{address.slice(-4)}
                   </span>
                 </p>
-              ) : view === "cash" ? (
-                <p className={styles["subtitle"]}>
-                  Choose who processes your card. You&apos;ll set the amount on their page.
+              ) : (
+                <p id={aboutId} className={styles["cryptoAbout"]}>
+                  <TokenBadgeStack />
+                  <span className={styles["cryptoAboutText"]}>
+                    <strong>SOL and every Solana token</strong>{" "}
+                    <span className={styles["mutedText"]}>
+                      arrive here, usually within seconds.
+                    </span>
+                  </span>
                 </p>
-              ) : null}
+              )}
             </div>
             <button
               type="button"

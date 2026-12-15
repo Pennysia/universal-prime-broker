@@ -5,52 +5,74 @@
  */
 
 export interface QrMatrix {
-  readonly version: 3 | 4;
+  readonly version: 3 | 4 | 5 | 6;
   readonly size: number;
   /** Row-major boolean grid (`size * size`): true = dark module. */
   readonly modules: readonly boolean[];
 }
 
+type BlockGroup = readonly [count: number, dataCodewords: number];
+
 interface VersionSpec {
-  readonly version: 3 | 4;
+  readonly version: 3 | 4 | 5 | 6;
   readonly size: number;
-  readonly dataCodewords: number;
-  readonly ecCodewords: number;
+  readonly ecCodewordsPerBlock: number;
+  readonly blocks: readonly BlockGroup[];
   readonly maxBytes: number;
   readonly alignCenter: number;
+  readonly formatData: number;
 }
 
-const VERSION_3_L: VersionSpec = {
-  version: 3,
-  size: 29,
-  dataCodewords: 55,
-  ecCodewords: 15,
-  maxBytes: 53,
-  alignCenter: 22,
-};
+const mkSpec = (
+  version: 3 | 4 | 5 | 6,
+  size: number,
+  ecCodewordsPerBlock: number,
+  blocks: readonly BlockGroup[],
+  maxBytes: number,
+  alignCenter: number,
+  formatData: number,
+): VersionSpec => ({
+  version,
+  size,
+  ecCodewordsPerBlock,
+  blocks,
+  maxBytes,
+  alignCenter,
+  formatData,
+});
 
-const VERSION_4_L: VersionSpec = {
-  version: 4,
-  size: 33,
-  dataCodewords: 80,
-  ecCodewords: 20,
-  maxBytes: 78,
-  alignCenter: 26,
-};
+const VERSION_3_L = mkSpec(3, 29, 15, [[1, 55]], 53, 22, 0b01000);
+const VERSION_4_L = mkSpec(4, 33, 20, [[1, 80]], 78, 26, 0b01000);
+/** ISO/IEC 18004 Table 9: Level-H (30% ECC) for dotted QR with center Solana mark. */
+const VERSION_5_H = mkSpec(
+  5,
+  37,
+  22,
+  [
+    [2, 11],
+    [2, 12],
+  ],
+  44,
+  30,
+  0b10000,
+);
+const VERSION_6_H = mkSpec(6, 41, 28, [[4, 15]], 58, 34, 0b10000);
 
-/** Level L (01) + Mask 0 (000) -> 5-bit data 0b01000. */
-const FORMAT_DATA_L_MASK0 = 0b01000;
 const FORMAT_BCH_POLY = 0b10100110111;
 const FORMAT_MASK = 0b101010000010010;
 const GF_PRIM = 0x11d;
 
-/** Computes the 15-bit BCH(15,5) masked format word (0x77C4 for Level L, Mask 0). */
-export function qrFormatBitsLMask0(): number {
-  let rem = FORMAT_DATA_L_MASK0 << 10;
+function qrFormatBits(formatData: number): number {
+  let rem = formatData << 10;
   for (let bit = 14; bit >= 10; bit -= 1) {
     if (((rem >> bit) & 1) !== 0) rem ^= FORMAT_BCH_POLY << (bit - 10);
   }
-  return ((FORMAT_DATA_L_MASK0 << 10) | rem) ^ FORMAT_MASK;
+  return ((formatData << 10) | rem) ^ FORMAT_MASK;
+}
+
+/** Computes the 15-bit BCH(15,5) masked format word (0x77C4 for Level L, Mask 0). */
+export function qrFormatBitsLMask0(): number {
+  return qrFormatBits(0b01000);
 }
 
 function gfMul(a: number, b: number): number {
@@ -162,42 +184,52 @@ function drawAlignment(grid: Uint8Array, reserved: Uint8Array, size: number, cen
   }
 }
 
-function drawFormatInfo(grid: Uint8Array, reserved: Uint8Array, size: number): void {
-  const fmt = qrFormatBitsLMask0();
-  // Format bit order around top-left finder (bits 14..0).
+function drawFormatInfo(
+  grid: Uint8Array,
+  reserved: Uint8Array,
+  size: number,
+  formatData: number,
+): void {
+  const fmt = qrFormatBits(formatData);
   const tlCols = [0, 1, 2, 3, 4, 5, 7, 8, 8, 8, 8, 8, 8, 8, 8] as const;
   const tlRows = [8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 4, 3, 2, 1, 0] as const;
   for (let i = 0; i < 15; i += 1) {
     const dark = ((fmt >> (14 - i)) & 1) === 1;
     setModule(grid, reserved, size, tlRows[i] ?? 0, tlCols[i] ?? 0, dark);
-    if (i < 7) {
-      setModule(grid, reserved, size, size - 1 - i, 8, dark);
-    } else {
-      setModule(grid, reserved, size, 8, size - 15 + i, dark);
-    }
+    if (i < 7) setModule(grid, reserved, size, size - 1 - i, 8, dark);
+    else setModule(grid, reserved, size, 8, size - 15 + i, dark);
   }
 }
 
-/** Encodes UTF-8 text (1..78 bytes) into a QR Version 3-L or 4-L matrix. */
-export function encodeQrMatrix(text: string): QrMatrix {
-  const payload = new TextEncoder().encode(text);
-  if (payload.length === 0) throw new RangeError("qr: text must not be empty");
-  const spec =
-    payload.length <= VERSION_3_L.maxBytes
-      ? VERSION_3_L
-      : payload.length <= VERSION_4_L.maxBytes
-        ? VERSION_4_L
-        : null;
-  if (spec === null) {
-    throw new RangeError(`qr: payload too long (${payload.length} > ${VERSION_4_L.maxBytes})`);
+function buildInterleavedStream(payload: Uint8Array, spec: VersionSpec): Uint8Array {
+  const totalData = spec.blocks.reduce((sum, [count, cw]) => sum + count * cw, 0);
+  const raw = encodeDataCodewords(payload, totalData);
+  const dataBlocks: Uint8Array[] = [];
+  const ecBlocks: Uint8Array[] = [];
+  let offset = 0;
+  for (const [count, cw] of spec.blocks) {
+    for (let b = 0; b < count; b += 1) {
+      const slice = raw.subarray(offset, offset + cw);
+      offset += cw;
+      dataBlocks.push(slice);
+      ecBlocks.push(rsRemainder(slice, spec.ecCodewordsPerBlock));
+    }
   }
+  const maxDataLen = Math.max(...dataBlocks.map((b) => b.length));
+  const out: number[] = [];
+  for (let i = 0; i < maxDataLen; i += 1) {
+    for (const block of dataBlocks) {
+      if (i < block.length) out.push(block[i] ?? 0);
+    }
+  }
+  for (let i = 0; i < spec.ecCodewordsPerBlock; i += 1) {
+    for (const block of ecBlocks) out.push(block[i] ?? 0);
+  }
+  return new Uint8Array(out);
+}
 
-  const data = encodeDataCodewords(payload, spec.dataCodewords);
-  const ec = rsRemainder(data, spec.ecCodewords);
-  const stream = new Uint8Array(data.length + ec.length);
-  stream.set(data, 0);
-  stream.set(ec, data.length);
-
+function encodeWithSpec(payload: Uint8Array, spec: VersionSpec): QrMatrix {
+  const stream = buildInterleavedStream(payload, spec);
   const { size } = spec;
   const grid = new Uint8Array(size * size);
   const reserved = new Uint8Array(size * size);
@@ -212,7 +244,7 @@ export function encodeQrMatrix(text: string): QrMatrix {
     setModule(grid, reserved, size, i, 6, i % 2 === 0);
   }
   setModule(grid, reserved, size, size - 8, 8, true);
-  drawFormatInfo(grid, reserved, size);
+  drawFormatInfo(grid, reserved, size, spec.formatData);
 
   let bitIndex = 0;
   const totalBits = stream.length * 8;
@@ -238,6 +270,27 @@ export function encodeQrMatrix(text: string): QrMatrix {
   }
 
   return { version: spec.version, size, modules: Array.from(grid, (v) => v === 1) };
+}
+
+function encodeBySpecs(text: string, first: VersionSpec, second: VersionSpec): QrMatrix {
+  const payload = new TextEncoder().encode(text);
+  if (payload.length === 0) throw new RangeError("qr: text must not be empty");
+  const spec =
+    payload.length <= first.maxBytes ? first : payload.length <= second.maxBytes ? second : null;
+  if (spec === null) {
+    throw new RangeError(`qr: payload too long (${payload.length} > ${second.maxBytes})`);
+  }
+  return encodeWithSpec(payload, spec);
+}
+
+/** Encodes UTF-8 text (1..78 bytes) into a QR Version 3-L or 4-L matrix. */
+export function encodeQrMatrix(text: string): QrMatrix {
+  return encodeBySpecs(text, VERSION_3_L, VERSION_4_L);
+}
+
+/** Encodes UTF-8 text (1..58 bytes) into a Level-H QR matrix (30% recovery for center logos). */
+export function encodeQrMatrixH(text: string): QrMatrix {
+  return encodeBySpecs(text, VERSION_5_H, VERSION_6_H);
 }
 
 /** Reads module darkness at `(row, col)`. Returns false if out of bounds. */

@@ -58,7 +58,7 @@ function ProviderBadge({
   readonly name: string;
   readonly small?: boolean;
 }) {
-  const px = small ? 18 : 34;
+  const px = small ? 18 : 36;
   if (PROVIDER_LOGO_IDS.has(id)) {
     return (
       // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
@@ -134,15 +134,15 @@ function MethodRow({
           {icon}
         </span>
         <span className={styles["methodText"]}>
-          <span className={styles["methodHead"]}>
+          {badges ? (
+            <span className={styles["methodHead"]}>
+              <span className={styles["methodTitle"]}>{title}</span>
+              <span className={styles["methodDivider"]} aria-hidden="true" />
+              {badges}
+            </span>
+          ) : (
             <span className={styles["methodTitle"]}>{title}</span>
-            {badges ? (
-              <>
-                <span className={styles["methodDivider"]} aria-hidden="true" />
-                {badges}
-              </>
-            ) : null}
-          </span>
+          )}
           <span className={styles["methodDetail"]}>{detail}</span>
         </span>
         {soon ? (
@@ -245,12 +245,12 @@ export function DepositCashView({
   return (
     <>
       {providers.length === 0 ? (
-        <div className={styles["emptyRegion"]} role="status">
-          <p className={styles["emptyRegionText"]}>
+        <div className={styles["emptyRegion"]}>
+          <p className={styles["emptyRegionText"]} role="status">
             <strong>No card provider serves your region right now.</strong>{" "}
             <span className={styles["emptyRegionMuted"]}>You can deposit crypto instead.</span>
           </p>
-          <button type="button" className={styles["primaryBtn"]} onClick={onSwitchCrypto}>
+          <button type="button" className={styles["lightBtn"]} onClick={onSwitchCrypto}>
             Deposit crypto
           </button>
         </div>

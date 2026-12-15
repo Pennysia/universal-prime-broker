@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { DepositProvider } from "../components/account/DepositProvider";
 import { AppHeader } from "../components/shell/AppHeader";
 import headerStyles from "../components/shell/AppHeader.module.css";
 import { HapticFeedback } from "../components/shell/HapticFeedback";
@@ -90,10 +91,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ApiProvider>
           {appId !== null ? (
             <PrivyWalletProvider appId={appId} nonce={nonce} fundingConfig={fundingConfig}>
-              {content}
+              <DepositProvider>{content}</DepositProvider>
             </PrivyWalletProvider>
           ) : (
-            <WalletProvider>{content}</WalletProvider>
+            <WalletProvider>
+              <DepositProvider>{content}</DepositProvider>
+            </WalletProvider>
           )}
         </ApiProvider>
       </body>

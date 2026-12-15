@@ -11,6 +11,7 @@ import { shortAddress } from "../../lib/ui/links";
 import type { WalletState } from "../../lib/wallet/store";
 import { useWallet } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
+import { useDeposit } from "../account/DepositProvider";
 import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
 import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
@@ -118,6 +119,7 @@ export function PortfolioView(props: PortfolioViewProps) {
   }, [connectedAddress, fetchPerps]);
 
   const liveBookmarks = useBookmarks();
+  const openSharedDeposit = useDeposit();
   const bookmarkIds = initialBookmarks ?? liveBookmarks.ids;
   const marketRows = market.data?.tokens ?? initialMarket;
   const enriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
@@ -199,7 +201,10 @@ export function PortfolioView(props: PortfolioViewProps) {
         perpPositionsCount={perpPositionsCount}
         savedTokens={savedTokens}
         onToggleBookmark={(mint) => liveBookmarks.toggle(mint)}
-        onDeposit={() => setDepositOpen(true)}
+        onDeposit={() => {
+          if (openSharedDeposit !== null) openSharedDeposit();
+          else setDepositOpen(true);
+        }}
         onWithdraw={() => setWithdrawOpen(true)}
       />
 
@@ -276,11 +281,13 @@ export function PortfolioView(props: PortfolioViewProps) {
 
       {connectedAddress !== null ? (
         <>
-          <DepositModal
-            open={depositOpen}
-            address={connectedAddress}
-            onClose={() => setDepositOpen(false)}
-          />
+          {openSharedDeposit === null ? (
+            <DepositModal
+              open={depositOpen}
+              address={connectedAddress}
+              onClose={() => setDepositOpen(false)}
+            />
+          ) : null}
           <WithdrawModal open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
         </>
       ) : null}

@@ -162,6 +162,11 @@ export function usePrivyFunding(
       const url = verifyCheckoutUrl(session.url);
       if (url === null) return { ok: false, reason: "failed" };
       if (verifyCheckoutDestination(url, addr) === "no") {
+        // biome-ignore lint/suspicious/noConsole: only diagnostic record of a refused checkout URL.
+        console.warn(
+          "[deposit] refused a checkout not to this wallet as USDC on Solana:",
+          provider,
+        );
         return { ok: false, reason: "failed" };
       }
       return { ok: true, url };

@@ -74,7 +74,10 @@ const USER_EXIT_MESSAGES: ReadonlySet<string> = new Set([
 
 export function classifyFundingError(err: unknown): "closed" | "failed" {
   const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-  return USER_EXIT_MESSAGES.has(msg) ? "closed" : "failed";
+  if (USER_EXIT_MESSAGES.has(msg)) return "closed";
+  // biome-ignore lint/suspicious/noConsole: only diagnostic trace when Privy's flow fails (no UI banner).
+  console.warn("[deposit] Privy's funding flow failed:", msg || err);
+  return "failed";
 }
 
 /** Only `"confirmed"` counts as done; `"submitted"` on popup close is treated as `"closed"`. */
