@@ -3,8 +3,9 @@
  * with strict validation, deterministic timeouts, and in-memory SWR caching (<= 24 h).
  * Fails closed on malformed payloads or upstream errors; never caches failures.
  */
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
-import { isAddress, type Mint, type TokenInfo, unixMs } from "@upb/core/model/amount";
+import { isAddress, type Mint, type TokenInfo } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
@@ -19,12 +20,23 @@ import {
   parsePosNumber,
   resolveOnchainEndpoint,
 } from "./http";
-import type {
-  TokenPoolInfo,
-  TokenPoolsResponse,
-  TokenTradeInfo,
-  TokenTradesResponse,
-} from "./types";
+import {
+  parsePoolTrades,
+  parseTradesScope,
+  type ScopedTokenTradesResponse,
+  type TradesLoadOptions,
+  type TradesScope,
+  tryLoadAllPoolsTrades,
+} from "./pools-scope";
+import type { TokenPoolInfo, TokenPoolsResponse } from "./types";
+
+export {
+  parsePoolTrades,
+  parseTradesScope,
+  type ScopedTokenTradesResponse,
+  type TradesLoadOptions,
+  type TradesScope,
+};
 
 export const POOLS_FRESH_MS = 5 * 60_000;
 export const POOLS_STALE_MS = 60 * 60_000;
@@ -34,7 +46,6 @@ export const TRADES_STALE_MS = 15 * 60_000;
 const NETWORK_PREFIX = "solana_";
 const MAX_POOLS = 10;
 const MAX_TRADES = 50;
-const DECIMAL_AMOUNT = /^\d+(?:\.\d+)?$/;
 
 function relationId(rel: Record<string, unknown> | null, name: string): string | null {
   return asNonEmptyString(asRecord(asRecord(rel?.[name])?.["data"])?.["id"]);
@@ -113,75 +124,8 @@ export function parseTokenPools(
   return pools.slice(0, max);
 }
 
-/**
- * Parses GeckoTerminal `/pools/{pool}/trades` strictly for trades involving `mint`.
- * Returns null if the response envelope or any item lacks valid attributes. Skips anomalous
- * trades and derives `priceUsd` strictly from reported USD volume and token amount.
- */
-export function parsePoolTrades(
-  json: unknown,
-  mint: Mint,
-  poolAddress: string,
-  max = MAX_TRADES,
-): TokenTradeInfo[] | null {
-  const data = asRecord(json)?.["data"];
-  if (!Array.isArray(data)) return null;
-
-  const trades: TokenTradeInfo[] = [];
-  for (const item of data) {
-    const attrs = asRecord(asRecord(item)?.["attributes"]);
-    if (attrs === null) return null;
-    if (attrs["is_anomalous"] === true) continue;
-
-    const fromMint = asNonEmptyString(attrs["from_token_address"]);
-    const toMint = asNonEmptyString(attrs["to_token_address"]);
-    if (fromMint === null || toMint === null || !isAddress(fromMint) || !isAddress(toMint)) {
-      continue;
-    }
-
-    const side: "buy" | "sell" | null = fromMint === mint ? "sell" : toMint === mint ? "buy" : null;
-    const txHash = asNonEmptyString(attrs["tx_hash"]);
-    const timestamp = asNonEmptyString(attrs["block_timestamp"]);
-    const fromAmount = asNonEmptyString(attrs["from_token_amount"]);
-    const toAmount = asNonEmptyString(attrs["to_token_amount"]);
-    if (
-      side === null ||
-      txHash === null ||
-      timestamp === null ||
-      fromAmount === null ||
-      toAmount === null ||
-      !DECIMAL_AMOUNT.test(fromAmount) ||
-      !DECIMAL_AMOUNT.test(toAmount)
-    ) {
-      continue;
-    }
-
-    const parsedMs = Date.parse(timestamp);
-    if (!Number.isFinite(parsedMs) || parsedMs <= 0) continue;
-
-    const volumeUsd = parseNonNegNumber(attrs["volume_in_usd"]);
-    const tokenQty = parsePosNumber(side === "sell" ? fromAmount : toAmount);
-    const derived =
-      volumeUsd !== null && volumeUsd > 0 && tokenQty !== null ? volumeUsd / tokenQty : null;
-
-    trades.push({
-      txHash,
-      blockTime: unixMs(Math.floor(parsedMs / 1000) * 1000),
-      side,
-      volumeUsd,
-      priceUsd: derived !== null && Number.isFinite(derived) ? derived : null,
-      fromAmount,
-      toAmount,
-      poolAddress,
-    });
-  }
-
-  trades.sort((a, b) => b.blockTime - a.blockTime);
-  return trades.slice(0, max);
-}
-
 export interface PoolsServiceDeps {
-  coingecko: Pick<CoinGecko, "plan">;
+  coingecko: Pick<CoinGecko, "plan"> & Partial<Pick<CoinGeckoExtras, "solanaTokenTrades">>;
   coingeckoKey?: Secret | null;
   fetch: FetchFn;
   cache: SwrCacheFactory;
@@ -193,7 +137,10 @@ export interface PoolsServiceDeps {
 
 export interface PoolsService {
   pools(mint: Mint, signal?: AbortSignal): Promise<TokenPoolsResponse>;
-  trades(mint: Mint, signal?: AbortSignal): Promise<TokenTradesResponse>;
+  trades(
+    mint: Mint,
+    signalOrOptions?: AbortSignal | TradesLoadOptions,
+  ): Promise<ScopedTokenTradesResponse>;
 }
 
 function upstreamError(message: string, reason: string): ApiError {
@@ -218,7 +165,7 @@ export function createPoolsService(deps: PoolsServiceDeps): PoolsService {
     staleMs: POOLS_STALE_MS,
     maxEntries: 500,
   });
-  const tradesCache = deps.cache.create<TokenTradesResponse>("market.trades", {
+  const tradesCache = deps.cache.create<ScopedTokenTradesResponse>("market.trades", {
     freshMs: TRADES_FRESH_MS,
     staleMs: TRADES_STALE_MS,
     maxEntries: 500,
@@ -257,10 +204,33 @@ export function createPoolsService(deps: PoolsServiceDeps): PoolsService {
 
   return {
     pools: loadPools,
-    async trades(mint, signal) {
-      return tradesCache.get(mint, async (cacheSignal) => {
+    async trades(mint, signalOrOptions) {
+      const opts =
+        signalOrOptions instanceof AbortSignal
+          ? { scope: "pool" as const, signal: signalOrOptions }
+          : (signalOrOptions ?? {});
+      const requestedScope: TradesScope = opts.scope ?? "pool";
+      const cacheKey = requestedScope === "all-pools" ? `${mint}:all-pools` : mint;
+      return tradesCache.get(cacheKey, async (cacheSignal) => {
         const combined =
-          signal === undefined ? cacheSignal : AbortSignal.any([signal, cacheSignal]);
+          opts.signal === undefined ? cacheSignal : AbortSignal.any([opts.signal, cacheSignal]);
+        let scopeFallbackReason: string | null = null;
+        if (requestedScope === "all-pools") {
+          const allRes = await tryLoadAllPoolsTrades(coingecko.solanaTokenTrades, mint, MAX_TRADES);
+          if (allRes.ok) {
+            return {
+              mint,
+              poolAddress: null,
+              trades: allRes.trades,
+              source: "geckoterminal",
+              observedAt: allRes.observedAt,
+              scope: "all-pools",
+              requestedScope: "all-pools",
+              scopeFallbackReason: null,
+            };
+          }
+          scopeFallbackReason = allRes.reason;
+        }
         let poolAddress = pinnedByMint.get(mint) ?? null;
         if (poolAddress === null) {
           poolAddress = (await loadPools(mint, combined)).pools[0]?.address ?? null;
@@ -272,13 +242,25 @@ export function createPoolsService(deps: PoolsServiceDeps): PoolsService {
             trades: [],
             source: "geckoterminal",
             observedAt: clock.now(),
+            scope: "pool",
+            requestedScope,
+            scopeFallbackReason,
           };
         }
         const res = await fetchOnchain(`/networks/solana/pools/${poolAddress}/trades`, combined);
         if (!res.ok) throw upstreamError("pool trades unavailable", res.reason);
         const trades = parsePoolTrades(res.json, mint, poolAddress);
         if (trades === null) throw upstreamError("malformed trades response", "bad_response");
-        return { mint, poolAddress, trades, source: "geckoterminal", observedAt: clock.now() };
+        return {
+          mint,
+          poolAddress,
+          trades,
+          source: "geckoterminal",
+          observedAt: clock.now(),
+          scope: "pool",
+          requestedScope,
+          scopeFallbackReason,
+        };
       });
     },
   };

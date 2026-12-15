@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { cx } from "../../../lib/ui/cx";
 import styles from "./Depth.module.css";
+import type { ChartScope } from "./MultiRangeChartScope";
 import { CHART_RANGES, type ChartEngine, type ChartMode, type ChartRange } from "./types";
 
 export const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
@@ -25,9 +26,13 @@ export interface ChartToolbarProps {
   readonly range: ChartRange;
   readonly engine: ChartEngine;
   readonly mode: ChartMode;
+  readonly scope?: ChartScope;
+  readonly effectiveScope?: ChartScope;
+  readonly scopeFallbackReason?: string | null;
   readonly orderbookOpen: boolean;
   readonly onRangeChange: (next: ChartRange) => void;
   readonly onPreviewRange?: (next: ChartRange) => void;
+  readonly onScopeChange?: (next: ChartScope) => void;
   readonly onEngineChange: (next: ChartEngine) => void;
   readonly onModeChange: (next: ChartMode) => void;
   readonly onToggleOrderbook: () => void;
@@ -38,13 +43,22 @@ export function ChartToolbar({
   range,
   engine,
   mode,
+  scope = "pool",
+  effectiveScope = "pool",
+  scopeFallbackReason = null,
   orderbookOpen,
   onRangeChange,
   onPreviewRange,
+  onScopeChange,
   onEngineChange,
   onModeChange,
   onToggleOrderbook,
 }: ChartToolbarProps) {
+  const showFallback =
+    engine === "pennysia" &&
+    scope === "all-pools" &&
+    effectiveScope === "pool" &&
+    scopeFallbackReason !== null;
   return (
     <div className={styles["chartToolbar"]}>
       <div className={styles["toolbarLeft"]}>
@@ -64,6 +78,37 @@ export function ChartToolbar({
             </button>
           ))}
         </div>
+
+        {engine === "pennysia" && onScopeChange !== undefined ? (
+          <fieldset className={styles["scopeGroup"]} aria-label="Chart liquidity scope">
+            <legend className={styles["srOnly"]}>Chart liquidity scope</legend>
+            <button
+              type="button"
+              className={cx(styles["scopeBtn"], scope === "pool" && styles["scopeBtnOn"])}
+              aria-pressed={scope === "pool"}
+              onClick={() => onScopeChange("pool")}
+            >
+              Pool
+            </button>
+            <button
+              type="button"
+              className={cx(styles["scopeBtn"], scope === "all-pools" && styles["scopeBtnOn"])}
+              aria-pressed={scope === "all-pools"}
+              onClick={() => onScopeChange("all-pools")}
+            >
+              All Pools
+            </button>
+          </fieldset>
+        ) : null}
+
+        {showFallback ? (
+          <span
+            className={styles["scopeFallback"]}
+            title={`All Pools unavailable (${scopeFallbackReason}); showing primary pool.`}
+          >
+            Pool fallback
+          </span>
+        ) : null}
       </div>
 
       <div className={styles["toolbarRight"]}>

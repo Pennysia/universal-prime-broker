@@ -18,14 +18,16 @@ import {
   sliceForRange,
   toPriceCandles,
 } from "./chart-parse";
-import { DEFAULT_UPSTREAM_TIMEOUT_MS, fetchJsonWithTimeout, resolveOnchainEndpoint } from "./http";
 import {
-  type CandlePoint,
-  CHART_RANGES,
-  type ChartMetric,
-  type ChartRange,
-  type TokenChartResponse,
-} from "./types";
+  type ChartScope,
+  parseChartScope,
+  type ScopedTokenChartResponse,
+  tryLoadTokenWideOhlcv,
+} from "./chart-scope";
+import { DEFAULT_UPSTREAM_TIMEOUT_MS, fetchJsonWithTimeout, resolveOnchainEndpoint } from "./http";
+import { type CandlePoint, CHART_RANGES, type ChartMetric, type ChartRange } from "./types";
+
+export { type ChartScope, parseChartScope, type ScopedTokenChartResponse };
 
 const MAX_CACHE_ENTRIES = 250;
 const MIN_HISTORY_BY_RANGE: Partial<Record<ChartRange, number>> = { "1Y": 180, ALL: 365 };
@@ -35,7 +37,9 @@ const unavailableChart = (
   range: ChartRange,
   poolAddress: string | null,
   reason: string,
-): TokenChartResponse => ({
+  requestedScope: ChartScope = "pool",
+  scopeFallbackReason: string | null = null,
+): ScopedTokenChartResponse => ({
   mint,
   range,
   poolAddress,
@@ -43,6 +47,9 @@ const unavailableChart = (
   source: null,
   observedAt: null,
   reason,
+  scope: "pool",
+  requestedScope,
+  scopeFallbackReason,
 });
 
 class ChartLoadError extends Error {
@@ -56,11 +63,13 @@ class ChartLoadError extends Error {
 
 export interface ChartLoadOptions {
   metric?: ChartMetric;
+  scope?: ChartScope;
   signal?: AbortSignal;
 }
 
 export interface ChartLoaderDeps {
-  coingecko: Pick<CoinGecko, "plan" | "tokenPools"> & Partial<Pick<CoinGeckoExtras, "marketChart">>;
+  coingecko: Pick<CoinGecko, "plan" | "tokenPools"> &
+    Partial<Pick<CoinGeckoExtras, "marketChart" | "solanaTokenOhlcv">>;
   coingeckoKey?: Secret | null;
   fetch: FetchFn;
   cache: SwrCacheFactory;
@@ -76,7 +85,7 @@ export interface ChartLoader {
     mint: Mint,
     range: ChartRange,
     signalOrOptions?: AbortSignal | ChartLoadOptions,
-  ): Promise<TokenChartResponse>;
+  ): Promise<ScopedTokenChartResponse>;
 }
 
 export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
@@ -91,12 +100,12 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
     if (token.coingeckoId !== null) cgIdByMint.set(token.mint, token.coingeckoId);
   }
 
-  const caches = new Map<ChartRange, SwrCache<TokenChartResponse>>();
+  const caches = new Map<ChartRange, SwrCache<ScopedTokenChartResponse>>();
   for (const range of CHART_RANGES) {
     const spec = CHART_SPECS[range];
     caches.set(
       range,
-      deps.cache.create<TokenChartResponse>(`market.chart.${range}`, {
+      deps.cache.create<ScopedTokenChartResponse>(`market.chart.${range}`, {
         freshMs: spec.freshMs,
         staleMs: spec.staleMs,
         maxEntries: MAX_CACHE_ENTRIES,
@@ -164,16 +173,41 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
       if (swr === undefined) return unavailableChart(mint, range, null, "invalid_range");
       const opts =
         signalOrOptions instanceof AbortSignal
-          ? { metric: "price" as const, signal: signalOrOptions }
+          ? { metric: "price" as const, scope: "pool" as const, signal: signalOrOptions }
           : (signalOrOptions ?? {});
       const metric: ChartMetric = opts.metric ?? "price";
-      const cacheKey = metric === "mcap" ? `${mint}:mcap` : mint;
+      const requestedScope: ChartScope = opts.scope ?? "pool";
+      const baseKey = metric === "mcap" ? `${mint}:mcap` : mint;
+      const cacheKey = requestedScope === "all-pools" ? `${baseKey}:all-pools` : baseKey;
 
       try {
         return await swr.get(cacheKey, async (cacheSignal) => {
           const signal = opts.signal ? AbortSignal.any([opts.signal, cacheSignal]) : cacheSignal;
+          const loadOhlcv = async (): Promise<{
+            readonly poolAddress: string | null;
+            readonly candles: CandlePoint[];
+            readonly scope: ChartScope;
+            readonly scopeFallbackReason: string | null;
+          }> => {
+            if (requestedScope === "all-pools") {
+              const allRes = await tryLoadTokenWideOhlcv(coingecko.solanaTokenOhlcv, mint, range);
+              if (allRes.ok) {
+                return {
+                  poolAddress: null,
+                  candles: allRes.candles,
+                  scope: "all-pools",
+                  scopeFallbackReason: null,
+                };
+              }
+              const fallback = await fetchPoolOhlcv(mint, range, signal);
+              return { ...fallback, scope: "pool", scopeFallbackReason: allRes.reason };
+            }
+            const single = await fetchPoolOhlcv(mint, range, signal);
+            return { ...single, scope: "pool", scopeFallbackReason: null };
+          };
+
           const [ohlcvOutcome, mc] = await Promise.all([
-            fetchPoolOhlcv(mint, range, signal)
+            loadOhlcv()
               .then((val) => ({ ok: true as const, val }))
               .catch((thrown: unknown) => ({
                 ok: false as const,
@@ -189,6 +223,12 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
             ? ohlcvOutcome.val.poolAddress
             : ohlcvOutcome.err.poolAddress;
           const rawCandles: CandlePoint[] = ohlcvOutcome.ok ? ohlcvOutcome.val.candles : [];
+          const effectiveScope: ChartScope = ohlcvOutcome.ok ? ohlcvOutcome.val.scope : "pool";
+          const scopeFallbackReason = ohlcvOutcome.ok
+            ? ohlcvOutcome.val.scopeFallbackReason
+            : requestedScope === "all-pools"
+              ? ohlcvOutcome.err.reason
+              : null;
 
           if (rawCandles.length === 0 && mc === null) {
             throw ohlcvOutcome.ok
@@ -227,12 +267,15 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
             source,
             observedAt: now,
             reason: null,
+            scope: effectiveScope,
+            requestedScope,
+            scopeFallbackReason,
           };
         });
       } catch (thrown) {
         return thrown instanceof ChartLoadError
-          ? unavailableChart(mint, range, thrown.poolAddress, thrown.reason)
-          : unavailableChart(mint, range, null, "upstream_unavailable");
+          ? unavailableChart(mint, range, thrown.poolAddress, thrown.reason, requestedScope)
+          : unavailableChart(mint, range, null, "upstream_unavailable", requestedScope);
       }
     },
   };

@@ -19,20 +19,14 @@ import { buildCandleGeometry, buildOverlayGeometry, PAD_LEFT, PLOT_W } from "./c
 import { overlayPointsOf, type ToggleId, VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
 import { MultiRangeChartPlot } from "./MultiRangeChartPlot";
-import { TokenOrderbook } from "./TokenOrderbook";
-import type {
-  ChartEngine,
-  ChartMode,
-  ChartRange,
-  OrderbookResponse,
-  TokenChartResponse,
-} from "./types";
 import {
-  buildPlotCandles,
-  useChartData,
-  useChartEnginePref,
-  useChartOverlayPrefs,
-} from "./useChartData";
+  type ChartScope,
+  type ScopedTokenChartResponse,
+  useScopedChartData,
+} from "./MultiRangeChartScope";
+import { TokenOrderbook } from "./TokenOrderbook";
+import type { ChartEngine, ChartMode, ChartRange, OrderbookResponse } from "./types";
+import { buildPlotCandles, useChartEnginePref, useChartOverlayPrefs } from "./useChartData";
 import {
   buildChartToggles,
   resolveChartSourceLabel,
@@ -47,7 +41,8 @@ export interface MultiRangeChartProps {
   readonly currentPriceUsd?: number | null | undefined;
   readonly defaultRange?: ChartRange | undefined;
   readonly defaultEngine?: ChartEngine | undefined;
-  readonly initialData?: TokenChartResponse | null | undefined;
+  readonly defaultScope?: ChartScope | undefined;
+  readonly initialData?: ScopedTokenChartResponse | null | undefined;
   readonly initialEvents?: readonly MarketCalendarEventWire[] | undefined;
   readonly initialOrderbook?: OrderbookResponse | null | undefined;
   readonly initialSmartMoneyEntryUsd?: number | null | undefined;
@@ -64,6 +59,7 @@ export function MultiRangeChart({
   currentPriceUsd = null,
   defaultRange = "1D",
   defaultEngine = "pennysia",
+  defaultScope = "pool",
   initialData = null,
   initialEvents,
   initialOrderbook = null,
@@ -75,6 +71,7 @@ export function MultiRangeChart({
   className,
 }: MultiRangeChartProps) {
   const [range, setRange] = useState<ChartRange>(defaultRange);
+  const [scope, setScope] = useState<ChartScope>(defaultScope);
   const [mode, setMode] = useState<ChartMode>("dots");
   const [localOrderbookOpen, setLocalOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -85,11 +82,8 @@ export function MultiRangeChart({
   const orderbookOpen = controlledOrderbookOpen ?? localOrderbookOpen;
   const handleToggleOrderbook = onToggleOrderbook ?? (() => setLocalOrderbookOpen((prev) => !prev));
 
-  const { activeData, loading, error, previewRange, retry, resetRetry } = useChartData(
-    mint,
-    range,
-    initialData,
-  );
+  const data = useScopedChartData(mint, range, scope, initialData);
+  const { activeData, loading, error, previewRange, retry, resetRetry } = data;
   const { engine, setEngine } = useChartEnginePref(defaultEngine);
   const { priceOn, activeOverlays, toggle } = useChartOverlayPrefs();
   const smartMoney = useSmartMoneyEntry(mint, initialSmartMoneyEntryUsd, defaultSmartMoneyOn);
@@ -100,12 +94,19 @@ export function MultiRangeChart({
     },
     [smartMoney, toggle],
   );
-
   const selectRange = useCallback(
     (next: ChartRange) => {
       setRange(next);
       setHoverIdx(null);
       setSelectedEventId(null);
+      resetRetry();
+    },
+    [resetRetry],
+  );
+  const selectScope = useCallback(
+    (next: ChartScope) => {
+      setScope(next);
+      setHoverIdx(null);
       resetRetry();
     },
     [resetRetry],
@@ -129,7 +130,6 @@ export function MultiRangeChart({
         : null,
     [candles, hasSeries, mode, willDrawVolume],
   );
-
   const overlayGeom = useMemo(
     () =>
       geometry !== null
@@ -177,9 +177,13 @@ export function MultiRangeChart({
         range={range}
         engine={engine}
         mode={mode}
+        scope={scope}
+        effectiveScope={data.effectiveScope}
+        scopeFallbackReason={data.scopeFallbackReason}
         orderbookOpen={orderbookOpen}
         onRangeChange={selectRange}
         onPreviewRange={previewRange}
+        onScopeChange={selectScope}
         onEngineChange={setEngine}
         onModeChange={setMode}
         onToggleOrderbook={handleToggleOrderbook}
@@ -256,40 +260,40 @@ export function MultiRangeChart({
         ) : null}
       </div>
 
-      {engine === "pennysia" && selectedEventIdx >= 0 ? (
-        <ChartEventPopover
-          symbol={symbol}
-          clusters={eventClusters}
-          selectedIndex={selectedEventIdx}
-          onSelectIndex={(i) => setSelectedEventId(eventClusters[i]?.id ?? null)}
-          onClose={() => setSelectedEventId(null)}
-        />
-      ) : null}
-
       {engine === "pennysia" ? (
-        <ChartEventsBar
-          totalEvents={tokenEvents.length}
-          visibleClusters={eventClusters.length}
-          eventsOn={eventsOn}
-          range={range}
-          onToggle={() => {
-            setEventsOn((prev) => !prev);
-            setSelectedEventId(null);
-          }}
-          onExpandRange={() => selectRange("1W")}
-        />
-      ) : null}
-
-      {engine === "pennysia" ? (
-        <ChartOverlayToggles
-          toggles={toggles}
-          onChange={handleToggle}
-          sourceLabel={sourceLabel}
-          volumeSource={
-            overlayGeom.volumeBars.length > 0 ? (activeData?.overlays?.volumeSource ?? null) : null
-          }
-          poolAddress={activeData?.poolAddress ?? null}
-        />
+        <>
+          {selectedEventIdx >= 0 ? (
+            <ChartEventPopover
+              symbol={symbol}
+              clusters={eventClusters}
+              selectedIndex={selectedEventIdx}
+              onSelectIndex={(i) => setSelectedEventId(eventClusters[i]?.id ?? null)}
+              onClose={() => setSelectedEventId(null)}
+            />
+          ) : null}
+          <ChartEventsBar
+            totalEvents={tokenEvents.length}
+            visibleClusters={eventClusters.length}
+            eventsOn={eventsOn}
+            range={range}
+            onToggle={() => {
+              setEventsOn((prev) => !prev);
+              setSelectedEventId(null);
+            }}
+            onExpandRange={() => selectRange("1W")}
+          />
+          <ChartOverlayToggles
+            toggles={toggles}
+            onChange={handleToggle}
+            sourceLabel={sourceLabel}
+            volumeSource={
+              overlayGeom.volumeBars.length > 0
+                ? (activeData?.overlays?.volumeSource ?? null)
+                : null
+            }
+            poolAddress={activeData?.poolAddress ?? null}
+          />
+        </>
       ) : null}
     </section>
   );

@@ -12,6 +12,7 @@ import {
 } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
 import styles from "./PreTradeAlertsStrip.module.css";
+import { buildLpDrainAlert, fetchTokenLpCached, type TokenLpPayload } from "./TokenLpRadarClient";
 
 export interface PreTradeAlertsStripProps {
   readonly mint: string;
@@ -23,6 +24,7 @@ export interface PreTradeAlertsStripProps {
   readonly leverage: number;
   readonly vsMarketCentiBps: CentiBps | null;
   readonly initialIntel?: TokenIntelPayload | null;
+  readonly initialLp?: TokenLpPayload | null;
 }
 
 function dotClass(sev: IntelSeverity): string {
@@ -46,8 +48,10 @@ export function PreTradeAlertsStrip({
   leverage,
   vsMarketCentiBps,
   initialIntel,
+  initialLp,
 }: PreTradeAlertsStripProps) {
   const [intel, setIntel] = useState<TokenIntelPayload | null>(initialIntel ?? null);
+  const [lp, setLp] = useState<TokenLpPayload | null>(initialLp ?? null);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -64,6 +68,20 @@ export function PreTradeAlertsStrip({
     };
   }, [mint, initialIntel]);
 
+  useEffect(() => {
+    if (initialLp !== undefined) {
+      setLp(initialLp);
+      return;
+    }
+    let active = true;
+    void fetchTokenLpCached(mint).then((payload) => {
+      if (active) setLp(payload);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mint, initialLp]);
+
   const combined = useMemo<readonly TokenIntelAlert[]>(() => {
     const base = intel?.reason === null ? (intel.alerts ?? []) : [];
     const live = evaluateLiveOrderAlerts({
@@ -75,8 +93,10 @@ export function PreTradeAlertsStrip({
       leverage,
       vsMarketCentiBps,
     });
-    return [...live, ...base].sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
-  }, [intel, orderUsd, slippageBps, change24hPct, isPerp, leverage, vsMarketCentiBps]);
+    const lpDrain = buildLpDrainAlert(lp, lp?.observedAt ?? undefined);
+    const all = lpDrain !== null ? [lpDrain, ...live, ...base] : [...live, ...base];
+    return all.sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
+  }, [intel, lp, orderUsd, slippageBps, change24hPct, isPerp, leverage, vsMarketCentiBps]);
 
   const gtScore = intel?.info?.gtScore ?? null;
   if (combined.length === 0 && gtScore === null) return null;
