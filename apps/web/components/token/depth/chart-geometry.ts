@@ -50,6 +50,8 @@ export interface ChartGeometry {
   readonly areaPath: string;
   readonly min: number;
   readonly max: number;
+  readonly domLo: number;
+  readonly domHi: number;
   readonly tStart: number;
   readonly tEnd: number;
   readonly barW: number;
@@ -191,6 +193,8 @@ export function buildCandleGeometry(
     areaPath,
     min: minRaw,
     max: maxRaw,
+    domLo,
+    domHi,
     tStart,
     tEnd,
     barW,

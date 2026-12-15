@@ -69,6 +69,23 @@ describe("token-intel client cache & live during-trade alerts", () => {
     const d = await fetchTokenIntelCached(SAMPLE_INTEL.mint, fakeFetch);
     expect(d?.info?.gtScore).toBe(91);
     expect(calls).toBe(1);
+
+    // Deep 7d vs 30d queries use distinct URLs and separate memory cache slots.
+    const urls: string[] = [];
+    const trackingFetch: typeof fetch = async (input) => {
+      urls.push(String(input));
+      return new Response(JSON.stringify(SAMPLE_INTEL), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    await fetchTokenIntelCached("SOL", trackingFetch, { deep: true, days: "7" });
+    await fetchTokenIntelCached("SOL", trackingFetch, { deep: true, days: "30" });
+    await fetchTokenIntelCached(SAMPLE_INTEL.mint, trackingFetch, { deep: true, days: "30" });
+    expect(urls).toEqual([
+      "/api/v1/tokens/SOL/intel?deep=1",
+      "/api/v1/tokens/SOL/intel?deep=1&days=30",
+    ]);
   });
 
   it("evaluates order size vs pool reserve, volatility, slippage, reference bps, and perp leverage", () => {

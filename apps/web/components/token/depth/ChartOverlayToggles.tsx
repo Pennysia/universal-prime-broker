@@ -17,6 +17,8 @@ export interface OverlayToggleItem {
   readonly label: string;
   readonly about: string;
   readonly checked: boolean;
+  /** True when the overlay has no data (e.g., Smart-Money entry requires >= 3 traders). */
+  readonly disabled?: boolean;
   /** Non-null when checked but no series history is available for the active range. */
   readonly note: string | null;
   /** Optional swatch override (e.g. `"up"` / `"down"` / `"price"` for the Price checkbox). */
@@ -41,6 +43,7 @@ const SWATCH_CLASS: Readonly<Record<string, string>> = {
   volume: "swatchVolume",
   liquidity: "swatchLiquidity",
   traders: "swatchTraders",
+  smartMoney: "swatchSmartMoney",
 };
 
 export function ChartOverlayToggles({
@@ -69,21 +72,24 @@ export function ChartOverlayToggles({
       <fieldset className={styles["overlaysBar"]}>
         <legend className={styles["srOnly"]}>Series on the chart</legend>
         {toggles.map((item) => {
-          const idle = item.checked && item.note !== null;
+          const disabled = item.disabled === true;
+          const idle = !disabled && item.checked && item.note !== null;
           const swatchKey = SWATCH_CLASS[item.swatch ?? item.id] ?? "swatchPrice";
           return (
             <label
               key={item.id}
               className={cx(
                 styles["overlayCheck"],
-                item.checked && styles["overlayCheckOn"],
+                item.checked && !disabled && styles["overlayCheckOn"],
                 idle && styles["overlayCheckIdle"],
+                disabled && styles["overlayCheckDisabled"],
               )}
               title={idle ? `${item.about} ${item.note}.` : item.about}
             >
               <input
                 type="checkbox"
-                checked={item.checked}
+                checked={disabled ? false : item.checked}
+                disabled={disabled}
                 onChange={(e) => onChange(item.id, e.target.checked)}
               />
               <span className={cx(styles["swatch"], styles[swatchKey])} aria-hidden="true" />

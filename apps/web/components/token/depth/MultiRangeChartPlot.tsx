@@ -9,7 +9,8 @@ import { type PointerEvent, useRef } from "react";
 import { useMeasuredWidth } from "../../visuals/ResponsiveDotSpark";
 import { ChartEventSvgPins } from "./ChartEventMarkers";
 import { buildHoverRows, ChartHoverBubble, nearestPointIndex } from "./ChartHoverBubble";
-import { ChartPriceMarks } from "./ChartPriceMarks";
+import { ChartPriceMarks, ChartPricePill } from "./ChartPriceMarks";
+import { ChartSmartMoneyLine } from "./ChartSmartMoneyLine";
 import type { ChartEventCluster } from "./chart-events";
 import {
   BASE_Y,
@@ -21,10 +22,8 @@ import {
   PAD_TOP,
   PLOT_H,
   PLOT_W,
-  round1,
   SVG_H,
   SVG_W,
-  Y_AXIS_W,
 } from "./chart-geometry";
 import { VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
@@ -54,6 +53,8 @@ export interface MultiRangeChartPlotProps {
   readonly eventClusters?: readonly ChartEventCluster[];
   readonly selectedEventId?: string | null;
   readonly onSelectEvent?: (cluster: ChartEventCluster) => void;
+  readonly smartMoneyAvgEntryUsd?: number | null;
+  readonly currentPriceUsd?: number | null;
 }
 
 export function MultiRangeChartPlot({
@@ -72,6 +73,8 @@ export function MultiRangeChartPlot({
   eventClusters = [],
   selectedEventId = null,
   onSelectEvent,
+  smartMoneyAvgEntryUsd = null,
+  currentPriceUsd = null,
 }: MultiRangeChartPlotProps) {
   const plotRef = useRef<HTMLDivElement>(null);
   const plotWidth = useMeasuredWidth(plotRef, 960);
@@ -186,6 +189,14 @@ export function MultiRangeChartPlot({
           />
         ) : null}
 
+        {priceOn && smartMoneyAvgEntryUsd !== null ? (
+          <ChartSmartMoneyLine
+            avgEntryUsd={smartMoneyAvgEntryUsd}
+            currentPriceUsd={currentPriceUsd}
+            geometry={geometry}
+          />
+        ) : null}
+
         {overlays.lines.map((line) => (
           <path
             key={line.id}
@@ -249,24 +260,7 @@ export function MultiRangeChartPlot({
         ) : null}
 
         {priceOn && activePoint !== null ? (
-          <g>
-            <rect
-              x={PAD_LEFT + PLOT_W + 6}
-              y={round1(pillY - 10)}
-              width={Y_AXIS_W - 8}
-              height={20}
-              rx={5}
-              fill={priceColor}
-            />
-            <text
-              x={PAD_LEFT + PLOT_W + 6 + (Y_AXIS_W - 8) / 2}
-              y={round1(pillY + 3.5)}
-              textAnchor="middle"
-              className={styles["pricePillText"]}
-            >
-              {pillLabel}
-            </text>
-          </g>
+          <ChartPricePill pillY={pillY} priceColor={priceColor} label={pillLabel} />
         ) : null}
 
         {eventClusters.length > 0 && onSelectEvent !== undefined ? (

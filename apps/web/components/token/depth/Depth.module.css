@@ -483,6 +483,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.smartMoneyPillText {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: var(--weight-medium);
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .overlaysFooter {
   display: flex;
   align-items: center;
@@ -543,6 +551,17 @@
   opacity: 0.58;
 }
 
+.overlayCheckDisabled,
+.overlayCheckDisabled:hover {
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.overlayCheckDisabled input {
+  cursor: not-allowed;
+}
+
 .swatch {
   flex: none;
   width: 10px;
@@ -595,7 +614,12 @@
   background: var(--chart-s4);
 }
 
-.overlayCheckIdle .swatch {
+.swatchSmartMoney {
+  background: repeating-linear-gradient(90deg, var(--chart-s4) 0 4px, transparent 4px 6px);
+}
+
+.overlayCheckIdle .swatch,
+.overlayCheckDisabled .swatch {
   background: var(--chart-axis);
 }
 

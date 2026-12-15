@@ -74,6 +74,7 @@ export interface TokenIntelPayload {
   readonly reviewedSymbol?: string | null;
   readonly assetProfile?: AssetProfile;
   readonly info: TokenOnchainInfo | null;
+  readonly holderDistribution?: HolderDistribution | null;
   readonly top10Pct: number | null;
   readonly top20Pct: number | null;
   readonly topPoolReserveUsd: number | null;
@@ -81,7 +82,10 @@ export interface TokenIntelPayload {
   readonly alerts: readonly TokenIntelAlert[];
   readonly riskLevel: IntelRiskLevel;
   readonly topTraders?: readonly TopTraderWire[] | null;
+  readonly topTradersReason?: string | null;
+  readonly smartMoneyAvgEntryUsd?: number | null;
   readonly holdersChart?: HoldersChartWire | null;
+  readonly holdersChartReason?: string | null;
   readonly observedAt: number | null;
   readonly reason: string | null;
 }

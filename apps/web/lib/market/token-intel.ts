@@ -30,16 +30,17 @@ export function clearTokenIntelCache(): void {
   inflight.clear();
 }
 
-/** Fetches and memoizes `/api/v1/tokens/:key/intel` (opt-in `?deep=1` for screener Risk drawer). */
+/** Fetches and memoizes `/api/v1/tokens/:key/intel` (opt-in `?deep=1` & optional `days=7|30`). */
 export function fetchTokenIntelCached(
   key: string,
   fetchFn: typeof fetch = fetch,
-  opts?: { readonly deep?: boolean },
+  opts?: { readonly deep?: boolean; readonly days?: "7" | "30" },
 ): Promise<TokenIntelPayload | null> {
   const norm = key.trim();
   if (norm.length === 0) return Promise.resolve(null);
   const deep = opts?.deep === true;
-  const cacheKey = deep ? `deep:${norm}` : norm;
+  const days = opts?.days === "30" ? "30" : "7";
+  const cacheKey = deep ? `deep:${days}:${norm}` : norm;
   const now = Date.now();
   const cached = intelCache.get(cacheKey);
   if (cached !== undefined && cached.expiresAt > now) {
@@ -48,7 +49,8 @@ export function fetchTokenIntelCached(
   const existing = inflight.get(cacheKey);
   if (existing !== undefined) return existing;
 
-  const url = `/api/v1/tokens/${encodeURIComponent(norm)}/intel${deep ? "?deep=1" : ""}`;
+  const qs = deep ? (days === "30" ? "?deep=1&days=30" : "?deep=1") : "";
+  const url = `/api/v1/tokens/${encodeURIComponent(norm)}/intel${qs}`;
   const task = fetchFn(url, {
     headers: { accept: "application/json" },
   })
@@ -60,7 +62,7 @@ export function fetchTokenIntelCached(
         const ttl = deep ? DEEP_CLIENT_TTL_MS : CLIENT_TTL_MS;
         const entry = { value: body, expiresAt: Date.now() + ttl };
         intelCache.set(cacheKey, entry);
-        const mintKey = deep ? `deep:${body.mint}` : body.mint;
+        const mintKey = deep ? `deep:${days}:${body.mint}` : body.mint;
         if (mintKey !== cacheKey) intelCache.set(mintKey, entry);
       }
       return body;

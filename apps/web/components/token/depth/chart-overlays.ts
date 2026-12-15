@@ -5,7 +5,7 @@
 import type { ChartOverlays, ChartRange, SeriesPoint } from "./types";
 
 export type OverlayId = "marketCap" | "holders" | "supply" | "volume" | "liquidity" | "traders";
-export type ToggleId = OverlayId | "price";
+export type ToggleId = OverlayId | "price" | "smartMoney";
 
 export interface OverlayDef {
   readonly id: OverlayId;

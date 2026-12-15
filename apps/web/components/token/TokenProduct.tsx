@@ -55,6 +55,8 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const tier = liveProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(liveProfile);
+  const livePriceUsd = resolvedMarket?.priceUsd ?? null;
+  const baseProps = { mint: token.mint, symbol: token.symbol };
   const orderProgress =
     vm.event !== null ? (
       <OrderProgress
@@ -109,14 +111,13 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
             />
             <MultiRangeChart
-              mint={token.mint}
-              symbol={token.symbol}
-              currentPriceUsd={resolvedMarket?.priceUsd ?? null}
+              {...baseProps}
+              currentPriceUsd={livePriceUsd}
               orderbookOpen={orderbookOpen}
               onToggleOrderbook={() => setOrderbookOpen((prev) => !prev)}
             />
           </section>
-          <TokenOrderbook mint={token.mint} symbol={token.symbol} open={orderbookOpen} />
+          <TokenOrderbook {...baseProps} open={orderbookOpen} />
         </div>
 
         <div className={styles["offersArea"]}>
@@ -207,13 +208,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                 marketByMint={vm.marketByMint}
                 profile={liveProfile}
                 sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
-                depth={
-                  <TokenDepthCard
-                    mint={token.mint}
-                    symbol={token.symbol}
-                    decimals={token.decimals}
-                  />
-                }
+                depth={<TokenDepthCard {...baseProps} decimals={token.decimals} />}
               />
             }
             tokenomics={<TokenomicsPanel {...tokenMeta} />}
@@ -221,13 +216,13 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             safetyExtra={
               <>
                 <SecurityBountyCard {...tokenMeta} />
-                <TokenSafetyStack mint={token.mint} symbol={token.symbol} />
+                <TokenSafetyStack {...baseProps} />
               </>
             }
-            holders={<TopHoldersPanel symbol={token.symbol} />}
+            holders={<TopHoldersPanel {...baseProps} currentPriceUsd={livePriceUsd} />}
             financials={<FinancialsPanel {...tokenMeta} />}
-            pools={<TokenPoolsTable mint={token.mint} symbol={token.symbol} />}
-            trades={<TokenTradesTable mint={token.mint} symbol={token.symbol} />}
+            pools={<TokenPoolsTable {...baseProps} />}
+            trades={<TokenTradesTable {...baseProps} />}
             orders={myOrdersPanel}
           />
         </div>

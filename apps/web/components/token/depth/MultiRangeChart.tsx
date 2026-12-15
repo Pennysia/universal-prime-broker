@@ -11,12 +11,12 @@ import { useCallback, useMemo, useState } from "react";
 import { cx } from "../../../lib/ui/cx";
 import type { MarketCalendarEventWire } from "../../markets/calendar-model";
 import { ChartEventPopover, ChartEventsBar } from "./ChartEventMarkers";
-import { ChartOverlayToggles, type OverlayToggleItem } from "./ChartOverlayToggles";
+import { ChartOverlayToggles } from "./ChartOverlayToggles";
 import { ChartToolbar, RANGE_LABELS } from "./ChartToolbar";
 import { ChartWidgetEmbed } from "./ChartWidgetEmbed";
 import { projectChartEventClusters, useTokenChartEvents } from "./chart-events";
 import { buildCandleGeometry, buildOverlayGeometry, PAD_LEFT, PLOT_W } from "./chart-geometry";
-import { OVERLAYS, overlayPointsOf, VOLUME_LIFT } from "./chart-overlays";
+import { overlayPointsOf, type ToggleId, VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
 import { MultiRangeChartPlot } from "./MultiRangeChartPlot";
 import { TokenOrderbook } from "./TokenOrderbook";
@@ -33,6 +33,11 @@ import {
   useChartEnginePref,
   useChartOverlayPrefs,
 } from "./useChartData";
+import {
+  buildChartToggles,
+  resolveChartSourceLabel,
+  useSmartMoneyEntry,
+} from "./useSmartMoneyEntry";
 
 export { buildCandleGeometry };
 
@@ -45,6 +50,8 @@ export interface MultiRangeChartProps {
   readonly initialData?: TokenChartResponse | null | undefined;
   readonly initialEvents?: readonly MarketCalendarEventWire[] | undefined;
   readonly initialOrderbook?: OrderbookResponse | null | undefined;
+  readonly initialSmartMoneyEntryUsd?: number | null | undefined;
+  readonly defaultSmartMoneyOn?: boolean | undefined;
   readonly defaultOrderbookOpen?: boolean | undefined;
   readonly orderbookOpen?: boolean | undefined;
   readonly onToggleOrderbook?: (() => void) | undefined;
@@ -60,6 +67,8 @@ export function MultiRangeChart({
   initialData = null,
   initialEvents,
   initialOrderbook = null,
+  initialSmartMoneyEntryUsd,
+  defaultSmartMoneyOn = false,
   defaultOrderbookOpen = false,
   orderbookOpen: controlledOrderbookOpen,
   onToggleOrderbook,
@@ -83,6 +92,14 @@ export function MultiRangeChart({
   );
   const { engine, setEngine } = useChartEnginePref(defaultEngine);
   const { priceOn, activeOverlays, toggle } = useChartOverlayPrefs();
+  const smartMoney = useSmartMoneyEntry(mint, initialSmartMoneyEntryUsd, defaultSmartMoneyOn);
+  const handleToggle = useCallback(
+    (id: ToggleId, checked: boolean) => {
+      if (id === "smartMoney") smartMoney.setChecked(checked);
+      else toggle(id, checked);
+    },
+    [smartMoney, toggle],
+  );
 
   const selectRange = useCallback(
     (next: ChartRange) => {
@@ -103,11 +120,7 @@ export function MultiRangeChart({
   const volumePeriodMs = activeData?.overlays?.volumePeriodMs ?? null;
   const volumeOn = activeOverlays.includes("volume");
   const willDrawVolume =
-    hasSeries &&
-    volumeOn &&
-    volumePoints.length >= 2 &&
-    volumePeriodMs !== null &&
-    volumePeriodMs > 0;
+    hasSeries && volumeOn && volumePoints.length >= 2 && (volumePeriodMs ?? 0) > 0;
 
   const geometry = useMemo(
     () =>
@@ -146,32 +159,16 @@ export function MultiRangeChart({
   const hasLineOverlays = overlayGeom.lines.length > 0;
   const anythingSelected = priceOn || activeOverlays.length > 0;
 
-  const toggles: OverlayToggleItem[] = [
-    {
-      id: "price",
-      label: "Price",
-      about: "Token price in USD (CoinGecko canonical series in Dot mode, pool OHLCV in Candles).",
-      checked: priceOn,
-      note: null,
-      swatch: hasLineOverlays ? "price" : rangeUp ? "up" : "down",
-    },
-    ...OVERLAYS.map((def) => ({
-      id: def.id,
-      label: def.label,
-      about: def.about,
-      checked: activeOverlays.includes(def.id),
-      note: overlayGeom.notes[def.id] ?? null,
-    })),
-  ];
+  const toggles = buildChartToggles({
+    priceOn,
+    hasLineOverlays,
+    rangeUp,
+    activeOverlays,
+    notes: overlayGeom.notes,
+    smartMoney,
+  });
 
-  const sourceLabel =
-    activeData?.priceSeries && activeData.priceSeries.length >= 2 && mode === "dots"
-      ? "CoinGecko"
-      : activeData?.source === "geckoterminal"
-        ? "GeckoTerminal"
-        : activeData?.source === "coingecko"
-          ? "CoinGecko"
-          : "Unavailable";
+  const sourceLabel = resolveChartSourceLabel(activeData, mode);
 
   return (
     <section className={cx(styles["chartSection"], className)} aria-label={`${symbol} price chart`}>
@@ -222,6 +219,8 @@ export function MultiRangeChart({
                 eventClusters={eventClusters}
                 selectedEventId={selectedEventId}
                 onSelectEvent={(c) => setSelectedEventId((cur) => (cur === c.id ? null : c.id))}
+                smartMoneyAvgEntryUsd={smartMoney.activeEntryUsd}
+                currentPriceUsd={currentPriceUsd}
               />
             ) : (
               <div className={styles["emptyPlot"]} role="status">
@@ -284,7 +283,7 @@ export function MultiRangeChart({
       {engine === "pennysia" ? (
         <ChartOverlayToggles
           toggles={toggles}
-          onChange={toggle}
+          onChange={handleToggle}
           sourceLabel={sourceLabel}
           volumeSource={
             overlayGeom.volumeBars.length > 0 ? (activeData?.overlays?.volumeSource ?? null) : null

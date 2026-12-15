@@ -4,7 +4,10 @@
  * top-holder concentration, and DEX pool reserves; fails closed to "unknown" when empty.
  */
 import type { SolanaHoldersChart } from "@upb/coingecko/endpoints/holders-chart";
-import type { SolanaOnchainTokenInfo } from "@upb/coingecko/endpoints/token-info";
+import type {
+  HolderDistribution,
+  SolanaOnchainTokenInfo,
+} from "@upb/coingecko/endpoints/token-info";
 import type { SolanaTopTrader } from "@upb/coingecko/endpoints/top-traders";
 import type { Mint, TokenInfo, UnixMs } from "@upb/core/model/amount";
 import { type AssetProfile, classifyAssetProfile } from "@upb/core/screener-score";
@@ -25,6 +28,7 @@ export interface TokenIntelRouteResponse {
   readonly reviewedSymbol: string | null;
   readonly assetProfile: AssetProfile;
   readonly info: SolanaOnchainTokenInfo | null;
+  readonly holderDistribution?: HolderDistribution | null;
   readonly top10Pct: number | null;
   readonly top20Pct: number | null;
   readonly topPoolReserveUsd: number | null;
@@ -32,7 +36,10 @@ export interface TokenIntelRouteResponse {
   readonly alerts: readonly TokenIntelAlert[];
   readonly riskLevel: IntelRiskLevel;
   readonly topTraders?: readonly SolanaTopTrader[] | null;
+  readonly topTradersReason?: string | null;
+  readonly smartMoneyAvgEntryUsd?: number | null;
   readonly holdersChart?: SolanaHoldersChart | null;
+  readonly holdersChartReason?: string | null;
   readonly observedAt: UnixMs | null;
   readonly reason: string | null;
 }
@@ -47,6 +54,7 @@ export function emptyIntel(
     reviewedSymbol: reviewed?.symbol ?? null,
     assetProfile: classifyAssetProfile(reviewed),
     info: null,
+    holderDistribution: null,
     top10Pct: null,
     top20Pct: null,
     topPoolReserveUsd: null,
@@ -54,7 +62,10 @@ export function emptyIntel(
     alerts: [],
     riskLevel: "unknown",
     topTraders: null,
+    topTradersReason: reason,
+    smartMoneyAvgEntryUsd: null,
     holdersChart: null,
+    holdersChartReason: reason,
     observedAt: null,
     reason,
   };

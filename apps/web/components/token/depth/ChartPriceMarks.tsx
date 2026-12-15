@@ -6,7 +6,8 @@
  */
 
 import { DOT_CORE_WIDTH, DOT_HALO_WIDTH, DOT_PITCH_X, DOT_PITCH_Y } from "../../visuals/DotSpark";
-import { type ChartGeometry, PAD_LEFT, PAD_TOP, PLOT_W, round1 } from "./chart-geometry";
+import { type ChartGeometry, PAD_LEFT, PAD_TOP, PLOT_W, round1, Y_AXIS_W } from "./chart-geometry";
+import styles from "./Depth.module.css";
 import { buildPixelDotField, pixelDotOpacity, pixelDotWidth } from "./pixel-dots";
 import type { ChartMode } from "./types";
 
@@ -98,6 +99,37 @@ export function ChartPriceMarks({
           </g>
         );
       })}
+    </g>
+  );
+}
+
+export function ChartPricePill({
+  pillY,
+  priceColor,
+  label,
+}: {
+  readonly pillY: number;
+  readonly priceColor: string;
+  readonly label: string;
+}) {
+  return (
+    <g>
+      <rect
+        x={PAD_LEFT + PLOT_W + 6}
+        y={round1(pillY - 10)}
+        width={Y_AXIS_W - 8}
+        height={20}
+        rx={5}
+        fill={priceColor}
+      />
+      <text
+        x={PAD_LEFT + PLOT_W + 6 + (Y_AXIS_W - 8) / 2}
+        y={round1(pillY + 3.5)}
+        textAnchor="middle"
+        className={styles["pricePillText"]}
+      >
+        {label}
+      </text>
     </g>
   );
 }
