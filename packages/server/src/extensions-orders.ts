@@ -11,15 +11,18 @@ export interface ObservedOrders {
   readonly store: OrderStore;
   readonly delivery: DeliveryTracker;
   readonly ordersForWallet: (wallet: Wallet, now: UnixMs) => readonly OrderView[];
+  readonly totalOrders: () => number;
 }
 
 /** Wraps OrderStore to index per-wallet orders and record execution delivery accuracy. */
 export function observeOrderStore(inner: OrderStore): ObservedOrders {
   const delivery = createDeliveryTracker();
   const byWallet = new Map<Wallet, Map<string, StoredOrder>>();
+  const seenOrderIds = new Set<string>();
   const recorded = new Set<string>();
 
   const index = (order: StoredOrder) => {
+    seenOrderIds.add(order.id);
     const bucket = byWallet.get(order.taker) ?? new Map<string, StoredOrder>();
     byWallet.set(order.taker, bucket);
     bucket.set(order.id, order);
@@ -68,6 +71,7 @@ export function observeOrderStore(inner: OrderStore): ObservedOrders {
   return {
     store,
     delivery,
+    totalOrders: () => seenOrderIds.size,
     ordersForWallet(wallet, now) {
       return [...(byWallet.get(wallet)?.values() ?? [])]
         .sort((a, b) => b.createdAt - a.createdAt)

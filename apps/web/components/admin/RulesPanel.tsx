@@ -4,7 +4,7 @@ import {
   type AdminPatch,
   type AdminPolicyField,
   type AdminPolicyRules,
-  DEFAULT_PERPS_ALLOWED_VENUES,
+  ALL_PERPS_VENUE_IDS,
 } from "@upb/core/contract/admin";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
@@ -48,7 +48,7 @@ export function RulesPanel({
   const overrideSet = useMemo(() => new Set<AdminPolicyField>(overrides), [overrides]);
   const venueOptions = useMemo(() => {
     const merged = new Set<string>([
-      ...DEFAULT_PERPS_ALLOWED_VENUES,
+      ...ALL_PERPS_VENUE_IDS,
       ...perpsVenueIds,
       ...rules.perpsAllowedVenues,
     ]);

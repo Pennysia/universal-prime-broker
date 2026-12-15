@@ -95,8 +95,9 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     const statsCss = readShell("./HeaderMarketStats.module.css");
     expect(statsCss).toContain("background: var(--bg);");
     expect(statsCss).toContain("height: 100%;");
-    expect(statsCss).toContain("overflow-x: auto;");
-    expect(statsCss).toContain("touch-action: pan-x;");
+    expect(statsCss).toContain("overflow: hidden;");
+    expect(statsCss).toContain("touch-action: pan-y;");
+    expect(statsCss).toContain("will-change: transform;");
     expect(statsCss).not.toContain("linear-gradient(180deg");
     expect(wrapTickerOffset(120, 500)).toBe(120);
     expect(wrapTickerOffset(520, 500)).toBe(20);

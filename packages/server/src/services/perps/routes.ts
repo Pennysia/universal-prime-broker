@@ -19,6 +19,7 @@ import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import type { L2PerpsVenueId, PerpsOrderbookLoader } from "./orderbook";
 import { AccountQuerySchema, BookQuerySchema, PreviewBodySchema } from "./route-schemas";
 import {
+  ALL_PERPS_VENUES,
   PERPS_VENUE_ACTIONS,
   type PerpsMarket,
   type PerpsOrderInput,
@@ -52,15 +53,32 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
     cache: { maxAgeS: 5, swrS: 25 },
     deadlineMs: 6_000,
     async handler(ctx) {
+      const config = resolvePerpsConfig(deps.config);
+      const allowedSet = config.perpsEnabled
+        ? new Set<PerpsVenueId>(config.allowedVenues)
+        : new Set<PerpsVenueId>();
+      const activeTargets = ALL_PERPS_VENUES.filter((v) => allowedSet.has(v));
       const [results, cex] = await Promise.all([
-        deps.venues.listAll(ctx.signal),
+        activeTargets.length > 0
+          ? deps.venues.listAll(ctx.signal, activeTargets)
+          : Promise.resolve([]),
         loadCexSnapshot(deps.derivatives, ctx.now),
       ]);
+      const resultByVenue = new Map(results.map((r) => [r.venue, r]));
       const rawBySymbol: Record<string, PerpsMarket[]> = {};
       let okCount = 0;
 
-      const venues = results.map((r) => {
-        const executableActions = PERPS_VENUE_ACTIONS[r.venue];
+      const venues = ALL_PERPS_VENUES.map((venueId) => {
+        const executableActions = PERPS_VENUE_ACTIONS[venueId];
+        const r = resultByVenue.get(venueId);
+        if (r === undefined) {
+          return {
+            venue: venueId,
+            ok: false as const,
+            reason: "unreachable" as const,
+            executableActions: [] as readonly string[],
+          };
+        }
         if (!r.ok) {
           return { venue: r.venue, ok: false as const, reason: r.reason, executableActions };
         }
@@ -73,7 +91,7 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
         return { venue: r.venue, ok: true as const, count: r.markets.length, executableActions };
       });
 
-      if (okCount === 0) {
+      if (activeTargets.length > 0 && okCount === 0) {
         return errorOf("upstream_unavailable", { reason: "all_perps_venues_unavailable" });
       }
       const enriched =

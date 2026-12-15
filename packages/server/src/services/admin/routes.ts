@@ -11,7 +11,7 @@ import {
   AdminSnapshotSchema,
   type AdminToggleSourceRequest,
   AdminToggleSourceRequestSchema,
-  DEFAULT_PERPS_ALLOWED_VENUES,
+  ALL_PERPS_VENUE_IDS,
 } from "@upb/core/contract/admin";
 import { asSchema, encode } from "@upb/core/contract/codec";
 import type { UnixMs } from "@upb/core/model/amount";
@@ -34,7 +34,7 @@ const ADMIN_READ_LIMIT: RouteLimit = { perClient: { perMinute: 60, burst: 20 } }
 const ADMIN_WRITE_LIMIT: RouteLimit = { perClient: { perMinute: 30, burst: 10 } };
 
 const KNOWN_SPOT_IDS: ReadonlySet<string> = new Set(PROVIDER_ORDER);
-const KNOWN_PERPS_IDS: ReadonlySet<string> = new Set(DEFAULT_PERPS_ALLOWED_VENUES);
+const KNOWN_PERPS_IDS: ReadonlySet<string> = new Set(ALL_PERPS_VENUE_IDS);
 
 function snapshotResponse(deps: AdminSnapshotDeps, now: UnixMs): Response {
   const snapshot = buildAdminSnapshot(deps, now);

@@ -71,8 +71,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
 
   const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });
   const perpsConfig = createLivePerpsConfig(liveAdmin);
-  const listPerps = (signal?: AbortSignal) =>
-    perpsVenues.listAll(signal ?? new AbortController().signal);
+  const listPerps = (signal?: AbortSignal) => {
+    if (!perpsConfig.perpsEnabled || perpsConfig.allowedVenues.length === 0) {
+      return Promise.resolve([]);
+    }
+    return perpsVenues.listAll(signal ?? new AbortController().signal, perpsConfig.allowedVenues);
+  };
 
   const marketProRoutes = createMarketProRoutes({
     coingecko: cgExtras,

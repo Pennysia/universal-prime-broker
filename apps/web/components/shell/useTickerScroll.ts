@@ -7,24 +7,84 @@ import {
   useEffect,
   useRef,
   useState,
+  type WheelEvent,
 } from "react";
 
-const DESKTOP_PX_PER_SEC = 34;
-const MOBILE_PX_PER_SEC = 28;
-const MOBILE_BREAKPOINT_PX = 760;
-const RESUME_DELAY_MS = 260;
-const DRAG_THRESHOLD_PX = 5;
+const DESKTOP_SPEED = 36;
+const MOBILE_SPEED = 30;
+const MOBILE_BP = 760;
+const DRAG_PX = 5;
+const WHEEL_DELAY = 220;
+const FRICTION = 0.92;
+const MIN_VEL = 0.03;
 
-/** Wraps any scroll offset seamlessly into `[0, loopWidth)` for bidirectional infinite scrolling. */
+/** Wraps any pixel offset seamlessly into `[0, loopWidth)` for bidirectional infinite scrolling. */
 export function wrapTickerOffset(offset: number, loopWidth: number): number {
   if (!Number.isFinite(offset) || !Number.isFinite(loopWidth) || loopWidth <= 0) return 0;
   const mod = offset % loopWidth;
   return mod < 0 ? mod + loopWidth : mod;
 }
 
+interface TickerState {
+  anim: Animation | null;
+  loopW: number;
+  dur: number;
+  offsetPx: number;
+  hovering: boolean;
+  focused: boolean;
+  reducedMotion: boolean;
+  wheelTimer: number | null;
+  inertiaRaf: number;
+  pointerId: number | null;
+  locked: "none" | "x" | "y";
+  moved: boolean;
+  startX: number;
+  startY: number;
+  startOffset: number;
+  lastX: number;
+  lastTime: number;
+  velocity: number;
+}
+
+function readOffset(s: TickerState): number {
+  if (s.anim === null || s.loopW <= 0 || s.dur <= 0) return s.offsetPx;
+  const ct = typeof s.anim.currentTime === "number" ? s.anim.currentTime : 0;
+  s.offsetPx = wrapTickerOffset((ct / s.dur) * s.loopW, s.loopW);
+  return s.offsetPx;
+}
+
+function applyOffset(s: TickerState, nextPx: number): void {
+  if (s.loopW <= 0 || s.dur <= 0) return;
+  s.offsetPx = wrapTickerOffset(nextPx, s.loopW);
+  if (s.anim !== null) s.anim.currentTime = (s.offsetPx / s.loopW) * s.dur;
+}
+
+function syncPlay(s: TickerState): void {
+  if (s.anim === null) return;
+  const play =
+    !s.reducedMotion &&
+    !s.hovering &&
+    !s.focused &&
+    s.locked !== "x" &&
+    s.wheelTimer === null &&
+    s.inertiaRaf === 0;
+  if (play) {
+    if (s.anim.playState !== "running") s.anim.play();
+  } else if (s.anim.playState === "running") {
+    readOffset(s);
+    s.anim.pause();
+  }
+}
+
+function stopInertia(s: TickerState): void {
+  if (s.inertiaRaf === 0) return;
+  window.cancelAnimationFrame(s.inertiaRaf);
+  s.inertiaRaf = 0;
+}
+
 /**
- * Drives continuous horizontal marquee motion via `scrollLeft` so touch swipes, trackpad scrolls,
- * and mouse drags slide naturally and resume smoothly from wherever the user leaves the strip.
+ * Drives 60/120fps GPU-composited infinite marquee motion via Web Animations API (`translate3d`)
+ * with zero inline styles, zero `scrollLeft` stutter, and natural swipe/drag/wheel scrubbing.
  */
 export function useTickerScroll(
   viewportRef: RefObject<HTMLDivElement | null>,
@@ -32,173 +92,187 @@ export function useTickerScroll(
   enabled: boolean,
 ) {
   const [dragging, setDragging] = useState(false);
-  const posRef = useRef(0);
-  const touchingRef = useRef(false);
-  const hoveringRef = useRef(false);
-  const focusedRef = useRef(false);
-  const draggingRef = useRef(false);
-  const movedRef = useRef(false);
-  const dragStartXRef = useRef(0);
-  const dragStartPosRef = useRef(0);
-  const resumeAtRef = useRef(0);
-  const ownWriteRef = useRef(false);
-
-  const loopWidthOf = (): number => {
-    const track = trackRef.current;
-    if (track === null) return 0;
-    return track.scrollWidth / 2;
-  };
+  const stRef = useRef<TickerState>({
+    anim: null,
+    loopW: 0,
+    dur: 0,
+    offsetPx: 0,
+    hovering: false,
+    focused: false,
+    reducedMotion: false,
+    wheelTimer: null,
+    inertiaRaf: 0,
+    pointerId: null,
+    locked: "none",
+    moved: false,
+    startX: 0,
+    startY: 0,
+    startOffset: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+  });
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
-    const viewport = viewportRef.current;
-    if (viewport === null) return;
+    const track = trackRef.current;
+    const s = stRef.current;
+    if (track === null || typeof track.animate !== "function") return;
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let rafId = 0;
-    let lastTs = 0;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    s.reducedMotion = mq.matches;
 
-    posRef.current = viewport.scrollLeft;
-
-    const step = (ts: number) => {
-      rafId = window.requestAnimationFrame(step);
-      if (lastTs === 0) {
-        lastTs = ts;
-        return;
-      }
-      const dtSec = Math.min((ts - lastTs) / 1000, 0.1);
-      lastTs = ts;
-
-      if (
-        reducedMotion.matches ||
-        document.visibilityState === "hidden" ||
-        touchingRef.current ||
-        draggingRef.current ||
-        hoveringRef.current ||
-        focusedRef.current ||
-        ts < resumeAtRef.current
-      ) {
-        return;
-      }
-
-      const loopWidth = (trackRef.current?.scrollWidth ?? 0) / 2;
-      if (loopWidth <= 1) return;
-
-      const speed =
-        window.innerWidth <= MOBILE_BREAKPOINT_PX ? MOBILE_PX_PER_SEC : DESKTOP_PX_PER_SEC;
-      const next = wrapTickerOffset(posRef.current + speed * dtSec, loopWidth);
-      posRef.current = next;
-      ownWriteRef.current = true;
-      viewport.scrollLeft = next;
-      ownWriteRef.current = false;
+    const build = () => {
+      const loopW = track.scrollWidth / 2;
+      if (!Number.isFinite(loopW) || loopW <= 1) return;
+      const prevOffset = readOffset(s);
+      const dur = (loopW / (window.innerWidth <= MOBILE_BP ? MOBILE_SPEED : DESKTOP_SPEED)) * 1000;
+      s.anim?.cancel();
+      s.loopW = loopW;
+      s.dur = dur;
+      const anim = track.animate(
+        [
+          { transform: "translate3d(0, 0, 0)" },
+          { transform: `translate3d(-${loopW.toFixed(2)}px, 0, 0)` },
+        ],
+        { duration: dur, iterations: Number.POSITIVE_INFINITY, easing: "linear" },
+      );
+      s.offsetPx = wrapTickerOffset(prevOffset, loopW);
+      anim.currentTime = (s.offsetPx / loopW) * dur;
+      s.anim = anim;
+      syncPlay(s);
     };
 
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [enabled, viewportRef, trackRef]);
+    build();
+    const onMotion = () => {
+      s.reducedMotion = mq.matches;
+      syncPlay(s);
+    };
+    mq.addEventListener("change", onMotion);
+    window.addEventListener("resize", build);
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (Math.abs(track.scrollWidth / 2 - s.loopW) > 2) build();
+          })
+        : null;
+    ro?.observe(track);
 
-  const onScroll = () => {
-    const viewport = viewportRef.current;
-    if (viewport === null) return;
-    if (ownWriteRef.current) return;
+    return () => {
+      stopInertia(s);
+      if (s.wheelTimer !== null) {
+        window.clearTimeout(s.wheelTimer);
+        s.wheelTimer = null;
+      }
+      ro?.disconnect();
+      mq.removeEventListener("change", onMotion);
+      window.removeEventListener("resize", build);
+      s.anim?.cancel();
+      s.anim = null;
+    };
+  }, [enabled, trackRef]);
 
-    const loopWidth = loopWidthOf();
-    const raw = viewport.scrollLeft;
-    if (loopWidth > 1 && (raw >= loopWidth || raw < 0)) {
-      const wrapped = wrapTickerOffset(raw, loopWidth);
-      posRef.current = wrapped;
-      ownWriteRef.current = true;
-      viewport.scrollLeft = wrapped;
-      ownWriteRef.current = false;
-    } else {
-      posRef.current = raw;
-    }
-
-    if (!touchingRef.current && !draggingRef.current) {
-      resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
-    }
-  };
-
-  const onTouchStart = () => {
-    touchingRef.current = true;
-    const viewport = viewportRef.current;
-    if (viewport === null) return;
-    const loopWidth = loopWidthOf();
-    if (loopWidth > 2 && viewport.scrollLeft <= 2) {
-      ownWriteRef.current = true;
-      viewport.scrollLeft = loopWidth;
-      ownWriteRef.current = false;
-    }
-    posRef.current = viewport.scrollLeft;
-  };
-
-  const onTouchEnd = () => {
-    touchingRef.current = false;
-    resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
-  };
-
-  const onMouseEnter = () => {
-    if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
-      hoveringRef.current = true;
-    }
-  };
-
-  const onMouseLeave = () => {
-    hoveringRef.current = false;
-  };
-
-  const onFocus = () => {
-    focusedRef.current = true;
-  };
-
-  const onBlur = () => {
-    focusedRef.current = false;
+  const setFlag = (key: "hovering" | "focused", val: boolean) => {
+    stRef.current[key] = val;
+    syncPlay(stRef.current);
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-    const viewport = viewportRef.current;
-    if (viewport === null) return;
-    draggingRef.current = true;
-    movedRef.current = false;
-    dragStartXRef.current = e.clientX;
-    dragStartPosRef.current = viewport.scrollLeft;
-    posRef.current = viewport.scrollLeft;
-    setDragging(true);
-    viewport.setPointerCapture(e.pointerId);
-  };
-
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    const viewport = viewportRef.current;
-    if (viewport === null) return;
-    const dx = e.clientX - dragStartXRef.current;
-    if (Math.abs(dx) > DRAG_THRESHOLD_PX) movedRef.current = true;
-    const loopWidth = loopWidthOf();
-    const target =
-      loopWidth > 1
-        ? wrapTickerOffset(dragStartPosRef.current - dx, loopWidth)
-        : Math.max(0, dragStartPosRef.current - dx);
-    posRef.current = target;
-    ownWriteRef.current = true;
-    viewport.scrollLeft = target;
-    ownWriteRef.current = false;
-  };
-
-  const finishDrag = (e: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    setDragging(false);
-    resumeAtRef.current = performance.now() + RESUME_DELAY_MS;
-    const viewport = viewportRef.current;
-    if (viewport?.hasPointerCapture(e.pointerId)) {
-      viewport.releasePointerCapture(e.pointerId);
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const s = stRef.current;
+    stopInertia(s);
+    Object.assign(s, {
+      pointerId: e.pointerId,
+      locked: "none" as const,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocity: 0,
+      startOffset: readOffset(s),
+    });
+    if (e.pointerType === "mouse") {
+      s.locked = "x";
+      setDragging(true);
+      syncPlay(s);
+      viewportRef.current?.setPointerCapture(e.pointerId);
     }
   };
 
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const s = stRef.current;
+    if (s.pointerId !== e.pointerId) return;
+    const dx = e.clientX - s.startX;
+    const dy = e.clientY - s.startY;
+    if (s.locked === "none") {
+      if (Math.abs(dx) < DRAG_PX && Math.abs(dy) < DRAG_PX) return;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        s.locked = "y";
+        return;
+      }
+      s.locked = "x";
+      setDragging(true);
+      syncPlay(s);
+      viewportRef.current?.setPointerCapture(e.pointerId);
+    }
+    if (s.locked !== "x") return;
+    if (Math.abs(dx) > DRAG_PX) s.moved = true;
+    const now = performance.now();
+    s.velocity = s.velocity * 0.4 + (-(e.clientX - s.lastX) / Math.max(now - s.lastTime, 1)) * 0.6;
+    s.lastX = e.clientX;
+    s.lastTime = now;
+    applyOffset(s, s.startOffset - dx);
+  };
+
+  const finishPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const s = stRef.current;
+    if (s.pointerId !== e.pointerId) return;
+    const wasX = s.locked === "x";
+    s.pointerId = null;
+    s.locked = "none";
+    setDragging(false);
+    if (viewportRef.current?.hasPointerCapture(e.pointerId)) {
+      viewportRef.current.releasePointerCapture(e.pointerId);
+    }
+    if (!wasX || performance.now() - s.lastTime >= 80 || Math.abs(s.velocity) <= MIN_VEL) {
+      syncPlay(s);
+      return;
+    }
+    let v = Math.max(-2.2, Math.min(2.2, s.velocity));
+    let prev = performance.now();
+    const glide = (ts: number) => {
+      const dt = Math.min(ts - prev, 32);
+      prev = ts;
+      applyOffset(s, s.offsetPx + v * dt);
+      v *= FRICTION ** (dt / 16.67);
+      if (Math.abs(v) > MIN_VEL && !s.reducedMotion) {
+        s.inertiaRaf = window.requestAnimationFrame(glide);
+      } else {
+        s.inertiaRaf = 0;
+        syncPlay(s);
+      }
+    };
+    s.inertiaRaf = window.requestAnimationFrame(glide);
+  };
+
+  const onWheel = (e: WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.deltaX === 0) return;
+    const s = stRef.current;
+    stopInertia(s);
+    const current = readOffset(s);
+    if (s.wheelTimer !== null) window.clearTimeout(s.wheelTimer);
+    s.wheelTimer = window.setTimeout(() => {
+      s.wheelTimer = null;
+      syncPlay(s);
+    }, WHEEL_DELAY);
+    syncPlay(s);
+    applyOffset(s, current + e.deltaX);
+  };
+
   const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {
-    if (!movedRef.current) return;
-    movedRef.current = false;
+    if (!stRef.current.moved) return;
+    stRef.current.moved = false;
     e.preventDefault();
     e.stopPropagation();
   };
@@ -206,18 +280,19 @@ export function useTickerScroll(
   return {
     dragging,
     viewportHandlers: {
-      onScroll,
-      onTouchStart,
-      onTouchEnd,
-      onTouchCancel: onTouchEnd,
-      onMouseEnter,
-      onMouseLeave,
-      onFocus,
-      onBlur,
+      onMouseEnter: () => {
+        if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
+          setFlag("hovering", true);
+        }
+      },
+      onMouseLeave: () => setFlag("hovering", false),
+      onFocus: () => setFlag("focused", true),
+      onBlur: () => setFlag("focused", false),
       onPointerDown,
       onPointerMove,
-      onPointerUp: finishDrag,
-      onPointerCancel: finishDrag,
+      onPointerUp: finishPointer,
+      onPointerCancel: finishPointer,
+      onWheel,
       onClickCapture,
     },
   };

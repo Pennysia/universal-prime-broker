@@ -1,9 +1,6 @@
 /**
- * The composition root (design 2.4). Everything with a side effect comes in through `deps`;
- * nothing lives at module level. createApp builds, in order: RPC → CoinGecko → providers →
- * stores → caches → MODULES → health routes and the router. start() runs CoinGecko (plan
- * resolution), the cache sweep and each module in order; stop() runs them in reverse, and
- * keeps going past a part that fails to stop.
+ * Composition root (design 2.4): wires RPC -> CoinGecko -> providers -> stores -> caches -> MODULES
+ * -> extensions -> admin -> router. start() runs sequentially; stop() runs in reverse fault-tolerantly.
  */
 import { createCoinGecko } from "@upb/coingecko/client";
 import type { CoinGecko } from "@upb/coingecko/types";
@@ -35,6 +32,7 @@ import type {
 } from "./module";
 import { MODULES } from "./modules";
 import { createAdminService } from "./services/admin/module";
+import { createMetaModule } from "./services/meta/module";
 import { createOrdersModule } from "./services/orders/module";
 import { createMemoryOrderStore } from "./services/orders/store";
 import { createQuoteModule } from "./services/quote/module";
@@ -184,11 +182,13 @@ export async function createApp(
   const modules =
     overrides.modules ??
     MODULES.map((m) =>
-      m.id === "quote"
-        ? createQuoteModule({ fetch: deps.fetch, runtimeConfig })
-        : m.id === "orders"
-          ? createOrdersModule({ fetch: deps.fetch, runtimeConfig })
-          : m,
+      m.id === "meta"
+        ? createMetaModule({ runtimeConfig })
+        : m.id === "quote"
+          ? createQuoteModule({ fetch: deps.fetch, runtimeConfig })
+          : m.id === "orders"
+            ? createOrdersModule({ fetch: deps.fetch, runtimeConfig })
+            : m,
     );
   for (const module of modules) {
     if (instances.has(module.id)) throw new Error(`module ${module.id} is listed twice`);
@@ -207,6 +207,10 @@ export async function createApp(
           runtimeConfig,
           startedAt,
           orderStore: stores.orders,
+          getOrderCounts: () => ({
+            totalOrders: observedOrders.totalOrders(),
+            activeOrders: stores.orders.inFlight().length,
+          }),
           getProviderMetrics: (id) => {
             const { fillCount } = observedOrders.delivery.providerMetrics(id);
             return fillCount > 0 ? { ok: fillCount, errors: 0, avgMs: null } : null;

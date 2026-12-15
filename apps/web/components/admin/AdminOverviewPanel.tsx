@@ -17,7 +17,13 @@ export function AdminOverviewPanel() {
   const { snapshot, kpis } = useAdmin();
   if (snapshot === null || kpis === null) return null;
 
-  const missingKeys = snapshot.integrations.filter((i) => i.authStatus === "missing_key").length;
+  const spotMissingKeys = snapshot.integrations.filter(
+    (i) =>
+      (i.category === "spot_aggregator" ||
+        i.category === "spot_escrow" ||
+        i.category === "spot_direct_amm") &&
+      i.authStatus === "missing_key",
+  ).length;
   const recentAudit = snapshot.audit.slice(0, 6);
 
   return (
@@ -34,7 +40,7 @@ export function AdminOverviewPanel() {
             {kpis.spotActive} / {kpis.spotTotal}
           </span>
           <span className={shell["metricMeta"]}>
-            {snapshot.rules.pausedSources.length} paused · {missingKeys} missing keys
+            {snapshot.rules.pausedSources.length} paused · {spotMissingKeys} missing keys
           </span>
         </Link>
 

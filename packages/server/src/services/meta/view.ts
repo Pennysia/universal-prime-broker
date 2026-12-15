@@ -75,13 +75,16 @@ const KEYED_WHEN_OFF: Readonly<Record<ProviderId, boolean>> = {
   omnipair: false,
 };
 
-/** Every known provider in PROVIDER_ORDER, on or off. */
-export function providerViews(registry: Pick<ProviderRegistry, "get">): ProviderView[] {
+/** Every known provider in PROVIDER_ORDER, on or off (honoring operator pausedSources). */
+export function providerViews(
+  registry: Pick<ProviderRegistry, "get">,
+  pausedSources?: ReadonlySet<string>,
+): ProviderView[] {
   return PROVIDER_ORDER.map((id) => {
     const provider = registry.get(id);
-    return provider === null
-      ? { id, enabled: false, needsKey: KEYED_WHEN_OFF[id] }
-      : { id, enabled: true, needsKey: provider.needsKey };
+    if (provider === null) return { id, enabled: false, needsKey: KEYED_WHEN_OFF[id] };
+    const paused = pausedSources?.has(id) ?? false;
+    return { id, enabled: !paused, needsKey: provider.needsKey };
   });
 }
 

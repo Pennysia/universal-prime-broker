@@ -57,6 +57,13 @@ export interface AttributionLine {
   where: "trade" | "report" | "drawer" | "footer";
 }
 
+export interface MetaOpsView {
+  ordersPaused: boolean;
+  perpsEnabled: boolean;
+  verifiedTokensOnlyDefault: boolean;
+  maintenanceBanner: string | null;
+}
+
 export interface MetaView {
   plan: PlanView;
   capabilities: Capabilities;
@@ -65,6 +72,8 @@ export interface MetaView {
   /** Lamports to open one token account, per token program; null until read. */
   rent: { "spl-token": Lamports | null; "token-2022": Lamports | null };
   assumptions: Assumptions;
+  /** Live operator policy summary from Admin Console (optional for wire compatibility). */
+  ops?: MetaOpsView | undefined;
 }
 
 export const PlanViewSchema: WireSchema<PlanView> = v.pipe(
@@ -99,6 +108,13 @@ export const AssumptionsSchema: WireSchema<Assumptions> = v.object({
   indexLagMs: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
 });
 
+export const MetaOpsViewSchema: WireSchema<MetaOpsView> = v.object({
+  ordersPaused: v.boolean(),
+  perpsEnabled: v.boolean(),
+  verifiedTokensOnlyDefault: v.boolean(),
+  maintenanceBanner: v.nullable(text(200)),
+});
+
 export const MetaViewSchema: WireSchema<MetaView> = v.object({
   plan: PlanViewSchema,
   capabilities: v.object({
@@ -115,4 +131,5 @@ export const MetaViewSchema: WireSchema<MetaView> = v.object({
     "token-2022": v.nullable(LamportsSchema),
   }),
   assumptions: AssumptionsSchema,
+  ops: v.optional(MetaOpsViewSchema),
 });

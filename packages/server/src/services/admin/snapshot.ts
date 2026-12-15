@@ -89,11 +89,14 @@ function buildSpotIntegrations(
 function buildPerpsIntegrations(config: Config, rules: AdminPolicyRules): AdminIntegrationItem[] {
   const allowedSet = new Set(rules.perpsAllowedVenues);
   return PERPS_VENUE_META.map((venue) => {
-    const paused = !allowedSet.has(venue.id);
+    const isOrderlyOffline = venue.id === "orderly";
+    const paused = isOrderlyOffline || !allowedSet.has(venue.id);
     const authStatus: AdminAuthStatus =
       venue.id === "pacifica" && config.extensions.perps.pacificaApiKey !== null
         ? "configured"
-        : "keyless";
+        : isOrderlyOffline
+          ? "missing_key"
+          : "keyless";
     return {
       id: venue.id,
       name: venue.name,

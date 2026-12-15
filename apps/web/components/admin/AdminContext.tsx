@@ -130,6 +130,28 @@ export function AdminProvider({
     if (saved !== null) void fetchSnapshot(saved, false);
   }, [fetchSnapshot, initialSnapshot, initialToken]);
 
+  // Keep Admin Console synced with live API counters, fills, and rules every 30s while visible.
+  useEffect(() => {
+    if (initialSnapshot !== null || token === null || typeof window === "undefined") return;
+    let active = true;
+    const poll = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      void client
+        .getState(token)
+        .then((next) => {
+          if (active) setSnapshot(next);
+        })
+        .catch(() => {
+          // Transient poll failures keep the current snapshot visible until manual refresh.
+        });
+    };
+    const id = window.setInterval(poll, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [client, initialSnapshot, token]);
+
   const handleMutationError = useCallback(
     (error: unknown, forRules = false) => {
       if (error instanceof AdminClientError && error.code === "invalid_token") {

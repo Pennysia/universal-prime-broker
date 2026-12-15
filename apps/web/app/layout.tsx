@@ -11,6 +11,7 @@ import { HapticFeedback } from "../components/shell/HapticFeedback";
 import { HeaderMarketStats } from "../components/shell/HeaderMarketStats";
 import { IntroButton } from "../components/shell/IntroButton";
 import { LanguageButton } from "../components/shell/LanguageButton";
+import { OpsBanner } from "../components/shell/OpsBanner";
 import { PrimaryNav } from "../components/shell/PrimaryNav";
 import { PublicChrome } from "../components/shell/PublicChrome";
 import { SiteFooter } from "../components/shell/SiteFooter";
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <a href="#main" className={headerStyles["skip"]}>
             Skip to content
           </a>
+          <OpsBanner />
           <AppHeader
             stats={<HeaderMarketStats />}
             primaryNav={<PrimaryNav />}
