@@ -13,7 +13,7 @@ import type { LaunchpadToken, TokenGateGrade } from "../markets/types";
 import { formatDexName, formatLaunchpadAge, launchpadGateCounts } from "../pages/explore-launchpad";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { DotSpark } from "../visuals/DotSpark";
+import { ResponsiveDotSpark } from "../visuals/ResponsiveDotSpark";
 import { BookmarkButton } from "./BookmarkButton";
 import styles from "./TokenCard.module.css";
 
@@ -112,7 +112,7 @@ export function TokenCard({
             </span>
           </span>
         ) : (
-          <DotSpark
+          <ResponsiveDotSpark
             values={
               token.sparkline24h && token.sparkline24h.length >= 2
                 ? token.sparkline24h
@@ -120,6 +120,9 @@ export function TokenCard({
             }
             change={token.change24hPct}
             size="card"
+            defaultWidth={250}
+            defaultHeight={88}
+            pitchX={4.6}
             className={styles["spark"] ?? ""}
             label={`24-hour trend for ${token.name}`}
           />

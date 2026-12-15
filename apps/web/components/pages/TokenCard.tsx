@@ -12,7 +12,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { DotSpark } from "../visuals/DotSpark";
+import { ResponsiveDotSpark } from "../visuals/ResponsiveDotSpark";
 import styles from "./pages.module.css";
 
 export interface StarButtonProps {
@@ -136,10 +136,13 @@ export function TokenCard({ token, saved, onToggleBookmark }: TokenCardProps) {
         </div>
 
         <div className={styles["cardSparkWrap"]}>
-          <DotSpark
+          <ResponsiveDotSpark
             values={sparkValues}
             change={token.change24hPct}
             size="card"
+            defaultWidth={250}
+            defaultHeight={88}
+            pitchX={4.6}
             className={styles["cardSpark"]}
             label={`${token.symbol} 24h price trend`}
           />

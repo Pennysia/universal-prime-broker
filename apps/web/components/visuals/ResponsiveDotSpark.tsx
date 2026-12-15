@@ -1,7 +1,14 @@
 "use client";
 
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { DotSpark, type DotSparkProps, dotGridForBox } from "./DotSpark";
+import {
+  DOT_PITCH_X,
+  DOT_PITCH_Y,
+  DOT_SCALE,
+  DotSpark,
+  type DotSparkProps,
+  dotGridForBox,
+} from "./DotSpark";
 
 /**
  * Observes an HTML container's CSS layout width (`contentRect.width`, unaffected by `html zoom`
@@ -37,15 +44,18 @@ export interface ResponsiveDotSparkProps extends Omit<DotSparkProps, "grid" | "s
   readonly defaultWidth: number;
   /** Expected desktop CSS height for SSR before ResizeObserver hydrates. */
   readonly defaultHeight: number;
+  /** Optional custom horizontal dot pitch (CSS px); defaults to canonical `DOT_PITCH_X`. */
+  readonly pitchX?: number | undefined;
 }
 
 /**
  * Client-side DotSpark that observes its own CSS layout box via ResizeObserver and derives
- * `cols`/`rows` from `dotGridForBox`, matching All Markets TokenCard dot density and size.
+ * `cols`/`rows` from its live CSS size, matching desktop TokenCard dot density at every width.
  */
 export function ResponsiveDotSpark({
   defaultWidth,
   defaultHeight,
+  pitchX,
   ...props
 }: ResponsiveDotSparkProps) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -69,5 +79,14 @@ export function ResponsiveDotSpark({
     return () => observer.disconnect();
   }, []);
 
-  return <DotSpark {...props} svgRef={svgRef} grid={dotGridForBox(box.w, box.h)} />;
+  const grid =
+    pitchX === undefined
+      ? dotGridForBox(box.w, box.h)
+      : {
+          cols: Math.max(12, Math.round(box.w / (pitchX > 0 ? pitchX : DOT_PITCH_X))),
+          rows: Math.max(6, Math.round(box.h / DOT_PITCH_Y)),
+          scale: DOT_SCALE,
+        };
+
+  return <DotSpark {...props} svgRef={svgRef} grid={grid} />;
 }

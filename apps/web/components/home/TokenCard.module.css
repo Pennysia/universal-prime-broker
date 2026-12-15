@@ -324,8 +324,8 @@
   }
 
   .card .spark {
-    height: 54px;
-    padding-top: 18px;
+    height: 88px;
+    padding-top: 22px;
   }
 }
 
@@ -349,8 +349,8 @@
   }
 
   .edge .spark {
-    height: 62px;
-    padding-top: 18px;
+    height: 88px;
+    padding-top: 22px;
     padding-bottom: 6px;
   }
 }
