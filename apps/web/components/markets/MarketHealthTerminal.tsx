@@ -12,12 +12,14 @@ import {
   type MarketHealthScope,
   type MarketHealthWire,
 } from "./health-types";
+import { MacroRegimeChart } from "./MacroRegimeChart";
 import { MarketHealthMovers } from "./MarketHealthMovers";
 import { MarketHealthSectors } from "./MarketHealthSectors";
 import { MarketHealthSideRail } from "./MarketHealthSideRail";
 import styles from "./MarketHealthTerminal.module.css";
 import { MarketHealthTopBar } from "./MarketHealthTopBar";
 import { MarketHealthTreemap } from "./MarketHealthTreemap";
+import { isMacroRegimeWire, type MacroRegimeWire } from "./macro-regime-types";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 const SUBMARKET_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -42,6 +44,7 @@ export function parseHealthParamsFromSearch(search: string): {
 
 export interface MarketHealthTerminalProps {
   readonly initialHealth?: MarketHealthWire | null;
+  readonly initialMacroRegime?: MacroRegimeWire | null;
   readonly initialBalances?: WalletBalances | null;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly onSeeAllUniverse?: (() => void) | undefined;
@@ -55,6 +58,7 @@ export interface MarketHealthTerminalProps {
  */
 export function MarketHealthTerminal({
   initialHealth,
+  initialMacroRegime,
   initialBalances,
   initialMarket,
   onSeeAllUniverse,
@@ -67,6 +71,12 @@ export function MarketHealthTerminal({
   const [period, setPeriod] = useState<HealthMapPeriod>("24h");
 
   const [health, setHealth] = useState<MarketHealthWire | null>(initialHealth ?? null);
+  const [macroRegime, setMacroRegime] = useState<MacroRegimeWire | null>(
+    initialMacroRegime ?? null,
+  );
+  const [macroLoading, setMacroLoading] = useState(
+    initialMacroRegime === undefined && initialHealth === undefined,
+  );
   const [loading, setLoading] = useState(initialHealth === undefined);
   const [error, setError] = useState<string | null>(null);
   const [urlReady, setUrlReady] = useState(initialHealth !== undefined);
@@ -140,6 +150,25 @@ export function MarketHealthTerminal({
     void loadHealth(scope, industry, submarket, ctrl.signal);
     return () => ctrl.abort();
   }, [urlReady, scope, industry, submarket, loadHealth]);
+
+  useEffect(() => {
+    if (initialMacroRegime !== undefined) return;
+    const ctrl = new AbortController();
+    setMacroLoading(true);
+    void fetchFn("/api/v1/market/macro-regime", {
+      headers: { accept: "application/json" },
+      signal: ctrl.signal,
+    })
+      .then((res) => (res.ok ? (res.json().catch(() => null) as Promise<unknown>) : null))
+      .then((body) => {
+        if (!ctrl.signal.aborted && isMacroRegimeWire(body)) setMacroRegime(body);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!ctrl.signal.aborted) setMacroLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [fetchFn, initialMacroRegime]);
 
   const handleSelectScope = (nextScope: MarketHealthScope) => {
     setScope(nextScope);
@@ -224,11 +253,16 @@ export function MarketHealthTerminal({
         <MarketHealthSideRail
           watchlist={health?.watchlist ?? []}
           loading={loading}
+          macroRegime={macroRegime}
+          macroLoading={macroLoading}
+          nowMs={macroRegime?.observedAt ?? health?.observedAt ?? 0}
           fetchFn={fetchFn}
           {...(initialBalances === undefined ? {} : { initialBalances })}
           {...(initialMarket === undefined ? {} : { initialMarket })}
         />
       </div>
+
+      <MacroRegimeChart regime={macroRegime} loading={macroLoading} />
 
       <MarketHealthMovers
         scope={health?.scope ?? scope}

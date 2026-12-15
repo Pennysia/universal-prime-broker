@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { NewsScreen } from "../../components/markets/NewsScreen";
+import { NewsInsightsPage } from "../../components/news/NewsInsightsPage";
 
 export const metadata: Metadata = {
-  title: "Crypto news · Pennysia",
+  title: "Crypto news & AI insights · Pennysia",
   description:
-    "Live crypto newsroom curated by CoinGecko News API with cover photography, publisher filters, and direct links to original reporting.",
+    "Live crypto newsroom and AI market insights curated by CoinGecko API with publisher filters, related Solana tokens, and direct publisher links.",
 };
 
 export default function NewsPage() {
   return (
     <main id="main" tabIndex={-1}>
-      <NewsScreen />
+      <NewsInsightsPage />
     </main>
   );
 }

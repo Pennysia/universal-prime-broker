@@ -5,16 +5,25 @@ import { type EnrichedToken, TOKEN_CATEGORIES } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { basketChange } from "../home/extras/BundleCards";
 import type { ExploreSort } from "../home/MarketTools";
+import {
+  isMacroRegimeWire,
+  type MacroRegimeWire,
+  type SectorRotationWire,
+} from "../markets/macro-regime-types";
 import { CategoryBundleCard } from "./CategoryBundleCard";
 import { pickCategoryBundle, pickMag7Bundle } from "./category-slugs";
 import styles from "./ExplorePage.module.css";
 import { ExploreToolbar } from "./ExploreToolbar";
+
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface ExploreBundlesTabProps {
   readonly tokens: readonly EnrichedToken[];
   readonly initialFilter?: string;
   readonly verifiedOnly: boolean;
   readonly onVerifiedOnly: (next: boolean) => void;
+  readonly initialMacroRegime?: MacroRegimeWire | null;
+  readonly fetchFn?: typeof fetch;
 }
 
 interface BundleEntry {
@@ -60,7 +69,35 @@ export function ExploreBundlesTab({
   initialFilter = "all",
   verifiedOnly,
   onVerifiedOnly,
+  initialMacroRegime,
+  fetchFn = defaultFetch,
 }: ExploreBundlesTabProps) {
+  const [macroRegime, setMacroRegime] = useState<MacroRegimeWire | null>(
+    initialMacroRegime ?? null,
+  );
+
+  useEffect(() => {
+    if (initialMacroRegime !== undefined) return;
+    const ctrl = new AbortController();
+    void fetchFn("/api/v1/market/macro-regime", {
+      headers: { accept: "application/json" },
+      signal: ctrl.signal,
+    })
+      .then((res) => (res.ok ? (res.json().catch(() => null) as Promise<unknown>) : null))
+      .then((body) => {
+        if (!ctrl.signal.aborted && isMacroRegimeWire(body)) setMacroRegime(body);
+      })
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, [fetchFn, initialMacroRegime]);
+
+  const rotationByCategory = useMemo(() => {
+    const map = new Map<string, SectorRotationWire>();
+    for (const entry of macroRegime?.sectorRotation ?? []) {
+      map.set(entry.categoryId, entry);
+    }
+    return map;
+  }, [macroRegime]);
   const pool = useMemo(
     () => (verifiedOnly ? tokens.filter((t) => t.verified !== false) : tokens),
     [tokens, verifiedOnly],
@@ -172,6 +209,7 @@ export function ExploreBundlesTab({
                 title={bundle.title}
                 about={bundle.about}
                 tokens={bundle.tokens}
+                rotation={rotationByCategory.get(bundle.id) ?? null}
               />
             ))}
           </div>
