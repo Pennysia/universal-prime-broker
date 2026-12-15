@@ -23,7 +23,7 @@ import {
   WATCHLIST_SLOTS,
 } from "./category-tabs";
 import { Footer, footerLines } from "./Footer";
-import { OPEN_INTRO_EVENT } from "./IntroButton";
+import { IntroButton, OPEN_INTRO_EVENT } from "./IntroButton";
 import { LanguageButton } from "./LanguageButton";
 import { isCurrent, NavLinks } from "./NavLinks";
 import { SiteMenu } from "./SiteMenu";
@@ -428,5 +428,29 @@ describe("default watchlist and popup backdrop standardization", () => {
       expect(css, rel).toContain("background: var(--overlay);");
       expect(css, rel).toContain("backdrop-filter: blur(var(--overlay-blur));");
     }
+  });
+
+  it("renders IntroButton modal as a draggable mobile bottom sheet matching Sign-in and More modals", () => {
+    const closedHtml = markup(<IntroButton />);
+    expect(closedHtml).not.toContain('role="dialog"');
+    expect(closedHtml).not.toContain("Welcome to Pennysia");
+
+    const openHtml = markup(<IntroButton initialOpen />);
+    expect(openHtml).toContain('role="dialog"');
+    expect(openHtml).toContain('aria-modal="true"');
+    expect(openHtml).toContain("Welcome to Pennysia");
+    expect(openHtml).toContain('aria-label="Close"');
+    expect(openHtml).not.toMatch(/ style\s*=/);
+
+    const src = readFileSync(join(import.meta.dirname, "./IntroButton.tsx"), "utf8");
+    expect(src).toContain("useSheetDrag");
+    expect(src).toContain("createPortal");
+    expect(src).toContain("usePresence");
+
+    const css = readFileSync(join(import.meta.dirname, "./IntroButton.module.css"), "utf8");
+    expect(css).toContain("@media (max-width: 760px)");
+    expect(css).toContain("border-radius: 24px 24px 0 0;");
+    expect(css).toContain('data-dragging="true"');
+    expect(css).toContain("transform: translateY(var(--sheet-drag));");
   });
 });

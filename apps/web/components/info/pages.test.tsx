@@ -21,7 +21,7 @@ describe("Pennysia shell and showcase components", () => {
       <>
         <Announcement />
         <BrandMenu />
-        <IntroButton />
+        <IntroButton initialOpen />
         <SiteMenu />
         <CategoryBar pathname="/category/tokens" />
       </>,

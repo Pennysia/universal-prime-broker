@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePresence } from "../../lib/trade/use-popover";
+import { useSheetDrag } from "../wallet/use-sheet-drag";
 import styles from "./IntroButton.module.css";
 
 /** Opens Intro from elsewhere (such as the mobile brand menu). */
 export const OPEN_INTRO_EVENT = "pennysia:open-intro";
+
+export interface IntroButtonProps {
+  /** Opens the modal immediately (used in unit tests). */
+  readonly initialOpen?: boolean;
+}
 
 export function CompassIcon({ className }: { className?: string | undefined }) {
   return (
@@ -44,37 +52,60 @@ const STEPS = [
   },
 ] as const;
 
-/** Topbar Intro button and three-step welcome dialog (native <dialog>, zero inline styles). */
-export function IntroButton() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const close = () => dialog.current?.close();
+/**
+ * Topbar Intro button and three-step welcome modal: centered dialog on desktop and draggable
+ * bottom sheet on mobile matching Sign-in and More menu modals.
+ */
+export function IntroButton({ initialOpen = false }: IntroButtonProps = {}) {
+  const [open, setOpen] = useState(initialOpen);
+  const presence = usePresence(open, 240);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = useCallback(() => setOpen(false), []);
+
+  useSheetDrag(cardRef, presence.mounted && presence.state === "open", close);
+
   useEffect(() => {
-    const open = () => dialog.current?.showModal();
-    window.addEventListener(OPEN_INTRO_EVENT, open);
-    return () => window.removeEventListener(OPEN_INTRO_EVENT, open);
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_INTRO_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_INTRO_EVENT, onOpen);
   }, []);
-  return (
-    <>
-      <button
-        type="button"
-        className={styles["trigger"]}
-        aria-haspopup="dialog"
-        aria-label="Intro"
-        onClick={() => dialog.current?.showModal()}
+
+  useEffect(() => {
+    if (!presence.mounted || presence.state !== "open") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presence.mounted, presence.state]);
+
+  const modal = presence.mounted ? (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener and Close button handle keyboard dismissal.
+    // biome-ignore lint/a11y/noStaticElementInteractions: Backdrop click dismisses modal when clicking outside the sheet.
+    <div
+      className={styles["backdrop"]}
+      data-state={presence.state}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        ref={cardRef}
+        className={styles["card"]}
+        data-state={presence.state}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
       >
-        <CompassIcon />
-        <span className={styles["label"]}>Intro</span>
-      </button>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: <dialog> handles Escape natively; click closes on backdrop. */}
-      <dialog
-        ref={dialog}
-        className={styles["dialog"]}
-        aria-labelledby="intro-title"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) close();
-        }}
-      >
-        <div className={styles["panel"]}>
+        <span className={styles["handle"]} aria-hidden="true" />
+        <div className={styles["head"]}>
+          <h2 className={styles["title"]} id={titleId}>
+            Welcome to Pennysia
+          </h2>
           <button type="button" className={styles["close"]} aria-label="Close" onClick={close}>
             <svg
               width="16"
@@ -89,35 +120,53 @@ export function IntroButton() {
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-          <h2 className={styles["title"]} id="intro-title">
-            Welcome to Pennysia
-          </h2>
-          <p className={styles["lead"]}>
-            Universal Prime Broker for Solana spot swaps and honest execution receipts.
-          </p>
-          <ol className={styles["steps"]}>
-            {STEPS.map((step, i) => (
-              <li key={step.title} className={styles["step"]}>
-                <span className={styles["num"]} aria-hidden="true">
-                  {i + 1}
-                </span>
-                <span className={styles["stepBody"]}>
-                  <strong>{step.title}</strong>
-                  <span className={styles["stepHint"]}>{step.body}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className={styles["actions"]}>
-            <Link href="/faq" className={styles["ghost"]} onClick={close}>
-              Read the full guide
-            </Link>
-            <button type="button" className={styles["primary"]} onClick={close}>
-              Get started
-            </button>
-          </div>
         </div>
-      </dialog>
+        <p className={styles["lead"]}>
+          Universal Prime Broker for Solana spot swaps and honest execution receipts.
+        </p>
+        <ol className={styles["steps"]}>
+          {STEPS.map((step, i) => (
+            <li key={step.title} className={styles["step"]}>
+              <span className={styles["num"]} aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className={styles["stepBody"]}>
+                <strong>{step.title}</strong>
+                <span className={styles["stepHint"]}>{step.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className={styles["actions"]}>
+          <Link href="/faq" className={styles["ghost"]} onClick={close}>
+            Read the full guide
+          </Link>
+          <button type="button" className={styles["primary"]} onClick={close}>
+            Get started
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        className={styles["trigger"]}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Intro"
+        onClick={() => setOpen(true)}
+      >
+        <CompassIcon />
+        <span className={styles["label"]}>Intro</span>
+      </button>
+      {modal !== null
+        ? typeof document !== "undefined"
+          ? createPortal(modal, document.body)
+          : modal
+        : null}
     </>
   );
 }
