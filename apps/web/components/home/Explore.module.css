@@ -193,26 +193,30 @@
   background: var(--positive);
 }
 
-/* Collapsible circular search button expanding cleanly into a rounded pill field. */
+/* Collapsible circular search button expanding and closing along the exact same axis. */
+.searchSlot {
+  display: contents;
+}
+
 .searchBox {
   display: flex;
   align-items: center;
+  flex: none;
   width: 40px;
+  max-width: 100%;
   height: 40px;
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   transition:
-    width var(--dur-3) var(--ease-out),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
     background var(--dur-2) var(--ease),
     border-color var(--dur-2) var(--ease);
 }
 
 .searchBoxOpen {
-  flex-shrink: 1;
-  min-width: 0;
-  width: min(280px, 48vw);
+  width: min(240px, 48vw);
   background: var(--surface);
 }
 
@@ -223,6 +227,8 @@
 
 .searchOpener {
   flex: none;
+  width: 38px;
+  height: 38px;
 }
 
 .searchBoxOpen .searchOpener {
@@ -248,8 +254,8 @@
   visibility: hidden;
   opacity: 0;
   transition:
-    opacity var(--dur-2) var(--ease),
-    visibility 0s linear var(--dur-2);
+    opacity 100ms var(--ease),
+    visibility 0s linear 100ms;
 }
 
 .searchInput:focus,
@@ -283,8 +289,8 @@
   visibility: hidden;
   opacity: 0;
   transition:
-    opacity var(--dur-2) var(--ease),
-    visibility 0s linear var(--dur-2),
+    opacity 100ms var(--ease),
+    visibility 0s linear 100ms,
     background var(--dur-1) var(--ease),
     color var(--dur-1) var(--ease);
 }
@@ -299,7 +305,7 @@
   visibility: visible;
   opacity: 1;
   transition:
-    opacity var(--dur-2) var(--ease) 80ms,
+    opacity 160ms var(--ease) 70ms,
     visibility 0s;
 }
 
@@ -547,11 +553,38 @@
   }
 
   .tools {
+    position: relative;
     justify-content: flex-end;
   }
 
+  .tools > :not([data-search-slot]) {
+    transition: opacity 160ms var(--ease) 80ms;
+  }
+
+  .tools:has([data-search-slot][data-open="true"]) > :not([data-search-slot]) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms var(--ease);
+  }
+
+  .searchSlot {
+    display: block;
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+
+  .searchBox {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 40px;
+    height: 40px;
+  }
+
   .searchBoxOpen {
-    width: min(220px, calc(100vw - 140px));
+    width: 100%;
   }
 
   .frame,
@@ -598,15 +631,5 @@
     padding: var(--space-4) var(--gutter);
     border-top: 0;
     background: transparent;
-  }
-}
-
-@media (max-width: 560px) {
-  .tools:has(.searchBoxOpen) .toggle {
-    display: none;
-  }
-
-  .searchBoxOpen {
-    width: min(210px, calc(100vw - 148px));
   }
 }

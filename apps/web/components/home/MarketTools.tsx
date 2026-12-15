@@ -201,65 +201,67 @@ export function MarketSearch({
   };
 
   return (
-    <search
-      ref={rootRef}
-      className={cx(styles["searchBox"], open && styles["searchBoxOpen"])}
-      aria-label={regionLabel}
-      onBlur={(e) => {
-        if (query.trim() === "" && !e.currentTarget.contains(e.relatedTarget as Node | null))
-          setOpen(false);
-      }}
-    >
-      <button
-        ref={openerRef}
-        type="button"
-        className={cx(styles["toolBtn"], styles["searchOpener"])}
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        tabIndex={open ? -1 : 0}
-        onClick={() => {
-          if (open) return inputRef.current?.focus();
-          focusNext.current = "input";
-          setOpen(true);
+    <div className={styles["searchSlot"]} data-search-slot="" data-open={open ? "true" : "false"}>
+      <search
+        ref={rootRef}
+        className={cx(styles["searchBox"], open && styles["searchBoxOpen"])}
+        aria-label={regionLabel}
+        onBlur={(e) => {
+          if (query.trim() === "" && !e.currentTarget.contains(e.relatedTarget as Node | null))
+            setOpen(false);
         }}
       >
-        <Icon>
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="M16 16l4 4" />
-        </Icon>
-      </button>
+        <button
+          ref={openerRef}
+          type="button"
+          className={cx(styles["toolBtn"], styles["searchOpener"])}
+          aria-label={ariaLabel}
+          aria-expanded={open}
+          tabIndex={open ? -1 : 0}
+          onClick={() => {
+            if (open) return inputRef.current?.focus();
+            focusNext.current = "input";
+            setOpen(true);
+          }}
+        >
+          <Icon>
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4 4" />
+          </Icon>
+        </button>
 
-      <input
-        ref={inputRef}
-        type="search"
-        className={styles["searchInput"]}
-        value={query}
-        onChange={(e) => onQuery(e.target.value)}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
-        autoComplete="off"
-        spellCheck={false}
-        tabIndex={open ? 0 : -1}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            collapse();
-          }
-        }}
-      />
+        <input
+          ref={inputRef}
+          type="search"
+          className={styles["searchInput"]}
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+          autoComplete="off"
+          spellCheck={false}
+          tabIndex={open ? 0 : -1}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              collapse();
+            }
+          }}
+        />
 
-      <button
-        type="button"
-        className={styles["searchClose"]}
-        aria-label="Close search"
-        tabIndex={open ? 0 : -1}
-        onClick={collapse}
-      >
-        <Icon size={13} strokeWidth={2.2}>
-          <path d="M6 6l12 12M18 6L6 18" />
-        </Icon>
-      </button>
-    </search>
+        <button
+          type="button"
+          className={styles["searchClose"]}
+          aria-label="Close search"
+          tabIndex={open ? 0 : -1}
+          onClick={collapse}
+        >
+          <Icon size={13} strokeWidth={2.2}>
+            <path d="M6 6l12 12M18 6L6 18" />
+          </Icon>
+        </button>
+      </search>
+    </div>
   );
 }
 

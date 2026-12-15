@@ -353,6 +353,7 @@
   }
 
   .tools {
+    position: relative;
     display: flex;
     flex-wrap: nowrap;
     flex: 0 1 auto;
@@ -362,16 +363,35 @@
     gap: 4px;
   }
 
-  .tools > search {
+  .tools > [data-search-slot] {
     width: 34px;
     height: 34px;
   }
 
-  .tools > search:has([aria-expanded="true"]) {
-    width: min(210px, calc(100vw - 148px));
+  .tools > [data-search-slot] > search {
+    width: 34px;
+    height: 34px;
   }
 
-  .tools > search > button[aria-label="Search markets"],
+  .tools > [data-search-slot][data-open="true"] > search {
+    width: 100%;
+  }
+
+  .tools > [data-search-slot] > search > button[aria-label="Search markets"] {
+    width: 32px;
+    height: 32px;
+  }
+
+  .tools > :not([data-search-slot]) {
+    transition: opacity 160ms var(--ease) 80ms;
+  }
+
+  .tools:has([data-search-slot][data-open="true"]) > :not([data-search-slot]) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms var(--ease);
+  }
+
   .tools > div > button[aria-haspopup="menu"] {
     width: 34px;
     height: 34px;
@@ -409,11 +429,6 @@
   .verifiedBox {
     width: 14px;
     height: 14px;
-  }
-
-  .tools:has([aria-label="Search markets"][aria-expanded="true"]) .layoutToggle,
-  .tools:has([aria-label="Search markets"][aria-expanded="true"]) .verifiedToggle {
-    display: none;
   }
 
   .frame,
@@ -457,15 +472,24 @@
     gap: 2px;
   }
 
-  .tools > search,
-  .tools > search > button[aria-label="Search markets"],
-  .tools > div > button[aria-haspopup="menu"] {
+  .tools > [data-search-slot],
+  .tools > [data-search-slot] > search {
     width: 32px;
     height: 32px;
   }
 
-  .tools > search:has([aria-expanded="true"]) {
-    width: min(196px, calc(100vw - 140px));
+  .tools > [data-search-slot][data-open="true"] > search {
+    width: 100%;
+  }
+
+  .tools > [data-search-slot] > search > button[aria-label="Search markets"] {
+    width: 30px;
+    height: 30px;
+  }
+
+  .tools > div > button[aria-haspopup="menu"] {
+    width: 32px;
+    height: 32px;
   }
 
   .layoutToggle {

@@ -7,6 +7,7 @@ import { PERPS_VENUE_META } from "../../lib/providers/perps-meta";
 import { cx } from "../../lib/ui/cx";
 import type { PerpsVenueStatus } from "../markets/types";
 import { PerpsVenueLogo, ProviderLogo } from "../ui/ProviderLogo";
+import { ProviderListHeader } from "./ProviderCard";
 import type { ProvidersViewMode } from "./ProvidersToolbar";
 import styles from "./providers.module.css";
 
@@ -109,27 +110,37 @@ export function ExecutionLayers({
             </h2>
             <p>Native Solana liquidity pools &amp; orderbooks accessed through direct routing</p>
           </div>
-          <ul className={view === "list" ? styles["list"] : styles["cards"]}>
-            {amms.map((amm) => (
-              <li key={amm.id}>
-                {view === "list" ? (
-                  <AmmLink amm={amm} className={styles["listRow"]}>
-                    <span className={styles["listIdentity"]}>
-                      <AmmLogo amm={amm} size={32} />
-                      <span className={styles["listNameBlock"]}>
-                        <span className={styles["listName"]}>{amm.name}</span>
-                        <span className={styles["listKind"]}>{amm.kind}</span>
+          {view === "list" ? (
+            <div className={styles["list"]}>
+              <ProviderListHeader venueLabel="Protocol" />
+              <ul className={styles["listRows"]}>
+                {amms.map((amm, idx) => (
+                  <li key={amm.id}>
+                    <AmmLink amm={amm} className={styles["listRow"]}>
+                      <span className={styles["listRank"]}>{idx + 1}</span>
+                      <span className={styles["listIdentity"]}>
+                        <AmmLogo amm={amm} size={32} />
+                        <span className={styles["listNameBlock"]}>
+                          <span className={styles["listName"]}>{amm.name}</span>
+                          <span className={styles["listKind"]}>{amm.kind}</span>
+                        </span>
                       </span>
-                    </span>
-                    <span className={styles["listSummary"]}>{amm.summary}</span>
-                    <span className={styles["listRight"]}>
-                      <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
-                      <span className={styles["listChev"]} aria-hidden="true">
-                        ›
+                      <span className={styles["listSummary"]}>{amm.summary}</span>
+                      <span className={styles["listRight"]}>
+                        <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
+                        <span className={styles["listChev"]} aria-hidden="true">
+                          ›
+                        </span>
                       </span>
-                    </span>
-                  </AmmLink>
-                ) : (
+                    </AmmLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <ul className={styles["cards"]}>
+              {amms.map((amm) => (
+                <li key={amm.id}>
                   <AmmLink amm={amm} className={styles["card"]}>
                     <span className={styles["cardHead"]}>
                       <AmmLogo amm={amm} size={40} />
@@ -144,10 +155,10 @@ export function ExecutionLayers({
                       </span>
                     </span>
                   </AmmLink>
-                )}
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -159,32 +170,50 @@ export function ExecutionLayers({
             </h2>
             <p>Live cross-venue perpetual markets, L2 orderbooks, and margin comparison</p>
           </div>
-          <ul className={view === "list" ? styles["list"] : styles["cards"]}>
-            {perps.map((venue) => {
-              const live = perpsById.get(venue.id);
-              const cls = live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
-              const statusText =
-                live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
-              return (
-                <li key={venue.id}>
-                  {view === "list" ? (
-                    <Link href="/perps" className={styles["listRow"]}>
-                      <span className={styles["listIdentity"]}>
-                        <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
-                        <span className={styles["listNameBlock"]}>
-                          <span className={styles["listName"]}>{venue.name}</span>
-                          <span className={styles["listKind"]}>{venue.kind}</span>
+          {view === "list" ? (
+            <div className={styles["list"]}>
+              <ProviderListHeader venueLabel="Venue" />
+              <ul className={styles["listRows"]}>
+                {perps.map((venue, idx) => {
+                  const live = perpsById.get(venue.id);
+                  const cls =
+                    live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
+                  const statusText =
+                    live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
+                  return (
+                    <li key={venue.id}>
+                      <Link href="/perps" className={styles["listRow"]}>
+                        <span className={styles["listRank"]}>{idx + 1}</span>
+                        <span className={styles["listIdentity"]}>
+                          <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
+                          <span className={styles["listNameBlock"]}>
+                            <span className={styles["listName"]}>{venue.name}</span>
+                            <span className={styles["listKind"]}>{venue.kind}</span>
+                          </span>
                         </span>
-                      </span>
-                      <span className={styles["listSummary"]}>{venue.summary}</span>
-                      <span className={styles["listRight"]}>
-                        <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
-                        <span className={styles["listChev"]} aria-hidden="true">
-                          ›
+                        <span className={styles["listSummary"]}>{venue.summary}</span>
+                        <span className={styles["listRight"]}>
+                          <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
+                          <span className={styles["listChev"]} aria-hidden="true">
+                            ›
+                          </span>
                         </span>
-                      </span>
-                    </Link>
-                  ) : (
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <ul className={styles["cards"]}>
+              {perps.map((venue) => {
+                const live = perpsById.get(venue.id);
+                const cls =
+                  live === undefined ? "statusMuted" : live.ok ? "statusUp" : "statusWarn";
+                const statusText =
+                  live === undefined ? "Checking…" : live.ok ? `${live.count} live` : "Offline";
+                return (
+                  <li key={venue.id}>
                     <Link href="/perps" className={styles["card"]}>
                       <span className={styles["cardHead"]}>
                         <PerpsVenueLogo venue={venue.id} label={venue.name} size={40} />
@@ -199,11 +228,11 @@ export function ExecutionLayers({
                         </span>
                       </span>
                     </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       ) : null}
     </>

@@ -59,17 +59,32 @@ export function ProviderCard({
   );
 }
 
-/** Compact single-row spot liquidity provider entry for the default `/providers` list view. */
+/** Column header row for `/providers` list tables, matching `TokenList` index & column labels. */
+export function ProviderListHeader({ venueLabel = "Provider" }: { readonly venueLabel?: string }) {
+  return (
+    <div className={cx(styles["listRow"], styles["listHead"])}>
+      <span className={styles["listRank"]}>#</span>
+      <span>{venueLabel}</span>
+      <span className={styles["listSummaryHead"]}>Overview</span>
+      <span className={styles["listRightHead"]}>Status</span>
+    </div>
+  );
+}
+
+/** Compact single-row spot liquidity provider entry for the `/providers` list view. */
 export function ProviderListRow({
   profile,
   view,
+  rank,
 }: {
   readonly profile: ProviderProfile;
   readonly view: ProviderView | undefined;
+  readonly rank: number;
 }) {
   const status = statusOf(view);
   return (
     <Link href={providerPath(profile.id)} className={styles["listRow"]}>
+      <span className={styles["listRank"]}>{rank}</span>
       <span className={styles["listIdentity"]}>
         <ProviderLogo provider={profile.id} label={profile.name} size={32} />
         <span className={styles["listNameBlock"]}>

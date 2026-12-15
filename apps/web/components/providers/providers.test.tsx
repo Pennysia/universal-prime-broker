@@ -97,6 +97,13 @@ describe("/providers 3-layer hub", () => {
       </ApiProvider>,
     );
     expect(listHtml).toContain('data-active="list"');
+    expect(listHtml).toContain(">#<");
+    expect(listHtml).toContain(">Provider<");
+    expect(listHtml).toContain(">Protocol<");
+    expect(listHtml).toContain(">Venue<");
+    expect(listHtml).toContain(">Overview<");
+    expect(listHtml).toContain(">Status<");
+    expect(listHtml).toContain('data-search-slot=""');
     expect(listHtml).toContain("Raydium CPMM");
     expect(listHtml).toContain("Pacifica");
     expect(listHtml).not.toMatch(/ style\s*=/);
@@ -133,6 +140,7 @@ describe("/providers 3-layer hub", () => {
       <ProviderListRow
         profile={jupiter}
         view={{ id: "jupiter", enabled: true, needsKey: false }}
+        rank={1}
       />,
     );
     const offlineCard = markup(
@@ -140,6 +148,7 @@ describe("/providers 3-layer hub", () => {
     );
     expect(liveCard).toContain(">Live<");
     expect(liveCard).not.toContain(">Quoting<");
+    expect(liveRow).toContain(">1<");
     expect(liveRow).toContain(">Live<");
     expect(liveRow).not.toContain(">Quoting<");
     expect(offlineCard).toContain(">Offline<");

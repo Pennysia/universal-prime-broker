@@ -13,7 +13,7 @@ import {
   matchesVenueQuery,
   PERPS_VENUE_META,
 } from "./ExecutionLayers";
-import { ProviderCard, ProviderListRow } from "./ProviderCard";
+import { ProviderCard, ProviderListHeader, ProviderListRow } from "./ProviderCard";
 import {
   buildProvidersUrl,
   type ProvidersSectionId,
@@ -231,17 +231,30 @@ export function ProvidersDirectory({
                     </h2>
                     <p>{category.about}</p>
                   </div>
-                  <ul className={view === "list" ? styles["list"] : styles["cards"]}>
-                    {members.map((profile) => (
-                      <li key={profile.id}>
-                        {view === "list" ? (
-                          <ProviderListRow profile={profile} view={byId.get(profile.id)} />
-                        ) : (
+                  {view === "list" ? (
+                    <div className={styles["list"]}>
+                      <ProviderListHeader venueLabel="Provider" />
+                      <ul className={styles["listRows"]}>
+                        {members.map((profile, idx) => (
+                          <li key={profile.id}>
+                            <ProviderListRow
+                              profile={profile}
+                              view={byId.get(profile.id)}
+                              rank={idx + 1}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <ul className={styles["cards"]}>
+                      {members.map((profile) => (
+                        <li key={profile.id}>
                           <ProviderCard profile={profile} view={byId.get(profile.id)} />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               ))}
 
