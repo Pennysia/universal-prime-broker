@@ -176,7 +176,7 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     kindLabel: "Swap aggregator",
     keyed: true,
     summary: "Solana multi-venue swap router quoting deep on-chain liquidity pools.",
-    site: "https://delora.io",
+    site: "https://delora.build",
   },
   sunrise: {
     name: "Sunrise",

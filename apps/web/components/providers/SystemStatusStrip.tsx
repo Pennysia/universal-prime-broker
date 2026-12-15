@@ -27,8 +27,8 @@ export function SystemStatusStrip({
   livePerpMarkets,
 }: SystemStatusStripProps) {
   const activeProviders = meta ? meta.providers.filter((p) => p.enabled).length : null;
-  const marketOk = meta !== null && meta.plan.state === "resolved";
-  const ordersOk = meta !== null && meta.capabilities.orders;
+  const marketOk = meta?.plan.state === "resolved";
+  const ordersOk = meta?.capabilities.orders ?? false;
 
   const overallTone = hasError
     ? "down"

@@ -1,7 +1,8 @@
 "use client";
 
-import type { ProviderId } from "@upb/core/model/offer";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { DIRECT_SOLANA_AMMS, type DirectAmmInfo } from "../../lib/providers/direct-amms";
 import { PERPS_VENUE_META } from "../../lib/providers/perps-meta";
 import { cx } from "../../lib/ui/cx";
 import type { PerpsVenueStatus } from "../markets/types";
@@ -9,103 +10,55 @@ import { PerpsVenueLogo, ProviderLogo } from "../ui/ProviderLogo";
 import type { ProvidersViewMode } from "./ProvidersToolbar";
 import styles from "./providers.module.css";
 
-export { PERPS_VENUE_META };
+export { DIRECT_SOLANA_AMMS, PERPS_VENUE_META };
 
-interface DirectAmmInfo {
-  readonly id: string;
-  readonly logoProvider?: ProviderId;
-  readonly logoVenue?: string;
-  readonly name: string;
-  readonly kind: string;
-  readonly summary: string;
+function ArrowIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M7 17L17 7M9 7h8v8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
-export const DIRECT_SOLANA_AMMS: readonly DirectAmmInfo[] = [
-  {
-    id: "raydium-cpmm",
-    logoProvider: "raydium_cpmm",
-    name: "Raydium CPMM",
-    kind: "Constant-product AMM",
-    summary: "Standard xy=k pools supporting SPL Token and Token-2022 mints.",
-  },
-  {
-    id: "raydium-clmm",
-    logoProvider: "raydium_clmm",
-    name: "Raydium CLMM",
-    kind: "Concentrated liquidity",
-    summary: "Tick-range concentrated pools for tight major-pair spreads.",
-  },
-  {
-    id: "raydium-amm-v4",
-    logoProvider: "raydium_amm",
-    name: "Raydium AMM v4",
-    kind: "Legacy hybrid AMM",
-    summary: "Deep legacy Solana pools paired with OpenBook liquidity.",
-  },
-  {
-    id: "orca-whirlpool",
-    logoProvider: "orca",
-    name: "Orca Whirlpool",
-    kind: "Concentrated liquidity",
-    summary: "Concentrated liquidity pools across SOL, stablecoins, and LSTs.",
-  },
-  {
-    id: "meteora-dlmm",
-    logoProvider: "meteora_dlmm",
-    name: "Meteora DLMM",
-    kind: "Dynamic bin AMM",
-    summary: "Zero-slippage discrete price bins with dynamic volatility fees.",
-  },
-  {
-    id: "meteora-damm",
-    logoProvider: "meteora_damm_v2",
-    name: "Meteora DAMM v2",
-    kind: "Dynamic AMM",
-    summary: "Programmable fee curve pools for high-turnover spot pairs.",
-  },
-  {
-    id: "meteora-pools",
-    logoProvider: "meteora_damm_v1",
-    name: "Meteora Pools",
-    kind: "Stable & volatile pools",
-    summary: "Multi-asset stable and LST pools with yield-aware reserves.",
-  },
-  {
-    id: "pumpswap",
-    logoProvider: "pumpswap",
-    name: "PumpSwap",
-    kind: "Constant-product AMM",
-    summary: "Native Solana launchpad graduation pools for high-velocity tokens.",
-  },
-  {
-    id: "phoenix",
-    logoVenue: "phoenix",
-    name: "Phoenix",
-    kind: "On-chain CLOB",
-    summary: "Crankless central limit order book settling atomically in one tx.",
-  },
-  {
-    id: "lifinity",
-    logoVenue: "lifinity",
-    name: "Lifinity",
-    kind: "Proactive MM",
-    summary: "Oracle-anchored proactive market maker pools reducing IL.",
-  },
-  {
-    id: "openbook-v2",
-    logoVenue: "openbook",
-    name: "OpenBook v2",
-    kind: "On-chain CLOB",
-    summary: "Community-governed central limit order book on Solana mainnet.",
-  },
-  {
-    id: "saros",
-    logoVenue: "saros",
-    name: "Saros",
-    kind: "Constant-product AMM",
-    summary: "Solana AMM liquidity pools routed across ecosystem pairs.",
-  },
-];
+function AmmLink({
+  amm,
+  className,
+  children,
+}: {
+  readonly amm: DirectAmmInfo;
+  readonly className: string | undefined;
+  readonly children: ReactNode;
+}) {
+  if (amm.external) {
+    return (
+      <a href={amm.href} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={amm.href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+function AmmLogo({ amm, size }: { readonly amm: DirectAmmInfo; readonly size: 32 | 40 }) {
+  if (amm.logoProvider !== undefined) {
+    return <ProviderLogo provider={amm.logoProvider} label={amm.name} size={size} />;
+  }
+  if (amm.logoVenue !== undefined) {
+    return <PerpsVenueLogo venue={amm.logoVenue} label={amm.name} size={size} />;
+  }
+  return null;
+}
 
 export function matchesVenueQuery(
   item: { readonly name: string; readonly kind: string; readonly summary: string },
@@ -156,48 +109,45 @@ export function ExecutionLayers({
             </h2>
             <p>Native Solana liquidity pools &amp; orderbooks accessed through direct routing</p>
           </div>
-          {view === "list" ? (
-            <ul className={styles["list"]}>
-              {amms.map((amm) => (
-                <li key={amm.id} className={styles["listRowStatic"]}>
-                  <span className={styles["listIdentity"]}>
-                    {amm.logoProvider !== undefined ? (
-                      <ProviderLogo provider={amm.logoProvider} label={amm.name} size={32} />
-                    ) : amm.logoVenue !== undefined ? (
-                      <PerpsVenueLogo venue={amm.logoVenue} label={amm.name} size={32} />
-                    ) : null}
-                    <span className={styles["listNameBlock"]}>
-                      <span className={styles["listName"]}>{amm.name}</span>
-                      <span className={styles["listKind"]}>{amm.kind}</span>
+          <ul className={view === "list" ? styles["list"] : styles["cards"]}>
+            {amms.map((amm) => (
+              <li key={amm.id}>
+                {view === "list" ? (
+                  <AmmLink amm={amm} className={styles["listRow"]}>
+                    <span className={styles["listIdentity"]}>
+                      <AmmLogo amm={amm} size={32} />
+                      <span className={styles["listNameBlock"]}>
+                        <span className={styles["listName"]}>{amm.name}</span>
+                        <span className={styles["listKind"]}>{amm.kind}</span>
+                      </span>
                     </span>
-                  </span>
-                  <span className={styles["listSummary"]}>{amm.summary}</span>
-                  <span className={styles["listRight"]}>
-                    <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className={styles["ammGrid"]}>
-              {amms.map((amm) => (
-                <li key={amm.id} className={styles["ammCard"]}>
-                  <div className={styles["ammTop"]}>
+                    <span className={styles["listSummary"]}>{amm.summary}</span>
+                    <span className={styles["listRight"]}>
+                      <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
+                      <span className={styles["listChev"]} aria-hidden="true">
+                        ›
+                      </span>
+                    </span>
+                  </AmmLink>
+                ) : (
+                  <AmmLink amm={amm} className={styles["card"]}>
                     <span className={styles["cardHead"]}>
-                      {amm.logoProvider !== undefined ? (
-                        <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
-                      ) : amm.logoVenue !== undefined ? (
-                        <PerpsVenueLogo venue={amm.logoVenue} label={amm.name} size={22} />
-                      ) : null}
-                      <span className={styles["ammName"]}>{amm.name}</span>
+                      <AmmLogo amm={amm} size={40} />
+                      <span className={styles["cardName"]}>{amm.name}</span>
+                      <span className={cx(styles["status"], styles["statusUp"])}>On-chain</span>
                     </span>
-                    <span className={styles["ammKind"]}>{amm.kind}</span>
-                  </div>
-                  <p className={styles["about"]}>{amm.summary}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <span className={styles["about"]}>{amm.summary}</span>
+                    <span className={styles["cardFoot"]}>
+                      <span>{amm.kind}</span>
+                      <span className={styles["go"]} aria-hidden="true">
+                        <ArrowIcon />
+                      </span>
+                    </span>
+                  </AmmLink>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
@@ -237,7 +187,7 @@ export function ExecutionLayers({
                   ) : (
                     <Link href="/perps" className={styles["card"]}>
                       <span className={styles["cardHead"]}>
-                        <PerpsVenueLogo venue={venue.id} label={venue.name} size={32} />
+                        <PerpsVenueLogo venue={venue.id} label={venue.name} size={40} />
                         <span className={styles["cardName"]}>{venue.name}</span>
                         <span className={cx(styles["status"], styles[cls])}>{statusText}</span>
                       </span>
@@ -245,16 +195,7 @@ export function ExecutionLayers({
                       <span className={styles["cardFoot"]}>
                         <span>{venue.kind}</span>
                         <span className={styles["go"]} aria-hidden="true">
-                          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-                            <path
-                              d="M7 17L17 7M9 7h8v8"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
+                          <ArrowIcon />
                         </span>
                       </span>
                     </Link>
