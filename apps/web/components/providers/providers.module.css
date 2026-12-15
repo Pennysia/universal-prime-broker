@@ -55,7 +55,7 @@
   font-weight: var(--weight-medium);
 }
 
-/* Light-surface stat cards matching homepage bundle cards & Explore stat strips */
+/* Flat borderless light-surface stat cards matching Explore stat strips & token card radius */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -69,20 +69,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   min-width: 0;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .stat {
-    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-  }
-}
-
-:global(:root[data-theme="dark"]) .stat {
-  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 .stat dt {

@@ -121,19 +121,9 @@
   gap: 6px;
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .stat {
-    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
-  }
-}
-
-:global(:root[data-theme="dark"]) .stat {
-  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 .stat dt {
