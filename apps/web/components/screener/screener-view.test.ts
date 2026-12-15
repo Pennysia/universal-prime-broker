@@ -152,6 +152,9 @@ describe("screener view helpers (dedupe, stables, sorting, URL sync)", () => {
 
     const url = buildScreenerPageUrl("pools", parsed.filters);
     expect(url).toBe("/screener?preset=trending_1h&quote=sol&social=1&page=3");
+    expect(parseScreenerUrlState("?tab=tokens").mode).toBe("pools");
+    expect(parseScreenerUrlState("?tab=coins").mode).toBe("pools");
+    expect(parseScreenerUrlState("?tab=log").mode).toBe("log");
 
     const now = 1_797_000_000_000;
     expect(formatUpdatedAgo(now - 5_000, now)).toBe("just now");

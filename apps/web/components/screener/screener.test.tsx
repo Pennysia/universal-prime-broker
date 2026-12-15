@@ -2,18 +2,12 @@ import { describe, expect, it } from "vitest";
 import { markup } from "../../lib/ui/testing";
 import { ScreenerDeepIntel } from "./ScreenerDeepIntel";
 import { ScreenerTerminal } from "./ScreenerTerminal";
-import {
-  buildCoinsScreenerApiUrl,
-  DEFAULT_COINS_FILTERS,
-  type MegafilterCoinWire,
-} from "./screener-coins-types";
 import { SCREENER_PRESETS } from "./screener-presets";
 import {
   buildScreenerApiUrl,
   type ScreenedPoolWire,
   summarizeScreenedPools,
 } from "./screener-types";
-import { DEFAULT_TOKEN_FILTERS, filterAndSortUniverseTokens } from "./screener-universe-filter";
 
 const SAMPLE_POOLS: readonly ScreenedPoolWire[] = [
   {
@@ -108,92 +102,12 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     ]) {
       expect(html).toContain(text);
     }
+    expect(html).not.toContain(">Tokens<");
+    expect(html).not.toContain(">Coins<");
+    expect(html).not.toContain("Global Megafilter");
     expect(html).not.toContain(">1h<");
     expect(html).not.toContain("Gate fail");
     expect(html).not.toContain("Actionable · ");
-    expect(html).not.toMatch(/ style\s*=/);
-  });
-
-  it("filters and sorts Solana ecosystem tokens accurately in Token Screener mode", () => {
-    const tokens = [
-      {
-        mint: "So11111111111111111111111111111111111111112",
-        symbol: "SOL",
-        name: "Solana",
-        tier: "reviewed" as const,
-        decimals: 9,
-        program: "spl-token" as const,
-        logoUrl: null,
-        coingeckoId: "solana",
-        priceUsd: 185,
-        change1hPct: 0.8,
-        change24hPct: 6.5,
-        change7dPct: 14.2,
-        volume24hUsd: 4_000_000_000,
-        marketCapUsd: 80_000_000_000,
-        marketCapRank: 5,
-        high24hUsd: 190,
-        low24hUsd: 175,
-        sparkline7d: [170, 175, 185],
-        hasPerp: true,
-        perpVenues: ["jupiter"],
-        maxPerpLeverage: 50,
-      },
-      {
-        mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-        symbol: "BONK",
-        name: "Bonk",
-        tier: "ecosystem" as const,
-        decimals: 5,
-        program: "spl-token" as const,
-        logoUrl: null,
-        coingeckoId: "bonk",
-        priceUsd: 0.00003,
-        change1hPct: -1.1,
-        change24hPct: -12.4,
-        change7dPct: -5,
-        volume24hUsd: 400_000_000,
-        marketCapUsd: 2_000_000_000,
-        marketCapRank: 55,
-        high24hUsd: 0.000035,
-        low24hUsd: 0.000028,
-        sparkline7d: [3.2, 3.1, 3.0],
-        hasPerp: false,
-        perpVenues: [],
-        maxPerpLeverage: null,
-      },
-    ];
-
-    const hotOnly = filterAndSortUniverseTokens(tokens, {
-      ...DEFAULT_TOKEN_FILTERS,
-      hotTurnover: true,
-    });
-    expect(hotOnly.map((t) => t.symbol)).toEqual(["BONK"]);
-
-    const perpsGainers = filterAndSortUniverseTokens(tokens, {
-      ...DEFAULT_TOKEN_FILTERS,
-      venue: "perps",
-      move: "strong_gainers",
-    });
-    expect(perpsGainers.map((t) => t.symbol)).toEqual(["SOL"]);
-
-    const html = markup(
-      <ScreenerTerminal
-        initialMode="tokens"
-        initialPools={[]}
-        initialUniverse={{
-          tokens,
-          reviewedCount: 1,
-          ecosystemCount: 1,
-          totalCount: 2,
-          observedAt: 1_797_000_000_000,
-          source: "coingecko",
-        }}
-      />,
-    );
-    expect(html).toContain("BONK");
-    expect(html).toContain("SOL");
-    expect(html).toContain("50x");
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -236,88 +150,7 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     expect(html).not.toMatch(/ style\s*=/);
   });
 
-  it("renders Coins tab with filters, coin rows, Analyst-tier notice, and Onchain Category theme pills", () => {
-    const url = buildCoinsScreenerApiUrl({
-      ...DEFAULT_COINS_FILTERS,
-      category: "solana-ecosystem",
-      mcapMin: "100000000",
-      fdvMin: "200000000",
-      change24hMin: "5",
-      order: "volume_desc",
-      page: 2,
-    });
-    expect(url).toContain("/api/v1/market/coins-screener?");
-    expect(url).toContain("category=solana-ecosystem");
-    expect(url).toContain("mcapMin=100000000");
-    expect(url).toContain("fdvMin=200000000");
-    expect(url).toContain("change24hMin=5");
-    expect(url).toContain("order=volume_desc");
-    expect(url).toContain("page=2");
-
-    const sampleCoin: MegafilterCoinWire = {
-      id: "solana",
-      symbol: "SOL",
-      name: "Solana",
-      logoUrl: null,
-      priceUsd: 185.5,
-      marketCapUsd: 85_000_000_000,
-      marketCapRank: 5,
-      fdvUsd: 105_000_000_000,
-      volume24hUsd: 4_200_000_000,
-      change1hPct: 0.8,
-      change24hPct: 6.2,
-      change7dPct: 12.4,
-      circulatingSupply: 460_000_000,
-      totalSupply: 580_000_000,
-      athUsd: 260,
-      athChangePct: -28.6,
-      lastUpdated: 1_797_000_000_000,
-    };
-
-    const coinsHtml = markup(
-      <ScreenerTerminal
-        initialMode="coins"
-        initialPools={[]}
-        initialCoins={{
-          coins: [sampleCoin],
-          order: "market_cap_desc",
-          page: 1,
-          tierRequired: null,
-          observedAt: 1_797_000_000_000,
-          reason: null,
-        }}
-      />,
-    );
-    expect(coinsHtml).toContain('role="tab" aria-selected="true"');
-    expect(coinsHtml).toContain(">Tokens<");
-    expect(coinsHtml).not.toContain(">Coins<");
-    expect(coinsHtml).not.toContain(">Tokens (200+)<");
-    expect(coinsHtml).toContain("Global Megafilter");
-    expect(coinsHtml).toContain("Min MCap");
-    expect(coinsHtml).toContain("Min FDV");
-    expect(coinsHtml).toContain("Min 24h Vol");
-    expect(coinsHtml).toContain("Min 24h %");
-    expect(coinsHtml).toContain('href="/t/SOL"');
-    expect(coinsHtml).toContain("Solana");
-    expect(coinsHtml).not.toMatch(/ style\s*=/);
-
-    const gatedHtml = markup(
-      <ScreenerTerminal
-        initialMode="coins"
-        initialPools={[]}
-        initialCoins={{
-          coins: [],
-          order: "market_cap_desc",
-          page: 1,
-          tierRequired: "analyst",
-          observedAt: 1_797_000_000_000,
-          reason: "plan_error",
-        }}
-      />,
-    );
-    expect(gatedHtml).toContain("Analyst tier required");
-    expect(gatedHtml).not.toMatch(/ style\s*=/);
-
+  it("renders Onchain Category theme selector in Pools mode with zero inline styles", () => {
     const pillsHtml = markup(
       <ScreenerTerminal
         initialMode="pools"

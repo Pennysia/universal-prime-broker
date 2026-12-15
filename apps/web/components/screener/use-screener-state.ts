@@ -67,7 +67,6 @@ export function useScreenerState({
   >({});
   const [loggedRiskPools, setLoggedRiskPools] = useState<ReadonlySet<string>>(() => new Set());
   const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
-  const [uniLoading, setUniLoading] = useState(false);
   const activeCtrl = useRef<AbortController | null>(null);
 
   const fetchPoolList = useCallback(
@@ -180,10 +179,8 @@ export function useScreenerState({
   }, [initialPools, runPoolScreen]);
 
   useEffect(() => {
-    if (universe !== null || initialUniverse !== undefined) return;
-    if (initialPools !== undefined && mode !== "tokens") return;
+    if (universe !== null || initialUniverse !== undefined || initialPools !== undefined) return;
     const ctrl = new AbortController();
-    setUniLoading(true);
     void fetchFn("/api/v1/tokens/universe?limit=1000", {
       headers: { accept: "application/json" },
       signal: ctrl.signal,
@@ -192,12 +189,9 @@ export function useScreenerState({
       .then((body) => {
         if (!ctrl.signal.aborted && body !== null && Array.isArray(body.tokens)) setUniverse(body);
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!ctrl.signal.aborted) setUniLoading(false);
-      });
+      .catch(() => undefined);
     return () => ctrl.abort();
-  }, [mode, universe, initialUniverse, initialPools, fetchFn]);
+  }, [universe, initialUniverse, initialPools, fetchFn]);
 
   const universeByMint = useMemo(
     () => new Map((universe?.tokens ?? []).map((t) => [t.mint, t] as const)),
@@ -287,9 +281,7 @@ export function useScreenerState({
     intelByMint,
     loggedRiskPools,
     handleRiskChecked,
-    universe,
     universeByMint,
-    uniLoading,
     summary,
     verdictCounts,
   };

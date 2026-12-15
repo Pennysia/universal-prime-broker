@@ -5,32 +5,28 @@ import { cx } from "../../lib/ui/cx";
 import type { TokenUniverseWire } from "../markets/intelligence-types";
 import styles from "./Screener.module.css";
 import { ScreenerCategoryPills } from "./ScreenerCategoryPills";
-import { ScreenerCoinsTab } from "./ScreenerCoinsTab";
 import { ScreenerDecisionLog } from "./ScreenerDecisionLog";
 import { ScreenerFilters } from "./ScreenerFilters";
 import { ScreenerStatsBar } from "./ScreenerPipelineBar";
 import { ScreenerPoolTable } from "./ScreenerPoolTable";
-import { ScreenerUniverseTab } from "./ScreenerUniverseTab";
 import { ScreenerPager, ScreenerViewBar } from "./ScreenerViewBar";
-import type { CoinsScreenerApiResponse, OnchainCategoryWire } from "./screener-coins-types";
+import type { OnchainCategoryWire } from "./screener-coins-types";
 import type { ScreenedPoolWire, ScreenerMode } from "./screener-types";
 import { useScreenerState } from "./use-screener-state";
 
 export interface ScreenerTerminalProps {
   readonly initialMode?: ScreenerMode;
   readonly initialPools?: readonly ScreenedPoolWire[] | null;
-  readonly initialCoins?: CoinsScreenerApiResponse | null;
   readonly initialCategories?: readonly OnchainCategoryWire[] | null;
   readonly initialCategoriesTierRequired?: "analyst" | null;
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/screener` — Solana Trading Screener powered by CoinGecko Onchain & Coins Megafilters. */
+/** `/screener` — Solana DEX Pool Screener powered by CoinGecko Onchain Megafilters. */
 export function ScreenerTerminal({
   initialMode = "pools",
   initialPools,
-  initialCoins,
   initialCategories,
   initialCategoriesTierRequired = null,
   initialUniverse,
@@ -52,7 +48,6 @@ export function ScreenerTerminal({
             {(
               [
                 ["pools", "Pools", s.mode === "pools"],
-                ["tokens", "Tokens", s.mode === "tokens" || s.mode === "coins"],
                 ["log", `Decision Log (${s.decisionLog.length})`, s.mode === "log"],
               ] as const
             ).map(([id, label, active]) => (
@@ -76,25 +71,6 @@ export function ScreenerTerminal({
             verdictCounts={s.verdictCounts}
             loading={s.poolsLoading}
           />
-        ) : s.mode === "tokens" || s.mode === "coins" ? (
-          <fieldset className={styles["scopeToggle"]} aria-label="Token catalog scope">
-            <button
-              type="button"
-              aria-pressed={s.mode === "tokens"}
-              className={cx(styles["scopeBtn"], s.mode === "tokens" && styles["scopeBtnActive"])}
-              onClick={() => s.selectMode("tokens")}
-            >
-              Solana ({s.universe?.tokens.length ?? "800+"})
-            </button>
-            <button
-              type="button"
-              aria-pressed={s.mode === "coins"}
-              className={cx(styles["scopeBtn"], s.mode === "coins" && styles["scopeBtnActive"])}
-              onClick={() => s.selectMode("coins")}
-            >
-              Global Megafilter
-            </button>
-          </fieldset>
         ) : null}
       </header>
 
@@ -164,15 +140,8 @@ export function ScreenerTerminal({
             />
           ) : null}
         </>
-      ) : s.mode === "coins" ? (
-        <ScreenerCoinsTab
-          {...(initialCoins !== undefined ? { initialData: initialCoins } : {})}
-          fetchFn={fetchFn}
-        />
-      ) : s.mode === "log" ? (
-        <ScreenerDecisionLog entries={s.decisionLog} onClear={s.handleClearLog} />
       ) : (
-        <ScreenerUniverseTab universe={s.universe} loading={s.uniLoading} />
+        <ScreenerDecisionLog entries={s.decisionLog} onClear={s.handleClearLog} />
       )}
 
       <p className={styles["footNote"]}>
