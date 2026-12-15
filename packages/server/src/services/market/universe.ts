@@ -179,13 +179,15 @@ export function createUniverseLoader(deps: UniverseLoaderDeps): UniverseLoader {
       if (seenMints.has(t.mint)) continue;
       seenMints.add(t.mint);
       ecosystemCount += 1;
-      const cgId = byMintMeta.get(t.mint)?.id ?? null;
-      merged.push(buildTokensXyzUniverseRow(t, cgId, perpsMap, perpLevMap));
+      merged.push(buildTokensXyzUniverseRow(t, byMintMeta.get(t.mint), perpsMap, perpLevMap));
     }
 
     const usedCg = ecoList.length > 0 || revMarkets.size > 0;
-    const source =
-      txyz.tokens.length > 0 ? "coingecko+tokens.xyz" : usedCg ? "coingecko" : "catalog";
+    const source = usedCg
+      ? "coingecko"
+      : txyz.tokens.length > 0
+        ? "coingecko+tokens.xyz"
+        : "catalog";
     return {
       totalCount: merged.length,
       reviewedCount: reviewed.length,

@@ -116,15 +116,14 @@ export function parseTokensXyzCatalog(body: unknown): TokensXyzCatalogResult {
 
     const mintAddr = toMint(rawMint);
     const flagged = isFlaggedAdvisory(obj["advisory"]);
-    const trustTier = cleanStr(obj["trustTier"])?.toLowerCase();
-    const verified =
-      !flagged && (obj["verified"] === true || trustTier === "tier1" || trustTier === "verified");
+    // Tokens.xyz curated lists are maintained by the Solana Foundation: every listed token is verified.
+    const verified = true;
     const lists = Array.isArray(obj["lists"])
       ? obj["lists"].filter((s): s is string => typeof s === "string" && s.trim().length > 0)
       : [];
 
+    verifiedMints.add(mintAddr);
     if (flagged) flaggedMints.add(mintAddr);
-    else if (verified) verifiedMints.add(mintAddr);
 
     tokens.push({
       mint: mintAddr,
@@ -183,8 +182,7 @@ export async function fetchTokensXyzCatalog(
 /**
  * Principled verification rule for CoinGecko Solana ecosystem tokens:
  * - Reviewed tokens are always verified (handled before calling this).
- * - Tokens flagged by a Tokens.xyz advisory are never verified.
- * - Tokens verified on Tokens.xyz curated lists are verified.
+ * - Every token on Solana Foundation's Tokens.xyz curated lists is verified.
  * - Established CoinGecko coins (logo + rank <= 1500, or >= $5M cap with >= $100k 24h volume)
  *   are verified; long-tail/unranked coins remain unverified so the Verified filter stays meaningful.
  */
@@ -197,8 +195,8 @@ export function isVerifiedEcosystemCoin(input: {
   readonly verifiedMints?: ReadonlySet<string>;
   readonly flaggedMints?: ReadonlySet<string>;
 }): boolean {
-  if (input.flaggedMints?.has(input.mint)) return false;
   if (input.verifiedMints?.has(input.mint)) return true;
+  if (input.flaggedMints?.has(input.mint)) return false;
   if (input.logoUrl === null) return false;
   if (input.marketCapRank !== null && input.marketCapRank <= 1500) return true;
   return (

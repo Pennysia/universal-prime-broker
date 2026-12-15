@@ -1,6 +1,6 @@
 /** Pure row builders and lookup helpers for the Solana token universe (`universe.ts`). */
 import type { CoinMarketItem } from "@upb/coingecko/endpoints/markets";
-import type { EcosystemCoin } from "@upb/coingecko/endpoints/solana-universe";
+import type { EcosystemCoin, SolanaCoinMeta } from "@upb/coingecko/endpoints/solana-universe";
 import type { TokenInfo } from "@upb/core/model/amount";
 import { resolvePerpSymbol } from "./orderbook";
 import {
@@ -119,20 +119,24 @@ export function buildEcosystemUniverseRow(
 
 export function buildTokensXyzUniverseRow(
   t: TokensXyzCatalogEntry,
-  coingeckoId: string | null,
+  cgMeta: SolanaCoinMeta | undefined,
   perpsMap: ReadonlyMap<string, readonly string[]>,
   perpLevMap: ReadonlyMap<string, number>,
 ): UniverseToken {
-  const venues = perpLookup(t.symbol, perpsMap);
+  // Prioritize CoinGecko metadata (symbol, name, id) whenever CoinGecko knows this mint;
+  // every token from Tokens.xyz curated lists is verified (Solana Foundation list).
+  const symbol = cgMeta?.symbol ?? t.symbol;
+  const name = cgMeta?.name ?? t.name;
+  const venues = perpLookup(symbol, perpsMap);
   return {
     mint: t.mint,
-    symbol: t.symbol,
-    name: t.name,
+    symbol,
+    name,
     tier: "ecosystem",
-    verified: t.verified && !t.flagged,
+    verified: true,
     decimals: t.decimals,
     program: null,
-    coingeckoId,
+    coingeckoId: cgMeta?.id ?? null,
     logoUrl: t.logoUrl,
     priceUsd: null,
     change1hPct: null,
@@ -145,7 +149,7 @@ export function buildTokensXyzUniverseRow(
     low24hUsd: null,
     sparkline7d: null,
     hasPerp: venues.length > 0,
-    maxPerpLeverage: perpLeverageLookup(t.symbol, perpLevMap),
+    maxPerpLeverage: perpLeverageLookup(symbol, perpLevMap),
     perpVenues: venues,
   };
 }

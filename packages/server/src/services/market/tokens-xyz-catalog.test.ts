@@ -5,6 +5,7 @@ import {
   isVerifiedEcosystemCoin,
   parseTokensXyzCatalog,
 } from "./tokens-xyz-catalog";
+import { buildTokensXyzUniverseRow } from "./universe-rows";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const POPCAT_MINT = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
@@ -26,27 +27,26 @@ describe("tokens.xyz v2 catalog loader", () => {
     expect(res.flaggedMints.size).toBe(0);
   });
 
-  it("parses curated tokens, enforces base58 mints & CSP logos, and separates advisories", () => {
+  it("verifies all Solana Foundation Tokens.xyz curated tokens, enforces base58 mints & CSP logos, and prioritizes CoinGecko metadata", () => {
     const parsed = parseTokensXyzCatalog({
       tokens: [
         {
           mint: POPCAT_MINT,
-          symbol: "popcat",
-          name: "Popcat",
+          symbol: "popcat-xyz",
+          name: "Popcat (Tokens.xyz)",
           decimals: 9,
           logoURI: "https://assets.tokens.xyz/logos/popcat.png",
-          verified: true,
+          verified: false,
           rank: 120,
           advisory: null,
           lists: ["majors"],
         },
         {
           mint: SCAM_MINT,
-          symbol: "bad",
-          name: "Flagged Token",
-          decimals: 6,
+          symbol: "bonk",
+          name: "Bonk",
+          decimals: 5,
           logoURI: "https://evil.example.com/logo.png",
-          verified: true,
           advisory: { status: "caution", reason: "freeze authority" },
           lists: ["majors"],
         },
@@ -62,7 +62,7 @@ describe("tokens.xyz v2 catalog loader", () => {
     expect(parsed.tokens).toHaveLength(2);
     expect(parsed.tokens[0]).toMatchObject({
       mint: POPCAT_MINT,
-      symbol: "POPCAT",
+      symbol: "POPCAT-XYZ",
       logoUrl: "https://assets.tokens.xyz/logos/popcat.png",
       verified: true,
       flagged: false,
@@ -70,12 +70,27 @@ describe("tokens.xyz v2 catalog loader", () => {
     expect(parsed.tokens[1]).toMatchObject({
       mint: SCAM_MINT,
       logoUrl: null,
-      verified: false,
+      verified: true,
       flagged: true,
     });
     expect(parsed.verifiedMints.has(POPCAT_MINT)).toBe(true);
-    expect(parsed.flaggedMints.has(SCAM_MINT)).toBe(true);
-    expect(parsed.verifiedMints.has(SCAM_MINT)).toBe(false);
+    expect(parsed.verifiedMints.has(SCAM_MINT)).toBe(true);
+
+    // CoinGecko metadata takes priority when both CoinGecko and Tokens.xyz describe the same mint.
+    const first = parsed.tokens[0];
+    expect(first).toBeDefined();
+    if (first !== undefined) {
+      const row = buildTokensXyzUniverseRow(
+        first,
+        { id: "popcat", symbol: "POPCAT", name: "Popcat" },
+        new Map(),
+        new Map(),
+      );
+      expect(row.symbol).toBe("POPCAT");
+      expect(row.name).toBe("Popcat");
+      expect(row.coingeckoId).toBe("popcat");
+      expect(row.verified).toBe(true);
+    }
   });
 
   it("sends x-api-key header and fails closed on upstream error", async () => {
