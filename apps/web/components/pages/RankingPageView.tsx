@@ -2,7 +2,7 @@
 
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import {
   type EnrichedToken,
@@ -12,11 +12,9 @@ import {
 } from "../../lib/market/catalog";
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
 import { usePerpsEnrichedTokens } from "../../lib/perps/token-perps";
-import { cx } from "../../lib/ui/cx";
-import { CategoryMenu } from "../home/MarketTools";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
 import type { LaunchpadToken } from "../markets/types";
-import { setHeaderSuppressed } from "../shell/useHeaderScroll";
+import { ExploreToolbar } from "./ExploreToolbar";
 import type { ExploreCategoryFilter } from "./explore-page-logic";
 import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 import { RankingBoardCard } from "./RankingBoardCard";
@@ -40,13 +38,15 @@ export interface RankingPageViewProps {
   readonly initialCategory?: ExploreCategoryFilter;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
-  /** When true (inside `/explore?tab=rankings`), omits duplicate H1 header/footer and reuses Explore's catalog. */
+  /** When true (inside `/explore?tab=rankings`), mounts directly into Explore's flex flow using ExploreToolbar. */
   readonly embedded?: boolean;
   readonly catalogOverride?: readonly EnrichedToken[];
   readonly loadingNewOverride?: boolean;
+  readonly verifiedOnly?: boolean;
+  readonly onVerifiedOnly?: (next: boolean) => void;
 }
 
-/** Rankings board with category tabs, Top-10 ranking cards, price distribution, and pulse analytics. */
+/** Rankings board with ExploreToolbar category capsules, Top-10 cards, price distribution, and pulse analytics. */
 export function RankingPageView({
   initialCategory = "all",
   initialMarket,
@@ -54,12 +54,16 @@ export function RankingPageView({
   embedded = false,
   catalogOverride,
   loadingNewOverride,
+  verifiedOnly: controlledVerified,
+  onVerifiedOnly: onControlledVerified,
 }: RankingPageViewProps) {
   const [category, setCategory] = useState<ExploreCategoryFilter>(initialCategory);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [localVerified, setLocalVerified] = useState(false);
+  const [query, setQuery] = useState("");
   const [inspected, setInspected] = useState<LaunchpadToken | null>(null);
-  const [stuck, setStuck] = useState(false);
-  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const verifiedOnly = controlledVerified ?? localVerified;
+  const setVerifiedOnly = onControlledVerified ?? setLocalVerified;
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const liveNew = useLiveNewTokens(initialNewTokens);
@@ -75,36 +79,39 @@ export function RankingPageView({
     if (el !== null) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
-  useEffect(() => {
-    let frame = 0;
-    const syncStuck = () => {
-      frame = 0;
-      const el = sentinelRef.current;
-      if (!el) return;
-      const next = el.getBoundingClientRect().top <= 0;
-      setStuck(next);
-      setHeaderSuppressed(next);
-    };
-    const onScroll = () => {
-      if (frame === 0) frame = window.requestAnimationFrame(syncStuck);
-    };
-    syncStuck();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame !== 0) window.cancelAnimationFrame(frame);
-      setHeaderSuppressed(false);
-    };
-  }, []);
-
   const reviewedEnriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
   const loadedCatalog = usePerpsEnrichedTokens(useExpandedCatalog(reviewedEnriched));
-  const catalog = catalogOverride ?? loadedCatalog;
+  const rawCatalog = catalogOverride ?? loadedCatalog;
+
+  const q = query.trim().toLowerCase();
+  const catalog = useMemo(
+    () =>
+      q === ""
+        ? rawCatalog
+        : rawCatalog.filter(
+            (t) =>
+              t.symbol.toLowerCase().includes(q) ||
+              t.name.toLowerCase().includes(q) ||
+              t.mint.toLowerCase().includes(q),
+          ),
+    [rawCatalog, q],
+  );
+  const filteredNewTokens = useMemo(
+    () =>
+      q === ""
+        ? (liveNewTokens ?? [])
+        : (liveNewTokens ?? []).filter(
+            (t) =>
+              t.symbol.toLowerCase().includes(q) ||
+              t.name.toLowerCase().includes(q) ||
+              t.mint.toLowerCase().includes(q),
+          ),
+    [liveNewTokens, q],
+  );
+
   const byMint = useMemo(
-    () => new Map<string, EnrichedToken>(catalog.map((t) => [t.mint, t])),
-    [catalog],
+    () => new Map<string, EnrichedToken>(rawCatalog.map((t) => [t.mint, t])),
+    [rawCatalog],
   );
   const scopedTokens = useMemo(
     () => filterCatalogForRanking(catalog, category, verifiedOnly),
@@ -122,75 +129,18 @@ export function RankingPageView({
   const orderFlow = useMemo(() => buildOrderFlowSummary(scopedTokens), [scopedTokens]);
   const activeCatLabel = RANKING_CATEGORIES.find((c) => c.id === category)?.label ?? "All";
 
-  return (
-    <article className={styles["page"]}>
-      {!embedded ? (
-        <header className={styles["sectionHead"]}>
-          <div className={styles["titleRow"]}>
-            <h1>Rankings</h1>
-            <span className={styles["countPill"]}>
-              {scopedTokens.length} {scopedTokens.length === 1 ? "token" : "tokens"}
-            </span>
-          </div>
-          <p className={styles["subtitle"]}>
-            Top 10 Solana tokens across Trending, Top Gainers, Top Losers, and Newly Listed —
-            filtered by category.
-          </p>
-        </header>
-      ) : null}
-
-      <div ref={sentinelRef} className={styles["stickySentinel"]} aria-hidden="true" />
-      <div
-        className={cx(styles["stickyBar"], stuck && styles["stickyBarStuck"])}
-        data-stuck={stuck ? "true" : undefined}
-      >
-        <div className={styles["barLeft"]}>
-          <CategoryMenu options={RANKING_CATEGORIES} value={category} onChange={setCategory} />
-          <fieldset className={styles["catCapsules"]} aria-label="Filter rankings by category">
-            {RANKING_CATEGORIES.map((chip) => {
-              const active = category === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  aria-pressed={active}
-                  className={cx(styles["catCapsule"], active && styles["catCapsuleActive"])}
-                  onClick={() => setCategory(chip.id)}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </fieldset>
-        </div>
-
-        <label className={cx(styles["verifiedToggle"], verifiedOnly && styles["verifiedToggleOn"])}>
-          <input
-            type="checkbox"
-            className={styles["verifiedInput"]}
-            checked={verifiedOnly}
-            onChange={(e) => setVerifiedOnly(e.target.checked)}
-          />
-          <span className={styles["verifiedBox"]} aria-hidden="true">
-            {verifiedOnly ? (
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            ) : null}
-          </span>
-          <span>Verified only</span>
-        </label>
-      </div>
+  const content = (
+    <>
+      <ExploreToolbar
+        category={category}
+        categories={RANKING_CATEGORIES}
+        categoriesLabel="Filter rankings by category"
+        query={query}
+        verifiedOnly={verifiedOnly}
+        onSelectCategory={setCategory}
+        onQuery={setQuery}
+        onVerifiedOnly={setVerifiedOnly}
+      />
 
       <div className={styles["grid"]}>
         {RANKING_CARDS.map((spec) => (
@@ -200,7 +150,7 @@ export function RankingPageView({
             rows={selectRankingTokens(
               spec.id,
               catalog,
-              liveNewTokens ?? [],
+              filteredNewTokens,
               byMint,
               category,
               verifiedOnly,
@@ -224,17 +174,34 @@ export function RankingPageView({
       </div>
 
       <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
+    </>
+  );
 
-      {!embedded ? (
-        <p className={styles["footNote"]}>
-          Data provided by{" "}
-          <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
-            CoinGecko
-          </a>
-          . <Link href="/explore">Explore tokens</Link> · <Link href="/markets">Markets</Link> ·{" "}
-          <Link href="/perps">Perps</Link>
+  if (embedded) return content;
+
+  return (
+    <article className={styles["page"]}>
+      <header className={styles["sectionHead"]}>
+        <div className={styles["titleRow"]}>
+          <h1>Rankings</h1>
+          <span className={styles["countPill"]}>
+            {scopedTokens.length} {scopedTokens.length === 1 ? "token" : "tokens"}
+          </span>
+        </div>
+        <p className={styles["subtitle"]}>
+          Top 10 Solana tokens across Trending, Top Gainers, Top Losers, and Newly Listed — filtered
+          by category.
         </p>
-      ) : null}
+      </header>
+      {content}
+      <p className={styles["footNote"]}>
+        Data provided by{" "}
+        <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
+          CoinGecko
+        </a>
+        . <Link href="/explore">Explore tokens</Link> · <Link href="/markets">Markets</Link> ·{" "}
+        <Link href="/perps">Perps</Link>
+      </p>
     </article>
   );
 }

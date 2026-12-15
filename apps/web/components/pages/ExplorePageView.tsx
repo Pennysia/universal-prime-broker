@@ -240,6 +240,8 @@ export function ExplorePageView({
           initialNewTokens={liveNewTokens}
           catalogOverride={catalog}
           loadingNewOverride={loadingNew}
+          verifiedOnly={verifiedOnly}
+          onVerifiedOnly={toggleVerified}
         />
       ) : section === "bundles" ? (
         <ExploreBundlesTab

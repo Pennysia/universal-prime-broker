@@ -44,14 +44,14 @@ export interface ExploreToolbarProps<T extends string = ExploreCategoryFilter> {
   readonly category: T;
   readonly categories?: readonly { readonly id: T; readonly label: string }[];
   readonly categoriesLabel?: string;
-  readonly query: string;
-  readonly activeSort: ExploreSort;
-  readonly view: "grid" | "list";
+  readonly query?: string;
+  readonly activeSort?: ExploreSort;
+  readonly view?: "grid" | "list";
   readonly verifiedOnly: boolean;
   readonly onSelectCategory: (next: T) => void;
-  readonly onQuery: (next: string) => void;
-  readonly onSort: (next: ExploreSort) => void;
-  readonly onView: (next: "grid" | "list") => void;
+  readonly onQuery?: (next: string) => void;
+  readonly onSort?: (next: ExploreSort) => void;
+  readonly onView?: (next: "grid" | "list") => void;
   readonly onVerifiedOnly: (next: boolean) => void;
 }
 
@@ -133,53 +133,59 @@ export function ExploreToolbar<T extends string = ExploreCategoryFilter>({
         </div>
 
         <div className={styles["tools"]}>
-          <MarketSearch query={query} onQuery={onQuery} />
-          <SortMenu sort={activeSort} onSort={onSort} />
-          <fieldset
-            className={cx(
-              exploreStyles["toggle"],
-              view === "list" && exploreStyles["toggleList"],
-              styles["layoutToggle"],
-            )}
-            data-active={view}
-            aria-label="Token layout"
-          >
-            <button
-              type="button"
+          {onQuery !== undefined ? <MarketSearch query={query ?? ""} onQuery={onQuery} /> : null}
+          {activeSort !== undefined && onSort !== undefined ? (
+            <SortMenu sort={activeSort} onSort={onSort} />
+          ) : null}
+          {view !== undefined && onView !== undefined ? (
+            <fieldset
               className={cx(
-                exploreStyles["toggleBtn"],
-                styles["layoutToggleBtn"],
-                view === "grid" && exploreStyles["toggleActive"],
+                exploreStyles["toggle"],
+                view === "list" && exploreStyles["toggleList"],
+                styles["layoutToggle"],
               )}
-              aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              onClick={() => onView(view === "grid" ? "list" : "grid")}
+              data-active={view}
+              aria-label="Token layout"
             >
-              <SvgIcon size={18} strokeWidth={1.8}>
-                <rect x="4" y="4" width="7" height="7" rx="1.5" />
-                <rect x="13" y="4" width="7" height="7" rx="1.5" />
-                <rect x="4" y="13" width="7" height="7" rx="1.5" />
-                <rect x="13" y="13" width="7" height="7" rx="1.5" />
-              </SvgIcon>
-            </button>
-            <button
-              type="button"
-              className={cx(
-                exploreStyles["toggleBtn"],
-                styles["layoutToggleBtn"],
-                view === "list" && exploreStyles["toggleActive"],
-              )}
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => onView(view === "grid" ? "list" : "grid")}
-            >
-              <SvgIcon size={18} strokeWidth={1.8}>
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </SvgIcon>
-            </button>
-          </fieldset>
+              <button
+                type="button"
+                className={cx(
+                  exploreStyles["toggleBtn"],
+                  styles["layoutToggleBtn"],
+                  view === "grid" && exploreStyles["toggleActive"],
+                )}
+                aria-label="Grid view"
+                aria-pressed={view === "grid"}
+                onClick={() => onView(view === "grid" ? "list" : "grid")}
+              >
+                <SvgIcon size={18} strokeWidth={1.8}>
+                  <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="13" width="7" height="7" rx="1.5" />
+                </SvgIcon>
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  exploreStyles["toggleBtn"],
+                  styles["layoutToggleBtn"],
+                  view === "list" && exploreStyles["toggleActive"],
+                )}
+                aria-label="List view"
+                aria-pressed={view === "list"}
+                onClick={() => onView(view === "grid" ? "list" : "grid")}
+              >
+                <SvgIcon size={18} strokeWidth={1.8}>
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </SvgIcon>
+              </button>
+            </fieldset>
+          ) : null}
 
-          <span className={styles["barDivider"]} aria-hidden="true" />
+          {onQuery !== undefined || onSort !== undefined || onView !== undefined ? (
+            <span className={styles["barDivider"]} aria-hidden="true" />
+          ) : null}
 
           <label
             className={cx(styles["verifiedToggle"], verifiedOnly && styles["verifiedToggleOn"])}
