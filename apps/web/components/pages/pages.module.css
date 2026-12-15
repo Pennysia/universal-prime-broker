@@ -601,8 +601,7 @@
   padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: var(--raised);
-  box-shadow: var(--shadow-2);
+  background: transparent;
   min-width: 0;
   transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
