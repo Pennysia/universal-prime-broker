@@ -99,16 +99,16 @@ export function WalletButton() {
   }, [popover.open]);
 
   if (auth.mode === "privy") {
+    const isConnected = state.status === "connected" && state.address !== null;
     return (
-      <div
-        ref={popover.ref}
-        {...(state.status === "connected" && state.address !== null ? popover.hoverProps : {})}
-      >
+      <>
         <PrivyWalletButtonView
           state={state}
           auth={auth}
           open={popover.open}
           copied={copied}
+          anchorRef={popover.ref}
+          {...(isConnected ? { anchorHoverProps: popover.hoverProps } : {})}
           onToggle={popover.toggle}
           onClose={() => popover.setOpen(false)}
           onSignIn={() => auth.openSignIn?.()}
@@ -135,7 +135,7 @@ export function WalletButton() {
             store.disconnect();
           }}
         />
-        {state.status === "connected" && state.address !== null ? (
+        {isConnected && state.address !== null ? (
           <>
             <DepositModal
               open={depositOpen}
@@ -145,7 +145,7 @@ export function WalletButton() {
             <WithdrawModal open={withdrawOpen} onClose={() => setWithdrawOpen(false)} />
           </>
         ) : null}
-      </div>
+      </>
     );
   }
 

@@ -9,6 +9,7 @@ import { walletErrorLine } from "../../lib/wallet/copy";
 import { type UsableWallet, usable } from "../../lib/wallet/discover";
 import { createWalletStore, WalletError, type WalletState } from "../../lib/wallet/store";
 import { fakeWallet } from "../../lib/wallet/testing";
+import { PrivyWalletButtonView } from "./PrivyWalletButtonView";
 import { SignInModalView } from "./SignInModal";
 import { shouldDismissSheet } from "./use-sheet-drag";
 import { WalletButtonView } from "./WalletButton";
@@ -208,5 +209,44 @@ describe("SignInModalView", () => {
     expect(css).toContain("background: var(--primary);");
     expect(css).toContain("color: var(--on-primary);");
     expect(css).not.toContain("36ch");
+  });
+});
+
+describe("PrivyWalletButtonView", () => {
+  it("renders a primary Deposit button to the left of the compact 30px avatar button when signed in", () => {
+    const addr = wallet("11111111111111111111111111111111");
+    const html = markup(
+      <PrivyWalletButtonView
+        state={{ status: "connected", name: "Pennysia wallet", address: addr, error: null }}
+        auth={{
+          mode: "privy",
+          loading: false,
+          signedIn: true,
+          embedded: true,
+          authError: null,
+          openSignIn: noop,
+          exportKey: null,
+        }}
+        open={false}
+        copied={false}
+        onToggle={noop}
+        onClose={noop}
+        onSignIn={noop}
+        onCopy={noop}
+        onDeposit={noop}
+        onWithdraw={noop}
+        onExportKey={noop}
+        onSignOut={noop}
+      />,
+    );
+    expect(html).toContain(">Deposit<");
+    expect(html).toContain("primaryButton");
+    expect(html).toContain('width="30" height="30"');
+    expect(html.indexOf(">Deposit<")).toBeLessThan(html.indexOf('aria-label="Account 1111…1111"'));
+    expect(html).not.toMatch(/ style\s*=/);
+
+    const walletCss = readFileSync(join(import.meta.dirname, "Wallet.module.css"), "utf8");
+    expect(walletCss).toContain("width: 30px;\n  height: 30px;");
+    expect(walletCss).toContain("width: 28px;\n    height: 28px;");
   });
 });

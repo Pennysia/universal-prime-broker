@@ -153,7 +153,7 @@
 .authRow {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .ghostButton {
@@ -222,8 +222,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: none;
   border-radius: var(--radius-pill);
@@ -289,8 +289,8 @@
   }
 
   .avatarButton {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
   }
 
   .panel {
