@@ -17,7 +17,6 @@ function formatSolCompact(raw: bigint | null): string {
 export interface SystemStatusStripProps {
   readonly meta: MetaView | null;
   readonly hasError: boolean;
-  readonly directAmmCount: number;
   readonly perpsVenueCount: number;
   readonly livePerpMarkets: number | null;
 }
@@ -77,7 +76,6 @@ function StatusCell({ id, label, value, info, open, onToggle, onClose }: StatusC
 export function SystemStatusStrip({
   meta,
   hasError,
-  directAmmCount,
   perpsVenueCount,
   livePerpMarkets,
 }: SystemStatusStripProps) {
@@ -147,7 +145,7 @@ export function SystemStatusStrip({
           id="venues"
           label="Venues"
           value={totalVenues}
-          info={`${PROVIDER_PROFILES.length} spot sources + ${perpsVenueCount} perpetuals venues (including ${directAmmCount} direct on-chain Solana AMMs)`}
+          info={`${PROVIDER_PROFILES.length} spot sources + ${perpsVenueCount} perpetuals venues`}
           open={openTip === "venues"}
           onToggle={toggleTip}
           onClose={closeTip}

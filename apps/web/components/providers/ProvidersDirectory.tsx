@@ -6,12 +6,7 @@ import { useResource } from "../../lib/api/useResource";
 import { PROVIDER_CATEGORIES, PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { DeliveryRecordCard } from "../account/DeliveryRecordCard";
 import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
-import {
-  DIRECT_SOLANA_AMMS,
-  ExecutionLayers,
-  matchesVenueQuery,
-  PERPS_VENUE_META,
-} from "./ExecutionLayers";
+import { ExecutionLayers, matchesVenueQuery, PERPS_VENUE_META } from "./ExecutionLayers";
 import { ProviderCard, ProviderListHeader, ProviderListRow } from "./ProviderCard";
 import {
   buildProvidersUrl,
@@ -141,20 +136,14 @@ export function ProvidersDirectory({
     [isTrackRecord, tab, liveOnly, q, byId],
   );
 
-  const showDirect = !isTrackRecord && (tab === "all" || tab === "direct");
   const showPerps = !isTrackRecord && (tab === "all" || tab === "perps");
-  const visibleDirectCount = showDirect
-    ? DIRECT_SOLANA_AMMS.filter((a) => matchesVenueQuery(a, query)).length
-    : 0;
   const visiblePerpsCount = showPerps
     ? PERPS_VENUE_META.filter(
         (v) => matchesVenueQuery(v, query) && (!liveOnly || perpsById.get(v.id)?.ok === true),
       ).length
     : 0;
   const totalVisible =
-    visibleSpotCategories.reduce((sum, g) => sum + g.members.length, 0) +
-    visibleDirectCount +
-    visiblePerpsCount;
+    visibleSpotCategories.reduce((sum, g) => sum + g.members.length, 0) + visiblePerpsCount;
 
   const content = (
     <>
@@ -172,7 +161,6 @@ export function ProvidersDirectory({
       <SystemStatusStrip
         meta={meta.data}
         hasError={meta.error !== null}
-        directAmmCount={DIRECT_SOLANA_AMMS.length}
         perpsVenueCount={PERPS_VENUE_META.length}
         livePerpMarkets={livePerpMarkets}
       />
@@ -228,7 +216,6 @@ export function ProvidersDirectory({
 
           <ExecutionLayers
             perpsVenues={perpsVenues}
-            showDirect={showDirect}
             showPerps={showPerps}
             query={query}
             liveOnly={liveOnly}

@@ -6,7 +6,7 @@ import { ApiProvider } from "../../lib/api/ApiProvider";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { markup } from "../../lib/ui/testing";
 import { PERPS_LOGO_FILE, PROVIDER_LOGO_FILE } from "../ui/ProviderLogo";
-import { DIRECT_SOLANA_AMMS, PERPS_VENUE_META } from "./ExecutionLayers";
+import { PERPS_VENUE_META } from "./ExecutionLayers";
 import { ProviderCard, ProviderListRow } from "./ProviderCard";
 import { ProvidersDirectory } from "./ProvidersDirectory";
 import { buildProvidersUrl, parseProvidersUrl } from "./ProvidersToolbar";
@@ -79,19 +79,17 @@ describe("/providers 3-layer hub", () => {
     expect(html).toContain(">Aggregators<");
     expect(html).toContain(">Market makers<");
     expect(html).toContain(">AMM pools<");
-    expect(html).toContain(">Direct AMMs<");
+    expect(html).not.toContain(">Direct AMMs<");
     expect(html).toContain(">Perps<");
     expect(html).toContain("Live only");
     expect(html).toContain(">Spot<");
-    expect(html).toContain("Direct on-chain Solana AMMs");
+    expect(html).not.toContain("Direct on-chain Solana AMMs");
     expect(html).toContain("Raydium CPMM");
     expect(html).toContain("Orca Whirlpool");
     expect(html).toContain("Meteora DLMM");
     expect(html).toContain("PumpSwap");
     expect(html).toContain("Sanctum");
     expect(html).toContain("Manifest");
-    expect(html).toContain("OpenBook v2");
-    expect(html).toContain("Saros");
     expect(html).toContain("Solana Perps venues");
     expect(html).toContain("Pacifica");
     expect(html).toContain("Phoenix Perps");
@@ -108,7 +106,6 @@ describe("/providers 3-layer hub", () => {
     expect(listHtml).toContain('data-active="list"');
     expect(listHtml).toContain(">#<");
     expect(listHtml).toContain(">Provider<");
-    expect(listHtml).toContain(">Protocol<");
     expect(listHtml).toContain(">Venue<");
     expect(listHtml).toContain(">Overview<");
     expect(listHtml).toContain(">Status<");
@@ -124,7 +121,6 @@ describe("/providers 3-layer hub", () => {
     );
     expect(perpsOnlyHtml).toContain("Solana Perps venues");
     expect(perpsOnlyHtml).toContain("Pacifica");
-    expect(perpsOnlyHtml).not.toContain("Direct on-chain Solana AMMs");
     expect(perpsOnlyHtml).not.toContain("Raydium CPMM");
     expect(perpsOnlyHtml).not.toMatch(/ style\s*=/);
 
@@ -165,7 +161,7 @@ describe("/providers 3-layer hub", () => {
     expect(offlineCard).toContain(">Offline<");
   });
 
-  it("maps every spot provider, direct AMM, and perps venue to an existing self-hosted brand PNG", () => {
+  it("maps every spot provider and perps venue to an existing self-hosted brand PNG", () => {
     const dir = join(import.meta.dirname, "../../public/brand/sources");
     for (const id of PROVIDER_ORDER) {
       const file = PROVIDER_LOGO_FILE[id];
@@ -175,16 +171,6 @@ describe("/providers 3-layer hub", () => {
     for (const venue of PERPS_VENUE_META) {
       const file = PERPS_LOGO_FILE[venue.id];
       expect(file, `perps venue ${venue.id}`).toBeDefined();
-      expect(existsSync(join(dir, `${file}.png`)), `${file}.png`).toBe(true);
-    }
-    for (const amm of DIRECT_SOLANA_AMMS) {
-      const file =
-        amm.logoProvider !== undefined
-          ? PROVIDER_LOGO_FILE[amm.logoProvider]
-          : amm.logoVenue !== undefined
-            ? PERPS_LOGO_FILE[amm.logoVenue]
-            : undefined;
-      expect(file, `direct AMM ${amm.id}`).toBeDefined();
       expect(existsSync(join(dir, `${file}.png`)), `${file}.png`).toBe(true);
     }
   });

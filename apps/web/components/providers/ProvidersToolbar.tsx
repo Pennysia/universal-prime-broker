@@ -7,14 +7,7 @@ import { CategoryMenu, MarketSearch } from "../home/MarketTools";
 import { setHeaderSuppressed } from "../shell/useHeaderScroll";
 import styles from "./providers.module.css";
 
-export type ProviderTabId =
-  | "all"
-  | "aggregator"
-  | "rfq"
-  | "amm"
-  | "direct"
-  | "perps"
-  | "track-record";
+export type ProviderTabId = "all" | "aggregator" | "rfq" | "amm" | "perps" | "track-record";
 export type ProvidersViewMode = "list" | "grid";
 export type ProvidersSectionId = "venues" | "track-record";
 
@@ -26,7 +19,6 @@ export const PROVIDER_TABS: readonly {
   { id: "aggregator", label: "Aggregators" },
   { id: "rfq", label: "Market makers" },
   { id: "amm", label: "AMM pools" },
-  { id: "direct", label: "Direct AMMs" },
   { id: "perps", label: "Perps" },
   { id: "track-record", label: "Track record" },
 ];
@@ -47,9 +39,11 @@ export function parseProvidersUrl(search: string): {
   const isTrack = rawSection === "track-record" || rawTab === "track-record";
   const tab: ProviderTabId = isTrack
     ? "track-record"
-    : TAB_SET.has(rawTab)
-      ? (rawTab as ProviderTabId)
-      : "all";
+    : rawTab === "direct"
+      ? "amm"
+      : TAB_SET.has(rawTab)
+        ? (rawTab as ProviderTabId)
+        : "all";
   return {
     section: isTrack ? "track-record" : "venues",
     tab,
