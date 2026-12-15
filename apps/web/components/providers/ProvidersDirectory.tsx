@@ -99,38 +99,8 @@ export function ProvidersDirectory({
     () => new Map((perpsVenues ?? []).map((v) => [v.venue, v])),
     [perpsVenues],
   );
-  const activeCount = meta.data ? meta.data.providers.filter((p) => p.enabled).length : null;
   const livePerpMarkets =
     perpsVenues !== null ? perpsVenues.reduce((sum, v) => sum + (v.ok ? v.count : 0), 0) : null;
-
-  const stats = [
-    {
-      label: "Spot providers",
-      value: String(PROVIDER_PROFILES.length),
-      note:
-        activeCount === null
-          ? "Aggregators, AMMs & RFQ makers queried per swap"
-          : `${activeCount} actively quoting live right now`,
-    },
-    {
-      label: "Direct on-chain AMMs",
-      value: String(DIRECT_SOLANA_AMMS.length),
-      note: "Raydium, Orca, Meteora, PumpSwap, Phoenix & more",
-    },
-    {
-      label: "Solana Perps venues",
-      value: String(PERPS_VENUE_META.length),
-      note:
-        livePerpMarkets !== null
-          ? `${livePerpMarkets} live perpetual markets across ${PERPS_VENUE_META.length} venues`
-          : "Pacifica, Phoenix Perps, Jupiter Perps, GMTrade & omnichain CLOBs",
-    },
-    {
-      label: "On-chain guard",
-      value: "100%",
-      note: "Every spot swap enforces your signed minimum output on-chain",
-    },
-  ];
 
   const q = query.trim().toLowerCase();
   const visibleSpotCategories = useMemo(
@@ -174,35 +144,22 @@ export function ProvidersDirectory({
 
   return (
     <article className={styles["page"]}>
-      <header className={styles["header"]}>
-        <h1>Providers &amp; Status</h1>
-        <p className={styles["lede"]}>
-          {PROVIDER_PROFILES.length} spot liquidity sources, {DIRECT_SOLANA_AMMS.length} direct
-          Solana AMMs, and {PERPS_VENUE_META.length} perps venues—ranked strictly by net output with
-          live feed health and on-chain minimum protection.
-        </p>
-      </header>
+      <SystemStatusStrip
+        meta={meta.data}
+        hasError={meta.error !== null}
+        directAmmCount={DIRECT_SOLANA_AMMS.length}
+        perpsVenueCount={PERPS_VENUE_META.length}
+        livePerpMarkets={livePerpMarkets}
+      />
 
-      <dl className={styles["stats"]}>
-        {stats.map((s) => (
-          <div key={s.label} className={styles["stat"]}>
-            <dt>{s.label}</dt>
-            <dd className={styles["statValue"]}>{s.value}</dd>
-            <dd className={styles["statNote"]}>{s.note}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <SystemStatusStrip meta={meta.data} hasError={meta.error !== null} />
-
-      <div className={styles["dirHead"]}>
+      <header className={styles["dirHead"]}>
         <div className={styles["dirTitleRow"]}>
-          <h2>All venues</h2>
+          <h1>All venues</h1>
           <span className={styles["countPill"]}>
             {totalVisible} {totalVisible === 1 ? "venue" : "venues"}
           </span>
         </div>
-      </div>
+      </header>
 
       <ProvidersToolbar
         tab={tab}

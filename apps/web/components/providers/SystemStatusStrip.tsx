@@ -1,89 +1,105 @@
 import type { MetaView } from "@upb/core/contract/meta";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
+import { cx } from "../../lib/ui/cx";
 import styles from "./providers.module.css";
 
-function lamportsToSol(raw: bigint | null): string {
+function formatSolCompact(raw: bigint | null): string {
   if (raw === null) return "—";
   const whole = raw / 1_000_000_000n;
-  const frac = (raw % 1_000_000_000n).toString().padStart(9, "0").slice(0, 6);
+  const frac = (raw % 1_000_000_000n).toString().padStart(9, "0").slice(0, 5);
   return `${whole.toString()}.${frac} SOL`;
 }
 
 export interface SystemStatusStripProps {
   readonly meta: MetaView | null;
   readonly hasError: boolean;
+  readonly directAmmCount: number;
+  readonly perpsVenueCount: number;
+  readonly livePerpMarkets: number | null;
 }
 
-/** Compact live feed & Solana execution status strip merged into /providers#status. */
-export function SystemStatusStrip({ meta, hasError }: SystemStatusStripProps) {
+/** Single-row operational status bar at `/providers#status` (zero redundant KPI slabs). */
+export function SystemStatusStrip({
+  meta,
+  hasError,
+  directAmmCount,
+  perpsVenueCount,
+  livePerpMarkets,
+}: SystemStatusStripProps) {
   const activeProviders = meta ? meta.providers.filter((p) => p.enabled).length : null;
-  const marketFeedLabel =
-    meta === null || meta.plan.state === "unresolved"
-      ? "Checking…"
-      : meta.plan.state === "resolved"
-        ? "Live"
-        : "Limited";
-  const marketFeedNote =
-    meta === null || meta.plan.state === "unresolved"
-      ? "Checking real-time pricing feeds"
-      : meta.plan.state === "resolved"
-        ? "Real-time token prices & market feeds"
-        : "Some price feeds are currently limited";
+  const marketOk = meta !== null && meta.plan.state === "resolved";
+  const ordersOk = meta !== null && meta.capabilities.orders;
+
+  const overallTone = hasError
+    ? "down"
+    : meta === null || meta.plan.state === "unresolved"
+      ? "checking"
+      : marketOk && ordersOk
+        ? "up"
+        : "warn";
+
+  const overallLabel =
+    overallTone === "down"
+      ? "Service unavailable"
+      : overallTone === "checking"
+        ? "Checking live status"
+        : overallTone === "up"
+          ? "All systems operational"
+          : "Partial degradation";
+
+  const items: readonly { readonly label: string; readonly value: string }[] = [
+    {
+      label: "Spot",
+      value:
+        activeProviders === null
+          ? `${PROVIDER_PROFILES.length}`
+          : `${activeProviders} / ${PROVIDER_PROFILES.length}`,
+    },
+    { label: "Direct AMMs", value: String(directAmmCount) },
+    {
+      label: "Perps",
+      value:
+        livePerpMarkets !== null
+          ? `${perpsVenueCount} (${livePerpMarkets.toLocaleString("en-US")})`
+          : String(perpsVenueCount),
+    },
+    {
+      label: "Feeds",
+      value:
+        meta === null || meta.plan.state === "unresolved" ? "…" : marketOk ? "Live" : "Limited",
+    },
+    {
+      label: "Execution",
+      value: meta === null ? "…" : ordersOk ? "Ready" : "Paused",
+    },
+    {
+      label: "Account rent",
+      value: formatSolCompact(meta?.rent["spl-token"] ?? null),
+    },
+  ];
 
   return (
-    <section
-      id="status"
-      className={styles["statusSection"]}
-      aria-labelledby="system-status-heading"
-    >
-      <div className={styles["statusHead"]}>
-        <div>
-          <h2 id="system-status-heading" className={styles["sectionHeading"]}>
-            Live system &amp; feed status
-          </h2>
-          <p className={styles["statusSub"]}>
-            Live market feeds, venue availability, and Solana network execution status.
-          </p>
-        </div>
+    <section id="status" className={styles["statusBar"]} aria-label="Live system status">
+      <div className={styles["statusLead"]}>
+        <span
+          className={cx(
+            styles["statusDot"],
+            overallTone === "up" && styles["statusDotUp"],
+            overallTone === "warn" && styles["statusDotWarn"],
+            overallTone === "down" && styles["statusDotDown"],
+          )}
+          aria-hidden="true"
+        />
+        <span className={styles["statusText"]}>{overallLabel}</span>
       </div>
 
-      {hasError ? (
-        <p className={styles["statusWarn"]} role="alert">
-          Live service status is temporarily unavailable. Please try again in a moment.
-        </p>
-      ) : null}
-
-      <dl className={styles["stats"]}>
-        <div className={styles["stat"]}>
-          <dt>Market data</dt>
-          <dd className={styles["statValueSm"]}>{marketFeedLabel}</dd>
-          <dd className={styles["statNote"]}>{marketFeedNote}</dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>Active spot venues</dt>
-          <dd className={styles["statValueSm"]}>
-            {activeProviders === null ? "—" : `${activeProviders} / ${PROVIDER_PROFILES.length}`}
-          </dd>
-          <dd className={styles["statNote"]}>Quoting live on spot swaps</dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>Order execution</dt>
-          <dd className={styles["statValueSm"]}>
-            {meta === null ? "—" : meta.capabilities.orders ? "Ready" : "Unavailable"}
-          </dd>
-          <dd className={styles["statNote"]}>
-            {meta?.capabilities.sender ? "Priority transaction landing" : "Standard Solana network"}
-          </dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>New token account rent</dt>
-          <dd className={styles["statValueSm"]}>
-            {lamportsToSol(meta?.rent["spl-token"] ?? null)}
-          </dd>
-          <dd className={styles["statNote"]}>
-            Token-2022: {lamportsToSol(meta?.rent["token-2022"] ?? null)}
-          </dd>
-        </div>
+      <dl className={styles["statusMetrics"]}>
+        {items.map((item) => (
+          <div key={item.label} className={styles["statusMetric"]}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );

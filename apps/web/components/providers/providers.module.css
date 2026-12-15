@@ -3,7 +3,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .header {
@@ -418,42 +418,94 @@
   text-underline-offset: 3px;
 }
 
-.statusSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  scroll-margin-top: calc(var(--header-h) + var(--space-4));
-}
-
-.statusHead {
+/* Single-row operational status bar at the top of /providers */
+.statusBar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-3) var(--space-5);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  scroll-margin-top: calc(var(--header-h) + var(--space-4));
 }
 
-.statusSub {
-  margin: 2px 0 0;
+.statusLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+  flex: none;
+}
+
+.statusDotUp {
+  background: var(--positive);
+}
+
+.statusDotWarn {
+  background: var(--warn);
+}
+
+.statusDotDown {
+  background: var(--negative);
+}
+
+.statusText {
   font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.statusWarn {
-  margin: 0;
-  padding: var(--space-3) 14px;
-  border-radius: var(--radius);
-  background: var(--warn-soft);
-  color: var(--warn);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-
-.statValueSm {
-  font-size: var(--text-xl);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.statusMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 0;
+  margin: 0;
+}
+
+.statusMetric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 14px;
   font-variant-numeric: tabular-nums;
+}
+
+.statusMetric:first-child {
+  padding-left: 0;
+}
+
+.statusMetric:last-child {
+  padding-right: 0;
+}
+
+.statusMetric + .statusMetric {
+  border-left: 1px solid var(--border);
+}
+
+.statusMetric dt {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.statusMetric dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  white-space: nowrap;
 }
 
 /* Sticky capsule-tab toolbar mirroring ExploreToolbar */
@@ -461,7 +513,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  margin-top: var(--space-6);
   flex-wrap: wrap;
 }
 
@@ -472,6 +525,7 @@
   flex-wrap: wrap;
 }
 
+.dirTitleRow h1,
 .dirTitleRow h2 {
   margin: 0;
   font-size: var(--text-2xl);
@@ -494,7 +548,7 @@
 
 .stickySentinel {
   height: 0;
-  margin-top: calc(var(--space-6) * -1);
+  margin-top: calc(var(--space-5) * -1);
   pointer-events: none;
 }
 
@@ -924,7 +978,6 @@
   .stats,
   .section > .sectionHeading,
   .dirHead,
-  .statusHead,
   .catHead,
   .detailHead,
   .aboutFull,
@@ -932,6 +985,34 @@
   .tokenTabHead,
   .footNote {
     padding-inline: var(--space-3);
+  }
+
+  .statusBar {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 12px var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .statusMetrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px var(--space-3);
+  }
+
+  .statusMetric {
+    padding: 0;
+    justify-content: space-between;
+  }
+
+  .statusMetric + .statusMetric {
+    border-left: 0;
+  }
+
+  .dirHead {
+    margin-top: var(--space-4);
   }
 
   .card,

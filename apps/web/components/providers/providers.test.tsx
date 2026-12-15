@@ -35,7 +35,8 @@ describe("/providers 3-layer hub", () => {
         <ProvidersDirectory />
       </ApiProvider>,
     );
-    expect(html).toContain("<h1>Providers &amp; Status</h1>");
+    expect(html).toContain("<h1>All venues</h1>");
+    expect(html).toContain('aria-label="Live system status"');
     expect(html).toContain('aria-label="Filter providers by category"');
     expect(html).toContain('aria-label="Provider layout"');
     expect(html).toContain('data-active="grid"');
@@ -51,7 +52,7 @@ describe("/providers 3-layer hub", () => {
     expect(html).toContain(">Direct AMMs<");
     expect(html).toContain(">Perps<");
     expect(html).toContain("Live only");
-    expect(html).toContain("Spot providers");
+    expect(html).toContain(">Spot<");
     expect(html).toContain("Direct on-chain Solana AMMs");
     expect(html).toContain("Raydium CPMM");
     expect(html).toContain("Orca Whirlpool");
