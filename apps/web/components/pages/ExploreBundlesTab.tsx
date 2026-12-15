@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type EnrichedToken, TOKEN_CATEGORIES } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { basketChange } from "../home/extras/BundleCards";
@@ -20,6 +20,7 @@ const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 export interface ExploreBundlesTabProps {
   readonly tokens: readonly EnrichedToken[];
   readonly initialFilter?: string;
+  readonly onSelectFilter?: (next: string) => void;
   readonly verifiedOnly: boolean;
   readonly onVerifiedOnly: (next: boolean) => void;
   readonly initialMacroRegime?: MacroRegimeWire | null;
@@ -67,6 +68,7 @@ function sortBundles(items: readonly BundleEntry[], sort: ExploreSort): BundleEn
 export function ExploreBundlesTab({
   tokens,
   initialFilter = "all",
+  onSelectFilter,
   verifiedOnly,
   onVerifiedOnly,
   initialMacroRegime,
@@ -154,6 +156,23 @@ export function ExploreBundlesTab({
   const [sort, setSort] = useState<ExploreSort>("mcap");
   const [view, setView] = useState<"grid" | "list">("grid");
 
+  const prevInitialRef = useRef(initialFilter);
+  useEffect(() => {
+    if (prevInitialRef.current === initialFilter) return;
+    prevInitialRef.current = initialFilter;
+    setFilter(
+      initialFilter !== "all" && bundles.some((b) => b.id === initialFilter)
+        ? initialFilter
+        : "all",
+    );
+  }, [initialFilter, bundles]);
+
+  const handleSelectFilter = (next: string) => {
+    prevInitialRef.current = next === "mag7" ? "all" : next;
+    setFilter(next);
+    onSelectFilter?.(next);
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const hash = window.location.hash.replace(/^#/, "");
@@ -186,7 +205,7 @@ export function ExploreBundlesTab({
         activeSort={sort}
         view={view}
         verifiedOnly={verifiedOnly}
-        onSelectCategory={setFilter}
+        onSelectCategory={handleSelectFilter}
         onQuery={setQuery}
         onSort={setSort}
         onView={setView}

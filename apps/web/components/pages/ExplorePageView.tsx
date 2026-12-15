@@ -84,23 +84,31 @@ export function ExplorePageView({
   );
 
   useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      (window.location.search.length <= 1 && window.location.hash.length <= 1)
-    ) {
-      return;
+    if (typeof window === "undefined") return;
+    const applyFromLocation = () => {
+      const parsed = parseExploreUrl(window.location.search, window.location.hash);
+      setSection(parsed.section);
+      setCategory(parsed.category);
+      setVerifiedOnly(parsed.verifiedOnly);
+    };
+    if (window.location.search.length > 1 || window.location.hash.length > 1) {
+      applyFromLocation();
     }
-    const parsed = parseExploreUrl(window.location.search, window.location.hash);
-    setSection(parsed.section);
-    setCategory(parsed.category);
-    setVerifiedOnly(parsed.verifiedOnly);
+    window.addEventListener("popstate", applyFromLocation);
+    window.addEventListener("hashchange", applyFromLocation);
+    return () => {
+      window.removeEventListener("popstate", applyFromLocation);
+      window.removeEventListener("hashchange", applyFromLocation);
+    };
   }, []);
 
   const syncUrl = useCallback(
     (nextSection: ExploreSectionTab, nextCat: ExploreCategoryFilter, nextVerified: boolean) => {
       if (typeof window === "undefined") return;
       const nextUrl = buildExploreUrl("all", nextCat, nextVerified, nextSection);
-      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      if (
+        `${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl
+      ) {
         window.history.replaceState(null, "", nextUrl);
       }
     },
@@ -109,13 +117,21 @@ export function ExplorePageView({
 
   const selectSection = (nextSection: ExploreSectionTab) => {
     setSection(nextSection);
-    syncUrl(nextSection, category, verifiedOnly);
+    setCategory("all");
+    setPages(1);
+    syncUrl(nextSection, "all", verifiedOnly);
   };
 
   const selectCategory = (nextCat: ExploreCategoryFilter) => {
     setCategory(nextCat);
     setPages(1);
     syncUrl(section, nextCat, verifiedOnly);
+  };
+
+  const handleBundleFilter = (nextFilter: string) => {
+    const nextCat = parseExploreUrl(`?cat=${encodeURIComponent(nextFilter)}`).category;
+    setCategory(nextCat);
+    syncUrl("bundles", nextCat, verifiedOnly);
   };
 
   const toggleVerified = (next: boolean) => {
@@ -236,7 +252,8 @@ export function ExplorePageView({
       ) : section === "rankings" ? (
         <RankingPageView
           embedded
-          initialCategory={category}
+          category={category}
+          onSelectCategory={selectCategory}
           initialNewTokens={liveNewTokens}
           catalogOverride={catalog}
           loadingNewOverride={loadingNew}
@@ -247,6 +264,7 @@ export function ExplorePageView({
         <ExploreBundlesTab
           tokens={catalog}
           initialFilter={category === "all" ? "all" : category}
+          onSelectFilter={handleBundleFilter}
           verifiedOnly={verifiedOnly}
           onVerifiedOnly={toggleVerified}
         />

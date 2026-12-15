@@ -36,6 +36,8 @@ const RANKING_CATEGORIES: readonly {
 
 export interface RankingPageViewProps {
   readonly initialCategory?: ExploreCategoryFilter;
+  readonly category?: ExploreCategoryFilter;
+  readonly onSelectCategory?: (next: ExploreCategoryFilter) => void;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
   /** When true (inside `/explore?tab=rankings`), mounts directly into Explore's flex flow using ExploreToolbar. */
@@ -49,6 +51,8 @@ export interface RankingPageViewProps {
 /** Rankings board with ExploreToolbar category capsules, Top-10 cards, price distribution, and pulse analytics. */
 export function RankingPageView({
   initialCategory = "all",
+  category: controlledCategory,
+  onSelectCategory: onControlledCategory,
   initialMarket,
   initialNewTokens,
   embedded = false,
@@ -57,11 +61,13 @@ export function RankingPageView({
   verifiedOnly: controlledVerified,
   onVerifiedOnly: onControlledVerified,
 }: RankingPageViewProps) {
-  const [category, setCategory] = useState<ExploreCategoryFilter>(initialCategory);
+  const [localCategory, setLocalCategory] = useState<ExploreCategoryFilter>(initialCategory);
   const [localVerified, setLocalVerified] = useState(false);
   const [query, setQuery] = useState("");
   const [inspected, setInspected] = useState<LaunchpadToken | null>(null);
 
+  const category = controlledCategory ?? localCategory;
+  const setCategory = onControlledCategory ?? setLocalCategory;
   const verifiedOnly = controlledVerified ?? localVerified;
   const setVerifiedOnly = onControlledVerified ?? setLocalVerified;
 
