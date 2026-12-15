@@ -186,6 +186,9 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(brandHtml).not.toMatch(/ style\s*=/);
 
     const siteHtml = markup(<SiteMenu initialOpen />);
+    expect(siteHtml).toContain('role="dialog"');
+    expect(siteHtml).toContain('aria-modal="true"');
+    expect(siteHtml).toContain('aria-label="Close"');
     expect(siteHtml).toContain('role="menuitem"');
     expect(siteHtml).toContain(">Intro<");
     expect(siteHtml).not.toContain('href="/portfolio"');
@@ -232,6 +235,10 @@ describe("CategoryBar and RootLayout shell", () => {
 
     const siteSource = readFileSync(join(import.meta.dirname, "SiteMenu.tsx"), "utf8");
     expect(siteSource).toContain("OPEN_INTRO_EVENT");
+    expect(siteSource).toContain("useSheetDrag");
+    expect(siteSource).toContain("createPortal");
+    expect(siteSource).toContain('styles["sheetCard"]');
+    expect(siteSource).toContain('styles["cols1"]');
     expect(OPEN_INTRO_EVENT).toBe("pennysia:open-intro");
   });
 

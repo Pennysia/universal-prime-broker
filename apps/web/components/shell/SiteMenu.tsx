@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { usePopover, usePresence } from "../../lib/trade/use-popover";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import { oppositeTheme, resolveTheme, THEME_COOKIE, THEME_MAX_AGE } from "../../lib/ui/theme";
+import { useSheetDrag } from "../wallet/use-sheet-drag";
 import { CompassIcon, OPEN_INTRO_EVENT } from "./IntroButton";
 import styles from "./Menu.module.css";
 import themeStyles from "./ThemeToggle.module.css";
@@ -39,36 +41,73 @@ function MenuIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** Mobile & tablet hamburger menu (☰): Intro, Watchlist, sun/moon Theme button, and Language. */
+/**
+ * Mobile & tablet hamburger menu (☰) opening as a single-column portaled modal / draggable bottom
+ * sheet matching the footer More menu, Sign-in, Deposit, and Intro modals.
+ */
 export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}) {
-  const { open, setOpen, toggle, ref, hoverProps } = usePopover({ hover: true });
-  const shown = open || initialOpen;
-  const presence = usePresence(shown);
-  const close = () => setOpen(false);
+  const [open, setOpen] = useState(initialOpen);
+  const presence = usePresence(open, 240);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = useCallback(() => setOpen(false), []);
 
-  return (
-    <div className={styles["anchor"]} ref={ref} {...hoverProps}>
-      <button
-        type="button"
-        className={styles["menuBtn"]}
-        aria-label="Menu"
-        aria-haspopup="menu"
-        aria-expanded={shown}
-        onClick={toggle}
+  useSheetDrag(sheetRef, presence.mounted && presence.state === "open", close);
+
+  useEffect(() => {
+    if (!presence.mounted || presence.state !== "open") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presence.mounted, presence.state]);
+
+  const sheet = presence.mounted ? (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener and Close button handle keyboard dismissal.
+    // biome-ignore lint/a11y/noStaticElementInteractions: Backdrop click dismisses modal when clicking outside the sheet.
+    <div
+      className={styles["sheetBackdrop"]}
+      data-state={presence.state}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        ref={sheetRef}
+        className={styles["sheetCard"]}
+        data-state={presence.state}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      </button>
-      {presence.mounted ? (
-        <div
-          className={cx(styles["menu"], styles["menuRight"])}
-          role="menu"
-          aria-label="Menu"
-          data-dropdown="down"
-          data-state={presence.state}
-        >
-          <div className={cx(styles["cols"], styles["cols2"])}>
+        <span className={styles["sheetHandle"]} aria-hidden="true" />
+        <div className={styles["sheetHead"]}>
+          <h2 id={titleId} className={styles["sheetTitle"]}>
+            Menu
+          </h2>
+          <button type="button" className={styles["sheetClose"]} aria-label="Close" onClick={close}>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <div className={styles["sheetBody"]}>
+          <div className={cx(styles["cols"], styles["cols1"])}>
             <div className={styles["col"]}>
               <fieldset className={styles["group"]}>
                 <legend className={styles["groupLabel"]}>You</legend>
@@ -145,7 +184,29 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
             </div>
           </div>
         </div>
-      ) : null}
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className={styles["anchor"]}>
+      <button
+        type="button"
+        className={styles["menuBtn"]}
+        aria-label="Menu"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+      {sheet !== null
+        ? typeof document !== "undefined"
+          ? createPortal(sheet, document.body)
+          : sheet
+        : null}
     </div>
   );
 }
