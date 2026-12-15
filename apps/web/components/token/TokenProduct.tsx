@@ -30,6 +30,7 @@ import styles from "./TokenProduct.module.css";
 import { TokenProductNotices } from "./TokenProductNotices";
 import { TokenRail } from "./TokenRail";
 import { TokenSentimentCard } from "./TokenSentimentCard";
+import { TokenTreasuriesCard } from "./TokenTreasuriesCard";
 import { TopHoldersPanel } from "./TopHoldersPanel";
 import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
@@ -185,6 +186,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
                   <>
                     <TokenDepthCard {...baseProps} decimals={token.decimals} />
                     <TokenCexDepthCard {...baseProps} coinKey={token.coingeckoId ?? token.mint} />
+                    <TokenTreasuriesCard symbol={token.symbol} coingeckoId={token.coingeckoId} />
                   </>
                 }
               />

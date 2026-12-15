@@ -14,10 +14,14 @@ import type { AnyRoute } from "./http/types";
 import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
 import type { RandomFn, SwrCacheFactory } from "./module";
 import { createAccountRoutes } from "./services/account/routes";
+import { createCoinGeckoWebhookRoutes } from "./services/alerts/coingecko-webhook";
 import { createAlertRoutes } from "./services/alerts/routes";
 import { AlertStore } from "./services/alerts/store";
 import { loadVapidConfig } from "./services/alerts/vapid";
 import { createLaunchpadService } from "./services/launchpad/module";
+import { createCoinHistoryRoutes } from "./services/market/coin-history";
+import { createDiscoveryRoutes } from "./services/market/discovery-routes";
+import { createInstitutionalRoutes } from "./services/market/institutional-routes";
 import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { createJupiterStatsLoader } from "./services/meta/jupiter-stats";
@@ -159,7 +163,35 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
           subject: vapidSubject,
         })
       : null;
-  const alertRoutes = createAlertRoutes({ store: new AlertStore(), vapid });
+  const alertStore = new AlertStore();
+  const alertRoutes = createAlertRoutes({ store: alertStore, vapid });
+  const webhookRoutes = createCoinGeckoWebhookRoutes({
+    store: alertStore,
+    vapid,
+    webhookSecret: config.coingecko.webhookSecret ?? null,
+    fetch: fetchFn,
+    tokens: REVIEWED_TOKENS,
+  });
+  const coinHistoryRoutes = createCoinHistoryRoutes({
+    coingecko: cgExtras,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+  });
+  const institutionalRoutes = createInstitutionalRoutes({
+    coingecko: cgExtras,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+    listPerpMarkets: async (signal) =>
+      (await listPerps(signal)).flatMap((r) => (r.ok ? r.markets : [])),
+  });
+  const discoveryRoutes = createDiscoveryRoutes({
+    coingecko: cgExtras,
+    cache,
+    clock,
+    tokens: REVIEWED_TOKENS,
+  });
 
   const loadJupStats = createJupiterStatsLoader({
     fetch: fetchFn,
@@ -220,6 +252,10 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...market.routes,
       ...accountRoutes,
       ...alertRoutes,
+      ...webhookRoutes,
+      ...coinHistoryRoutes,
+      ...institutionalRoutes,
+      ...discoveryRoutes,
       ...launchpad.routes,
       ...perpsRoutes,
       ...perpsOrderRoutes,
