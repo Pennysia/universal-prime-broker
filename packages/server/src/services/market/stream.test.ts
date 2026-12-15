@@ -1,4 +1,7 @@
+import { planProfile } from "@upb/coingecko/plan";
 import type { CoinGecko } from "@upb/coingecko/types";
+import { createCgWebSocket, type WsFactory, type WsSocketLike } from "@upb/coingecko/ws";
+import { secret } from "@upb/config/secret";
 import { mint, priceE18, unixMs } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { fixedClock } from "@upb/testkit/clock";
@@ -219,5 +222,170 @@ describe("createStreamHandler", () => {
     await reader.cancel();
     expect(stream.clientCount()).toBe(0);
     expect(timers.pending()).toBe(0);
+  });
+
+  it("multiplexes 1 CoinGecko WS G1 subscription across N SSE clients and falls back on disconnect", async () => {
+    const clock = fixedClock(unixMs(1_797_000_000_000));
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const apiSecret = secret("test-pro-stream-key-never-leak-987654");
+
+    interface MockSock extends WsSocketLike {
+      readonly sent: string[];
+      emitOpen(): void;
+      emitMessage(data: string): void;
+      emitClose(): void;
+    }
+    const sockets: MockSock[] = [];
+    const createSocket: WsFactory = () => {
+      const listeners: Record<string, ((ev?: unknown) => void)[]> = {
+        open: [],
+        close: [],
+        error: [],
+        message: [],
+      };
+      let readyState = 0;
+      const sock: MockSock = {
+        sent: [],
+        get readyState() {
+          return readyState;
+        },
+        send: (d) => sock.sent.push(d),
+        close: () => {
+          readyState = 3;
+          for (const fn of listeners["close"] ?? []) fn({ code: 1000 });
+        },
+        addEventListener(type, fn) {
+          listeners[type]?.push(fn as (ev?: unknown) => void);
+        },
+        emitOpen() {
+          readyState = 1;
+          for (const fn of listeners["open"] ?? []) fn();
+        },
+        emitMessage(data) {
+          for (const fn of listeners["message"] ?? []) fn({ data });
+        },
+        emitClose() {
+          readyState = 3;
+          for (const fn of listeners["close"] ?? []) fn({ code: 1006 });
+        },
+      };
+      sockets.push(sock);
+      return sock;
+    };
+
+    const ws = createCgWebSocket({
+      key: apiSecret,
+      plan: () => ({
+        state: "resolved",
+        profile: planProfile("analyst"),
+        resolvedAt: clock.now(),
+      }),
+      clock,
+      timers,
+      log,
+      createSocket,
+    });
+
+    let restCalls = 0;
+    const coingecko = {
+      ws,
+      async shopPrices(mints: readonly ReturnType<typeof mint>[]) {
+        restCalls += 1;
+        const map = new Map();
+        for (const m of mints) {
+          map.set(m, {
+            value: { value: priceE18(150n * 10n ** 18n), base: m, quote: "usd" as const },
+            source: { id: "coingecko" as const, endpoint: "simple/token_price" },
+            observedAt: clock.now(),
+            fetchedAt: clock.now(),
+          });
+        }
+        return map;
+      },
+    };
+
+    const stream = createStreamHandler({
+      coingecko,
+      clock,
+      timers,
+      log,
+      tokens: REVIEWED_TOKENS.slice(0, 2),
+      broadcastMs: 5_000,
+      heartbeatMs: 15_000,
+      maxLifetimeMs: 60_000,
+    });
+    const app = routeHarness([stream.route], { clock, log, timers });
+
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    const r1 = await app.fetch(
+      new Request(`http://api.test/api/v1/stream?mints=${SOL}`, { signal: c1.signal }),
+    );
+    const r2 = await app.fetch(
+      new Request(`http://api.test/api/v1/stream?mints=${SOL}`, { signal: c2.signal }),
+    );
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+
+    // 2 clients requesting SOL share 1 upstream G1 subscription.
+    expect(stream.wsSubscriptionCount()).toBe(1);
+    const sock = sockets[0];
+    expect(sock).toBeDefined();
+    sock?.emitOpen();
+    expect(stream.transport()).toBe("ws");
+    expect(ws.state().activeSubscriptions.G1).toBe(1);
+
+    const reader1 = r1.body?.getReader();
+    const reader2 = r2.body?.getReader();
+    if (!reader1 || !reader2) throw new Error("expected readers");
+    await readChunk(reader1); // retry
+    await readChunk(reader2); // retry
+    await flush();
+    await readChunk(reader1); // initial snapshot
+    await readChunk(reader2); // initial snapshot
+
+    const restAfterInit = restCalls;
+    // Periodic timer tick skips redundant REST polling while WS is open.
+    timers.tick(5_000);
+    await flush();
+    expect(restCalls).toBe(restAfterInit);
+
+    // Incoming G1 tick pushes immediately to both SSE clients.
+    sock?.emitMessage(
+      JSON.stringify({
+        c: "G1",
+        n: "solana",
+        ta: SOL,
+        p: 164.25,
+        t: 1_797_000_006,
+      }),
+    );
+    const wsChunk1 = await readChunk(reader1);
+    const wsChunk2 = await readChunk(reader2);
+    expect(wsChunk1).not.toContain(apiSecret.reveal());
+    const p1 = JSON.parse(wsChunk1.split("data: ")[1] ?? "{}");
+    const p2 = JSON.parse(wsChunk2.split("data: ")[1] ?? "{}");
+    expect(p1.transport).toBe("ws");
+    expect(p1.prices[0]?.priceUsd).toBe(164.25);
+    expect(p2.prices[0]?.priceUsd).toBe(164.25);
+
+    // WS disconnects -> falls back cleanly to REST polling on next broadcast tick.
+    sock?.emitClose();
+    expect(stream.transport()).toBe("polling");
+    timers.tick(5_000);
+    await flush();
+    expect(restCalls).toBe(restAfterInit + 1);
+    const fallbackChunk = await readChunk(reader1);
+    expect(JSON.parse(fallbackChunk.split("data: ")[1] ?? "{}").transport).toBe("polling");
+
+    // Closing one client keeps upstream sub; closing both clears it completely.
+    c1.abort();
+    expect(stream.wsSubscriptionCount()).toBe(1);
+    c2.abort();
+    expect(stream.wsSubscriptionCount()).toBe(0);
+    expect(ws.state().activeSubscriptions.G1).toBe(0);
+    ws.stop();
+    expect(JSON.stringify(log.entries)).not.toContain(apiSecret.reveal());
   });
 });

@@ -5,7 +5,8 @@
  */
 import { priceE18FromDecimal, toDecimalString } from "@upb/core/decimal";
 import { isAddress, type Mint, mint as toMint, type UnixMs, unixMs } from "@upb/core/model/amount";
-import type { FetchFn, Secret } from "@upb/core/model/runtime";
+import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
+import type { SwrCache } from "../../module";
 import type { AdvisoryStatus } from "./gates";
 
 const NETWORK_PREFIX = "solana_";
@@ -113,6 +114,86 @@ export function parseGeckoNewPools(body: unknown): ParsedPoolRow[] | null {
     });
   }
   return rows;
+}
+
+/** Legacy keyless fallback when `cg.solanaNewPools()` is not injected. */
+export async function fetchGeckoNewPoolsFallback(
+  fetchFn: FetchFn,
+  url: string,
+  signal: AbortSignal,
+): Promise<
+  | { readonly ok: true; readonly rows: readonly ParsedPoolRow[] }
+  | {
+      readonly ok: false;
+      readonly reason: "upstream_unavailable" | "rate_limited" | "bad_response";
+    }
+> {
+  let res: Response;
+  try {
+    res = await fetchFn(url, { headers: { accept: "application/json" }, signal });
+  } catch {
+    return { ok: false, reason: "upstream_unavailable" };
+  }
+  if (res.status === 429) return { ok: false, reason: "rate_limited" };
+  if (!res.ok) return { ok: false, reason: "upstream_unavailable" };
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return { ok: false, reason: "bad_response" };
+  }
+  const rows = parseGeckoNewPools(body);
+  return rows === null ? { ok: false, reason: "bad_response" } : { ok: true, rows };
+}
+
+/** Bounded memory-only SWR cache (evicts <= maxCacheAgeMs; zero disk storage). */
+export function createLocalSwrCache<V>(
+  clock: Clock,
+  freshMs: number,
+  staleMs: number,
+  maxCacheAgeMs: number,
+): SwrCache<V> {
+  const maxAge = Math.min(maxCacheAgeMs, freshMs + staleMs);
+  const store = new Map<string, { value: V; storedAt: number }>();
+  const flights = new Map<string, Promise<V>>();
+  return {
+    async get(key, load) {
+      const hit = store.get(key);
+      const now = clock.now();
+      if (hit !== undefined && now - hit.storedAt < maxAge) {
+        if (now - hit.storedAt >= freshMs && !flights.has(key)) {
+          const refresh = load(new AbortController().signal)
+            .then((value) => {
+              store.set(key, { value, storedAt: clock.now() });
+              return value;
+            })
+            .catch(() => hit.value)
+            .finally(() => flights.delete(key));
+          flights.set(key, refresh);
+        }
+        return hit.value;
+      }
+      store.delete(key);
+      const pending = flights.get(key);
+      if (pending !== undefined) return pending;
+      const run = load(new AbortController().signal)
+        .then((value) => {
+          store.set(key, { value, storedAt: clock.now() });
+          return value;
+        })
+        .finally(() => flights.delete(key));
+      flights.set(key, run);
+      return run;
+    },
+    peek(key) {
+      const hit = store.get(key);
+      return hit === undefined || clock.now() - hit.storedAt >= maxAge ? undefined : hit.value;
+    },
+    delete(key) {
+      store.delete(key);
+      flights.delete(key);
+    },
+  };
 }
 
 /** Fetches optional token advisories from tokens.xyz in batches of 50 mints. */

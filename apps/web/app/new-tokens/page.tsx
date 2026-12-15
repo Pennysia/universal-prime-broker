@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { NewTokensScreen } from "../../components/markets/NewTokensScreen";
+import { NewTokensSniperScreen } from "../../components/launchpad/NewTokensSniperScreen";
 
 export const metadata: Metadata = {
   title: "New tokens · Pennysia",
   description:
-    "Scan newly created Solana launchpad pools with fail-closed safety gates for mint authority, freeze authority, Token-2022 extensions, liquidity, and holder concentration.",
+    "Live Solana launchpad sniper feed with fail-closed safety gates, $100 executable quote checks, 5-pillar GT Score, and early top traders.",
 };
 
 export default function NewTokensPage() {
   return (
     <main id="main" tabIndex={-1}>
-      <NewTokensScreen />
+      <NewTokensSniperScreen />
     </main>
   );
 }
