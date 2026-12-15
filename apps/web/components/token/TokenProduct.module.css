@@ -69,8 +69,18 @@
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--raised);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 100%);
   min-width: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .topCard {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
+  }
+}
+
+:global(:root[data-theme="dark"]) .topCard {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--well) 100%);
 }
 
 .tabsCol {
