@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPlanResolver,
   type PlanSetting,
+  parseKeyInfo,
   probePlan,
   RETRY_FIRST_MS,
   RETRY_MAX_MS,
@@ -183,6 +184,46 @@ describe("createPlanResolver", () => {
     expect(attempt).toBe(6);
     expect(timers.pending()).toBe(0);
     resolver.stop();
+  });
+
+  it("parses and exposes live /key quota telemetry on Analyst and returns null on demo/keyless or after 24h", async () => {
+    const payload = {
+      plan: "Analyst",
+      rate_limit_request_per_minute: 500,
+      monthly_call_credit: 500_000,
+      current_total_monthly_calls: 12_345,
+      current_remaining_monthly_calls: 487_655,
+    };
+    const proSetup = setup({ [PRO]: { json: payload } });
+    const proResolver = createPlanResolver({ key: KEY, plan: "pro" }, proSetup.deps);
+    await proResolver.start();
+    expect(proResolver.keyInfo()).toEqual({
+      plan: "Analyst",
+      rateLimitPerMin: 500,
+      monthlyCallCredit: 500_000,
+      currentTotalMonthlyCalls: 12_345,
+      currentRemainingMonthlyCalls: 487_655,
+      observedAt: proSetup.deps.clock.now(),
+    });
+    // Rule 13: evicts after 24 h.
+    proSetup.deps.clock.advance(24 * 60 * 60_000);
+    expect(proResolver.keyInfo()).toBeNull();
+    proResolver.stop();
+
+    const demoSetup = setup({ [DEMO]: { json: { gecko_says: "ok" } } });
+    const demoResolver = createPlanResolver({ key: KEY, plan: "demo" }, demoSetup.deps);
+    await demoResolver.start();
+    expect(demoResolver.keyInfo()).toBeNull();
+    demoResolver.stop();
+
+    const keylessSetup = setup({});
+    const keylessResolver = createPlanResolver({ key: null, plan: "auto" }, keylessSetup.deps);
+    await keylessResolver.start();
+    expect(keylessResolver.keyInfo()).toBeNull();
+    keylessResolver.stop();
+
+    expect(parseKeyInfo({}, proSetup.deps.clock.now())).toBeNull();
+    expect(parseKeyInfo(null, proSetup.deps.clock.now())).toBeNull();
   });
 });
 

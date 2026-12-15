@@ -57,7 +57,26 @@ describe("parseOhlcv", () => {
       high: (25125n * E18) / 100n,
       low: (24975n * E18) / 100n,
       close: (250875n * E18) / 1000n,
+      volume: 1200.5,
     });
+    expect(series?.candles.map((c) => c.volume)).toEqual([1000, 900.25, 1200.5]);
+  });
+
+  it("retains null volume when index [5] is absent, negative, or non-numeric", () => {
+    const body = {
+      data: {
+        attributes: {
+          ohlcv_list: [
+            [1_796_903_820, 1, 2, 1, 1.5],
+            [1_796_903_880, 1, 2, 1, 1.5, -5],
+            [1_796_903_940, 1, 2, 1, 1.5, 0],
+          ],
+        },
+      },
+      meta: (FIXTURE as { meta: unknown }).meta,
+    };
+    const series = parseOhlcv(body, query, unixMs(NOON));
+    expect(series?.candles.map((c) => c.volume)).toEqual([null, null, 0]);
   });
 
   it("refuses a response whose meta.base is not the requested token (C1)", () => {

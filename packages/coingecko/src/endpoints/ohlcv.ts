@@ -43,9 +43,18 @@ function addressOf(side: unknown): Mint | null {
   return typeof address === "string" && isAddress(address) ? toMint(address) : null;
 }
 
+function volumeOf(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  return null;
+}
+
 function candleOf(row: unknown, intervalMs: number): Candle | null {
   if (!Array.isArray(row) || row.length < 5) return null;
-  const [t, o, h, l, c] = row as unknown[];
+  const [t, o, h, l, c, v] = row as unknown[];
   if (typeof t !== "number" || !Number.isSafeInteger(t) || t <= 0) return null;
   const start = t * 1000;
   if (start % intervalMs !== 0) return null;
@@ -62,6 +71,7 @@ function candleOf(row: unknown, intervalMs: number): Candle | null {
     high: high.value,
     low: low.value,
     close: close.value,
+    volume: volumeOf(v),
   };
 }
 

@@ -9,43 +9,9 @@ import type { Clock, FetchFn, Logger, Secret, TimerHandle, Timers } from "@upb/c
 import { attributionFor } from "./attribution";
 import { type Budget, createBudget } from "./budget";
 import { type CgCallResult, createCall } from "./call";
-import {
-  createCoinNewsLoader,
-  createMarketNewsFeedLoader,
-  createNewCoinsListLoader,
-} from "./endpoints/calendar-feed";
-import { createCoinProfileLoader } from "./endpoints/coin-profile";
-import { createDerivativesLoader } from "./endpoints/derivatives";
-import { createHoldersChartLoader } from "./endpoints/holders-chart";
-import {
-  createDefiLoader,
-  createGlobalLoader,
-  createTopMoversLoader,
-  createTrendingLoader,
-} from "./endpoints/intelligence";
-import {
-  createCategoriesLoader,
-  createGuidesLoader,
-  createNewsLoader,
-  createTrendingPoolsLoader,
-} from "./endpoints/intelligence-feed";
-import { createMarketChartLoader } from "./endpoints/market-chart";
-import { createCategoryMarketsLoader } from "./endpoints/market-health";
-import { createMarketsLoader } from "./endpoints/markets";
 import { createPoolsLoader } from "./endpoints/pools";
-import { createSolanaPoolsMegafilterLoader } from "./endpoints/pools-megafilter";
-import { createSolanaPoolScreenerLoader } from "./endpoints/pools-screener";
-import {
-  createSolanaEcosystemLoader,
-  createSolanaPlatformIndexLoader,
-} from "./endpoints/solana-universe";
-import { createSupplyBreakdownLoader } from "./endpoints/supply-breakdown";
-import { createSolanaTokenInfoLoader } from "./endpoints/token-info";
-import { createTopHoldersLoader } from "./endpoints/top-holders";
-import { createTopTradersLoader } from "./endpoints/top-traders";
-import { createTradesLoader } from "./endpoints/trades";
-import { createWalletTradesLoader } from "./endpoints/wallet-trades";
 import type { CoinGeckoExtras } from "./extras";
+import { createExtrasLoaders } from "./extras-loaders";
 import { createLargeCall } from "./large-call";
 import { bucketOf, withoutSecondCandles } from "./plan";
 import { createPriceService } from "./price-service";
@@ -53,6 +19,7 @@ import { createCandleLoader } from "./reference/finality";
 import { priceFill } from "./reference/price-fill";
 import { createPlanResolver } from "./resolve";
 import type { CgCounters, CgHost, CoinGecko, PlanProfile, PlanState } from "./types";
+import type { WsFactory } from "./ws";
 
 export const COUNTERS_LOG_MS = 60_000;
 /** After a plan error on second candles, minute candles only for this long, then try again. */
@@ -66,6 +33,7 @@ export interface CoinGeckoOptions {
   clock: Clock;
   log: Logger;
   timers: Timers;
+  wsFactory?: WsFactory;
 }
 
 export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeckoExtras {
@@ -147,47 +115,6 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     }
     return result;
   };
-  const trades = createTradesLoader(call, clock);
-  const walletTrades = createWalletTradesLoader(call);
-  const markets = createMarketsLoader(call, clock);
-  const categoryMarkets = createCategoryMarketsLoader(call, clock);
-  const marketChart = createMarketChartLoader(call, clock);
-  const globalMarket = createGlobalLoader(call, clock);
-  const defiMarket = createDefiLoader(call, clock);
-  const trending = createTrendingLoader(call, clock);
-  const topMovers = createTopMoversLoader(call, clock);
-  const categories = createCategoriesLoader(call, clock);
-  const news = createNewsLoader(call, clock);
-  const coinNews = createCoinNewsLoader(call, clock);
-  const marketNewsFeed = createMarketNewsFeedLoader(call, clock);
-  const newCoinsList = createNewCoinsListLoader(call, clock);
-  const guides = createGuidesLoader(call, clock);
-  const trendingSolanaPools = createTrendingPoolsLoader(call, clock);
-  const coinProfile = createCoinProfileLoader(call, clock);
-  const rawSupplyBreakdown = createSupplyBreakdownLoader(call, clock);
-  const coinSupplyBreakdown: CoinGeckoExtras["coinSupplyBreakdown"] = (id, p) =>
-    profile()?.id === "analyst"
-      ? rawSupplyBreakdown(id, p)
-      : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null });
-  const derivatives = createDerivativesLoader(call, clock);
-  const solanaTopHolders = createTopHoldersLoader(call, clock);
-  const rawTopTraders = createTopTradersLoader(call, clock);
-  const rawHoldersChart = createHoldersChartLoader(call, clock);
-  const solanaTopTraders: CoinGeckoExtras["solanaTopTraders"] = {
-    load: (m, p) =>
-      profile()?.id === "analyst"
-        ? rawTopTraders.load(m, p)
-        : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
-  };
-  const solanaHoldersChart: CoinGeckoExtras["solanaHoldersChart"] = {
-    load: (m, d, p) =>
-      profile()?.id === "analyst"
-        ? rawHoldersChart.load(m, d, p)
-        : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
-  };
-  const solanaTopPools = createSolanaPoolsMegafilterLoader(call, clock);
-  const solanaPoolScreener = createSolanaPoolScreenerLoader(call, clock);
-  const solanaTokenInfo = createSolanaTokenInfoLoader(call, clock);
   // `/coins/list?include_platform=true` is ~3.6 MiB (exceeds http.ts's 2 MiB default cap).
   const largeCall = createLargeCall({
     profile,
@@ -197,8 +124,17 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
     clock,
     timers,
   });
-  const solanaPlatformIndex = createSolanaPlatformIndexLoader(largeCall, clock);
-  const solanaEcosystem = createSolanaEcosystemLoader(call, clock);
+  const extras = createExtrasLoaders({
+    call,
+    largeCall,
+    clock,
+    timers,
+    log,
+    key: options.key,
+    plan,
+    profile,
+    ...(options.wsFactory !== undefined ? { wsFactory: options.wsFactory } : {}),
+  });
   const prices = createPriceService({ call, clock, log, profile });
 
   const counters = (): CgCounters[] => {
@@ -220,44 +156,16 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
   let ticker: TimerHandle | null = null;
   return {
     plan,
+    keyInfo: () => resolver.keyInfo(),
     shopPrices: (mints) => prices.prices(mints),
     tokenPools: (mint, priority) => pools(mint, priority),
     candles: (query, priority) => candles(query, priority),
-    poolTrades: (query, priority) => trades(query, priority),
-    walletTrades: (query, priority) =>
-      profile()?.id === "analyst"
-        ? walletTrades(query, priority)
-        : Promise.resolve({ ok: false, reason: "plan_error", retryAt: null }),
-    coinMarkets: (ids, priority) => markets(ids, priority),
-    categoryMarkets: (query, priority) => categoryMarkets(query, priority),
-    marketChart: (id, days, priority) => marketChart(id, days, priority),
-    globalMarket: (priority) => globalMarket(priority),
-    defiMarket: (priority) => defiMarket(priority),
-    trending: (priority) => trending(priority),
-    topMovers: (priority) => topMovers(priority),
-    categories: (priority) => categories(priority),
-    news: (priority) => news(priority),
-    coinNews: (id, priority) => coinNews(id, priority),
-    marketNewsFeed: (priority) => marketNewsFeed(priority),
-    newCoinsList: (priority) => newCoinsList(priority),
-    guides: (priority) => guides(priority),
-    trendingSolanaPools: (priority) => trendingSolanaPools(priority),
-    coinProfile: (id, priority) => coinProfile(id, priority),
-    coinSupplyBreakdown,
-    solanaPlatformIndex: (priority) => solanaPlatformIndex(priority),
-    solanaEcosystem: (priority) => solanaEcosystem(priority),
-    derivatives,
-    solanaTopHolders,
-    solanaTopTraders,
-    solanaHoldersChart,
-    solanaTopPools,
-    solanaPoolScreener,
-    solanaTokenInfo,
+    ...extras,
     async priceFill(input) {
       const p = profile();
       // Report routes answer 503 until the plan resolves; this guards a race only.
       if (p === null) return { reference: null, unpricedReason: "plan_error", retryAt: null };
-      return priceFill(input, { profile: p, clock, pools, candles, trades });
+      return priceFill(input, { profile: p, clock, pools, candles, trades: extras.poolTrades });
     },
     attribution: (sources) => attributionFor(profile()?.id ?? "keyless", sources),
     counters,
@@ -277,6 +185,7 @@ export function createCoinGecko(options: CoinGeckoOptions): CoinGecko & CoinGeck
       }, COUNTERS_LOG_MS);
     },
     async stop() {
+      extras.ws?.stop();
       resolver.stop();
       if (ticker !== null) timers.clearInterval(ticker);
       ticker = null;

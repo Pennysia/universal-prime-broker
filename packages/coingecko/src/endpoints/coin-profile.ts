@@ -82,8 +82,6 @@ export function coinProfileRequest(coinId: string): CgCallRequest {
     query: {
       localization: "false",
       tickers: "false",
-      community_data: "true",
-      developer_data: "false",
       sparkline: "false",
     },
     endpoint: "CG coins/{id}",
@@ -195,7 +193,6 @@ export function parseCoinProfile(json: unknown, observedAt: UnixMs): CoinProfile
   if (body === null || id === null || symbol === null || name === null) return null;
 
   const md = rec(body["market_data"]);
-  const cd = rec(body["community_data"]);
   const platforms = rec(body["platforms"]);
   const rawMint = str(platforms?.["solana"]);
   const solanaMint = rawMint !== null && isAddress(rawMint) ? toMint(rawMint) : null;
@@ -249,9 +246,9 @@ export function parseCoinProfile(json: unknown, observedAt: UnixMs): CoinProfile
     genesisDate,
     watchlistUsers: nonNeg(body["watchlist_portfolio_users"]),
     community: {
-      twitterFollowers: nonNeg(cd?.["twitter_followers"]),
-      telegramUsers: nonNeg(cd?.["telegram_channel_user_count"]),
-      redditSubscribers: nonNeg(cd?.["reddit_subscribers"]),
+      twitterFollowers: null,
+      telegramUsers: null,
+      redditSubscribers: null,
     },
     links: {
       website: firstHttpsUrl(linksRec?.["homepage"]),

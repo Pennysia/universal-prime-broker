@@ -210,4 +210,73 @@ describe("createCoinGecko", () => {
     expect(calls).toHaveLength(0);
     await cg.stop();
   });
+
+  it("exposes live keyInfo on Analyst and gates Analyst+/Demo+ loaders fail-closed", async () => {
+    const { cg: proCg } = setup(true, "pro", {
+      [PRO_KEY]: {
+        json: {
+          plan: "Analyst",
+          rate_limit_request_per_minute: 500,
+          monthly_call_credit: 500_000,
+          current_total_monthly_calls: 100,
+          current_remaining_monthly_calls: 499_900,
+        },
+      },
+    });
+    await proCg.start();
+    expect(proCg.keyInfo?.()).toMatchObject({
+      plan: "Analyst",
+      rateLimitPerMin: 500,
+      monthlyCallCredit: 500_000,
+      currentTotalMonthlyCalls: 100,
+      currentRemainingMonthlyCalls: 499_900,
+    });
+    await proCg.stop();
+
+    const { cg: keylessCg, calls } = setup(false, "auto", {});
+    await keylessCg.start();
+    expect(keylessCg.keyInfo?.()).toBeNull();
+    const addr = wallet("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
+    const pool = "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2";
+    expect(await keylessCg.coinTickers?.("solana")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaPoolLiquidityEvents?.(pool)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaTokenOhlcv?.(SOL, "minute")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaTokenTrades?.(SOL)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaWalletPnl?.(addr)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaWalletBalances?.(addr)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.solanaWalletTransfers?.(addr)).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.marketInsights?.()).toMatchObject({ ok: false, reason: "plan_error" });
+    expect(await keylessCg.globalFearGreedChart?.("30")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(await keylessCg.globalMarketCapChart?.("30")).toMatchObject({
+      ok: false,
+      reason: "plan_error",
+    });
+    expect(keylessCg.ws?.state()).toMatchObject({ status: "disabled" });
+    expect(calls).toHaveLength(0);
+    await keylessCg.stop();
+  });
 });

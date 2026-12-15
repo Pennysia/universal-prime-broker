@@ -149,3 +149,33 @@ always finds the pool at run time. Run-to-run numbers are annotated by the test,
   Analyst+): returns `data.attributes.token_holders_list` as `[isoTimestamp, count]` pairs.
   Cached 30 min in memory; only loaded on explicit user inspection (`?deep=1`). Source:
   https://docs.coingecko.com/reference/token-holders-chart-token-address
+
+## SDK expansion & WebSocket streaming (verified 2026-12-15)
+
+- **`GET /key`** (Analyst+): returns `plan`, `rate_limit_request_per_minute`, `monthly_call_credit`,
+  `current_total_monthly_calls`, `current_remaining_monthly_calls`. Parsed in `resolve.ts` and
+  exposed in-memory via `keyInfo()` (evicted after 24 h). Source: https://docs.coingecko.com/reference/api-usage
+- **`GET /coins/{id}` deprecations**: `community_data` and `developer_data` were removed by
+  CoinGecko (2026-08-28). `endpoints/coin-profile.ts` no longer sends those query flags and
+  returns `null` fields in the existing `community` object.
+- **OHLCV volume (`endpoints/ohlcv.ts`)**: index `[5]` of `ohlcv_list` rows is retained as
+  `volume: number | null` on `Candle` (`null` when absent or non-finite).
+- **New Pools (`endpoints/new-pools.ts`)**: `GET [onchain]/networks/solana/new_pools?include=base_token,dex`
+  routed via the budgeted client across Pro, Demo, and keyless GeckoTerminal (TTL 60 s).
+- **Liquidity Events (`endpoints/liquidity-events.ts`)**: `GET [onchain]/networks/solana/pools/{pool}/liquidity_events`
+  (Analyst+, TTL 2 m). Source: https://docs.coingecko.com/reference/pool-liquidity-events-contract-address
+- **Token OHLCV & Trades (`endpoints/token-market.ts`)**: `GET [onchain]/networks/solana/tokens/{mint}/ohlcv/{tf}`
+  and `GET [onchain]/networks/solana/tokens/{mint}/trades` (Analyst+, TTL 60 s).
+- **Coin Tickers (`endpoints/tickers.ts`)**: `GET /coins/{id}/tickers?include_exchange_logo=true&depth=true`
+  (Demo+, TTL 3 m; ignores deprecated `trust_score`; keeps `bid_ask_spread_percentage`,
+  `cost_to_move_up_usd`, `cost_to_move_down_usd`, `converted_last.usd`, `converted_volume.usd`).
+- **Wallet Intel (`endpoints/wallet-intel.ts`)**: `GET [onchain]/wallets/{addr}/pnl`,
+  `GET [onchain]/wallets/{addr}/balances`, `GET [onchain]/networks/solana/wallets/{addr}/transfers`
+  (Analyst+, TTL 2 m). Token quantities remain validated decimal strings.
+- **Macro & Insights (`endpoints/macro-insights.ts`)**: `GET /insights` (TTL 15 m),
+  `GET /global/fear_and_greed_chart` (TTL 1 h), `GET /global/market_cap_chart` (TTL 1 h) (Analyst+).
+- **WebSocket (`src/ws.ts`, `src/ws-parse.ts`)**: `wss://stream.coingecko.com/v1` via Node 22
+  native `WebSocket` with `x-cg-pro-api-key` header (server-side only). ActionCable subscribe +
+  channel actions for `C1` (`CGSimplePrice`), `G1` (`OnchainSimpleTokenPrice`), `G2` (`OnchainTrade`),
+  `G4` (`OnchainNewToken`). 10 s ping / 20 s pong watchdog, exponential backoff reconnect,
+  ref-counted subscriptions, fail-closed `disabled` state on keyless/demo.

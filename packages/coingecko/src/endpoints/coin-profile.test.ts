@@ -22,8 +22,6 @@ describe("coingecko coin-profile endpoint", () => {
       query: {
         localization: "false",
         tickers: "false",
-        community_data: "true",
-        developer_data: "false",
         sparkline: "false",
       },
       endpoint: "CG coins/{id}",
@@ -104,9 +102,9 @@ describe("coingecko coin-profile endpoint", () => {
       genesisDate: "2024-01-31",
       watchlistUsers: 145_000,
       community: {
-        twitterFollowers: 520_000,
-        telegramUsers: 18_500,
-        redditSubscribers: 4_200,
+        twitterFollowers: null,
+        telegramUsers: null,
+        redditSubscribers: null,
       },
       description: "Jupiter is a Solana aggregator.",
       links: {

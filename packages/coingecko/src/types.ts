@@ -32,8 +32,17 @@ export interface PlanProfile {
   badge: string;
 }
 
+export interface CgKeyInfo {
+  readonly plan: string | null;
+  readonly rateLimitPerMin: number | null;
+  readonly monthlyCallCredit: number | null;
+  readonly currentTotalMonthlyCalls: number | null;
+  readonly currentRemainingMonthlyCalls: number | null;
+  readonly observedAt: UnixMs;
+}
+
 export type PlanState =
-  | { state: "resolved"; profile: PlanProfile; resolvedAt: UnixMs }
+  | { state: "resolved"; profile: PlanProfile; resolvedAt: UnixMs; keyInfo?: CgKeyInfo | null }
   | { state: "unresolved"; since: UnixMs }
   | { state: "error"; reason: "key_rejected" | "wrong_host"; detail: string };
 
@@ -81,7 +90,11 @@ export interface Candle {
   high: PriceE18;
   low: PriceE18;
   close: PriceE18;
+  /** Trading volume from index [5] of CoinGecko OHLCV arrays; null when absent or invalid. */
+  volume?: number | null;
 }
+
+export type OhlcvCandle = Candle;
 
 export interface CandleSeries {
   query: CandleQuery;
@@ -131,6 +144,8 @@ export interface CgCounters {
 
 export interface CoinGecko {
   plan(): PlanState;
+  /** Live in-memory `/key` quota telemetry on Analyst/Pro; null on keyless/demo or after 24 h. */
+  keyInfo?(): CgKeyInfo | null;
   /** USD prices by mint for the Shop; null per mint when unknown. Never synthesized. */
   shopPrices(mints: readonly Mint[]): Promise<ReadonlyMap<Mint, Observed<Price> | null>>;
   tokenPools(mint: Mint, priority: CgPriority): Promise<CgResult<PoolInfo[]>>;
