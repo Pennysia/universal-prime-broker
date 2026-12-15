@@ -23,9 +23,10 @@ import {
 } from "./HeroIntelCards";
 import { HeroNavBar } from "./HeroNavBar";
 import { HeroPromoShell, resolveHeroPromos } from "./HeroPromoShell";
-import { HeroSideRail, LiquidityPerpsSlide } from "./HeroSideRail";
+import { HeroSideRail } from "./HeroSideRail";
 import styles from "./HeroSpotlight.module.css";
 import { HeroSpotlightChart } from "./HeroSpotlightChart";
+import { LiquidityPerpsSlide } from "./LiquidityPerpsSlide";
 import { resolveSwipeDelta, SWIPE_MIN_PX, useStageSwipe } from "./useStageSwipe";
 
 export { resolveSwipeDelta, SWIPE_MIN_PX };

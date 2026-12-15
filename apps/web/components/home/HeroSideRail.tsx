@@ -1,28 +1,21 @@
 "use client";
 
-import type { ProviderView } from "@upb/core/contract/meta";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { type EnrichedToken, formatCompact, formatCompactCount } from "../../lib/market/catalog";
-import { PROVIDER_PROFILES, providerPath, tokenPath } from "../../lib/providers/catalog";
-import { cx } from "../../lib/ui/cx";
+import { tokenPath } from "../../lib/providers/catalog";
 import type { LaunchpadToken } from "../markets/types";
-import { ProviderLogo } from "../ui/ProviderLogo";
+import type { HighlightFeedId } from "../pages/ExploreFeedCards";
+import { ExploreFeedModal } from "../pages/ExploreFeedModal";
+import { LaunchpadResearchDrawer } from "../pages/LaunchpadResearchDrawer";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
-import { CardFrame, StatTiles } from "./HeroCards";
-import cardStyles from "./HeroCards.module.css";
 import styles from "./HeroSpotlight.module.css";
 import { DropIcon, HoldersIcon, selectTopGainersTop5, useLiveNewTokens } from "./TopDiscoverStrip";
 
 const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
 const TOP_LIMIT = 3;
-const VENUE_STATS = [
-  ["Spot providers", `${PROVIDER_PROFILES.length}`],
-  ["Direct AMMs", "22"],
-  ["Perps venues", "8"],
-] as const;
 
 const RAIL_ICON_PATHS = {
   trending:
@@ -56,61 +49,21 @@ export function selectHotTokens(tokens: readonly EnrichedToken[]): EnrichedToken
   return picked.slice(0, TOP_LIMIT);
 }
 
-/** Slide 5 overview showing all 40 spot sources (including 22 direct AMMs) and 8 perps venues. */
-export function LiquidityPerpsSlide({
-  providers,
-}: {
-  readonly providers: readonly ProviderView[] | null;
-}) {
-  const enabledMap = providers ? new Map(providers.map((p) => [p.id, p.enabled])) : null;
-  const active = providers ? providers.filter((p) => p.enabled).length : null;
-  const total = PROVIDER_PROFILES.length;
-  return (
-    <CardFrame
-      id="hcard-sources"
-      title="Liquidity & Perps"
-      tag="Live"
-      note={`${total} spot sources (incl. 22 direct Solana AMMs) & 8 perps venues.`}
-      cta={["/providers", "All providers →"]}
-      big={active !== null ? `${active}/${total}` : `${total} Spot`}
-      sub={
-        active !== null
-          ? "active spot sources · 22 direct AMMs · 8 perps venues"
-          : "spot providers · 22 direct AMMs · 8 perps venues"
-      }
-    >
-      <ul className={cardStyles["providerGrid"]} aria-label="Integrated liquidity sources">
-        {PROVIDER_PROFILES.map((p) => (
-          <li key={p.id}>
-            <Link
-              href={providerPath(p.id)}
-              className={cx(
-                cardStyles["providerChip"],
-                enabledMap?.get(p.id) === false && cardStyles["providerOff"],
-              )}
-              prefetch={false}
-            >
-              <ProviderLogo provider={p.id} label={p.name} size={20} />
-              <span>{p.name}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <StatTiles items={VENUE_STATS} />
-    </CardFrame>
-  );
-}
-
 function RailSection(p: {
   id: string;
-  href: string;
   kind: keyof typeof RAIL_ICON_PATHS;
   title: string;
+  onOpen: () => void;
   children: ReactNode;
 }) {
   return (
     <section className={styles["railSection"]} aria-labelledby={p.id}>
-      <Link href={p.href} className={styles["hotHead"]} prefetch={false}>
+      <button
+        type="button"
+        className={styles["hotHead"]}
+        aria-label={`Expand ${p.title} top 10`}
+        onClick={p.onOpen}
+      >
         <svg
           className={RAIL_ICON_CLS[p.kind]}
           width="17"
@@ -127,7 +80,7 @@ function RailSection(p: {
         <span className={styles["hotChev"]} aria-hidden="true">
           ›
         </span>
-      </Link>
+      </button>
       <div className={styles["railCard"]}>{p.children}</div>
     </section>
   );
@@ -159,9 +112,39 @@ export interface HeroSideRailProps {
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
 }
 
+function ReviewedRail(p: {
+  id: string;
+  kind: "trending" | "gainers";
+  title: string;
+  rows: readonly EnrichedToken[];
+  onOpen: () => void;
+  renderRight: (t: EnrichedToken) => ReactNode;
+}) {
+  return (
+    <RailSection id={p.id} kind={p.kind} title={p.title} onOpen={p.onOpen}>
+      <ol className={styles["railList"]}>
+        {p.rows.map((t, idx) => (
+          <li key={t.mint}>
+            <RailRow
+              rank={idx + 1}
+              href={tokenPath(t.symbol)}
+              url={t.logoUrl}
+              mint={t.mint}
+              symbol={t.symbol}
+              right={p.renderRight(t)}
+            />
+          </li>
+        ))}
+      </ol>
+    </RailSection>
+  );
+}
+
 /** Right-column Hero rail stacking Trending, Top Gainers, and Newly Listed cards (zero dividers). */
 export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   const { tokens: liveNew, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
+  const [modalFeed, setModalFeed] = useState<HighlightFeedId | null>(null);
+  const [inspected, setInspected] = useState<LaunchpadToken | null>(null);
   const { trending, gainers, byMint } = useMemo(
     () => ({
       trending: selectHotTokens(tokens),
@@ -185,108 +168,99 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   );
 
   return (
-    <aside className={styles["rail"]} aria-label="Market highlights">
-      <RailSection
-        id="trending-tokens-title"
-        href="/category/trending"
-        kind="trending"
-        title="Trending"
-      >
-        <ol className={styles["railList"]}>
-          {trending.map((t, idx) => (
-            <li key={t.mint}>
-              <RailRow
-                rank={idx + 1}
-                href={tokenPath(t.symbol)}
-                url={t.logoUrl}
-                mint={t.mint}
-                symbol={t.symbol}
-                right={
-                  <>
-                    <span className={styles["hotVol"]}>
-                      {t.volume24hUsd !== null ? `${formatCompact(t.volume24hUsd)} vol` : "—"}
-                    </span>
-                    {flame}
-                  </>
-                }
-              />
-            </li>
-          ))}
-        </ol>
-      </RailSection>
-
-      <RailSection
-        id="gainers-tokens-title"
-        href="/category/gainers"
-        kind="gainers"
-        title="Top Gainers"
-      >
-        <ol className={styles["railList"]}>
-          {gainers.map((t, idx) => (
-            <li key={t.mint}>
-              <RailRow
-                rank={idx + 1}
-                href={tokenPath(t.symbol)}
-                url={t.logoUrl}
-                mint={t.mint}
-                symbol={t.symbol}
-                right={
-                  <ChangeBadge
-                    value={t.change24hPct}
-                    variant="arrow"
-                    className={styles["railChange"] ?? ""}
-                  />
-                }
-              />
-            </li>
-          ))}
-        </ol>
-      </RailSection>
-
-      <RailSection id="new-tokens-title" href="/new-tokens" kind="new" title="Newly Listed">
-        {newRows.length === 0 ? (
-          <div className={styles["railEmpty"]}>
-            <p className={styles["railEmptyText"]}>
-              {loadingNew
-                ? "Scanning newly created Solana pools…"
-                : "Live launchpad scanner updates as new pools open."}
-            </p>
-            <Link href="/new-tokens" className={styles["railEmptyLink"]}>
-              Open new-tokens scanner →
-            </Link>
-          </div>
-        ) : (
-          <ol className={styles["railList"]}>
-            {newRows.map((tok, idx) => {
-              const rev = byMint.get(tok.mint);
-              return (
-                <li key={`${tok.mint}-${tok.poolAddress}`}>
-                  <RailRow
-                    rank={idx + 1}
-                    href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
-                    url={rev?.logoUrl ?? null}
-                    mint={tok.mint}
-                    symbol={tok.symbol}
-                    label={rev?.symbol ?? (tok.symbol.trim() || tok.name)}
-                    right={
-                      <>
-                        <span className={styles["metricChip"]} title="Holders">
-                          <HoldersIcon className={styles["metricIcon"] ?? ""} />
-                          <span>{formatCompactCount(tok.holders ?? rev?.holders ?? null)}</span>
-                        </span>
-                        <span className={styles["metricChip"]} title="Liquidity">
-                          <DropIcon className={styles["metricIcon"] ?? ""} />
-                          <span>{formatCompact(tok.liquidityUsd)}</span>
-                        </span>
-                      </>
-                    }
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </RailSection>
-    </aside>
+    <>
+      <aside className={styles["rail"]} aria-label="Market highlights">
+        <ReviewedRail
+          id="trending-tokens-title"
+          kind="trending"
+          title="Trending"
+          rows={trending}
+          onOpen={() => setModalFeed("trending")}
+          renderRight={(t) => (
+            <>
+              <span className={styles["hotVol"]}>
+                {t.volume24hUsd !== null ? `${formatCompact(t.volume24hUsd)} vol` : "—"}
+              </span>
+              {flame}
+            </>
+          )}
+        />
+        <ReviewedRail
+          id="gainers-tokens-title"
+          kind="gainers"
+          title="Top Gainers"
+          rows={gainers}
+          onOpen={() => setModalFeed("gainers")}
+          renderRight={(t) => (
+            <ChangeBadge
+              value={t.change24hPct}
+              variant="arrow"
+              className={styles["railChange"] ?? ""}
+            />
+          )}
+        />
+        <RailSection
+          id="new-tokens-title"
+          kind="new"
+          title="Newly Listed"
+          onOpen={() => setModalFeed("new")}
+        >
+          {newRows.length === 0 ? (
+            <div className={styles["railEmpty"]}>
+              <p className={styles["railEmptyText"]}>
+                {loadingNew
+                  ? "Scanning newly created Solana pools…"
+                  : "Live launchpad scanner updates as new pools open."}
+              </p>
+              <Link href="/new-tokens" className={styles["railEmptyLink"]}>
+                Open new-tokens scanner →
+              </Link>
+            </div>
+          ) : (
+            <ol className={styles["railList"]}>
+              {newRows.map((tok, idx) => {
+                const rev = byMint.get(tok.mint);
+                return (
+                  <li key={`${tok.mint}-${tok.poolAddress}`}>
+                    <RailRow
+                      rank={idx + 1}
+                      href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
+                      url={rev?.logoUrl ?? null}
+                      mint={tok.mint}
+                      symbol={tok.symbol}
+                      label={rev?.symbol ?? (tok.symbol.trim() || tok.name)}
+                      right={
+                        <>
+                          <span className={styles["metricChip"]} title="Holders">
+                            <HoldersIcon className={styles["metricIcon"] ?? ""} />
+                            <span>{formatCompactCount(tok.holders ?? rev?.holders ?? null)}</span>
+                          </span>
+                          <span className={styles["metricChip"]} title="Liquidity">
+                            <DropIcon className={styles["metricIcon"] ?? ""} />
+                            <span>{formatCompact(tok.liquidityUsd)}</span>
+                          </span>
+                        </>
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </RailSection>
+      </aside>
+      <ExploreFeedModal
+        feed={modalFeed}
+        tokens={tokens}
+        newTokens={liveNew ?? []}
+        verifiedOnly={false}
+        onClose={() => setModalFeed(null)}
+        onInspectSafety={(tok) => {
+          setModalFeed(null);
+          setInspected(tok);
+        }}
+      />
+      <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
+    </>
   );
 }

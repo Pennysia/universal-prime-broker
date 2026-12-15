@@ -243,11 +243,11 @@ describe("HeroSideRail", () => {
     );
     hasAll(html, [
       ">Trending<",
-      'href="/category/trending"',
+      'aria-label="Expand Trending top 10"',
       ">Top Gainers<",
-      'href="/category/gainers"',
+      'aria-label="Expand Top Gainers top 10"',
       ">Newly Listed<",
-      'href="/new-tokens"',
+      'aria-label="Expand Newly Listed top 10"',
       "$6.85B vol",
       "$3.18B vol",
       "6.10%",
