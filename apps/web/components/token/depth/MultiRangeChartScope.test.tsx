@@ -33,7 +33,7 @@ const FALLBACK_DATA: ScopedTokenChartResponse = {
   scopeFallbackReason: "plan_error",
 };
 
-describe("MultiRangeChart Pool / All Pools scope toggle", () => {
+describe("MultiRangeChart automatic All Pools scope", () => {
   it("constructs chart API URLs with optional scope=all-pools", () => {
     expect(buildScopedChartUrl(SOL_MINT, "1D", "pool")).toBe(
       `/api/v1/tokens/${SOL_MINT}/chart?range=1D`,
@@ -43,19 +43,18 @@ describe("MultiRangeChart Pool / All Pools scope toggle", () => {
     );
   });
 
-  it("renders Pool / All Pools scope toggle when Pennysia chart engine is active and hides on TradingView", () => {
+  it("omits the Pool / All Pools toggle and fallback badge from the toolbar across engines", () => {
     const pennysiaHtml = markup(
       <MultiRangeChart
         mint={SOL_MINT}
         symbol="SOL"
-        defaultScope="all-pools"
         initialData={ALL_POOLS_DATA}
         initialEvents={[]}
         initialSmartMoneyEntryUsd={null}
       />,
     );
-    expect(pennysiaHtml).toContain(">Pool<");
-    expect(pennysiaHtml).toContain(">All Pools<");
+    expect(pennysiaHtml).not.toContain(">Pool<");
+    expect(pennysiaHtml).not.toContain(">All Pools<");
     expect(pennysiaHtml).not.toContain("Pool fallback");
     expect(pennysiaHtml).not.toContain(INLINE_ATTR);
 
@@ -72,19 +71,19 @@ describe("MultiRangeChart Pool / All Pools scope toggle", () => {
     expect(tvHtml).not.toContain(">All Pools<");
   });
 
-  it("displays an honest Pool fallback badge when All Pools falls back on Demo/Keyless", () => {
+  it("silently falls back to the primary pool without showing a fallback badge", () => {
     const html = markup(
       <MultiRangeChart
         mint={SOL_MINT}
         symbol="SOL"
-        defaultScope="all-pools"
         initialData={FALLBACK_DATA}
         initialEvents={[]}
         initialSmartMoneyEntryUsd={null}
       />,
     );
-    expect(html).toContain("Pool fallback");
-    expect(html).toContain("plan_error");
+    expect(html).not.toContain("Pool fallback");
+    expect(html).not.toContain("plan_error");
+    expect(html).not.toContain(">All Pools<");
     expect(html).not.toContain(INLINE_ATTR);
   });
 });

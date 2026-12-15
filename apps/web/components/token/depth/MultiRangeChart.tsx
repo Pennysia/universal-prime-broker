@@ -59,7 +59,7 @@ export function MultiRangeChart({
   currentPriceUsd = null,
   defaultRange = "1D",
   defaultEngine = "pennysia",
-  defaultScope = "pool",
+  defaultScope = "all-pools",
   initialData = null,
   initialEvents,
   initialOrderbook = null,
@@ -71,7 +71,6 @@ export function MultiRangeChart({
   className,
 }: MultiRangeChartProps) {
   const [range, setRange] = useState<ChartRange>(defaultRange);
-  const [scope, setScope] = useState<ChartScope>(defaultScope);
   const [mode, setMode] = useState<ChartMode>("dots");
   const [localOrderbookOpen, setLocalOrderbookOpen] = useState<boolean>(defaultOrderbookOpen);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -82,7 +81,7 @@ export function MultiRangeChart({
   const orderbookOpen = controlledOrderbookOpen ?? localOrderbookOpen;
   const handleToggleOrderbook = onToggleOrderbook ?? (() => setLocalOrderbookOpen((prev) => !prev));
 
-  const data = useScopedChartData(mint, range, scope, initialData);
+  const data = useScopedChartData(mint, range, defaultScope, initialData);
   const { activeData, loading, error, previewRange, retry, resetRetry } = data;
   const { engine, setEngine } = useChartEnginePref(defaultEngine);
   const { priceOn, activeOverlays, toggle } = useChartOverlayPrefs();
@@ -99,14 +98,6 @@ export function MultiRangeChart({
       setRange(next);
       setHoverIdx(null);
       setSelectedEventId(null);
-      resetRetry();
-    },
-    [resetRetry],
-  );
-  const selectScope = useCallback(
-    (next: ChartScope) => {
-      setScope(next);
-      setHoverIdx(null);
       resetRetry();
     },
     [resetRetry],
@@ -177,13 +168,9 @@ export function MultiRangeChart({
         range={range}
         engine={engine}
         mode={mode}
-        scope={scope}
-        effectiveScope={data.effectiveScope}
-        scopeFallbackReason={data.scopeFallbackReason}
         orderbookOpen={orderbookOpen}
         onRangeChange={selectRange}
         onPreviewRange={previewRange}
-        onScopeChange={selectScope}
         onEngineChange={setEngine}
         onModeChange={setMode}
         onToggleOrderbook={handleToggleOrderbook}

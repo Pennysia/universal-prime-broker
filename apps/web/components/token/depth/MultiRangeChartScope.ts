@@ -42,7 +42,7 @@ export function useScopedChartData(
   scope: ChartScope,
   initialData: ScopedTokenChartResponse | null,
 ) {
-  const initialScope: ChartScope = initialData?.requestedScope ?? initialData?.scope ?? "pool";
+  const initialScope: ChartScope = initialData?.requestedScope ?? initialData?.scope ?? scope;
   const cacheRef = useRef<
     Map<string, { readonly at: number; readonly data: ScopedTokenChartResponse }>
   >(
