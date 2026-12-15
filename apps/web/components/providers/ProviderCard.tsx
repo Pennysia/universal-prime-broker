@@ -9,7 +9,7 @@ type StatusTone = "up" | "warn" | "muted";
 
 function statusOf(view: ProviderView | undefined): { text: string; tone: StatusTone } | null {
   if (view === undefined) return null;
-  if (view.enabled) return { text: "Quoting", tone: "up" };
+  if (view.enabled) return { text: "Live", tone: "up" };
   return { text: "Offline", tone: "muted" };
 }
 

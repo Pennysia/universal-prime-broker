@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
+import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { markup } from "../../lib/ui/testing";
 import { PERPS_LOGO_FILE, PROVIDER_LOGO_FILE } from "../ui/ProviderLogo";
 import { DIRECT_SOLANA_AMMS, PERPS_VENUE_META } from "./ExecutionLayers";
+import { ProviderCard, ProviderListRow } from "./ProviderCard";
 import { ProvidersDirectory } from "./ProvidersDirectory";
 import { buildProvidersUrl, parseProvidersUrl } from "./ProvidersToolbar";
 
@@ -116,6 +118,29 @@ describe("/providers 3-layer hub", () => {
     expect(trackHtml).toContain("Delivery track record");
     expect(trackHtml).not.toContain('aria-label="Filter providers by category"');
     expect(trackHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("displays Live (not Quoting) for enabled spot providers and Offline for disabled ones", () => {
+    const jupiter = PROVIDER_PROFILES.find((p) => p.id === "jupiter");
+    expect(jupiter).toBeDefined();
+    if (jupiter === undefined) return;
+    const liveCard = markup(
+      <ProviderCard profile={jupiter} view={{ id: "jupiter", enabled: true, needsKey: false }} />,
+    );
+    const liveRow = markup(
+      <ProviderListRow
+        profile={jupiter}
+        view={{ id: "jupiter", enabled: true, needsKey: false }}
+      />,
+    );
+    const offlineCard = markup(
+      <ProviderCard profile={jupiter} view={{ id: "jupiter", enabled: false, needsKey: false }} />,
+    );
+    expect(liveCard).toContain(">Live<");
+    expect(liveCard).not.toContain(">Quoting<");
+    expect(liveRow).toContain(">Live<");
+    expect(liveRow).not.toContain(">Quoting<");
+    expect(offlineCard).toContain(">Offline<");
   });
 
   it("maps every spot provider, direct AMM, and perps venue to an existing self-hosted brand PNG", () => {

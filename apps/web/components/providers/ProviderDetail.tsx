@@ -76,7 +76,7 @@ export function ProviderDetail({
 }) {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const live = meta.data?.providers.find((p) => p.id === profile.id) ?? null;
-  const statusText = live === null ? "Checking…" : live.enabled ? "Quoting" : "Offline";
+  const statusText = live === null ? "Checking…" : live.enabled ? "Live" : "Offline";
   const statusDetail =
     live === null
       ? "Checking live venue availability"

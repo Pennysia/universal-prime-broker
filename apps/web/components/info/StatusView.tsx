@@ -93,7 +93,7 @@ export function StatusView() {
                   live === undefined
                     ? "Checking…"
                     : enabled
-                      ? "Quoting"
+                      ? "Live"
                       : live.needsKey
                         ? "Needs API key"
                         : "Off";
