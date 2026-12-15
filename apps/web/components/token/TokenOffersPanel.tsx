@@ -22,6 +22,7 @@ import { OFFER_FILTER_TABS, type OfferFilterGroup, offerGroupOf } from "./provid
 import styles from "./TokenOffersPanel.module.css";
 
 export interface TokenOffersPanelProps {
+  readonly embedded?: boolean;
   readonly mode: "spot" | "perp";
   readonly symbol: string;
   readonly book: QuoteBook | null;
@@ -61,6 +62,7 @@ function routeSummary(offer: Offer): string | null {
 /** Visible `Available offers (N)` comparison panel; switches to perp offers at >1x. */
 export function TokenOffersPanel(props: TokenOffersPanelProps) {
   const { mode, symbol, book, tokens, selectedOfferId, expandedOfferId, locked, loading } = props;
+  const embedded = props.embedded ?? false;
   const [filter, setFilter] = useState<OfferFilterGroup>("all");
   const [secsLeft, setSecsLeft] = useState<number | null>(() =>
     secondsUntil(book?.expiresAt ?? null),
@@ -72,8 +74,7 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
       return;
     }
     const tick = () => {
-      if (document.visibilityState !== "visible") return;
-      setSecsLeft(secondsUntil(book.expiresAt));
+      if (document.visibilityState === "visible") setSecsLeft(secondsUntil(book.expiresAt));
     };
     tick();
     const id = window.setInterval(tick, 1_000);
@@ -84,13 +85,14 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
     const p = props.perp;
     return (
       <PerpOffersTable
+        embedded={embedded}
         symbol={symbol}
         previews={p?.previews ?? []}
-        refusals={p?.refusals ?? []}
-        markets={p?.markets ?? []}
         loading={p?.loading ?? false}
         error={p?.error ?? null}
         selectedVenue={p?.selectedVenue ?? null}
+        {...(p?.refusals ? { refusals: p.refusals } : {})}
+        {...(p?.markets ? { markets: p.markets } : {})}
         onSelectVenue={p?.onSelectVenue}
         onRefresh={p?.onRefresh}
       />
@@ -102,17 +104,28 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
   const rankedBy: RankedBy = ranked?.rankedBy ?? "net";
   const bestOffer = allRows[0]?.offer ?? null;
   const visibleRows =
-    filter === "all"
-      ? allRows
-      : allRows.filter((row) => offerGroupOf(row.offer.provider) === filter);
+    filter === "all" ? allRows : allRows.filter((r) => offerGroupOf(r.offer.provider) === filter);
   const buyToken: TokenInfo | null = book ? tokens(book.request.buy) : null;
   const buySymbol = buyToken?.symbol ?? symbol;
   const buyDecimals = buyToken?.decimals ?? 6;
+  const metaText =
+    allRows.length > 0
+      ? `${allRows.length} ${allRows.length === 1 ? "quote" : "quotes"} · ranked by best receive`
+      : loading
+        ? "Quoting live Solana venues…"
+        : "Live venue quotes";
 
   return (
-    <section className={styles["card"]} aria-label={`Available offers for ${symbol}`}>
+    <section
+      className={embedded ? styles["embedded"] : styles["card"]}
+      aria-label={`Available offers for ${symbol}`}
+    >
       <div className={styles["header"]}>
-        <h2 className={styles["title"]}>Available offers ({allRows.length})</h2>
+        {embedded ? (
+          <span className={styles["metaLine"]}>{metaText}</span>
+        ) : (
+          <h2 className={styles["title"]}>Available offers ({allRows.length})</h2>
+        )}
         <div className={styles["refreshRow"]}>
           {secsLeft !== null ? (
             <span className={styles["countdown"]}>New quotes in {secsLeft}s</span>
@@ -180,26 +193,21 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
                 {visibleRows.map(({ offer, rank, metric }) => {
                   const selected = offer.id === selectedOfferId;
                   const expanded = offer.id === expandedOfferId;
-                  const profile = providerProfile(offer.provider);
-                  const name = profile?.name ?? sourceName(offer.provider);
+                  const name = providerProfile(offer.provider)?.name ?? sourceName(offer.provider);
                   const gap = gapLabel(offer, bestOffer, rankedBy);
                   const routeText = routeSummary(offer);
                   return (
                     <Fragment key={offer.id}>
                       <tr
                         className={cx(styles["row"], selected && styles["rowSelected"])}
-                        onClick={() => {
-                          if (!locked) props.onSelectOffer(offer.id);
-                        }}
+                        onClick={() => !locked && props.onSelectOffer(offer.id)}
                       >
                         <td className={styles["rank"]}>{rank}</td>
                         <td>
                           <span className={styles["providerCell"]}>
                             <ProviderLogo provider={offer.provider} label={name} size={20} />
                             <span className={styles["providerName"]}>{name}</span>
-                            {routeText !== null ? (
-                              <span className={styles["routeTag"]}>{routeText}</span>
-                            ) : null}
+                            {routeText && <span className={styles["routeTag"]}>{routeText}</span>}
                           </span>
                         </td>
                         <td className={styles["end"]}>

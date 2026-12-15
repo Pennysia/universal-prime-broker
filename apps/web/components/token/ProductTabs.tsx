@@ -1,10 +1,11 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./ProductTabs.module.css";
 
 export type ProductTabId =
+  | "offers"
   | "about"
   | "tokenomics"
   | "safety"
@@ -22,7 +23,13 @@ const LAZY_TABS: ReadonlySet<ProductTabId> = new Set([
   "trades",
 ]);
 
+const DEFAULT_OFFERS_HINT = "Choose a token and enter an amount to see offers.";
+
 export interface ProductTabsProps {
+  readonly offers?: ReactNode;
+  readonly offersEnabled?: boolean;
+  readonly offersCount?: number;
+  readonly offersDisabledHint?: string;
   readonly about: ReactNode;
   readonly tokenomics?: ReactNode;
   readonly holders?: ReactNode;
@@ -36,11 +43,16 @@ export interface ProductTabsProps {
 }
 
 /**
- * Token detail tabs beneath `Available offers`: About (default), Tokenomics, Security, Holders,
- * Financials, Pools, Trades, and My orders. Heavy data tabs mount lazily on first visit while
- * core panels stay SSR-mounted with `hidden`.
+ * Token detail tabs beneath the price chart: Offers (left of About, disabled with tooltip until
+ * a quotable amount is entered; auto-activates when an amount is entered and returns to About
+ * when cleared), About (default when no amount), Tokenomics, Security, Holders, Financials,
+ * Pools, Trades, and My orders.
  */
 export function ProductTabs({
+  offers,
+  offersEnabled = true,
+  offersCount = 0,
+  offersDisabledHint = DEFAULT_OFFERS_HINT,
   about,
   tokenomics,
   holders,
@@ -50,17 +62,48 @@ export function ProductTabs({
   safety,
   safetyExtra,
   orders,
-  defaultTab = "about",
+  defaultTab,
 }: ProductTabsProps) {
-  const [tab, setTab] = useState<ProductTabId>(defaultTab);
-  const [visited, setVisited] = useState<ReadonlySet<ProductTabId>>(() => new Set([defaultTab]));
+  const canUseOffers = offers !== undefined && offersEnabled;
+  const initialTab: ProductTabId = defaultTab ?? (canUseOffers ? "offers" : "about");
+  const [tab, setTab] = useState<ProductTabId>(initialTab);
+  const [visited, setVisited] = useState<ReadonlySet<ProductTabId>>(() => new Set([initialTab]));
+  const hadOffersEnabled = useRef(canUseOffers);
   const refs = useRef<Partial<Record<ProductTabId, HTMLButtonElement | null>>>({});
+
+  const activate = (next: ProductTabId) => {
+    setTab(next);
+    setVisited((prev) => {
+      if (prev.has(next)) return prev;
+      const updated = new Set(prev);
+      updated.add(next);
+      return updated;
+    });
+  };
+
+  useEffect(() => {
+    if (canUseOffers && !hadOffersEnabled.current) {
+      setTab("offers");
+      setVisited((prev) => {
+        if (prev.has("offers")) return prev;
+        const updated = new Set(prev);
+        updated.add("offers");
+        return updated;
+      });
+    } else if (!canUseOffers && hadOffersEnabled.current) {
+      setTab((prev) => (prev === "offers" ? "about" : prev));
+    }
+    hadOffersEnabled.current = canUseOffers;
+  }, [canUseOffers]);
+
+  const offersLabel = offersCount > 0 ? `Offers (${offersCount})` : "Offers";
 
   const panels: readonly {
     readonly id: ProductTabId;
     readonly label: string;
     readonly body: ReactNode;
   }[] = [
+    ...(offers !== undefined ? [{ id: "offers" as const, label: offersLabel, body: offers }] : []),
     { id: "about" as const, label: "About", body: about },
     ...(tokenomics !== undefined
       ? [{ id: "tokenomics" as const, label: "Tokenomics", body: tokenomics }]
@@ -75,38 +118,33 @@ export function ProductTabs({
     ...(orders !== undefined ? [{ id: "orders" as const, label: "My orders", body: orders }] : []),
   ];
 
-  const activate = (next: ProductTabId) => {
-    setTab(next);
-    setVisited((prev) => {
-      if (prev.has(next)) return prev;
-      const updated = new Set(prev);
-      updated.add(next);
-      return updated;
-    });
-  };
+  const isDisabled = (id: ProductTabId) => id === "offers" && !offersEnabled;
+  const usable = panels.filter((item) => !isDisabled(item.id));
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const idx = Math.max(
       0,
-      panels.findIndex((item) => item.id === tab),
+      usable.findIndex((item) => item.id === tab),
     );
-    const total = panels.length;
+    const total = usable.length;
     if (total === 0) return;
     const next =
       event.key === "ArrowRight"
-        ? panels[(idx + 1) % total]?.id
+        ? usable[(idx + 1) % total]?.id
         : event.key === "ArrowLeft"
-          ? panels[(idx - 1 + total) % total]?.id
+          ? usable[(idx - 1 + total) % total]?.id
           : event.key === "Home"
-            ? panels[0]?.id
+            ? usable[0]?.id
             : event.key === "End"
-              ? panels[total - 1]?.id
+              ? usable[total - 1]?.id
               : undefined;
     if (next === undefined) return;
     event.preventDefault();
     activate(next);
     refs.current[next]?.focus();
   };
+
+  const showOffersHint = offers !== undefined && !offersEnabled;
 
   return (
     <div className={styles["wrap"]}>
@@ -118,7 +156,8 @@ export function ProductTabs({
           onKeyDown={onKeyDown}
         >
           {panels.map(({ id, label }) => {
-            const active = tab === id;
+            const disabled = isDisabled(id);
+            const active = tab === id && !disabled;
             return (
               <button
                 key={id}
@@ -130,19 +169,34 @@ export function ProductTabs({
                 role="tab"
                 aria-selected={active}
                 aria-controls={`pd-panel-${id}`}
+                aria-disabled={disabled || undefined}
+                aria-describedby={disabled ? "pd-offers-hint" : undefined}
                 tabIndex={active ? 0 : -1}
-                className={cx(styles["tab"], active && styles["tabOn"])}
-                onClick={() => activate(id)}
+                className={cx(
+                  styles["tab"],
+                  active && styles["tabOn"],
+                  disabled && styles["tabOff"],
+                )}
+                onClick={() => {
+                  if (!disabled) activate(id);
+                }}
               >
                 <span>{label}</span>
               </button>
             );
           })}
         </div>
+        {showOffersHint ? (
+          <span id="pd-offers-hint" role="tooltip" className={styles["offersTip"]}>
+            {offersDisabledHint}
+          </span>
+        ) : null}
       </div>
 
       {panels.map(({ id, body }) => {
-        const shouldMount = !LAZY_TABS.has(id) || visited.has(id);
+        const disabled = isDisabled(id);
+        const isCurrent = tab === id && !disabled;
+        const shouldMount = id === "offers" ? offersEnabled : !LAZY_TABS.has(id) || visited.has(id);
         const extra = id === "safety" && safetyExtra !== undefined && visited.has("safety");
         return (
           <section
@@ -151,7 +205,7 @@ export function ProductTabs({
             role="tabpanel"
             aria-labelledby={`pd-tab-${id}`}
             className={styles["panel"]}
-            hidden={tab !== id}
+            hidden={!isCurrent}
           >
             {extra ? (
               <div className={styles["panelStack"]}>

@@ -316,9 +316,11 @@ const PRODUCT_TAB_LABELS = [
 ];
 
 describe("ProductTabs and TokenRail", () => {
-  it("renders About active by default alongside Tokenomics, Security, Holders, Financials, Pools, Trades, and My orders", () => {
+  it("renders Offers left of About (disabled with tooltip until amount entered) and activates Offers when enabled", () => {
     const html = markup(
       <ProductTabs
+        offers={<p>Live offers body</p>}
+        offersEnabled={false}
         about={<TokenAboutPanel token={SOL} />}
         tokenomics={<p>Tokenomics</p>}
         holders={<p>Holders</p>}
@@ -329,15 +331,33 @@ describe("ProductTabs and TokenRail", () => {
         orders={<p>My orders list</p>}
       />,
     );
+    expect(html.indexOf('id="pd-tab-offers"')).toBeLessThan(html.indexOf('id="pd-tab-about"'));
+    expect(html).toContain('id="pd-tab-offers"');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain("Choose a token and enter an amount to see offers.");
+    expect(html).not.toContain("Live offers body");
     expect(html).toContain('id="pd-tab-about"');
     expect(html).toContain('aria-selected="true"');
-    for (const label of PRODUCT_TAB_LABELS) {
+    for (const label of ["Offers", ...PRODUCT_TAB_LABELS]) {
       expect(html).toContain(`>${label}<`);
     }
     expect(html).toContain("Market data");
     expect(html).toContain("Token details");
     expect(html).toContain("Safety &amp; execution checks");
     expect(html).not.toMatch(/ style\s*=/);
+
+    const activeOffersHtml = markup(
+      <ProductTabs
+        offers={<p>Live offers body</p>}
+        offersEnabled
+        offersCount={3}
+        about={<TokenAboutPanel token={SOL} />}
+        safety={<TokenSafetyPanel token={SOL} />}
+      />,
+    );
+    expect(activeOffersHtml).toContain(">Offers (3)<");
+    expect(activeOffersHtml).toContain("Live offers body");
+    expect(activeOffersHtml).not.toContain("Choose a token and enter an amount to see offers.");
   });
 
   it("renders all 67 reviewed tokens in Related tokens rail with collapsible search, 8 canonical category chips, and active state", () => {
@@ -366,35 +386,16 @@ describe("TokenProduct and /t/[symbol] page", () => {
   it("renders unified top card, visible Available offers, ProductTabs, Spot/Perp BuyBox, and Related tokens without right-rail clutter", async () => {
     const node = await TokenPage({ params: Promise.resolve({ symbol: "SOL" }) });
     const html = markup(<ApiProvider>{node}</ApiProvider>);
-    expect(html).toContain("Solana");
-    expect(html).toContain("/brand/verified-badge.png");
-    expect(html).toContain('id="verified-token-tip"');
-    expect(html).toContain(`Copy address ${SOL.mint}`);
-    expect(html).toContain("Explorer");
-    expect(html).toContain("CoinGecko");
-    expect(html).toContain("1D change");
-    expect(html).toContain("Market cap");
-    expect(html).toContain("Volume 24H");
-    expect(html).toContain("24H range");
-    expect(html).toContain("Available offers (0)");
-    for (const filter of ["All", "DEXs", "Intent network", "Market maker", "Protocol"]) {
-      expect(html).toContain(`>${filter}</button>`);
-    }
-    for (const tab of PRODUCT_TAB_LABELS) {
-      expect(html).toContain(`>${tab}<`);
-    }
-    expect(html).toContain("Market data");
-    expect(html).toContain("Execution depth");
-    expect(html).toContain("Token details");
-    expect(html).toContain("Safety &amp; execution checks");
-    expect(html).not.toContain("Loading SOL holder distribution");
-    expect(html).toContain(">Spot<");
-    expect(html).toContain(">Buy/Long<");
-    expect(html).toContain(">Sell/Short<");
-    expect(html).toContain("Related tokens");
-    expect(html).not.toContain("Price alert");
-    expect(html).not.toContain("Buy the Token bundle");
-    expect(html).not.toContain("Terms of Use");
+    const expected =
+      `Solana|/brand/verified-badge.png|id="verified-token-tip"|Copy address ${SOL.mint}|Explorer|CoinGecko|1D change|Market cap|Volume 24H|24H range|Choose a token and enter an amount to see offers.|Market data|Execution depth|Token details|Safety &amp; execution checks|>Spot<|>Buy/Long<|>Sell/Short<|Related tokens`.split(
+        "|",
+      );
+    for (const s of expected) expect(html).toContain(s);
+    expect(html).not.toContain("Available offers (0)");
+    expect(html.indexOf('id="pd-tab-offers"')).toBeLessThan(html.indexOf('id="pd-tab-about"'));
+    for (const tab of ["Offers", ...PRODUCT_TAB_LABELS]) expect(html).toContain(`>${tab}<`);
+    const absent = "Loading SOL holder distribution|Price alert|Buy the Token bundle|Terms of Use";
+    for (const s of absent.split("|")) expect(html).not.toContain(s);
     expect(html).not.toMatch(/ style\s*=/);
   });
 
@@ -465,15 +466,11 @@ describe("TokenProduct and /t/[symbol] page", () => {
     const cardHtml = markup(
       <TokenSentimentCard token={ecoToken as TokenInfo} initialProfile={ecoProfile} />,
     );
-    expect(cardHtml).toContain("Sentiment &amp; fundamentals");
-    expect(cardHtml).toContain("Rank #17");
-    expect(cardHtml).toContain("Bullish 65.1%");
-    expect(cardHtml).toContain("Bearish 34.9%");
-    expect(cardHtml).toContain("$52.70");
-    expect(cardHtml).toContain("-86.5%");
-    expect(cardHtml).toContain("May 9, 2021");
-    expect(cardHtml).toContain("76.7% circulating");
-    expect(cardHtml).toContain("766.85M");
+    const cardExpected =
+      "Sentiment &amp; fundamentals|Rank #17|Bullish 65.1%|Bearish 34.9%|$52.70|-86.5%|May 9, 2021|76.7% circulating|766.85M".split(
+        "|",
+      );
+    for (const s of cardExpected) expect(cardHtml).toContain(s);
     expect(cardHtml).toContain("1.00B");
     expect(cardHtml).toContain("https://chain.link");
     expect(cardHtml).toContain("https://x.com/chainlink");

@@ -12,6 +12,7 @@ import {
 import styles from "./TokenOffersPanel.module.css";
 
 export interface PerpOffersTableProps {
+  readonly embedded?: boolean;
   readonly symbol: string;
   readonly previews: readonly PerpsPreviewItem[];
   readonly refusals?: readonly { readonly venue: PerpsVenueId; readonly reason: string }[];
@@ -31,6 +32,7 @@ function formatHourlyBps(bps: number | null): string {
 
 /** Ranked multi-venue perpetual offers card (`Available perp offers (N)`). */
 export function PerpOffersTable({
+  embedded = false,
   symbol,
   previews,
   refusals = [],
@@ -44,9 +46,20 @@ export function PerpOffersTable({
   const maxByVenue = new Map<PerpsVenueId, number>();
   for (const m of markets) maxByVenue.set(m.venue, m.maxLeverage);
   return (
-    <section className={styles["card"]} aria-label={`Available perp offers for ${symbol}`}>
+    <section
+      className={embedded ? styles["embedded"] : styles["card"]}
+      aria-label={`Available perp offers for ${symbol}`}
+    >
       <div className={styles["header"]}>
-        <h2 className={styles["title"]}>Available perp offers ({previews.length})</h2>
+        {embedded ? (
+          <span className={styles["metaLine"]}>
+            {previews.length > 0
+              ? `${previews.length} ${previews.length === 1 ? "perp venue" : "perp venues"} · live comparison`
+              : "Perp venue comparison"}
+          </span>
+        ) : (
+          <h2 className={styles["title"]}>Available perp offers ({previews.length})</h2>
+        )}
         <div className={styles["refreshRow"]}>
           <span>{loading ? "Quoting venues…" : "Live venue comparison"}</span>
           {onRefresh ? (

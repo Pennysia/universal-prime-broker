@@ -3,6 +3,7 @@
 import type { TokenInfo } from "@upb/core/model/amount";
 import Link from "next/link";
 import { useState } from "react";
+import { rankedOffers } from "../../lib/trade/offers";
 import { cx } from "../../lib/ui/cx";
 import { OrderProgress } from "../trade/OrderProgress";
 import { Receipt } from "../trade/Receipt";
@@ -17,6 +18,7 @@ import { FinancialsPanel } from "./FinancialsPanel";
 import { LEVERAGE_MIN } from "./LeverageControl";
 import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
+import { parsePositiveDecimal } from "./provider-groups";
 import { SecurityBountyCard } from "./SecurityBountyCard";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
 import { TokenCexDepthCard } from "./TokenCexDepthCard";
@@ -54,6 +56,56 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer);
   const [orderbookOpen, setOrderbookOpen] = useState(false);
   const isPerp = perp.leverage > LEVERAGE_MIN;
+  const spotOffersCount = vm.book !== null ? rankedOffers(vm.book).rows.length : 0;
+  const offersCount = isPerp ? perp.previews.length : spotOffersCount;
+  const offersEnabled = isPerp
+    ? parsePositiveDecimal(perp.collateralUsd) !== null ||
+      perp.previews.length > 0 ||
+      perp.loading ||
+      perp.error !== null
+    : parsePositiveDecimal(vm.state.inputs.amount) !== null ||
+      vm.state.key !== null ||
+      vm.book !== null ||
+      vm.state.loading ||
+      vm.quoteError !== null;
+  const hasTopNotices = vm.bootError !== null || vm.recoveredOrderId !== null || vm.event !== null;
+  const offersPanel = (
+    <TokenOffersPanel
+      embedded
+      mode={isPerp ? "perp" : "spot"}
+      symbol={token.symbol}
+      book={vm.book}
+      tokens={vm.lookup}
+      selectedOfferId={vm.offer?.id ?? null}
+      expandedOfferId={vm.expandedOfferId}
+      locked={vm.locked}
+      loading={vm.state.loading}
+      quoteError={vm.quoteError}
+      attribution={vm.meta?.attribution ?? null}
+      onRefresh={() => {
+        store.touch();
+        vm.refreshQuotes();
+      }}
+      onSelectOffer={(id) => {
+        store.touch();
+        store.select(id);
+      }}
+      onToggleOffer={(id) => {
+        store.touch();
+        vm.setExpandedOfferId((o) => (o === id ? null : id));
+      }}
+      perp={{
+        previews: perp.previews,
+        refusals: perp.refusals,
+        markets: perp.markets,
+        loading: perp.loading,
+        error: perp.error,
+        selectedVenue: perp.selectedVenue,
+        onSelectVenue: perp.setSelectedVenue,
+        onRefresh: perp.refreshPreview,
+      }}
+    />
+  );
   const tier = liveProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(liveProfile);
   const livePriceUsd = resolvedMarket?.priceUsd ?? null;
@@ -121,91 +173,61 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
           <TokenOrderbook {...baseProps} open={orderbookOpen} />
         </div>
 
-        <div className={styles["offersArea"]}>
-          <TokenProductNotices
-            bootError={vm.bootError}
-            bootErrorPrefix={vm.bootErrorPrefix}
-            onRetryBoot={vm.retryBoot}
-            hasActiveEvent={vm.event !== null}
-            recoveredOrderId={vm.recoveredOrderId}
-            onDismissRecovered={vm.dismissRecovered}
-          />
-
-          {orderProgress}
-
-          {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
-            <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
-          ) : null}
-
-          <TokenOffersPanel
-            mode={isPerp ? "perp" : "spot"}
-            symbol={token.symbol}
-            book={vm.book}
-            tokens={vm.lookup}
-            selectedOfferId={vm.offer?.id ?? null}
-            expandedOfferId={vm.expandedOfferId}
-            locked={vm.locked}
-            loading={vm.state.loading}
-            quoteError={vm.quoteError}
-            attribution={vm.meta?.attribution ?? null}
-            onRefresh={() => {
-              store.touch();
-              vm.refreshQuotes();
-            }}
-            onSelectOffer={(id) => {
-              store.touch();
-              store.select(id);
-            }}
-            onToggleOffer={(id) => {
-              store.touch();
-              vm.setExpandedOfferId((o) => (o === id ? null : id));
-            }}
-            perp={{
-              previews: perp.previews,
-              refusals: perp.refusals,
-              markets: perp.markets,
-              loading: perp.loading,
-              error: perp.error,
-              selectedVenue: perp.selectedVenue,
-              onSelectVenue: perp.setSelectedVenue,
-              onRefresh: perp.refreshPreview,
-            }}
-          />
-        </div>
-        <div className={styles["tabsArea"]}>
-          <ProductTabs
-            about={
-              <TokenAboutPanel
-                token={token}
-                market={resolvedMarket}
-                allTokens={vm.allTokens}
-                marketByMint={vm.marketByMint}
-                profile={liveProfile}
-                sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
-                depth={
-                  <>
-                    <TokenDepthCard {...baseProps} decimals={token.decimals} />
-                    <TokenCexDepthCard {...baseProps} coinKey={token.coingeckoId ?? token.mint} />
-                    <TokenTreasuriesCard symbol={token.symbol} coingeckoId={token.coingeckoId} />
-                  </>
-                }
+        <div className={styles["tabsCol"]}>
+          {hasTopNotices ? (
+            <>
+              <TokenProductNotices
+                bootError={vm.bootError}
+                bootErrorPrefix={vm.bootErrorPrefix}
+                onRetryBoot={vm.retryBoot}
+                hasActiveEvent={vm.event !== null}
+                recoveredOrderId={vm.recoveredOrderId}
+                onDismissRecovered={vm.dismissRecovered}
               />
-            }
-            tokenomics={<TokenomicsPanel {...tokenMeta} />}
-            safety={<TokenSafetyPanel token={token} tier={tier} />}
-            safetyExtra={
-              <>
-                <SecurityBountyCard {...tokenMeta} />
-                <TokenSafetyStack {...baseProps} />
-                <TokenLpRadar {...baseProps} />
-              </>
-            }
-            holders={<TopHoldersPanel {...baseProps} currentPriceUsd={livePriceUsd} />}
-            financials={<FinancialsPanel {...tokenMeta} />}
-            pools={<TokenPoolsTable {...baseProps} />}
-            trades={<TokenTradesTable {...baseProps} />}
-            orders={myOrdersPanel}
-          />
+              {orderProgress}
+              {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
+                <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
+              ) : null}
+            </>
+          ) : null}
+          <div className={styles["tabsArea"]}>
+            <ProductTabs
+              offers={offersPanel}
+              offersEnabled={offersEnabled}
+              offersCount={offersCount}
+              about={
+                <TokenAboutPanel
+                  token={token}
+                  market={resolvedMarket}
+                  allTokens={vm.allTokens}
+                  marketByMint={vm.marketByMint}
+                  profile={liveProfile}
+                  sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
+                  depth={
+                    <>
+                      <TokenDepthCard {...baseProps} decimals={token.decimals} />
+                      <TokenCexDepthCard {...baseProps} coinKey={token.coingeckoId ?? token.mint} />
+                      <TokenTreasuriesCard symbol={token.symbol} coingeckoId={token.coingeckoId} />
+                    </>
+                  }
+                />
+              }
+              tokenomics={<TokenomicsPanel {...tokenMeta} />}
+              safety={<TokenSafetyPanel token={token} tier={tier} />}
+              safetyExtra={
+                <>
+                  <SecurityBountyCard {...tokenMeta} />
+                  <TokenSafetyStack {...baseProps} />
+                  <TokenLpRadar {...baseProps} />
+                </>
+              }
+              holders={<TopHoldersPanel {...baseProps} currentPriceUsd={livePriceUsd} />}
+              financials={<FinancialsPanel {...tokenMeta} />}
+              pools={<TokenPoolsTable {...baseProps} />}
+              trades={<TokenTradesTable {...baseProps} />}
+              orders={myOrdersPanel}
+            />
+          </div>
         </div>
 
         <p className={styles["notice"]}>
