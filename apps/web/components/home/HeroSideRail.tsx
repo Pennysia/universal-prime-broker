@@ -2,13 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { type EnrichedToken, formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import type { LaunchpadToken } from "../markets/types";
-import type { HighlightFeedId } from "../pages/ExploreFeedCards";
-import { ExploreFeedModal } from "../pages/ExploreFeedModal";
-import { LaunchpadResearchDrawer } from "../pages/LaunchpadResearchDrawer";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./HeroSpotlight.module.css";
@@ -53,22 +50,21 @@ function RailSection(p: {
   id: string;
   kind: keyof typeof RAIL_ICON_PATHS;
   title: string;
-  onOpen: () => void;
   children: ReactNode;
 }) {
   return (
     <section className={styles["railSection"]} aria-labelledby={p.id}>
-      <button
-        type="button"
+      <Link
+        href={`/ranking#${p.kind}`}
         className={styles["hotHead"]}
-        aria-label={`Expand ${p.title} top 10`}
-        onClick={p.onOpen}
+        aria-label={`View ${p.title} rankings`}
+        prefetch={false}
       >
         <span className={styles["hotHeadLeft"]}>
           <svg
             className={RAIL_ICON_CLS[p.kind]}
-            width="14"
-            height="14"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="currentColor"
             aria-hidden="true"
@@ -82,7 +78,7 @@ function RailSection(p: {
         <span className={styles["hotMore"]} aria-hidden="true">
           More ›
         </span>
-      </button>
+      </Link>
       <div className={styles["railCard"]}>{p.children}</div>
     </section>
   );
@@ -119,11 +115,10 @@ function ReviewedRail(p: {
   kind: "trending" | "gainers";
   title: string;
   rows: readonly EnrichedToken[];
-  onOpen: () => void;
   renderRight: (t: EnrichedToken) => ReactNode;
 }) {
   return (
-    <RailSection id={p.id} kind={p.kind} title={p.title} onOpen={p.onOpen}>
+    <RailSection id={p.id} kind={p.kind} title={p.title}>
       <ol className={styles["railList"]}>
         {p.rows.map((t, idx) => (
           <li key={t.mint}>
@@ -142,11 +137,9 @@ function ReviewedRail(p: {
   );
 }
 
-/** Right-column Hero rail stacking Trending, Top Gainers, and Newly Listed cards (zero dividers). */
+/** Right-column Hero rail stacking Trending, Top Gainers, and Newly Listed cards linking to `/ranking`. */
 export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   const { tokens: liveNew, loading: loadingNew } = useLiveNewTokens(initialNewTokens);
-  const [modalFeed, setModalFeed] = useState<HighlightFeedId | null>(null);
-  const [inspected, setInspected] = useState<LaunchpadToken | null>(null);
   const { trending, gainers, byMint } = useMemo(
     () => ({
       trending: selectHotTokens(tokens),
@@ -170,99 +163,78 @@ export function HeroSideRail({ tokens, initialNewTokens }: HeroSideRailProps) {
   );
 
   return (
-    <>
-      <aside className={styles["rail"]} aria-label="Market highlights">
-        <ReviewedRail
-          id="trending-tokens-title"
-          kind="trending"
-          title="Trending"
-          rows={trending}
-          onOpen={() => setModalFeed("trending")}
-          renderRight={(t) => (
-            <>
-              <span className={styles["hotVol"]}>
-                {t.volume24hUsd !== null ? `${formatCompact(t.volume24hUsd)} vol` : "—"}
-              </span>
-              {flame}
-            </>
-          )}
-        />
-        <ReviewedRail
-          id="gainers-tokens-title"
-          kind="gainers"
-          title="Top Gainers"
-          rows={gainers}
-          onOpen={() => setModalFeed("gainers")}
-          renderRight={(t) => (
-            <ChangeBadge
-              value={t.change24hPct}
-              variant="arrow"
-              className={styles["railChange"] ?? ""}
-            />
-          )}
-        />
-        <RailSection
-          id="new-tokens-title"
-          kind="new"
-          title="Newly Listed"
-          onOpen={() => setModalFeed("new")}
-        >
-          {newRows.length === 0 ? (
-            <div className={styles["railEmpty"]}>
-              <p className={styles["railEmptyText"]}>
-                {loadingNew
-                  ? "Scanning newly created Solana pools…"
-                  : "Live launchpad scanner updates as new pools open."}
-              </p>
-              <Link href="/new-tokens" className={styles["railEmptyLink"]}>
-                Open new-tokens scanner →
-              </Link>
-            </div>
-          ) : (
-            <ol className={styles["railList"]}>
-              {newRows.map((tok, idx) => {
-                const rev = byMint.get(tok.mint);
-                return (
-                  <li key={`${tok.mint}-${tok.poolAddress}`}>
-                    <RailRow
-                      rank={idx + 1}
-                      href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
-                      url={rev?.logoUrl ?? null}
-                      mint={tok.mint}
-                      symbol={tok.symbol}
-                      label={rev?.symbol ?? (tok.symbol.trim() || tok.name)}
-                      right={
-                        <>
-                          <span className={styles["metricChip"]} title="Holders">
-                            <HoldersIcon className={styles["metricIcon"] ?? ""} />
-                            <span>{formatCompactCount(tok.holders ?? rev?.holders ?? null)}</span>
-                          </span>
-                          <span className={styles["metricChip"]} title="Liquidity">
-                            <DropIcon className={styles["metricIcon"] ?? ""} />
-                            <span>{formatCompact(tok.liquidityUsd)}</span>
-                          </span>
-                        </>
-                      }
-                    />
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </RailSection>
-      </aside>
-      <ExploreFeedModal
-        feed={modalFeed}
-        tokens={tokens}
-        newTokens={liveNew ?? []}
-        verifiedOnly={false}
-        onClose={() => setModalFeed(null)}
-        onInspectSafety={(tok) => {
-          setModalFeed(null);
-          setInspected(tok);
-        }}
+    <aside className={styles["rail"]} aria-label="Market highlights">
+      <ReviewedRail
+        id="trending-tokens-title"
+        kind="trending"
+        title="Trending"
+        rows={trending}
+        renderRight={(t) => (
+          <>
+            <span className={styles["hotVol"]}>
+              {t.volume24hUsd !== null ? `${formatCompact(t.volume24hUsd)} vol` : "—"}
+            </span>
+            {flame}
+          </>
+        )}
       />
-      <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
-    </>
+      <ReviewedRail
+        id="gainers-tokens-title"
+        kind="gainers"
+        title="Top Gainers"
+        rows={gainers}
+        renderRight={(t) => (
+          <ChangeBadge
+            value={t.change24hPct}
+            variant="arrow"
+            className={styles["railChange"] ?? ""}
+          />
+        )}
+      />
+      <RailSection id="new-tokens-title" kind="new" title="Newly Listed">
+        {newRows.length === 0 ? (
+          <div className={styles["railEmpty"]}>
+            <p className={styles["railEmptyText"]}>
+              {loadingNew
+                ? "Scanning newly created Solana pools…"
+                : "Live launchpad scanner updates as new pools open."}
+            </p>
+            <Link href="/new-tokens" className={styles["railEmptyLink"]}>
+              Open new-tokens scanner →
+            </Link>
+          </div>
+        ) : (
+          <ol className={styles["railList"]}>
+            {newRows.map((tok, idx) => {
+              const rev = byMint.get(tok.mint);
+              return (
+                <li key={`${tok.mint}-${tok.poolAddress}`}>
+                  <RailRow
+                    rank={idx + 1}
+                    href={rev ? tokenPath(rev.symbol) : "/new-tokens"}
+                    url={rev?.logoUrl ?? null}
+                    mint={tok.mint}
+                    symbol={tok.symbol}
+                    label={rev?.symbol ?? (tok.symbol.trim() || tok.name)}
+                    right={
+                      <>
+                        <span className={styles["metricChip"]} title="Holders">
+                          <HoldersIcon className={styles["metricIcon"] ?? ""} />
+                          <span>{formatCompactCount(tok.holders ?? rev?.holders ?? null)}</span>
+                        </span>
+                        <span className={styles["metricChip"]} title="Liquidity">
+                          <DropIcon className={styles["metricIcon"] ?? ""} />
+                          <span>{formatCompact(tok.liquidityUsd)}</span>
+                        </span>
+                      </>
+                    }
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </RailSection>
+    </aside>
   );
 }

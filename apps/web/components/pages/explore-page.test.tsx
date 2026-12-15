@@ -207,14 +207,19 @@ describe("Explore tokens page (/explore)", () => {
     );
     for (const expected of [
       'aria-label="Top 3 token highlights"',
-      'aria-label="Expand Trending top 10"',
-      'aria-label="Expand Top Gainers top 10"',
-      'aria-label="Expand Top Losers top 10"',
-      'aria-label="Expand Newly Listed top 10"',
+      'href="/ranking#trending"',
+      'href="/ranking#gainers"',
+      'href="/ranking#losers"',
+      'href="/ranking#new"',
+      'aria-label="View Trending rankings"',
+      'aria-label="View Top Gainers rankings"',
+      'aria-label="View Top Losers rankings"',
+      'aria-label="View Newly Listed rankings"',
       ">Trending<",
       ">Top Gainers<",
       ">Top Losers<",
       ">Newly Listed<",
+      ">More ›<",
       "LAUNCH",
       "<h1>Explore tokens</h1>",
       "tokens</span>",
@@ -228,7 +233,7 @@ describe("Explore tokens page (/explore)", () => {
     ]) {
       expect(gridHtml).toContain(expected);
     }
-    expect(gridHtml).not.toContain('aria-label="Expand Hot top 10"');
+    expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
     // Explore tokens heading sits underneath the 4 highlight cards and above the category capsules.
     expect(gridHtml.indexOf('aria-label="Top 3 token highlights"')).toBeLessThan(
@@ -262,20 +267,6 @@ describe("Explore tokens page (/explore)", () => {
       "BONK",
       null,
     ]);
-
-    const modalHtml = markup(
-      <ApiProvider>
-        <ExplorePageView
-          initialFeed="new"
-          initialMarket={SAMPLE_MARKET}
-          initialNewTokens={[SAMPLE_LAUNCHPAD]}
-        />
-      </ApiProvider>,
-    );
-    expect(modalHtml).toContain('aria-label="Newly Listed Top 10"');
-    expect(modalHtml).toContain("Research (5/5)");
-    expect(modalHtml).toContain(`href="/t/${SAMPLE_LAUNCHPAD.mint}"`);
-    expect(modalHtml).not.toMatch(/ style\s*=/);
 
     const drawerHtml = markup(
       <LaunchpadResearchDrawer token={SAMPLE_LAUNCHPAD} onClose={() => undefined} />,

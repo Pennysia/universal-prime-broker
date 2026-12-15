@@ -18,8 +18,7 @@ import {
 } from "../home/TokenList";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
 import type { LaunchpadToken } from "../markets/types";
-import { ExploreFeedCards, type HighlightFeedId } from "./ExploreFeedCards";
-import { ExploreFeedModal } from "./ExploreFeedModal";
+import { ExploreFeedCards } from "./ExploreFeedCards";
 import styles from "./ExplorePage.module.css";
 import { ExploreToolbar } from "./ExploreToolbar";
 import {
@@ -42,26 +41,17 @@ export interface ExplorePageViewProps {
   readonly initialNewTokens?: readonly LaunchpadToken[];
 }
 
-function toModalFeed(feed: ExploreFeedTab): HighlightFeedId | null {
-  if (feed === "trending" || feed === "gainers" || feed === "losers" || feed === "new") return feed;
-  return null;
-}
-
 const GRID_PAGE_SIZE = 45;
 const LIST_PAGE_SIZE = 50;
 
-/** Dedicated `/explore` page: 4 Top-3 highlight cards (expandable to Top 10 modal), sticky capsule categories, and expanded Grid/List catalog. */
+/** Dedicated `/explore` page: 4 Top-3 highlight cards (linking to `/ranking`), sticky capsule categories, and expanded Grid/List catalog. */
 export function ExplorePageView({
-  initialFeed = "all",
   initialCategory = "all",
   initialView = "grid",
   initialVerifiedOnly = false,
   initialMarket,
   initialNewTokens,
 }: ExplorePageViewProps = {}) {
-  const [modalFeed, setModalFeed] = useState<HighlightFeedId | null>(() =>
-    toModalFeed(initialFeed),
-  );
   const [category, setCategory] = useState<ExploreCategoryFilter>(initialCategory);
   const [verifiedOnly, setVerifiedOnly] = useState(initialVerifiedOnly);
   const [query, setQuery] = useState("");
@@ -83,7 +73,6 @@ export function ExplorePageView({
   useEffect(() => {
     if (typeof window === "undefined" || window.location.search.length <= 1) return;
     const parsed = parseExploreUrl(window.location.search);
-    setModalFeed(toModalFeed(parsed.feed));
     setCategory(parsed.category);
     setVerifiedOnly(parsed.verifiedOnly);
   }, []);
@@ -132,7 +121,6 @@ export function ExplorePageView({
         newTokens={liveNewTokens ?? []}
         loadingNew={loadingNew}
         verifiedOnly={verifiedOnly}
-        onOpenFeed={setModalFeed}
       />
 
       <header className={styles["sectionHead"]}>
@@ -204,15 +192,6 @@ export function ExplorePageView({
         ) : null}
       </div>
 
-      <ExploreFeedModal
-        feed={modalFeed}
-        tokens={catalog}
-        newTokens={liveNewTokens ?? []}
-        verifiedOnly={verifiedOnly}
-        onClose={() => setModalFeed(null)}
-        onInspectSafety={setInspected}
-      />
-
       <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
 
       <p className={styles["footNote"]}>
@@ -220,8 +199,8 @@ export function ExplorePageView({
         <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
           CoinGecko
         </a>
-        . <Link href="/screener">Pool Screener</Link> · <Link href="/markets">Markets</Link> ·{" "}
-        <Link href="/perps">Perps</Link>
+        . <Link href="/ranking">Rankings</Link> · <Link href="/screener">Pool Screener</Link> ·{" "}
+        <Link href="/markets">Markets</Link> · <Link href="/perps">Perps</Link>
       </p>
     </article>
   );

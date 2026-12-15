@@ -149,16 +149,14 @@ export interface ExploreFeedCardsProps {
   readonly newTokens: readonly LaunchpadToken[];
   readonly loadingNew: boolean;
   readonly verifiedOnly: boolean;
-  readonly onOpenFeed: (feed: HighlightFeedId) => void;
 }
 
-/** Four separate homepage-style Top 3 highlight cards at the top of `/explore`: Trending, Top Gainers, Top Losers, Newly Listed. */
+/** Four separate homepage-style Top 3 highlight cards at the top of `/explore`, linking to `/ranking`. */
 export function ExploreFeedCards({
   tokens,
   newTokens,
   loadingNew,
   verifiedOnly,
-  onOpenFeed,
 }: ExploreFeedCardsProps) {
   const byMint = new Map<string, EnrichedToken>(tokens.map((t) => [t.mint, t]));
 
@@ -168,18 +166,18 @@ export function ExploreFeedCards({
         const rows = selectHighlightFeedTokens(meta.id, tokens, newTokens, byMint, 3, verifiedOnly);
         return (
           <div key={meta.id} className={styles["card"]}>
-            <button
-              type="button"
+            <Link
+              href={`/ranking#${meta.id}`}
               className={styles["cardBgTrigger"]}
-              aria-label={`Expand ${meta.title} top 10`}
-              onClick={() => onOpenFeed(meta.id)}
+              aria-label={`View ${meta.title} rankings`}
+              prefetch={false}
             />
             <div className={styles["cardHead"]}>
               <span className={styles["headLeft"]}>
                 <svg
                   className={cx(styles["headIcon"], styles[meta.iconClass])}
-                  width="14"
-                  height="14"
+                  width="15"
+                  height="15"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
