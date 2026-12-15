@@ -100,11 +100,11 @@ export function ChartHoverBubble({
   if (!priceOn && rows.length === 0) return null;
 
   const showOhlc = priceOn && mode === "candles";
-  const bubbleW = showOhlc ? 218 : 196;
-  const headerH = priceOn ? 46 : 24;
-  const ohlcH = showOhlc ? 20 : 0;
-  const rowsH = rows.length > 0 ? 12 + rows.length * 20 : 0;
-  const bubbleH = Math.min(BASE_Y - PAD_TOP, headerH + ohlcH + rowsH + 14);
+  const bubbleW = showOhlc ? 168 : 150;
+  const headerH = priceOn ? 30 : 16;
+  const ohlcH = showOhlc ? 14 : 0;
+  const rowsH = rows.length > 0 ? 8 + rows.length * 14 : 0;
+  const bubbleH = Math.min(BASE_Y - PAD_TOP, headerH + ohlcH + rowsH + 10);
 
   const rightEdge = PAD_LEFT + PLOT_W;
   const fitsRight = crossX + 12 + bubbleW <= rightEdge;
