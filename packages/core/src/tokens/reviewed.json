@@ -245,7 +245,7 @@
     "name": "Ether (Wormhole)",
     "decimals": 8,
     "program": "spl-token",
-    "coingeckoId": "ethereum",
+    "coingeckoId": "ethereum-wormhole",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/279/large/ethereum.png?1696501628",
     "referencePool": "HktfL7iwGKT5QHjywQkcDnZXScoh811k7akrMZJkCcEF"
   },
@@ -255,7 +255,7 @@
     "name": "Zcash",
     "decimals": 8,
     "program": "spl-token",
-    "coingeckoId": "zcash",
+    "coingeckoId": "omnibridge-bridged-zcash-solana",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/486/large/Brandmark-Yellow_%281%29.png?1785810558",
     "referencePool": "2TAgfogn8JRwwTnsGKUa6WUT5Xdv1iMEzfEDMor68X9C"
   },
@@ -265,7 +265,7 @@
     "name": "Hyperliquid",
     "decimals": 9,
     "program": "spl-token",
-    "coingeckoId": "hyperliquid",
+    "coingeckoId": "wormhole-bridged-hype",
     "logoUrl": "https://coin-images.coingecko.com/coins/images/50882/large/hyperliquid.jpg?1729431300",
     "referencePool": "6oQ9wVex4mKZti2GsGCfD8FWTMMC9PLQkztRU5cd6MK8"
   },

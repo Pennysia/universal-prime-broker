@@ -355,9 +355,13 @@ describe("MarketHealthTerminal & MarketsHub SSR markup", () => {
     expect(html).toContain("Trending #1");
     expect(html).toContain(">20x</span>");
     expect(html).not.toContain("Perps live");
-    expect(html).toContain("Gainers");
-    expect(html).toContain("Losers");
-    expect(html).toContain("Most active");
+    expect(html).toContain("Top Gainers");
+    expect(html).toContain("Top Losers");
+    expect(html).toContain("Most Active");
+    expect(html).toContain("More ›");
+    expect(html).toContain('href="/explore?tab=rankings#gainers"');
+    expect(html).toContain('href="/explore?tab=rankings#losers"');
+    expect(html).toContain('href="/explore?tab=rankings#trending"');
     expect(html).toContain("$35.0B");
     expect(html).not.toMatch(/ style\s*=/);
     // Deduplicated breadcrumb chip when industry name === submarket name ("Layer 1").

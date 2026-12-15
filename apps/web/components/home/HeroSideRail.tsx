@@ -11,7 +11,7 @@ import { ChangeBadge } from "../visuals/Change";
 import styles from "./HeroSpotlight.module.css";
 import { DropIcon, HoldersIcon, selectTopGainersTop5, useLiveNewTokens } from "./TopDiscoverStrip";
 
-const FALLBACK_HOT_SYMBOLS = ["ETH", "SOL", "ZEC", "HYPE", "CBBTC"] as const;
+const FALLBACK_HOT_SYMBOLS = ["SOL", "CBBTC", "JUP", "TRUMP", "PUMP"] as const;
 const TOP_LIMIT = 3;
 
 const RAIL_ICON_PATHS = {

@@ -3,125 +3,131 @@
 import Link from "next/link";
 import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import {
-  formatSignedPct,
-  type HealthMoverRow,
-  type MarketHealthScope,
-  pctTone,
-  scopeLabel,
-} from "./health-types";
+import exploreStyles from "../pages/ExploreFeedCards.module.css";
+import { TokenLogo } from "../ui/TokenLogo";
+import { ChangeBadge } from "../visuals/Change";
+import { type HealthMoverRow, type MarketHealthScope, scopeLabel } from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
 
-function MoverMark({ row }: { readonly row: HealthMoverRow }) {
-  if (row.logoUrl !== null) {
-    return (
-      // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
-      <img src={row.logoUrl} alt="" width={20} height={20} className={styles["coinLogoSm"]} />
-    );
-  }
-  return (
-    <span className={styles["coinFallbackSm"]} aria-hidden="true">
-      {row.symbol.slice(0, 2)}
-    </span>
-  );
-}
+const ICON_PATHS = {
+  gainers: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6z",
+  losers: "M16 18l2.3-2.3-4.9-4.9-4 4L2 7.4 3.4 6l6 6 4-4 6.3 6.3L22 12v6z",
+  trending:
+    "M12.7 2.4c.5 3.1-1.3 5-2.6 6.4-1.2 1.2-2.1 2.4-2.1 4.1 0 2.3 1.8 4.1 4 4.1s4-1.8 4-4.1c0-1.1-.4-2.1-1.1-3 .9.4 2.6 1.8 2.6 4.7 0 3.7-2.9 6.9-6.5 6.9S4.5 18.6 4.5 14.5c0-3.7 2.5-6.6 5.2-9 1.1-1 2.2-2 3-3.1z",
+} as const;
+
+const ICON_CLASSES = {
+  gainers: exploreStyles["icoGainers"],
+  losers: exploreStyles["icoLosers"],
+  trending: exploreStyles["icoTrending"],
+} as const;
+
+const FLAME_SVG = (
+  <svg
+    className={exploreStyles["flameIcon"]}
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M12.5 2.2c.7 3.4 3.4 5.5 5 7.7 1.2 1.7 2 3.6 2 5.5a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.8 2.8-6.4.1 1.9.8 3.2 2.1 3.8-.5-3.9.9-7.5 3.1-10.6Z" />
+  </svg>
+);
 
 function MoverCard({
   id,
+  kind,
   title,
   scopeTag,
-  columnLabel,
   mode,
   rows,
   loading,
-  onSeeAll,
 }: {
   readonly id: string;
+  readonly kind: keyof typeof ICON_PATHS;
   readonly title: string;
   readonly scopeTag: string;
-  readonly columnLabel: string;
   readonly mode: "change" | "volume";
   readonly rows: readonly HealthMoverRow[];
   readonly loading: boolean;
-  readonly onSeeAll?: (() => void) | undefined;
 }) {
   const visible = rows.slice(0, 5);
+  const rankingsHref = `/explore?tab=rankings#${kind}`;
   return (
-    <section className={styles["card"]} aria-labelledby={id}>
-      <div className={styles["cardHead"]}>
-        <div className={styles["cardTitleGroup"]}>
-          <h2 id={id} className={styles["cardTitle"]}>
+    <section className={exploreStyles["card"]} aria-labelledby={id}>
+      <Link
+        href={rankingsHref}
+        className={exploreStyles["cardBgTrigger"]}
+        aria-label={`View ${title} rankings`}
+        prefetch={false}
+      />
+      <div className={exploreStyles["cardHead"]}>
+        <span className={exploreStyles["headLeft"]}>
+          <svg
+            className={cx(exploreStyles["headIcon"], ICON_CLASSES[kind])}
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d={ICON_PATHS[kind]} />
+          </svg>
+          <h2 id={id} className={exploreStyles["cardTitle"]}>
             {title}
           </h2>
           <span className={styles["cardHint"]}>{scopeTag}</span>
-        </div>
-        {onSeeAll !== undefined ? (
-          <button type="button" className={styles["seeAllBtn"]} onClick={onSeeAll}>
-            See all →
-          </button>
-        ) : (
-          <a href="#universe" className={styles["seeAllLink"]}>
-            See all →
-          </a>
-        )}
+        </span>
+        <span className={exploreStyles["expandHint"]} aria-hidden="true">
+          More ›
+        </span>
       </div>
 
       {visible.length === 0 ? (
-        <p className={styles["emptyInline"]}>
+        <div className={exploreStyles["empty"]}>
           {loading ? "Loading…" : `No ${title.toLowerCase()} returned right now.`}
-        </p>
+        </div>
       ) : (
-        <table className={styles["miniTable"]}>
-          <thead>
-            <tr>
-              <th scope="col">Asset</th>
-              <th scope="col" className={styles["num"]}>
-                {columnLabel}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => {
-              const tone = pctTone(row.change24hPct);
-              const toneCls =
-                tone === "up"
-                  ? styles["toneUp"]
-                  : tone === "down"
-                    ? styles["toneDown"]
-                    : styles["toneFlat"];
-              const assetInner = (
-                <>
-                  <MoverMark row={row} />
-                  <span className={styles["moverSym"]}>{row.symbol}</span>
-                  <span className={styles["moverName"]}>{row.name}</span>
-                </>
-              );
-              return (
-                <tr key={row.id}>
-                  <td>
-                    {row.tradeHref !== null ? (
-                      <Link href={row.tradeHref} className={styles["moverAssetLink"]}>
-                        {assetInner}
-                      </Link>
-                    ) : (
-                      <span className={styles["moverAssetStatic"]}>{assetInner}</span>
-                    )}
-                  </td>
-                  <td
-                    className={cx(
-                      styles["num"],
-                      mode === "change" ? toneCls : styles["moverVolVal"],
-                    )}
-                  >
-                    {mode === "change"
-                      ? formatSignedPct(row.change24hPct)
-                      : formatCompact(row.volume24hUsd)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ol className={exploreStyles["list"]}>
+          {visible.map((row) => {
+            const inner = (
+              <>
+                <span className={exploreStyles["tokenCell"]}>
+                  <TokenLogo url={row.logoUrl} mint={row.id} symbol={row.symbol} size={28} />
+                  <span className={exploreStyles["sym"]}>{row.symbol}</span>
+                </span>
+                <span className={exploreStyles["right"]}>
+                  {mode === "change" ? (
+                    <ChangeBadge
+                      value={row.change24hPct}
+                      variant="arrow"
+                      className={exploreStyles["change"] ?? ""}
+                    />
+                  ) : (
+                    <>
+                      <span className={exploreStyles["volVal"]}>
+                        {row.volume24hUsd !== null ? `${formatCompact(row.volume24hUsd)} vol` : "—"}
+                      </span>
+                      {FLAME_SVG}
+                    </>
+                  )}
+                </span>
+              </>
+            );
+            return (
+              <li key={row.id}>
+                {row.tradeHref !== null ? (
+                  <Link href={row.tradeHref} className={exploreStyles["row"]} prefetch={false}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <div className={exploreStyles["row"]}>{inner}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );
@@ -137,7 +143,7 @@ export interface MarketHealthMoversProps {
   readonly onSeeAllUniverse?: (() => void) | undefined;
 }
 
-/** Bottom 3-up equal cards: Gainers, Losers, and Most active (non-stablecoins in active scope). */
+/** Bottom 3-up Explore-styled cards: Top Gainers, Top Losers, and Most Active linking to `/explore?tab=rankings`. */
 export function MarketHealthMovers({
   scope = "solana",
   submarketName = null,
@@ -145,40 +151,36 @@ export function MarketHealthMovers({
   losers,
   mostActive,
   loading,
-  onSeeAllUniverse,
 }: MarketHealthMoversProps) {
   const scopeTag = submarketName ?? scopeLabel(scope);
   return (
     <div className={styles["bottomGrid"]}>
       <MoverCard
         id="mh-gainers-h"
-        title="Gainers"
+        kind="gainers"
+        title="Top Gainers"
         scopeTag={scopeTag}
-        columnLabel="Change"
         mode="change"
         rows={gainers}
         loading={loading}
-        onSeeAll={onSeeAllUniverse}
       />
       <MoverCard
         id="mh-losers-h"
-        title="Losers"
+        kind="losers"
+        title="Top Losers"
         scopeTag={scopeTag}
-        columnLabel="Change"
         mode="change"
         rows={losers}
         loading={loading}
-        onSeeAll={onSeeAllUniverse}
       />
       <MoverCard
         id="mh-active-h"
-        title="Most active"
+        kind="trending"
+        title="Most Active"
         scopeTag={scopeTag}
-        columnLabel="Traded"
         mode="volume"
         rows={mostActive}
         loading={loading}
-        onSeeAll={onSeeAllUniverse}
       />
     </div>
   );
