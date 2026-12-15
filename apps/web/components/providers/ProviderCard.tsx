@@ -3,7 +3,6 @@ import Link from "next/link";
 import { type ProviderProfile, providerPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { ProviderLogo } from "../ui/ProviderLogo";
-import { type ProviderDeliveryMetrics, reliabilityOf } from "./delivery-reliability";
 import styles from "./providers.module.css";
 
 type StatusTone = "up" | "warn" | "muted";
@@ -20,18 +19,15 @@ const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
   muted: "statusMuted",
 };
 
-/** Single spot liquidity provider card with live status and Verified Fill Reliability. */
+/** Single spot liquidity provider card with live status. */
 export function ProviderCard({
   profile,
   view,
-  delivery = null,
 }: {
   readonly profile: ProviderProfile;
   readonly view: ProviderView | undefined;
-  readonly delivery?: ProviderDeliveryMetrics | null;
 }) {
   const status = statusOf(view);
-  const rel = reliabilityOf(delivery);
   return (
     <Link href={providerPath(profile.id)} className={styles["card"]}>
       <span className={styles["cardHead"]}>
@@ -44,28 +40,6 @@ export function ProviderCard({
         )}
       </span>
       <span className={styles["about"]}>{profile.summary}</span>
-      <span className={styles["reliabilityStrip"]}>
-        <span className={styles["reliabilityLabel"]}>Verified Fill Reliability</span>
-        {rel.hasFills ? (
-          <span className={styles["reliabilityStats"]}>
-            <span className={styles["reliabilityStat"]}>{rel.beatRateLabel} beat</span>
-            <span
-              className={cx(
-                styles["reliabilityStat"],
-                rel.medianTone === "positive" && styles["reliabilityPos"],
-                rel.medianTone === "negative" && styles["reliabilityNeg"],
-              )}
-            >
-              {rel.medianLabel}
-            </span>
-            <span className={styles["reliabilityMuted"]}>{rel.fillsLabel}</span>
-          </span>
-        ) : (
-          <span className={styles["reliabilityMuted"]}>
-            {rel.fillsLabel} · {rel.beatRateLabel}
-          </span>
-        )}
-      </span>
       <span className={styles["cardFoot"]}>
         <span>{profile.kindLabel}</span>
         <span className={styles["go"]} aria-hidden="true">
@@ -86,27 +60,12 @@ export function ProviderCard({
 }
 
 /** Column header row for `/providers` list tables, matching `TokenList` index & column labels. */
-export function ProviderListHeader({
-  venueLabel = "Provider",
-  showReliability = false,
-}: {
-  readonly venueLabel?: string;
-  readonly showReliability?: boolean;
-}) {
+export function ProviderListHeader({ venueLabel = "Provider" }: { readonly venueLabel?: string }) {
   return (
-    <div
-      className={cx(
-        styles["listRow"],
-        showReliability && styles["listRowReliability"],
-        styles["listHead"],
-      )}
-    >
+    <div className={cx(styles["listRow"], styles["listHead"])}>
       <span className={styles["listRank"]}>#</span>
       <span>{venueLabel}</span>
       <span className={styles["listSummaryHead"]}>Overview</span>
-      {showReliability ? (
-        <span className={styles["listRelHead"]}>Verified Fill Reliability</span>
-      ) : null}
       <span className={styles["listRightHead"]}>Status</span>
     </div>
   );
@@ -116,21 +75,15 @@ export function ProviderListHeader({
 export function ProviderListRow({
   profile,
   view,
-  delivery = null,
   rank,
 }: {
   readonly profile: ProviderProfile;
   readonly view: ProviderView | undefined;
-  readonly delivery?: ProviderDeliveryMetrics | null;
   readonly rank: number;
 }) {
   const status = statusOf(view);
-  const rel = reliabilityOf(delivery);
   return (
-    <Link
-      href={providerPath(profile.id)}
-      className={cx(styles["listRow"], styles["listRowReliability"])}
-    >
+    <Link href={providerPath(profile.id)} className={styles["listRow"]}>
       <span className={styles["listRank"]}>{rank}</span>
       <span className={styles["listIdentity"]}>
         <ProviderLogo provider={profile.id} label={profile.name} size={32} />
@@ -140,25 +93,6 @@ export function ProviderListRow({
         </span>
       </span>
       <span className={styles["listSummary"]}>{profile.summary}</span>
-      <span className={styles["listRel"]}>
-        {rel.hasFills ? (
-          <>
-            <span className={styles["reliabilityStat"]}>{rel.beatRateLabel}</span>
-            <span
-              className={cx(
-                styles["reliabilityStat"],
-                rel.medianTone === "positive" && styles["reliabilityPos"],
-                rel.medianTone === "negative" && styles["reliabilityNeg"],
-              )}
-            >
-              {rel.medianLabel}
-            </span>
-            <span className={styles["reliabilityMuted"]}>{rel.fillsLabel}</span>
-          </>
-        ) : (
-          <span className={styles["reliabilityMuted"]}>No fills yet</span>
-        )}
-      </span>
       <span className={styles["listRight"]}>
         {status === null ? null : (
           <span className={cx(styles["status"], styles[STATUS_CLASS[status.tone]])}>

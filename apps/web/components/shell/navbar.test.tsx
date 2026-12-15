@@ -6,6 +6,7 @@ import { AppHeader } from "./AppHeader";
 import { HeaderMarketStats } from "./HeaderMarketStats";
 import { PrimaryNav } from "./PrimaryNav";
 import { nextStatsVisible, STATS_HIDE_Y, STATS_SHOW_Y } from "./useHeaderScroll";
+import { wrapTickerOffset } from "./useTickerScroll";
 
 const readShell = (rel: string) => readFileSync(join(import.meta.dirname, rel), "utf8");
 
@@ -94,9 +95,13 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     const statsCss = readShell("./HeaderMarketStats.module.css");
     expect(statsCss).toContain("background: var(--bg);");
     expect(statsCss).toContain("height: 100%;");
-    expect(statsCss).toContain("@keyframes tickerLoop");
-    expect(statsCss).toContain("animation-play-state: paused;");
+    expect(statsCss).toContain("overflow-x: auto;");
+    expect(statsCss).toContain("touch-action: pan-x;");
     expect(statsCss).not.toContain("linear-gradient(180deg");
+    expect(wrapTickerOffset(120, 500)).toBe(120);
+    expect(wrapTickerOffset(520, 500)).toBe(20);
+    expect(wrapTickerOffset(-30, 500)).toBe(470);
+    expect(wrapTickerOffset(100, 0)).toBe(0);
   });
 
   it("renders PrimaryNav desktop header (Explore, Trade, More) and 5-tab mobile footer (Home, Explore, Trade, More, Profile)", () => {

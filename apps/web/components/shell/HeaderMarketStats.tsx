@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { cx } from "../../lib/ui/cx";
@@ -9,6 +9,7 @@ import type { HeroIntelligenceData } from "../home/HeroIntelCards";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./HeaderMarketStats.module.css";
+import { useTickerScroll } from "./useTickerScroll";
 
 const INT_FMT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -76,9 +77,12 @@ function StatList({
 /**
  * Single-row live macro stats marquee at the very top of the navbar:
  * Coins, Exchanges, Market Cap (+24h %), 24h Volume, Crypto Sentiment, SOL Sentiment
- * (with Solana logo), and Fear & Greed — smoothly looping horizontally and pausing on hover.
+ * (with Solana logo), and Fear & Greed — swipeable/draggable on touch & desktop,
+ * seamlessly resuming smooth continuous motion from wherever the user leaves it.
  */
 export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const liveIntel = useMarketIntelligence(initialData);
   const intel = initialData !== undefined ? initialData : liveIntel;
   const g = intel?.global ?? null;
@@ -164,12 +168,18 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     });
   }
 
+  const { dragging, viewportHandlers } = useTickerScroll(viewportRef, trackRef, stats.length > 0);
+
   if (stats.length === 0) return null;
 
   return (
     <section className={styles["bar"]} aria-label="Global market stats">
-      <div className={styles["viewport"]}>
-        <div className={styles["track"]}>
+      <div
+        ref={viewportRef}
+        className={cx(styles["viewport"], dragging && styles["viewportDragging"])}
+        {...viewportHandlers}
+      >
+        <div ref={trackRef} className={styles["track"]}>
           <StatList stats={stats} />
           <StatList stats={stats} clone />
         </div>

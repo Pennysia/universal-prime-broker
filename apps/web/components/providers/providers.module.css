@@ -268,48 +268,6 @@
   color: var(--text);
 }
 
-.reliabilityStrip {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.reliabilityLabel {
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: var(--weight-medium);
-}
-
-.reliabilityStats {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.reliabilityStat {
-  font-weight: var(--weight-medium);
-  color: var(--text);
-}
-
-.reliabilityPos {
-  color: var(--positive);
-}
-
-.reliabilityNeg {
-  color: var(--negative);
-}
-
-.reliabilityMuted {
-  color: var(--text-muted);
-}
-
 /* Direct on-chain Solana AMMs grid */
 .ammGrid {
   display: grid;
@@ -921,25 +879,6 @@
   min-width: 0;
 }
 
-.listRowReliability {
-  grid-template-columns: 32px minmax(190px, 230px) minmax(0, 1fr) minmax(170px, auto) auto;
-}
-
-.listRelHead {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.listRel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .listHead {
   min-height: 40px;
   padding-top: 0;
@@ -1194,9 +1133,7 @@
   }
 
   .listSummary,
-  .listSummaryHead,
-  .listRel,
-  .listRelHead {
+  .listSummaryHead {
     display: none;
   }
 }

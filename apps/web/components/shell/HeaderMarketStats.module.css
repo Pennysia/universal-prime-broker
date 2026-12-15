@@ -12,7 +12,13 @@
   height: var(--statsbar-h);
   display: flex;
   align-items: center;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
@@ -29,26 +35,20 @@
   );
 }
 
-@keyframes tickerLoop {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
+.viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.viewportDragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .track {
   display: flex;
   align-items: center;
   width: max-content;
-  will-change: transform;
-  animation: tickerLoop 45s linear infinite;
-}
-
-.track:hover,
-.track:focus-within {
-  animation-play-state: paused;
 }
 
 .list {
@@ -145,10 +145,6 @@
 }
 
 @media (max-width: 760px) {
-  .track {
-    animation-duration: 38s;
-  }
-
   .list {
     gap: 18px;
     padding-right: 18px;
@@ -157,19 +153,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .viewport {
-    overflow-x: auto;
-    scrollbar-width: none;
     mask-image: none;
     -webkit-mask-image: none;
-  }
-
-  .viewport::-webkit-scrollbar {
-    display: none;
-  }
-
-  .track {
-    animation: none;
-    will-change: auto;
   }
 
   .list {

@@ -6,7 +6,6 @@ import { useResource } from "../../lib/api/useResource";
 import { PROVIDER_CATEGORIES, PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import { DeliveryRecordCard } from "../account/DeliveryRecordCard";
 import type { PerpsMarketsResponse, PerpsVenueStatus } from "../markets/types";
-import type { ProviderDeliverySummary } from "./delivery-reliability";
 import { ExecutionLayers, matchesVenueQuery, PERPS_VENUE_META } from "./ExecutionLayers";
 import { ProviderCard, ProviderListHeader, ProviderListRow } from "./ProviderCard";
 import {
@@ -29,8 +28,6 @@ export interface ProvidersDirectoryProps {
   readonly initialView?: ProvidersViewMode;
   /** When true (inside `/explore?tab=providers`), mounts directly into Explore's flex column. */
   readonly embedded?: boolean;
-  /** Optional preloaded `/api/v1/delivery` summary for tests or SSR. */
-  readonly initialDelivery?: ProviderDeliverySummary | null;
 }
 
 /** Providers Hub: Explore-matched sticky category bar (with Track record), 4-figure status row, and 3 venue layers. */
@@ -40,7 +37,6 @@ export function ProvidersDirectory({
   initialLiveOnly = false,
   initialView = "grid",
   embedded = false,
-  initialDelivery,
 }: ProvidersDirectoryProps = {}) {
   const resolvedInitialTab: ProviderTabId =
     initialSection === "track-record" ? "track-record" : initialTab;
@@ -50,7 +46,6 @@ export function ProvidersDirectory({
   const [query, setQuery] = useState("");
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
-  const [delivery, setDelivery] = useState<ProviderDeliverySummary | null>(initialDelivery ?? null);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.search.length > 1) {
@@ -71,21 +66,8 @@ export function ProvidersDirectory({
         }
       })
       .catch(() => undefined);
-    if (initialDelivery === undefined) {
-      void defaultFetch("/api/v1/delivery", {
-        headers: { accept: "application/json" },
-        signal: ctrl.signal,
-      })
-        .then((res) => (res.ok ? (res.json() as Promise<ProviderDeliverySummary>) : null))
-        .then((body) => {
-          if (!ctrl.signal.aborted && body !== null && typeof body.providers === "object") {
-            setDelivery(body);
-          }
-        })
-        .catch(() => undefined);
-    }
     return () => ctrl.abort();
-  }, [initialDelivery]);
+  }, []);
 
   const syncUrl = useCallback(
     (nextTab: ProviderTabId, nextLive: boolean, nextView: ProvidersViewMode) => {
@@ -207,18 +189,13 @@ export function ProvidersDirectory({
               </div>
               {view === "list" ? (
                 <div className={styles["list"]}>
-                  <ProviderListHeader venueLabel="Provider" showReliability />
+                  <ProviderListHeader venueLabel="Provider" />
                   <ul className={styles["listRows"]}>
                     {members.map((profile, idx) => (
                       <li key={profile.id}>
                         <ProviderListRow
                           profile={profile}
                           view={byId.get(profile.id)}
-                          delivery={
-                            delivery !== null && Object.hasOwn(delivery.providers, profile.id)
-                              ? (delivery.providers[profile.id] ?? null)
-                              : null
-                          }
                           rank={idx + 1}
                         />
                       </li>
@@ -229,15 +206,7 @@ export function ProvidersDirectory({
                 <ul className={styles["cards"]}>
                   {members.map((profile) => (
                     <li key={profile.id}>
-                      <ProviderCard
-                        profile={profile}
-                        view={byId.get(profile.id)}
-                        delivery={
-                          delivery !== null && Object.hasOwn(delivery.providers, profile.id)
-                            ? (delivery.providers[profile.id] ?? null)
-                            : null
-                        }
-                      />
+                      <ProviderCard profile={profile} view={byId.get(profile.id)} />
                     </li>
                   ))}
                 </ul>
