@@ -9,14 +9,19 @@
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.header h1 {
+  margin: 0;
 }
 
 .lede {
   margin: 0;
-  max-width: 78ch;
   color: var(--text-muted);
   font-size: var(--text-base);
+  line-height: 1.45;
 }
 
 .aboutFull {
@@ -50,21 +55,35 @@
   font-weight: var(--weight-medium);
 }
 
-/* Summary stats strip (mirrors reference .providers-stats) */
+/* Compact borderless stats row with vertical dividers */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
   margin: 0;
+  padding: var(--space-1) 0;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  padding: 2px var(--space-5);
+  background: transparent;
+  border-radius: 0;
+  min-width: 0;
+}
+
+.stat:first-child {
+  padding-left: 0;
+}
+
+.stat:last-child {
+  padding-right: 0;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--border);
 }
 
 .stat dt {
@@ -78,16 +97,17 @@
 }
 
 .statValue {
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .statNote {
   font-size: var(--text-xs);
   color: var(--text-muted);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .section {
@@ -104,22 +124,23 @@
 
 .catHead {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .catHead h2 {
+  margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .catHead p {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
+  line-height: 1.4;
 }
 
 .count {
@@ -147,15 +168,20 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--text);
   text-decoration: none;
-  transition: background var(--dur-1) var(--ease);
+  transition:
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
 }
 
 .card:hover {
-  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  background: var(--bg);
+  box-shadow: var(--shadow-2);
   color: var(--text);
   text-decoration: none;
 }
@@ -252,8 +278,8 @@
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .ammTop {
@@ -638,14 +664,14 @@
   font-size: var(--text-sm);
 }
 
-/* Compact single-row venue list view (default on /providers) */
+/* Compact single-row venue list view matching Explore TokenList */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border-radius: var(--radius-sm);
+  background: transparent;
   overflow: hidden;
 }
 
@@ -659,7 +685,7 @@
   grid-template-columns: minmax(190px, 240px) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
-  padding: 11px 16px;
+  padding: 12px 16px;
   color: inherit;
   text-decoration: none;
   min-width: 0;
@@ -670,7 +696,7 @@
 }
 
 .listRow:hover {
-  background: var(--surface-raised);
+  background: var(--surface);
   text-decoration: none;
 }
 
@@ -862,6 +888,25 @@
 }
 
 @media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+
+  .stat {
+    padding: 0 var(--space-4);
+  }
+
+  .stat:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .stat:nth-child(even) {
+    padding-right: 0;
+    border-left: 1px solid var(--border);
+  }
+
   .listRow,
   .listRowStatic {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -876,7 +921,8 @@
 @media (max-width: 760px) {
   .header,
   .crumbs,
-  .sectionHeading,
+  .stats,
+  .section > .sectionHeading,
   .dirHead,
   .statusHead,
   .catHead,
@@ -886,6 +932,13 @@
   .tokenTabHead,
   .footNote {
     padding-inline: var(--space-3);
+  }
+
+  .card,
+  .ammCard {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
   }
 
   .list {

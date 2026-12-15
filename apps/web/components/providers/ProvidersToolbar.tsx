@@ -36,19 +36,19 @@ export function parseProvidersUrl(search: string): {
   return {
     tab: TAB_SET.has(rawTab) ? (rawTab as ProviderTabId) : "all",
     liveOnly: rawLive === "1" || rawLive === "true",
-    view: rawView === "grid" || rawView === "cards" ? "grid" : "list",
+    view: rawView === "list" ? "list" : "grid",
   };
 }
 
 export function buildProvidersUrl(
   tab: ProviderTabId,
   liveOnly: boolean,
-  view: ProvidersViewMode = "list",
+  view: ProvidersViewMode = "grid",
 ): string {
   const qs = new URLSearchParams();
   if (tab !== "all") qs.set("tab", tab);
   if (liveOnly) qs.set("live", "1");
-  if (view === "grid") qs.set("view", "grid");
+  if (view === "list") qs.set("view", "list");
   const q = qs.toString();
   return q.length > 0 ? `/providers?${q}` : "/providers";
 }

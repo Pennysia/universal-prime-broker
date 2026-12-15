@@ -34,7 +34,7 @@ export interface ProvidersDirectoryProps {
 export function ProvidersDirectory({
   initialTab = "all",
   initialLiveOnly = false,
-  initialView = "list",
+  initialView = "grid",
 }: ProvidersDirectoryProps = {}) {
   const [tab, setTab] = useState<ProviderTabId>(initialTab);
   const [liveOnly, setLiveOnly] = useState(initialLiveOnly);

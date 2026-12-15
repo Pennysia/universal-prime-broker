@@ -42,11 +42,8 @@ export function ProviderCard({
       <span className={styles["about"]}>{profile.summary}</span>
       <span className={styles["cardFoot"]}>
         <span>{profile.kindLabel}</span>
-        <span>·</span>
-        <span>Guarded on-chain</span>
         <span className={styles["go"]} aria-hidden="true">
-          View
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M7 17L17 7M9 7h8v8"
               fill="none"
