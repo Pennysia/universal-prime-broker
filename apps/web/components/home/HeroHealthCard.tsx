@@ -1,10 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
-import { formatSignedPct, type MarketHealthWire, shortSectorLabel } from "../markets/health-types";
-import { layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
+import {
+  formatSignedPct,
+  type HealthMapGroup,
+  type HealthMapPeriod,
+  type MarketHealthWire,
+  shortSectorLabel,
+} from "../markets/health-types";
+import { isSoftTreemapTone, layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
 import {
   compactMapGroups,
   getCachedGlobalHealth,
@@ -12,11 +18,13 @@ import {
 } from "./extras/MarketHealthPreviewMap";
 import { HealthHoverTip, type HoveredHealthTile } from "./HealthHoverTip";
 import styles from "./HeroHealthCard.module.css";
+import { HeroHealthHeader } from "./HeroHealthHeader";
 
 const DEFAULT_W = 920;
 const DEFAULT_H = 290;
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
+  up4: styles["tileUp4"],
   up3: styles["tileUp3"],
   up2: styles["tileUp2"],
   up1: styles["tileUp1"],
@@ -24,17 +32,33 @@ const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   down1: styles["tileDown1"],
   down2: styles["tileDown2"],
   down3: styles["tileDown3"],
+  down4: styles["tileDown4"],
 };
 
 export interface HeroHealthCardProps {
   readonly initialHealth?: MarketHealthWire | null;
 }
 
-/** Wide interactive live Market Health treemap rendered beneath HeroSpotlight's slide switcher. */
+function selectSegmentGroups(
+  allGroups: readonly HealthMapGroup[],
+  activeSegment: string,
+): readonly HealthMapGroup[] {
+  if (activeSegment === "all") return compactMapGroups(allGroups);
+  const found = allGroups.find((g) => g.id === activeSegment);
+  if (found === undefined) return compactMapGroups(allGroups);
+  const tokens = [...found.tokens]
+    .sort((a, b) => (b.marketCapUsd ?? -1) - (a.marketCapUsd ?? -1))
+    .slice(0, 20);
+  return tokens.length > 0 ? [{ ...found, tokens }] : [];
+}
+
+/** Wide interactive Market Health heatmap with graduated bullish/bearish shades and category tabs. */
 export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
   const [health, setHealth] = useState<MarketHealthWire | null>(() =>
     initialHealth !== undefined ? initialHealth : getCachedGlobalHealth(),
   );
+  const [segment, setSegment] = useState<string>("all");
+  const [period, setPeriod] = useState<HealthMapPeriod>("24h");
   const mapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: DEFAULT_W, h: DEFAULT_H });
   const [hovered, setHovered] = useState<HoveredHealthTile | null>(null);
@@ -69,25 +93,38 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
     return () => observer.disconnect();
   }, []);
 
+  const segmentTabs = useMemo(() => {
+    const sorted = [...(health?.mapGroups ?? [])]
+      .filter((g) => g.tokens.length > 0)
+      .sort((a, b) => b.marketCapUsd - a.marketCapUsd);
+    return [
+      { id: "all", label: "All" },
+      ...sorted.map((g) => ({ id: g.id, label: shortSectorLabel(g.id, g.name) })),
+    ];
+  }, [health]);
+
+  const activeSegment = segmentTabs.some((t) => t.id === segment) ? segment : "all";
+  const singleCategory = activeSegment !== "all";
+
   const layout = useMemo(
     () =>
-      layoutMarketMap(compactMapGroups(health?.mapGroups ?? []), {
+      layoutMarketMap(selectSegmentGroups(health?.mapGroups ?? [], activeSegment), {
         width: box.w,
         height: box.h,
         metric: "marketCap",
-        changeWindow: "24h",
-        groupHeaderH: 18,
-        groupGap: 5,
+        changeWindow: period,
+        groupHeaderH: singleCategory ? 0 : 18,
+        groupGap: singleCategory ? 0 : 5,
         tileGap: 1.5,
       }),
-    [health, box.w, box.h],
+    [health, activeSegment, singleCategory, period, box.w, box.h],
   );
 
   const tiles = useMemo(
     () =>
       layout.flatMap((g) => {
         const sector = shortSectorLabel(g.group.id, g.group.name);
-        return g.tiles.map((tile) => ({ tile, sector }));
+        return g.tiles.map((tile) => ({ tile, sector, groupId: g.group.id }));
       }),
     [layout],
   );
@@ -102,36 +139,25 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
         ({ tile }) =>
           x >= tile.x && x <= tile.x + tile.width && y >= tile.y && y <= tile.y + tile.height,
       ) ?? null;
-    setHovered(hit ? { ...hit, cursorX: x, cursorY: y } : null);
+    setHovered(hit ? { tile: hit.tile, sector: hit.sector, cursorX: x, cursorY: y } : null);
   };
 
   return (
-    <Link
-      href="/markets"
+    <section
       className={styles["card"]}
-      prefetch={false}
+      aria-label="Market health heatmap"
       onMouseLeave={() => setHovered(null)}
     >
-      <span className={styles["head"]}>
-        <svg
-          className={styles["headIcon"]}
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 12h4l3-7 4 14 3-7h4" />
-        </svg>
-        <span className={styles["title"]}>Market health</span>
-        <span className={styles["chev"]} aria-hidden="true">
-          ›
-        </span>
-      </span>
+      <HeroHealthHeader
+        segmentTabs={segmentTabs}
+        activeSegment={activeSegment}
+        period={period}
+        onSelectSegment={(id) => {
+          setSegment(id);
+          setHovered(null);
+        }}
+        onSelectPeriod={setPeriod}
+      />
 
       <div ref={mapRef} className={styles["mapWrap"]}>
         {tiles.length === 0 ? (
@@ -142,7 +168,7 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
             viewBox={`0 0 ${box.w} ${box.h}`}
             preserveAspectRatio="xMidYMid meet"
             role="img"
-            aria-label="Live market health treemap colored by 24-hour performance"
+            aria-label={`Live market health heatmap colored by ${period} performance`}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => setHovered(null)}
           >
@@ -177,7 +203,7 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
               ) : null,
             )}
             {tiles.map((entry, i) => {
-              const { tile } = entry;
+              const { tile, groupId } = entry;
               const cxPos = tile.x + tile.width / 2;
               const cyPos = tile.y + tile.height / 2;
               const pctText = formatSignedPct(tile.changePct);
@@ -187,16 +213,21 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                 showSym && tile.width >= Math.max(46, pctText.length * 6 + 8) && tile.height >= 38;
               const large =
                 tile.width >= Math.max(84, tile.token.symbol.length * 8.4 + 14) &&
-                tile.height >= 52;
+                tile.height >= 54;
+              const showMcap = large && tile.height >= 72 && tile.token.marketCapUsd !== null;
               const isActive = hovered?.tile.token.id === tile.token.id;
+              const soft = isSoftTreemapTone(tile.tone);
+              const lightInk = tile.tone !== "flat" && !soft;
+              const href =
+                tile.token.tradeHref ?? `/markets?submarket=${encodeURIComponent(groupId)}`;
               return (
-                <g key={tile.token.id} className={styles["tileGroup"]}>
+                <a key={tile.token.id} href={href} className={styles["tileGroup"]}>
                   <rect
                     x={tile.x}
                     y={tile.y}
                     width={tile.width}
                     height={tile.height}
-                    rx={2}
+                    rx={3}
                     className={cx(
                       styles["tileRect"],
                       TONE_FILL[tile.tone],
@@ -207,12 +238,13 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                     <g clipPath={`url(#hhc-t-${i})`}>
                       <text
                         x={cxPos}
-                        y={showPct ? cyPos - 5 : cyPos}
+                        y={showMcap ? cyPos - 11 : showPct ? cyPos - 5 : cyPos}
                         textAnchor="middle"
                         dominantBaseline="central"
                         className={cx(
                           large ? styles["symLg"] : styles["symSm"],
-                          tile.tone !== "flat" && styles["tileInkLight"],
+                          lightInk && styles["tileInkLight"],
+                          soft && styles["tileInkSoft"],
                         )}
                       >
                         {tile.token.symbol}
@@ -220,20 +252,36 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                       {showPct ? (
                         <text
                           x={cxPos}
-                          y={cyPos + (large ? 9.5 : 8)}
+                          y={showMcap ? cyPos + 3 : cyPos + (large ? 9.5 : 8)}
                           textAnchor="middle"
                           dominantBaseline="central"
                           className={cx(
                             styles["tilePct"],
-                            tile.tone !== "flat" && styles["tilePctLight"],
+                            lightInk && styles["tilePctLight"],
+                            soft && styles["tilePctSoft"],
                           )}
                         >
                           {pctText}
                         </text>
                       ) : null}
+                      {showMcap ? (
+                        <text
+                          x={cxPos}
+                          y={cyPos + 16}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className={cx(
+                            styles["tileSub"],
+                            lightInk && styles["tileSubLight"],
+                            soft && styles["tilePctSoft"],
+                          )}
+                        >
+                          {formatCompact(tile.token.marketCapUsd)}
+                        </text>
+                      ) : null}
                     </g>
                   ) : null}
-                </g>
+                </a>
               );
             })}
             {hovered !== null ? (
@@ -242,6 +290,6 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
           </svg>
         )}
       </div>
-    </Link>
+    </section>
   );
 }

@@ -64,7 +64,7 @@ function assertPairwiseDisjoint(rects: readonly TreemapRect[]): void {
 }
 
 describe("treemapTone and treemapLabelTier", () => {
-  it("maps percentage changes across all 7 diverging tones and handles missing/flat values", () => {
+  it("maps percentage changes across all 9 diverging tones and handles missing/flat values", () => {
     expect(treemapTone(null)).toBe("flat");
     expect(treemapTone(undefined)).toBe("flat");
     expect(treemapTone(Number.NaN)).toBe("flat");
@@ -73,10 +73,12 @@ describe("treemapTone and treemapLabelTier", () => {
     expect(treemapTone(-0.04)).toBe("flat");
     expect(treemapTone(0.5)).toBe("up1");
     expect(treemapTone(2.0)).toBe("up2");
-    expect(treemapTone(6.5)).toBe("up3");
+    expect(treemapTone(4.5)).toBe("up3");
+    expect(treemapTone(8.0)).toBe("up4");
     expect(treemapTone(-0.5)).toBe("down1");
     expect(treemapTone(-2.0)).toBe("down2");
-    expect(treemapTone(-7.2)).toBe("down3");
+    expect(treemapTone(-4.5)).toBe("down3");
+    expect(treemapTone(-7.2)).toBe("down4");
   });
 
   it("assigns label tiers based on tile dimensions", () => {
@@ -221,9 +223,9 @@ describe("layoutMarketMap", () => {
     expect(btc1h?.changePct).toBe(0.4);
     expect(btc1h?.tone).toBe("up1");
     expect(btc7d?.changePct).toBe(8.5);
-    expect(btc7d?.tone).toBe("up3");
+    expect(btc7d?.tone).toBe("up4");
     expect(eth1h?.tone).toBe("down1");
-    expect(eth7d?.tone).toBe("up2");
+    expect(eth7d?.tone).toBe("up3");
   });
 
   it("damps mega-cap dominance (e.g. BTC) so smaller sectors stay readable while preserving monotonicity", () => {
@@ -329,7 +331,7 @@ describe("layoutMarketMap", () => {
     expect(laid[0]?.group.id).toBe("partial");
     expect(laid[0]?.tiles).toHaveLength(1);
     expect(laid[0]?.tiles[0]?.token.id).toBe("good");
-    expect(laid[0]?.tiles[0]?.tone).toBe("up2");
+    expect(laid[0]?.tiles[0]?.tone).toBe("up3");
     expect(laid[0]?.tiles[0]?.labelTier).toBe("lg");
   });
 });

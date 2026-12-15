@@ -290,6 +290,9 @@ describe("HeroSideRail", () => {
       "Layer 1",
       "BTC",
       "SOL",
+      "$1.80T",
+      "$88.0B",
+      'aria-label="Market heatmap segments"',
       'viewBox="0 0 920 290"',
     ]);
     hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);

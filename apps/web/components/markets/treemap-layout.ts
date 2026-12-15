@@ -7,7 +7,7 @@
 export type TreemapMetric = "marketCap" | "volume";
 export type TreemapChangeWindow = "1h" | "24h" | "7d";
 export type TreemapLabelTier = "lg" | "md" | "sm" | "none";
-export type TreemapTone = "up3" | "up2" | "up1" | "flat" | "down1" | "down2" | "down3";
+export type TreemapTone = `${"up" | "down"}${1 | 2 | 3 | 4}` | "flat";
 
 export interface TreemapRect {
   readonly x: number;
@@ -86,17 +86,17 @@ const nonNeg = (n: number | undefined, fallback: number): number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : fallback;
 const dampedWeight = (raw: number): number => raw ** TREEMAP_WEIGHT_EXPONENT;
 
-/** Maps a percentage change into a 7-step diverging market heat tone. */
+/** Maps a percentage change into a 9-step diverging market heat tone. */
 export function treemapTone(changePct: number | null | undefined): TreemapTone {
   if (typeof changePct !== "number" || !Number.isFinite(changePct)) return "flat";
-  if (Math.abs(changePct) < 0.05) return "flat";
-  if (changePct >= 6) return "up3";
-  if (changePct >= 2) return "up2";
-  if (changePct > 0) return "up1";
-  if (changePct <= -6) return "down3";
-  if (changePct <= -2) return "down2";
-  return "down1";
+  const abs = Math.abs(changePct);
+  if (abs < 0.05) return "flat";
+  const level: 1 | 2 | 3 | 4 = abs >= 7 ? 4 : abs >= 3.5 ? 3 : abs >= 1.5 ? 2 : 1;
+  return changePct > 0 ? `up${level}` : `down${level}`;
 }
+
+/** True for mild +/- pastel tiles that use dark text in light mode and light text in dark mode. */
+export const isSoftTreemapTone = (tone: TreemapTone): boolean => tone === "up1" || tone === "down1";
 
 /** Chooses how much typography fits cleanly inside a laid-out tile rectangle. */
 export function treemapLabelTier(width: number, height: number): TreemapLabelTier {

@@ -209,6 +209,7 @@ export function MarketHealthTerminal({
 
         <MarketHealthTreemap
           groups={health?.mapGroups ?? []}
+          sectors={health?.sectors ?? []}
           metric={metric}
           period={period}
           activeSubmarket={submarket}

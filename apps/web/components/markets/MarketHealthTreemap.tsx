@@ -10,15 +10,22 @@ import {
   type HealthMapMetric,
   type HealthMapPeriod,
   type HealthMapToken,
+  type HealthSectorRow,
   pctTone,
-  shortSectorLabel,
 } from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
-import { layoutMarketMap, type TreemapTileLayout, type TreemapTone } from "./treemap-layout";
+import { MarketHealthTreemapHeader } from "./MarketHealthTreemapHeader";
+import {
+  isSoftTreemapTone,
+  layoutMarketMap,
+  type TreemapTileLayout,
+  type TreemapTone,
+} from "./treemap-layout";
 
 const MAP_W = 920;
 const MAP_H = 560;
 const TONE_CLASS: Readonly<Record<TreemapTone, string | undefined>> = {
+  up4: styles["tileUp4"],
   up3: styles["tileUp3"],
   up2: styles["tileUp2"],
   up1: styles["tileUp1"],
@@ -26,6 +33,7 @@ const TONE_CLASS: Readonly<Record<TreemapTone, string | undefined>> = {
   down1: styles["tileDown1"],
   down2: styles["tileDown2"],
   down3: styles["tileDown3"],
+  down4: styles["tileDown4"],
 };
 const SYM_CLASS = {
   lg: styles["tileSymLg"],
@@ -33,15 +41,6 @@ const SYM_CLASS = {
   sm: styles["tileSymSm"],
   none: undefined,
 } as const;
-const PERIODS: readonly (readonly [HealthMapPeriod, string])[] = [
-  ["1h", "1H"],
-  ["24h", "24H"],
-  ["7d", "7D"],
-];
-const METRICS: readonly (readonly [HealthMapMetric, string])[] = [
-  ["marketCap", "Market cap"],
-  ["volume", "Volume"],
-];
 
 function toneTextClass(val: number | null): string | undefined {
   const t = pctTone(val);
@@ -51,13 +50,19 @@ function toneTextClass(val: number | null): string | undefined {
 function TileVisual({
   tile,
   pctText,
+  metric,
 }: {
   readonly tile: TreemapTileLayout<HealthMapToken>;
   readonly pctText: string;
+  readonly metric: HealthMapMetric;
 }) {
   const cxPos = tile.x + tile.width / 2;
   const cyPos = tile.y + tile.height / 2;
   const showPct = tile.labelTier === "lg" || tile.labelTier === "md";
+  const subVal = metric === "volume" ? tile.token.volume24hUsd : tile.token.marketCapUsd;
+  const showSub = tile.labelTier === "lg" && tile.height >= 76 && subVal !== null;
+  const soft = isSoftTreemapTone(tile.tone);
+  const lightInk = tile.tone !== "flat" && !soft;
   return (
     <>
       <title>{`${tile.token.symbol} · ${tile.token.name} · ${formatUsd(tile.token.priceUsd)} (${pctText})`}</title>
@@ -66,16 +71,20 @@ function TileVisual({
         y={tile.y}
         width={tile.width}
         height={tile.height}
-        rx={1.5}
+        rx={2.5}
         className={cx(styles["mapTileRect"], TONE_CLASS[tile.tone])}
       />
       {tile.labelTier !== "none" ? (
         <text
           x={cxPos}
-          y={showPct ? cyPos - 3 : cyPos}
+          y={showSub ? cyPos - 12 : showPct ? cyPos - 4 : cyPos}
           textAnchor="middle"
           dominantBaseline="central"
-          className={cx(SYM_CLASS[tile.labelTier], tile.tone !== "flat" && styles["tileInkLight"])}
+          className={cx(
+            SYM_CLASS[tile.labelTier],
+            lightInk && styles["tileInkLight"],
+            soft && styles["tileInkSoft"],
+          )}
         >
           {tile.token.symbol}
         </text>
@@ -83,15 +92,31 @@ function TileVisual({
       {showPct ? (
         <text
           x={cxPos}
-          y={cyPos + (tile.labelTier === "lg" ? 13 : 10)}
+          y={showSub ? cyPos + 4 : cyPos + (tile.labelTier === "lg" ? 13 : 10)}
           textAnchor="middle"
           dominantBaseline="central"
           className={cx(
             tile.labelTier === "lg" ? styles["tilePctLg"] : styles["tilePctMd"],
-            tile.tone !== "flat" && styles["tilePctLight"],
+            lightInk && styles["tilePctLight"],
+            soft && styles["tilePctSoft"],
           )}
         >
           {pctText}
+        </text>
+      ) : null}
+      {showSub ? (
+        <text
+          x={cxPos}
+          y={cyPos + 19}
+          textAnchor="middle"
+          dominantBaseline="central"
+          className={cx(
+            styles["tileSubLg"],
+            lightInk && styles["tileSubLight"],
+            soft && styles["tilePctSoft"],
+          )}
+        >
+          {formatCompact(subVal)}
         </text>
       ) : null}
     </>
@@ -100,6 +125,7 @@ function TileVisual({
 
 export interface MarketHealthTreemapProps {
   readonly groups: readonly HealthMapGroup[];
+  readonly sectors?: readonly HealthSectorRow[];
   readonly metric: HealthMapMetric;
   readonly period: HealthMapPeriod;
   readonly activeSubmarket: string | null;
@@ -111,10 +137,11 @@ export interface MarketHealthTreemapProps {
   readonly onClearSubmarket: () => void;
 }
 
-/** Center column of the Market Health Terminal: interactive pure-SVG squarified Market Map. */
+/** Center column of the Market Health Terminal: interactive graduated-shade categorized Market Map. */
 export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
-  const { groups, metric, period, activeSubmarket, activeSubmarketName, loading } = props;
+  const { groups, sectors, metric, period, activeSubmarket, loading } = props;
   const [hovered, setHovered] = useState<HealthMapToken | null>(null);
+  const singleCategory = activeSubmarket !== null && groups.length === 1;
 
   const layout = useMemo(
     () =>
@@ -123,74 +150,27 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
         height: MAP_H,
         metric,
         changeWindow: period,
-        groupHeaderH: 20,
-        groupGap: 6,
+        groupHeaderH: singleCategory ? 0 : 20,
+        groupGap: singleCategory ? 0 : 6,
         tileGap: 1.5,
       }),
-    [groups, metric, period],
+    [groups, metric, period, singleCategory],
   );
   const readout = hovered ?? layout[0]?.tiles[0]?.token ?? null;
 
   return (
     <section className={cx(styles["card"], styles["mapCard"])} aria-labelledby="mh-map-h">
-      <div className={styles["cardHead"]}>
-        <div className={styles["mapHeaderLeft"]}>
-          <h2 id="mh-map-h" className={styles["cardTitle"]}>
-            Market map
-          </h2>
-          {activeSubmarket !== null ? (
-            <button
-              type="button"
-              className={styles["crumbBtn"]}
-              onClick={props.onClearSubmarket}
-              title="Back to all sectors"
-            >
-              <span>
-                ← {shortSectorLabel(activeSubmarket, activeSubmarketName ?? activeSubmarket)}
-              </span>
-              <span aria-hidden="true">×</span>
-            </button>
-          ) : null}
-        </div>
-
-        <div className={styles["mapControls"]}>
-          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap tile sizing metric">
-            {METRICS.map(([id, text]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={metric === id}
-                className={cx(
-                  styles["inlineLinkBtn"],
-                  metric === id && styles["inlineLinkBtnActive"],
-                )}
-                onClick={() => props.onMetricChange(id)}
-              >
-                {text}
-              </button>
-            ))}
-          </fieldset>
-          <span className={styles["controlDivider"]} aria-hidden="true">
-            ·
-          </span>
-          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap color change period">
-            {PERIODS.map(([id, text]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={period === id}
-                className={cx(
-                  styles["inlineLinkBtn"],
-                  period === id && styles["inlineLinkBtnActive"],
-                )}
-                onClick={() => props.onPeriodChange(id)}
-              >
-                {text}
-              </button>
-            ))}
-          </fieldset>
-        </div>
-      </div>
+      <MarketHealthTreemapHeader
+        groups={groups}
+        metric={metric}
+        period={period}
+        activeSubmarket={activeSubmarket}
+        onMetricChange={props.onMetricChange}
+        onPeriodChange={props.onPeriodChange}
+        onSelectSubmarket={props.onSelectSubmarket}
+        onClearSubmarket={props.onClearSubmarket}
+        {...(sectors === undefined ? {} : { sectors })}
+      />
 
       <div className={styles["mapCanvasWrap"]}>
         {layout.length === 0 ? (
@@ -256,7 +236,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                         if (tile.token.tradeHref === null) e.preventDefault();
                       }}
                     >
-                      <TileVisual tile={tile} pctText={pctText} />
+                      <TileVisual tile={tile} pctText={pctText} metric={metric} />
                     </a>
                   );
                 })}

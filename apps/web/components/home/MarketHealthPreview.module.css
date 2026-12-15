@@ -140,43 +140,99 @@
   stroke-width: 1;
 }
 
-/* Standardized CoinGecko green/red heatmap ramp for both light and dark modes. */
+/* 9-step graduated bullish/bearish heatmap ramp for both light and dark modes. */
+.tileUp4 {
+  fill: #0a5848;
+}
+
 .tileUp3 {
-  fill: var(--positive);
+  fill: #15806a;
 }
 
 .tileUp2 {
-  fill: color-mix(in srgb, var(--positive) 84%, #0f1712);
+  fill: #37ab90;
 }
 
 .tileUp1 {
-  fill: color-mix(in srgb, var(--positive) 68%, #0f1712);
+  fill: #96dac8;
 }
 
 .tileFlat {
-  fill: var(--surface-raised);
+  fill: #e6e8ec;
 }
 
 .tileDown1 {
-  fill: color-mix(in srgb, var(--negative) 66%, #1c1010);
+  fill: #f4b2a1;
 }
 
 .tileDown2 {
-  fill: color-mix(in srgb, var(--negative) 82%, #1c1010);
+  fill: #eb7a62;
 }
 
 .tileDown3 {
-  fill: var(--negative);
+  fill: #d64535;
+}
+
+.tileDown4 {
+  fill: #9f2218;
 }
 
 @media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .tileUp4 {
+    fill: #15c28d;
+  }
+  :global(:root:not([data-theme="light"])) .tileUp3 {
+    fill: #169a79;
+  }
+  :global(:root:not([data-theme="light"])) .tileUp2 {
+    fill: #196e59;
+  }
+  :global(:root:not([data-theme="light"])) .tileUp1 {
+    fill: #173f35;
+  }
   :global(:root:not([data-theme="light"])) .tileFlat {
-    fill: #242428;
+    fill: #24262b;
+  }
+  :global(:root:not([data-theme="light"])) .tileDown1 {
+    fill: #4e2321;
+  }
+  :global(:root:not([data-theme="light"])) .tileDown2 {
+    fill: #8b302a;
+  }
+  :global(:root:not([data-theme="light"])) .tileDown3 {
+    fill: #c73a30;
+  }
+  :global(:root:not([data-theme="light"])) .tileDown4 {
+    fill: #e84339;
   }
 }
 
+:global(:root[data-theme="dark"]) .tileUp4 {
+  fill: #15c28d;
+}
+:global(:root[data-theme="dark"]) .tileUp3 {
+  fill: #169a79;
+}
+:global(:root[data-theme="dark"]) .tileUp2 {
+  fill: #196e59;
+}
+:global(:root[data-theme="dark"]) .tileUp1 {
+  fill: #173f35;
+}
 :global(:root[data-theme="dark"]) .tileFlat {
-  fill: #242428;
+  fill: #24262b;
+}
+:global(:root[data-theme="dark"]) .tileDown1 {
+  fill: #4e2321;
+}
+:global(:root[data-theme="dark"]) .tileDown2 {
+  fill: #8b302a;
+}
+:global(:root[data-theme="dark"]) .tileDown3 {
+  fill: #c73a30;
+}
+:global(:root[data-theme="dark"]) .tileDown4 {
+  fill: #e84339;
 }
 
 .symLg {

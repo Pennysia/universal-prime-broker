@@ -46,6 +46,7 @@ export function loadGlobalHealth(): Promise<MarketHealthWire | null> {
 }
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
+  up4: styles["tileUp4"],
   up3: styles["tileUp3"],
   up2: styles["tileUp2"],
   up1: styles["tileUp1"],
@@ -53,6 +54,7 @@ const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
   down1: styles["tileDown1"],
   down2: styles["tileDown2"],
   down3: styles["tileDown3"],
+  down4: styles["tileDown4"],
 };
 
 /** Curates top 5 sectors and their 6 largest tokens so the compact treemap stays legible. */
