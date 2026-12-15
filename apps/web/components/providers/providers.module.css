@@ -445,11 +445,12 @@
 .statusLead {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .statusDot {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
@@ -459,6 +460,37 @@
 
 .statusDotUp {
   background: var(--positive);
+}
+
+.statusDotUp::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--radius-pill);
+  background: var(--positive);
+  opacity: 0.35;
+  animation: statusPulse 1.8s var(--ease) infinite;
+  pointer-events: none;
+}
+
+@keyframes statusPulse {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.08;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusDotUp::after {
+    animation: none;
+    transform: none;
+    opacity: 0.25;
+  }
 }
 
 .statusDotWarn {
