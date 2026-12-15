@@ -17,6 +17,9 @@ import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
 import type { NewsArticleWire } from "../markets/intelligence-types";
+import { PortfolioPnlStrip } from "../portfolio/PortfolioPnlStrip";
+import { PortfolioRiskRadar } from "../portfolio/PortfolioRiskRadar";
+import { usePortfolioIntel } from "../portfolio/use-portfolio-intel";
 import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { PortfolioInsights } from "./PortfolioInsights";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
@@ -68,6 +71,7 @@ export function PortfolioView(props: PortfolioViewProps) {
   const liveWallet = useWallet();
   const wallet = walletOverride ?? liveWallet;
   const connectedAddress = wallet.status === "connected" ? wallet.address : null;
+  const intel = usePortfolioIntel(connectedAddress, refreshKey, fetchFn);
 
   const market = useResource("market", (api, signal) => api.market({ signal }));
   const balances = useResource(
@@ -86,11 +90,8 @@ export function PortfolioView(props: PortfolioViewProps) {
       setPerpsError(null);
       const result = await loadPerpsAccount(address, fetchFn, signal);
       if (signal?.aborted) return;
-      if (result.ok) {
-        setPerpsAccount(result.data);
-      } else if (result.message !== "aborted") {
-        setPerpsError(result.message);
-      }
+      if (result.ok) setPerpsAccount(result.data);
+      else if (result.message !== "aborted") setPerpsError(result.message);
       setPerpsLoading(false);
     },
     [fetchFn],
@@ -133,20 +134,16 @@ export function PortfolioView(props: PortfolioViewProps) {
     () => (activeBalances ? buildPortfolioSummary(activeBalances, enriched) : null),
     [activeBalances, enriched],
   );
-  const solChange24hPct = useMemo(
-    () => enriched.find((t) => t.symbol === "SOL")?.change24hPct ?? null,
-    [enriched],
-  );
+  const solChange24hPct = enriched.find((t) => t.symbol === "SOL")?.change24hPct ?? null;
   const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
 
   const switchTab = (next: PortfolioTab) => {
     setTab(next);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      if (next === "holdings") url.searchParams.delete("tab");
-      else url.searchParams.set("tab", next);
-      window.history.replaceState(null, "", url);
-    }
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next === "holdings") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
   };
 
   const handleCopyAddress = () => {
@@ -187,11 +184,17 @@ export function PortfolioView(props: PortfolioViewProps) {
       {connectedAddress !== null ? (
         <div className={styles["pfSummaryArea"]}>
           <PrimeEquityBanner wallet={connectedAddress} refreshKey={refreshKey} fetchFn={fetchFn} />
+          <PortfolioPnlStrip
+            wallet={connectedAddress}
+            intel={intel.walletIntel}
+            loading={intel.intelLoading}
+          />
           <UnifiedSummaryStrip
             summary={summary}
             perpsAccount={perpsAccount}
             perpsLoading={perpsLoading}
           />
+          <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
         </div>
       ) : null}
 
@@ -235,6 +238,7 @@ export function PortfolioView(props: PortfolioViewProps) {
             summary={summary}
             loadError={balances.status === "error"}
             news={news}
+            riskByMint={intel.riskByMint}
           />
         ) : activeTab === "positions" ? (
           <PortfolioPerpsSection

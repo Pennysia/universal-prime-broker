@@ -2,20 +2,22 @@
  * Account, portfolio, order history CSV, delivery accuracy, and sign-only withdraw routes.
  * Every route declares `access: "public"` and validates all parameters strictly.
  */
+import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { Mint, TokenInfo, UnixMs, Wallet } from "@upb/core/model/amount";
 import { MAX_AGE_MS } from "@upb/core/model/observed";
 import type { ProviderId } from "@upb/core/model/offer";
 import type { OrderView } from "@upb/core/model/order";
-import type { Clock } from "@upb/core/model/runtime";
+import type { Clock, FetchFn } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { Sender } from "@upb/solana/send/sender";
 import type { Rpc } from "@upb/solana/types";
 import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route } from "../../http/types";
-import type { RandomFn } from "../../module";
+import type { RandomFn, SwrCacheFactory } from "../../module";
 import { ordersToCsv } from "./csv";
 import type { DeliveryTracker } from "./delivery";
 import { buildPortfolioView, type MarketPriceQuote } from "./portfolio";
+import { createPortfolioRiskRoute, type PerpHedgeMarketQuote } from "./portfolio-risk";
 import {
   DELIVERY_QUERY_SCHEMA,
   ORDERS_QUERY_SCHEMA,
@@ -24,6 +26,7 @@ import {
   WITHDRAW_SUBMIT_SCHEMA,
 } from "./schemas";
 import { createWithdrawTicketStore, type WithdrawTicketStore } from "./ticket-store";
+import { createWalletIntelRoute } from "./wallet-intel";
 import {
   buildWithdrawTicket,
   submitWithdrawTicket,
@@ -32,6 +35,8 @@ import {
 } from "./withdraw";
 
 export type { MarketPriceQuote, PortfolioHolding, PortfolioView } from "./portfolio";
+export type { PerpHedgeMarketQuote, PortfolioRiskResponse } from "./portfolio-risk";
+export type { WalletIntelResponse } from "./wallet-intel";
 
 export interface AccountDeps {
   readonly rpc: Pick<
@@ -55,6 +60,20 @@ export interface AccountDeps {
   readonly tickets?: WithdrawTicketStore;
   readonly withdrawTtlMs?: number;
   readonly maxPriceAgeMs?: number;
+  readonly coingecko?: Partial<
+    Pick<
+      CoinGeckoExtras,
+      | "solanaWalletPnl"
+      | "solanaWalletBalances"
+      | "solanaWalletTransfers"
+      | "coinSupplyBreakdown"
+      | "solanaTokenInfo"
+      | "solanaPlatformIndex"
+    >
+  >;
+  readonly cache?: SwrCacheFactory;
+  readonly fetch?: FetchFn;
+  readonly listPerpMarkets?: (signal: AbortSignal) => Promise<readonly PerpHedgeMarketQuote[]>;
 }
 
 export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
@@ -183,5 +202,40 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     },
   };
 
-  return [portfolioRoute, ordersRoute, deliveryRoute, withdrawBuildRoute, withdrawSubmitRoute];
+  const walletIntelRoute = createWalletIntelRoute({
+    ...(deps.coingecko !== undefined ? { coingecko: deps.coingecko } : {}),
+    ...(deps.cache !== undefined ? { cache: deps.cache } : {}),
+    clock: deps.clock,
+    tokens,
+  });
+
+  const portfolioRiskRoute = createPortfolioRiskRoute({
+    clock: deps.clock,
+    tokens,
+    ...(deps.coingecko !== undefined ? { coingecko: deps.coingecko } : {}),
+    ...(deps.cache !== undefined ? { cache: deps.cache } : {}),
+    ...(deps.fetch !== undefined ? { fetch: deps.fetch } : {}),
+    ...(deps.listPerpMarkets !== undefined ? { listPerpMarkets: deps.listPerpMarkets } : {}),
+    loadPortfolio: (owner, signal) =>
+      buildPortfolioView({
+        owner,
+        rpc: deps.rpc,
+        tokens,
+        getMarketPrices: deps.getMarketPrices,
+        getWalletOrders: deps.getWalletOrders,
+        now: deps.clock.now(),
+        maxPriceAgeMs,
+        signal,
+      }),
+  });
+
+  return [
+    portfolioRoute,
+    ordersRoute,
+    deliveryRoute,
+    withdrawBuildRoute,
+    withdrawSubmitRoute,
+    walletIntelRoute,
+    portfolioRiskRoute,
+  ];
 }

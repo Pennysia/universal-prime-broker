@@ -6,6 +6,12 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { isSafeHref } from "../../lib/ui/links";
 import type { NewsArticleWire } from "../markets/intelligence-types";
+import {
+  formatOverhangPct,
+  formatShortHedgeBadge,
+  type PortfolioHoldingRiskWire,
+  perpShortHedgeHref,
+} from "../portfolio/portfolio-risk-api";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./PortfolioBagIntel.module.css";
 import { formatNewsAge, holdingDecisionMetrics, newsForHolding } from "./portfolio-bag-intel";
@@ -16,15 +22,29 @@ export interface HoldingBriefDrawerProps {
   readonly news: readonly NewsArticleWire[];
   readonly colSpan: number;
   readonly nowMs?: number;
+  readonly risk?: PortfolioHoldingRiskWire | null;
+}
+
+function authorityText(flag: "yes" | "no" | null): string {
+  if (flag === "yes") return "Active";
+  if (flag === "no") return "Revoked";
+  return "—";
 }
 
 /** Expandable inline decision brief rendered inside the Holdings table when a row is expanded. */
-export function HoldingBriefDrawer({ holding, news, colSpan, nowMs = 0 }: HoldingBriefDrawerProps) {
+export function HoldingBriefDrawer({
+  holding,
+  news,
+  colSpan,
+  nowMs = 0,
+  risk = null,
+}: HoldingBriefDrawerProps) {
   const { token } = holding;
   const metrics = holdingDecisionMetrics(holding);
   const tokenNews = newsForHolding(holding, news, 2);
   const effectiveNow = nowMs > 0 ? nowMs : Date.now();
   const baseHref = tokenPath(token.symbol);
+  const hedgeHref = perpShortHedgeHref(token.symbol);
 
   return (
     <tr className={styles["drawerRow"]}>
@@ -89,6 +109,60 @@ export function HoldingBriefDrawer({ holding, news, colSpan, nowMs = 0 }: Holdin
                 </div>
               </div>
             ) : null}
+
+            {risk !== null ? (
+              <div className={styles["riskStrip"]}>
+                <dl className={styles["drawerFacts"]}>
+                  <div className={styles["drawerFact"]}>
+                    <dt>Non-circ. overhang</dt>
+                    <dd>{formatOverhangPct(risk.nonCirculatingOverhangPct)}</dd>
+                  </div>
+                  <div className={styles["drawerFact"]}>
+                    <dt>Mint / Freeze</dt>
+                    <dd>
+                      {authorityText(risk.mintAuthority)} / {authorityText(risk.freezeAuthority)}
+                    </dd>
+                  </div>
+                  <div className={styles["drawerFact"]}>
+                    <dt>GT / RugCheck</dt>
+                    <dd>
+                      {risk.gtScore !== null ? `GT ${Math.round(risk.gtScore)}` : "—"}
+                      {risk.rugCheck !== null
+                        ? risk.rugCheck.dangerCount > 0
+                          ? ` · ${risk.rugCheck.dangerCount} danger`
+                          : risk.rugCheck.warnCount > 0
+                            ? ` · ${risk.rugCheck.warnCount} warn`
+                            : " · Clean"
+                        : ""}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className={styles["riskFlags"]}>
+                  {risk.topNonCirculatingWallet !== null ? (
+                    <span className={styles["riskChip"]}>
+                      Top locked: {risk.topNonCirculatingWallet.label}
+                      {risk.topNonCirculatingWallet.pctOfTotal !== null
+                        ? ` (${risk.topNonCirculatingWallet.pctOfTotal.toFixed(1)}%)`
+                        : ""}
+                    </span>
+                  ) : null}
+                  {risk.flags.map((flag) => (
+                    <span
+                      key={flag}
+                      className={cx(
+                        styles["riskChip"],
+                        risk.severity === "high"
+                          ? styles["riskChipDanger"]
+                          : styles["riskChipWarn"],
+                      )}
+                    >
+                      {flag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className={styles["drawerRight"]}>
@@ -134,9 +208,14 @@ export function HoldingBriefDrawer({ holding, news, colSpan, nowMs = 0 }: Holdin
               <Link href={`${baseHref}?side=sell`} className={styles["decisionBtn"]}>
                 Sell / Trim
               </Link>
-              <Link href={`${baseHref}?leverage=5`} className={styles["decisionBtn"]}>
-                Hedge / Perps
+              <Link href={hedgeHref} className={styles["decisionBtn"]}>
+                Hedge on Perps
               </Link>
+              {risk?.perpHedge !== null && risk?.perpHedge !== undefined ? (
+                <span className={styles["hedgeVenueTag"]}>
+                  {formatShortHedgeBadge(risk.perpHedge)}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/c
 import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import type { NewsArticleWire } from "../markets/intelligence-types";
+import type { PortfolioHoldingRiskWire } from "../portfolio/portfolio-risk-api";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -24,11 +25,12 @@ export interface HoldingsPanelProps {
   readonly summary: PortfolioSummary | null;
   readonly loadError: boolean;
   readonly news?: readonly NewsArticleWire[];
+  readonly riskByMint?: ReadonlyMap<string, PortfolioHoldingRiskWire>;
   readonly nowMs?: number;
 }
 
 export function HoldingsPanel(props: HoldingsPanelProps) {
-  const { connected, summary, loadError, news = [], nowMs = 0 } = props;
+  const { connected, summary, loadError, news = [], riskByMint, nowMs = 0 } = props;
   const [expandedMint, setExpandedMint] = useState<string | null>(null);
   return (
     <section
@@ -65,28 +67,20 @@ export function HoldingsPanel(props: HoldingsPanelProps) {
             <table className={styles["table"]}>
               <thead>
                 <tr>
-                  <th scope="col">Token</th>
-                  <th scope="col" className={styles["num"]}>
-                    Price
-                  </th>
-                  <th scope="col" className={styles["num"]}>
-                    24h
-                  </th>
-                  <th scope="col" className={cx(styles["num"], styles["colHideMd"])}>
-                    7d
-                  </th>
-                  <th scope="col" className={styles["num"]}>
-                    Balance
-                  </th>
-                  <th scope="col" className={styles["num"]}>
-                    Value
-                  </th>
-                  <th scope="col" className={styles["num"]}>
-                    Share
-                  </th>
-                  <th scope="col" className={styles["num"]}>
-                    Action
-                  </th>
+                  {[
+                    ["Token", undefined],
+                    ["Price", styles["num"]],
+                    ["24h", styles["num"]],
+                    ["7d", cx(styles["num"], styles["colHideMd"])],
+                    ["Balance", styles["num"]],
+                    ["Value", styles["num"]],
+                    ["Share", styles["num"]],
+                    ["Action", styles["num"]],
+                  ].map(([label, cls]) => (
+                    <th key={label} scope="col" className={cls}>
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -167,7 +161,13 @@ export function HoldingsPanel(props: HoldingsPanelProps) {
                         </td>
                       </tr>
                       {isOpen ? (
-                        <HoldingBriefDrawer holding={row} news={news} colSpan={8} nowMs={nowMs} />
+                        <HoldingBriefDrawer
+                          holding={row}
+                          news={news}
+                          colSpan={8}
+                          nowMs={nowMs}
+                          risk={riskByMint?.get(row.token.mint) ?? null}
+                        />
                       ) : null}
                     </Fragment>
                   );
