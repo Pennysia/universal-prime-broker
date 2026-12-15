@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type Discovery, discover, type UsableWallet } from "./discover";
+import type { WalletFunding } from "./privy-funding";
 import {
   createWalletStore,
   type WalletMemory,
@@ -35,6 +36,8 @@ export interface WalletAuth {
   readonly openSignIn: (() => void) | null;
   /** Opens Privy's isolated private-key export modal (embedded wallets only). */
   readonly exportKey: (() => Promise<void>) | null;
+  /** Privy fiat card/bank funding actions when signed in with Privy funding enabled. */
+  readonly funding?: WalletFunding | null;
 }
 
 export interface WalletContextValue {

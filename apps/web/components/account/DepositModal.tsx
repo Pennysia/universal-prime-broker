@@ -1,22 +1,66 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
-import styles from "./Account.module.css";
-import { QrSvg } from "./QrSvg";
+import type { CashProvider, FundingOutcome, WalletFunding } from "../../lib/wallet/privy-funding";
+import { WalletContext } from "../../lib/wallet/WalletProvider";
+import { DepositCryptoView } from "./DepositCryptoView";
+import styles from "./DepositModal.module.css";
+import { DepositCashView, DepositIcon, DepositMethodsView } from "./DepositViews";
+import { useCashProviders } from "./use-cash-providers";
+
+export type DepositView = "methods" | "cash" | "crypto";
 
 export interface DepositModalProps {
   readonly open: boolean;
   readonly address: string;
   readonly onClose: () => void;
+  /** Optional funding override (defaults to active Privy `WalletContext.auth.funding`). */
+  readonly funding?: WalletFunding | null;
+  readonly walletName?: string | null;
+  readonly initialView?: DepositView;
 }
 
-/** Accessible `<dialog>` modal showing a pure-SVG QR code and monospace Solana receive address. */
-export function DepositModal({ open, address, onClose }: DepositModalProps) {
+/**
+ * Multi-rail Deposit `<dialog>`: Crypto (Solana QR + copy), Cash (card/Apple Pay/Google Pay via
+ * Privy + Meld/Stripe/MoonPay), and Bank transfer (Bridge / Coming soon). Falls straight to Crypto
+ * when no fiat funding rail is enabled.
+ */
+export function DepositModal({
+  open,
+  address,
+  onClose,
+  funding: fundingProp,
+  walletName: walletNameProp,
+  initialView,
+}: DepositModalProps) {
+  const walletCtx = useContext(WalletContext);
+  const funding = fundingProp !== undefined ? fundingProp : (walletCtx?.auth.funding ?? null);
+  const walletName = walletNameProp ?? walletCtx?.store.get().name ?? "Pennysia wallet";
+  const hasCard = Boolean(funding?.buyWithCard);
+  const hasBank = Boolean(funding?.depositByBank);
+  const hasFiat = hasCard || hasBank;
+
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const timerRef = useRef<number | null>(null);
-  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  const cashBusy = useRef(false);
   const titleId = useId();
+
+  const [view, setView] = useState<DepositView>(initialView ?? (hasFiat ? "methods" : "crypto"));
+  const [motion, setMotion] = useState<"none" | "forward" | "back">("none");
+  const [working, setWorking] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const { providers, refresh, getFresh } = useCashProviders(funding?.cashProviders, open);
+
+  useEffect(() => {
+    if (!open) {
+      setCopied(false);
+      setWorking(false);
+      return;
+    }
+    setView(initialView ?? (hasFiat ? "methods" : "crypto"));
+    setMotion("none");
+  }, [open, hasFiat, initialView]);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -32,36 +76,76 @@ export function DepositModal({ open, address, onClose }: DepositModalProps) {
       }
     }
     return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
+      if (copyTimer.current !== null) {
+        window.clearTimeout(copyTimer.current);
+        copyTimer.current = null;
       }
       if (el.open && typeof el.close === "function") el.close();
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) setCopied(false);
-  }, [open]);
-
   if (!open) return null;
+
+  const go = (next: DepositView) => {
+    setMotion(next === "methods" ? "back" : "forward");
+    setView(next);
+  };
+
+  const runPrivyFlow = async (flow: (() => Promise<FundingOutcome>) | null | undefined) => {
+    if (!flow || cashBusy.current) return;
+    cashBusy.current = true;
+    onClose();
+    await flow().catch(() => "failed" as const);
+    cashBusy.current = false;
+  };
+
+  const onPickProvider = async (provider: CashProvider) => {
+    if (working) return;
+    if (provider.inWindow || !funding?.cashCheckout) {
+      const buyCard = funding?.buyWithCard;
+      if (!buyCard) return;
+      setWorking(true);
+      const fresh = await getFresh();
+      setWorking(false);
+      if (!fresh?.some((item) => item.id === provider.id)) return;
+      void runPrivyFlow(() => buyCard(provider.id));
+      return;
+    }
+    const popup = window.open("", "_blank");
+    if (popup) popup.opener = null;
+    setWorking(true);
+    const res = await funding
+      .cashCheckout(provider.id)
+      .catch(() => ({ ok: false as const, reason: "failed" as const }));
+    setWorking(false);
+    if (!res.ok) {
+      popup?.close();
+      if (res.reason === "unavailable") void refresh();
+      return;
+    }
+    if (popup && !popup.closed) popup.location.href = res.url;
+    else window.location.assign(res.url);
+  };
 
   const onCopy = () => {
     void navigator.clipboard?.writeText(address).then(
       () => {
         setCopied(true);
-        if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-        timerRef.current = window.setTimeout(() => {
+        if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+        copyTimer.current = window.setTimeout(() => {
           setCopied(false);
-          timerRef.current = null;
+          copyTimer.current = null;
         }, 1800);
       },
       () => undefined,
     );
   };
 
+  const heading =
+    view === "methods" ? "Deposit" : view === "cash" ? "Deposit cash" : "Deposit crypto";
+
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: native <dialog> handles Escape via onCancel; click dismisses on backdrop.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: native <dialog> handles Escape via onCancel; backdrop click closes.
     <dialog
       ref={dialogRef}
       open
@@ -77,54 +161,71 @@ export function DepositModal({ open, address, onClose }: DepositModalProps) {
       }}
     >
       <div className={styles["panel"]}>
-        <button type="button" className={styles["close"]} aria-label="Close" onClick={onClose}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-
-        <div>
-          <h2 id={titleId} className={styles["title"]}>
-            Deposit to wallet
-          </h2>
-          <p className={styles["subtitle"]}>
-            Scan the QR code or copy your address to receive funds directly on-chain.
-          </p>
-        </div>
-
-        <div className={styles["qrCard"]}>
-          <div className={styles["qrPlate"]}>
-            <QrSvg value={address} label={`Solana deposit QR code for ${address}`} />
+        <div
+          key={view}
+          className={cx(
+            styles["view"],
+            motion === "forward" && styles["viewForward"],
+            motion === "back" && styles["viewBack"],
+          )}
+        >
+          <div className={styles["head"]}>
+            <div className={styles["headStack"]}>
+              {view !== "methods" && hasFiat ? (
+                <button type="button" className={styles["backBtn"]} onClick={() => go("methods")}>
+                  <DepositIcon size={14}>
+                    <path d="M15 6l-6 6 6 6" />
+                  </DepositIcon>
+                  Back
+                </button>
+              ) : null}
+              <h2 id={titleId} className={styles["title"]}>
+                {heading}
+              </h2>
+              {view === "methods" ? (
+                <p className={styles["destRow"]}>
+                  <span>To {walletName}</span>
+                  <span className={styles["destAddr"]}>
+                    {address.slice(0, 4)}…{address.slice(-4)}
+                  </span>
+                </p>
+              ) : view === "cash" ? (
+                <p className={styles["subtitle"]}>
+                  Choose who processes your card. You&apos;ll set the amount on their page.
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className={styles["closeBtn"]}
+              aria-label="Close"
+              onClick={onClose}
+            >
+              <DepositIcon size={16}>
+                <path d="M6 6l12 12M18 6L6 18" />
+              </DepositIcon>
+            </button>
           </div>
-        </div>
 
-        <div className={styles["addressBox"]}>
-          <span className={styles["addressLabel"]}>Wallet address</span>
-          <code className={styles["monoAddress"]}>{address}</code>
-          <button
-            type="button"
-            className={cx(styles["primaryBtn"], styles["fullWidth"])}
-            onClick={onCopy}
-          >
-            {copied ? "Address copied" : "Copy address"}
-          </button>
-        </div>
-
-        <div className={styles["callout"]} role="note">
-          <span className={styles["calloutTitle"]}>Solana mainnet (SOL &amp; SPL tokens only)</span>
-          <p className={styles["calloutBody"]}>
-            Send only SOL or SPL tokens on Solana mainnet to this address. Assets sent from other
-            networks cannot be recovered.
-          </p>
+          {view === "methods" ? (
+            <DepositMethodsView
+              providers={providers}
+              hasCard={hasCard}
+              hasBank={hasBank}
+              onOpenCrypto={() => go("crypto")}
+              onOpenCash={() => go("cash")}
+              onBankTransfer={() => void runPrivyFlow(funding?.depositByBank)}
+            />
+          ) : view === "cash" ? (
+            <DepositCashView
+              providers={providers}
+              working={working}
+              onPickProvider={(p) => void onPickProvider(p)}
+              onSwitchCrypto={() => go("crypto")}
+            />
+          ) : (
+            <DepositCryptoView address={address} copied={copied} onCopy={onCopy} />
+          )}
         </div>
       </div>
     </dialog>

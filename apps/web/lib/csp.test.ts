@@ -86,6 +86,19 @@ describe("buildCsp", () => {
     expect(directive(withPrivy, "connect-src")).toContain("wss://api.mainnet-beta.solana.com");
     expect(directive(withPrivy, "style-src")).toEqual(["'self'", "'unsafe-inline'"]);
     expect(directive(withPrivy, "frame-ancestors")).toEqual(["'none'"]);
+    expect(directive(withPrivy, "frame-src")).not.toContain("https://js.stripe.com");
+
+    const withFunding = buildCsp(NONCE, false, { privy: true, funding: true });
+    expect(directive(withFunding, "frame-src")).toContain("https://js.stripe.com");
+    expect(directive(withFunding, "frame-src")).toContain("https://crypto.link.com");
+    expect(directive(withFunding, "connect-src")).toContain("https://api.stripe.com");
+    expect(directive(withFunding, "connect-src")).toContain("https://google.com/pay");
+    expect(directive(withFunding, "img-src")).toContain("https://*.stripe.com");
+    expect(directive(withFunding, "script-src")).not.toContain("'unsafe-inline'");
+
+    // Funding origins are never admitted without Privy.
+    const fundingWithoutPrivy = buildCsp(NONCE, false, { privy: false, funding: true });
+    expect(fundingWithoutPrivy).not.toContain("stripe.com");
   });
 });
 

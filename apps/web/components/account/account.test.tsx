@@ -144,18 +144,54 @@ describe("QrSvg", () => {
 });
 
 describe("DepositModal", () => {
-  it("renders accessible dialog with QR, full address, copy button, mainnet callout, and no inline styles", () => {
+  it("opens straight on Crypto QR when no Privy funding is active, and renders multi-rail methods & Cash provider grid when Privy funding is enabled", () => {
     expect(markup(<DepositModal open={false} address={SENDER.wallet} onClose={NOOP} />)).toBe("");
 
-    const html = markup(<DepositModal open address={SENDER.wallet} onClose={NOOP} />);
-    expect(html).toContain("<dialog");
-    expect(html).toContain('aria-modal="true"');
-    expect(html).toContain("Deposit to wallet");
-    expect(html).toContain(SENDER.wallet);
-    expect(html).toContain("Copy address");
-    expect(html).toContain("Solana mainnet (SOL &amp; SPL tokens only)");
-    expect(html).toContain('viewBox="0 0 37 37"');
-    expect(html).not.toMatch(/ style\s*=/);
+    const cryptoOnly = markup(<DepositModal open address={SENDER.wallet} onClose={NOOP} />);
+    expect(cryptoOnly).toContain("<dialog");
+    expect(cryptoOnly).toContain('aria-modal="true"');
+    expect(cryptoOnly).toContain("Deposit crypto");
+    expect(cryptoOnly).toContain(SENDER.wallet.slice(0, 4));
+    expect(cryptoOnly).toContain("Copy address");
+    expect(cryptoOnly).toContain("Solana mainnet only (SOL &amp; SPL tokens).");
+    expect(cryptoOnly).toContain('viewBox="0 0 37 37"');
+    expect(cryptoOnly).not.toMatch(/ style\s*=/);
+
+    const fakeFunding = {
+      environment: "sandbox" as const,
+      buyWithCard: async () => "done" as const,
+      cashProviders: async () => [],
+      cashCheckout: async () => ({ ok: false as const, reason: "unavailable" as const }),
+      depositByBank: null,
+    };
+    const methodsHtml = markup(
+      <DepositModal open address={SENDER.wallet} onClose={NOOP} funding={fakeFunding} />,
+    );
+    expect(methodsHtml).toContain(">Deposit<");
+    expect(methodsHtml).toContain(">Crypto<");
+    expect(methodsHtml).toContain(">Cash<");
+    expect(methodsHtml).toContain("Buy USDC with your card");
+    expect(methodsHtml).toContain(">Bank transfer<");
+    expect(methodsHtml).toContain("Coming soon");
+    expect(methodsHtml).toContain("/brand/providers/stripe.png");
+    expect(methodsHtml).not.toMatch(/ style\s*=/);
+
+    const cashHtml = markup(
+      <DepositModal
+        open
+        address={SENDER.wallet}
+        onClose={NOOP}
+        funding={fakeFunding}
+        initialView="cash"
+      />,
+    );
+    expect(cashHtml).toContain("Deposit cash");
+    expect(cashHtml).toContain(">Stripe<");
+    expect(cashHtml).toContain(">In app<");
+    expect(cashHtml).toContain(">Mercuryo<");
+    expect(cashHtml).toContain(">MoonPay<");
+    expect(cashHtml).toContain("Card · Apple Pay · Google Pay");
+    expect(cashHtml).not.toMatch(/ style\s*=/);
   });
 });
 

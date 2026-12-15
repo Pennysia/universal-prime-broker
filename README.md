@@ -554,6 +554,9 @@ stops the start with a message naming the variable, never its value.
 | `PRIVY_FEE_PAYER_ADDRESS` | unset | Optional Solana base58 fee-payer address used when co-signing Privy-sponsored transactions |
 | `API_ORIGIN` | `http://127.0.0.1:4020` | Where the web sends `/api/*`. Read when the web starts in development, and **fixed at build time** for a production build |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | unset (Wallet Standard only) | Optional Privy App ID (public identifier) enabling email, Google, Apple embedded Solana wallets alongside browser wallets |
+| `NEXT_PUBLIC_CARD_TOPUP` | `on` (when Privy is set) | Privy card / Apple Pay / Google Pay fiat on-ramp inside Deposit (`on` or `off`) |
+| `NEXT_PUBLIC_BANK_DEPOSIT` | `off` (Coming soon) | Privy Bridge bank transfer deposit inside Deposit (`on` or `off`) |
+| `NEXT_PUBLIC_FUNDING_ENV` | `sandbox` | Privy fiat funding mode (`sandbox` for test mode, `production` for live payments) |
 | `UPB_LIVE` | unset | `1` runs the live tests (`pnpm test:live` sets it) |
 
 `.env.example` is checked against the config schema and this table by tests, so they cannot drift.

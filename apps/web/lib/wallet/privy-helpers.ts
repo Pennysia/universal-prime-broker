@@ -6,6 +6,7 @@ import { type Wallet, wallet as walletAddress } from "@upb/core/model/amount";
 import { base58Decode } from "@upb/core/model/base58";
 import type { SignInModalViewProps } from "../../components/wallet/SignInModal";
 import { PRIVY_LOGIN_METHODS } from "./privy-config";
+import type { WalletFunding } from "./privy-funding";
 import {
   isValidSignature,
   mapSignError,
@@ -173,6 +174,7 @@ export interface PrivySnapshot {
     items: readonly SignTransactionItem[],
   ) => Promise<readonly Uint8Array[]>;
   readonly exportKey: (() => Promise<void>) | null;
+  readonly funding?: WalletFunding | null;
 }
 
 export async function submitPrivyEmail(deps: {

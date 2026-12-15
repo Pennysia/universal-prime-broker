@@ -32,16 +32,39 @@ export const PRIVY_CONNECT_HOSTS = [
   "wss://api.mainnet-beta.solana.com",
 ] as const;
 
+/** Stripe / Link origins admitted only when Privy fiat funding is enabled (docs.stripe.com). */
+export const STRIPE_IMAGE_HOSTS = ["https://*.stripe.com", "https://*.link.com"] as const;
+
+export const STRIPE_FRAME_HOSTS = [
+  "https://js.stripe.com",
+  "https://*.js.stripe.com",
+  "https://hooks.stripe.com",
+  "https://crypto.link.com",
+  "https://link.com",
+  "https://*.link.com",
+] as const;
+
+export const STRIPE_CONNECT_HOSTS = [
+  "https://api.stripe.com",
+  "https://crypto.link.com",
+  "https://link.com",
+  "https://*.link.com",
+  "https://google.com/pay",
+] as const;
+
 /** Inbound headers a browser could use to choose its own rate-limit bucket (design 2.6). */
 export const FORWARDING_HEADERS = ["x-forwarded-for", "forwarded", "x-real-ip"] as const;
 
 export interface CspOptions {
   readonly privy?: boolean;
+  readonly funding?: boolean;
 }
 
 export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): string {
   if (!/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(nonce)) throw new RangeError("csp: bad nonce");
   const privy = opts.privy === true;
+  const funding = privy && opts.funding === true;
+  const frameHosts = [...PRIVY_FRAME_HOSTS, ...(funding ? STRIPE_FRAME_HOSTS : [])];
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
     ["script-src", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
@@ -55,6 +78,7 @@ export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): st
       "data:",
       ...IMAGE_HOSTS,
       ...(privy ? PRIVY_IMAGE_HOSTS : []),
+      ...(funding ? STRIPE_IMAGE_HOSTS : []),
     ],
     ["font-src", "'self'"],
     [
@@ -62,11 +86,12 @@ export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): st
       "'self'",
       ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
       ...(privy ? PRIVY_CONNECT_HOSTS : []),
+      ...(funding ? STRIPE_CONNECT_HOSTS : []),
     ],
     ...(privy
       ? ([
-          ["frame-src", ...PRIVY_FRAME_HOSTS],
-          ["child-src", ...PRIVY_FRAME_HOSTS],
+          ["frame-src", ...frameHosts],
+          ["child-src", ...frameHosts],
           ["worker-src", "'self'"],
         ] as [string, ...string[]][])
       : []),

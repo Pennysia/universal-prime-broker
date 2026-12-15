@@ -30,3 +30,50 @@ export function isInAppBrowser(userAgent: string): boolean {
  */
 export const PRIVY_LOGIN_METHODS = ["email", "google", "apple"] as const;
 export const PRIVY_IN_APP_LOGIN_METHODS = ["email", "apple"] as const;
+
+export type PrivyFundingEnv = "sandbox" | "production";
+
+export interface PrivyFundingConfig {
+  readonly cardEnabled: boolean;
+  readonly bankEnabled: boolean;
+  readonly environment: PrivyFundingEnv;
+}
+
+/** Card top-up is enabled by default whenever Privy is configured, unless explicitly `"off"`. */
+export function cardTopUpOn(env: Readonly<Record<string, string | undefined>>): boolean {
+  if (parsePrivyAppId(env["NEXT_PUBLIC_PRIVY_APP_ID"]) === null) return false;
+  return env["NEXT_PUBLIC_CARD_TOPUP"]?.trim().toLowerCase() !== "off";
+}
+
+/** Bank deposit via Bridge stays off (Coming soon) unless explicitly `"on"` with Privy set. */
+export function bankDepositOn(env: Readonly<Record<string, string | undefined>>): boolean {
+  if (parsePrivyAppId(env["NEXT_PUBLIC_PRIVY_APP_ID"]) === null) return false;
+  return env["NEXT_PUBLIC_BANK_DEPOSIT"]?.trim().toLowerCase() === "on";
+}
+
+/** Fails safe to `"sandbox"` unless `NEXT_PUBLIC_FUNDING_ENV` is explicitly `"production"`. */
+export function fundingEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+): PrivyFundingEnv {
+  return env["NEXT_PUBLIC_FUNDING_ENV"]?.trim().toLowerCase() === "production"
+    ? "production"
+    : "sandbox";
+}
+
+/** True when any Privy fiat funding rail (card or bank) is enabled. */
+export function cashFundingOn(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return cardTopUpOn(env) || bankDepositOn(env);
+}
+
+/** Reads Privy fiat funding flags from server/build environment (single authorized reader). */
+export function privyFundingConfig(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): PrivyFundingConfig {
+  return {
+    cardEnabled: cardTopUpOn(env),
+    bankEnabled: bankDepositOn(env),
+    environment: fundingEnvironment(env),
+  };
+}

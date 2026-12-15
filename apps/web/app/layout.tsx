@@ -20,7 +20,7 @@ import { WatchlistButton } from "../components/shell/WatchlistButton";
 import { WalletButton } from "../components/wallet/WalletButton";
 import { ApiProvider } from "../lib/api/ApiProvider";
 import { parseTheme, THEME_COOKIE } from "../lib/ui/theme";
-import { privyAppId } from "../lib/wallet/privy-config";
+import { privyAppId, privyFundingConfig } from "../lib/wallet/privy-config";
 import { PrivyWalletProvider } from "../lib/wallet/privy-lazy";
 import { WalletProvider } from "../lib/wallet/WalletProvider";
 import "../styles/tokens.css";
@@ -37,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [jar, reqHeaders] = await Promise.all([cookies(), headers()]);
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const appId = privyAppId();
+  const fundingConfig = privyFundingConfig();
   const nonce = reqHeaders.get("x-nonce") ?? undefined;
 
   const content = (
@@ -88,7 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <ApiProvider>
           {appId !== null ? (
-            <PrivyWalletProvider appId={appId} nonce={nonce}>
+            <PrivyWalletProvider appId={appId} nonce={nonce} fundingConfig={fundingConfig}>
               {content}
             </PrivyWalletProvider>
           ) : (

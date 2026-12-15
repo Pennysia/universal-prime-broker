@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { PrivySignInProps, PrivySnapshot } from "./privy-bridge";
+import type { PrivyFundingConfig } from "./privy-config";
 import {
   type SignTransactionItem,
   WalletError,
@@ -60,6 +61,7 @@ export function resolvePrivyAuth(
     authError: failed ? LOAD_FAILED : (snapshot?.authError ?? null),
     openSignIn: failed ? retryLoad : (snapshot?.openSignIn ?? (readyTimedOut ? retryLoad : null)),
     exportKey: snapshot?.exportKey ?? null,
+    funding: snapshot?.funding ?? null,
   };
 }
 
@@ -88,11 +90,13 @@ export function toWalletState(snapshot: PrivySnapshot | null): WalletState {
 export function PrivyWalletProvider({
   appId,
   nonce,
+  fundingConfig,
   children,
   load = () => import("./privy-bridge").then((m) => m.PrivySignIn),
 }: {
   readonly appId: string;
   readonly nonce: string | undefined;
+  readonly fundingConfig?: PrivyFundingConfig;
   readonly children: ReactNode;
   readonly load?: () => Promise<SignInComponent>;
 }) {
@@ -203,8 +207,16 @@ export function PrivyWalletProvider({
   );
 
   const signInNode = useMemo(
-    () => (SignInImpl ? <SignInImpl appId={appId} nonce={nonce} onSnapshot={setSnapshot} /> : null),
-    [SignInImpl, appId, nonce],
+    () =>
+      SignInImpl ? (
+        <SignInImpl
+          appId={appId}
+          nonce={nonce}
+          fundingConfig={fundingConfig}
+          onSnapshot={setSnapshot}
+        />
+      ) : null,
+    [SignInImpl, appId, nonce, fundingConfig],
   );
 
   return (

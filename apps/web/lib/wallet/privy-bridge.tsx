@@ -22,7 +22,7 @@ import {
   SignInModalView,
 } from "../../components/wallet/SignInModal";
 import { usePresence } from "../trade/use-popover";
-import { isInAppBrowser } from "./privy-config";
+import { isInAppBrowser, type PrivyFundingConfig } from "./privy-config";
 import {
   buildPrivyConfig,
   CLOSED_PRIVY_MODAL,
@@ -38,6 +38,7 @@ import {
   validSolanaWallet,
 } from "./privy-helpers";
 import { isUserRejection, type SignTransactionItem } from "./store";
+import { usePrivyFunding } from "./use-privy-funding";
 
 export type { PrivySnapshot };
 
@@ -47,20 +48,27 @@ export const NOT_READY_ERROR =
 export interface PrivySignInProps {
   readonly appId: string;
   readonly nonce: string | undefined;
+  readonly fundingConfig?: PrivyFundingConfig | undefined;
   readonly onSnapshot: (snapshot: PrivySnapshot) => void;
 }
 
 /** Privy Solana-only sign-in bridge; loaded lazily and signs exact server bytes only. */
-export function PrivySignIn({ appId, nonce, onSnapshot }: PrivySignInProps) {
+export function PrivySignIn({ appId, nonce, fundingConfig, onSnapshot }: PrivySignInProps) {
   const config = useMemo(() => buildPrivyConfig(nonce), [nonce]);
   return (
     <PrivyProvider appId={appId} config={config}>
-      <PrivyBridge onSnapshot={onSnapshot} />
+      <PrivyBridge fundingConfig={fundingConfig} onSnapshot={onSnapshot} />
     </PrivyProvider>
   );
 }
 
-function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => void }) {
+function PrivyBridge({
+  fundingConfig,
+  onSnapshot,
+}: {
+  readonly fundingConfig?: PrivyFundingConfig | undefined;
+  readonly onSnapshot: (snapshot: PrivySnapshot) => void;
+}) {
   const { ready, authenticated, user, logout } = usePrivy();
   const [authError, setAuthError] = useState<string | null>(null);
   const [modal, setModal] = useState<PrivyModalState>(CLOSED_PRIVY_MODAL);
@@ -105,6 +113,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
   const address = validSolanaWallet(active?.address);
   const embedded = active !== null && isEmbeddedWallet(active);
   const walletName = active ? "Pennysia wallet" : null;
+  const funding = usePrivyFunding(address, user?.email?.address, fundingConfig);
   const latest = useRef({
     login,
     logout,
@@ -221,6 +230,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
       signMessage,
       signAllTransactions,
       exportKey: embedded ? exportKey : null,
+      funding,
     });
   }, [
     ready,
@@ -235,6 +245,7 @@ function PrivyBridge({ onSnapshot }: { onSnapshot: (snapshot: PrivySnapshot) => 
     signMessage,
     signAllTransactions,
     exportKey,
+    funding,
   ]);
 
   const presence = usePresence(modal.open, 240);

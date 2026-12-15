@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { buildCsp, newNonce, stripForwarding } from "./lib/csp";
-import { privyAppId } from "./lib/wallet/privy-config";
+import { cashFundingOn, privyAppId } from "./lib/wallet/privy-config";
 
 // NODE_ENV is a build-time constant here, not configuration (ADR 0002, rules test).
 const dev = process.env.NODE_ENV === "development";
@@ -16,7 +16,8 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.next({ request: { headers } });
   }
   const nonce = newNonce((bytes) => crypto.getRandomValues(bytes));
-  const csp = buildCsp(nonce, dev, { privy: privyAppId() !== null });
+  const privy = privyAppId() !== null;
+  const csp = buildCsp(nonce, dev, { privy, funding: privy && cashFundingOn() });
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
   const response = NextResponse.next({ request: { headers } });

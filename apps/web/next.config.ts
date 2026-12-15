@@ -13,6 +13,14 @@ const DEFAULT_API_ORIGIN = "http://127.0.0.1:4020";
 const apiOrigin = new URL(process.env["API_ORIGIN"]?.trim() || DEFAULT_API_ORIGIN).origin;
 const production = process.env["NODE_ENV"] === "production";
 const privyOn = /^[a-z0-9]{10,64}$/i.test(process.env["NEXT_PUBLIC_PRIVY_APP_ID"]?.trim() ?? "");
+const fundingOn =
+  privyOn &&
+  (process.env["NEXT_PUBLIC_CARD_TOPUP"]?.trim().toLowerCase() !== "off" ||
+    process.env["NEXT_PUBLIC_BANK_DEPOSIT"]?.trim().toLowerCase() === "on");
+
+const paymentPolicy = fundingOn
+  ? 'payment=(self "https://js.stripe.com" "https://crypto.link.com" "https://link.com")'
+  : "payment=()";
 
 const securityHeaders = [
   // Privy OAuth/wallet popups require same-origin-allow-popups; default stays strict same-origin.
@@ -27,7 +35,7 @@ const securityHeaders = [
   {
     key: "Permissions-Policy",
     value: privyOn
-      ? 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=(), publickey-credentials-get=(self "https://auth.privy.io"), publickey-credentials-create=(self "https://auth.privy.io")'
+      ? `accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), ${paymentPolicy}, usb=(), interest-cohort=(), publickey-credentials-get=(self "https://auth.privy.io"), publickey-credentials-create=(self "https://auth.privy.io")`
       : "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()",
   },
   ...(production
