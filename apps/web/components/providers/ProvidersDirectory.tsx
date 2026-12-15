@@ -181,10 +181,7 @@ export function ProvidersDirectory({
             className={cx(styles["dirTab"], section === "venues" && styles["dirTabActive"])}
             onClick={() => selectSection("venues")}
           >
-            <span>All venues</span>
-            <span className={styles["countPill"]}>
-              {totalVisible} {totalVisible === 1 ? "venue" : "venues"}
-            </span>
+            All venues
           </button>
           <span className={styles["dirDivider"]} aria-hidden="true" />
           <button
@@ -221,7 +218,7 @@ export function ProvidersDirectory({
                 : "No live venues match the current filter right now."}
             </div>
           ) : (
-            <>
+            <div className={styles["sections"]}>
               {visibleSpotCategories.map(({ category, members }) => (
                 <section
                   key={category.id}
@@ -256,7 +253,7 @@ export function ProvidersDirectory({
                 liveOnly={liveOnly}
                 view={view}
               />
-            </>
+            </div>
           )}
         </>
       )}

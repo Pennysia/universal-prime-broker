@@ -47,7 +47,10 @@ export function SystemStatusStrip({
           ? "All systems operational"
           : "Partial degradation";
 
+  const totalVenues = PROVIDER_PROFILES.length + directAmmCount + perpsVenueCount;
+
   const items: readonly { readonly label: string; readonly value: string }[] = [
+    { label: "Venues", value: String(totalVenues) },
     {
       label: "Spot",
       value:

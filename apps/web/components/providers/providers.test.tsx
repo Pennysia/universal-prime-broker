@@ -50,6 +50,9 @@ describe("/providers 3-layer hub", () => {
     expect(html).toContain(">All venues<");
     expect(html).toContain(">Track record<");
     expect(html).toContain('aria-label="Live system status"');
+    expect(html).toContain(">Venues<");
+    expect(html.indexOf(">Venues<")).toBeLessThan(html.indexOf(">Spot<"));
+    expect(html).not.toContain("63 venues");
     expect(html).not.toContain("Delivery track record");
     expect(html).toContain('aria-label="Filter providers by category"');
     expect(html).toContain('aria-label="Provider layout"');
