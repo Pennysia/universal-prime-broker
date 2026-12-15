@@ -115,10 +115,6 @@ export function ChartWidgetEmbed({
           referrerPolicy="no-referrer"
           sandbox="allow-scripts allow-same-origin allow-popups"
         />
-        <div className={styles["widgetFoot"]}>
-          <span>Ticker: {tvSymbol}</span>
-          <span>Widget provided by TradingView</span>
-        </div>
       </div>
     );
   }
@@ -156,17 +152,6 @@ export function ChartWidgetEmbed({
         referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-same-origin allow-popups"
       />
-      <div className={styles["widgetFoot"]}>
-        <span>Live on-chain Solana pool</span>
-        <a
-          href={`https://www.geckoterminal.com/solana/pools/${encodeURIComponent(resolvedPool ?? "")}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles["widgetExtLink"]}
-        >
-          Open on GeckoTerminal ↗
-        </a>
-      </div>
     </div>
   );
 }

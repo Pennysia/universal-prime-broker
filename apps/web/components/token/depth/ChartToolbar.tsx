@@ -61,55 +61,57 @@ export function ChartToolbar({
     scopeFallbackReason !== null;
   return (
     <div className={styles["chartToolbar"]}>
-      <div className={styles["toolbarLeft"]}>
-        <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">
-          {CHART_RANGES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={range === option}
-              className={cx(styles["rangeTab"], range === option && styles["rangeTabActive"])}
-              onClick={() => onRangeChange(option)}
-              onPointerEnter={onPreviewRange ? () => onPreviewRange(option) : undefined}
-              onFocus={onPreviewRange ? () => onPreviewRange(option) : undefined}
+      {engine === "pennysia" ? (
+        <div className={styles["toolbarLeft"]}>
+          <div className={styles["rangeTabs"]} role="tablist" aria-label="Chart timeframe">
+            {CHART_RANGES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={range === option}
+                className={cx(styles["rangeTab"], range === option && styles["rangeTabActive"])}
+                onClick={() => onRangeChange(option)}
+                onPointerEnter={onPreviewRange ? () => onPreviewRange(option) : undefined}
+                onFocus={onPreviewRange ? () => onPreviewRange(option) : undefined}
+              >
+                {RANGE_LABELS[option]}
+              </button>
+            ))}
+          </div>
+
+          {onScopeChange !== undefined ? (
+            <fieldset className={styles["scopeGroup"]} aria-label="Chart liquidity scope">
+              <legend className={styles["srOnly"]}>Chart liquidity scope</legend>
+              <button
+                type="button"
+                className={cx(styles["scopeBtn"], scope === "pool" && styles["scopeBtnOn"])}
+                aria-pressed={scope === "pool"}
+                onClick={() => onScopeChange("pool")}
+              >
+                Pool
+              </button>
+              <button
+                type="button"
+                className={cx(styles["scopeBtn"], scope === "all-pools" && styles["scopeBtnOn"])}
+                aria-pressed={scope === "all-pools"}
+                onClick={() => onScopeChange("all-pools")}
+              >
+                All Pools
+              </button>
+            </fieldset>
+          ) : null}
+
+          {showFallback ? (
+            <span
+              className={styles["scopeFallback"]}
+              title={`All Pools unavailable (${scopeFallbackReason}); showing primary pool.`}
             >
-              {RANGE_LABELS[option]}
-            </button>
-          ))}
+              Pool fallback
+            </span>
+          ) : null}
         </div>
-
-        {engine === "pennysia" && onScopeChange !== undefined ? (
-          <fieldset className={styles["scopeGroup"]} aria-label="Chart liquidity scope">
-            <legend className={styles["srOnly"]}>Chart liquidity scope</legend>
-            <button
-              type="button"
-              className={cx(styles["scopeBtn"], scope === "pool" && styles["scopeBtnOn"])}
-              aria-pressed={scope === "pool"}
-              onClick={() => onScopeChange("pool")}
-            >
-              Pool
-            </button>
-            <button
-              type="button"
-              className={cx(styles["scopeBtn"], scope === "all-pools" && styles["scopeBtnOn"])}
-              aria-pressed={scope === "all-pools"}
-              onClick={() => onScopeChange("all-pools")}
-            >
-              All Pools
-            </button>
-          </fieldset>
-        ) : null}
-
-        {showFallback ? (
-          <span
-            className={styles["scopeFallback"]}
-            title={`All Pools unavailable (${scopeFallbackReason}); showing primary pool.`}
-          >
-            Pool fallback
-          </span>
-        ) : null}
-      </div>
+      ) : null}
 
       <div className={styles["toolbarRight"]}>
         <fieldset className={styles["engineGroup"]} data-active={engine}>

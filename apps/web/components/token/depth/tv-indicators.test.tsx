@@ -116,6 +116,7 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     const pennysiaHtml = markup(
       <MultiRangeChart mint={SOL_MINT} symbol="SOL" initialData={sample} />,
     );
+    expect(pennysiaHtml).toContain('aria-label="Chart timeframe"');
     expect(pennysiaHtml).toContain('aria-label="Pennysia chart"');
     expect(pennysiaHtml).toContain('aria-label="TradingView chart"');
     expect(pennysiaHtml).toContain('aria-label="GeckoTerminal chart"');
@@ -134,7 +135,9 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(tvHtml).toContain("<iframe");
     expect(tvHtml).toContain("https://s.tradingview.com/widgetembed/?");
     expect(tvHtml).toContain("BINANCE%3ASOLUSDT");
-    expect(tvHtml).toContain("Widget provided by TradingView");
+    expect(tvHtml).not.toContain("Widget provided by TradingView");
+    expect(tvHtml).not.toContain("Ticker:");
+    expect(tvHtml).not.toContain('aria-label="Chart timeframe"');
     expect(tvHtml).toContain('aria-label="Show orderbook"');
     expect(tvHtml).not.toContain('aria-label="Dot matrix chart"');
     expect(tvHtml).not.toContain(">Circulation<");
@@ -150,7 +153,9 @@ describe("TradingViewChart and MultiRangeChart engine toggle", () => {
     expect(gtHtml).not.toMatch(INLINE_ATTR_RE);
     expect(gtHtml).toContain("<iframe");
     expect(gtHtml).toContain(`https://www.geckoterminal.com/solana/pools/${pool}?`);
-    expect(gtHtml).toContain("Open on GeckoTerminal");
+    expect(gtHtml).not.toContain("Open on GeckoTerminal");
+    expect(gtHtml).not.toContain("Live on-chain Solana pool");
+    expect(gtHtml).not.toContain('aria-label="Chart timeframe"');
     expect(gtHtml).not.toContain('aria-label="Dot matrix chart"');
 
     const unmappedTvHtml = markup(
