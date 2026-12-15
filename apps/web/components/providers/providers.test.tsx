@@ -161,6 +161,71 @@ describe("/providers 3-layer hub", () => {
     expect(offlineCard).toContain(">Offline<");
   });
 
+  it("displays live Verified Fill Reliability from /api/v1/delivery and fails closed on 0 fills", () => {
+    const jupiter = PROVIDER_PROFILES.find((p) => p.id === "jupiter");
+    const raydium = PROVIDER_PROFILES.find((p) => p.id === "raydium");
+    expect(jupiter).toBeDefined();
+    expect(raydium).toBeDefined();
+    if (jupiter === undefined || raydium === undefined) return;
+
+    const filledMetrics = {
+      fillCount: 25,
+      medianLandedVsQuotedBps: 4,
+      beatQuoteRateBps: 9_200,
+      beatQuoteRate: 0.92,
+    };
+    const emptyMetrics = {
+      fillCount: 0,
+      medianLandedVsQuotedBps: null,
+      beatQuoteRateBps: null,
+      beatQuoteRate: null,
+    };
+
+    const cardWithFills = markup(
+      <ProviderCard
+        profile={jupiter}
+        view={{ id: "jupiter", enabled: true, needsKey: false }}
+        delivery={filledMetrics}
+      />,
+    );
+    expect(cardWithFills).toContain("Verified Fill Reliability");
+    expect(cardWithFills).toContain("92.0% beat");
+    expect(cardWithFills).toContain("+4 bps");
+    expect(cardWithFills).toContain("25 fills");
+    expect(cardWithFills).not.toMatch(/ style\s*=/);
+
+    const cardEmpty = markup(
+      <ProviderCard
+        profile={raydium}
+        view={{ id: "raydium", enabled: true, needsKey: false }}
+        delivery={emptyMetrics}
+      />,
+    );
+    expect(cardEmpty).toContain("No fills yet");
+    expect(cardEmpty).toContain("—");
+    expect(cardEmpty).not.toContain("0%");
+    expect(cardEmpty).not.toContain("0.0%");
+
+    const listDir = markup(
+      <ApiProvider>
+        <ProvidersDirectory
+          initialView="list"
+          initialDelivery={{
+            global: filledMetrics,
+            providers: { jupiter: filledMetrics, raydium: emptyMetrics },
+            sinceMs: null,
+          }}
+        />
+      </ApiProvider>,
+    );
+    expect(listDir).toContain("Verified Fill Reliability");
+    expect(listDir).toContain("92.0%");
+    expect(listDir).toContain("+4 bps");
+    expect(listDir).toContain("25 fills");
+    expect(listDir).toContain("No fills yet");
+    expect(listDir).not.toMatch(/ style\s*=/);
+  });
+
   it("maps every spot provider and perps venue to an existing self-hosted brand PNG", () => {
     const dir = join(import.meta.dirname, "../../public/brand/sources");
     for (const id of PROVIDER_ORDER) {

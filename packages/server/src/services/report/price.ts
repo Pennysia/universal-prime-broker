@@ -15,6 +15,7 @@ import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import { withoutSecondCandles } from "@upb/coingecko/plan";
 import { priceFill } from "@upb/coingecko/reference/price-fill";
 import type {
+  CandleSeries,
   CgResult,
   CoinGecko,
   FillToPrice,
@@ -25,13 +26,14 @@ import type {
 import type { Mint, UnixMs } from "@upb/core/model/amount";
 import type { Clock } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
+import { poolShareForFill } from "./pool-share";
 
 /** Longest budget wait the job sits through before giving the row `budget`. */
 export const MAX_BUDGET_WAIT_MS = 120_000;
 
 export type PriceOutcome =
   /** A reference, or a row-level reason (pending, no_pool, stale, ...). */
-  | { kind: "priced"; result: PriceFillResult }
+  | { kind: "priced"; result: PriceFillResult; poolVolumeSharePct: number | null }
   /** The budget refused for now: wait until retryAt and price the same fill again. */
   | { kind: "wait"; retryAt: UnixMs }
   /** The CoinGecko plan failed: the job stops. */
@@ -101,23 +103,32 @@ export function createLegPricer(options: LegPricerOptions): LegPricer {
     async price(fill, ownSwaps, signal) {
       const guard = <T>(fn: () => Promise<CgResult<T>>): Promise<CgResult<T>> =>
         signal?.aborted ? Promise.resolve(aborted) : fn();
+      const usdSeries: CandleSeries[] = [];
+      const observedCandles: typeof coingecko.candles = async (query, priority) => {
+        const res = await guard(() => candles(query, priority));
+        if (res.ok && query.currency === "usd") usdSeries.push(res.value);
+        return res;
+      };
       const input: PriceFillInput = { fill, ownSwaps, pinnedPools };
       const result = await priceFill(input, {
         profile,
         clock,
         pools: (mint, priority) => guard(() => pools(mint, priority)),
-        candles: (query, priority) => guard(() => candles(query, priority)),
+        candles: observedCandles,
         ...(poolTrades === undefined
           ? {}
           : { trades: (query, priority) => guard(() => poolTrades(query, priority)) }),
       });
-      if (result.reference !== null) return { kind: "priced", result };
+      if (result.reference !== null) {
+        const share = poolShareForFill(usdSeries, fill.buy, result.reference);
+        return { kind: "priced", result, poolVolumeSharePct: share };
+      }
       if (result.unpricedReason === "plan_error") return { kind: "plan_error" };
       if (result.unpricedReason === "budget" && result.retryAt !== null) {
         const wait = result.retryAt - clock.now();
         if (wait <= maxWaitMs) return { kind: "wait", retryAt: result.retryAt };
       }
-      return { kind: "priced", result };
+      return { kind: "priced", result, poolVolumeSharePct: null };
     },
   };
 }

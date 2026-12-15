@@ -30,7 +30,7 @@ describe("FillTable", () => {
 
   it("has the columns in order", () => {
     expect(html).toContain(
-      '<th scope="col">Via</th><th scope="col">Pair</th><th scope="col">Time</th><th scope="col">Landed</th><th scope="col">vs market</th><th scope="col">Band</th><th scope="col">Class</th>',
+      '<th scope="col">Via</th><th scope="col">Pair</th><th scope="col">Time</th><th scope="col">Landed</th><th scope="col">vs market</th><th scope="col">Band</th><th scope="col">Pool share</th><th scope="col">Class</th>',
     );
   });
 
@@ -95,5 +95,23 @@ describe("FillTable", () => {
     expect(tones[1]).not.toBe("");
     expect(tones[2]).not.toBe("");
     expect(tones[1]).not.toBe(tones[2]);
+  });
+
+  it("renders poolVolumeSharePct, links oversized fills (>=10%) to /t/[symbol], and shows dash on null", () => {
+    const normal: FillRow = { ...priced, signature: sig(7), poolVolumeSharePct: 3.4 };
+    const oversized: FillRow = { ...priced, signature: sig(8), poolVolumeSharePct: 14.5 };
+    const missing: FillRow = { ...priced, signature: sig(9), poolVolumeSharePct: null };
+    const out = structure(
+      <FillTable rows={[normal, oversized, missing]} selected={null} onOpen={() => {}} />,
+    );
+    const outRows = bodyRows(out);
+    expect(outRows[0]).toContain('<data value="3.4">3.4%</data>');
+    expect(outRows[0]).not.toContain("/t/SOL");
+    expect(outRows[1]).toContain('<data value="14.5">14.5%</data>');
+    expect(outRows[1]).toContain('href="/t/SOL"');
+    expect(outRows[1]).toContain(">Depth →</a>");
+    expect(outRows[2]).toContain('<span title="No pool candle volume available">—</span>');
+    expect(outRows[2]).not.toContain("0%");
+    expect(out).not.toMatch(/ style\s*=/);
   });
 });

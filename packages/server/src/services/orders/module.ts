@@ -14,6 +14,7 @@ import { createBlockhashCache, createRentCache } from "./build/rpc-cache";
 import { createContextBook } from "./context";
 import { createReceiptQueue } from "./receipts";
 import { buildRoute, submitRoute, viewRoute } from "./routes";
+import { attachReceiptPoolShare, createScorecardCache } from "./scorecard";
 import { createSettler } from "./settler";
 import { submitOrder } from "./submit/submit";
 import { viewOf } from "./view";
@@ -79,12 +80,14 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
           ),
         { store: ctx.stores.orders, isOrdersPaused },
       );
+      const scorecards = createScorecardCache(ctx.clock);
       const receipts = createReceiptQueue({
         rpc: ctx.rpc,
         coingecko: ctx.coingecko,
         store: ctx.stores.orders,
         clock: ctx.clock,
         log: ctx.log,
+        scorecards,
       });
       const settler = createSettler({
         store: ctx.stores.orders,
@@ -118,7 +121,10 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         { store: ctx.stores.orders, isOrdersPaused },
       );
       const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
-      const read = viewRoute((id) => api.get(id));
+      const read = viewRoute((id) => {
+        const view = api.get(id);
+        return view === null ? null : attachReceiptPoolShare(view, scorecards.get(id));
+      });
       return {
         routes: [build, submit, read],
         stop: () => settler.stop(),

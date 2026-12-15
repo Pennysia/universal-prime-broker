@@ -6,7 +6,10 @@
 import * as v from "valibot";
 import { MAX_PROTOCOL_FEE_BPS } from "../fees";
 import { MAX_SLIPPAGE_BPS, type UnixMs } from "../model/amount";
+import { type AdminCoinGeckoKeyInfo, AdminCoinGeckoKeyInfoSchema } from "./admin-cg";
 import { CountSchema, picklistOf, text, UnixMsSchema, type WireSchema } from "./primitives";
+
+export type { AdminCoinGeckoKeyInfo } from "./admin-cg";
 
 export const ADMIN_MAX_PROTOCOL_FEE_BPS = MAX_PROTOCOL_FEE_BPS;
 export const ADMIN_MAX_SLIPPAGE_BPS = MAX_SLIPPAGE_BPS;
@@ -113,6 +116,7 @@ export interface AdminSystemInfo {
   rateLimitStoreMode: AdminStoreMode;
   rpcEndpointCount: number;
   coingeckoTier: string;
+  coingeckoKeyInfo?: AdminCoinGeckoKeyInfo | null | undefined;
   totalOrders: number;
   activeOrders: number;
 }
@@ -276,6 +280,7 @@ export const AdminSystemInfoSchema: WireSchema<AdminSystemInfo> = v.strictObject
   rateLimitStoreMode: AdminStoreModeSchema,
   rpcEndpointCount: CountSchema,
   coingeckoTier: text(32),
+  coingeckoKeyInfo: v.optional(v.nullable(AdminCoinGeckoKeyInfoSchema)),
   totalOrders: CountSchema,
   activeOrders: CountSchema,
 });

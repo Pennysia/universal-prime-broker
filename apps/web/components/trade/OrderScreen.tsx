@@ -101,7 +101,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       ) : null}
       {visibleOrder !== null ? <OrderSummary order={visibleOrder} tokens={lookup} /> : null}
       {visibleOrder !== null && visibleOrder.receipt !== null ? (
-        <Receipt row={visibleOrder.receipt.row} />
+        <Receipt row={visibleOrder.receipt.row} provider={visibleOrder.provider} />
       ) : null}
     </div>
   );

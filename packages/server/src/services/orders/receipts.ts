@@ -12,6 +12,7 @@ import type { Clock, Logger } from "@upb/core/model/runtime";
 import type { OrderStore, StoredOrder } from "../../apis";
 import { crashFields } from "../../infra/log";
 import { type ReceiptDeps, readReceipt } from "./receipt";
+import { resolveReceiptPoolVolumeSharePct, type ScorecardCache } from "./scorecard";
 import type { SettlerWork } from "./settler";
 
 export const MAX_READS = 15;
@@ -40,9 +41,14 @@ export interface ReceiptQueue extends SettlerWork {
 }
 
 export function createReceiptQueue(
-  deps: ReceiptDeps & { store: Pick<OrderStore, "get" | "update">; clock: Clock; log: Logger },
+  deps: ReceiptDeps & {
+    store: Pick<OrderStore, "get" | "update">;
+    clock: Clock;
+    log: Logger;
+    scorecards?: ScorecardCache;
+  },
 ): ReceiptQueue {
-  const { store, clock, log } = deps;
+  const { store, clock, log, scorecards } = deps;
   const jobs = new Map<string, Job>();
   let active: Promise<void> | null = null;
 
@@ -69,6 +75,14 @@ export function createReceiptQueue(
       return;
     }
     store.update(order.id, (o) => ({ ...o, receipt: outcome.receipt }));
+    if (scorecards !== undefined && outcome.receipt.row.reference !== null) {
+      const sharePct = await resolveReceiptPoolVolumeSharePct(
+        deps.coingecko,
+        outcome.receipt.row,
+        clock.now(),
+      );
+      scorecards.set(order.id, sharePct, outcome.receipt.row.reference.price.fetchedAt);
+    }
     const { repriceAt } = outcome;
     if (repriceAt === null || job.reprices >= MAX_REPRICES) {
       jobs.delete(job.orderId);

@@ -19,7 +19,14 @@ import { refinedCalls } from "./estimate";
 import { createLegPricer, type LegPricer, type ReportCoinGecko } from "./price";
 import { type OrdersLookup, orderStagesOf, UNSUPPORTED } from "./rows";
 import { screenSwaps } from "./screen";
-import { fillOf, type JobSpec, ownSwapsOf, type PricingState, viewPatch } from "./view";
+import {
+  fillOf,
+  type JobSpec,
+  ownSwapsOf,
+  type PricingState,
+  recordPricedFill,
+  viewPatch,
+} from "./view";
 
 export const MAX_WAITS_PER_FILL = 30;
 export const JOB_TIMEOUT_MS = 15 * 60_000;
@@ -149,13 +156,7 @@ export function startJob(
       );
       if (outcome.kind === "plan_error") return "plan_error";
       if (outcome.kind === "priced") {
-        const r = outcome.result;
-        const ref = r.reference;
-        s.priced[i] =
-          ref === null
-            ? { reference: null, unpricedReason: r.unpricedReason }
-            : { reference: ref, unpricedReason: null, ownTradeInWindow: r.ownTradeInWindow };
-        s.retryAt[i] = ref === null ? r.retryAt : null;
+        recordPricedFill(s, i, outcome.result, outcome.poolVolumeSharePct);
         return "ok";
       }
       if (waits >= MAX_WAITS_PER_FILL) {

@@ -1,5 +1,6 @@
 import { formatPrice } from "@upb/core/format";
 import type { FillRow } from "@upb/core/model/report";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   feeDecimals,
@@ -22,6 +23,7 @@ import { SourceNote } from "../ui/SourceNote";
 import { Unknown } from "../ui/Unknown";
 import { Usd } from "../ui/Usd";
 import styles from "./FillDrawer.module.css";
+import { depthTargetForFill, formatPoolSharePct, isOversizedPoolShare } from "./pool-share";
 
 function Item({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -29,6 +31,37 @@ function Item({ label, children }: { label: ReactNode; children: ReactNode }) {
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+/** Trade notional as % of matched pool OHLCV candle volume; links to `/t/[symbol]` if >= 10%. */
+function PoolShareItem({ row }: { row: FillRow }) {
+  const formatted = formatPoolSharePct(row.poolVolumeSharePct);
+  if (formatted === null) {
+    return (
+      <Item label="Pool share">
+        <Unknown why="No pool candle volume available" />
+      </Item>
+    );
+  }
+  const oversized = isOversizedPoolShare(row.poolVolumeSharePct);
+  const depth = oversized ? depthTargetForFill(row) : null;
+  return (
+    <Item label="Pool share">
+      <span className={styles["share"]}>
+        <data value={String(row.poolVolumeSharePct)}>{formatted}</data>
+        {oversized ? (
+          <Badge tone="warn" title="Trade exceeded 10% of the pool's matched candle volume">
+            Oversized
+          </Badge>
+        ) : null}
+        {depth !== null ? (
+          <Link href={depth.href} className={styles["depthLink"]}>
+            {depth.symbol} depth ladder →
+          </Link>
+        ) : null}
+      </span>
+    </Item>
   );
 }
 
@@ -128,6 +161,7 @@ function Reference({ row }: { row: FillRow }) {
             why={reason === null ? "No dollar price for the bought token" : why}
           />
         </Item>
+        <PoolShareItem row={row} />
         <UsdPrice row={row} />
       </dl>
       <SourceNote source={ref.price.source} evidence={ref.evidence} />

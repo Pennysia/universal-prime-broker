@@ -3,10 +3,11 @@
  * Strict security invariant: NEVER returns, logs, or serializes any secret value, key prefix,
  * or credential URL — only enum status ("configured" | "keyless" | "missing_key") and env var names.
  */
-import type { CoinGecko } from "@upb/coingecko/types";
+import type { CgKeyInfo, CoinGecko, PlanState } from "@upb/coingecko/types";
 import type { Config, KeyedProvider } from "@upb/config/schema";
 import type {
   AdminAuthStatus,
+  AdminCoinGeckoKeyInfo,
   AdminIntegrationItem,
   AdminIntegrationMetrics,
   AdminPolicyRules,
@@ -39,7 +40,7 @@ export interface AdminSnapshotDeps {
   readonly startedAt: UnixMs;
   readonly providers: ProviderRegistry;
   readonly rpc: Pick<Rpc, "counters">;
-  readonly coingecko: Pick<CoinGecko, "plan" | "counters">;
+  readonly coingecko: Pick<CoinGecko, "plan" | "counters" | "keyInfo">;
   readonly orderStore?: Pick<OrderStore, "inFlight">;
   readonly getOrderCounts?: () => AdminOrderCounts;
   readonly getProviderMetrics?: (id: ProviderId) => AdminIntegrationMetrics | null;
@@ -119,6 +120,35 @@ function readOrderCounts(deps: AdminSnapshotDeps): AdminOrderCounts {
   }
 }
 
+function safeCount(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function readCoinGeckoKeyInfo(
+  coingecko: Pick<CoinGecko, "keyInfo">,
+  plan: PlanState,
+): AdminCoinGeckoKeyInfo | null {
+  let info: CgKeyInfo | null = null;
+  try {
+    info = coingecko.keyInfo?.() ?? null;
+  } catch {
+    return null;
+  }
+  if (info === null && plan.state === "resolved") {
+    info = plan.keyInfo ?? null;
+  }
+  if (info === null) return null;
+  return {
+    plan:
+      typeof info.plan === "string" && info.plan.trim().length > 0 ? info.plan.slice(0, 64) : null,
+    rateLimitPerMin: safeCount(info.rateLimitPerMin),
+    monthlyCallCredit: safeCount(info.monthlyCallCredit),
+    currentTotalMonthlyCalls: safeCount(info.currentTotalMonthlyCalls),
+    currentRemainingMonthlyCalls: safeCount(info.currentRemainingMonthlyCalls),
+    observedAt: info.observedAt,
+  };
+}
+
 export function buildAdminSnapshot(deps: AdminSnapshotDeps, now: UnixMs): AdminSnapshot {
   const rules = deps.runtimeConfig.getRules();
   const plan = deps.coingecko.plan();
@@ -132,6 +162,7 @@ export function buildAdminSnapshot(deps: AdminSnapshotDeps, now: UnixMs): AdminS
     rateLimitStoreMode: stores.rateLimitStorePath !== null ? "durable" : "memory",
     rpcEndpointCount: 1 + (deps.config.solana.fallbackRpcUrl !== null ? 1 : 0),
     coingeckoTier: plan.state === "resolved" ? plan.profile.id : deps.config.coingecko.plan,
+    coingeckoKeyInfo: readCoinGeckoKeyInfo(deps.coingecko, plan),
     totalOrders: Math.max(0, counts.totalOrders),
     activeOrders: Math.max(0, counts.activeOrders),
   };

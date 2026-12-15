@@ -21,7 +21,7 @@ export interface AdminServiceOptions {
   readonly startedAt: UnixMs;
   readonly providers: ProviderRegistry;
   readonly rpc: Pick<Rpc, "counters">;
-  readonly coingecko: Pick<CoinGecko, "plan" | "counters">;
+  readonly coingecko: Pick<CoinGecko, "plan" | "counters" | "keyInfo">;
   readonly orderStore?: Pick<OrderStore, "inFlight">;
   readonly getOrderCounts?: () => AdminOrderCounts;
   readonly getProviderMetrics?: (id: ProviderId) => AdminIntegrationMetrics | null;

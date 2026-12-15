@@ -145,4 +145,34 @@ describe("Receipt", () => {
     expect(html).toContain("8.7 bps");
     expect(html).not.toContain("± 15.0 bps");
   });
+
+  it("renders the Execution Scorecard alongside the receipt ladder", () => {
+    const html = markup(
+      <Receipt
+        row={{ ...PAIR_AT_QUOTE, poolVolumeSharePct: 12.5 }}
+        provider="jupiter"
+        initialDelivery={{
+          global: {
+            fillCount: 10,
+            medianLandedVsQuotedBps: 1,
+            beatQuoteRateBps: 9_000,
+            beatQuoteRate: 0.9,
+          },
+          providers: {
+            jupiter: {
+              fillCount: 10,
+              medianLandedVsQuotedBps: 1,
+              beatQuoteRateBps: 9_000,
+              beatQuoteRate: 0.9,
+            },
+          },
+          sinceMs: null,
+        }}
+      />,
+    );
+    expect(html).toContain("Execution Scorecard");
+    expect(html).toContain("12.5%");
+    expect(html).toContain("90.0%");
+    expect(html).not.toMatch(/ style\s*=/);
+  });
 });

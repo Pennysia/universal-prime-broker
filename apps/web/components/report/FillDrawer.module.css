@@ -126,6 +126,26 @@
   gap: var(--space-2);
 }
 
+.share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.depthLink {
+  color: var(--warn);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.depthLink:hover {
+  color: var(--text);
+}
+
 @media (max-width: 640px) {
   .drawer {
     width: 100vw;

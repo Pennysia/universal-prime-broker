@@ -12,7 +12,7 @@ import type { Clock, Logger } from "@upb/core/model/runtime";
 import type { ReportStore } from "../../apis";
 import { JobStopped, untilAborted } from "./abort";
 import type { LegPricer } from "./price";
-import { fillOf, ownSwapsOf, type PricingState, viewPatch } from "./view";
+import { fillOf, ownSwapsOf, type PricingState, recordPricedFill, viewPatch } from "./view";
 
 /** Maximum concurrent pending-row reprice passes across all reports in one process. */
 export const MAX_REPRICE_CONCURRENCY = 2;
@@ -110,11 +110,7 @@ export function createPendingRepricer(
         state.retryAt[i] = r.retryAt;
         continue;
       }
-      state.priced[i] =
-        r.reference === null
-          ? { reference: null, unpricedReason: r.unpricedReason }
-          : { reference: r.reference, unpricedReason: null, ownTradeInWindow: r.ownTradeInWindow };
-      state.retryAt[i] = r.reference === null ? r.retryAt : null;
+      recordPricedFill(state, i, r, outcome.poolVolumeSharePct);
       changed += 1;
     }
     if (changed > 0) {

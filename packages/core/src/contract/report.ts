@@ -168,6 +168,15 @@ export const FillRowSchema: WireSchema<FillRow> = v.object({
   unpricedReason: v.nullable(UnpricedReasonSchema),
   cost: CostSchema,
   flags: v.array(v.picklist(["anomalous", "own_trade_in_window"])),
+  poolVolumeSharePct: v.optional(
+    v.nullable(
+      v.pipe(
+        v.number(),
+        v.finite(),
+        v.check((n) => n > 0, "poolVolumeSharePct must be > 0 or null"),
+      ),
+    ),
+  ),
 });
 
 const TotalSchema: WireSchema<Total> = v.object({ value: UsdE18Schema, rows: CountSchema });

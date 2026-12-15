@@ -1050,6 +1050,73 @@
   font-variant-numeric: tabular-nums;
 }
 
+.gaugeUnavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.gaugeBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gaugeBarRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.gaugeSvg {
+  flex: 1;
+  width: 100%;
+  height: 10px;
+  display: block;
+}
+
+.gaugeTrack {
+  fill: var(--surface-raised);
+}
+
+.gaugeFillUp {
+  fill: var(--positive);
+}
+
+.gaugeFillWarn {
+  fill: var(--warn);
+}
+
+.gaugeFillDown {
+  fill: var(--negative);
+}
+
+.gaugePct {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.gaugeStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.gaugeStats dd {
+  margin: 0;
+}
+
 .alignRight {
   text-align: right;
 }
@@ -1145,7 +1212,8 @@
     padding: var(--space-5);
   }
 
-  .fieldGrid {
+  .fieldGrid,
+  .gaugeStats {
     grid-template-columns: minmax(0, 1fr);
   }
 

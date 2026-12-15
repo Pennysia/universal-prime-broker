@@ -1,4 +1,4 @@
-import type { PlanProfile } from "@upb/coingecko/types";
+import type { CgKeyInfo, PlanProfile } from "@upb/coingecko/types";
 import { parseConfig } from "@upb/config/parse";
 import {
   type AdminSnapshot,
@@ -73,7 +73,7 @@ function postJson(path: string, body: unknown, headers: Record<string, string> =
   });
 }
 
-function createHarness(env: Record<string, string> = {}) {
+function createHarness(env: Record<string, string> = {}, keyInfo: CgKeyInfo | null = null) {
   const clock = fixedClock(1_700_000_000_000);
   const timers = fakeTimers(clock);
   const log = captureLog();
@@ -90,6 +90,7 @@ function createHarness(env: Record<string, string> = {}) {
       profile: RESOLVED_PROFILE,
       resolvedAt: unixMs(1_700_000_000_000),
     }),
+    keyInfo: () => keyInfo,
     counters: () => [
       {
         host: "coins" as const,
@@ -269,6 +270,7 @@ describe("GET /internal/admin/state inventory & zero-secret guarantee", () => {
       rateLimitStoreMode: "memory",
       rpcEndpointCount: 2,
       coingeckoTier: "demo",
+      coingeckoKeyInfo: null,
       totalOrders: 12,
       activeOrders: 2,
     });
@@ -305,6 +307,24 @@ describe("GET /internal/admin/state inventory & zero-secret guarantee", () => {
     expect(byId.get("privy_sponsor")?.authStatus).toBe("configured");
     expect(byId.get("kora_paymaster")?.authStatus).toBe("configured");
     expect(byId.get("web_push_vapid")?.authStatus).toBe("configured");
+  });
+
+  it("exposes live CoinGecko /key quota telemetry on /internal/admin/state when available", async () => {
+    const keyInfo: CgKeyInfo = {
+      plan: "Analyst",
+      rateLimitPerMin: 500,
+      monthlyCallCredit: 500_000,
+      currentTotalMonthlyCalls: 125_000,
+      currentRemainingMonthlyCalls: 375_000,
+      observedAt: unixMs(1_700_000_000_000),
+    };
+    const { router } = createHarness({ INTERNAL_TOKEN: TOKEN }, keyInfo);
+    const res = await router.fetch(
+      new Request(`http://api.test${ADMIN_STATE_PATH}`, { headers: authHeaders() }),
+      PEER,
+    );
+    const snap = await decodeSnapshot(res);
+    expect(snap.system.coingeckoKeyInfo).toEqual(keyInfo);
   });
 });
 

@@ -5,7 +5,7 @@
  * swaps needed to re-price pending rows).
  */
 import type { FillWithSlot } from "@upb/coingecko/reference/prior-trade";
-import type { PlanProfile, PriceFillInput } from "@upb/coingecko/types";
+import type { PlanProfile, PriceFillInput, PriceFillResult } from "@upb/coingecko/types";
 import type { OrderStages, PricedFill } from "@upb/core/fill-row";
 import type { UnixMs, Wallet } from "@upb/core/model/amount";
 import type { ReportView } from "@upb/core/model/report";
@@ -34,6 +34,8 @@ export interface PricingState {
   priced: (PricedFill | null)[];
   /** Per swap: when a pending reference should be final (from priceFill), else null. */
   retryAt: (UnixMs | null)[];
+  /** Per swap: in-memory trade % of matched OHLCV candle USD volume, never persisted to disk. */
+  poolShare?: (number | null)[];
   estimateCalls: number;
   nextPriceAt: UnixMs | null;
   /** The stages of the order a swap was made through (via-UPB rows), looked up per view. */
@@ -64,6 +66,23 @@ export function ownSwapsOf(state: Pick<PricingState, "discovery">): PriceFillInp
   return state.discovery.own;
 }
 
+/** Records one priced fill outcome and its in-memory pool volume share into `state`. */
+export function recordPricedFill(
+  state: PricingState,
+  index: number,
+  result: PriceFillResult,
+  poolVolumeSharePct: number | null = null,
+): void {
+  const ref = result.reference;
+  state.priced[index] =
+    ref === null
+      ? { reference: null, unpricedReason: result.unpricedReason }
+      : { reference: ref, unpricedReason: null, ownTradeInWindow: result.ownTradeInWindow };
+  state.retryAt[index] = ref === null ? result.retryAt : null;
+  if (state.poolShare === undefined) state.poolShare = state.swaps.map(() => null);
+  state.poolShare[index] = ref === null ? null : poolVolumeSharePct;
+}
+
 /** Rows, summary and progress for the current state. */
 export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summary" | "progress"> {
   const solUsd = solUsdObservations(state.priced);
@@ -72,7 +91,9 @@ export function viewPatch(state: PricingState): Pick<ReportView, "rows" | "summa
     if (priced === null) return [];
     const stages = state.orderStages?.(s) ?? null;
     const anomalous = state.anomalous?.has(s.found.swap.signature) ?? false;
-    return [rowFor(s, priced, solUsd, stages, anomalous)];
+    const row = rowFor(s, priced, solUsd, stages, anomalous);
+    const share = state.poolShare?.[i];
+    return [share === undefined ? row : { ...row, poolVolumeSharePct: share }];
   });
   return {
     rows,

@@ -1,4 +1,5 @@
 import type { FillRow } from "@upb/core/model/report";
+import Link from "next/link";
 import {
   classLabel,
   legLabel,
@@ -11,7 +12,9 @@ import { Amount } from "../ui/Amount";
 import { Badge } from "../ui/Badge";
 import { Bps } from "../ui/Bps";
 import { type Column, Table } from "../ui/Table";
+import { Unknown } from "../ui/Unknown";
 import styles from "./FillTable.module.css";
+import { depthTargetForFill, formatPoolSharePct, isOversizedPoolShare } from "./pool-share";
 
 function Status({ row }: { row: FillRow }) {
   if (row.unpricedReason !== null) {
@@ -25,6 +28,35 @@ function Status({ row }: { row: FillRow }) {
   if (cls === null) return <Badge title="No band for this reference">Unbanded</Badge>;
   const tone = cls === "cost" ? "negative" : cls === "improvement" ? "positive" : "neutral";
   return <Badge tone={tone}>{classLabel(cls)}</Badge>;
+}
+
+function PoolShareCell({ row }: { row: FillRow }) {
+  const formatted = formatPoolSharePct(row.poolVolumeSharePct);
+  if (formatted === null) {
+    return <Unknown why="No pool candle volume available" />;
+  }
+  const oversized = isOversizedPoolShare(row.poolVolumeSharePct);
+  const depth = oversized ? depthTargetForFill(row) : null;
+  return (
+    <span className={styles["shareCell"]}>
+      <data value={String(row.poolVolumeSharePct)}>{formatted}</data>
+      {oversized ? (
+        depth !== null ? (
+          <Link
+            href={depth.href}
+            className={styles["depthLink"]}
+            title={`Oversized fill (>= 10% of pool candle volume) — inspect ${depth.symbol} depth ladder`}
+          >
+            Depth →
+          </Link>
+        ) : (
+          <Badge tone="warn" title="Oversized fill (>= 10% of pool candle volume)">
+            Large
+          </Badge>
+        )
+      ) : null}
+    </span>
+  );
 }
 
 function columns(onOpen: (signature: string) => void): Column<FillRow>[] {
@@ -77,6 +109,12 @@ function columns(onOpen: (signature: string) => void): Column<FillRow>[] {
       cell: (row) => (
         <Bps value={row.reference?.bandCentiBps ?? null} band why={vsMarketWhy(row)} />
       ),
+    },
+    {
+      id: "poolShare",
+      header: "Pool share",
+      numeric: true,
+      cell: (row) => <PoolShareCell row={row} />,
     },
     { id: "class", header: "Class", cell: (row) => <Status row={row} /> },
   ];

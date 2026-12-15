@@ -120,6 +120,11 @@ export interface FillRow {
   unpricedReason: UnpricedReason | null;
   cost: FillCost;
   flags: ("anomalous" | "own_trade_in_window")[];
+  /**
+   * In-memory trade USD size as % of matched pool OHLCV candle USD volume; null when candle
+   * volume is absent, <= 0, or units do not match. Never persisted to disk (Rule 13).
+   */
+  poolVolumeSharePct?: number | null | undefined;
 }
 
 /** A sum over rows; a total over no rows is null, never $0.00. */

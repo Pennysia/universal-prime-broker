@@ -3,6 +3,7 @@
 import type { AdminPolicyField, AdminPolicyRules, AdminSystemInfo } from "@upb/core/contract/admin";
 import { cx } from "../../lib/ui/cx";
 import styles from "./AdminConsole.module.css";
+import { CoinGeckoCreditGauge } from "./CoinGeckoCreditGauge";
 import { formatRuleValue } from "./rules-form";
 
 export interface SystemHealthPanelProps {
@@ -95,6 +96,8 @@ export function SystemHealthPanel({
           </div>
         </div>
       </div>
+
+      <CoinGeckoCreditGauge keyInfo={system.coingeckoKeyInfo ?? null} tier={system.coingeckoTier} />
 
       <div className={styles["surfaceCard"]}>
         <div className={styles["cardHeader"]}>

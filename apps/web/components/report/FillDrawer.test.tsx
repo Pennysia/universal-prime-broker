@@ -229,4 +229,30 @@ describe("FillDrawer, the dollar price behind Cost and Fees in USD", () => {
       item("USD age", '<span title="No time for the dollar price">—</span>'),
     );
   });
+
+  it("shows Pool share % and links oversized fills (>=10%) to /t/[symbol], never 0% when missing", () => {
+    const missing = structure(
+      <FillDrawer row={{ ...upb, poolVolumeSharePct: null }} onClose={() => {}} />,
+    );
+    expect(missing).toContain(
+      item("Pool share", '<span title="No pool candle volume available">—</span>'),
+    );
+    expect(missing).not.toContain("0%");
+
+    const normal = structure(
+      <FillDrawer row={{ ...upb, poolVolumeSharePct: 4.2 }} onClose={() => {}} />,
+    );
+    expect(normal).toContain('<data value="4.2">4.2%</data>');
+    expect(normal).not.toContain("Oversized");
+    expect(normal).not.toContain('href="/t/SOL"');
+
+    const oversized = structure(
+      <FillDrawer row={{ ...upb, poolVolumeSharePct: 18.6 }} onClose={() => {}} />,
+    );
+    expect(oversized).toContain('<data value="18.6">18.6%</data>');
+    expect(oversized).toContain("Oversized");
+    expect(oversized).toContain('href="/t/SOL"');
+    expect(oversized).toContain("SOL depth ladder →");
+    expect(oversized).not.toMatch(/ style\s*=/);
+  });
 });

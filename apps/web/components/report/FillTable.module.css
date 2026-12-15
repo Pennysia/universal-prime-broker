@@ -22,3 +22,24 @@
   color: var(--accent);
   text-decoration-color: var(--border-strong);
 }
+
+.shareCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.depthLink {
+  color: var(--warn);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.depthLink:hover {
+  color: var(--text);
+}
