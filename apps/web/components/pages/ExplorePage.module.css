@@ -39,7 +39,7 @@
 .sectionTabs {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -59,10 +59,10 @@
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.15;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
@@ -77,7 +77,7 @@
 .sectionDivider {
   flex: none;
   width: 1px;
-  height: 22px;
+  height: 16px;
   background: var(--border-strong);
 }
 
@@ -550,16 +550,16 @@
   }
 
   .sectionTabs {
-    gap: 20px;
+    gap: 18px;
     padding-bottom: 2px;
   }
 
   .sectionTab {
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
   }
 
   .sectionDivider {
-    height: 18px;
+    height: 15px;
   }
 
   .sectionArrowBtn {
