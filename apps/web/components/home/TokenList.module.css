@@ -12,9 +12,9 @@
 .row {
   display: grid;
   grid-template-columns:
-    28px 34px minmax(195px, 1.85fr) minmax(88px, 0.94fr) minmax(72px, 0.84fr) minmax(70px, 0.82fr)
-    minmax(68px, 0.8fr) minmax(74px, 0.84fr) minmax(68px, 0.8fr) minmax(74px, 0.84fr)
-    minmax(82px, 0.88fr) minmax(64px, 0.74fr) minmax(90px, 0.94fr);
+    28px minmax(230px, 2.25fr) minmax(78px, 0.78fr) minmax(72px, 0.84fr) minmax(70px, 0.84fr)
+    minmax(68px, 0.82fr) minmax(74px, 0.86fr) minmax(68px, 0.82fr) minmax(74px, 0.86fr)
+    minmax(82px, 0.9fr) minmax(64px, 0.76fr) minmax(90px, 0.96fr);
   column-gap: var(--space-4);
   align-items: center;
   min-height: 64px;
@@ -95,6 +95,19 @@
   color: var(--text);
 }
 
+.tokenHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.rank {
+  flex: none;
+  width: 24px;
+  text-align: left;
+}
+
 .token {
   position: relative;
   isolation: isolate;
@@ -105,7 +118,7 @@
   min-height: 58px;
 }
 
-.token > :first-child {
+.token > :not(.tokenSpark) {
   position: relative;
   z-index: 2;
   pointer-events: none;
@@ -115,8 +128,8 @@
   position: absolute;
   top: 50%;
   left: auto;
-  right: 4px;
-  width: min(calc(100% - 46px), 216px);
+  right: -4px;
+  width: min(calc(100% - 76px), 260px);
   height: 58px;
   transform: translateY(-50%);
   display: block;
@@ -128,11 +141,11 @@
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 0, 0, 0.08) 16%,
-    rgba(0, 0, 0, 0.36) 38%,
-    rgba(0, 0, 0, 0.82) 58%,
-    #000 72%,
-    #000 80%,
+    rgba(0, 0, 0, 0.12) 12%,
+    rgba(0, 0, 0, 0.44) 30%,
+    rgba(0, 0, 0, 0.86) 48%,
+    #000 62%,
+    #000 78%,
     rgba(0, 0, 0, 0.68) 88%,
     rgba(0, 0, 0, 0.22) 95%,
     transparent 100%
@@ -140,11 +153,11 @@
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 0, 0, 0.08) 16%,
-    rgba(0, 0, 0, 0.36) 38%,
-    rgba(0, 0, 0, 0.82) 58%,
-    #000 72%,
-    #000 80%,
+    rgba(0, 0, 0, 0.12) 12%,
+    rgba(0, 0, 0, 0.44) 30%,
+    rgba(0, 0, 0, 0.86) 48%,
+    #000 62%,
+    #000 78%,
     rgba(0, 0, 0, 0.68) 88%,
     rgba(0, 0, 0, 0.22) 95%,
     transparent 100%
@@ -157,7 +170,7 @@
   display: flex;
   flex-direction: column;
   width: fit-content;
-  max-width: calc(100% - 44px);
+  max-width: calc(100% - 80px);
   min-width: 0;
   pointer-events: none;
 }
@@ -170,30 +183,30 @@
 .namesOverSpark::before {
   content: "";
   position: absolute;
-  inset: -6px -56px -6px -6px;
+  inset: -6px -64px -6px -8px;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--bg) 90%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 72%, transparent) 46%,
-    color-mix(in srgb, var(--bg) 38%, transparent) 72%,
-    color-mix(in srgb, var(--bg) 12%, transparent) 88%,
+    color-mix(in srgb, var(--bg) 94%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 88%, transparent) calc(100% - 64px),
+    color-mix(in srgb, var(--bg) 56%, transparent) calc(100% - 36px),
+    color-mix(in srgb, var(--bg) 20%, transparent) calc(100% - 14px),
     transparent 100%
   );
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 50%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0%, #000 50%, transparent 100%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 60px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 60px), transparent 100%);
 }
 
 .rows .row:hover .namesOverSpark::before {
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--surface) 90%, transparent) 0%,
-    color-mix(in srgb, var(--surface) 72%, transparent) 46%,
-    color-mix(in srgb, var(--surface) 38%, transparent) 72%,
-    color-mix(in srgb, var(--surface) 12%, transparent) 88%,
+    color-mix(in srgb, var(--surface) 94%, transparent) 0%,
+    color-mix(in srgb, var(--surface) 88%, transparent) calc(100% - 64px),
+    color-mix(in srgb, var(--surface) 56%, transparent) calc(100% - 36px),
+    color-mix(in srgb, var(--surface) 20%, transparent) calc(100% - 14px),
     transparent 100%
   );
 }
@@ -332,8 +345,8 @@
 
   .row {
     grid-template-columns:
-      28px 34px minmax(190px, 1.85fr) minmax(88px, 0.94fr) minmax(72px, 0.84fr) minmax(70px, 0.82fr)
-      minmax(68px, 0.8fr) minmax(74px, 0.84fr) minmax(68px, 0.8fr) minmax(74px, 0.84fr);
+      28px minmax(220px, 2.25fr) minmax(78px, 0.78fr) minmax(72px, 0.84fr) minmax(70px, 0.84fr)
+      minmax(68px, 0.82fr) minmax(74px, 0.86fr) minmax(68px, 0.82fr) minmax(74px, 0.86fr);
   }
 }
 
@@ -343,7 +356,7 @@
   }
 
   .row {
-    grid-template-columns: 28px 34px minmax(185px, 1.85fr) minmax(88px, 1.05fr) minmax(76px, 0.9fr);
+    grid-template-columns: 28px minmax(210px, 2.2fr) minmax(78px, 0.86fr) minmax(74px, 0.86fr);
   }
 }
 
@@ -353,20 +366,43 @@
   }
 
   .row {
-    grid-template-columns: 28px minmax(146px, 1.85fr) minmax(76px, 1fr) minmax(66px, 0.88fr);
+    grid-template-columns: 28px minmax(150px, 2.05fr) minmax(74px, 0.92fr) minmax(66px, 0.86fr);
     column-gap: var(--space-2);
     padding: 0 var(--space-2);
   }
 
+  .names {
+    max-width: calc(100% - 44px);
+  }
+
   .token .tokenSpark {
     left: auto;
-    right: 4px;
-    width: min(calc(100% - 44px), 156px);
+    right: -2px;
+    width: min(calc(100% - 42px), 176px);
     height: 50px;
   }
 
   .namesOverSpark::before {
-    inset: -6px -34px -6px -6px;
+    inset: -6px -44px -6px -6px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 94%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 88%, transparent) calc(100% - 44px),
+      color-mix(in srgb, var(--bg) 52%, transparent) calc(100% - 22px),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 40px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 40px), transparent 100%);
+  }
+
+  .rows .row:hover .namesOverSpark::before {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--surface) 94%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 88%, transparent) calc(100% - 44px),
+      color-mix(in srgb, var(--surface) 52%, transparent) calc(100% - 22px),
+      transparent 100%
+    );
   }
 
   .bookmark {

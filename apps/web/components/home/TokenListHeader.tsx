@@ -64,27 +64,29 @@ export function TokenListHeader({
   return (
     <div className={cx(styles["row"], styles["head"])}>
       <span aria-hidden="true" />
-      <span className={styles["hideSm"]}>
-        {onResetSort !== undefined ? (
-          <button
-            type="button"
-            className={cx(
-              styles["sortBtn"],
-              styles["rankSortBtn"],
-              sort === null && styles["sortBtnActive"],
-            )}
-            aria-label="Reset sort to default order"
-            title="Reset to default order"
-            onClick={onResetSort}
-          >
-            <span>#</span>
-            <SortTriangles dir={sort === null ? "asc" : null} />
-          </button>
-        ) : (
-          "#"
-        )}
+      <span className={styles["tokenHead"]}>
+        <span className={cx(styles["rank"], styles["hideSm"])}>
+          {onResetSort !== undefined ? (
+            <button
+              type="button"
+              className={cx(
+                styles["sortBtn"],
+                styles["rankSortBtn"],
+                sort === null && styles["sortBtnActive"],
+              )}
+              aria-label="Reset sort to default order"
+              title="Reset to default order"
+              onClick={onResetSort}
+            >
+              <span>#</span>
+              <SortTriangles dir={sort === null ? "asc" : null} />
+            </button>
+          ) : (
+            "#"
+          )}
+        </span>
+        <span>Token</span>
       </span>
-      <span>Token</span>
       <SortHead col="price" sort={sort} onSort={onSort} />
       {hasLaunchpad ? (
         <span className={styles["end"]}>Safety</span>
