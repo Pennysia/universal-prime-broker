@@ -269,3 +269,9 @@
     min-height: 240px;
   }
 }
+
+@media (max-width: 760px) {
+  .head {
+    padding-inline: var(--space-3);
+  }
+}
