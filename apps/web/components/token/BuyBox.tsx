@@ -5,7 +5,7 @@ import type { MetaView } from "@upb/core/contract/meta";
 import type { TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import type { RankedBy } from "@upb/core/rank";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { TokenMarketData } from "../../lib/market/catalog";
 import { computeOrderUsd } from "../../lib/market/token-intel";
 import type { LivePriceStreamSnapshot } from "../../lib/market/useLivePriceStream";
@@ -19,7 +19,7 @@ import { type PickerWallet, WalletPicker } from "../wallet/WalletPicker";
 import styles from "./BuyBox.module.css";
 import { BuyBoxDetails } from "./BuyBoxDetails";
 import { BuyBoxDriftBanner, BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
-import { LEVERAGE_MIN, LeverageButton, LeveragePanel } from "./LeverageControl";
+import { LEVERAGE_MIN, LeverageButton, LeverageScale } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
 import { PreTradeAlertsStrip } from "./PreTradeAlertsStrip";
 import { SpotAmountWell } from "./SpotAmountWell";
@@ -79,6 +79,7 @@ export function BuyBox(props: BuyBoxProps) {
     perp,
   } = props;
   const [levOpen, setLevOpen] = useState(false);
+  const levBtnRef = useRef<HTMLElement | null>(null);
   const levPanelId = useId();
   const leverage = perp?.leverage ?? LEVERAGE_MIN;
   const maxLeverage = perp?.maxLeverage ?? LEVERAGE_MIN;
@@ -105,14 +106,13 @@ export function BuyBox(props: BuyBoxProps) {
   const vsMarketCentiBps = isSpot ? (offer?.vsMarket.costCentiBps ?? null) : null;
   const handleDriftRefresh = () => {
     props.onTouch();
-    if (props.onRefreshQuote !== undefined) props.onRefreshQuote();
-    else props.onAction("requote");
+    (props.onRefreshQuote ?? (() => props.onAction("requote")))();
   };
 
-  const handleSide = (next: TradeSide) => {
-    if (next === side || locked) return;
+  const toggleSide = () => {
+    if (locked) return;
     props.onTouch();
-    props.onSideChange(next);
+    props.onSideChange(side === "buy" ? "sell" : "buy");
   };
 
   const counterPicker = (compact: boolean) => (
@@ -155,7 +155,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segBuy"]}
             aria-pressed={side === "buy"}
             disabled={locked}
-            onClick={() => handleSide(side === "buy" ? "sell" : "buy")}
+            onClick={toggleSide}
           >
             Buy/Long
           </button>
@@ -164,7 +164,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segSell"]}
             aria-pressed={side === "sell"}
             disabled={locked}
-            onClick={() => handleSide(side === "buy" ? "sell" : "buy")}
+            onClick={toggleSide}
           >
             Sell/Short
           </button>
@@ -176,6 +176,7 @@ export function BuyBox(props: BuyBoxProps) {
           open={levOpen}
           disabled={locked}
           controlsId={levPanelId}
+          buttonRef={levBtnRef}
           onToggle={() => setLevOpen((open) => !open)}
           onChange={(next) => perp?.setLeverage(next)}
           onClose={() => setLevOpen(false)}
@@ -183,10 +184,11 @@ export function BuyBox(props: BuyBoxProps) {
       </div>
 
       {levOpen && perp !== undefined ? (
-        <LeveragePanel
+        <LeverageScale
           id={levPanelId}
           value={leverage}
           max={maxLeverage}
+          buttonRef={levBtnRef}
           onChange={perp.setLeverage}
           onClose={() => setLevOpen(false)}
         />
@@ -205,18 +207,20 @@ export function BuyBox(props: BuyBoxProps) {
 
       {isSpot ? (
         <>
-          <SpotAmountWell
-            side={side}
-            payToken={payToken}
-            amount={inputs.amount}
-            locked={locked}
-            connected={connected}
-            balances={balances}
-            marketByMint={activeMarket}
-            counterPicker={counterPicker(false)}
-            onAmountChange={props.onAmountChange}
-            onTouch={props.onTouch}
-          />
+          {!levOpen ? (
+            <SpotAmountWell
+              side={side}
+              payToken={payToken}
+              amount={inputs.amount}
+              locked={locked}
+              connected={connected}
+              balances={balances}
+              marketByMint={activeMarket}
+              counterPicker={counterPicker(false)}
+              onAmountChange={props.onAmountChange}
+              onTouch={props.onTouch}
+            />
+          ) : null}
 
           {live.drift !== null ? (
             <BuyBoxDriftBanner
@@ -262,6 +266,7 @@ export function BuyBox(props: BuyBoxProps) {
           side={side}
           leverage={leverage}
           collateralUsd={perp.collateralUsd}
+          hideMarginCard={levOpen}
           previews={perp.previews}
           selectedVenue={perp.selectedVenue}
           guardrails={perp.guardrails}
@@ -272,10 +277,7 @@ export function BuyBox(props: BuyBoxProps) {
           execState={perp.execState}
           onCollateralChange={perp.setCollateralUsd}
           onSelectVenue={perp.setSelectedVenue}
-          onConnect={() => {
-            if (props.onConnect) props.onConnect();
-            else props.onAction("connect");
-          }}
+          onConnect={() => (props.onConnect ? props.onConnect() : props.onAction("connect"))}
           onSubmitOrder={perp.submitOrder}
           onDeposit={perp.depositMargin}
           onWithdraw={perp.withdrawMargin}
