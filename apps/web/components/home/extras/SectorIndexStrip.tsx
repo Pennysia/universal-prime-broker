@@ -15,31 +15,31 @@ export const MARKET_SECTORS: readonly SectorDefinition[] = [
   {
     id: "core-l1",
     label: "Core L1",
-    href: "/category/tokens",
+    href: "/explore?cat=token",
     symbols: ["SOL"],
   },
   {
     id: "stablecoins",
     label: "Stablecoins",
-    href: "/category/stables",
+    href: "/explore?cat=stable",
     symbols: ["USDC", "USDT"],
   },
   {
     id: "defi",
     label: "DeFi",
-    href: "/category/tokens",
+    href: "/explore?cat=token",
     symbols: ["JUP", "RAY", "JTO", "PYTH"],
   },
   {
     id: "liquid-staking",
     label: "Liquid Staking",
-    href: "/category/lsts",
+    href: "/explore?cat=lst",
     symbols: ["mSOL"],
   },
   {
     id: "memecoins",
     label: "Memecoins",
-    href: "/category/memes",
+    href: "/explore?cat=meme",
     symbols: ["BONK", "WIF"],
   },
 ];

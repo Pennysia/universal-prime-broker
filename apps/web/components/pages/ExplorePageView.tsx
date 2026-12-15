@@ -18,6 +18,7 @@ import {
 } from "../home/TokenList";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
 import type { LaunchpadToken } from "../markets/types";
+import { ExploreCategoryStats } from "./ExploreCategoryStats";
 import { ExploreFeedCards } from "./ExploreFeedCards";
 import styles from "./ExplorePage.module.css";
 import { ExploreToolbar } from "./ExploreToolbar";
@@ -154,6 +155,8 @@ export function ExplorePageView({
         }}
         onVerifiedOnly={toggleVerified}
       />
+
+      <ExploreCategoryStats category={category} allTokens={catalog} matchingTokens={visible} />
 
       <div className={cx(styles["frame"], view === "grid" && styles["frameGrid"])}>
         {shown.length === 0 ? (

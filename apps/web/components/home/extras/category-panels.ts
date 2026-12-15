@@ -185,7 +185,7 @@ export function buildCategoryRows(tokens: readonly EnrichedToken[]): CategoryPan
     return {
       id: cat.id,
       label: cat.label,
-      href: `/category/${cat.slug}`,
+      href: `/explore?cat=${cat.id}`,
       members,
       leaders,
       change24h: weightedChange(members),

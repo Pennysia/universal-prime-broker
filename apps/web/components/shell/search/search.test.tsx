@@ -51,17 +51,17 @@ describe("searchCatalog", () => {
 
   it("matches categories across all 8 types, liquidity providers, and all six quick routes", () => {
     const stables = searchCatalog("stablecoins");
-    expect(stables.categories.some((c) => c.href === "/category/stablecoin")).toBe(true);
+    expect(stables.categories.some((c) => c.href === "/explore?cat=stable")).toBe(true);
 
     const stocks = searchCatalog("mag7");
-    expect(stocks.categories.some((c) => c.href === "/category/stock")).toBe(true);
+    expect(stocks.categories.some((c) => c.href === "/explore?cat=stock")).toBe(true);
 
     const wrapped = searchCatalog("wrapped");
-    expect(wrapped.categories.some((c) => c.href === "/category/wrapped")).toBe(true);
+    expect(wrapped.categories.some((c) => c.href === "/explore?cat=wrapped")).toBe(true);
 
     const commodity = searchCatalog("gold");
-    expect(commodity.categories.some((c) => c.href === "/category/commodity")).toBe(true);
-    expect(searchCatalog("gainers").categories.some((c) => c.href === "/category/gainers")).toBe(
+    expect(commodity.categories.some((c) => c.href === "/explore?cat=commodity")).toBe(true);
+    expect(searchCatalog("gainers").categories.some((c) => c.href === "/ranking#gainers")).toBe(
       true,
     );
 

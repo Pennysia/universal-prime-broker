@@ -64,61 +64,65 @@ export const PRIMARY_TABS = [
 
 export const DISCOVER_TABS = [
   { href: "/screener", label: "Screener" },
-  { href: "/category/trending", label: "Trending" },
-  { href: "/category/hot", label: "Hot" },
-  { href: "/category/gainers", label: "Top Gainers" },
+  { href: "/ranking#trending", label: "Trending" },
+  { href: "/ranking#gainers", label: "Top Gainers" },
+  { href: "/ranking#losers", label: "Top Losers" },
   { href: "/new-tokens", label: "Newly Listed" },
 ] as const;
 
 export const TYPE_TABS = TOKEN_CATEGORIES.map((category) => ({
-  href: `/category/${category.slug}`,
+  href: `/explore?cat=${category.id}`,
   label: category.label,
 }));
 
 const CATEGORY_HREF: Readonly<Record<TokenCategory, string>> = {
-  token: "/category/token",
-  stable: "/category/stablecoin",
-  wrapped: "/category/wrapped",
-  lst: "/category/lst",
-  meme: "/category/meme",
-  stock: "/category/stock",
-  fund: "/category/fund",
-  commodity: "/category/commodity",
+  token: "/explore?cat=token",
+  stable: "/explore?cat=stable",
+  wrapped: "/explore?cat=wrapped",
+  lst: "/explore?cat=lst",
+  meme: "/explore?cat=meme",
+  stock: "/explore?cat=stock",
+  fund: "/explore?cat=fund",
+  commodity: "/explore?cat=commodity",
 };
 
 const SLUG_TO_HREF: Readonly<Record<string, string>> = {
-  token: "/category/token",
-  tokens: "/category/token",
-  stablecoin: "/category/stablecoin",
-  stablecoins: "/category/stablecoin",
-  stables: "/category/stablecoin",
-  wrapped: "/category/wrapped",
-  lst: "/category/lst",
-  lsts: "/category/lst",
-  "liquid-staking": "/category/lst",
-  meme: "/category/meme",
-  memes: "/category/meme",
-  stock: "/category/stock",
-  stocks: "/category/stock",
-  fund: "/category/fund",
-  funds: "/category/fund",
-  commodity: "/category/commodity",
-  commodities: "/category/commodity",
+  token: "/explore?cat=token",
+  tokens: "/explore?cat=token",
+  stable: "/explore?cat=stable",
+  stablecoin: "/explore?cat=stable",
+  stablecoins: "/explore?cat=stable",
+  stables: "/explore?cat=stable",
+  wrapped: "/explore?cat=wrapped",
+  lst: "/explore?cat=lst",
+  lsts: "/explore?cat=lst",
+  "liquid-staking": "/explore?cat=lst",
+  meme: "/explore?cat=meme",
+  memes: "/explore?cat=meme",
+  stock: "/explore?cat=stock",
+  stocks: "/explore?cat=stock",
+  fund: "/explore?cat=fund",
+  funds: "/explore?cat=fund",
+  commodity: "/explore?cat=commodity",
+  commodities: "/explore?cat=commodity",
 };
 
-/** Maps a route pathname (canonical, legacy alias, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
+/** Maps a route pathname (`/explore`, `/ranking`, `/markets`, `/news`, or `/t/[symbol]`) to the active tab href. */
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
+  if (path === "/ranking" || path.startsWith("/ranking/")) return "/ranking#trending";
   if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
   if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
   if (path === "/news" || path.startsWith("/news/")) return "/news";
-  if (path === "/category/trending") return "/category/trending";
-  if (path === "/category/hot") return "/category/hot";
-  if (path === "/category/gainers" || path === "/category/top-gainers") return "/category/gainers";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
   const cat = /^\/category\/([^/]+)/.exec(path);
-  if (cat?.[1]) return SLUG_TO_HREF[cat[1].toLowerCase()] ?? null;
+  if (cat?.[1]) {
+    const key = cat[1].toLowerCase();
+    if (key === "trending" || key === "hot") return "/ranking#trending";
+    if (key === "gainers" || key === "top-gainers") return "/ranking#gainers";
+    return SLUG_TO_HREF[key] ?? null;
+  }
   const tok = /^\/t\/([^/]+)/.exec(path);
   if (!tok?.[1]) return null;
   try {

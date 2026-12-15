@@ -274,12 +274,12 @@ describe("HomePage", () => {
       "Top Gainers",
       "Newly Listed",
       'width="28"',
-      ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
-        (slug) => `href="/category/${slug}"`,
+      ...["token", "stable", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
+        (id) => `href="/explore?cat=${id}"`,
       ),
       "Mag 7 bundle",
-      'href="/category/stock#bundle-mag7"',
-      'href="/category/token#bundle"',
+      'href="/explore?cat=stock#bundle-mag7"',
+      'href="/explore?cat=token#bundle"',
       ">Explore tokens<",
       'href="/explore"',
       "Show more markets",

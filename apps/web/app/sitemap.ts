@@ -1,6 +1,5 @@
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { MetadataRoute } from "next";
-import { CATEGORY_PAGES, categoryHref } from "../components/pages/category-slugs";
 import { PROVIDER_PROFILES, providerPath, tokenPath } from "../lib/providers/catalog";
 
 const SITE_ORIGIN = "https://pennysia.com";
@@ -37,12 +36,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: route.priority,
   }));
 
-  const categoryEntries: MetadataRoute.Sitemap = CATEGORY_PAGES.map((category) => ({
-    url: `${SITE_ORIGIN}${categoryHref(category.slug)}`,
-    changeFrequency: "hourly",
-    priority: 0.8,
-  }));
-
   const tokenEntries: MetadataRoute.Sitemap = REVIEWED_TOKENS.map((token) => ({
     url: `${SITE_ORIGIN}${tokenPath(token.symbol)}`,
     changeFrequency: "hourly",
@@ -55,5 +48,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...categoryEntries, ...tokenEntries, ...providerEntries];
+  return [...staticEntries, ...tokenEntries, ...providerEntries];
 }

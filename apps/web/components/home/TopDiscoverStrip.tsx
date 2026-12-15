@@ -227,14 +227,14 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
       <div className={styles["grid"]}>
         <ReviewedDiscoverCard
           title="Hot"
-          href="/category/hot"
+          href="/ranking#trending"
           iconKind="hot"
           metric="mcap"
           rows={hot}
         />
         <ReviewedDiscoverCard
           title="Top Gainers"
-          href="/category/gainers"
+          href="/ranking#gainers"
           iconKind="gainers"
           metric="change"
           rows={gainers}

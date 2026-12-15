@@ -154,7 +154,7 @@ export function MarketsDiscoverStrip({
         <TokenDiscoverCard
           title="Trending"
           moreLabel="All trending →"
-          moreHref="/category/trending"
+          moreHref="/ranking#trending"
           tokens={trending}
           loading={loadingUniverse}
           emptyText="No trending tokens available right now."
@@ -163,7 +163,7 @@ export function MarketsDiscoverStrip({
         <TokenDiscoverCard
           title="Hot"
           moreLabel="All hot →"
-          moreHref="/category/hot"
+          moreHref="/ranking#gainers"
           tokens={hot}
           loading={loadingUniverse}
           emptyText="No hot movers available right now."

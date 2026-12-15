@@ -119,10 +119,10 @@ describe("SectorIndexStrip", () => {
     expect(html).toContain("Solana Sectors");
     expect(html).toContain("Core L1");
     expect(html).toContain("Liquid Staking");
-    expect(html).toContain('href="/category/tokens"');
-    expect(html).toContain('href="/category/stables"');
-    expect(html).toContain('href="/category/lsts"');
-    expect(html).toContain('href="/category/memes"');
+    expect(html).toContain('href="/explore?cat=token"');
+    expect(html).toContain('href="/explore?cat=stable"');
+    expect(html).toContain('href="/explore?cat=lst"');
+    expect(html).toContain('href="/explore?cat=meme"');
     expect(html).toContain("—");
     expect(html).not.toMatch(/ style\s*=/);
   });
@@ -209,8 +209,8 @@ describe("CategoryCards, TokenCard, and TrustSection", () => {
       "Best",
       "Worst",
       "Furthest from $1",
-      ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
-        (slug) => `href="/category/${slug}"`,
+      ...["token", "stable", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
+        (id) => `href="/explore?cat=${id}"`,
       ),
     ]) {
       expect(html).toContain(s);
@@ -272,7 +272,7 @@ describe("BundleCards", () => {
     ]);
 
     // Mag 7 equal-weighted: (1.5 + 2.5 + 0.5 + 3.0 + 5.0 + 2.0 - 0.5) / 7 = 2.0%
-    expect(bundles[0]?.href).toBe("/category/stock#bundle-mag7");
+    expect(bundles[0]?.href).toBe("/explore?cat=stock#bundle-mag7");
     expect(bundles[0]?.members.map((m) => m.symbol)).toEqual([
       "AAPLx",
       "MSFTx",
@@ -286,13 +286,13 @@ describe("BundleCards", () => {
     expect(bundles[0]?.spark24h).not.toBeNull();
 
     // Token bundle (top 5 priced: SOL 4, JUP 8, RAY 4, JTO 2, PYTH -2 => avg 3.2%)
-    expect(bundles[1]?.href).toBe("/category/token#bundle");
+    expect(bundles[1]?.href).toBe("/explore?cat=token#bundle");
     expect(bundles[1]?.members).toHaveLength(5);
     expect(bundles[1]?.change24hPct).toBeCloseTo(3.2, 5);
 
     // Meme bundle (BONK -6, WIF -2 => avg -4.0%)
     const meme = bundles.find((b) => b.id === "meme");
-    expect(meme?.href).toBe("/category/meme#bundle");
+    expect(meme?.href).toBe("/explore?cat=meme#bundle");
     expect(meme?.change24hPct).toBeCloseTo(-4.0, 5);
 
     expect(bundleCompareHref(["SOL", "USDC"])).toBe("/compare?tokens=SOL,USDC");
@@ -310,10 +310,10 @@ describe("BundleCards", () => {
       "7 tokens",
       "24 Hours price",
       "See bundle ›",
-      'href="/category/stock#bundle-mag7"',
+      'href="/explore?cat=stock#bundle-mag7"',
       'aria-label="Next bundles"',
       ...["Token", "Wrapped", "LST", "Meme", "Stock"].map((n) => `${n} bundle`),
-      ...["token", "wrapped", "lst", "meme", "stock"].map((n) => `href="/category/${n}#bundle"`),
+      ...["token", "wrapped", "lst", "meme", "stock"].map((n) => `href="/explore?cat=${n}#bundle"`),
     ]) {
       expect(html).toContain(s);
     }
@@ -344,14 +344,7 @@ describe("PWA manifest, robots, and sitemap", () => {
     const entries = sitemap();
     const urls = new Set(entries.map((entry) => entry.url));
 
-    for (const path of [
-      "/",
-      "/report",
-      "/compare",
-      ...["token", "stablecoin", "wrapped", "lst", "meme", "stock", "fund", "commodity"].map(
-        (slug) => `/category/${slug}`,
-      ),
-    ]) {
+    for (const path of ["/", "/explore", "/ranking", "/report", "/compare"]) {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
     expect(urls.has("https://pennysia.com/swap")).toBe(false);

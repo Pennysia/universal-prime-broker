@@ -235,13 +235,17 @@ describe("Explore tokens page (/explore)", () => {
     }
     expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
-    // Explore tokens heading sits underneath the 4 highlight cards and above the category capsules.
+    // Explore tokens heading -> category capsules -> category status figures -> token grid.
     expect(gridHtml.indexOf('aria-label="Top 3 token highlights"')).toBeLessThan(
       gridHtml.indexOf("<h1>Explore tokens</h1>"),
     );
     expect(gridHtml.indexOf("<h1>Explore tokens</h1>")).toBeLessThan(
       gridHtml.indexOf('aria-label="Filter tokens by category"'),
     );
+    expect(gridHtml.indexOf('aria-label="Filter tokens by category"')).toBeLessThan(
+      gridHtml.indexOf('aria-label="Category figures"'),
+    );
+    expect(gridHtml).toContain("Combined market cap");
     expect(gridHtml).not.toMatch(/ style\s*=/);
 
     const listHtml = markup(

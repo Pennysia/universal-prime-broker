@@ -151,7 +151,7 @@ export function MarketTodayCard({
         <ul className={styles["types"]} aria-label="Each category's move today">
           {CORE_CATS.map((cat) => (
             <li key={cat.id}>
-              <Link href={`/category/${cat.slug}`} className={styles["typeChip"]} prefetch={false}>
+              <Link href={`/explore?cat=${cat.id}`} className={styles["typeChip"]} prefetch={false}>
                 <span>{cat.label}</span>
                 <ChangeBadge value={categoryIndex(tokens, cat.id).change24h} variant="arrow" />
               </Link>

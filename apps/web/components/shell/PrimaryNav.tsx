@@ -20,9 +20,9 @@ export interface PrimaryNavProps {
 
 const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set([
   "/explore",
-  "/category/trending",
-  "/category/hot",
-  "/category/gainers",
+  "/ranking#trending",
+  "/ranking#gainers",
+  "/ranking#losers",
   "/new-tokens",
 ]);
 
@@ -72,7 +72,10 @@ export function PrimaryNav({
   const pathname = pathnameProp === undefined ? hookPath : pathnameProp;
   const active = resolveNavActive(pathname);
   const exploreActive =
-    active !== null && (EXPLORE_ACTIVE_HREFS.has(active) || active.startsWith("/category/"));
+    active !== null &&
+    (EXPLORE_ACTIVE_HREFS.has(active) ||
+      active.startsWith("/explore?") ||
+      active.startsWith("/ranking"));
   const tradeActive = Boolean(pathname?.startsWith("/t/"));
   const profileActive = pathname === "/portfolio";
   const bottom = variant === "bottom";

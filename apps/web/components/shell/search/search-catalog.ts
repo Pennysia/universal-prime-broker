@@ -2,6 +2,7 @@ import { TOKEN_CATEGORIES, type TokenCategory } from "../../../lib/market/catalo
 
 export interface SearchCategoryEntry {
   readonly slug: string;
+  readonly href: string;
   readonly label: string;
   readonly about: string;
   readonly keywords: readonly string[];
@@ -28,24 +29,28 @@ const CATEGORY_KEYWORDS: Readonly<Record<TokenCategory, readonly string[]>> = {
 export const SEARCH_CATEGORIES: readonly SearchCategoryEntry[] = [
   {
     slug: "trending",
+    href: "/ranking#trending",
     label: "Trending",
     about: "Reviewed Solana tokens ranked by 24-hour spot volume",
     keywords: ["volume", "popular", "active", "feed"],
   },
   {
     slug: "hot",
+    href: "/ranking#gainers",
     label: "Hot",
     about: "Non-stable Solana tokens with the largest 24-hour moves",
     keywords: ["movers", "losers", "volatile"],
   },
   {
     slug: "gainers",
+    href: "/ranking#gainers",
     label: "Top Gainers",
     about: "Non-stable Solana tokens ranked by largest 24-hour price gains",
     keywords: ["gainers", "top-gainers", "winners", "rising", "green"],
   },
   ...TOKEN_CATEGORIES.map((category) => ({
     slug: category.slug,
+    href: `/explore?cat=${encodeURIComponent(category.id)}`,
     label: category.label,
     about: category.about,
     keywords: CATEGORY_KEYWORDS[category.id],
@@ -103,5 +108,11 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
     label: "New Tokens",
     description: "Recently launched Solana token discovery",
     keywords: ["launches", "fresh", "new", "listings"],
+  },
+  {
+    href: "/ranking",
+    label: "Rankings",
+    description: "Top 10 Trending, Gainers, Losers, and Newly Listed by category",
+    keywords: ["ranking", "rankings", "leaderboard", "top 10", "gainers", "losers", "trending"],
   },
 ];

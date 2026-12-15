@@ -150,6 +150,19 @@ function sortByExplicit(tokens: readonly EnrichedToken[], sort: ExploreSort): En
   return [...tokens].sort(compareByMcapSolFirst);
 }
 
+const CAT_ALIAS: Readonly<Record<string, ExploreCategoryFilter>> = {
+  tokens: "token",
+  stablecoin: "stable",
+  stablecoins: "stable",
+  stables: "stable",
+  lsts: "lst",
+  "liquid-staking": "lst",
+  memes: "meme",
+  stocks: "stock",
+  funds: "fund",
+  commodities: "commodity",
+};
+
 /** Parses `/explore?tab=...&cat=...&verified=1` into validated feed, category, and verified state. */
 export function parseExploreUrl(search: string): {
   readonly feed: ExploreFeedTab;
@@ -158,11 +171,12 @@ export function parseExploreUrl(search: string): {
 } {
   const qs = new URLSearchParams(search);
   const rawTab = (qs.get("tab") ?? "").toLowerCase();
-  const rawCat = (qs.get("cat") ?? "").toLowerCase();
+  const rawCat = (qs.get("cat") ?? qs.get("category") ?? "").toLowerCase();
+  const normalizedCat = CAT_ALIAS[rawCat] ?? rawCat;
   const rawVerified = (qs.get("verified") ?? "").toLowerCase();
   return {
     feed: FEED_SET.has(rawTab) ? (rawTab as ExploreFeedTab) : "all",
-    category: CAT_SET.has(rawCat) ? (rawCat as ExploreCategoryFilter) : "all",
+    category: CAT_SET.has(normalizedCat) ? (normalizedCat as ExploreCategoryFilter) : "all",
     verifiedOnly: rawVerified === "1" || rawVerified === "true",
   };
 }

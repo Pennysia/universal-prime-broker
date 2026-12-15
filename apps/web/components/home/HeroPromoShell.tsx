@@ -76,13 +76,13 @@ export function resolveHeroPromos(
       tone: moversTone,
       headline: "Top movers",
       description: "Biggest 24h gainers & losers",
-      href: "/category/gainers",
+      href: "/ranking#gainers",
     },
     {
       tone: "teal",
       headline: "Trending & pools",
       description: "Active Solana on-chain liquidity",
-      href: "/category/trending",
+      href: "/ranking#trending",
     },
     {
       tone: "orange",

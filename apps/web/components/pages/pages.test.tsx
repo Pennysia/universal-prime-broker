@@ -3,7 +3,6 @@ import { lamports, raw, unixMs, wallet } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import BookmarksPage from "../../app/bookmarks/page";
-import CategoryPage, { generateMetadata as categoryMetadata } from "../../app/category/[slug]/page";
 import ComparePage from "../../app/compare/page";
 import PortfolioPage from "../../app/portfolio/page";
 import sitemap from "../../app/sitemap";
@@ -17,16 +16,9 @@ import {
   perpManageHref,
 } from "../account/perps-account-api";
 import { BookmarksView } from "./BookmarksView";
-import { CategoryView } from "./CategoryView";
 import { CompareView, parseCompareSymbols } from "./CompareView";
-import {
-  CATEGORY_PAGES,
-  filterCategoryTokens,
-  MAG7_SYMBOLS,
-  resolveCategorySlug,
-  sortCategoryTokens,
-} from "./category-slugs";
 import { buildTokensCsv } from "./csv-export";
+import { ExplorePageView } from "./ExplorePageView";
 import { PortfolioView } from "./PortfolioView";
 import { buildPortfolioSummary, holdingUsdValue, SOL_MINT } from "./portfolio-math";
 import { TokenTableList } from "./TokenTableList";
@@ -387,111 +379,38 @@ describe("/bookmarks page", () => {
   });
 });
 
-describe("/category/[slug] pages", () => {
-  it("resolves all 11 canonical slugs and backward-compatible aliases, and rejects unknown slugs", () => {
-    const canonical = [
-      "trending",
-      "hot",
-      "gainers",
-      "token",
-      "stablecoin",
-      "wrapped",
-      "lst",
-      "meme",
-      "stock",
-      "fund",
-      "commodity",
-    ];
-    expect(CATEGORY_PAGES.map((p) => p.slug)).toEqual(canonical);
-    for (const slug of canonical) {
-      expect(resolveCategorySlug(slug)?.slug).toBe(slug);
-    }
-
-    const aliases: readonly [string, string][] = [
-      ["top-gainers", "gainers"],
-      ["tokens", "token"],
-      ["stables", "stablecoin"],
-      ["stablecoins", "stablecoin"],
-      ["memes", "meme"],
-      ["lsts", "lst"],
-      ["liquid-staking", "lst"],
-      ["stocks", "stock"],
-      ["funds", "fund"],
-      ["commodities", "commodity"],
-    ];
-    for (const [alias, expected] of aliases) {
-      expect(resolveCategorySlug(alias)?.slug).toBe(expected);
-    }
-    expect(resolveCategorySlug("unknown-category")).toBeNull();
-  });
-
-  it("sorts missing values last when ranking category tokens", () => {
-    const enriched = enrichTokens(REVIEWED_TOKENS, SAMPLE_MARKET);
-    const def = resolveCategorySlug("trending");
-    expect(def).not.toBeNull();
-    if (def !== null) {
-      const sorted = sortCategoryTokens(filterCategoryTokens(def, enriched), "volume");
-      expect(sorted[0]?.symbol).toBe("USDC");
-      expect(sorted[1]?.symbol).toBe("SOL");
-      expect(sorted[2]?.symbol).toBe("JUP");
-      expect(sorted.at(-1)?.volume24hUsd).toBeNull();
-    }
-  });
-
-  it("renders canonical and alias category pages with stats, bundle anchors, and zero inline styles", async () => {
-    const renderCat = async (slug: string) =>
-      markup(
-        <ApiProvider>{await CategoryPage({ params: Promise.resolve({ slug }) })}</ApiProvider>,
-      );
-
-    expectAll(await renderCat("tokens"), [
-      "<h1>Token</h1>",
+describe("/explore category stats and sitemap", () => {
+  it("renders category figures and bundle cards directly inside /explore without separate category pages", () => {
+    const stockHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialCategory="stock" initialMarket={SAMPLE_MARKET} />
+      </ApiProvider>,
+    );
+    expectAll(stockHtml, [
+      'aria-label="Category figures"',
       "Combined market cap",
-      'id="bundle"',
-      "Export CSV",
-      'href="/t/SOL"',
-    ]);
-    expectAll(await renderCat("stock"), [
-      "<h1>Stock</h1>",
+      "24h volume",
+      "Listed tokens",
       'id="bundle-mag7"',
       "Mag 7 bundle",
       'id="bundle"',
-      'href="/compare?tokens=',
-      ...MAG7_SYMBOLS.map((sym) => `href="/t/${sym}"`),
     ]);
 
-    const stableHtml = await renderCat("stablecoin");
-    expectAll(stableHtml, ["<h1>Stablecoin</h1>"]);
+    const stableHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialCategory="stable" initialMarket={SAMPLE_MARKET} />
+      </ApiProvider>,
+    );
+    expectAll(stableHtml, ['aria-label="Category figures"', "Fiat-pegged settlement assets"]);
     expect(stableHtml).not.toContain('id="bundle"');
-    expectAll(await renderCat("fund"), ["<h1>Fund</h1>", 'href="/t/JLP"']);
-    expectAll(await renderCat("commodity"), ["<h1>Commodity</h1>", 'href="/t/GLDx"']);
-    expectAll(await renderCat("trending"), [
-      "<h1>Trending</h1>",
-      'href="/category/stablecoin"',
-      'href="/category/stock"',
-    ]);
-
-    const def = resolveCategorySlug("hot");
-    expect(def).not.toBeNull();
-    if (def !== null) {
-      const hotHtml = markup(
-        <ApiProvider>
-          <CategoryView category={def} initialMarket={SAMPLE_MARKET} />
-        </ApiProvider>,
-      );
-      expectAll(hotHtml, ["<h1>Hot</h1>", "$185.50"]);
-    }
-
-    const meta = await categoryMetadata({ params: Promise.resolve({ slug: "unknown" }) });
-    expect(meta.title).toContain("Category not found");
   });
 
-  it("includes all 11 category pages and all reviewed tokens in sitemap.ts", () => {
+  it("includes /explore, /ranking, and all reviewed tokens in sitemap.ts without /category/ routes", () => {
     const urls = new Set(sitemap().map((entry) => entry.url));
     expect(REVIEWED_TOKENS.length).toBeGreaterThanOrEqual(67);
-    for (const cat of CATEGORY_PAGES) {
-      expect(urls.has(`https://pennysia.com/category/${cat.slug}`)).toBe(true);
-    }
+    expect(urls.has("https://pennysia.com/explore")).toBe(true);
+    expect(urls.has("https://pennysia.com/ranking")).toBe(true);
+    expect([...urls].some((u) => u.includes("/category/"))).toBe(false);
     for (const token of REVIEWED_TOKENS) {
       expect(urls.has(`https://pennysia.com/t/${encodeURIComponent(token.symbol)}`)).toBe(true);
     }

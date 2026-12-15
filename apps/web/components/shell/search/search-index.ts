@@ -197,7 +197,7 @@ export function searchCatalog(
       kind: "category",
       label: c.label,
       sublabel: c.about,
-      href: `/category/${encodeURIComponent(c.slug)}`,
+      href: c.href,
       badge: "Category",
       score,
     }),

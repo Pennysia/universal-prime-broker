@@ -467,8 +467,8 @@ describe("TopDiscoverStrip", () => {
     const html = markup(<TopDiscoverStrip tokens={tokens} initialNewTokens={SAMPLE_NEW_TOKENS} />);
     hasAll(html, [
       'aria-label="Discover markets"',
-      'href="/category/hot"',
-      'href="/category/gainers"',
+      'href="/ranking#trending"',
+      'href="/ranking#gainers"',
       'href="/new-tokens"',
       ">Hot<",
       ">Top Gainers<",

@@ -129,7 +129,7 @@ export function TokenAboutPanel({
             <dd className={styles["factStack"]}>
               <span>
                 {inType.rank !== null ? `#${inType.rank} of ${inType.total} in ` : "In "}
-                <Link href={`/category/${category.slug}`} className={styles["link"]}>
+                <Link href={`/explore?cat=${category.id}`} className={styles["link"]}>
                   {category.label}
                 </Link>
               </span>
@@ -164,7 +164,7 @@ export function TokenAboutPanel({
           <div className={styles["factRow"]}>
             <dt>Category</dt>
             <dd>
-              <Link href={`/category/${category.slug}`} className={styles["link"]}>
+              <Link href={`/explore?cat=${category.id}`} className={styles["link"]}>
                 {category.label}
               </Link>
             </dd>

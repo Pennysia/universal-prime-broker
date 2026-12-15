@@ -130,20 +130,24 @@ describe("percentage bigint math and fail-closed helpers", () => {
     expect(counterTokenFor(USDC, REVIEWED_TOKENS)?.symbol).toBe("SOL");
     expect(counterTokenFor(SOL, REVIEWED_TOKENS, JUP.mint)?.symbol).toBe("JUP");
 
-    expect(categoryMetaFor("SOL")).toMatchObject({ slug: "token", label: "Token" });
-    expect(categoryMetaFor("USDC")).toMatchObject({ slug: "stablecoin", label: "Stablecoin" });
-    expect(categoryMetaFor("cbBTC")).toMatchObject({ slug: "wrapped", label: "Wrapped" });
-    expect(categoryMetaFor("mSOL")).toMatchObject({ slug: "lst", label: "LST" });
-    expect(categoryMetaFor("BONK")).toMatchObject({ slug: "meme", label: "Meme" });
-    expect(categoryMetaFor("AAPLx")).toMatchObject({ slug: "stock", label: "Stock" });
-    expect(categoryMetaFor("JLP")).toMatchObject({ slug: "fund", label: "Fund" });
-    expect(categoryMetaFor("GLDx")).toMatchObject({ slug: "commodity", label: "Commodity" });
+    for (const [sym, slug, label] of [
+      ["SOL", "token", "Token"],
+      ["USDC", "stablecoin", "Stablecoin"],
+      ["cbBTC", "wrapped", "Wrapped"],
+      ["mSOL", "lst", "LST"],
+      ["BONK", "meme", "Meme"],
+      ["AAPLx", "stock", "Stock"],
+      ["JLP", "fund", "Fund"],
+      ["GLDx", "commodity", "Commodity"],
+    ] as const) {
+      expect(categoryMetaFor(sym)).toMatchObject({ slug, label });
+    }
 
-    expect(bundleLinkFor("SOL", categoryMetaFor("SOL"), 12)?.href).toBe("/category/token#bundle");
-    expect(bundleLinkFor("AAPLx", categoryMetaFor("AAPLx"), 12)?.href).toBe(
-      "/category/stock#bundle-mag7",
-    );
-    expect(bundleLinkFor("SPYx", categoryMetaFor("SPYx"), 12)?.href).toBe("/category/stock#bundle");
+    const bundleHref = (sym: string, n: number) =>
+      bundleLinkFor(sym, categoryMetaFor(sym), n)?.href;
+    expect(bundleHref("SOL", 12)).toBe("/explore?cat=token#bundle");
+    expect(bundleHref("AAPLx", 12)).toBe("/explore?cat=stock#bundle-mag7");
+    expect(bundleHref("SPYx", 12)).toBe("/explore?cat=stock#bundle");
     expect(bundleLinkFor("USDC", categoryMetaFor("USDC"), 7)).toBeNull();
     expect(bundleLinkFor("JLP", categoryMetaFor("JLP"), 1)).toBeNull();
   });
@@ -152,16 +156,12 @@ describe("percentage bigint math and fail-closed helpers", () => {
 describe("TokenPickerDialog", () => {
   it("filters tokens by symbol, name, mint, category, and held balances", () => {
     const held = new Set<string>([USDC.mint]);
-    expect(filterPickerTokens(REVIEWED_TOKENS, "sol", "all", held).map((t) => t.symbol)).toContain(
-      "SOL",
-    );
-    expect(
-      filterPickerTokens(REVIEWED_TOKENS, BONK.mint, "all", held).map((t) => t.symbol),
-    ).toEqual(["BONK"]);
-    expect(filterPickerTokens(REVIEWED_TOKENS, "", "held", held).map((t) => t.symbol)).toEqual([
-      "USDC",
-    ]);
-    expect(filterPickerTokens(REVIEWED_TOKENS, "", "stable", held).map((t) => t.symbol)).toEqual([
+    const syms = (q: string, cat: "all" | "held" | "stable") =>
+      filterPickerTokens(REVIEWED_TOKENS, q, cat, held).map((t) => t.symbol);
+    expect(syms("sol", "all")).toContain("SOL");
+    expect(syms(BONK.mint, "all")).toEqual(["BONK"]);
+    expect(syms("", "held")).toEqual(["USDC"]);
+    expect(syms("", "stable")).toEqual([
       "USDC",
       "USDT",
       "PYUSD",

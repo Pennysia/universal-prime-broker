@@ -19,7 +19,7 @@ export function TokenBreadcrumb({ symbol, name }: TokenBreadcrumbProps) {
       <span className={styles["crumbSep"]} aria-hidden="true">
         ›
       </span>
-      <Link href={`/category/${category.slug}`} className={styles["crumbLink"]} prefetch={false}>
+      <Link href={`/explore?cat=${category.id}`} className={styles["crumbLink"]} prefetch={false}>
         {category.label}
       </Link>
       <span className={styles["crumbSep"]} aria-hidden="true">
