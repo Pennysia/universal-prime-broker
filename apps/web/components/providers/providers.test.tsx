@@ -1,6 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { PROVIDER_ORDER } from "@upb/core/model/offer";
 import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
 import { markup } from "../../lib/ui/testing";
+import { PERPS_LOGO_FILE, PROVIDER_LOGO_FILE } from "../ui/ProviderLogo";
+import { DIRECT_SOLANA_AMMS, PERPS_VENUE_META } from "./ExecutionLayers";
 import { ProvidersDirectory } from "./ProvidersDirectory";
 import { buildProvidersUrl, parseProvidersUrl } from "./ProvidersToolbar";
 
@@ -84,5 +89,29 @@ describe("/providers 3-layer hub", () => {
     expect(perpsOnlyHtml).not.toContain("Direct on-chain Solana AMMs");
     expect(perpsOnlyHtml).not.toContain("Raydium CPMM");
     expect(perpsOnlyHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("maps every spot provider, direct AMM, and perps venue to an existing self-hosted brand PNG", () => {
+    const dir = join(import.meta.dirname, "../../public/brand/sources");
+    for (const id of PROVIDER_ORDER) {
+      const file = PROVIDER_LOGO_FILE[id];
+      expect(file, `spot provider ${id}`).toBeDefined();
+      expect(existsSync(join(dir, `${file}.png`)), `${file}.png`).toBe(true);
+    }
+    for (const venue of PERPS_VENUE_META) {
+      const file = PERPS_LOGO_FILE[venue.id];
+      expect(file, `perps venue ${venue.id}`).toBeDefined();
+      expect(existsSync(join(dir, `${file}.png`)), `${file}.png`).toBe(true);
+    }
+    for (const amm of DIRECT_SOLANA_AMMS) {
+      const file =
+        amm.logoProvider !== undefined
+          ? PROVIDER_LOGO_FILE[amm.logoProvider]
+          : amm.logoVenue !== undefined
+            ? PERPS_LOGO_FILE[amm.logoVenue]
+            : undefined;
+      expect(file, `direct AMM ${amm.id}`).toBeDefined();
+      expect(existsSync(join(dir, `${file}.png`)), `${file}.png`).toBe(true);
+    }
   });
 });

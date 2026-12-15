@@ -14,6 +14,7 @@ export { PERPS_VENUE_META };
 interface DirectAmmInfo {
   readonly id: string;
   readonly logoProvider?: ProviderId;
+  readonly logoVenue?: string;
   readonly name: string;
   readonly kind: string;
   readonly summary: string;
@@ -78,24 +79,28 @@ export const DIRECT_SOLANA_AMMS: readonly DirectAmmInfo[] = [
   },
   {
     id: "phoenix",
+    logoVenue: "phoenix",
     name: "Phoenix",
     kind: "On-chain CLOB",
     summary: "Crankless central limit order book settling atomically in one tx.",
   },
   {
     id: "lifinity",
+    logoVenue: "lifinity",
     name: "Lifinity",
     kind: "Proactive MM",
     summary: "Oracle-anchored proactive market maker pools reducing IL.",
   },
   {
     id: "openbook-v2",
+    logoVenue: "openbook",
     name: "OpenBook v2",
     kind: "On-chain CLOB",
     summary: "Community-governed central limit order book on Solana mainnet.",
   },
   {
     id: "saros",
+    logoVenue: "saros",
     name: "Saros",
     kind: "Constant-product AMM",
     summary: "Solana AMM liquidity pools routed across ecosystem pairs.",
@@ -158,8 +163,8 @@ export function ExecutionLayers({
                   <span className={styles["listIdentity"]}>
                     {amm.logoProvider !== undefined ? (
                       <ProviderLogo provider={amm.logoProvider} label={amm.name} size={32} />
-                    ) : amm.id === "phoenix" ? (
-                      <PerpsVenueLogo venue="phoenix" label={amm.name} size={32} />
+                    ) : amm.logoVenue !== undefined ? (
+                      <PerpsVenueLogo venue={amm.logoVenue} label={amm.name} size={32} />
                     ) : null}
                     <span className={styles["listNameBlock"]}>
                       <span className={styles["listName"]}>{amm.name}</span>
@@ -181,8 +186,8 @@ export function ExecutionLayers({
                     <span className={styles["cardHead"]}>
                       {amm.logoProvider !== undefined ? (
                         <ProviderLogo provider={amm.logoProvider} label={amm.name} size={22} />
-                      ) : amm.id === "phoenix" ? (
-                        <PerpsVenueLogo venue="phoenix" label={amm.name} size={22} />
+                      ) : amm.logoVenue !== undefined ? (
+                        <PerpsVenueLogo venue={amm.logoVenue} label={amm.name} size={22} />
                       ) : null}
                       <span className={styles["ammName"]}>{amm.name}</span>
                     </span>

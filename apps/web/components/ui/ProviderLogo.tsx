@@ -20,6 +20,7 @@ export const PROVIDER_LOGO_FILE: Readonly<Partial<Record<ProviderId, string>>> =
   binance: "binance",
   hashflow: "hashflow",
   liquidmesh: "liquidmesh",
+  oneinch: "oneinch",
   delora: "delora",
   sunrise: "sunrise",
   lifi: "lifi",
@@ -48,14 +49,19 @@ export const PROVIDER_LOGO_FILE: Readonly<Partial<Record<ProviderId, string>>> =
   omnipair: "omnipair",
 };
 
-/** Maps perps venue IDs to self-hosted PNG basenames under `/brand/sources/`. */
-const PERPS_LOGO_FILE: Readonly<Record<string, string>> = {
+/** Maps perps & direct-AMM venue IDs to self-hosted PNG basenames under `/brand/sources/`. */
+export const PERPS_LOGO_FILE: Readonly<Record<string, string>> = {
   pacifica: "pacifica",
   phoenix: "phoenix",
   jupiter_perps: "jupiter",
   gmtrade: "gmtrade",
   hyperliquid: "hyperliquid",
   orderly: "orderly",
+  lighter: "lighter",
+  aster: "aster",
+  lifinity: "lifinity",
+  openbook: "openbook",
+  saros: "saros",
 };
 
 /** Dark-mark icons sit on a light tile in dark mode so they stay legible. */
