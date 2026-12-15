@@ -44,7 +44,9 @@ export function ChangeBadge({
   const up = value > 0;
   return (
     <span className={cx(styles[variant], styles[up ? "up" : "down"], className)}>
-      <span aria-hidden="true">{up ? "▲" : "▼"}</span>
+      <span className={styles["glyph"]} aria-hidden="true">
+        {up ? "▲" : "▼"}
+      </span>
       <span className={styles["srOnly"]}>{up ? "up" : "down"}</span> {size.toFixed(digits)}%{after}
     </span>
   );

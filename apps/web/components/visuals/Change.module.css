@@ -52,6 +52,14 @@
   color: var(--text-muted);
 }
 
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.56em;
+  line-height: 1;
+  transform: translateY(-0.04em);
+}
+
 .period {
   color: var(--text-muted);
   margin-left: var(--space-1);
