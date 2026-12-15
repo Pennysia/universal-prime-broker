@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type DragEvent,
   type MouseEvent,
   type PointerEvent,
   type RefObject,
@@ -192,12 +193,6 @@ export function useTickerScroll(
       velocity: 0,
       startOffset: readOffset(s),
     });
-    if (e.pointerType === "mouse") {
-      s.locked = "x";
-      setDragging(true);
-      syncPlay(s);
-      viewportRef.current?.setPointerCapture(e.pointerId);
-    }
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -212,12 +207,12 @@ export function useTickerScroll(
         return;
       }
       s.locked = "x";
+      s.moved = true;
       setDragging(true);
       syncPlay(s);
       viewportRef.current?.setPointerCapture(e.pointerId);
     }
     if (s.locked !== "x") return;
-    if (Math.abs(dx) > DRAG_PX) s.moved = true;
     const now = performance.now();
     s.velocity = s.velocity * 0.4 + (-(e.clientX - s.lastX) / Math.max(now - s.lastTime, 1)) * 0.6;
     s.lastX = e.clientX;
@@ -292,6 +287,7 @@ export function useTickerScroll(
       onPointerMove,
       onPointerUp: finishPointer,
       onPointerCancel: finishPointer,
+      onDragStart: (e: DragEvent<HTMLDivElement>) => e.preventDefault(),
       onWheel,
       onClickCapture,
     },

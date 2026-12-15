@@ -103,6 +103,14 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(wrapTickerOffset(520, 500)).toBe(20);
     expect(wrapTickerOffset(-30, 500)).toBe(470);
     expect(wrapTickerOffset(100, 0)).toBe(0);
+    // Regression guard: pointer capture must only engage after horizontal drag threshold so clicks on <Link> fire.
+    const tickerSrc = readShell("./useTickerScroll.ts");
+    const downBlock = tickerSrc.slice(
+      tickerSrc.indexOf("const onPointerDown"),
+      tickerSrc.indexOf("const onPointerMove"),
+    );
+    expect(downBlock).not.toContain("setPointerCapture");
+    expect(tickerSrc).toContain("onDragStart");
   });
 
   it("renders PrimaryNav desktop header (Explore, Trade, More) and 5-tab mobile footer (Home, Explore, Trade, More, Profile)", () => {
