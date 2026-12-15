@@ -63,8 +63,10 @@ describe("/providers 3-layer hub", () => {
     );
     expect(html).toContain(">System status<");
     expect(html).toContain(">Venues<");
+    expect(html).toContain(`>${PROVIDER_PROFILES.length + PERPS_VENUE_META.length}<`);
     expect(html.indexOf(">Venues<")).toBeLessThan(html.indexOf(">Spot<"));
     expect(html).not.toContain("63 venues");
+    expect(html).not.toContain(">65<");
     expect(html).not.toContain("Delivery track record");
     expect(html).toContain('aria-label="Provider layout"');
     expect(html).toContain('data-active="grid"');

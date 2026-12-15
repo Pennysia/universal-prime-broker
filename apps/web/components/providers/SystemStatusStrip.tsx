@@ -107,7 +107,7 @@ export function SystemStatusStrip({
     meta === null || meta.plan.state === "unresolved" ? "Checking" : marketOk ? "Live" : "Limited";
   const execText = meta === null ? "Checking" : ordersOk ? "Ready" : "Paused";
   const rentText = formatSolCompact(meta?.rent["spl-token"] ?? null);
-  const totalVenues = PROVIDER_PROFILES.length + directAmmCount + perpsVenueCount;
+  const totalVenues = PROVIDER_PROFILES.length + perpsVenueCount;
 
   const toggleTip = (id: string) => {
     setOpenTip((prev) => (prev === id ? null : id));
@@ -147,7 +147,7 @@ export function SystemStatusStrip({
           id="venues"
           label="Venues"
           value={totalVenues}
-          info={`${PROVIDER_PROFILES.length} spot providers · ${directAmmCount} direct on-chain AMMs · ${perpsVenueCount} perpetuals venues`}
+          info={`${PROVIDER_PROFILES.length} spot sources + ${perpsVenueCount} perpetuals venues (including ${directAmmCount} direct on-chain Solana AMMs)`}
           open={openTip === "venues"}
           onToggle={toggleTip}
           onClose={closeTip}
@@ -160,7 +160,7 @@ export function SystemStatusStrip({
               ? `${PROVIDER_PROFILES.length}`
               : `${activeProviders} / ${PROVIDER_PROFILES.length}`
           }
-          info={`Live quoting spot aggregators, RFQ market makers, and AMM routers (+ ${directAmmCount} direct on-chain Solana AMMs)`}
+          info={`Live quoting spot aggregators, RFQ market makers, and AMM pools (${PROVIDER_PROFILES.length} total)`}
           open={openTip === "spot"}
           onToggle={toggleTip}
           onClose={closeTip}
