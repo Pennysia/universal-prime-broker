@@ -255,6 +255,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             walletConnecting={wallet.status === "connecting" ? wallet.name : null}
             walletError={wallet.error}
             perp={perp}
+            onRefreshQuote={vm.refreshQuotes}
             onSideChange={(next) => setSideInputs(next)}
             onCounterPick={(picked) => {
               vm.setPreferredCounterMint(picked.mint);
