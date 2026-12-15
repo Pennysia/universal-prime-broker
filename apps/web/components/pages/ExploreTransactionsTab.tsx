@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type EnrichedToken, formatCompact, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
-import { cx } from "../../lib/ui/cx";
 import { shortAddress, txUrl } from "../../lib/ui/links";
 import { formatTimeAgo } from "../token/depth/types";
 import { ExternalLink } from "../ui/ExternalLink";
 import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./ExploreTransactions.module.css";
+import { ExploreTransactionsToolbar } from "./ExploreTransactionsToolbar";
 import {
   ALL_TOP_COUNT,
   fetchTradesForToken,
@@ -31,7 +31,8 @@ export interface ExploreTransactionsTabProps {
 
 /**
  * Live on-chain Solana swap transactions tab on `/explore`, fed by `/api/v1/tokens/:mint/trades`
- * (GeckoTerminal live pool swaps). Never synthesizes transactions; fails closed on upstream errors.
+ * (GeckoTerminal live pool swaps). Mounts directly into Explore's flex flow so toolbar and stat
+ * spacing match Explore tokens identically.
  */
 export function ExploreTransactionsTab({
   tokens,
@@ -39,6 +40,13 @@ export function ExploreTransactionsTab({
   nowMs,
 }: ExploreTransactionsTabProps) {
   const quickTokens = useMemo(() => selectQuickTokens(tokens), [tokens]);
+  const tokenOptions = useMemo(
+    () => [
+      { id: "all", label: "All top" },
+      ...quickTokens.map((t) => ({ id: t.mint, label: t.symbol })),
+    ],
+    [quickTokens],
+  );
   const [selectedMint, setSelectedMint] = useState<string>("all");
   const [side, setSide] = useState<SideFilter>("all");
   const [minUsd, setMinUsd] = useState<MinSizeFilter>(0);
@@ -99,81 +107,18 @@ export function ExploreTransactionsTab({
   const referenceNow = nowMs ?? observedAt;
 
   return (
-    <section className={styles["wrap"]} aria-label="Live Solana transactions">
-      <div className={styles["controls"]}>
-        <fieldset className={styles["pills"]} aria-label="Filter transactions by token">
-          <button
-            type="button"
-            className={cx(styles["pill"], selectedMint === "all" && styles["pillActive"])}
-            aria-pressed={selectedMint === "all"}
-            onClick={() => setSelectedMint("all")}
-          >
-            All top
-          </button>
-          {quickTokens.map((t) => (
-            <button
-              key={t.mint}
-              type="button"
-              className={cx(styles["pill"], selectedMint === t.mint && styles["pillActive"])}
-              aria-pressed={selectedMint === t.mint}
-              onClick={() => setSelectedMint(t.mint)}
-            >
-              {t.symbol}
-            </button>
-          ))}
-        </fieldset>
-
-        <div className={styles["rightControls"]}>
-          <fieldset className={styles["seg"]} aria-label="Filter by trade side">
-            {(
-              [
-                ["all", "All"],
-                ["buy", "Buys"],
-                ["sell", "Sells"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={cx(styles["segBtn"], side === id && styles["segBtnActive"])}
-                aria-pressed={side === id}
-                onClick={() => setSide(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </fieldset>
-
-          <fieldset className={styles["seg"]} aria-label="Filter by minimum size">
-            {(
-              [
-                [0, "Any"],
-                [1000, "≥ $1K"],
-                [10000, "≥ $10K"],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={cx(styles["segBtn"], minUsd === val && styles["segBtnActive"])}
-                aria-pressed={minUsd === val}
-                onClick={() => setMinUsd(val)}
-              >
-                {label}
-              </button>
-            ))}
-          </fieldset>
-
-          <button
-            type="button"
-            className={styles["refreshBtn"]}
-            disabled={status === "loading"}
-            onClick={() => setReloadTick((n) => n + 1)}
-          >
-            {status === "loading" ? "Loading…" : "Refresh"}
-          </button>
-        </div>
-      </div>
+    <>
+      <ExploreTransactionsToolbar
+        tokenOptions={tokenOptions}
+        selectedMint={selectedMint}
+        side={side}
+        minUsd={minUsd}
+        loading={status === "loading"}
+        onSelectMint={setSelectedMint}
+        onSelectSide={setSide}
+        onSelectMinUsd={setMinUsd}
+        onRefresh={() => setReloadTick((n) => n + 1)}
+      />
 
       <dl className={styles["summary"]} aria-label="Transaction tape summary">
         <div className={styles["stat"]}>
@@ -198,7 +143,7 @@ export function ExploreTransactionsTab({
         </div>
       </dl>
 
-      <div className={styles["tableFrame"]}>
+      <section className={styles["tableFrame"]} aria-label="Live Solana transactions">
         {status === "loading" ? (
           <div className={styles["stateBox"]} role="status">
             Loading live Solana swaps…
@@ -283,7 +228,7 @@ export function ExploreTransactionsTab({
             </tbody>
           </table>
         )}
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

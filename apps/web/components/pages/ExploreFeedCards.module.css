@@ -16,13 +16,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
-  transition:
-    background var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
+  transition: border-color var(--dur-1) var(--ease);
 }
 
 .card:hover {
-  background: var(--surface);
   border-color: var(--border-strong);
 }
 
