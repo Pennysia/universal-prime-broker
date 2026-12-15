@@ -187,8 +187,8 @@ export function createExtrasLoaders(deps: ExtrasLoaderDeps): CoinGeckoExtras {
     solanaTokenInfo,
     solanaPoolLiquidityEvents: (pool, p) =>
       isAnalyst() ? rawLiqEvents(pool, p) : Promise.resolve(PLAN_ERR),
-    solanaTokenOhlcv: (m, tf, agg, p) =>
-      isAnalyst() ? rawTokenOhlcv(m, tf, agg, p) : Promise.resolve(PLAN_ERR),
+    solanaTokenOhlcv: (m, tf, agg, p, limit) =>
+      isAnalyst() ? rawTokenOhlcv(m, tf, agg, p, limit) : Promise.resolve(PLAN_ERR),
     solanaTokenTrades: (m, p) => (isAnalyst() ? rawTokenTrades(m, p) : Promise.resolve(PLAN_ERR)),
     solanaWalletPnl: (addr, p) => (isAnalyst() ? rawWalletPnl(addr, p) : Promise.resolve(PLAN_ERR)),
     solanaWalletBalances: (addr, p) =>

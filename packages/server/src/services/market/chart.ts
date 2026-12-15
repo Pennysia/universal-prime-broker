@@ -20,6 +20,8 @@ import {
 } from "./chart-parse";
 import {
   type ChartScope,
+  isBetterPoolFallback,
+  isShortAllPoolsHistory,
   parseChartScope,
   type ScopedTokenChartResponse,
   tryLoadTokenWideOhlcv,
@@ -192,6 +194,15 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
             if (requestedScope === "all-pools") {
               const allRes = await tryLoadTokenWideOhlcv(coingecko.solanaTokenOhlcv, mint, range);
               if (allRes.ok) {
+                if (isShortAllPoolsHistory(range, allRes.candles, clock.now())) {
+                  const fallback = await fetchPoolOhlcv(mint, range, signal).catch(() => null);
+                  if (
+                    fallback !== null &&
+                    isBetterPoolFallback(range, allRes.candles, fallback.candles)
+                  ) {
+                    return { ...fallback, scope: "pool", scopeFallbackReason: "partial_history" };
+                  }
+                }
                 return {
                   poolAddress: null,
                   candles: allRes.candles,
@@ -253,7 +264,7 @@ export function createChartLoader(deps: ChartLoaderDeps): ChartLoader {
           }
 
           const priceSeries = selectPriceSeries(range, rawCandles, mc, now);
-          const overlays = buildChartOverlays(range, rawCandles, mc);
+          const overlays = buildChartOverlays(range, rawCandles, mc, priceSeries);
           const mcapSeries = mc !== null ? sliceForRange(mc.marketCaps, range) : [];
 
           return {

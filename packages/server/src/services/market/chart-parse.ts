@@ -76,6 +76,31 @@ export const CHART_SPECS: Readonly<Record<ChartRange, ChartRangeSpec>> = {
 
 const MAX_1H_STALE_MS = 20 * 60_000;
 const MAX_1H_DIVERGENCE = 0.05;
+const MIN_GT_VOLUME_COVERAGE = 0.65;
+
+function seriesSpanMs(points: readonly { readonly t: number }[]): number {
+  const first = points[0];
+  const last = points[points.length - 1];
+  return first !== undefined && last !== undefined ? Math.max(0, last.t - first.t) : 0;
+}
+
+function overlapSpanMs(
+  points: readonly { readonly t: number }[],
+  periodMs: number,
+  viewStart: number,
+  viewEnd: number,
+): number {
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (const pt of points) {
+    const a = Math.max(viewStart, pt.t);
+    const b = Math.min(viewEnd, pt.t + periodMs);
+    if (b <= a) continue;
+    if (a < lo) lo = a;
+    if (b > hi) hi = b;
+  }
+  return hi > lo ? hi - lo : 0;
+}
 
 function parseCandleRow(row: unknown): CandlePoint | null {
   if (!Array.isArray(row) || row.length < 5) return null;
@@ -212,6 +237,7 @@ export function buildChartOverlays(
   range: ChartRange,
   candles: readonly CandlePoint[],
   mc: MarketChartData | null,
+  priceSeries?: readonly PricePoint[],
 ): ChartOverlays {
   const marketCap = mc !== null ? sliceForRange(mc.marketCaps, range) : [];
   const supply =
@@ -226,21 +252,40 @@ export function buildChartOverlays(
     }
   }
 
+  const cgVols = mc !== null ? sliceForRange(mc.totalVolumes, range) : [];
+  const cgPositive = cgVols.filter((p) => p.v > 0).length;
+  const gtPeriod = candlePeriodMs(CHART_SPECS[range]);
+  const cgPeriod = medianDeltaMs(cgVols) ?? gtPeriod;
+  const viewPts = priceSeries && priceSeries.length >= 2 ? priceSeries : cgVols;
+  const viewStart = viewPts[0]?.t ?? 0;
+  const viewEnd = viewPts[viewPts.length - 1]?.t ?? 0;
+  const targetSpan = Math.max(0, viewEnd - viewStart);
+  const gtSpan =
+    gtVols.length < 2
+      ? 0
+      : targetSpan > 0
+        ? overlapSpanMs(gtVols, gtPeriod, viewStart, viewEnd)
+        : seriesSpanMs(gtVols) + gtPeriod;
+  const cgSpan =
+    cgVols.length < 2
+      ? 0
+      : targetSpan > 0
+        ? overlapSpanMs(cgVols, cgPeriod, viewStart, viewEnd)
+        : seriesSpanMs(cgVols);
+  const gtAdequate = targetSpan <= 0 || gtSpan >= targetSpan * MIN_GT_VOLUME_COVERAGE;
+
   let volume: readonly SeriesPoint[] | undefined;
   let volumePeriodMs: number | null = null;
   let volumeSource: "geckoterminal" | "coingecko" | null = null;
 
-  if (gtPositive >= 2) {
+  if (gtPositive >= 2 && (gtAdequate || cgPositive < 2 || cgSpan <= gtSpan)) {
     volume = gtVols;
-    volumePeriodMs = candlePeriodMs(CHART_SPECS[range]);
+    volumePeriodMs = gtPeriod;
     volumeSource = "geckoterminal";
-  } else if (mc !== null) {
-    const cgVols = sliceForRange(mc.totalVolumes, range);
-    if (cgVols.filter((p) => p.v > 0).length >= 2) {
-      volume = cgVols;
-      volumePeriodMs = medianDeltaMs(cgVols);
-      volumeSource = "coingecko";
-    }
+  } else if (cgPositive >= 2) {
+    volume = cgVols;
+    volumePeriodMs = medianDeltaMs(cgVols);
+    volumeSource = "coingecko";
   }
 
   return {

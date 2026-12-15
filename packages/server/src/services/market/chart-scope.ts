@@ -38,6 +38,59 @@ export type TokenWideOhlcvOutcome =
   | { readonly ok: true; readonly candles: CandlePoint[] }
   | { readonly ok: false; readonly reason: string };
 
+/** Minimum time span expected from token-wide OHLCV before checking primary-pool fallback. */
+export const MIN_ALL_POOLS_SPAN_MS: Partial<Record<ChartRange, number>> = {
+  "1D": 16 * 3_600_000,
+  "1W": 4 * 86_400_000,
+  "1M": 18 * 86_400_000,
+  "1Y": 180 * 86_400_000,
+  ALL: 180 * 86_400_000,
+};
+
+/** Returns the elapsed milliseconds between the oldest and newest candle, or 0 for < 2 candles. */
+export function candleSpanMs(candles: readonly CandlePoint[]): number {
+  const first = candles[0];
+  const last = candles[candles.length - 1];
+  return first !== undefined && last !== undefined ? Math.max(0, last.t - first.t) : 0;
+}
+
+const MAX_1H_ALL_POOLS_STALE_MS = 20 * 60_000;
+
+/** Returns the newest candle timestamp, or 0 when empty. */
+export function latestCandleTs(candles: readonly CandlePoint[]): number {
+  return candles[candles.length - 1]?.t ?? 0;
+}
+
+/** True when token-wide candles are too short or stale (1H) and should check primary-pool fallback. */
+export function isShortAllPoolsHistory(
+  range: ChartRange,
+  candles: readonly CandlePoint[],
+  nowMs?: number,
+): boolean {
+  if (range === "1H" && nowMs !== undefined) {
+    const latest = latestCandleTs(candles);
+    if (latest === 0 || nowMs - latest > MAX_1H_ALL_POOLS_STALE_MS) return true;
+  }
+  const minSpan = MIN_ALL_POOLS_SPAN_MS[range] ?? 0;
+  return minSpan > 0 && candleSpanMs(candles) < minSpan;
+}
+
+/** True when a single-pool fallback has better coverage or 1H freshness than token-wide candles. */
+export function isBetterPoolFallback(
+  range: ChartRange,
+  allCandles: readonly CandlePoint[],
+  poolCandles: readonly CandlePoint[],
+): boolean {
+  if (poolCandles.length === 0) return false;
+  if (range === "1H") {
+    return (
+      latestCandleTs(poolCandles) > latestCandleTs(allCandles) ||
+      candleSpanMs(poolCandles) > candleSpanMs(allCandles)
+    );
+  }
+  return candleSpanMs(poolCandles) > candleSpanMs(allCandles);
+}
+
 /** Attempts Analyst+ token-wide multi-pool OHLCV via CoinGecko client; fails closed cleanly. */
 export async function tryLoadTokenWideOhlcv(
   loader: TokenOhlcvLoader | undefined,
@@ -46,11 +99,13 @@ export async function tryLoadTokenWideOhlcv(
 ): Promise<TokenWideOhlcvOutcome> {
   if (loader === undefined) return { ok: false, reason: "unavailable" };
   const spec = CHART_SPECS[range];
-  const res = await loader(mint, spec.timeframe, spec.aggregate, "interactive").catch(() => ({
-    ok: false as const,
-    reason: "unreachable" as const,
-    retryAt: null,
-  }));
+  const res = await loader(mint, spec.timeframe, spec.aggregate, "interactive", spec.limit).catch(
+    () => ({
+      ok: false as const,
+      reason: "unreachable" as const,
+      retryAt: null,
+    }),
+  );
   if (!res.ok) return { ok: false, reason: res.reason };
   const candles = fromTokenOhlcvCandles(res.value.candles);
   if (candles.length === 0) return { ok: false, reason: "empty_candles" };

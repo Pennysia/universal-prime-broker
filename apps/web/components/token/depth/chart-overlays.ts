@@ -206,7 +206,7 @@ export function barsInView(
   return out;
 }
 
-/** Volume value of the bar covering timestamp `t`, or `null` outside every bar. */
+/** Volume value of the bar covering timestamp `t`, tolerating minor upstream cadence jitter. */
 export function barAt(points: readonly SeriesPoint[], periodMs: number, t: number): number | null {
   if (!(periodMs > 0) || points.length === 0) return null;
   let lo = 0;
@@ -215,8 +215,13 @@ export function barAt(points: readonly SeriesPoint[], periodMs: number, t: numbe
     const mid = (lo + hi) >> 1;
     const pt = points[mid];
     if (!pt) break;
+    const next = points[mid + 1];
+    const rightEdge =
+      next !== undefined
+        ? Math.max(pt.t + periodMs, Math.min(next.t, pt.t + periodMs * 2))
+        : pt.t + periodMs * 2;
     if (t < pt.t) hi = mid - 1;
-    else if (t >= pt.t + periodMs) lo = mid + 1;
+    else if (t >= rightEdge) lo = mid + 1;
     else return pt.v;
   }
   return null;

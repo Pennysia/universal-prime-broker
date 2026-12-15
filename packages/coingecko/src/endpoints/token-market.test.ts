@@ -57,10 +57,14 @@ describe("coingecko token-market endpoints", () => {
     expect(routeOf("analyst", tokenOhlcvRequest(SOL, "minute", 5))).toBe(
       `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/${SOL}/ohlcv/minute?aggregate=5&currency=usd`,
     );
+    expect(routeOf("analyst", tokenOhlcvRequest(SOL, "hour", 1, 168))).toBe(
+      `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/${SOL}/ohlcv/hour?aggregate=1&currency=usd&limit=168`,
+    );
     expect(routeOf("analyst", tokenTradesRequest(SOL))).toBe(
       `GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/${SOL}/trades`,
     );
     expect(() => tokenOhlcvRequest(SOL, "minute", 0)).toThrow(RangeError);
+    expect(() => tokenOhlcvRequest(SOL, "hour", 1, 1001)).toThrow(RangeError);
   });
 
   it("parses token OHLCV with volume sorted oldest-first and rejects base mismatch", () => {

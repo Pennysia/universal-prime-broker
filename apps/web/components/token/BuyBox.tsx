@@ -7,7 +7,6 @@ import type { Offer } from "@upb/core/model/offer";
 import type { RankedBy } from "@upb/core/rank";
 import { useId, useRef, useState } from "react";
 import type { TokenMarketData } from "../../lib/market/catalog";
-import { computeOrderUsd } from "../../lib/market/token-intel";
 import type { LivePriceStreamSnapshot } from "../../lib/market/useLivePriceStream";
 import type { CtaAction, CtaState, RiskTick as Tick } from "../../lib/trade/cta";
 import type { TradeInputs } from "../../lib/trade/store";
@@ -21,7 +20,6 @@ import { BuyBoxDetails } from "./BuyBoxDetails";
 import { BuyBoxDriftBanner, BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
 import { LEVERAGE_MIN, LeverageButton, LeverageScale } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
-import { PreTradeAlertsStrip } from "./PreTradeAlertsStrip";
 import { SpotAmountWell } from "./SpotAmountWell";
 import { TokenPickerDialog } from "./TokenPickerDialog";
 import type { PerpTradeState } from "./usePerpTrade";
@@ -64,7 +62,7 @@ export interface BuyBoxProps {
   readonly onTouch: () => void;
 }
 
-/** Unified Spot (1x) & Perpetual (>1x) Trade Card with live CoinGecko pre-trade alerts. */
+/** Unified Spot (1x) & Perpetual (>1x) Trade Card. */
 export function BuyBox(props: BuyBoxProps) {
   const {
     token,
@@ -96,14 +94,6 @@ export function BuyBox(props: BuyBoxProps) {
     liveStreamOverride: props.liveStreamOverride,
   });
   const activeMarket = live.effectiveMarketByMint;
-  const orderUsd = computeOrderUsd(
-    isSpot,
-    inputs.amount,
-    activeMarket.get(payToken.mint)?.priceUsd ?? null,
-    perp?.collateralUsd,
-    leverage,
-  );
-  const vsMarketCentiBps = isSpot ? (offer?.vsMarket.costCentiBps ?? null) : null;
   const handleDriftRefresh = () => {
     props.onTouch();
     (props.onRefreshQuote ?? (() => props.onAction("requote")))();
@@ -193,17 +183,6 @@ export function BuyBox(props: BuyBoxProps) {
           onClose={() => setLevOpen(false)}
         />
       ) : null}
-
-      <PreTradeAlertsStrip
-        mint={token.mint}
-        symbol={token.symbol}
-        orderUsd={orderUsd}
-        slippageBps={inputs.slippageBps}
-        change24hPct={marketByMint.get(token.mint)?.change24hPct ?? null}
-        isPerp={!isSpot}
-        leverage={isSpot ? 1 : leverage}
-        vsMarketCentiBps={vsMarketCentiBps}
-      />
 
       {isSpot ? (
         <>

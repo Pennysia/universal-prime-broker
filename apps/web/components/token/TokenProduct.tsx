@@ -164,7 +164,9 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               onToggleBookmark={() => vm.bookmarks.toggle(token.mint)}
             />
             <MultiRangeChart
+              key={token.mint}
               {...baseProps}
+              defaultRange="1D"
               currentPriceUsd={livePriceUsd}
               orderbookOpen={orderbookOpen}
               onToggleOrderbook={() => setOrderbookOpen((prev) => !prev)}

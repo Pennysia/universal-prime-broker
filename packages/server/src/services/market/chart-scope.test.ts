@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { createCacheFactory } from "../../infra/cache";
 import { unwiredCoinGecko } from "../../infra/unwired";
 import { createChartLoader, parseChartScope } from "./chart";
-import { CHART_SPECS } from "./chart-parse";
+import { buildChartOverlays, CHART_SPECS } from "./chart-parse";
 import { GECKOTERMINAL_BASE_URL } from "./http";
 
 const SOL = mint("So11111111111111111111111111111111111111112");
@@ -57,11 +57,12 @@ describe("createChartLoader scope=all-pools", () => {
     const loader = createChartLoader({
       coingecko: {
         ...unwiredCoinGecko(clock),
-        solanaTokenOhlcv: async (targetMint, timeframe, aggregate = 1) => {
+        solanaTokenOhlcv: async (targetMint, timeframe, aggregate = 1, _priority, limit) => {
           tokenOhlcvCalls += 1;
           expect(targetMint).toBe(SOL);
           expect(timeframe).toBe("minute");
           expect(aggregate).toBe(15);
+          expect(limit).toBe(CHART_SPECS["1D"].limit);
           return {
             ok: true,
             value: {
@@ -70,7 +71,7 @@ describe("createChartLoader scope=all-pools", () => {
               aggregate,
               candles: [
                 {
-                  ts: unixMs(1_796_902_200_000),
+                  ts: unixMs(1_796_823_900_000),
                   open: 150,
                   high: 153,
                   low: 149,
@@ -150,5 +151,133 @@ describe("createChartLoader scope=all-pools", () => {
     expect(res.scopeFallbackReason).toBe("plan_error");
     expect(res.poolAddress).toBe(SOL_POOL);
     expect(res.candles).toHaveLength(1);
+  });
+
+  it("upgrades truncated all-pools history to full-span pool OHLCV and falls back to CoinGecko volume when DEX span is too short", async () => {
+    const clock = fixedClock(NOW);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    const weekAgoSec = Math.floor((NOW - 7 * 86_400_000) / 1000);
+    const nowSec = Math.floor(NOW / 1000);
+
+    const fx = fixtureFetch({
+      [ohlcvUrl(SOL_POOL, "1W", SOL)]: {
+        json: {
+          data: {
+            attributes: {
+              ohlcv_list: [
+                [weekAgoSec, 140, 145, 139, 144, 900_000],
+                [nowSec - 3600, 150, 152, 149, 151, 1_100_000],
+              ],
+            },
+          },
+          meta: { base: { address: SOL }, quote: { address: USDC } },
+        },
+      },
+    });
+
+    const loader = createChartLoader({
+      coingecko: {
+        ...unwiredCoinGecko(clock),
+        solanaTokenOhlcv: async (targetMint, timeframe, aggregate = 1) => ({
+          ok: true,
+          value: {
+            mint: targetMint,
+            timeframe,
+            aggregate,
+            // Only 12 hours of 1W history -> triggers pool fallback with full 7-day coverage.
+            candles: [
+              {
+                ts: unixMs(NOW - 12 * 3_600_000),
+                open: 150,
+                high: 151,
+                low: 149,
+                close: 150.5,
+                volume: 500_000,
+              },
+              {
+                ts: unixMs(NOW - 3_600_000),
+                open: 150.5,
+                high: 152,
+                low: 150,
+                close: 151,
+                volume: 600_000,
+              },
+            ],
+            observedAt: clock.now(),
+          },
+        }),
+      },
+      fetch: fx.fetch,
+      cache,
+      clock,
+      timers,
+      tokens: REVIEWED_TOKENS,
+    });
+
+    const upgraded = await loader.load(SOL, "1W", { scope: "all-pools" });
+    expect(upgraded.scope).toBe("pool");
+    expect(upgraded.scopeFallbackReason).toBe("partial_history");
+    expect(upgraded.poolAddress).toBe(SOL_POOL);
+    expect(upgraded.candles[0]?.t).toBe(weekAgoSec * 1000);
+
+    // When DEX candles still cover <65% of the plotted priceSeries span, overlays use CoinGecko volume.
+    const shortCandles = [
+      { t: NOW - 12 * 3_600_000, o: 150, h: 151, l: 149, c: 150.5, v: 500_000 },
+      { t: NOW - 3_600_000, o: 150.5, h: 152, l: 150, c: 151, v: 600_000 },
+    ];
+    const fullPrices = [
+      { t: NOW - 30 * 86_400_000, p: 130 },
+      { t: NOW, p: 151 },
+    ];
+    const overlays = buildChartOverlays(
+      "1M",
+      shortCandles,
+      {
+        id: "solana",
+        days: "30",
+        prices: fullPrices.map((p) => ({ t: p.t, v: p.p })),
+        marketCaps: [],
+        totalVolumes: [
+          { t: NOW - 30 * 86_400_000, v: 2_000_000_000 },
+          { t: NOW - 15 * 86_400_000, v: 2_400_000_000 },
+          { t: NOW, v: 2_900_000_000 },
+        ],
+        observedAt: NOW,
+      },
+      fullPrices,
+    );
+    expect(overlays.volumeSource).toBe("coingecko");
+    expect(overlays.volume).toHaveLength(3);
+
+    // Stale 1H DEX candles outside the visible 1H CoinGecko price window also fall back to CoinGecko volume.
+    const stale1hCandles = [
+      { t: NOW - 4 * 3_600_000, o: 1, h: 1.1, l: 0.9, c: 1.05, v: 50_000 },
+      { t: NOW - 2 * 3_600_000, o: 1.05, h: 1.15, l: 1, c: 1.1, v: 60_000 },
+    ];
+    const fresh1hPrices = [
+      { t: NOW - 3_600_000, p: 1.1 },
+      { t: NOW, p: 1.12 },
+    ];
+    const staleOverlays = buildChartOverlays(
+      "1H",
+      stale1hCandles,
+      {
+        id: "jupiter-exchange-solana",
+        days: "1",
+        prices: fresh1hPrices.map((p) => ({ t: p.t, v: p.p })),
+        marketCaps: [],
+        totalVolumes: [
+          { t: NOW - 3_600_000, v: 12_000_000 },
+          { t: NOW - 1_800_000, v: 12_500_000 },
+          { t: NOW, v: 13_000_000 },
+        ],
+        observedAt: NOW,
+      },
+      fresh1hPrices,
+    );
+    expect(staleOverlays.volumeSource).toBe("coingecko");
+    expect(staleOverlays.volume).toHaveLength(3);
   });
 });

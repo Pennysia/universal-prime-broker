@@ -69,6 +69,14 @@ describe("chart-overlays math and ChartHoverBubble", () => {
     expect(barAt(OVERLAYS_SAMPLE.volume ?? [], 3_600_000, NOW_MS - 3_600_000 * 2 + 1000)).toBe(
       750_000,
     );
+    // Tolerates minor CoinGecko cadence jitter (e.g. 308s gap on 300s period) but still returns null on large gaps.
+    const jittered = [
+      { t: 0, v: 1_000 },
+      { t: 308_000, v: 2_000 },
+      { t: 3_600_000, v: 3_000 },
+    ];
+    expect(barAt(jittered, 300_000, 304_000)).toBe(1_000);
+    expect(barAt(jittered, 300_000, 1_800_000)).toBeNull();
     expect(barDirection(CANDLES, NOW_MS - 3_600_000 * 3, NOW_MS)).toBe("up");
   });
 

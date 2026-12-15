@@ -59,6 +59,7 @@ export type TokenOhlcvLoader = (
   timeframe: TokenOhlcvTimeframe,
   aggregate?: number,
   priority?: CgPriority,
+  limit?: number,
 ) => Promise<CgResult<SolanaTokenOhlcv>>;
 
 export type TokenTradesLoader = (
@@ -106,14 +107,22 @@ export function tokenOhlcvRequest(
   mint: Mint,
   timeframe: TokenOhlcvTimeframe,
   aggregate = 1,
+  limit?: number,
 ): CgCallRequest {
   if (!Number.isInteger(aggregate) || aggregate < 1 || aggregate > 60) {
     throw new RangeError("tokenOhlcv: aggregate must be 1..60");
   }
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) {
+    throw new RangeError("tokenOhlcv: limit must be 1..1000");
+  }
   return {
     host: "onchain",
     path: `/networks/solana/tokens/${mint}/ohlcv/${timeframe}`,
-    query: { aggregate: String(aggregate), currency: "usd" },
+    query: {
+      aggregate: String(aggregate),
+      currency: "usd",
+      ...(limit !== undefined ? { limit: String(limit) } : {}),
+    },
     endpoint: `CG solana/token/ohlcv/${timeframe}`,
   };
 }
@@ -217,15 +226,24 @@ export function parseTokenTrades(
 export function createTokenOhlcvLoader(call: CgCall, clock: Clock): TokenOhlcvLoader {
   const cache = createTtlCache<SolanaTokenOhlcv>(clock, 256);
   const flight = singleFlight<CgResult<SolanaTokenOhlcv>>();
-  return (mint, timeframe, aggregate = 1, priority = "interactive") => {
-    if (!isAddress(mint) || !Number.isInteger(aggregate) || aggregate < 1 || aggregate > 60) {
+  return (mint, timeframe, aggregate = 1, priority = "interactive", limit) => {
+    if (
+      !isAddress(mint) ||
+      !Number.isInteger(aggregate) ||
+      aggregate < 1 ||
+      aggregate > 60 ||
+      (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000))
+    ) {
       return Promise.resolve({ ok: false, reason: "bad_response", retryAt: null });
     }
-    const key = `${mint}:${timeframe}:${aggregate}`;
+    const key =
+      limit !== undefined
+        ? `${mint}:${timeframe}:${aggregate}:${limit}`
+        : `${mint}:${timeframe}:${aggregate}`;
     const hit = cache.get(key);
     if (hit !== undefined) return Promise.resolve({ ok: true, value: hit });
     return flight(key, async () => {
-      const res = await call(tokenOhlcvRequest(mint, timeframe, aggregate), priority);
+      const res = await call(tokenOhlcvRequest(mint, timeframe, aggregate, limit), priority);
       if (!res.ok) return { ok: false, reason: res.reason, retryAt: res.retryAt };
       const parsed = parseTokenOhlcv(mint, timeframe, aggregate, res.json, res.fetchedAt);
       if (parsed === null) return { ok: false, reason: "bad_response", retryAt: null };
