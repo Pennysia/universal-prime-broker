@@ -107,17 +107,10 @@ export function formatRelativeAge(postedAt: number | null, referenceMs: number):
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function safeHttps(url: string): string | null {
-  return url.startsWith("https://") ? url : null;
-}
+type IntelProps = { readonly intelligence: HeroIntelligenceData | null };
+type BarProps = { readonly buys: number | null; readonly sells: number | null };
 
-function BuySellBar({
-  buys,
-  sells,
-}: {
-  readonly buys: number | null;
-  readonly sells: number | null;
-}) {
+function BuySellBar({ buys, sells }: BarProps) {
   if (buys === null || sells === null) return null;
   const total = buys + sells;
   if (total <= 0) return null;
@@ -142,11 +135,7 @@ function BuySellBar({
 }
 
 /** Hero card combining live CoinGecko trending coins and trending Solana DEX pools. */
-export function TrendingPoolsCard({
-  intelligence,
-}: {
-  readonly intelligence: HeroIntelligenceData | null;
-}) {
+export function TrendingPoolsCard({ intelligence }: IntelProps) {
   const coins = intelligence?.trending?.coins.slice(0, 5) ?? [];
   const pools = intelligence?.trendingPools.slice(0, 4) ?? [];
 
@@ -169,7 +158,7 @@ export function TrendingPoolsCard({
               {coins.map((coin, i) => (
                 <li key={coin.id}>
                   <Link
-                    href={resolveIntelTokenHref(coin, "/markets#trending")}
+                    href={resolveIntelTokenHref(coin, "/explore?tab=rankings#trending")}
                     className={styles["coinRow"]}
                     prefetch={false}
                   >
@@ -200,7 +189,9 @@ export function TrendingPoolsCard({
             <ul className={styles["list"]}>
               {pools.map((pool) => {
                 const href =
-                  pool.baseTokenMint !== null ? tokenPath(pool.baseTokenMint) : "/markets#trending";
+                  pool.baseTokenMint !== null
+                    ? tokenPath(pool.baseTokenMint)
+                    : "/explore?tab=markets&section=pools";
                 return (
                   <li key={pool.poolAddress}>
                     <Link href={href} className={styles["poolRow"]} prefetch={false}>
@@ -228,7 +219,11 @@ export function TrendingPoolsCard({
         <p className={styles["footNote"]}>
           CoinGecko trending search &amp; live Solana on-chain pool flow.
         </p>
-        <Link href="/markets#trending" className={styles["primaryBtn"]} prefetch={false}>
+        <Link
+          href="/explore?tab=rankings#trending"
+          className={styles["primaryBtn"]}
+          prefetch={false}
+        >
           Trending &amp; pools →
         </Link>
       </div>
@@ -237,12 +232,10 @@ export function TrendingPoolsCard({
 }
 
 /** Hero card displaying top CoinGecko crypto news headlines with safe external links. */
-export function MarketNewsCard({
-  intelligence,
-}: {
-  readonly intelligence: HeroIntelligenceData | null;
-}) {
-  const articles = (intelligence?.news ?? []).filter((a) => safeHttps(a.url) !== null).slice(0, 5);
+export function MarketNewsCard({ intelligence }: IntelProps) {
+  const articles = (intelligence?.news ?? [])
+    .filter((a) => a.url.startsWith("https://"))
+    .slice(0, 5);
   const refMs = intelligence?.observedAt ?? 0;
 
   return (
@@ -286,7 +279,11 @@ export function MarketNewsCard({
         <p className={styles["footNote"]}>
           Live crypto headlines via CoinGecko. External links open in a new tab.
         </p>
-        <Link href="/markets#news" className={styles["primaryBtn"]} prefetch={false}>
+        <Link
+          href="/explore?tab=markets&section=news"
+          className={styles["primaryBtn"]}
+          prefetch={false}
+        >
           All news &amp; markets →
         </Link>
       </div>

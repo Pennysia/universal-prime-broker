@@ -114,10 +114,7 @@ describe("Markets institutional tabs (RwaDeskPanel, TreasuriesPanel, MarketsHub)
     expect(parseMarketsSectionFromUrl("?tab=treasuries", "")).toBe("treasuries");
     expect(parseMarketsSectionFromUrl("", "#rwa")).toBe("overview");
     expect(parseMarketsSectionFromUrl("", "#treasuries")).toBe("treasuries");
-    expect(buildMarketsUrl("treasuries")).toBe("/markets?tab=treasuries");
-    expect(buildMarketsUrl("treasuries", "all", true)).toBe(
-      "/explore?tab=markets&section=treasuries",
-    );
+    expect(buildMarketsUrl("treasuries")).toBe("/explore?tab=markets&section=treasuries");
   });
 
   it("renders RwaDeskPanel with Trade on Solana CTA and fail-closed unavailable notice", () => {

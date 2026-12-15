@@ -205,8 +205,8 @@ export function RankingPageView({
         <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
           CoinGecko
         </a>
-        . <Link href="/explore">Explore tokens</Link> · <Link href="/markets">Markets</Link> ·{" "}
-        <Link href="/perps">Perps</Link>
+        . <Link href="/explore">Explore tokens</Link> ·{" "}
+        <Link href="/explore?tab=markets">Market Data</Link> · <Link href="/perps">Perps</Link>
       </p>
     </article>
   );

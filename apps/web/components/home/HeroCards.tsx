@@ -106,7 +106,7 @@ export function MarketTodayCard({
       title="Market pulse & sentiment"
       tag={hasGlobal ? "Live" : "24h"}
       note="Global macro via CoinGecko. Solana breadth excludes stablecoins."
-      cta={["/markets", "Markets hub →"]}
+      cta={["/explore?tab=markets", "Market Data →"]}
       big={
         hasGlobal ? (
           <>
@@ -209,7 +209,7 @@ function MoverColumn(p: {
               {cgRows.map((m) => (
                 <li key={m.id}>
                   <Link
-                    href={resolveIntelTokenHref(m, "/markets#movers")}
+                    href={resolveIntelTokenHref(m, "/explore?tab=rankings#gainers")}
                     className={styles["miniRow"]}
                     prefetch={false}
                   >
@@ -268,7 +268,7 @@ export function BiggestMovesCard({
       title="Biggest moves"
       tag="24h"
       note="Solana reviewed movers & CoinGecko 24h leaders."
-      cta={["/markets#movers", "All movers →"]}
+      cta={["/explore?tab=rankings#gainers", "All movers →"]}
     >
       <div className={styles["sides"]}>
         <MoverColumn

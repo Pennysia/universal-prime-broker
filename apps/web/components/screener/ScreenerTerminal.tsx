@@ -189,8 +189,8 @@ export function ScreenerTerminal({
           GeckoTerminal
         </a>
         . Scores &amp; verdicts computed by Pennysia (not CoinGecko fields).{" "}
-        <Link href="/markets">Markets</Link> · <Link href="/new-tokens">New launches</Link> ·{" "}
-        <Link href="/perps">Perps</Link>
+        <Link href="/explore?tab=markets">Market Data</Link> ·{" "}
+        <Link href="/new-tokens">New launches</Link> · <Link href="/perps">Perps</Link>
       </p>
     </article>
   );

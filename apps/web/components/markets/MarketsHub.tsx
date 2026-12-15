@@ -93,18 +93,13 @@ export function MarketsHub({
     [fetchFn],
   );
 
-  const syncUrl = useCallback(
-    (nextSection: MarketsSectionId, nextFeed: MarketsNewsFeed) => {
-      if (typeof window === "undefined") return;
-      const nextUrl = buildMarketsUrl(nextSection, nextFeed, embedded);
-      if (
-        `${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl
-      ) {
-        window.history.replaceState(null, "", nextUrl);
-      }
-    },
-    [embedded],
-  );
+  const syncUrl = useCallback((nextSection: MarketsSectionId, nextFeed: MarketsNewsFeed) => {
+    if (typeof window === "undefined") return;
+    const nextUrl = buildMarketsUrl(nextSection, nextFeed);
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, []);
 
   const selectSection = useCallback(
     (nextSection: MarketsSectionId) => {

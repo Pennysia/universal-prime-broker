@@ -85,7 +85,7 @@ describe("TokenTreasuriesCard", () => {
     expect(solHtml).toContain("Solana Treasury Corp");
     expect(solHtml).toContain("NASDAQ:SOLT");
     expect(solHtml).toContain("Sovereign Digital Reserve");
-    expect(solHtml).toContain('href="/markets?tab=treasuries"');
+    expect(solHtml).toContain('href="/explore?tab=markets&amp;section=treasuries"');
     expect(solHtml).toContain("Public treasury holdings provided by CoinGecko.");
     expect(solHtml).not.toMatch(/ style\s*=/);
 

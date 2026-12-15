@@ -215,7 +215,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
               <g key={g.group.id}>
                 {g.headerHeight > 0 && g.width >= 48 ? (
                   <a
-                    href={`/markets?submarket=${encodeURIComponent(g.group.id)}`}
+                    href={`/explore?tab=markets&submarket=${encodeURIComponent(g.group.id)}`}
                     aria-label={`Filter by ${g.group.name} sector`}
                     onClick={(e) => {
                       e.preventDefault();
@@ -236,7 +236,8 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                 {g.tiles.map((tile) => {
                   const pctText = formatSignedPct(tile.changePct);
                   const href =
-                    tile.token.tradeHref ?? `/markets?asset=${encodeURIComponent(tile.token.id)}`;
+                    tile.token.tradeHref ??
+                    `/explore?tab=markets&asset=${encodeURIComponent(tile.token.id)}`;
                   return (
                     <a
                       key={tile.token.id}

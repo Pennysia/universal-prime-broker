@@ -112,10 +112,10 @@ function MarketPulseSlide({
           </div>
         </div>
         <Link
-          href="/markets"
+          href="/explore?tab=markets"
           className={s["iconLink"]}
-          aria-label="Open Markets hub"
-          title="Open Markets hub"
+          aria-label="Open Market Data"
+          title="Open Market Data"
           prefetch={false}
         >
           <span aria-hidden="true">↗</span>
@@ -152,7 +152,11 @@ function MarketPulseSlide({
               ))
             ) : (
               <li>
-                <Link href="/markets#news" className={s["newsPreviewLink"]} prefetch={false}>
+                <Link
+                  href="/explore?tab=markets&section=news"
+                  className={s["newsPreviewLink"]}
+                  prefetch={false}
+                >
                   <span className={s["newsPreviewMeta"]}>CoinGecko News</span>
                   <span className={s["newsPreviewHeadline"]}>
                     Live market headlines, macro trends, and Solana ecosystem flows →

@@ -260,7 +260,7 @@ describe("HomePage", () => {
       "Solana breadth",
       "Market health",
       ">Trending<",
-      'href="/markets"',
+      'href="/explore?tab=markets"',
       'href="/explore?tab=rankings#trending"',
       'aria-label="Show Featured token"',
       'aria-label="Show Top movers"',
@@ -270,7 +270,7 @@ describe("HomePage", () => {
       'aria-label="Market overview"',
       ">Categories<",
       ">Latest News<",
-      'href="/markets?tab=news"',
+      'href="/explore?tab=markets&amp;section=news"',
       "Top Gainers",
       "Newly Listed",
       'width="28"',
@@ -343,7 +343,9 @@ describe("StorefrontView", () => {
       "7-day normalized return comparison:",
       "Solana DEX volume leads weekly on-chain spot settlement",
       'rel="noopener noreferrer"',
-      ...['href="/markets"', 'href="/markets?tab=news"', 'role="img"'],
+      'href="/explore?tab=markets"',
+      'href="/explore?tab=markets&amp;section=news"',
+      'role="img"',
     ]);
     const catStart = html.indexOf('aria-label="Token categories"');
     const logoIdx = html.indexOf('width="28"', catStart);
@@ -360,18 +362,17 @@ describe("StorefrontView", () => {
 
 describe("HeroIntelCards helpers", () => {
   it("resolves Solana token paths before falling back and formats relative ages", () => {
+    const fb = "/explore?tab=markets";
     expect([
-      resolveIntelTokenHref({ reviewedSymbol: "JUP", solanaMint: "mint1" }, "/markets#movers"),
-      resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: "mint1" }, "/markets#movers"),
-      resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: null }, "/markets#movers"),
-    ]).toEqual(["/t/JUP", "/t/mint1", "/markets#movers"]);
-
+      resolveIntelTokenHref({ reviewedSymbol: "JUP", solanaMint: "mint1" }, fb),
+      resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: "mint1" }, fb),
+      resolveIntelTokenHref({ reviewedSymbol: null, solanaMint: null }, fb),
+    ]).toEqual(["/t/JUP", "/t/mint1", fb]);
     const now = 1_740_000_000_000;
-    expect(
-      [now - 30_000, now - 15 * 60_000, now - 3 * 3_600_000, now - 2 * 86_400_000, null].map((t) =>
-        formatRelativeAge(t, now),
-      ),
-    ).toEqual(["just now", "15m ago", "3h ago", "2d ago", ""]);
+    const offsets = [now - 30_000, now - 900_000, now - 10_800_000, now - 172_800_000, null];
+    expect(offsets.map((t) => formatRelativeAge(t, now)).join(",")).toBe(
+      "just now,15m ago,3h ago,2d ago,",
+    );
   });
 });
 
@@ -399,13 +400,13 @@ describe("Explore", () => {
     hasAll(edgeHtml, ["3.8M", "MCap", "$184.50", 'href="/t/SOL"']);
     expect(edgeHtml).not.toEqual(html);
     expect(edgeHtml).not.toMatch(/ style\s*=/);
-    expect([
-      formatCompactCount(3_800_000),
-      formatCompactCount(248_000),
-      formatCompactCount(31_600),
-      formatCompactCount(834),
-      formatCompactCount(null),
-    ]).toEqual(["3.8M", "248K", "31.6K", "834", "—"]);
+    expect([3_800_000, 248_000, 31_600, 834, null].map(formatCompactCount)).toEqual([
+      "3.8M",
+      "248K",
+      "31.6K",
+      "834",
+      "—",
+    ]);
   });
 
   it("renders the 12-column sortable list view with Buy %, Liquidity, Holders, and links", () => {
@@ -463,25 +464,19 @@ describe("Explore", () => {
     ]);
     const bigUsdc = tokens.map((t) => (t.symbol === "USDC" ? { ...t, marketCapUsd: 2e12 } : t));
     expect(filterAndSortTokens(bigUsdc, "all", "", "mcap")[0]?.symbol).toBe("SOL");
-    expect(
-      filterAndSortTokens(tokens, "stable", "", "name", new Set())
-        .map((t) => t.symbol)
-        .join(","),
-    ).toBe("CASH,EURC,USDG,JupUSD,PYUSD,USDT,USDC,USDS,USD1");
-    expect(
-      filterAndSortTokens(tokens, "all", "bonk", "mcap", new Set()).map((t) => t.symbol),
-    ).toEqual(["BONK", "USELESS"]);
-    expect(
-      filterAndSortTokens(tokens, "watchlist", "", "mcap", new Set([solMint])).map((t) => t.symbol),
-    ).toEqual(["SOL"]);
-    expect(filterAndSortTokens(tokens, "all", "", "gainers").map((t) => t.symbol)).toEqual([
-      "JUP",
-      "SOL",
-    ]);
-    expect(filterAndSortTokens(tokens, "all", "", "losers").map((t) => t.symbol)).toEqual([
-      "BONK",
-      "RAY",
-    ]);
+    const f = (
+      cat: "all" | "stable" | "watchlist",
+      q: string,
+      s: "mcap" | "name" | "gainers" | "losers",
+      wl?: Set<string>,
+    ) => filterAndSortTokens(tokens, cat, q, s, wl ?? new Set()).map((t) => t.symbol);
+    expect(f("stable", "", "name").join(",")).toBe(
+      "CASH,EURC,USDG,JupUSD,PYUSD,USDT,USDC,USDS,USD1",
+    );
+    expect(f("all", "bonk", "mcap")).toEqual(["BONK", "USELESS"]);
+    expect(f("watchlist", "", "mcap", new Set([solMint]))).toEqual(["SOL"]);
+    expect(f("all", "", "gainers")).toEqual(["JUP", "SOL"]);
+    expect(f("all", "", "losers")).toEqual(["BONK", "RAY"]);
     expect([0, 1, 2, 3, 4, 5, 6].map((c) => pageSizeForLayout(c, "grid"))).toEqual([
       18, 18, 20, 27, 36, 45, 54,
     ]);
@@ -491,10 +486,13 @@ describe("Explore", () => {
 
 describe("selectFeaturedTokens", () => {
   it("picks top 3 non-stables by 24h volume when available, else SOL, JUP, RAY", () => {
-    const empty = enrichTokens(REVIEWED_TOKENS);
-    expect(selectFeaturedTokens(empty).map((t) => t.symbol)).toEqual(["SOL", "JUP", "RAY"]);
-
-    const live = enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens);
-    expect(selectFeaturedTokens(live).map((t) => t.symbol)).toEqual(["SOL", "JUP", "BONK"]);
+    const syms = (list: ReturnType<typeof enrichTokens>) =>
+      selectFeaturedTokens(list).map((t) => t.symbol);
+    expect(syms(enrichTokens(REVIEWED_TOKENS))).toEqual(["SOL", "JUP", "RAY"]);
+    expect(syms(enrichTokens(REVIEWED_TOKENS, sampleMarket().tokens))).toEqual([
+      "SOL",
+      "JUP",
+      "BONK",
+    ]);
   });
 });

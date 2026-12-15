@@ -154,7 +154,7 @@ export function TokenTreasuriesCard({
           {hasLive && data.pctOfTotalSupply !== null ? (
             <Badge tone="positive">{data.pctOfTotalSupply.toFixed(2)}% of supply</Badge>
           ) : null}
-          <Link href="/markets?tab=treasuries" className={styles["ledgerLink"]}>
+          <Link href="/explore?tab=markets&section=treasuries" className={styles["ledgerLink"]}>
             Full ledger →
           </Link>
         </div>

@@ -219,7 +219,8 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
               const soft = isSoftTreemapTone(tile.tone);
               const lightInk = tile.tone !== "flat" && !soft;
               const href =
-                tile.token.tradeHref ?? `/markets?submarket=${encodeURIComponent(groupId)}`;
+                tile.token.tradeHref ??
+                `/explore?tab=markets&submarket=${encodeURIComponent(groupId)}`;
               return (
                 <a key={tile.token.id} href={href} className={styles["tileGroup"]}>
                   <rect

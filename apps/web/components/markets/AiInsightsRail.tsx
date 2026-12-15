@@ -49,7 +49,10 @@ export function AiInsightsRail({
           <span className={styles["hint"]}>CoinGecko narratives</span>
         </div>
         {variant === "rail" ? (
-          <Link href="/markets?tab=news&feed=insights" className={styles["footerLink"]}>
+          <Link
+            href="/explore?tab=markets&section=news&feed=insights"
+            className={styles["footerLink"]}
+          >
             All insights →
           </Link>
         ) : null}
@@ -103,7 +106,10 @@ export function AiInsightsRail({
       )}
 
       {variant === "rail" ? (
-        <Link href="/markets?tab=news&feed=insights" className={styles["insightBannerLink"]}>
+        <Link
+          href="/explore?tab=markets&section=news&feed=insights"
+          className={styles["insightBannerLink"]}
+        >
           {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
           <img
             src="/brand/ai-insights-banner.jpg"

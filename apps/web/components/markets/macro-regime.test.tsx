@@ -181,7 +181,7 @@ describe("MacroRegimeChart, AiInsightsRail & /news AI Insights tab SSR", () => {
     expect(railHtml).toContain("Solana DeFi flows accelerate");
     expect(railHtml).toContain('href="/t/SOL"');
     expect(railHtml).toContain('href="/t/JUP"');
-    expect(railHtml).toContain('href="/markets?tab=news&amp;feed=insights"');
+    expect(railHtml).toContain('href="/explore?tab=markets&amp;section=news&amp;feed=insights"');
     expect(railHtml).not.toMatch(/ style\s*=/);
 
     const terminalHtml = markup(

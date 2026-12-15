@@ -58,8 +58,8 @@ const TOKEN_BY_KEY = new Map<string, (typeof REVIEWED_TOKENS)[number]>(
 
 export const PRIMARY_TABS = [
   { href: "/", label: "Home" },
-  { href: "/markets", label: "Market" },
-  { href: "/markets?tab=news", label: "News" },
+  { href: "/explore?tab=markets", label: "Market" },
+  { href: "/explore?tab=markets&section=news", label: "News" },
 ] as const;
 
 export const DISCOVER_TABS = [
@@ -111,9 +111,9 @@ const SLUG_TO_HREF: Readonly<Record<string, string>> = {
 export function resolveCategoryTabHref(path: string | null): string | null {
   if (path === null || path === "/") return "/";
   if (path === "/explore" || path.startsWith("/explore/")) return "/explore";
-  if (path === "/markets" || path.startsWith("/markets/")) return "/markets";
+  if (path === "/markets" || path.startsWith("/markets/")) return "/explore?tab=markets";
   if (path === "/screener" || path.startsWith("/screener/")) return "/screener";
-  if (path === "/news" || path.startsWith("/news/")) return "/markets?tab=news";
+  if (path === "/news" || path.startsWith("/news/")) return "/explore?tab=markets&section=news";
   if (path === "/new-tokens" || path.startsWith("/new-tokens/")) return "/new-tokens";
   const cat = /^\/category\/([^/]+)/.exec(path);
   if (cat?.[1]) {

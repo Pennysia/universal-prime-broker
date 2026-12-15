@@ -17,7 +17,7 @@ const HERO_FACTS = [
   },
   { value: "0%", label: "Pennysia fee", href: "/faq?topic=fees" },
   { value: "On-chain", label: "minimum guard", href: "/faq?topic=safety" },
-  { value: "500+", label: "Solana markets", href: "/markets" },
+  { value: "500+", label: "Solana markets", href: "/explore?tab=markets" },
 ] as const;
 
 const TRUST_ITEMS = [
@@ -73,7 +73,7 @@ export function TokenShowcase() {
             <span className={styles["promoLead"]}>Markets &amp; Signals</span>
             <span className={styles["promoSep"]} aria-hidden="true" />
             <span className={styles["promoNote"]}>Live Solana heatmaps &amp; macro regime</span>
-            <Link href="/markets" className={styles["promoCta"]}>
+            <Link href="/explore?tab=markets" className={styles["promoCta"]}>
               See more ›
             </Link>
           </div>
@@ -82,8 +82,8 @@ export function TokenShowcase() {
               Track 500+ Solana assets across live sector heatmaps, CoinGecko macro cycle regimes,
               trending DEX pools, RWAs, and curated AI market narratives in one terminal.
             </p>
-            <Link href="/markets" className={styles["promoAction"]}>
-              Open Markets →
+            <Link href="/explore?tab=markets" className={styles["promoAction"]}>
+              Open Market Data →
             </Link>
           </div>
         </div>

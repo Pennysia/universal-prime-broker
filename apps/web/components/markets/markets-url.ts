@@ -56,29 +56,23 @@ export function parseMarketsNewsFeedFromUrl(search: string, hash: string): Marke
   return "all";
 }
 
-/** Builds clean shareable `/markets?...` or `/explore?tab=markets...` URL omitting defaults. */
+/** Builds clean shareable `/explore?tab=markets...` URL omitting default `overview` and `all` news feed. */
 export function buildMarketsUrl(
   section: MarketsSectionId,
   newsFeed: MarketsNewsFeed = "all",
-  embedded = false,
 ): string {
-  if (embedded) {
-    if (section === "overview") return "/explore?tab=markets";
-    if (section === "news" && newsFeed === "insights") {
-      return "/explore?tab=markets&section=news&feed=insights";
-    }
-    return `/explore?tab=markets&section=${section}`;
+  if (section === "overview") return "/explore?tab=markets";
+  if (section === "news" && newsFeed === "insights") {
+    return "/explore?tab=markets&section=news&feed=insights";
   }
-  if (section === "overview") return "/markets";
-  if (section === "news" && newsFeed === "insights") return "/markets?tab=news&feed=insights";
-  return `/markets?tab=${section}`;
+  return `/explore?tab=markets&section=${section}`;
 }
 
-/** Resolves legacy `/news` & `/news?tab=insights` URLs into the consolidated `/markets` tabs. */
+/** Resolves legacy `/news` & `/news?tab=insights` URLs into the consolidated Explore Market Data tabs. */
 export function resolveLegacyNewsRedirect(tabParam?: string | string[]): string {
   const raw = Array.isArray(tabParam) ? tabParam[0] : tabParam;
   const tab = raw?.trim().toLowerCase() ?? "";
-  if (tab === "insights") return "/markets?tab=news&feed=insights";
-  if (tab === "articles") return "/markets?tab=articles";
-  return "/markets?tab=news";
+  if (tab === "insights") return "/explore?tab=markets&section=news&feed=insights";
+  if (tab === "articles") return "/explore?tab=markets&section=articles";
+  return "/explore?tab=markets&section=news";
 }

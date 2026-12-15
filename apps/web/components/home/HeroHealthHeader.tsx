@@ -54,7 +54,7 @@ export function HeroHealthHeader({
   return (
     <>
       <div className={styles["headRow"]}>
-        <Link href="/markets" className={styles["head"]} prefetch={false}>
+        <Link href="/explore?tab=markets" className={styles["head"]} prefetch={false}>
           <svg
             className={styles["headIcon"]}
             width="17"

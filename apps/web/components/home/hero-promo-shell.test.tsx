@@ -81,7 +81,7 @@ describe("HeroPromoShell", () => {
     );
     expect(activeHtml).toContain('data-promo-tone="green"');
     expect(activeHtml).toContain("Market pulse");
-    expect(activeHtml).toContain('href="/markets"');
+    expect(activeHtml).toContain('href="/explore?tab=markets"');
     expect(activeHtml).toContain("See more ›");
     expect(activeHtml).not.toMatch(/ style\s*=/);
 

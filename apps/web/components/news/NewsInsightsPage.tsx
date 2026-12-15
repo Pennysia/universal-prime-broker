@@ -121,7 +121,7 @@ export function NewsInsightsPage({
           aria-labelledby="news-tab-insights"
           className={styles["insightsWrap"]}
         >
-          <Link href="/markets" className={styles["backLink"]}>
+          <Link href="/explore?tab=markets" className={styles["backLink"]}>
             ← Back to Market
           </Link>
           <AiInsightsRail
@@ -133,7 +133,7 @@ export function NewsInsightsPage({
           />
           <p className={styles["footNote"]}>
             AI market narratives provided by CoinGecko API.{" "}
-            <Link href="/markets">Market overview</Link> ·{" "}
+            <Link href="/explore?tab=markets">Market Data</Link> ·{" "}
             <Link href="/explore?tab=bundles">Sector bundles</Link>
           </p>
         </div>

@@ -93,7 +93,7 @@ export function NewsScreen({
       <h1 className={styles["srOnly"]}>Crypto news</h1>
 
       <div className={styles["newsPageHead"]}>
-        <Link href="/markets" className={styles["backMarketLink"]}>
+        <Link href="/explore?tab=markets" className={styles["backMarketLink"]}>
           ← Back to Market
         </Link>
 
@@ -144,7 +144,8 @@ export function NewsScreen({
 
       <p className={styles["footNote"]}>
         News curated by CoinGecko API. Headlines link directly to their original publishers.{" "}
-        <Link href="/markets">Market overview</Link> · <Link href="/methodology">Methodology</Link>
+        <Link href="/explore?tab=markets">Market Data</Link> ·{" "}
+        <Link href="/methodology">Methodology</Link>
       </p>
     </article>
   );

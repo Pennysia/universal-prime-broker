@@ -65,10 +65,11 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
     keywords: ["swap", "trade", "exchange", "quote", "spot", "buy", "sell"],
   },
   {
-    href: "/markets",
-    label: "Markets",
-    description: "Macro, sentiment, news, and 500+ Solana assets",
+    href: "/explore?tab=markets",
+    label: "Market Data",
+    description: "Macro, sentiment, news, treasuries, and DEX pools",
     keywords: [
+      "markets",
       "macro",
       "intelligence",
       "sentiment",

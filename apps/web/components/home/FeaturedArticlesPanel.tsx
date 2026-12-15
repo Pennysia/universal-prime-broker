@@ -162,7 +162,11 @@ export function FeaturedArticlesPanel({ tokens, intelligence = null }: FeaturedA
   return (
     <section className={s["section"]} aria-labelledby="featured-articles-heading">
       <div className={s["head"]}>
-        <Link href="/markets?tab=articles" className={s["headLink"]} prefetch={false}>
+        <Link
+          href="/explore?tab=markets&section=articles"
+          className={s["headLink"]}
+          prefetch={false}
+        >
           <h2 id="featured-articles-heading" className={s["sectionTitle"]}>
             Featured Articles
           </h2>

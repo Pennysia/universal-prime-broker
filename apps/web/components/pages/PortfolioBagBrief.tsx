@@ -127,7 +127,7 @@ export function PortfolioBagBrief(props: PortfolioBagBriefProps) {
             Live position pulse &amp; headlines filtered to what you hold
           </span>
         </div>
-        <Link href="/markets" className={styles["scopeToggle"]}>
+        <Link href="/explore?tab=markets" className={styles["scopeToggle"]}>
           Full market intel →
         </Link>
       </div>

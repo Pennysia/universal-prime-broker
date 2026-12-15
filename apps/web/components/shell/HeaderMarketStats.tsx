@@ -94,12 +94,17 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   const coins = formatInt(g?.activeCryptocurrencies);
   if (coins !== null) {
-    stats.push({ id: "coins", label: "Coins", value: coins, href: "/markets" });
+    stats.push({ id: "coins", label: "Coins", value: coins, href: "/explore?tab=markets" });
   }
 
   const exchanges = formatInt(g?.marketsCount);
   if (exchanges !== null) {
-    stats.push({ id: "exchanges", label: "Exchanges", value: exchanges, href: "/markets" });
+    stats.push({
+      id: "exchanges",
+      label: "Exchanges",
+      value: exchanges,
+      href: "/explore?tab=markets",
+    });
   }
 
   if (g?.totalMarketCapUsd != null) {
@@ -115,7 +120,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
             className={styles["notePct"] ?? ""}
           />
         ) : undefined,
-      href: "/markets",
+      href: "/explore?tab=markets",
     });
   }
 
@@ -124,7 +129,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
       id: "vol",
       label: "24h Volume",
       value: formatCompact(g.totalVolume24hUsd),
-      href: "/markets",
+      href: "/explore?tab=markets",
     });
   }
 
@@ -137,7 +142,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
       value: `${Math.round(cryptoUp)}%`,
       note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
       tone,
-      href: "/markets",
+      href: "/explore?tab=markets",
     });
   }
 
@@ -164,7 +169,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
         <span className={cx(styles["noteText"], fearGreedTone(fg.value))}>{fg.classification}</span>
       ),
       tone: fearGreedTone(fg.value),
-      href: "/markets",
+      href: "/explore?tab=markets",
     });
   }
 

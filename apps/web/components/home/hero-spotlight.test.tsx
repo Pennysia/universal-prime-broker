@@ -286,7 +286,7 @@ describe("HeroSideRail", () => {
     const liveHtml = markup(<HeroHealthCard initialHealth={sampleHealth} />);
     hasAll(liveHtml, [
       "Market health",
-      'href="/markets"',
+      'href="/explore?tab=markets"',
       "M3 12h4l3-7 4 14 3-7h4",
       "Layer 1",
       "BTC",

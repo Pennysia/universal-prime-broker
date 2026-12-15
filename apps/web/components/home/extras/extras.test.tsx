@@ -347,9 +347,10 @@ describe("PWA manifest, robots, and sitemap", () => {
     const entries = sitemap();
     const urls = new Set(entries.map((entry) => entry.url));
 
-    for (const path of ["/", "/explore", "/markets", "/compare"]) {
+    for (const path of ["/", "/explore", "/compare"]) {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
+    expect(urls.has("https://pennysia.com/markets")).toBe(false);
     expect(urls.has("https://pennysia.com/report")).toBe(false);
     expect(urls.has("https://pennysia.com/swap")).toBe(false);
 
@@ -473,10 +474,10 @@ describe("MarketHealthPreview", () => {
       "72",
       "Near ATH 50",
       "Near 24h low 90",
-      'href="/markets"',
-      'href="/markets?submarket=real-world-assets-rwa"',
-      'href="/markets?submarket=layer-1"',
-      'href="/markets?submarket=decentralized-finance-defi"',
+      'href="/explore?tab=markets"',
+      'href="/explore?tab=markets&amp;submarket=real-world-assets-rwa"',
+      'href="/explore?tab=markets&amp;submarket=layer-1"',
+      'href="/explore?tab=markets&amp;submarket=decentralized-finance-defi"',
       "Open full map →",
       "Expand full terminal →",
     ]) {
@@ -490,7 +491,7 @@ describe("MarketHealthPreview", () => {
       <MarketHealthPreview initialHealth={{ ...sampleHealth(), source: null }} />,
     );
     expect(html).toContain("Market health.");
-    expect(html).toContain('href="/markets"');
+    expect(html).toContain('href="/explore?tab=markets"');
     expect(html).not.toContain("Near ATH 50");
     expect(html).not.toMatch(/ style\s*=/);
   });

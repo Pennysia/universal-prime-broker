@@ -10,7 +10,7 @@ import menuStyles from "./Menu.module.css";
 import navStyles from "./PrimaryNav.module.css";
 
 const MORE_ROUTE_RE =
-  /^\/(ranking|markets|screener|news|perps|compare|providers|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
+  /^\/(screener|news|perps|compare|faq|how-it-works|methodology|status|help|terms|privacy)(\/|$)/;
 
 export interface MoreMenuProps {
   readonly pathname?: string | null;
@@ -57,18 +57,6 @@ function MoreMenuSections({
       <div className={menuStyles["col"]}>
         <fieldset className={menuStyles["group"]}>
           <legend className={menuStyles["groupLabel"]}>Research &amp; Info</legend>
-          <RichLink
-            href="/markets"
-            label="Markets & News"
-            hint="Market health, breadth & live headlines"
-            icon={
-              <>
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-              </>
-            }
-            onSelect={onSelect}
-          />
           <RichLink
             href="/compare"
             label="Compare"

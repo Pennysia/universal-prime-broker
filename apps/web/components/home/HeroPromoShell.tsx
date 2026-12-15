@@ -55,7 +55,7 @@ export function resolveHeroPromos(
 ] {
   const featured =
     tokens.find((t) => t.category !== "stable" && t.marketCapUsd !== null) ?? tokens[0];
-  const featuredHref = featured ? tokenPath(featured.symbol) : "/markets";
+  const featuredHref = featured ? tokenPath(featured.symbol) : "/explore?tab=markets";
   const pulseTone = marketDirectionTone(pulse, intelligence, "blue");
   const moversTone = marketDirectionTone(pulse, intelligence, "amber");
 
@@ -64,7 +64,7 @@ export function resolveHeroPromos(
       tone: pulseTone,
       headline: "Market pulse",
       description: "Live Solana & global crypto snapshot",
-      href: "/markets",
+      href: "/explore?tab=markets",
     },
     {
       tone: "blue",
@@ -88,7 +88,7 @@ export function resolveHeroPromos(
       tone: "orange",
       headline: "Market news",
       description: "Live crypto headlines & briefings",
-      href: "/markets?tab=news",
+      href: "/explore?tab=markets&section=news",
     },
     {
       tone: "violet",

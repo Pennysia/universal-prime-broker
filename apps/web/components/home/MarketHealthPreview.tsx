@@ -111,7 +111,7 @@ function SectorRailBlock({
             return (
               <li key={s.id}>
                 <Link
-                  href={`/markets?submarket=${encodeURIComponent(s.id)}`}
+                  href={`/explore?tab=markets&submarket=${encodeURIComponent(s.id)}`}
                   className={styles["sectorRow"]}
                   prefetch={false}
                 >
@@ -192,7 +192,7 @@ export function MarketHealthPreview({ initialHealth }: MarketHealthPreviewProps)
           <h2 id="market-health-heading" className={styles["heading"]}>
             Market health.
           </h2>
-          <Link href="/markets" className={styles["headLink"]} prefetch={false}>
+          <Link href="/explore?tab=markets" className={styles["headLink"]} prefetch={false}>
             Open full map →
           </Link>
         </div>
@@ -224,14 +224,14 @@ export function MarketHealthPreview({ initialHealth }: MarketHealthPreviewProps)
               ))}
             </ul>
           ) : null}
-          <Link href="/markets" className={styles["headLink"]} prefetch={false}>
+          <Link href="/explore?tab=markets" className={styles["headLink"]} prefetch={false}>
             Open full map →
           </Link>
         </div>
       </div>
 
       <div className={styles["card"]} aria-busy={loading || undefined}>
-        <Link href="/markets" className={styles["mapLink"]} prefetch={false}>
+        <Link href="/explore?tab=markets" className={styles["mapLink"]} prefetch={false}>
           <div className={styles["mapWrap"]}>
             <MarketHealthPreviewMap groups={health?.mapGroups ?? []} />
           </div>
@@ -244,7 +244,7 @@ export function MarketHealthPreview({ initialHealth }: MarketHealthPreviewProps)
           <BreadthBlock breadth={health?.breadth ?? null} />
           <SectorRailBlock sectors={sectors} scaleMax={scaleMax} />
           <div className={styles["railFoot"]}>
-            <Link href="/markets" className={styles["expandLink"]} prefetch={false}>
+            <Link href="/explore?tab=markets" className={styles["expandLink"]} prefetch={false}>
               Expand full terminal →
             </Link>
           </div>

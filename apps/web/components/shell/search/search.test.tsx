@@ -33,7 +33,12 @@ describe("searchCatalog", () => {
     expect(res.isEmptyQuery).toBe(true);
     expect(res.tokens.length).toBeGreaterThan(0);
     expect(res.tokens[0]?.sublabel).toBe("SOL");
-    expect(res.routes.map((r) => r.href)).toEqual(["/t/SOL", "/markets", "/compare", "/profile"]);
+    expect(res.routes.map((r) => r.href)).toEqual([
+      "/t/SOL",
+      "/explore?tab=markets",
+      "/compare",
+      "/profile",
+    ]);
     expect(res.items.length).toBe(res.tokens.length + res.routes.length);
   });
 
@@ -69,8 +74,8 @@ describe("searchCatalog", () => {
     expect(hashflow.providers[0]?.href).toBe("/providers/hashflow");
 
     for (const [query, expectedHref] of [
-      ["markets", "/markets"],
-      ["macro", "/markets"],
+      ["markets", "/explore?tab=markets"],
+      ["macro", "/explore?tab=markets"],
       ["swap", "/t/SOL"],
       ["compare", "/compare"],
       ["portfolio", "/profile"],
@@ -387,36 +392,12 @@ describe("5-tab discovery feeds and lazy New tokens cache", () => {
       row(f, 700, 400, -3.1),
     ];
 
-    expect(selectFeedCards(sample, "trending").map((t) => t.symbol)).toEqual([
-      d.symbol,
-      b.symbol,
-      f.symbol,
-      c.symbol,
-      a.symbol,
-      e.symbol,
-    ]);
-    expect(selectFeedCards(sample, "hot").map((t) => t.symbol)).toEqual([
-      b.symbol,
-      c.symbol,
-      a.symbol,
-      d.symbol,
-      f.symbol,
-      e.symbol,
-    ]);
-    expect(selectFeedCards(sample, "gainers").map((t) => t.symbol)).toEqual([
-      d.symbol,
-      a.symbol,
-      f.symbol,
-      c.symbol,
-      e.symbol,
-    ]);
-    expect(selectFeedCards(sample, "losers").map((t) => t.symbol)).toEqual([
-      c.symbol,
-      f.symbol,
-      a.symbol,
-      d.symbol,
-      e.symbol,
-    ]);
+    const feedSyms = (feed: "trending" | "hot" | "gainers" | "losers") =>
+      selectFeedCards(sample, feed).map((t) => t.symbol);
+    expect(feedSyms("trending")).toEqual([d, b, f, c, a, e].map((t) => t.symbol));
+    expect(feedSyms("hot")).toEqual([b, c, a, d, f, e].map((t) => t.symbol));
+    expect(feedSyms("gainers")).toEqual([d, a, f, c, e].map((t) => t.symbol));
+    expect(feedSyms("losers")).toEqual([c, f, a, d, e].map((t) => t.symbol));
   });
 
   it("renders New tab cards with reviewed/mint links, price, holders, liquidity, and empty fallback", async () => {
@@ -451,13 +432,17 @@ describe("5-tab discovery feeds and lazy New tokens cache", () => {
       <GlobalSearchView initialOpen initialFeed="new" initialNewTokens={sampleNew} />,
     );
     expect(populatedHtml).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Newly Listed</);
-    expect(populatedHtml).toContain('href="/t/SOL"');
-    expect(populatedHtml).toContain(`href="/t/${freshMint}"`);
-    expect(populatedHtml).toContain("$148.25");
-    expect(populatedHtml).toContain("$0.0042");
-    expect(populatedHtml).toContain("12.5K");
-    expect(populatedHtml).toContain("$420K");
-    expect(populatedHtml).toContain("Raydium");
+    for (const s of [
+      'href="/t/SOL"',
+      `href="/t/${freshMint}"`,
+      "$148.25",
+      "$0.0042",
+      "12.5K",
+      "$420K",
+      "Raydium",
+    ]) {
+      expect(populatedHtml).toContain(s);
+    }
     expect(populatedHtml).not.toMatch(/ style\s*=/);
 
     const emptyHtml = markup(

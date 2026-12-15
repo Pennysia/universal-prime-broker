@@ -58,7 +58,7 @@ export function MacroRegimeMeta({ defi, trendingCats, sectorFunding }: MacroRegi
           <ul className={styles["metaList"]} aria-label="Trending crypto categories">
             {trendingCats.slice(0, 4).map((cat) => {
               const href = SUBMARKET_SLUG_RE.test(cat.id)
-                ? `/markets?scope=global&submarket=${encodeURIComponent(cat.id)}`
+                ? `/explore?tab=markets&scope=global&submarket=${encodeURIComponent(cat.id)}`
                 : "/explore?tab=bundles";
               return (
                 <li key={cat.id}>

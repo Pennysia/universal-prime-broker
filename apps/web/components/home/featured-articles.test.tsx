@@ -94,7 +94,7 @@ describe("FeaturedArticlesPanel", () => {
 
     const html = markup(<FeaturedArticlesPanel tokens={tokens} intelligence={SAMPLE_INTEL} />);
     expect(html).toContain(">Featured Articles<");
-    expect(html).toContain('href="/markets?tab=articles"');
+    expect(html).toContain('href="/explore?tab=markets&amp;section=articles"');
     expect(html).toContain("What Are Crypto Narratives? Top 10 Narratives for 2026 (UPDATED)");
     expect(html).toContain("CoinGecko · Ru Jun Ang");
     expect(html).toContain("Jul 15, 2026");
