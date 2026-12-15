@@ -180,10 +180,11 @@ export function useScreenerState({
   }, [initialPools, runPoolScreen]);
 
   useEffect(() => {
-    if (mode !== "tokens" || universe !== null || initialUniverse !== undefined) return;
+    if (universe !== null || initialUniverse !== undefined) return;
+    if (initialPools !== undefined && mode !== "tokens") return;
     const ctrl = new AbortController();
     setUniLoading(true);
-    void fetchFn("/api/v1/tokens/universe?limit=250", {
+    void fetchFn("/api/v1/tokens/universe?limit=1000", {
       headers: { accept: "application/json" },
       signal: ctrl.signal,
     })
@@ -196,7 +197,12 @@ export function useScreenerState({
         if (!ctrl.signal.aborted) setUniLoading(false);
       });
     return () => ctrl.abort();
-  }, [mode, universe, initialUniverse, fetchFn]);
+  }, [mode, universe, initialUniverse, initialPools, fetchFn]);
+
+  const universeByMint = useMemo(
+    () => new Map((universe?.tokens ?? []).map((t) => [t.mint, t] as const)),
+    [universe],
+  );
 
   const evaluatedPools = useMemo(
     () =>
@@ -282,6 +288,7 @@ export function useScreenerState({
     loggedRiskPools,
     handleRiskChecked,
     universe,
+    universeByMint,
     uniLoading,
     summary,
     verdictCounts,

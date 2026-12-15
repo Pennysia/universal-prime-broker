@@ -289,7 +289,10 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
       />,
     );
     expect(coinsHtml).toContain('role="tab" aria-selected="true"');
-    expect(coinsHtml).toContain(">Coins<");
+    expect(coinsHtml).toContain(">Tokens<");
+    expect(coinsHtml).not.toContain(">Coins<");
+    expect(coinsHtml).not.toContain(">Tokens (200+)<");
+    expect(coinsHtml).toContain("Global Megafilter");
     expect(coinsHtml).toContain("Min MCap");
     expect(coinsHtml).toContain("Min FDV");
     expect(coinsHtml).toContain("Min 24h Vol");
@@ -337,6 +340,7 @@ describe("Solana Trading Screener page and pure filter helpers", () => {
     expect(pillsHtml).toContain("Themes");
     expect(pillsHtml).toContain("All Pools");
     expect(pillsHtml).toContain("Pump.fun");
+    expect(pillsHtml).toContain("<select");
     expect(pillsHtml).not.toMatch(/ style\s*=/);
   });
 });

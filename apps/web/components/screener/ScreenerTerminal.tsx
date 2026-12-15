@@ -51,18 +51,17 @@ export function ScreenerTerminal({
           <div className={styles["modeTabs"]} role="tablist" aria-label="Screener mode">
             {(
               [
-                ["pools", "Pools"],
-                ["coins", "Coins"],
-                ["tokens", "Tokens (200+)"],
-                ["log", `Decision Log (${s.decisionLog.length})`],
+                ["pools", "Pools", s.mode === "pools"],
+                ["tokens", "Tokens", s.mode === "tokens" || s.mode === "coins"],
+                ["log", `Decision Log (${s.decisionLog.length})`, s.mode === "log"],
               ] as const
-            ).map(([id, label]) => (
+            ).map(([id, label, active]) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                aria-selected={s.mode === id}
-                className={cx(styles["modeBtn"], s.mode === id && styles["modeBtnActive"])}
+                aria-selected={active}
+                className={cx(styles["modeBtn"], active && styles["modeBtnActive"])}
                 onClick={() => s.selectMode(id)}
               >
                 {label}
@@ -77,6 +76,25 @@ export function ScreenerTerminal({
             verdictCounts={s.verdictCounts}
             loading={s.poolsLoading}
           />
+        ) : s.mode === "tokens" || s.mode === "coins" ? (
+          <fieldset className={styles["scopeToggle"]} aria-label="Token catalog scope">
+            <button
+              type="button"
+              aria-pressed={s.mode === "tokens"}
+              className={cx(styles["scopeBtn"], s.mode === "tokens" && styles["scopeBtnActive"])}
+              onClick={() => s.selectMode("tokens")}
+            >
+              Solana ({s.universe?.tokens.length ?? "800+"})
+            </button>
+            <button
+              type="button"
+              aria-pressed={s.mode === "coins"}
+              className={cx(styles["scopeBtn"], s.mode === "coins" && styles["scopeBtnActive"])}
+              onClick={() => s.selectMode("coins")}
+            >
+              Global Megafilter
+            </button>
+          </fieldset>
         ) : null}
       </header>
 
@@ -88,25 +106,27 @@ export function ScreenerTerminal({
             onSelectPreset={s.selectPreset}
             onChange={(next) => s.setFilters({ ...next, page: 1 })}
             onApply={() => s.applyAndFetch({ ...s.filters, page: 1 })}
-          />
-
-          <ScreenerCategoryPills
-            activeCategoryId={s.activeCategoryId}
-            loading={s.poolsLoading}
-            onSelectCategory={s.selectCategory}
-            {...(initialCategories !== undefined ? { initialCategories } : {})}
-            initialTierRequired={initialCategoriesTierRequired}
-            fetchFn={fetchFn}
-          />
-
-          <ScreenerViewBar
-            view={s.viewOpts}
-            shownCount={s.visibleRows.length}
-            totalCount={s.pools.length}
-            observedAt={s.lastUpdatedAt}
-            loading={s.poolsLoading}
-            onChangeView={s.setViewOpts}
-            onRefresh={s.refreshPools}
+            themesSlot={
+              <ScreenerCategoryPills
+                activeCategoryId={s.activeCategoryId}
+                loading={s.poolsLoading}
+                onSelectCategory={s.selectCategory}
+                {...(initialCategories !== undefined ? { initialCategories } : {})}
+                initialTierRequired={initialCategoriesTierRequired}
+                fetchFn={fetchFn}
+              />
+            }
+            viewSlot={
+              <ScreenerViewBar
+                view={s.viewOpts}
+                shownCount={s.visibleRows.length}
+                totalCount={s.pools.length}
+                observedAt={s.lastUpdatedAt}
+                loading={s.poolsLoading}
+                onChangeView={s.setViewOpts}
+                onRefresh={s.refreshPools}
+              />
+            }
           />
 
           {s.poolsFallback === "network_pools" ? (
@@ -130,6 +150,7 @@ export function ScreenerTerminal({
             onChangeSort={(sortKey, sortDir) => s.setViewOpts((v) => ({ ...v, sortKey, sortDir }))}
             fetchFn={fetchFn}
             intelByMint={s.intelByMint}
+            universeByMint={s.universeByMint}
             loggedRiskPools={s.loggedRiskPools}
             onRiskChecked={s.handleRiskChecked}
           />

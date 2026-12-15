@@ -112,6 +112,7 @@ export interface UniverseTokenWire {
   readonly symbol: string;
   readonly name: string;
   readonly tier: "reviewed" | "ecosystem";
+  readonly verified?: boolean;
   readonly decimals: number | null;
   readonly program: "spl-token" | "token-2022" | null;
   readonly coingeckoId: string | null;

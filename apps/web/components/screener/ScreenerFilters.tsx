@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./Screener.module.css";
 import { DEX_OPTIONS, SCREENER_PRESETS, type ScreenerPresetMeta } from "./screener-presets";
@@ -9,6 +9,8 @@ import type { PoolFilterState } from "./screener-types";
 export interface ScreenerFiltersProps {
   readonly filters: PoolFilterState;
   readonly loading: boolean;
+  readonly themesSlot?: ReactNode;
+  readonly viewSlot?: ReactNode;
   readonly onSelectPreset: (preset: ScreenerPresetMeta) => void;
   readonly onChange: (next: PoolFilterState) => void;
   readonly onApply: () => void;
@@ -29,10 +31,12 @@ function countActiveFilters(f: PoolFilterState): number {
   return n;
 }
 
-/** Compact single-row preset pills with collapsible custom filter bar. */
+/** Compact single-row dropdown toolbar (Preset + Themes + view toggles + collapsible filters). */
 export function ScreenerFilters({
   filters,
   loading,
+  themesSlot,
+  viewSlot,
   onSelectPreset,
   onChange,
   onApply,
@@ -41,54 +45,63 @@ export function ScreenerFilters({
   const activeCount = countActiveFilters(filters);
   const update = (patch: Partial<PoolFilterState>) =>
     onChange({ ...filters, ...patch, preset: "custom" });
+  const activePreset = SCREENER_PRESETS.find((p) => p.id === filters.preset) ?? null;
 
   return (
     <div className={styles["toolbarWrap"]}>
       <div className={styles["toolbarRow"]}>
-        <section className={styles["presetRow"]} aria-label="Screener presets">
-          {SCREENER_PRESETS.map((preset) => {
-            const active = filters.preset === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={active}
-                title={preset.hint}
-                className={cx(
-                  styles["presetPill"],
-                  preset.quickAlpha && styles["presetPillAlpha"],
-                  active && styles["presetPillActive"],
-                )}
-                onClick={() => onSelectPreset(preset)}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </section>
-
-        <button
-          type="button"
-          className={cx(styles["filterToggle"], open && styles["filterToggleActive"])}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div className={styles["toolbarControls"]}>
+          <label
+            className={styles["dropdownControl"]}
+            title={activePreset?.hint ?? "Custom pool filter"}
           >
-            <path d="M3 6h18M7 12h10M10 18h4" />
-          </svg>
-          <span>Filters</span>
-          {activeCount > 0 ? <span className={styles["filterCount"]}>{activeCount}</span> : null}
-        </button>
+            <span className={styles["dropdownLabel"]}>Preset</span>
+            <select
+              className={styles["dropdownSelect"]}
+              aria-label="Screener preset"
+              value={filters.preset}
+              disabled={loading}
+              onChange={(e) => {
+                const picked = SCREENER_PRESETS.find((p) => p.id === e.target.value);
+                if (picked !== undefined) onSelectPreset(picked);
+              }}
+            >
+              {SCREENER_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+              {filters.preset === "custom" ? <option value="custom">Custom</option> : null}
+            </select>
+          </label>
+
+          {themesSlot}
+
+          <button
+            type="button"
+            className={cx(styles["filterToggle"], open && styles["filterToggleActive"])}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6h18M7 12h10M10 18h4" />
+            </svg>
+            <span>Filters</span>
+            {activeCount > 0 ? <span className={styles["filterCount"]}>{activeCount}</span> : null}
+          </button>
+        </div>
+
+        {viewSlot}
       </div>
 
       {open ? (

@@ -6,7 +6,6 @@ import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { formatMaxLeverage } from "../markets/health-types";
 import { type TokenUniverseWire, universeTokenHref } from "../markets/intelligence-types";
-import { Badge } from "../ui/Badge";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -14,6 +13,7 @@ import styles from "./Screener.module.css";
 import {
   DEFAULT_TOKEN_FILTERS,
   filterAndSortUniverseTokens,
+  isUniverseTokenVerified,
   type TokenFilterState,
   tokenTurnoverPct,
 } from "./screener-universe-filter";
@@ -24,19 +24,13 @@ export interface ScreenerUniverseTabProps {
 }
 
 const PAGE_STEP = 30;
-
-const MCAP_THRESHOLDS: Readonly<Record<string, number>> = {
-  "0": 0,
-  "10000000": 10_000_000,
-  "100000000": 100_000_000,
-  "1000000000": 1_000_000_000,
-};
-
-const VOL_THRESHOLDS: Readonly<Record<string, number>> = {
+const THRESHOLDS: Readonly<Record<string, number>> = {
   "0": 0,
   "1000000": 1_000_000,
   "10000000": 10_000_000,
   "50000000": 50_000_000,
+  "100000000": 100_000_000,
+  "1000000000": 1_000_000_000,
 };
 
 /** Multi-criteria client-side screener over CoinGecko's 200+ Solana ecosystem tokens. */
@@ -72,15 +66,15 @@ export function ScreenerUniverseTab({ universe, loading }: ScreenerUniverseTabPr
           </label>
 
           <label className={styles["field"]}>
-            <span className={styles["fieldLabel"]}>Listing Tier</span>
+            <span className={styles["fieldLabel"]}>Verification</span>
             <select
               className={styles["select"]}
               value={filters.tier}
               onChange={(e) => update({ tier: e.target.value as TokenFilterState["tier"] })}
             >
-              <option value="all">All tiers</option>
-              <option value="reviewed">Reviewed only</option>
-              <option value="ecosystem">Ecosystem only</option>
+              <option value="all">All tokens</option>
+              <option value="verified">Verified only</option>
+              <option value="unverified">Unverified only</option>
             </select>
           </label>
 
@@ -102,7 +96,7 @@ export function ScreenerUniverseTab({ universe, loading }: ScreenerUniverseTabPr
             <select
               className={styles["select"]}
               value={String(filters.minMcap)}
-              onChange={(e) => update({ minMcap: MCAP_THRESHOLDS[e.target.value] ?? 0 })}
+              onChange={(e) => update({ minMcap: THRESHOLDS[e.target.value] ?? 0 })}
             >
               <option value="0">Any market cap</option>
               <option value="10000000">$10M+</option>
@@ -116,7 +110,7 @@ export function ScreenerUniverseTab({ universe, loading }: ScreenerUniverseTabPr
             <select
               className={styles["select"]}
               value={String(filters.minVol)}
-              onChange={(e) => update({ minVol: VOL_THRESHOLDS[e.target.value] ?? 0 })}
+              onChange={(e) => update({ minVol: THRESHOLDS[e.target.value] ?? 0 })}
             >
               <option value="0">Any volume</option>
               <option value="1000000">$1M+</option>
@@ -227,21 +221,29 @@ export function ScreenerUniverseTab({ universe, loading }: ScreenerUniverseTabPr
                   const href = universeTokenHref(t);
                   const lev = formatMaxLeverage(t.maxPerpLeverage);
                   const turn = tokenTurnoverPct(t);
+                  const isVerified = isUniverseTokenVerified(t);
                   return (
                     <tr key={t.mint}>
                       <td className={styles["subMeta"]}>{idx + 1}</td>
                       <td>
                         <Link href={href} className={styles["tokenCell"]}>
-                          <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={24} />
+                          <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={28} />
                           <span className={styles["tokenNames"]}>
                             <span className={styles["tokenSymRow"]}>
                               <strong>{t.symbol}</strong>
                               {lev !== null ? (
                                 <span className={styles["levBadge"]}>{lev}</span>
                               ) : null}
-                              <Badge tone={t.tier === "reviewed" ? "positive" : "neutral"}>
-                                {t.tier === "reviewed" ? "Reviewed" : "Ecosystem"}
-                              </Badge>
+                              {isVerified ? (
+                                // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+                                <img
+                                  className={styles["verifiedIcon"]}
+                                  src="/brand/verified-badge.png"
+                                  width={15}
+                                  height={15}
+                                  alt="Verified"
+                                />
+                              ) : null}
                             </span>
                             <span className={styles["subMeta"]}>{t.name}</span>
                           </span>

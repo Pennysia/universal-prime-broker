@@ -10,6 +10,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
 import { BookmarkButton } from "../home/BookmarkButton";
+import type { UniverseTokenWire } from "../markets/intelligence-types";
 import { BuyFlowBar } from "../ui/BuyFlowBar";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -64,6 +65,7 @@ export interface ScreenerPoolRowProps {
   readonly extraPools: number;
   readonly isOpen: boolean;
   readonly intel: TokenIntelPayload | null;
+  readonly universeToken?: UniverseTokenWire | null;
   readonly isLoadingIntel: boolean;
   readonly fetchFn?: typeof fetch;
   readonly onToggleInspect: (pool: ScreenedPoolWire) => void;
@@ -77,15 +79,23 @@ export function ScreenerPoolRow({
   extraPools,
   isOpen,
   intel,
+  universeToken = null,
   isLoadingIntel,
   fetchFn,
   onToggleInspect,
 }: ScreenerPoolRowProps) {
   const [copied, setCopied] = useState(false);
-  const tradeKey = pool.reviewedSymbol ?? pool.baseTokenMint;
+  const isVerified =
+    pool.reviewedSymbol !== null ||
+    (universeToken !== null && (universeToken.verified ?? universeToken.tier === "reviewed"));
+  const tradeKey =
+    pool.reviewedSymbol ??
+    (universeToken?.tier === "reviewed" ? universeToken.symbol : pool.baseTokenMint);
   const tradeHref = tradeKey !== null ? tokenPath(tradeKey) : null;
-  const baseSym = pool.reviewedSymbol ?? pool.name.split("/")[0]?.trim() ?? "Token";
+  const baseSym =
+    pool.reviewedSymbol ?? universeToken?.symbol ?? pool.name.split("/")[0]?.trim() ?? "Token";
   const logoUrl =
+    universeToken?.logoUrl ??
     (pool.baseTokenMint !== null ? LOGO_BY_MINT.get(pool.baseTokenMint) : null) ??
     intel?.info?.imageUrl ??
     null;
@@ -127,7 +137,7 @@ export function ScreenerPoolRow({
                 ) : (
                   <span className={styles["pairLink"]}>{pool.name}</span>
                 )}
-                {pool.reviewedSymbol !== null ? (
+                {isVerified ? (
                   // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
                   <img
                     className={styles["verifiedIcon"]}

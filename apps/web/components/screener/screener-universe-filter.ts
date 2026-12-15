@@ -3,7 +3,7 @@ import type { UniverseTokenWire } from "../markets/intelligence-types";
 
 export interface TokenFilterState {
   readonly query: string;
-  readonly tier: "all" | "reviewed" | "ecosystem";
+  readonly tier: "all" | "verified" | "unverified" | "reviewed" | "ecosystem";
   readonly venue: "all" | "perps" | "spot_only";
   readonly minMcap: number;
   readonly minVol: number;
@@ -28,13 +28,19 @@ export function tokenTurnoverPct(t: UniverseTokenWire): number | null {
   return (t.volume24hUsd / t.marketCapUsd) * 100;
 }
 
+export function isUniverseTokenVerified(t: UniverseTokenWire): boolean {
+  return t.verified ?? t.tier === "reviewed";
+}
+
 export function filterAndSortUniverseTokens(
   tokens: readonly UniverseTokenWire[],
   f: TokenFilterState,
 ): readonly UniverseTokenWire[] {
   const q = f.query.trim().toLowerCase();
   const matched = tokens.filter((t) => {
-    if (f.tier !== "all" && t.tier !== f.tier) return false;
+    if (f.tier === "verified" && !isUniverseTokenVerified(t)) return false;
+    if (f.tier === "unverified" && isUniverseTokenVerified(t)) return false;
+    if ((f.tier === "reviewed" || f.tier === "ecosystem") && t.tier !== f.tier) return false;
     if (f.venue === "perps" && !t.hasPerp) return false;
     if (f.venue === "spot_only" && t.hasPerp) return false;
     if (f.minMcap > 0 && (t.marketCapUsd === null || t.marketCapUsd < f.minMcap)) return false;

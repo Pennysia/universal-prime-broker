@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cx } from "../../lib/ui/cx";
 import styles from "./Screener.module.css";
 import type { OnchainCategoriesApiResponse, OnchainCategoryWire } from "./screener-coins-types";
 
@@ -14,9 +13,9 @@ export interface ScreenerCategoryPillsProps {
   readonly fetchFn?: typeof fetch;
 }
 
-const MAX_PILLS = 8;
+const MAX_THEMES = 20;
 
-/** Onchain Category theme pills rendered above the Pools table (CoinGecko Analyst+). */
+/** Compact Onchain Category theme dropdown rendered inline in the Pools toolbar (CoinGecko Analyst+). */
 export function ScreenerCategoryPills({
   activeCategoryId,
   loading,
@@ -40,7 +39,7 @@ export function ScreenerCategoryPills({
       .then((res) => (res.ok ? (res.json() as Promise<OnchainCategoriesApiResponse>) : null))
       .then((body) => {
         if (ctrl.signal.aborted || body === null) return;
-        if (Array.isArray(body.categories)) setCategories(body.categories.slice(0, MAX_PILLS));
+        if (Array.isArray(body.categories)) setCategories(body.categories.slice(0, MAX_THEMES));
         if (body.tierRequired === "analyst" || body.reason === "plan_error") {
           setTierRequired("analyst");
         }
@@ -51,45 +50,34 @@ export function ScreenerCategoryPills({
 
   if (tierRequired === "analyst" && categories.length === 0) {
     return (
-      <section className={styles["catBar"]} aria-label="Onchain category themes">
-        <span className={styles["catLabel"]}>Themes</span>
-        <span className={styles["catHint"]}>
-          Onchain category themes require CoinGecko Analyst tier.
-        </span>
-      </section>
+      <span
+        className={styles["catHint"]}
+        title="Onchain category themes require CoinGecko Analyst tier"
+      >
+        Themes (Analyst+)
+      </span>
     );
   }
 
   if (categories.length === 0) return null;
 
   return (
-    <section className={styles["catBar"]} aria-label="Onchain category themes">
-      <span className={styles["catLabel"]}>Themes</span>
-      <button
-        type="button"
-        aria-pressed={activeCategoryId === null}
+    <label className={styles["dropdownControl"]}>
+      <span className={styles["dropdownLabel"]}>Themes</span>
+      <select
+        className={styles["dropdownSelect"]}
+        aria-label="Onchain category themes"
+        value={activeCategoryId ?? ""}
         disabled={loading}
-        className={cx(styles["catPill"], activeCategoryId === null && styles["catPillActive"])}
-        onClick={() => onSelectCategory(null)}
+        onChange={(e) => onSelectCategory(e.target.value === "" ? null : e.target.value)}
       >
-        All Pools
-      </button>
-      {categories.map((cat) => {
-        const active = activeCategoryId === cat.id;
-        return (
-          <button
-            key={cat.id}
-            type="button"
-            aria-pressed={active}
-            disabled={loading}
-            title={cat.description ?? cat.name}
-            className={cx(styles["catPill"], active && styles["catPillActive"])}
-            onClick={() => onSelectCategory(active ? null : cat.id)}
-          >
+        <option value="">All Pools</option>
+        {categories.map((cat) => (
+          <option key={cat.id} value={cat.id}>
             {cat.name}
-          </button>
-        );
-      })}
-    </section>
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

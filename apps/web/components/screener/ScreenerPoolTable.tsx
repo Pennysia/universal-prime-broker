@@ -4,6 +4,7 @@ import type { ScreenerEvaluation } from "@upb/core/screener-score";
 import { useState } from "react";
 import { fetchTokenIntelCached, type TokenIntelPayload } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
+import type { UniverseTokenWire } from "../markets/intelligence-types";
 import { SortTriangles } from "../ui/SortTriangles";
 import { evaluatePoolWithIntel } from "./decision-log";
 import styles from "./Screener.module.css";
@@ -24,6 +25,7 @@ export interface ScreenerPoolTableProps {
   readonly onChangeSort: (key: PoolSortKey, dir: PoolSortDir) => void;
   readonly fetchFn?: typeof fetch;
   readonly intelByMint?: Readonly<Record<string, TokenIntelPayload | null>>;
+  readonly universeByMint?: ReadonlyMap<string, UniverseTokenWire>;
   readonly loggedRiskPools?: ReadonlySet<string>;
   readonly onRiskChecked?: (
     pool: ScreenedPoolWire,
@@ -97,6 +99,7 @@ export function ScreenerPoolTable({
   onChangeSort,
   fetchFn = fetch,
   intelByMint: controlledIntel,
+  universeByMint,
   loggedRiskPools,
   onRiskChecked,
 }: ScreenerPoolTableProps) {
@@ -240,6 +243,10 @@ export function ScreenerPoolTable({
             {rows.map(({ pool, evaluation, extraPools }, idx) => {
               const intel =
                 pool.baseTokenMint !== null ? (intelByMint[pool.baseTokenMint] ?? null) : null;
+              const universeToken =
+                pool.baseTokenMint !== null
+                  ? (universeByMint?.get(pool.baseTokenMint) ?? null)
+                  : null;
               const isLoadingIntel =
                 pool.baseTokenMint !== null && loadingMints.has(pool.baseTokenMint);
               return (
@@ -251,6 +258,7 @@ export function ScreenerPoolTable({
                   extraPools={extraPools}
                   isOpen={expandedPool === pool.poolAddress}
                   intel={intel}
+                  universeToken={universeToken}
                   isLoadingIntel={isLoadingIntel}
                   fetchFn={fetchFn}
                   onToggleInspect={toggleInspect}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./Screener.module.css";
 import { ScreenerCoinsFilters } from "./ScreenerCoinsFilters";
@@ -106,9 +107,9 @@ export function ScreenerCoinsTab({ initialData, fetchFn = fetch }: ScreenerCoins
 
       {isAnalystGated ? (
         <div className={styles["tierNotice"]} role="status">
-          <strong>Analyst tier required:</strong> Multi-criteria Coins Megafilter screening requires
-          a CoinGecko Analyst plan or higher. Switch to <strong>Tokens (200+)</strong> for Solana
-          ecosystem screening on Demo/Keyless tiers.
+          <strong>Analyst tier required:</strong> Global Megafilter screening requires a CoinGecko
+          Analyst plan or higher. Switch to <strong>Solana</strong> scope for Solana ecosystem
+          screening on Demo/Keyless tiers.
         </div>
       ) : reason !== null ? (
         <p className={styles["warnBanner"]} role="alert">
@@ -167,6 +168,7 @@ export function ScreenerCoinsTab({ initialData, fetchFn = fetch }: ScreenerCoins
                       <td>
                         {reviewedSym !== null ? (
                           <Link href={tokenPath(reviewedSym)} className={styles["tokenCell"]}>
+                            <TokenLogo url={c.logoUrl} mint={null} symbol={c.symbol} size={28} />
                             <span className={styles["tokenNames"]}>
                               <strong>{c.symbol}</strong>
                               <span className={styles["subMeta"]}>{c.name}</span>
@@ -179,6 +181,7 @@ export function ScreenerCoinsTab({ initialData, fetchFn = fetch }: ScreenerCoins
                             rel="noopener noreferrer"
                             className={styles["tokenCell"]}
                           >
+                            <TokenLogo url={c.logoUrl} mint={null} symbol={c.symbol} size={28} />
                             <span className={styles["tokenNames"]}>
                               <strong>{c.symbol}</strong>
                               <span className={styles["subMeta"]}>{c.name}</span>
@@ -227,7 +230,7 @@ export function ScreenerCoinsTab({ initialData, fetchFn = fetch }: ScreenerCoins
           <button
             type="button"
             className={styles["pagerBtn"]}
-            disabled={filters.page >= MAX_PAGE || coins.length < 25 || loading}
+            disabled={filters.page >= MAX_PAGE || coins.length < 20 || loading}
             onClick={() => applyFilters({ ...filters, page: filters.page + 1 })}
           >
             Next →
