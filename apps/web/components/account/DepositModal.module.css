@@ -1,48 +1,131 @@
-/* Multi-rail Deposit sheet matching original Pennysia (OLN) design, geometry, and motion. */
+/* Multi-rail Deposit sheet matching original Pennysia (OLN) content with Sign-in modal sheet physics. */
 
-.dialog {
-  width: min(520px, calc((100vw / var(--zoom)) - 32px));
-  max-height: calc((100dvh / var(--zoom)) - 32px);
-  margin: auto;
-  padding: 0;
+@keyframes depBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes depBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes depCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes depCardOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@keyframes depSheetIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes depSheetOut {
+  from {
+    transform: translateY(var(--sheet-drag));
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--overlay);
+  backdrop-filter: blur(var(--overlay-blur));
+  animation: depBackdropIn 220ms var(--ease-out) both;
+}
+
+.backdrop[data-state="closing"] {
+  pointer-events: none;
+}
+
+.backdrop[data-state="closing"]::before {
+  animation: depBackdropOut 220ms var(--ease-out) both;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: var(--space-6);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--raised);
   color: var(--text);
   box-shadow: var(--shadow-3);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  animation: depCardIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.dialog[open] {
-  animation: depRise var(--dur-3) var(--ease-out);
-}
-
-.dialog:focus-visible {
+.card:focus-visible {
   outline: none;
 }
 
-.dialog::backdrop {
-  background: var(--overlay);
-  backdrop-filter: blur(2px);
+.card[data-state="closing"] {
+  animation: depCardOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-@keyframes depRise {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
+.handle {
+  display: none;
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  margin: 0 auto 18px;
+  flex: none;
 }
 
 .view {
@@ -637,22 +720,60 @@
   margin-top: 1px;
 }
 
+@media (max-width: 760px) {
+  .backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .card {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    border-radius: 24px 24px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 14px 24px calc(32px + env(safe-area-inset-bottom));
+    animation: depSheetIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .card[data-settled="true"] {
+    animation: none;
+    transform: translateY(var(--sheet-drag));
+  }
+
+  .card[data-dragging="true"] {
+    animation: none;
+    transition: none;
+    will-change: transform;
+  }
+
+  .card[data-snap="true"] {
+    animation: none;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .card[data-state="closing"] {
+    animation: depSheetOut 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  .handle {
+    display: block;
+    touch-action: none;
+  }
+}
+
 @media (max-width: 560px) {
-  .dialog {
-    width: calc(100% - 2 * var(--space-3));
-  }
-
-  .panel {
-    padding: var(--space-5);
-  }
-
   .providerGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog[open],
+  .backdrop::before,
+  .backdrop[data-state="closing"]::before,
+  .card,
+  .card[data-state="closing"],
   .viewForward,
   .viewBack {
     animation: none;

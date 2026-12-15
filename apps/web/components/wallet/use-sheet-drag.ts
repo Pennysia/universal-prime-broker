@@ -22,13 +22,22 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 }
 
+function hasScrolledAncestor(target: EventTarget | null, boundary: HTMLElement): boolean {
+  let node = target instanceof HTMLElement ? target : null;
+  while (node !== null && node !== boundary) {
+    if (node.scrollTop > 0) return true;
+    node = node.parentElement;
+  }
+  return boundary.scrollTop > 0;
+}
+
 /**
  * Smooth, flash-free mobile swipe-down-to-close gesture for bottom sheets.
  * Drives `--sheet-drag` directly on the sheet card at 60fps with zero React re-renders
  * and zero opacity fade, handing off seamlessly to CSS `sheetOut` from the release point.
  */
 export function useSheetDrag(
-  cardRef: RefObject<HTMLDivElement | null>,
+  cardRef: RefObject<HTMLElement | null>,
   active: boolean,
   onDismiss: () => void,
 ): void {
@@ -39,6 +48,11 @@ export function useSheetDrag(
     if (!active) return;
     const card = cardRef.current;
     if (card === null) return;
+
+    card.style.setProperty("--sheet-drag", "0px");
+    delete card.dataset["dragging"];
+    delete card.dataset["snap"];
+    delete card.dataset["settled"];
 
     const markSettled = () => {
       card.dataset["settled"] = "true";
@@ -89,7 +103,7 @@ export function useSheetDrag(
           return;
         }
         if (dy < DRAG_ACTIVATE_PX) return;
-        if (card.scrollTop > 0) {
+        if (hasScrolledAncestor(e.target, card)) {
           lockedOut = true;
           return;
         }

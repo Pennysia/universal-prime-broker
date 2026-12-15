@@ -1,9 +1,12 @@
 "use client";
 
 import { useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePresence } from "../../lib/trade/use-popover";
 import { cx } from "../../lib/ui/cx";
 import type { CashProvider, FundingOutcome, WalletFunding } from "../../lib/wallet/privy-funding";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
+import { useSheetDrag } from "../wallet/use-sheet-drag";
 import { DepositCryptoView } from "./DepositCryptoView";
 import styles from "./DepositModal.module.css";
 import { DepositCashView, DepositIcon, DepositMethodsView, TokenBadgeStack } from "./DepositViews";
@@ -60,12 +63,13 @@ export function DepositModal({
   const hasBank = Boolean(funding?.depositByBank);
   const hasFiat = hasCard || hasBank;
 
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cardRef = useRef<HTMLDialogElement>(null);
   const copyTimer = useRef<number | null>(null);
   const cashBusy = useRef(false);
   const titleId = useId();
   const aboutId = useId();
 
+  const presence = usePresence(open, 240);
   const [view, setView] = useState<DepositView>(initialView ?? (hasFiat ? "methods" : "crypto"));
   const [motion, setMotion] = useState<"none" | "forward" | "back">("none");
   const [working, setWorking] = useState(false);
@@ -75,6 +79,8 @@ export function DepositModal({
     providersState ? false : open,
   );
   const { providers, refresh, getFresh } = providersState ?? localProviders;
+
+  useSheetDrag(cardRef, presence.mounted && presence.state === "open", onClose);
 
   useEffect(() => {
     if (!open) {
@@ -87,28 +93,24 @@ export function DepositModal({
   }, [open, hasFiat, initialView]);
 
   useEffect(() => {
-    const el = dialogRef.current;
-    if (!open || el === null) return;
-    if (typeof el.showModal === "function") {
-      try {
-        if (!el.matches(":modal")) {
-          if (el.open) el.close();
-          el.showModal();
-        }
-      } catch {
-        if (!el.open) el.showModal();
+    if (!presence.mounted || presence.state !== "open") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
       }
-    }
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("keydown", onKey);
       if (copyTimer.current !== null) {
         window.clearTimeout(copyTimer.current);
         copyTimer.current = null;
       }
-      if (el.open && typeof el.close === "function") el.close();
     };
-  }, [open]);
+  }, [presence.mounted, presence.state, onClose]);
 
-  if (!open) return null;
+  if (!presence.mounted) return null;
 
   const go = (next: DepositView) => {
     setMotion(next === "methods" ? "back" : "forward");
@@ -170,24 +172,26 @@ export function DepositModal({
   const heading =
     view === "methods" ? "Deposit" : view === "cash" ? "Deposit cash" : "Deposit crypto";
 
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: native <dialog> handles Escape via onCancel; backdrop click closes.
-    <dialog
-      ref={dialogRef}
-      open
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={aboutId}
-      className={styles["dialog"]}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
+  const sheet = (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener and Close button handle keyboard dismissal.
+    // biome-ignore lint/a11y/noStaticElementInteractions: Backdrop click dismisses modal when clicking outside the card.
+    <div
+      className={styles["backdrop"]}
+      data-state={presence.state}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={styles["panel"]}>
+      <dialog
+        ref={cardRef}
+        open
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={aboutId}
+        data-state={presence.state}
+        className={styles["card"]}
+      >
+        <span className={styles["handle"]} aria-hidden="true" />
         <div
           key={view}
           className={cx(
@@ -264,7 +268,9 @@ export function DepositModal({
             <DepositCryptoView address={address} copied={copied} onCopy={onCopy} />
           )}
         </div>
-      </div>
-    </dialog>
+      </dialog>
+    </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 }

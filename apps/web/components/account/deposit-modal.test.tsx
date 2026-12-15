@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { markup } from "../../lib/ui/testing";
 import type { CashProvider, WalletFunding } from "../../lib/wallet/privy-funding";
@@ -216,5 +217,23 @@ describe("DepositModal and DepositProvider views (OLN parity)", () => {
     checkoutNav.sameTab("https://meldprivy.banxa.com/papi/transit/?initId=abc");
     expect(spy).toHaveBeenCalledWith("https://meldprivy.banxa.com/papi/transit/?initId=abc");
     spy.mockRestore();
+  });
+
+  it("matches SignInModal mobile full-width draggable bottom-sheet geometry and animations", () => {
+    const html = markup(
+      <DepositModal open address={ADDRESS} onClose={() => {}} funding={FAKE_FUNDING} />,
+    );
+    expect(html).toContain('data-state="open"');
+    expect(html).toContain('aria-hidden="true"');
+
+    const css = readFileSync(new URL("./DepositModal.module.css", import.meta.url), "utf8");
+    expect(css).toContain("@media (max-width: 760px)");
+    expect(css).toContain("align-items: flex-end;");
+    expect(css).toContain("width: 100%;");
+    expect(css).toContain("border-radius: 24px 24px 0 0;");
+    expect(css).toContain('.card[data-dragging="true"]');
+    expect(css).toContain('.card[data-snap="true"]');
+    expect(css).toContain('.card[data-state="closing"]');
+    expect(css).toContain("var(--sheet-drag)");
   });
 });
