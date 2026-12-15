@@ -214,7 +214,7 @@ export function searchCatalog(
       label: p.name,
       sublabel: p.kindLabel,
       href: providerPath(p.id),
-      badge: p.keyed ? "API key" : "Keyless",
+      badge: "Provider",
       score,
       provider: p,
     }),

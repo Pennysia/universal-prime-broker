@@ -38,7 +38,7 @@ export const PROVIDER_CATEGORIES: readonly ProviderCategory[] = [
     id: "amm",
     label: "AMM pools",
     about:
-      "Direct on-chain Solana DEXs, CLMMs, launchpads, liquid staking pools, and orderbooks quoted directly via RPC.",
+      "Direct on-chain Solana DEXs, concentrated liquidity pools, launchpads, LST pools, and orderbooks.",
   },
 ];
 
@@ -81,7 +81,7 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     category: "aggregator",
     kindLabel: "Swap aggregator",
     keyed: true,
-    summary: "Multi-chain swap aggregator with Solana routing via its Swap API.",
+    summary: "Multi-chain swap aggregator routing Solana liquidity across DEXs and market makers.",
     site: "https://0x.org",
     x: "0xProject",
     docs: "https://0x.org/docs",
@@ -109,7 +109,7 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     category: "aggregator",
     kindLabel: "Swap aggregator",
     keyed: true,
-    summary: "Solana order-flow and swap routing API connecting AMMs and liquidity venues.",
+    summary: "Solana order-flow router connecting AMMs and specialized liquidity venues.",
     site: "https://dflow.net",
     x: "dflow",
   },
@@ -183,7 +183,7 @@ const BASE: Readonly<Record<ProviderId, BaseProfile>> = {
     category: "aggregator",
     kindLabel: "Swap aggregator",
     keyed: true,
-    summary: "Solana routing API aggregating major AMMs and concentrated liquidity pools.",
+    summary: "Solana router aggregating major AMMs and concentrated liquidity pools.",
     site: "https://sunrise.trade",
   },
   lifi: {

@@ -336,7 +336,7 @@ describe("PWA manifest, robots, and sitemap", () => {
     const data = robots();
     const rules = Array.isArray(data.rules) ? data.rules : [data.rules];
     expect(rules[0]?.allow).toBe("/");
-    expect(rules[0]?.disallow).toEqual(["/api/", "/internal/"]);
+    expect(rules[0]?.disallow).toEqual(["/api/", "/internal/", "/admin/"]);
     expect(data.sitemap).toContain("/sitemap.xml");
   });
 

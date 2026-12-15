@@ -77,19 +77,43 @@ describe("Pennysia provider catalog and pages", () => {
     expect(dirHtml).toContain("Sanctum Infinity");
     expect(dirHtml).toContain("Manifest");
     expect(dirHtml).toContain("GMTrade");
+    for (const internal of [
+      "Keyless",
+      "API key",
+      "Needs API key",
+      "CoinGecko plan",
+      "/api/v1/meta",
+      "Admin Console",
+      'href="/admin"',
+    ]) {
+      expect(dirHtml).not.toContain(internal);
+    }
     expect(dirHtml).not.toMatch(/ style\s*=/);
 
-    const jup = providerProfile("jupiter");
-    expect(jup).not.toBeNull();
-    if (jup !== null) {
-      const detailHtml = markup(
-        <ApiProvider>
-          <ProviderDetail profile={jup} />
-        </ApiProvider>,
-      );
-      expect(detailHtml).toContain("<h1>Jupiter</h1>");
-      expect(detailHtml).toContain("How Pennysia uses it");
-      expect(detailHtml).not.toMatch(/ style\s*=/);
+    for (const id of ["jupiter", "zerox", "raydium_cpmm"] as const) {
+      const profile = providerProfile(id);
+      expect(profile).not.toBeNull();
+      if (profile !== null) {
+        const detailHtml = markup(
+          <ApiProvider>
+            <ProviderDetail profile={profile} />
+          </ApiProvider>,
+        );
+        expect(detailHtml).toContain(`<h1>${profile.name}</h1>`);
+        expect(detailHtml).toContain("How Pennysia uses it");
+        expect(detailHtml).toContain("Venue type");
+        for (const internal of [
+          "Keyless",
+          "API key",
+          "Needs API key",
+          ".env",
+          "ZEROX_API_KEY",
+          "/api/v1/meta",
+        ]) {
+          expect(detailHtml).not.toContain(internal);
+        }
+        expect(detailHtml).not.toMatch(/ style\s*=/);
+      }
     }
   });
 });

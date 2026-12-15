@@ -3,7 +3,11 @@
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
 import { useResource } from "../../lib/api/useResource";
-import { type ProviderProfile, tokenPath } from "../../lib/providers/catalog";
+import {
+  type ProviderCategoryId,
+  type ProviderProfile,
+  tokenPath,
+} from "../../lib/providers/catalog";
 import { ProviderLogo } from "../ui/ProviderLogo";
 import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./providers.module.css";
@@ -53,28 +57,25 @@ function ExternalButton({
   );
 }
 
+const CATEGORY_NOTE: Readonly<Record<ProviderCategoryId, string>> = {
+  aggregator: "Routes across Solana liquidity pools for best net output",
+  rfq: "Firm market-maker quotes with zero AMM price impact",
+  amm: "Direct on-chain Solana liquidity pools & orderbooks",
+};
+
 /** Single provider detail page: live status, official links, differences, and security model. */
 export function ProviderDetail({ profile }: { profile: ProviderProfile }) {
   const meta = useResource("meta", (api, signal) => api.meta({ signal }));
   const live = meta.data?.providers.find((p) => p.id === profile.id) ?? null;
 
-  const statusText =
-    live === null
-      ? "Checking…"
-      : live.enabled
-        ? "Quoting"
-        : live.needsKey
-          ? "Needs API key"
-          : "Off";
+  const statusText = live === null ? "Checking…" : live.enabled ? "Quoting" : "Offline";
 
   const statusDetail =
     live === null
-      ? "Reading live status from /api/v1/meta"
+      ? "Checking live venue availability"
       : live.enabled
-        ? "Active and competing on live swaps on this server"
-        : live.needsKey
-          ? "Activates automatically once its API key is set in .env"
-          : "Disabled on this server";
+        ? "Actively quoting live Solana swaps"
+        : "Currently offline for live routing";
 
   return (
     <article className={styles["page"]}>
@@ -112,13 +113,9 @@ export function ProviderDetail({ profile }: { profile: ProviderProfile }) {
           <dd className={styles["statNote"]}>{statusDetail}</dd>
         </div>
         <div className={styles["stat"]}>
-          <dt>Access</dt>
-          <dd className={styles["statValue"]}>{profile.keyed ? "API key" : "Keyless"}</dd>
-          <dd className={styles["statNote"]}>
-            {profile.keyed
-              ? "Server-side credentials only; never exposed to the browser"
-              : "Works without credentials"}
-          </dd>
+          <dt>Venue type</dt>
+          <dd className={styles["statValue"]}>{profile.kindLabel}</dd>
+          <dd className={styles["statNote"]}>{CATEGORY_NOTE[profile.category]}</dd>
         </div>
         <div className={styles["stat"]}>
           <dt>On-chain guard</dt>

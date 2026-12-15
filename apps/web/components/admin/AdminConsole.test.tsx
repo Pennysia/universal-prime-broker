@@ -288,14 +288,14 @@ describe("Integrations filter and Rules form validation", () => {
     });
   });
 
-  it("links to /admin from /providers without inline styles", () => {
+  it("does not expose any public /admin link on /providers", () => {
     const html = markup(
       <ApiProvider>
         <ProvidersPage />
       </ApiProvider>,
     );
-    expect(html).toContain("Admin Console");
-    expect(html).toContain('href="/admin"');
+    expect(html).not.toContain("Admin Console");
+    expect(html).not.toContain('href="/admin"');
     expect(html).not.toMatch(/ style\s*=/);
   });
 });

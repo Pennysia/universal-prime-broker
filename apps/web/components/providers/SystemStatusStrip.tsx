@@ -1,5 +1,4 @@
 import type { MetaView } from "@upb/core/contract/meta";
-import Link from "next/link";
 import { PROVIDER_PROFILES } from "../../lib/providers/catalog";
 import styles from "./providers.module.css";
 
@@ -15,9 +14,21 @@ export interface SystemStatusStripProps {
   readonly hasError: boolean;
 }
 
-/** Compact live feed & RPC status strip merged into /providers#status. */
+/** Compact live feed & Solana execution status strip merged into /providers#status. */
 export function SystemStatusStrip({ meta, hasError }: SystemStatusStripProps) {
   const activeProviders = meta ? meta.providers.filter((p) => p.enabled).length : null;
+  const marketFeedLabel =
+    meta === null || meta.plan.state === "unresolved"
+      ? "Checking…"
+      : meta.plan.state === "resolved"
+        ? "Live"
+        : "Limited";
+  const marketFeedNote =
+    meta === null || meta.plan.state === "unresolved"
+      ? "Checking real-time pricing feeds"
+      : meta.plan.state === "resolved"
+        ? "Real-time token prices & market feeds"
+        : "Some price feeds are currently limited";
 
   return (
     <section
@@ -31,28 +42,22 @@ export function SystemStatusStrip({ meta, hasError }: SystemStatusStripProps) {
             Live system &amp; feed status
           </h2>
           <p className={styles["statusSub"]}>
-            Real-time CoinGecko tier, Solana RPC rent, and order execution readiness.
+            Live market feeds, venue availability, and Solana network execution status.
           </p>
         </div>
-        <Link href="/admin" className={styles["adminLink"]}>
-          Admin Console &rarr;
-        </Link>
       </div>
 
       {hasError ? (
         <p className={styles["statusWarn"]} role="alert">
-          The API service is not responding right now. Live provider and feed status cannot be
-          confirmed.
+          Live service status is temporarily unavailable. Please try again in a moment.
         </p>
       ) : null}
 
       <dl className={styles["stats"]}>
         <div className={styles["stat"]}>
-          <dt>CoinGecko plan</dt>
-          <dd className={styles["statValueSm"]}>{meta?.plan.label ?? "Checking…"}</dd>
-          <dd className={styles["statNote"]}>
-            {meta ? `${meta.plan.state} · ${meta.plan.precision}` : "Live tier from /api/v1/meta"}
-          </dd>
+          <dt>Market data</dt>
+          <dd className={styles["statValueSm"]}>{marketFeedLabel}</dd>
+          <dd className={styles["statNote"]}>{marketFeedNote}</dd>
         </div>
         <div className={styles["stat"]}>
           <dt>Active spot venues</dt>
@@ -67,11 +72,11 @@ export function SystemStatusStrip({ meta, hasError }: SystemStatusStripProps) {
             {meta === null ? "—" : meta.capabilities.orders ? "Ready" : "Unavailable"}
           </dd>
           <dd className={styles["statNote"]}>
-            {meta?.capabilities.sender ? "Fast-lane sender enabled" : "Standard Solana RPC"}
+            {meta?.capabilities.sender ? "Priority transaction landing" : "Standard Solana network"}
           </dd>
         </div>
         <div className={styles["stat"]}>
-          <dt>SPL account rent</dt>
+          <dt>New token account rent</dt>
           <dd className={styles["statValueSm"]}>
             {lamportsToSol(meta?.rent["spl-token"] ?? null)}
           </dd>

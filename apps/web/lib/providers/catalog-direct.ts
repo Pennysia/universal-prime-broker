@@ -45,8 +45,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Constant-product AMM",
     keyed: false,
-    summary:
-      "Raydium constant-product pools supporting SPL Token and Token-2022 mints, quoted directly via RPC.",
+    summary: "Raydium constant-product pools supporting SPL Token and Token-2022 pairs on Solana.",
     site: "https://raydium.io",
     x: "Raydium",
     docs: "https://docs.raydium.io/",
@@ -56,8 +55,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Constant-product AMM",
     keyed: false,
-    summary:
-      "Raydium legacy hybrid AMM v4 liquidity pools on Solana, quoted directly from on-chain vault state.",
+    summary: "Raydium legacy hybrid AMM v4 liquidity pools on Solana.",
     site: "https://raydium.io",
     x: "Raydium",
     docs: "https://docs.raydium.io/",
@@ -67,8 +65,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Concentrated liquidity",
     keyed: false,
-    summary:
-      "Raydium tick-range concentrated liquidity pools on Solana, quoted directly via RPC tick arrays.",
+    summary: "Raydium tick-range concentrated liquidity pools for tight Solana pair spreads.",
     site: "https://raydium.io",
     x: "Raydium",
     docs: "https://docs.raydium.io/",
@@ -122,8 +119,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Bonding curve",
     keyed: false,
-    summary:
-      "Meteora Dynamic Bonding Curve launchpad pools quoted directly from on-chain curve state.",
+    summary: "Meteora Dynamic Bonding Curve launchpad pools on Solana.",
     site: "https://www.meteora.ag",
     x: "MeteoraAG",
     docs: "https://docs.meteora.ag/",
@@ -133,8 +129,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Constant-product AMM",
     keyed: false,
-    summary:
-      "Native Solana constant-product AMM for graduated Pump.fun tokens, quoted directly via RPC.",
+    summary: "Native Solana constant-product AMM for graduated Pump.fun tokens.",
     site: "https://swap.pump.fun",
     x: "pumpdotfun",
   },
@@ -143,8 +138,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Bonding curve",
     keyed: false,
-    summary:
-      "Solana token launchpad bonding curves quoted directly from live on-chain curve reserves.",
+    summary: "Solana token launchpad bonding curves with live on-chain liquidity.",
     site: "https://pump.fun",
     x: "pumpdotfun",
   },
@@ -153,8 +147,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Bonding curve",
     keyed: false,
-    summary:
-      "Raydium's native Solana token launchpad bonding curve protocol quoted directly via RPC.",
+    summary: "Raydium's native Solana token launchpad bonding curve protocol.",
     site: "https://raydium.io/launchpad",
     x: "Raydium",
     docs: "https://docs.raydium.io/",
@@ -164,8 +157,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Concentrated liquidity",
     keyed: false,
-    summary:
-      "PancakeSwap v3 concentrated liquidity pools on Solana, quoted directly from on-chain pool state.",
+    summary: "PancakeSwap v3 concentrated liquidity pools on Solana.",
     site: "https://pancakeswap.finance",
     x: "PancakeSwap",
     docs: "https://docs.pancakeswap.finance/",
@@ -175,7 +167,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Concentrated liquidity",
     keyed: false,
-    summary: "Solana-native concentrated liquidity DEX pools quoted directly via RPC tick state.",
+    summary: "Solana-native concentrated liquidity DEX pools.",
     site: "https://www.byreal.io",
     x: "byreal_io",
   },
@@ -226,8 +218,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "On-chain orderbook",
     keyed: false,
-    summary:
-      "Solana on-chain orderbook and execution venue quoted directly from live book state via RPC.",
+    summary: "Solana on-chain orderbook and spot execution venue.",
     site: "https://archer.exchange",
   },
   deriverse: {
@@ -235,8 +226,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "On-chain orderbook",
     keyed: false,
-    summary:
-      "Decentralized Solana on-chain orderbook and spot execution engine quoted directly via RPC.",
+    summary: "Decentralized Solana on-chain orderbook and spot execution engine.",
     site: "https://deriverse.io",
     x: "deriverse_io",
     docs: "https://docs.deriverse.io/",
@@ -246,8 +236,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Constant-product AMM",
     keyed: false,
-    summary:
-      "STEPN ecosystem constant-product AMM pools on Solana, quoted directly from vault reserves.",
+    summary: "STEPN ecosystem constant-product AMM pools on Solana.",
     site: "https://dooar.com",
     x: "Stepnofficial",
   },
@@ -256,8 +245,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Futarchy AMM",
     keyed: false,
-    summary:
-      "MetaDAO futarchy and conditional-market AMM pools on Solana, quoted directly via RPC.",
+    summary: "MetaDAO futarchy and conditional-market AMM pools on Solana.",
     site: "https://metadao.fi",
     x: "MetaDAOProject",
     docs: "https://docs.metadao.fi/",
@@ -267,8 +255,7 @@ export const DIRECT_PROVIDER_BASE: Readonly<Record<DirectProviderId, DirectBaseP
     category: "amm",
     kindLabel: "Generalized AMM",
     keyed: false,
-    summary:
-      "Permissionless Solana generalized AMM pools supporting spot swaps directly from on-chain state.",
+    summary: "Permissionless Solana generalized AMM pools for on-chain spot swaps.",
     site: "https://omnipair.fi",
     x: "omnipair",
   },

@@ -10,8 +10,7 @@ type StatusTone = "up" | "warn" | "muted";
 function statusOf(view: ProviderView | undefined): { text: string; tone: StatusTone } | null {
   if (view === undefined) return null;
   if (view.enabled) return { text: "Quoting", tone: "up" };
-  if (view.needsKey) return { text: "Needs API key", tone: "warn" };
-  return { text: "Off", tone: "muted" };
+  return { text: "Offline", tone: "muted" };
 }
 
 const STATUS_CLASS: Readonly<Record<StatusTone, string>> = {
@@ -42,7 +41,7 @@ export function ProviderCard({
       </span>
       <span className={styles["about"]}>{profile.summary}</span>
       <span className={styles["cardFoot"]}>
-        <span>{profile.keyed ? "API key" : "Keyless"}</span>
+        <span>{profile.kindLabel}</span>
         <span>·</span>
         <span>Guarded on-chain</span>
         <span className={styles["go"]} aria-hidden="true">
