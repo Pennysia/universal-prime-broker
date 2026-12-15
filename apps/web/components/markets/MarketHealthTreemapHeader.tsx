@@ -83,15 +83,15 @@ export function MarketHealthTreemapHeader(props: MarketHealthTreemapHeaderProps)
         </div>
 
         <div className={styles["mapControls"]}>
-          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap tile sizing metric">
+          <fieldset className={styles["mapToggleGroup"]} aria-label="Treemap tile sizing metric">
             {METRICS.map(([id, text]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={metric === id}
                 className={cx(
-                  styles["inlineLinkBtn"],
-                  metric === id && styles["inlineLinkBtnActive"],
+                  styles["mapToggleBtn"],
+                  metric === id && styles["mapToggleBtnActive"],
                 )}
                 onClick={() => props.onMetricChange(id)}
               >
@@ -99,18 +99,15 @@ export function MarketHealthTreemapHeader(props: MarketHealthTreemapHeaderProps)
               </button>
             ))}
           </fieldset>
-          <span className={styles["controlDivider"]} aria-hidden="true">
-            ·
-          </span>
-          <fieldset className={styles["inlineTextGroup"]} aria-label="Treemap color change period">
+          <fieldset className={styles["mapToggleGroup"]} aria-label="Treemap color change period">
             {PERIODS.map(([id, text]) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={period === id}
                 className={cx(
-                  styles["inlineLinkBtn"],
-                  period === id && styles["inlineLinkBtnActive"],
+                  styles["mapToggleBtn"],
+                  period === id && styles["mapToggleBtnActive"],
                 )}
                 onClick={() => props.onPeriodChange(id)}
               >
