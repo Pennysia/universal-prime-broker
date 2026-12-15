@@ -4,7 +4,7 @@ import type { MarketsSectionId } from "./MarketsSectionTabs";
 const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   overview: "overview",
   discover: "overview",
-  universe: "universe",
+  universe: "overview",
   pools: "pools",
   rwa: "rwa",
   rwas: "rwa",
@@ -19,7 +19,7 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#overview": "overview",
   "#health": "overview",
   "#discover": "overview",
-  "#universe": "universe",
+  "#universe": "overview",
   "#pools": "pools",
   "#rwa": "rwa",
   "#rwas": "rwa",
@@ -33,7 +33,7 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#articles": "articles",
 };
 
-/** Parses `?tab=...` or `#universe`/`#pools`/`#calendar`/`#news`/`#articles` deep links into a section id. */
+/** Parses `?tab=...` or `#pools`/`#calendar`/`#news`/`#articles` deep links into a section id. */
 export function parseMarketsSectionFromUrl(search: string, hash: string): MarketsSectionId | null {
   const rawTab = new URLSearchParams(search).get("tab")?.trim().toLowerCase() ?? "";
   const fromQuery = VALID_SECTIONS[rawTab];

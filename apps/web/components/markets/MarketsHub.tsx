@@ -13,7 +13,6 @@ import styles from "./MarketsHub.module.css";
 import { type MarketsNewsFeed, MarketsNewsHub } from "./MarketsNewsHub";
 import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
 import { TrendingPoolsCard } from "./MarketsTrendingPools";
-import { MarketsUniverseTable } from "./MarketsUniverseTable";
 import type { MacroRegimeWire } from "./macro-regime-types";
 import {
   buildMarketsUrl,
@@ -44,7 +43,7 @@ export interface MarketsHubProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** `/markets` tabbed intelligence hub: Overview, Universe, DEX Pools, RWAs, Treasuries, Calendar, News & Insights, and Articles. */
+/** `/markets` tabbed intelligence hub: Overview, DEX Pools, RWAs, Treasuries, Calendar, News & Insights, and Articles. */
 export function MarketsHub({
   initialSection = "overview",
   initialNewsFeed = "all",
@@ -63,10 +62,7 @@ export function MarketsHub({
   const [intelligence, setIntelligence] = useState<MarketIntelligenceWire | null>(
     initialIntelligence ?? null,
   );
-  const [universe, setUniverse] = useState<TokenUniverseWire | null>(initialUniverse ?? null);
-  const [loading, setLoading] = useState(
-    initialIntelligence === undefined && initialUniverse === undefined,
-  );
+  const [loading, setLoading] = useState(initialIntelligence === undefined);
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(
@@ -78,30 +74,17 @@ export function MarketsHub({
           ? { headers: { accept: "application/json" } }
           : { headers: { accept: "application/json" }, signal };
       try {
-        const [intelRes, uniRes] = await Promise.all([
-          fetchFn("/api/v1/market/intelligence", init).catch(() => null),
-          fetchFn("/api/v1/tokens/universe?limit=1000", init).catch(() => null),
-        ]);
+        const intelRes = await fetchFn("/api/v1/market/intelligence", init).catch(() => null);
         if (signal?.aborted) return;
 
-        let loadedAny = false;
         if (intelRes?.ok) {
           const body = (await intelRes.json().catch(() => null)) as MarketIntelligenceWire | null;
           if (body !== null && "observedAt" in body) {
             setIntelligence(body);
-            loadedAny = true;
+            return;
           }
         }
-        if (uniRes?.ok) {
-          const body = (await uniRes.json().catch(() => null)) as TokenUniverseWire | null;
-          if (body !== null && Array.isArray(body.tokens)) {
-            setUniverse(body);
-            loadedAny = true;
-          }
-        }
-        if (!loadedAny) {
-          setError("Live market intelligence feeds are temporarily unavailable.");
-        }
+        setError("Live market intelligence feeds are temporarily unavailable.");
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -152,17 +135,17 @@ export function MarketsHub({
   }, []);
 
   useEffect(() => {
-    if (initialIntelligence !== undefined || initialUniverse !== undefined) return;
+    if (initialIntelligence !== undefined) return;
     const ctrl = new AbortController();
     void loadAll(ctrl.signal);
     return () => ctrl.abort();
-  }, [initialIntelligence, initialUniverse, loadAll]);
+  }, [initialIntelligence, loadAll]);
 
-  const effectiveNow = nowMs ?? intelligence?.observedAt ?? universe?.observedAt ?? 0;
+  const effectiveNow = nowMs ?? intelligence?.observedAt ?? initialUniverse?.observedAt ?? 0;
   const resolvedInitialHealth =
     initialHealth !== undefined
       ? initialHealth
-      : initialIntelligence !== undefined || initialUniverse !== undefined
+      : initialIntelligence !== undefined
         ? null
         : undefined;
   const activeTabLabel =
@@ -191,14 +174,11 @@ export function MarketsHub({
           <div id="overview">
             <MarketHealthTerminal
               fetchFn={fetchFn}
-              onSeeAllUniverse={() => selectSection("universe")}
               {...(resolvedInitialHealth === undefined
                 ? {}
                 : { initialHealth: resolvedInitialHealth })}
             />
           </div>
-        ) : activeSection === "universe" ? (
-          <MarketsUniverseTable universe={universe} loading={loading} />
         ) : activeSection === "pools" ? (
           <section id="pools" className={styles["section"]} aria-labelledby="pools-heading">
             <div className={styles["sectionHead"]}>
@@ -244,18 +224,19 @@ export function MarketsHub({
         ) : (
           <MarketsArticlesSection
             articles={intelligence?.articles ?? []}
-            universe={universe}
+            universe={initialUniverse ?? null}
             loading={loading}
             nowMs={effectiveNow}
+            fetchFn={fetchFn}
           />
         )}
       </div>
 
       <p className={styles["footNote"]}>
-        Market health map, sectors, breadth, trending pools, ecosystem markets, news, and articles
+        Market health map, sectors, breadth, trending pools, RWAs, treasuries, news, and articles
         powered by CoinGecko API. Missing values appear as — and are never synthesized.{" "}
-        <Link href="/screener">Trading Screener</Link> ·{" "}
-        <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
+        <Link href="/explore">Explore tokens</Link> · <Link href="/screener">Trading Screener</Link>{" "}
+        · <Link href="/methodology">Methodology</Link> · <Link href="/perps">Solana Perps</Link>
       </p>
     </article>
   );

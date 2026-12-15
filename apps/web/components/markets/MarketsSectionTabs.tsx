@@ -6,7 +6,6 @@ import styles from "./MarketsHub.module.css";
 
 export type MarketsSectionId =
   | "overview"
-  | "universe"
   | "pools"
   | "rwa"
   | "treasuries"
@@ -19,7 +18,6 @@ export const MARKETS_SECTIONS: readonly {
   readonly label: string;
 }[] = [
   { id: "overview", label: "Overview" },
-  { id: "universe", label: "Universe" },
   { id: "pools", label: "DEX Pools" },
   { id: "rwa", label: "RWAs" },
   { id: "treasuries", label: "Treasuries" },

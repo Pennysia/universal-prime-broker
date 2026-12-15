@@ -49,7 +49,6 @@ export interface MarketHealthTerminalProps {
   readonly initialMacroRegime?: MacroRegimeWire | null;
   readonly initialBalances?: WalletBalances | null;
   readonly initialMarket?: readonly TokenMarketData[];
-  readonly onSeeAllUniverse?: (() => void) | undefined;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -63,7 +62,6 @@ export function MarketHealthTerminal({
   initialMacroRegime,
   initialBalances,
   initialMarket,
-  onSeeAllUniverse,
   fetchFn = defaultFetch,
 }: MarketHealthTerminalProps) {
   const [scope, setScope] = useState<MarketHealthScope>(initialHealth?.scope ?? "solana");
@@ -273,7 +271,6 @@ export function MarketHealthTerminal({
         losers={health?.losers ?? []}
         mostActive={health?.mostActive ?? []}
         loading={loading}
-        onSeeAllUniverse={onSeeAllUniverse}
       />
     </section>
   );

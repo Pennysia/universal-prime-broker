@@ -2,11 +2,11 @@
 
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { useMemo } from "react";
-import { enrichTokens } from "../../lib/market/catalog";
+import { useEffect, useMemo, useState } from "react";
+import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { COINGECKO_LEARN_URL } from "../home/FeaturedArticlesPanel";
-import { matchHeadlineTokens } from "../home/MarketNewsPanel";
+import { matchHeadlineTokens, type NewsRelatedToken } from "../home/MarketNewsPanel";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import {
@@ -16,6 +16,7 @@ import {
   type TokenUniverseWire,
 } from "./intelligence-types";
 import styles from "./MarketsHub.module.css";
+import { dedupeNewsArticles } from "./MarketsNewsHub";
 
 const DATE_FMT = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -83,11 +84,42 @@ function ArticleCover({
   );
 }
 
+function ArticleTokenPills({
+  tokens,
+  limit,
+  className,
+}: {
+  readonly tokens: readonly NewsRelatedToken[];
+  readonly limit: number;
+  readonly className: string | undefined;
+}) {
+  if (tokens.length === 0) return null;
+  return (
+    <div className={className}>
+      {tokens.slice(0, limit).map(({ token: t, ticker }) => (
+        <Link
+          key={t.mint}
+          href={tokenPath(t.symbol)}
+          className={styles["articleTokenPill"]}
+          prefetch={false}
+        >
+          <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={16} />
+          <span>{ticker}</span>
+          <ChangeBadge value={t.change24hPct} variant="arrow" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
+
 export interface MarketsArticlesSectionProps {
   readonly articles: readonly NewsArticleWire[];
   readonly universe: TokenUniverseWire | null;
   readonly loading: boolean;
   readonly nowMs: number;
+  readonly fetchFn?: typeof fetch;
 }
 
 /** Dedicated `/markets?tab=articles` editorial library backed by CoinGecko Learn featured guides. */
@@ -96,21 +128,36 @@ export function MarketsArticlesSection({
   universe,
   loading,
   nowMs,
+  fetchFn = defaultFetch,
 }: MarketsArticlesSectionProps) {
+  const [liveMarket, setLiveMarket] = useState<readonly TokenMarketData[] | null>(null);
+
+  useEffect(() => {
+    if (universe !== null) return;
+    const ctrl = new AbortController();
+    void fetchFn("/api/v1/market", {
+      headers: { accept: "application/json" },
+      signal: ctrl.signal,
+    })
+      .then((res) =>
+        res.ok
+          ? (res.json().catch(() => null) as Promise<{ tokens?: TokenMarketData[] } | null>)
+          : null,
+      )
+      .then((body) => {
+        if (!ctrl.signal.aborted && Array.isArray(body?.tokens)) {
+          setLiveMarket(body.tokens);
+        }
+      })
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, [fetchFn, universe]);
+
   const { bySym, byCgId } = useMemo(() => {
-    const marketRows = (universe?.tokens ?? []).map((t) => ({
-      mint: t.mint,
-      priceUsd: t.priceUsd,
-      change1hPct: t.change1hPct,
-      change24hPct: t.change24hPct,
-      change7dPct: t.change7dPct,
-      volume24hUsd: t.volume24hUsd,
-      marketCapUsd: t.marketCapUsd,
-      high24hUsd: t.high24hUsd,
-      low24hUsd: t.low24hUsd,
-      sparkline7d: t.sparkline7d,
-      observedAt: universe?.observedAt ?? null,
-    }));
+    const marketRows: readonly TokenMarketData[] =
+      universe !== null
+        ? universe.tokens.map((t) => ({ ...t, observedAt: universe.observedAt }))
+        : (liveMarket ?? []);
     const enriched = enrichTokens(REVIEWED_TOKENS, marketRows);
     return {
       bySym: new Map(enriched.map((t) => [t.symbol.toUpperCase(), t])),
@@ -118,31 +165,31 @@ export function MarketsArticlesSection({
         enriched.flatMap((t) => (t.coingeckoId ? [[t.coingeckoId.toLowerCase(), t] as const] : [])),
       ),
     };
-  }, [universe?.observedAt, universe?.tokens]);
+  }, [liveMarket, universe]);
 
-  const items = useMemo(() => {
-    const seenUrls = new Set<string>();
-    const seenTitles = new Set<string>();
-    return articles
-      .map((article) => {
-        const href = safeHttpsHref(article.url);
-        if (href === null) return null;
-        const urlKey = href.toLowerCase();
-        const titleKey = article.title.trim().toLowerCase();
-        if (seenUrls.has(urlKey) || (titleKey.length > 0 && seenTitles.has(titleKey))) return null;
-        seenUrls.add(urlKey);
-        if (titleKey.length > 0) seenTitles.add(titleKey);
-        return {
-          article,
-          href,
-          imageUrl: safeNewsImageUrl(article.imageUrl),
-          byline: formatByline(article.sourceName, article.author),
-          published: formatGuideDate(article.postedAt, nowMs),
-          relatedTokens: matchHeadlineTokens(article.title, article.relatedCoinIds, bySym, byCgId),
-        };
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-  }, [articles, byCgId, bySym, nowMs]);
+  const items = useMemo(
+    () =>
+      dedupeNewsArticles(articles)
+        .map((article) => {
+          const href = safeHttpsHref(article.url);
+          if (href === null) return null;
+          return {
+            article,
+            href,
+            imageUrl: safeNewsImageUrl(article.imageUrl),
+            byline: formatByline(article.sourceName, article.author),
+            published: formatGuideDate(article.postedAt, nowMs),
+            relatedTokens: matchHeadlineTokens(
+              article.title,
+              article.relatedCoinIds,
+              bySym,
+              byCgId,
+            ),
+          };
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+    [articles, byCgId, bySym, nowMs],
+  );
 
   const [lead, ...rest] = items;
 
@@ -196,22 +243,11 @@ export function MarketsArticlesSection({
                 >
                   <h3 className={styles["newsLeadTitle"]}>{lead.article.title}</h3>
                 </a>
-                {lead.relatedTokens.length > 0 ? (
-                  <div className={styles["articleTokenRow"]}>
-                    {lead.relatedTokens.slice(0, 4).map(({ token: t, ticker }) => (
-                      <Link
-                        key={t.mint}
-                        href={tokenPath(t.symbol)}
-                        className={styles["articleTokenPill"]}
-                        prefetch={false}
-                      >
-                        <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={16} />
-                        <span>{ticker}</span>
-                        <ChangeBadge value={t.change24hPct} variant="arrow" />
-                      </Link>
-                    ))}
-                  </div>
-                ) : null}
+                <ArticleTokenPills
+                  tokens={lead.relatedTokens}
+                  limit={4}
+                  className={styles["articleTokenRow"]}
+                />
                 <div className={styles["newsFoot"]}>
                   <span>Guide</span>
                   <a
@@ -247,22 +283,11 @@ export function MarketsArticlesSection({
                         <span className={styles["newsPhotoTitle"]}>{item.article.title}</span>
                       </div>
                     </a>
-                    {item.relatedTokens.length > 0 ? (
-                      <div className={styles["articleCardTokens"]}>
-                        {item.relatedTokens.slice(0, 3).map(({ token: t, ticker }) => (
-                          <Link
-                            key={t.mint}
-                            href={tokenPath(t.symbol)}
-                            className={styles["articleTokenPill"]}
-                            prefetch={false}
-                          >
-                            <TokenLogo url={t.logoUrl} mint={t.mint} symbol={t.symbol} size={16} />
-                            <span>{ticker}</span>
-                            <ChangeBadge value={t.change24hPct} variant="arrow" />
-                          </Link>
-                        ))}
-                      </div>
-                    ) : null}
+                    <ArticleTokenPills
+                      tokens={item.relatedTokens}
+                      limit={3}
+                      className={styles["articleCardTokens"]}
+                    />
                   </article>
                 </li>
               ))}

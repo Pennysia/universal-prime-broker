@@ -140,7 +140,6 @@ export interface MarketHealthMoversProps {
   readonly losers: readonly HealthMoverRow[];
   readonly mostActive: readonly HealthMoverRow[];
   readonly loading: boolean;
-  readonly onSeeAllUniverse?: (() => void) | undefined;
 }
 
 /** Bottom 3-up Explore-styled cards: Top Gainers, Top Losers, and Most Active linking to `/explore?tab=rankings`. */
