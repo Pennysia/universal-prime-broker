@@ -5,8 +5,19 @@ import { SOL_MINT } from "@upb/core/fees";
 import { type EnrichedToken, TOKEN_CATEGORIES, type TokenCategory } from "../../lib/market/catalog";
 import type { ExploreSort } from "../home/MarketTools";
 
+export type ExploreSectionTab = "tokens" | "bundles" | "providers" | "transactions";
 export type ExploreFeedTab = "all" | "trending" | "hot" | "gainers" | "losers" | "new";
 export type ExploreCategoryFilter = "all" | TokenCategory;
+
+export const EXPLORE_SECTION_TABS: readonly {
+  readonly id: ExploreSectionTab;
+  readonly label: string;
+}[] = [
+  { id: "tokens", label: "Explore tokens" },
+  { id: "bundles", label: "Bundles" },
+  { id: "providers", label: "Providers" },
+  { id: "transactions", label: "Transactions" },
+];
 
 export const EXPLORE_FEED_TABS: readonly {
   readonly id: ExploreFeedTab;
@@ -28,6 +39,7 @@ export const EXPLORE_CATEGORY_CHIPS: readonly {
   ...TOKEN_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
 ];
 
+const SECTION_SET: ReadonlySet<string> = new Set(EXPLORE_SECTION_TABS.map((t) => t.id));
 const FEED_SET: ReadonlySet<string> = new Set(EXPLORE_FEED_TABS.map((t) => t.id));
 const CAT_SET: ReadonlySet<string> = new Set(EXPLORE_CATEGORY_CHIPS.map((c) => c.id));
 
@@ -163,8 +175,12 @@ const CAT_ALIAS: Readonly<Record<string, ExploreCategoryFilter>> = {
   commodities: "commodity",
 };
 
-/** Parses `/explore?tab=...&cat=...&verified=1` into validated feed, category, and verified state. */
-export function parseExploreUrl(search: string): {
+/** Parses `/explore?tab=...&cat=...&verified=1` into validated section, feed, category, and verified state. */
+export function parseExploreUrl(
+  search: string,
+  hash = "",
+): {
+  readonly section: ExploreSectionTab;
   readonly feed: ExploreFeedTab;
   readonly category: ExploreCategoryFilter;
   readonly verifiedOnly: boolean;
@@ -174,7 +190,14 @@ export function parseExploreUrl(search: string): {
   const rawCat = (qs.get("cat") ?? qs.get("category") ?? "").toLowerCase();
   const normalizedCat = CAT_ALIAS[rawCat] ?? rawCat;
   const rawVerified = (qs.get("verified") ?? "").toLowerCase();
+  const normalizedHash = hash.toLowerCase();
+  const section: ExploreSectionTab = SECTION_SET.has(rawTab)
+    ? (rawTab as ExploreSectionTab)
+    : normalizedHash.startsWith("#bundle")
+      ? "bundles"
+      : "tokens";
   return {
+    section,
     feed: FEED_SET.has(rawTab) ? (rawTab as ExploreFeedTab) : "all",
     category: CAT_SET.has(normalizedCat) ? (normalizedCat as ExploreCategoryFilter) : "all",
     verifiedOnly: rawVerified === "1" || rawVerified === "true",
@@ -186,8 +209,15 @@ export function buildExploreUrl(
   feed: ExploreFeedTab,
   category: ExploreCategoryFilter,
   verifiedOnly = false,
+  section: ExploreSectionTab = "tokens",
 ): string {
   const qs = new URLSearchParams();
+  if (section !== "tokens") {
+    qs.set("tab", section);
+    if (section === "bundles" && category !== "all") qs.set("cat", category);
+    const q = qs.toString();
+    return q.length > 0 ? `/explore?${q}` : "/explore";
+  }
   if (feed !== "all") qs.set("tab", feed);
   if (category !== "all") qs.set("cat", category);
   if (verifiedOnly) qs.set("verified", "1");

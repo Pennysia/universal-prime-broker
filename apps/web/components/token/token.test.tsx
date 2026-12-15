@@ -145,9 +145,9 @@ describe("percentage bigint math and fail-closed helpers", () => {
 
     const bundleHref = (sym: string, n: number) =>
       bundleLinkFor(sym, categoryMetaFor(sym), n)?.href;
-    expect(bundleHref("SOL", 12)).toBe("/explore?cat=token#bundle");
-    expect(bundleHref("AAPLx", 12)).toBe("/explore?cat=stock#bundle-mag7");
-    expect(bundleHref("SPYx", 12)).toBe("/explore?cat=fund#bundle");
+    expect(bundleHref("SOL", 12)).toBe("/explore?tab=bundles#bundle-token");
+    expect(bundleHref("AAPLx", 12)).toBe("/explore?tab=bundles#bundle-mag7");
+    expect(bundleHref("SPYx", 12)).toBe("/explore?tab=bundles#bundle-fund");
     expect(bundleLinkFor("USDC", categoryMetaFor("USDC"), 7)).toBeNull();
     expect(bundleLinkFor("GLDx", categoryMetaFor("GLDx"), 1)).toBeNull();
   });

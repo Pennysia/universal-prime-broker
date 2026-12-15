@@ -273,7 +273,7 @@ describe("BundleCards", () => {
     ]);
 
     // Mag 7 equal-weighted: (1.5 + 2.5 + 0.5 + 3.0 + 5.0 + 2.0 - 0.5) / 7 = 2.0%
-    expect(bundles[0]?.href).toBe("/explore?cat=stock#bundle-mag7");
+    expect(bundles[0]?.href).toBe("/explore?tab=bundles#bundle-mag7");
     expect(bundles[0]?.members.map((m) => m.symbol)).toEqual([
       "AAPLx",
       "MSFTx",
@@ -287,13 +287,13 @@ describe("BundleCards", () => {
     expect(bundles[0]?.spark24h).not.toBeNull();
 
     // Token bundle (top 5 priced: SOL 4, JUP 8, RAY 4, JTO 2, PYTH -2 => avg 3.2%)
-    expect(bundles[1]?.href).toBe("/explore?cat=token#bundle");
+    expect(bundles[1]?.href).toBe("/explore?tab=bundles#bundle-token");
     expect(bundles[1]?.members).toHaveLength(5);
     expect(bundles[1]?.change24hPct).toBeCloseTo(3.2, 5);
 
     // Meme bundle (BONK -6, WIF -2 => avg -4.0%)
     const meme = bundles.find((b) => b.id === "meme");
-    expect(meme?.href).toBe("/explore?cat=meme#bundle");
+    expect(meme?.href).toBe("/explore?tab=bundles#bundle-meme");
     expect(meme?.change24hPct).toBeCloseTo(-4.0, 5);
 
     expect(bundleCompareHref(["SOL", "USDC"])).toBe("/compare?tokens=SOL,USDC");
@@ -311,10 +311,12 @@ describe("BundleCards", () => {
       "7 tokens",
       "24 Hours price",
       "See bundle ›",
-      'href="/explore?cat=stock#bundle-mag7"',
+      'href="/explore?tab=bundles#bundle-mag7"',
       'aria-label="Next bundles"',
       ...["Token", "Wrapped", "LST", "Meme", "Stock"].map((n) => `${n} bundle`),
-      ...["token", "wrapped", "lst", "meme", "stock"].map((n) => `href="/explore?cat=${n}#bundle"`),
+      ...["token", "wrapped", "lst", "meme", "stock"].map(
+        (n) => `href="/explore?tab=bundles#bundle-${n}"`,
+      ),
     ]) {
       expect(html).toContain(s);
     }

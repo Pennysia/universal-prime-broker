@@ -9,8 +9,6 @@ import {
   TOKEN_CATEGORIES,
 } from "../../lib/market/catalog";
 import { ChangeBadge } from "../visuals/Change";
-import { CategoryBundleCard } from "./CategoryBundleCard";
-import { pickCategoryBundle, pickMag7Bundle } from "./category-slugs";
 import styles from "./ExplorePage.module.css";
 import type { ExploreCategoryFilter } from "./explore-page-logic";
 
@@ -70,7 +68,7 @@ function StatCell({ id, label, value, info, open, onToggle, onClose }: StatCellP
 
 /**
  * Compact 4-figure category status bar rendered on `/explore` directly underneath the
- * category tabs and above the token grid/list, plus anchorable bundle cards per category.
+ * category tabs and above the token grid/list.
  */
 export function ExploreCategoryStats({
   category,
@@ -90,15 +88,6 @@ export function ExploreCategoryStats({
     if (category !== "all") return categoryIndex(allTokens, category).change24h;
     return pulse.weightedChange24h;
   }, [allTokens, category, isStable, pulse.weightedChange24h]);
-
-  const mag7Tokens = useMemo(
-    () => (category === "stock" ? pickMag7Bundle(matchingTokens) : []),
-    [category, matchingTokens],
-  );
-  const bundleTokens = useMemo(
-    () => (category !== "all" && !isStable ? pickCategoryBundle(matchingTokens) : []),
-    [category, isStable, matchingTokens],
-  );
 
   const toggleTip = (id: string) => {
     setOpenTip((prev) => (prev === id ? null : id));
@@ -157,24 +146,6 @@ export function ExploreCategoryStats({
           onClose={closeTip}
         />
       </dl>
-
-      {mag7Tokens.length >= 2 ? (
-        <CategoryBundleCard
-          anchor="bundle-mag7"
-          title="Mag 7 bundle"
-          about="Equal parts of Apple, Microsoft, Alphabet, Amazon, NVIDIA, Meta, and Tesla as Solana xStocks."
-          tokens={mag7Tokens}
-        />
-      ) : null}
-
-      {meta !== null && bundleTokens.length >= 2 ? (
-        <CategoryBundleCard
-          anchor="bundle"
-          title={`${meta.label} bundle`}
-          about={`Equal parts of the ${bundleTokens.length} largest ${meta.label} tokens by market cap, compared side by side or swapped via best-offer routing.`}
-          tokens={bundleTokens}
-        />
-      ) : null}
     </div>
   );
 }

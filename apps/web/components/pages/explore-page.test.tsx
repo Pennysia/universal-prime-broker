@@ -1,3 +1,4 @@
+import { unixMs } from "@upb/core/model/amount";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { describe, expect, it } from "vitest";
 import { ApiProvider } from "../../lib/api/ApiProvider";
@@ -179,10 +180,22 @@ describe("Explore tokens page (/explore)", () => {
 
   it("renders 5 Top-5 highlight cards, Top-10 modal, original category capsules, Verified filter, and Price sort with zero inline styles", () => {
     const parsed = parseExploreUrl("?tab=gainers&cat=meme&verified=1");
-    expect(parsed).toEqual({ feed: "gainers", category: "meme", verifiedOnly: true });
+    expect(parsed).toEqual({
+      section: "tokens",
+      feed: "gainers",
+      category: "meme",
+      verifiedOnly: true,
+    });
+    expect(parseExploreUrl("?tab=bundles&cat=stock").section).toBe("bundles");
+    expect(parseExploreUrl("?tab=providers").section).toBe("providers");
+    expect(parseExploreUrl("?tab=transactions").section).toBe("transactions");
+    expect(parseExploreUrl("?cat=stock", "#bundle-mag7").section).toBe("bundles");
     expect(buildExploreUrl("gainers", "meme", true)).toBe(
       "/explore?tab=gainers&cat=meme&verified=1",
     );
+    expect(buildExploreUrl("all", "all", false, "bundles")).toBe("/explore?tab=bundles");
+    expect(buildExploreUrl("all", "all", false, "providers")).toBe("/explore?tab=providers");
+    expect(buildExploreUrl("all", "all", false, "transactions")).toBe("/explore?tab=transactions");
     expect(buildExploreUrl("all", "all", false)).toBe("/explore");
 
     const launchpadEnriched = launchpadToEnrichedToken(SAMPLE_LAUNCHPAD, new Map());
@@ -221,8 +234,11 @@ describe("Explore tokens page (/explore)", () => {
       ">Newly Listed<",
       ">More ›<",
       "LAUNCH",
-      "<h1>Explore tokens</h1>",
-      "tokens</span>",
+      'aria-label="Explore sections"',
+      ">Explore tokens<",
+      ">Bundles<",
+      ">Providers<",
+      ">Transactions<",
       'aria-label="Filter tokens by category"',
       ">All<",
       ">Stablecoin<",
@@ -233,13 +249,14 @@ describe("Explore tokens page (/explore)", () => {
     ]) {
       expect(gridHtml).toContain(expected);
     }
+    expect(gridHtml).not.toMatch(/\d+\s+tokens<\/span>/);
     expect(gridHtml).not.toContain(">Top 10 ›<");
     expect(gridHtml).not.toContain('aria-label="Switch gainers or losers"');
-    // Explore tokens heading -> category capsules -> category status figures -> token grid.
+    // Explore sections tablist -> category capsules -> category status figures -> token grid.
     expect(gridHtml.indexOf('aria-label="Top 3 token highlights"')).toBeLessThan(
-      gridHtml.indexOf("<h1>Explore tokens</h1>"),
+      gridHtml.indexOf('aria-label="Explore sections"'),
     );
-    expect(gridHtml.indexOf("<h1>Explore tokens</h1>")).toBeLessThan(
+    expect(gridHtml.indexOf('aria-label="Explore sections"')).toBeLessThan(
       gridHtml.indexOf('aria-label="Filter tokens by category"'),
     );
     expect(gridHtml.indexOf('aria-label="Filter tokens by category"')).toBeLessThan(
@@ -282,6 +299,58 @@ describe("Explore tokens page (/explore)", () => {
     expect(drawerHtml).toContain("Fail-closed safety screening");
     expect(drawerHtml).toContain("Open token &amp; trade →");
     expect(drawerHtml).not.toMatch(/ style\s*=/);
+
+    const bundlesHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialSection="bundles" initialMarket={SAMPLE_MARKET} />
+      </ApiProvider>,
+    );
+    expect(bundlesHtml).toContain('aria-label="Token bundles"');
+    expect(bundlesHtml).toContain('id="bundle-mag7"');
+    expect(bundlesHtml).toContain("Mag 7 bundle");
+    expect(bundlesHtml).toContain('id="bundle-token"');
+    expect(bundlesHtml).not.toContain('aria-label="Filter tokens by category"');
+    expect(bundlesHtml).not.toMatch(/ style\s*=/);
+
+    const providersHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialSection="providers" initialMarket={SAMPLE_MARKET} />
+      </ApiProvider>,
+    );
+    expect(providersHtml).toContain('aria-label="Providers sections"');
+    expect(providersHtml).toContain(">All venues<");
+    expect(providersHtml).toContain(">Track record<");
+    expect(providersHtml).not.toMatch(/ style\s*=/);
+
+    const txHtml = markup(
+      <ApiProvider>
+        <ExplorePageView
+          initialSection="transactions"
+          initialMarket={SAMPLE_MARKET}
+          initialSwaps={[
+            {
+              txHash: "5".repeat(88),
+              blockTime: unixMs(1_700_000_000_000),
+              side: "buy",
+              volumeUsd: 12_500,
+              priceUsd: 145.2,
+              fromAmount: "12500",
+              toAmount: "86.08",
+              poolAddress: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+              symbol: "SOL",
+              tokenName: "Solana",
+              mint: "So11111111111111111111111111111111111111112",
+              logoUrl: null,
+            },
+          ]}
+        />
+      </ApiProvider>,
+    );
+    expect(txHtml).toContain('aria-label="Live Solana transactions"');
+    expect(txHtml).toContain(">Buy<");
+    expect(txHtml).toContain("$12,500.00");
+    expect(txHtml).toContain("solscan.io/tx/");
+    expect(txHtml).not.toMatch(/ style\s*=/);
   });
 
   it("merges CoinGecko Solana ecosystem tokens into Explore with category inference and Verified filtering", () => {

@@ -32,6 +32,8 @@ export interface ProvidersDirectoryProps {
   readonly initialTab?: ProviderTabId;
   readonly initialLiveOnly?: boolean;
   readonly initialView?: ProvidersViewMode;
+  /** When true (inside `/explore?tab=providers`), avoids taking over `/providers` URL or duplicating `<h1>`. */
+  readonly embedded?: boolean;
 }
 
 /** Providers Hub: status capsule, All venues | Track record switcher, sticky tabs, and 3 venue layers. */
@@ -40,6 +42,7 @@ export function ProvidersDirectory({
   initialTab = "all",
   initialLiveOnly = false,
   initialView = "grid",
+  embedded = false,
 }: ProvidersDirectoryProps = {}) {
   const [section, setSection] = useState<ProvidersSectionId>(initialSection);
   const [tab, setTab] = useState<ProviderTabId>(initialTab);
@@ -50,7 +53,7 @@ export function ProvidersDirectory({
   const [perpsVenues, setPerpsVenues] = useState<readonly PerpsVenueStatus[] | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.search.length > 1) {
+    if (!embedded && typeof window !== "undefined" && window.location.search.length > 1) {
       const parsed = parseProvidersUrl(window.location.search);
       setSection(parsed.section);
       setTab(parsed.tab);
@@ -70,7 +73,7 @@ export function ProvidersDirectory({
       })
       .catch(() => undefined);
     return () => ctrl.abort();
-  }, []);
+  }, [embedded]);
 
   const syncUrl = useCallback(
     (
@@ -79,13 +82,13 @@ export function ProvidersDirectory({
       nextView: ProvidersViewMode,
       nextSection: ProvidersSectionId,
     ) => {
-      if (typeof window === "undefined") return;
+      if (embedded || typeof window === "undefined") return;
       const nextUrl = buildProvidersUrl(nextTab, nextLive, nextView, nextSection);
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
         window.history.replaceState(null, "", nextUrl);
       }
     },
-    [],
+    [embedded],
   );
 
   const selectSection = (next: ProvidersSectionId) => {
@@ -170,25 +173,38 @@ export function ProvidersDirectory({
       />
 
       <header className={styles["dirHead"]}>
-        <h1 className={styles["srOnly"]}>
-          {section === "track-record" ? "Track record" : "All venues"}
-        </h1>
+        {!embedded ? (
+          <h1 className={styles["srOnly"]}>
+            {section === "track-record" ? "Track record" : "All venues"}
+          </h1>
+        ) : null}
         <div className={styles["dirTitleRow"]} role="tablist" aria-label="Providers sections">
           <button
             type="button"
             role="tab"
             aria-selected={section === "venues"}
-            className={cx(styles["dirTab"], section === "venues" && styles["dirTabActive"])}
+            className={cx(
+              styles["dirTab"],
+              embedded && styles["dirTabCompact"],
+              section === "venues" && styles["dirTabActive"],
+            )}
             onClick={() => selectSection("venues")}
           >
             All venues
           </button>
-          <span className={styles["dirDivider"]} aria-hidden="true" />
+          <span
+            className={cx(styles["dirDivider"], embedded && styles["dirDividerCompact"])}
+            aria-hidden="true"
+          />
           <button
             type="button"
             role="tab"
             aria-selected={section === "track-record"}
-            className={cx(styles["dirTab"], section === "track-record" && styles["dirTabActive"])}
+            className={cx(
+              styles["dirTab"],
+              embedded && styles["dirTabCompact"],
+              section === "track-record" && styles["dirTabActive"],
+            )}
             onClick={() => selectSection("track-record")}
           >
             Track record

@@ -118,14 +118,14 @@ export function bundleLinkFor(
   if (category.id === "stable") return null;
   if (category.id === "stock" && MAG7_STOCK_SYMBOLS.has(symbol.toUpperCase())) {
     return {
-      href: "/explore?cat=stock#bundle-mag7",
+      href: "/explore?tab=bundles#bundle-mag7",
       label: "Buy the Mag 7 bundle →",
       note: "all 7 Mag 7 tokenized stocks in one basket",
     };
   }
   if (categoryTokenCount < 2) return null;
   return {
-    href: `/explore?cat=${category.id}#bundle`,
+    href: `/explore?tab=bundles#bundle-${category.id}`,
     label: `Buy the ${category.label} bundle →`,
     note: "the type's largest tokens in one approval",
   };

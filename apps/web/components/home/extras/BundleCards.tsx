@@ -126,7 +126,7 @@ export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleS
           {
             id: "mag7",
             title: "Mag 7 bundle",
-            href: "/explore?cat=stock#bundle-mag7",
+            href: "/explore?tab=bundles#bundle-mag7",
             members: mag7,
           },
         ]
@@ -134,7 +134,7 @@ export function buildBundles(tokens: readonly EnrichedToken[]): readonly BundleS
     ...TOKEN_CATEGORIES.filter((cat) => cat.id !== "stable").map((cat) => ({
       id: cat.id,
       title: `${cat.label} bundle`,
-      href: `/explore?cat=${cat.id}#bundle`,
+      href: `/explore?tab=bundles#bundle-${cat.id}`,
       members: pickCategoryBasket(tokens.filter((t) => t.category === cat.id)),
     })),
   ].filter((entry) => entry.members.length >= 2);

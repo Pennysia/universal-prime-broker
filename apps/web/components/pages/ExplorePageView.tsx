@@ -2,7 +2,7 @@
 
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useResource } from "../../lib/api/useResource";
 import { enrichTokens, type TokenMarketData } from "../../lib/market/catalog";
 import { useExpandedCatalog } from "../../lib/market/universe-catalog";
@@ -18,14 +18,19 @@ import {
 } from "../home/TokenList";
 import { useLiveNewTokens } from "../home/TopDiscoverStrip";
 import type { LaunchpadToken } from "../markets/types";
+import { ProvidersDirectory } from "../providers/ProvidersDirectory";
+import { ExploreBundlesTab } from "./ExploreBundlesTab";
 import { ExploreCategoryStats } from "./ExploreCategoryStats";
 import { ExploreFeedCards } from "./ExploreFeedCards";
 import styles from "./ExplorePage.module.css";
 import { ExploreToolbar } from "./ExploreToolbar";
+import { ExploreTransactionsTab, type LiveSwapRow } from "./ExploreTransactionsTab";
 import {
   buildExploreUrl,
+  EXPLORE_SECTION_TABS,
   type ExploreCategoryFilter,
   type ExploreFeedTab,
+  type ExploreSectionTab,
   filterAndOrderExploreTokens,
   parseExploreUrl,
 } from "./explore-page-logic";
@@ -34,25 +39,30 @@ import { LaunchpadResearchDrawer } from "./LaunchpadResearchDrawer";
 export type ExplorePageViewMode = "grid" | "list";
 
 export interface ExplorePageViewProps {
+  readonly initialSection?: ExploreSectionTab;
   readonly initialFeed?: ExploreFeedTab;
   readonly initialCategory?: ExploreCategoryFilter;
   readonly initialView?: ExplorePageViewMode;
   readonly initialVerifiedOnly?: boolean;
   readonly initialMarket?: readonly TokenMarketData[];
   readonly initialNewTokens?: readonly LaunchpadToken[];
+  readonly initialSwaps?: readonly LiveSwapRow[];
 }
 
 const GRID_PAGE_SIZE = 45;
 const LIST_PAGE_SIZE = 50;
 
-/** Dedicated `/explore` page: 4 Top-3 highlight cards (linking to `/ranking`), sticky capsule categories, and expanded Grid/List catalog. */
+/** Dedicated `/explore` page: highlight cards plus tabbed Explore tokens | Bundles | Providers | Transactions views. */
 export function ExplorePageView({
+  initialSection = "tokens",
   initialCategory = "all",
   initialView = "grid",
   initialVerifiedOnly = false,
   initialMarket,
   initialNewTokens,
+  initialSwaps,
 }: ExplorePageViewProps = {}) {
+  const [section, setSection] = useState<ExploreSectionTab>(initialSection);
   const [category, setCategory] = useState<ExploreCategoryFilter>(initialCategory);
   const [verifiedOnly, setVerifiedOnly] = useState(initialVerifiedOnly);
   const [query, setQuery] = useState("");
@@ -72,30 +82,44 @@ export function ExplorePageView({
   );
 
   useEffect(() => {
-    if (typeof window === "undefined" || window.location.search.length <= 1) return;
-    const parsed = parseExploreUrl(window.location.search);
+    if (
+      typeof window === "undefined" ||
+      (window.location.search.length <= 1 && window.location.hash.length <= 1)
+    ) {
+      return;
+    }
+    const parsed = parseExploreUrl(window.location.search, window.location.hash);
+    setSection(parsed.section);
     setCategory(parsed.category);
     setVerifiedOnly(parsed.verifiedOnly);
   }, []);
 
-  const syncUrl = useCallback((nextCat: ExploreCategoryFilter, nextVerified: boolean) => {
-    if (typeof window === "undefined") return;
-    const nextUrl = buildExploreUrl("all", nextCat, nextVerified);
-    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
-    }
-  }, []);
+  const syncUrl = useCallback(
+    (nextSection: ExploreSectionTab, nextCat: ExploreCategoryFilter, nextVerified: boolean) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildExploreUrl("all", nextCat, nextVerified, nextSection);
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    [],
+  );
+
+  const selectSection = (nextSection: ExploreSectionTab) => {
+    setSection(nextSection);
+    syncUrl(nextSection, category, verifiedOnly);
+  };
 
   const selectCategory = (nextCat: ExploreCategoryFilter) => {
     setCategory(nextCat);
     setPages(1);
-    syncUrl(nextCat, verifiedOnly);
+    syncUrl(section, nextCat, verifiedOnly);
   };
 
   const toggleVerified = (next: boolean) => {
     setVerifiedOnly(next);
     setPages(1);
-    syncUrl(category, next);
+    syncUrl(section, category, next);
   };
 
   const reviewedEnriched = useMemo(() => enrichTokens(REVIEWED_TOKENS, marketRows), [marketRows]);
@@ -114,6 +138,8 @@ export function ExplorePageView({
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE;
   const shown = visible.slice(0, pages * pageSize);
   const hasMore = shown.length < visible.length;
+  const activeTabLabel =
+    EXPLORE_SECTION_TABS.find((t) => t.id === section)?.label ?? "Explore tokens";
 
   return (
     <article className={styles["page"]}>
@@ -125,75 +151,102 @@ export function ExplorePageView({
       />
 
       <header className={styles["sectionHead"]}>
-        <div className={styles["titleRow"]}>
-          <h1>Explore tokens</h1>
-          <span className={styles["countPill"]}>
-            {visible.length} {visible.length === 1 ? "token" : "tokens"}
-          </span>
+        <h1 className={styles["srOnly"]}>{activeTabLabel}</h1>
+        <div className={styles["sectionTabs"]} role="tablist" aria-label="Explore sections">
+          {EXPLORE_SECTION_TABS.map((tab, idx) => (
+            <Fragment key={tab.id}>
+              {idx > 0 ? <span className={styles["sectionDivider"]} aria-hidden="true" /> : null}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === tab.id}
+                className={cx(
+                  styles["sectionTab"],
+                  section === tab.id && styles["sectionTabActive"],
+                )}
+                onClick={() => selectSection(tab.id)}
+              >
+                {tab.label}
+              </button>
+            </Fragment>
+          ))}
         </div>
       </header>
 
-      <ExploreToolbar
-        category={category}
-        query={query}
-        activeSort={sort}
-        view={view}
-        verifiedOnly={verifiedOnly}
-        onSelectCategory={selectCategory}
-        onQuery={(next) => {
-          setQuery(next);
-          setPages(1);
-        }}
-        onSort={(next) => {
-          setSort(next);
-          setColumnSort(null);
-          setPages(1);
-        }}
-        onView={(next) => {
-          setView(next);
-          setPages(1);
-        }}
-        onVerifiedOnly={toggleVerified}
-      />
-
-      <ExploreCategoryStats category={category} allTokens={catalog} matchingTokens={visible} />
-
-      <div className={cx(styles["frame"], view === "grid" && styles["frameGrid"])}>
-        {shown.length === 0 ? (
-          <div className={styles["empty"]}>
-            <span>
-              {query.trim() !== ""
-                ? "No token matches your search. Try another symbol, name, or mint."
-                : "No tokens match the current category filter."}
-            </span>
-          </div>
-        ) : view === "grid" ? (
-          <div className={styles["grid"]}>
-            {shown.map((token) => (
-              <TokenCard key={token.mint} token={token} edgeToEdge />
-            ))}
-          </div>
-        ) : (
-          <TokenList
-            tokens={shown}
-            totalCount={visible.length}
-            sort={columnSort}
-            activeProviders={activeProviders}
-            onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
+      {section === "tokens" ? (
+        <>
+          <ExploreToolbar
+            category={category}
+            query={query}
+            activeSort={sort}
+            view={view}
+            verifiedOnly={verifiedOnly}
+            onSelectCategory={selectCategory}
+            onQuery={(next) => {
+              setQuery(next);
+              setPages(1);
+            }}
+            onSort={(next) => {
+              setSort(next);
+              setColumnSort(null);
+              setPages(1);
+            }}
+            onView={(next) => {
+              setView(next);
+              setPages(1);
+            }}
+            onVerifiedOnly={toggleVerified}
           />
-        )}
-        {hasMore ? (
-          <div className={styles["showMoreRow"]}>
-            <button
-              type="button"
-              className={styles["showMore"]}
-              onClick={() => setPages((prev) => prev + 1)}
-            >
-              Show more tokens ({visible.length - shown.length} remaining)
-            </button>
+
+          <ExploreCategoryStats category={category} allTokens={catalog} matchingTokens={visible} />
+
+          <div className={cx(styles["frame"], view === "grid" && styles["frameGrid"])}>
+            {shown.length === 0 ? (
+              <div className={styles["empty"]}>
+                <span>
+                  {query.trim() !== ""
+                    ? "No token matches your search. Try another symbol, name, or mint."
+                    : "No tokens match the current category filter."}
+                </span>
+              </div>
+            ) : view === "grid" ? (
+              <div className={styles["grid"]}>
+                {shown.map((token) => (
+                  <TokenCard key={token.mint} token={token} edgeToEdge />
+                ))}
+              </div>
+            ) : (
+              <TokenList
+                tokens={shown}
+                totalCount={visible.length}
+                sort={columnSort}
+                activeProviders={activeProviders}
+                onSort={(key) => setColumnSort((prev) => nextListSort(prev, key))}
+              />
+            )}
+            {hasMore ? (
+              <div className={styles["showMoreRow"]}>
+                <button
+                  type="button"
+                  className={styles["showMore"]}
+                  onClick={() => setPages((prev) => prev + 1)}
+                >
+                  Show more tokens ({visible.length - shown.length} remaining)
+                </button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
+        </>
+      ) : section === "bundles" ? (
+        <ExploreBundlesTab tokens={catalog} initialFilter={category === "all" ? "all" : category} />
+      ) : section === "providers" ? (
+        <ProvidersDirectory embedded />
+      ) : (
+        <ExploreTransactionsTab
+          tokens={catalog}
+          {...(initialSwaps === undefined ? {} : { initialRows: initialSwaps })}
+        />
+      )}
 
       <LaunchpadResearchDrawer token={inspected} onClose={() => setInspected(null)} />
 

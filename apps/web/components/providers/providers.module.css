@@ -634,11 +634,20 @@
   color: var(--text);
 }
 
+.dirTabCompact {
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-tight);
+}
+
 .dirDivider {
   flex: none;
   width: 1px;
   height: 22px;
   background: var(--border-strong);
+}
+
+.dirDividerCompact {
+  height: 16px;
 }
 
 .countPill {

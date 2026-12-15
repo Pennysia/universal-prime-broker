@@ -380,7 +380,7 @@ describe("/bookmarks page", () => {
 });
 
 describe("/explore category stats and sitemap", () => {
-  it("renders category figures and bundle cards directly inside /explore without separate category pages", () => {
+  it("renders category figures on Tokens tab and moves bundle cards into Bundles tab", () => {
     const stockHtml = markup(
       <ApiProvider>
         <ExplorePageView initialCategory="stock" initialMarket={SAMPLE_MARKET} />
@@ -391,10 +391,15 @@ describe("/explore category stats and sitemap", () => {
       "Combined market cap",
       "24h volume",
       "Listed tokens",
-      'id="bundle-mag7"',
-      "Mag 7 bundle",
-      'id="bundle"',
     ]);
+    expect(stockHtml).not.toContain('id="bundle-mag7"');
+
+    const bundlesHtml = markup(
+      <ApiProvider>
+        <ExplorePageView initialSection="bundles" initialMarket={SAMPLE_MARKET} />
+      </ApiProvider>,
+    );
+    expectAll(bundlesHtml, ['id="bundle-mag7"', "Mag 7 bundle", 'id="bundle-stock"']);
 
     const stableHtml = markup(
       <ApiProvider>
@@ -402,7 +407,7 @@ describe("/explore category stats and sitemap", () => {
       </ApiProvider>,
     );
     expectAll(stableHtml, ['aria-label="Category figures"', "Fiat-pegged settlement assets"]);
-    expect(stableHtml).not.toContain('id="bundle"');
+    expect(stableHtml).not.toContain('id="bundle-stable"');
   });
 
   it("includes /explore, /ranking, and all reviewed tokens in sitemap.ts without /category/ routes", () => {
