@@ -8,6 +8,7 @@ import {
   marketPulse,
   TOKEN_CATEGORIES,
 } from "../../lib/market/catalog";
+import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./ExplorePage.module.css";
 import type { ExploreCategoryFilter } from "./explore-page-logic";
@@ -16,6 +17,7 @@ export interface ExploreCategoryStatsProps {
   readonly category: ExploreCategoryFilter;
   readonly allTokens: readonly EnrichedToken[];
   readonly matchingTokens: readonly EnrichedToken[];
+  readonly globalMarketCapUsd?: number | null;
 }
 
 interface StatCellProps {
@@ -67,21 +69,30 @@ function StatCell({ id, label, value, info, open, onToggle, onClose }: StatCellP
 }
 
 /**
- * Compact 4-figure category status bar rendered on `/explore` directly underneath the
- * category tabs and above the token grid/list.
+ * Compact 5-figure status bar rendered on `/explore` directly underneath the
+ * category tabs and above the token grid/list: global Combined market cap (synced
+ * with the top macro ticker), Solana market cap for the active view, 24h volume,
+ * 24h move, and Listed tokens.
  */
 export function ExploreCategoryStats({
   category,
   allTokens,
   matchingTokens,
+  globalMarketCapUsd: globalMarketCapProp,
 }: ExploreCategoryStatsProps) {
   const [openTip, setOpenTip] = useState<string | null>(null);
+  const liveIntel = useMarketIntelligence();
+  const globalMarketCap =
+    globalMarketCapProp !== undefined
+      ? globalMarketCapProp
+      : (liveIntel?.global?.totalMarketCapUsd ?? null);
   const pulse = useMemo(() => marketPulse(matchingTokens), [matchingTokens]);
   const meta = useMemo(
     () => (category === "all" ? null : (TOKEN_CATEGORIES.find((c) => c.id === category) ?? null)),
     [category],
   );
   const isStable = category === "stable";
+  const solanaCapLabel = meta ? `Solana ${meta.label.toLowerCase()} cap` : "Solana market cap";
 
   const move24h = useMemo(() => {
     if (isStable) return null;
@@ -112,9 +123,18 @@ export function ExploreCategoryStats({
         <StatCell
           id="mcap"
           label="Combined market cap"
-          value={formatCompact(pulse.totalMarketCap)}
-          info={isStable ? "Listed stablecoins (by supply)" : "Sum of priced tokens"}
+          value={formatCompact(globalMarketCap)}
+          info="Total global crypto market cap across all networks (CoinGecko)"
           open={openTip === "mcap"}
+          onToggle={toggleTip}
+          onClose={closeTip}
+        />
+        <StatCell
+          id="solcap"
+          label={solanaCapLabel}
+          value={formatCompact(pulse.totalMarketCap)}
+          info={isStable ? "Listed Solana stablecoins (by supply)" : "Sum of priced Solana tokens"}
+          open={openTip === "solcap"}
           onToggle={toggleTip}
           onClose={closeTip}
         />
