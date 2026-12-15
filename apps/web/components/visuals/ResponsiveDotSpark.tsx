@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import {
   DOT_PITCH_X,
   DOT_PITCH_Y,
@@ -58,26 +58,24 @@ export function ResponsiveDotSpark({
   pitchX,
   ...props
 }: ResponsiveDotSparkProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
+  const [svgEl, setSvgEl] = useState<SVGSVGElement | null>(null);
   const [box, setBox] = useState({ w: defaultWidth, h: defaultHeight });
 
   useEffect(() => {
-    const el = svgRef.current;
-    if (!el) return;
+    if (!svgEl || typeof ResizeObserver === "undefined") return;
     const apply = (wRaw: number, hRaw: number) => {
       if (wRaw <= 0 || hRaw <= 0) return;
       const w = Math.round(wRaw);
       const h = Math.round(hRaw);
       setBox((prev) => (Math.abs(prev.w - w) < 4 && Math.abs(prev.h - h) < 4 ? prev : { w, h }));
     };
-    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const cr = entries[0]?.contentRect;
       if (cr) apply(cr.width, cr.height);
     });
-    observer.observe(el);
+    observer.observe(svgEl);
     return () => observer.disconnect();
-  }, []);
+  }, [svgEl]);
 
   const grid =
     pitchX === undefined
@@ -88,5 +86,5 @@ export function ResponsiveDotSpark({
           scale: DOT_SCALE,
         };
 
-  return <DotSpark {...props} svgRef={svgRef} grid={grid} />;
+  return <DotSpark {...props} svgRef={setSvgEl} grid={grid} />;
 }
