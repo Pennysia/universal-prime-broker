@@ -13,7 +13,6 @@ import {
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { WalletButton } from "../wallet/WalletButton";
-import { PortfolioInsights } from "./PortfolioInsights";
 import styles from "./pages.module.css";
 import type { PortfolioSummary } from "./portfolio-math";
 import { StarButton } from "./TokenCard";
@@ -22,9 +21,6 @@ export interface UnifiedSummaryStripProps {
   readonly summary: PortfolioSummary | null;
   readonly perpsAccount: PerpsAccountWire | null;
   readonly perpsLoading: boolean;
-  readonly savedTokens: readonly EnrichedToken[];
-  readonly connectedAddress: string;
-  readonly solChange24hPct?: number | null;
 }
 
 /** Unified Prime Broker account summary strip combining Spot equity, 24h move, Perp margin & PnL, and Cash. */
@@ -32,9 +28,6 @@ export function UnifiedSummaryStrip({
   summary,
   perpsAccount,
   perpsLoading,
-  savedTokens,
-  connectedAddress,
-  solChange24hPct = null,
 }: UnifiedSummaryStripProps) {
   const unifiedEquityText = computeUnifiedEquityText(
     summary?.totalReviewedUsd ?? null,
@@ -109,13 +102,6 @@ export function UnifiedSummaryStrip({
           <dd className={styles["statNote"]}>Available for spot &amp; margin</dd>
         </div>
       </dl>
-      <PortfolioInsights
-        summary={summary}
-        savedTokens={savedTokens}
-        connectedAddress={connectedAddress}
-        perpsAccount={perpsAccount}
-        solChange24hPct={solChange24hPct}
-      />
     </section>
   );
 }

@@ -205,27 +205,30 @@ describe("/portfolio page and bigint valuation", () => {
       error: null,
     };
 
-    const holdingsHtml = markup(
-      <ApiProvider>
-        <WalletProvider>
-          <PortfolioView
-            walletOverride={connectedState}
-            initialBalances={balances}
-            initialMarket={SAMPLE_MARKET}
-            initialBookmarks={new Set([SOL_MINT])}
-          />
-        </WalletProvider>
-      </ApiProvider>,
-    );
+    const renderPf = (extra: Parameters<typeof PortfolioView>[0] = {}) =>
+      markup(
+        <ApiProvider>
+          <WalletProvider>
+            <PortfolioView
+              walletOverride={connectedState}
+              initialBalances={balances}
+              initialMarket={SAMPLE_MARKET}
+              initialBookmarks={new Set([SOL_MINT])}
+              {...extra}
+            />
+          </WalletProvider>
+        </ApiProvider>,
+      );
+
+    const holdingsHtml = renderPf();
     expectAll(holdingsHtml, [
       "Run Fill Report →",
       `/report?wallet=${TEST_WALLET}`,
       "Total reviewed value",
       "24h weighted",
-      "Allocation by category",
-      "Watchlist top movers (24h)",
-      "Fill-Quality Audit",
-      "Audit fills →",
+      "Analytics",
+      "Bag intel",
+      "Orders",
       "Cash (USDC)",
       "$500",
       "Deposit",
@@ -233,19 +236,17 @@ describe("/portfolio page and bigint valuation", () => {
       "3 SOL",
       "Swap →",
     ]);
+    expectAll(renderPf({ initialTab: "analytics" }), [
+      "Allocation by category",
+      "Watchlist top movers (24h)",
+      "Fill-Quality Audit",
+      "Audit fills →",
+    ]);
 
-    const watchlistHtml = markup(
-      <ApiProvider>
-        <WalletProvider>
-          <PortfolioView
-            initialTab="watchlist"
-            walletOverride={connectedState}
-            initialMarket={SAMPLE_MARKET}
-            initialBookmarks={new Set([SOL_MINT, JUP_MINT])}
-          />
-        </WalletProvider>
-      </ApiProvider>,
-    );
+    const watchlistHtml = renderPf({
+      initialTab: "watchlist",
+      initialBookmarks: new Set([SOL_MINT, JUP_MINT]),
+    });
     expectAll(watchlistHtml, ["Trade →", "SOL 24h trend", "JUP 24h trend"]);
 
     const samplePerps: PerpsAccountWire = {

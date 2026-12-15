@@ -850,6 +850,7 @@
   color: var(--text-muted);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color var(--dur-1) var(--ease),
@@ -1794,6 +1795,7 @@
 @media (max-width: 760px) {
   .header,
   .pfHead,
+  .pfTotalBlock,
   .tabs {
     padding-inline: var(--space-3);
   }

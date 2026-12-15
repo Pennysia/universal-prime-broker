@@ -340,11 +340,7 @@
   }
 
   .barLeft > div > button {
-    height: 34px;
-    padding: 0 10px 0 12px;
-    gap: 4px;
-    font-size: var(--text-sm);
-    max-width: 108px;
+    max-width: 100%;
   }
 
   .barLeft > div > button > span:first-child {
@@ -360,7 +356,7 @@
     width: auto;
     min-width: 0;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 6px;
   }
 
   .tools > [data-search-slot] {
@@ -421,8 +417,8 @@
 
   .verifiedToggle {
     height: 34px;
-    padding: 0 9px;
-    gap: 5px;
+    padding: 0 10px;
+    gap: 6px;
     font-size: var(--text-xs);
   }
 
@@ -455,64 +451,5 @@
 
   .empty {
     margin: var(--space-4) var(--gutter);
-  }
-}
-
-@media (max-width: 400px) {
-  .stickyBar {
-    gap: 4px;
-  }
-
-  .barLeft > div > button {
-    padding: 0 8px 0 10px;
-    max-width: 92px;
-  }
-
-  .tools {
-    gap: 2px;
-  }
-
-  .tools > [data-search-slot],
-  .tools > [data-search-slot] > search {
-    width: 32px;
-    height: 32px;
-  }
-
-  .tools > [data-search-slot][data-open="true"] > search {
-    width: 100%;
-  }
-
-  .tools > [data-search-slot] > search > button[aria-label="Search markets"] {
-    width: 30px;
-    height: 30px;
-  }
-
-  .tools > div > button[aria-haspopup="menu"] {
-    width: 32px;
-    height: 32px;
-  }
-
-  .layoutToggle {
-    width: 58px;
-    height: 32px;
-  }
-
-  .layoutToggle::before {
-    width: 26px;
-  }
-
-  .layoutToggle[data-active="list"]::before {
-    transform: translateX(28px);
-  }
-
-  .layoutToggleBtn {
-    width: 100%;
-    height: 100%;
-  }
-
-  .verifiedToggle {
-    height: 32px;
-    padding: 0 7px;
-    gap: 4px;
   }
 }

@@ -3,7 +3,13 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 export const DEFAULT_COMPARE_SYMBOLS = ["SOL", "JUP", "RAY", "mSOL"] as const;
 export const COMPARE_MAX = 4;
 
-export type PortfolioTab = "holdings" | "positions" | "watchlist";
+export type PortfolioTab =
+  | "holdings"
+  | "positions"
+  | "analytics"
+  | "intel"
+  | "orders"
+  | "watchlist";
 
 /** Resolves a `?tokens=SOL,JUP` query param to 1..4 canonical reviewed token symbols. */
 export function parseCompareSymbols(raw: string | string[] | undefined): string[] {
@@ -27,5 +33,39 @@ export function parseCompareSymbols(raw: string | string[] | undefined): string[
 export function parsePortfolioTab(raw: string | undefined): PortfolioTab {
   if (raw === "watchlist") return "watchlist";
   if (raw === "positions") return "positions";
+  if (raw === "analytics") return "analytics";
+  if (raw === "intel") return "intel";
+  if (raw === "orders") return "orders";
   return "holdings";
+}
+
+export interface PortfolioTabItem {
+  readonly id: PortfolioTab;
+  readonly label: string;
+  readonly count: number | null;
+}
+
+export function buildPortfolioTabs(
+  connected: boolean,
+  counts: {
+    readonly holdings: number | null;
+    readonly positions: number | null;
+    readonly watchlist: number;
+  },
+): readonly PortfolioTabItem[] {
+  if (!connected) {
+    return [
+      { id: "holdings", label: "Holdings", count: null },
+      { id: "positions", label: "Perp positions", count: null },
+      { id: "watchlist", label: "Watchlist", count: counts.watchlist },
+    ];
+  }
+  return [
+    { id: "holdings", label: "Holdings", count: counts.holdings },
+    { id: "positions", label: "Perp positions", count: counts.positions },
+    { id: "analytics", label: "Analytics", count: null },
+    { id: "intel", label: "Bag intel", count: null },
+    { id: "orders", label: "Orders", count: null },
+    { id: "watchlist", label: "Watchlist", count: counts.watchlist },
+  ];
 }

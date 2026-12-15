@@ -17,13 +17,14 @@ import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-accoun
 import { WithdrawModal } from "../account/WithdrawModal";
 import type { NewsArticleWire } from "../markets/intelligence-types";
 import { PortfolioBagBrief } from "./PortfolioBagBrief";
+import { PortfolioInsights } from "./PortfolioInsights";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
 import { PrimeEquityBanner } from "./PrimeEquityBanner";
 import styles from "./pages.module.css";
 import { fetchPortfolioNews } from "./portfolio-bag-intel";
 import { buildPortfolioSummary } from "./portfolio-math";
-import { type PortfolioTab, parsePortfolioTab } from "./query-params";
+import { buildPortfolioTabs, type PortfolioTab, parsePortfolioTab } from "./query-params";
 
 export { type PortfolioTab, parsePortfolioTab };
 
@@ -154,6 +155,13 @@ export function PortfolioView(props: PortfolioViewProps) {
     );
   };
 
+  const tabs = buildPortfolioTabs(connectedAddress !== null, {
+    holdings: summary?.holdings.length ?? null,
+    positions: perpPositionsCount,
+    watchlist: savedTokens.length,
+  });
+  const activeTab: PortfolioTab = tabs.some((t) => t.id === tab) ? tab : "holdings";
+
   return (
     <article className={styles["pfProduct"]}>
       <header className={styles["pfHead"]}>
@@ -181,9 +189,6 @@ export function PortfolioView(props: PortfolioViewProps) {
             summary={summary}
             perpsAccount={perpsAccount}
             perpsLoading={perpsLoading}
-            savedTokens={savedTokens}
-            connectedAddress={connectedAddress}
-            solChange24hPct={solChange24hPct}
           />
         </div>
       ) : null}
@@ -200,21 +205,15 @@ export function PortfolioView(props: PortfolioViewProps) {
 
       <div className={styles["pfTabsArea"]}>
         <div className={styles["tabs"]} role="tablist" aria-label="Portfolio sections">
-          {(
-            [
-              { id: "holdings", label: "Holdings", count: summary?.holdings.length ?? null },
-              { id: "positions", label: "Perp positions", count: perpPositionsCount },
-              { id: "watchlist", label: "Watchlist", count: savedTokens.length },
-            ] as const
-          ).map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               id={`portfolio-tab-${item.id}`}
               role="tab"
-              aria-selected={tab === item.id}
+              aria-selected={activeTab === item.id}
               aria-controls={`portfolio-panel-${item.id}`}
-              className={cx(styles["tab"], tab === item.id && styles["tabActive"])}
+              className={cx(styles["tab"], activeTab === item.id && styles["tabActive"])}
               onClick={() => switchTab(item.id)}
             >
               {item.label}
@@ -225,37 +224,14 @@ export function PortfolioView(props: PortfolioViewProps) {
           ))}
         </div>
 
-        {tab === "holdings" ? (
-          <div className={styles["pfTabStack"]}>
-            <HoldingsPanel
-              connected={connectedAddress !== null}
-              summary={summary}
-              loadError={balances.status === "error"}
-              news={news}
-            />
-            {connectedAddress !== null ? (
-              <>
-                {perpsAccount !== null && perpsAccount.positions.length > 0 ? (
-                  <PortfolioPerpsSection
-                    inline
-                    connected
-                    account={perpsAccount}
-                    loading={perpsLoading}
-                    error={perpsError}
-                    onRetry={refreshUnifiedAccount}
-                    fetchFn={fetchFn}
-                  />
-                ) : null}
-                <PortfolioBagBrief
-                  holdings={summary?.holdings ?? []}
-                  perpsPositions={perpsAccount?.positions ?? []}
-                  news={news}
-                />
-                <PortfolioOrdersTable wallet={connectedAddress} />
-              </>
-            ) : null}
-          </div>
-        ) : tab === "positions" ? (
+        {activeTab === "holdings" ? (
+          <HoldingsPanel
+            connected={connectedAddress !== null}
+            summary={summary}
+            loadError={balances.status === "error"}
+            news={news}
+          />
+        ) : activeTab === "positions" ? (
           <PortfolioPerpsSection
             connected={connectedAddress !== null}
             account={perpsAccount}
@@ -264,6 +240,32 @@ export function PortfolioView(props: PortfolioViewProps) {
             onRetry={connectedAddress !== null ? refreshUnifiedAccount : undefined}
             fetchFn={fetchFn}
           />
+        ) : activeTab === "analytics" && connectedAddress !== null ? (
+          <div
+            id="portfolio-panel-analytics"
+            role="tabpanel"
+            aria-labelledby="portfolio-tab-analytics"
+          >
+            <PortfolioInsights
+              summary={summary}
+              savedTokens={savedTokens}
+              connectedAddress={connectedAddress}
+              perpsAccount={perpsAccount}
+              solChange24hPct={solChange24hPct}
+            />
+          </div>
+        ) : activeTab === "intel" && connectedAddress !== null ? (
+          <div id="portfolio-panel-intel" role="tabpanel" aria-labelledby="portfolio-tab-intel">
+            <PortfolioBagBrief
+              holdings={summary?.holdings ?? []}
+              perpsPositions={perpsAccount?.positions ?? []}
+              news={news}
+            />
+          </div>
+        ) : activeTab === "orders" && connectedAddress !== null ? (
+          <div id="portfolio-panel-orders" role="tabpanel" aria-labelledby="portfolio-tab-orders">
+            <PortfolioOrdersTable wallet={connectedAddress} />
+          </div>
         ) : (
           <WatchlistTabPanel
             savedTokens={savedTokens}
