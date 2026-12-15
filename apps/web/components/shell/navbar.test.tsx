@@ -183,7 +183,10 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     const mobileMoreHtml = markup(
       <PrimaryNav pathname="/markets" variant="bottom" initialOpenMenu="more" />,
     );
-    expect(mobileMoreHtml).toContain("menuMoreBottom");
+    expect(mobileMoreHtml).toContain("sheetCard");
+    expect(mobileMoreHtml).toContain("cols1");
+    expect(mobileMoreHtml).toContain("sheetHandle");
+    expect(mobileMoreHtml).toContain('role="dialog"');
     expect(mobileMoreHtml).toContain('href="/markets"');
     expect(mobileMoreHtml).toContain('href="/faq"');
     expect(mobileMoreHtml).toContain("linkOn");

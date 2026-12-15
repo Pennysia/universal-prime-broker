@@ -210,9 +210,12 @@ export function DepositModal({
                   Back
                 </button>
               ) : null}
-              <h2 id={titleId} className={styles["title"]}>
-                {heading}
-              </h2>
+              <div className={styles["titleRow"]}>
+                <h2 id={titleId} className={styles["title"]}>
+                  {heading}
+                </h2>
+                {view === "crypto" ? <TokenBadgeStack /> : null}
+              </div>
               {view === "cash" ? (
                 <p id={aboutId} className={styles["subtitle"]}>
                   Choose who processes your card. You&apos;ll set the amount on their page.
@@ -226,7 +229,6 @@ export function DepositModal({
                 </p>
               ) : (
                 <p id={aboutId} className={styles["cryptoAbout"]}>
-                  <TokenBadgeStack />
                   <span className={styles["cryptoAboutText"]}>
                     <strong>SOL and every Solana token</strong>{" "}
                     <span className={styles["mutedText"]}>
