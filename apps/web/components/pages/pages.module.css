@@ -1832,6 +1832,7 @@
 @media (max-width: 760px) {
   .header,
   .pfHead,
+  .pfSectionHeading,
   .pfTotalBlock,
   .tabs {
     padding-inline: var(--space-3);

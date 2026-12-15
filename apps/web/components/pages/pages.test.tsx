@@ -218,6 +218,7 @@ describe("/portfolio page and bigint valuation", () => {
     expectAll(holdingsHtml, [
       "<h1>Profile</h1>",
       "Portfolio",
+      'width="52" height="52"',
       "Copy address",
       "Sign out",
       "Trade Spot &amp; Perps",

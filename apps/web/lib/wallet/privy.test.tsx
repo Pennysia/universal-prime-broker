@@ -320,7 +320,7 @@ describe("PrivyWalletButtonView", () => {
     expect(profileHtml).toContain("Signed in with Google");
     expect(profileHtml).toContain("Pennysia wallet");
     expect(profileHtml).toContain("Copy address");
-    expect(profileHtml).toContain("Export wallet (private key)");
+    expect(profileHtml).toContain("Export private key");
     expect(profileHtml).toContain("Sign out");
 
     const extHtml = renderProfile(
@@ -330,7 +330,7 @@ describe("PrivyWalletButtonView", () => {
     );
     expect(extHtml).toContain("Phantom");
     expect(extHtml).toContain("Address copied");
-    expect(extHtml).not.toContain("Export wallet (private key)");
+    expect(extHtml).not.toContain("Export private key");
     expect(extHtml).toContain("Sign out");
   });
 });
