@@ -24,6 +24,68 @@
   color: var(--text-muted);
 }
 
+.badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.streamBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.streamBadgeLive {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.streamBadgeStale {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.streamDot,
+.streamDotStale {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  flex: none;
+}
+
+.streamDot {
+  background: var(--positive);
+  animation: streamPulse 2s ease-in-out infinite;
+}
+
+.streamDotStale {
+  background: var(--warn);
+}
+
+@keyframes streamPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
 .gasBadge {
   display: inline-flex;
   align-items: center;
@@ -75,6 +137,15 @@
   letter-spacing: var(--tracking-tight);
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  transition: color var(--dur-2) var(--ease);
+}
+
+.valueUp {
+  color: var(--positive);
+}
+
+.valueDown {
+  color: var(--negative);
 }
 
 .reachValue {
@@ -110,5 +181,15 @@
 @media (max-width: 520px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streamDot {
+    animation: none;
+  }
+
+  .value {
+    transition: none;
   }
 }

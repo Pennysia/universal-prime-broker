@@ -16,6 +16,7 @@ import {
   perpManageHref,
 } from "./perps-account-api";
 import type { PerpsClosePhase } from "./perps-close";
+import { computeLiqAlertPlan, type PerpLiqAlertPlan } from "./perps-liq-alert";
 
 export type RowCloseState =
   | { readonly kind: "busy"; readonly phase: PerpsClosePhase }
@@ -24,6 +25,11 @@ export type RowCloseState =
       readonly signature: string | null;
       readonly venueOrderId: string | null;
     }
+  | { readonly kind: "error"; readonly message: string };
+
+export type RowAlertState =
+  | { readonly kind: "busy" }
+  | { readonly kind: "done"; readonly plan: PerpLiqAlertPlan }
   | { readonly kind: "error"; readonly message: string };
 
 function pnlToneClass(text: string | null): string | undefined {
@@ -48,20 +54,27 @@ export interface PortfolioPerpRowProps {
   readonly canClose: boolean;
   readonly closeState: RowCloseState | undefined;
   readonly onClose: (pos: PerpsAccountPositionWire) => void;
+  readonly alertState?: RowAlertState | undefined;
+  readonly onAlertLiq?: ((pos: PerpsAccountPositionWire) => void) | undefined;
 }
 
-/** Single perpetual position row with non-custodial Close and Manage/Trade actions. */
+/** Single perpetual position row with non-custodial Close, 1-click Liq Alert, and Manage/Trade. */
 export function PortfolioPerpRow({
   position,
   canClose,
   closeState,
   onClose,
+  alertState,
+  onAlertLiq,
 }: PortfolioPerpRowProps) {
   const venueName = PERPS_ACCOUNT_VENUE_LABELS[position.venue];
   const href = perpManageHref(position.symbol, 5);
   const busy = closeState?.kind === "busy";
   const venueSupportsClose = canExecutePerpsAction(position.venue, "close");
   const canSubmitClose = canClose && venueSupportsClose;
+  const alertPlan = computeLiqAlertPlan(position);
+  const alertBusy = alertState?.kind === "busy";
+  const alertDone = alertState?.kind === "done";
   const doneLink =
     closeState?.kind === "done" && closeState.signature !== null
       ? txUrl(closeState.signature)
@@ -96,6 +109,17 @@ export function PortfolioPerpRow({
       <td className={styles["numeric"]}>
         <div className={styles["actionStack"]}>
           <div className={styles["actionCell"]}>
+            {alertPlan !== null && onAlertLiq !== undefined ? (
+              <button
+                type="button"
+                className={cx(styles["liqAlertBtn"], alertDone && styles["liqAlertBtnDone"])}
+                disabled={alertBusy || alertDone}
+                title={`Push alert when ${alertPlan.symbol} moves ${alertPlan.direction} ${alertPlan.formattedTargetUsd} (10% before liquidation)`}
+                onClick={() => onAlertLiq(position)}
+              >
+                {alertBusy ? "Setting…" : alertDone ? "Alert set ✓" : "Alert 10% before liq"}
+              </button>
+            ) : null}
             <button
               type="button"
               className={styles["closePosBtn"]}
@@ -115,6 +139,16 @@ export function PortfolioPerpRow({
               Manage / Trade →
             </Link>
           </div>
+          {alertState?.kind === "done" ? (
+            <span className={styles["closeOk"]} role="status">
+              Alert set: {alertState.plan.symbol} {alertState.plan.direction}{" "}
+              {alertState.plan.formattedTargetUsd}
+            </span>
+          ) : alertState?.kind === "error" ? (
+            <span className={styles["closeErr"]} role="alert">
+              {alertState.message}
+            </span>
+          ) : null}
           {closeState?.kind === "done" ? (
             <span className={styles["closeOk"]}>
               Close submitted

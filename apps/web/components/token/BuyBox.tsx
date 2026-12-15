@@ -8,6 +8,7 @@ import type { RankedBy } from "@upb/core/rank";
 import { useId, useState } from "react";
 import type { TokenMarketData } from "../../lib/market/catalog";
 import { computeOrderUsd } from "../../lib/market/token-intel";
+import type { LivePriceStreamSnapshot } from "../../lib/market/useLivePriceStream";
 import type { CtaAction, CtaState, RiskTick as Tick } from "../../lib/trade/cta";
 import type { TradeInputs } from "../../lib/trade/store";
 import { cx } from "../../lib/ui/cx";
@@ -17,6 +18,7 @@ import { SwapButton } from "../trade/SwapButton";
 import { type PickerWallet, WalletPicker } from "../wallet/WalletPicker";
 import styles from "./BuyBox.module.css";
 import { BuyBoxDetails } from "./BuyBoxDetails";
+import { BuyBoxDriftBanner, BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
 import { LEVERAGE_MIN, LeverageButton, LeveragePanel } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
 import { PreTradeAlertsStrip } from "./PreTradeAlertsStrip";
@@ -48,6 +50,8 @@ export interface BuyBoxProps {
   readonly walletConnecting: string | null;
   readonly walletError: WalletErrorCode | null;
   readonly perp?: PerpTradeState | undefined;
+  readonly liveStreamOverride?: LivePriceStreamSnapshot | null | undefined;
+  readonly onRefreshQuote?: (() => void) | undefined;
   readonly onSideChange: (side: TradeSide) => void;
   readonly onCounterPick: (counter: TokenInfo) => void;
   readonly onAmountChange: (amount: string) => void;
@@ -81,14 +85,29 @@ export function BuyBox(props: BuyBoxProps) {
   const isSpot = leverage <= LEVERAGE_MIN;
   const payToken = side === "buy" ? counterToken : token;
   const getToken = side === "buy" ? token : counterToken;
+  const live = useBuyBoxLive({
+    baseMint: token.mint,
+    counterMint: counterToken.mint,
+    offer: isSpot ? offer : null,
+    quoteKey: props.quoteKey,
+    slippageBps: inputs.slippageBps,
+    marketByMint,
+    liveStreamOverride: props.liveStreamOverride,
+  });
+  const activeMarket = live.effectiveMarketByMint;
   const orderUsd = computeOrderUsd(
     isSpot,
     inputs.amount,
-    marketByMint.get(payToken.mint)?.priceUsd ?? null,
+    activeMarket.get(payToken.mint)?.priceUsd ?? null,
     perp?.collateralUsd,
     leverage,
   );
   const vsMarketCentiBps = isSpot ? (offer?.vsMarket.costCentiBps ?? null) : null;
+  const handleDriftRefresh = () => {
+    props.onTouch();
+    if (props.onRefreshQuote !== undefined) props.onRefreshQuote();
+    else props.onAction("requote");
+  };
 
   const handleSide = (next: TradeSide) => {
     if (next === side || locked) return;
@@ -118,36 +137,15 @@ export function BuyBox(props: BuyBoxProps) {
       aria-labelledby="buybox-heading"
       onPointerDown={props.onTouch}
     >
-      <div className={styles["head"]}>
-        <h2 id="buybox-heading" className={styles["title"]}>
-          {isSpot ? "Spot" : `Perp · ${leverage}x`}
-        </h2>
-        <button
-          type="button"
-          className={styles["infoBtn"]}
-          aria-label={`About ${isSpot ? "spot swaps" : "perpetual futures"} for ${token.symbol}`}
-          aria-describedby="buybox-spot-tip"
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5M12 8h.01" />
-          </svg>
-          <span id="buybox-spot-tip" role="tooltip" className={styles["infoTip"]}>
-            {isSpot
-              ? `Spot: buy or sell ${token.symbol} directly across Solana liquidity providers with on-chain minimum output protection and no standing token approvals.`
-              : `Perp (${leverage}x): compare leveraged ${perp?.perpSymbol ?? token.symbol} positions across Pacifica, Phoenix Perps, and Jupiter Perps.`}
-          </span>
-        </button>
-      </div>
+      <BuyBoxHead
+        isSpot={isSpot}
+        leverage={leverage}
+        symbol={token.symbol}
+        perpSymbol={perp?.perpSymbol ?? token.symbol}
+        status={live.stream.status}
+        tick={live.baseTick}
+        lastErrorReason={live.stream.lastErrorReason}
+      />
 
       <div className={styles["sideRow"]}>
         <fieldset className={cx(styles["segSide"], side === "sell" && styles["segSideSell"])}>
@@ -214,11 +212,20 @@ export function BuyBox(props: BuyBoxProps) {
             locked={locked}
             connected={connected}
             balances={balances}
-            marketByMint={marketByMint}
+            marketByMint={activeMarket}
             counterPicker={counterPicker(false)}
             onAmountChange={props.onAmountChange}
             onTouch={props.onTouch}
           />
+
+          {live.drift !== null ? (
+            <BuyBoxDriftBanner
+              drift={live.drift}
+              disabled={locked}
+              loading={props.loading}
+              onRefresh={handleDriftRefresh}
+            />
+          ) : null}
 
           <BuyBoxDetails
             side={side}

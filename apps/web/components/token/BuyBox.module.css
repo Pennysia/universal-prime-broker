@@ -728,6 +728,129 @@
   cursor: not-allowed;
 }
 
+.livePill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--positive);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.livePillUp {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.livePillDown {
+  border-color: var(--negative);
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.livePillStale {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.livePillMuted {
+  color: var(--text-muted);
+}
+
+.liveDot,
+.liveDotStale,
+.liveDotMuted {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  flex: none;
+}
+
+.liveDot {
+  background: var(--positive);
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+.liveDotStale {
+  background: var(--warn);
+}
+
+.liveDotMuted {
+  background: var(--text-faint);
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.driftBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.driftText {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+}
+
+.driftRefreshBtn {
+  flex: none;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--warn);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.driftRefreshBtn:hover:not(:disabled) {
+  background: var(--warn);
+  color: var(--on-primary);
+}
+
+.driftRefreshBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -744,8 +867,13 @@
   .segSide::before,
   .pctChip,
   .amountBalance,
-  .discChev {
+  .discChev,
+  .livePill {
     transition: none;
+  }
+
+  .liveDot {
+    animation: none;
   }
 
   .pctChip {

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useContext, useState, useSyncExternalStore } from "react";
+import { cx } from "../../lib/ui/cx";
 import type { WalletSigner } from "../../lib/wallet/signing";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
 import { PortfolioPerpMarginBar } from "./PortfolioPerpMarginBar";
-import { PortfolioPerpRow, type RowCloseState } from "./PortfolioPerpRow";
+import { PortfolioPerpRow, type RowAlertState, type RowCloseState } from "./PortfolioPerpRow";
 import {
   formatUsdDecimal,
   PERPS_ACCOUNT_VENUE_LABELS,
@@ -15,6 +16,7 @@ import {
   type PerpsAccountWire,
 } from "./perps-account-api";
 import { closePerpPosition } from "./perps-close";
+import { createPerpLiqAlert, type PushSubscriptionWire } from "./perps-liq-alert";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 const noSub = () => () => {};
@@ -29,6 +31,7 @@ export interface PortfolioPerpsSectionProps {
   readonly inline?: boolean;
   readonly signerOverride?: WalletSigner | null;
   readonly fetchFn?: typeof fetch;
+  readonly subscribePush?: (publicKey: string) => Promise<PushSubscriptionWire>;
 }
 
 function positionKey(pos: PerpsAccountPositionWire): string {
@@ -45,6 +48,7 @@ export function PortfolioPerpsSection({
   inline = false,
   signerOverride,
   fetchFn = defaultFetch,
+  subscribePush,
 }: PortfolioPerpsSectionProps) {
   const walletCtx = useContext(WalletContext);
   const walletState = useSyncExternalStore(
@@ -57,6 +61,31 @@ export function PortfolioPerpsSection({
   const signer = signerOverride !== undefined ? signerOverride : liveSigner;
 
   const [closeMap, setCloseMap] = useState<Readonly<Record<string, RowCloseState>>>({});
+  const [alertMap, setAlertMap] = useState<Readonly<Record<string, RowAlertState>>>({});
+  const [alertToast, setAlertToast] = useState<{
+    readonly kind: "ok" | "error";
+    readonly message: string;
+  } | null>(null);
+
+  const handleLiqAlert = async (pos: PerpsAccountPositionWire) => {
+    const key = positionKey(pos);
+    setAlertMap((prev) => ({ ...prev, [key]: { kind: "busy" } }));
+    const res = await createPerpLiqAlert({
+      position: pos,
+      fetchFn,
+      ...(subscribePush !== undefined ? { subscribePush } : {}),
+    });
+    if (res.ok) {
+      setAlertMap((prev) => ({ ...prev, [key]: { kind: "done", plan: res.plan } }));
+      setAlertToast({
+        kind: "ok",
+        message: `Liquidation alert active for ${res.plan.symbol} ${res.plan.direction} ${res.plan.formattedTargetUsd}.`,
+      });
+    } else {
+      setAlertMap((prev) => ({ ...prev, [key]: { kind: "error", message: res.message } }));
+      setAlertToast({ kind: "error", message: res.message });
+    }
+  };
 
   const handleClosePosition = async (pos: PerpsAccountPositionWire) => {
     if (signer === null) return;
@@ -123,6 +152,26 @@ export function PortfolioPerpsSection({
 
       {connected && !inline ? (
         <PortfolioPerpMarginBar signer={signer} onComplete={onRetry} fetchFn={fetchFn} />
+      ) : null}
+
+      {alertToast !== null ? (
+        <div
+          className={cx(
+            styles["alertToast"],
+            alertToast.kind === "ok" ? styles["alertToastOk"] : styles["alertToastErr"],
+          )}
+          role={alertToast.kind === "ok" ? "status" : "alert"}
+        >
+          <span>{alertToast.message}</span>
+          <button
+            type="button"
+            className={styles["alertToastClose"]}
+            aria-label="Dismiss alert notification"
+            onClick={() => setAlertToast(null)}
+          >
+            Dismiss
+          </button>
+        </div>
       ) : null}
 
       {!connected ? (
@@ -204,6 +253,8 @@ export function PortfolioPerpsSection({
                     canClose={signer !== null}
                     closeState={closeMap[key]}
                     onClose={(target) => void handleClosePosition(target)}
+                    alertState={alertMap[key]}
+                    onAlertLiq={(target) => void handleLiqAlert(target)}
                   />
                 );
               })}
