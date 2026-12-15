@@ -17,7 +17,7 @@ const HERO_FACTS = [
   },
   { value: "0%", label: "Pennysia fee", href: "/faq?topic=fees" },
   { value: "On-chain", label: "minimum guard", href: "/faq?topic=safety" },
-  { value: "Live", label: "fill-quality audit", href: "/report" },
+  { value: "500+", label: "Solana markets", href: "/markets" },
 ] as const;
 
 const TRUST_ITEMS = [
@@ -70,21 +70,20 @@ export function TokenShowcase() {
       <div className={styles["promoRow"]}>
         <div className={cx(styles["promo"], styles["promoGreen"])}>
           <div className={styles["promoStrip"]}>
-            <span className={styles["promoLead"]}>Fill-Quality Audit</span>
+            <span className={styles["promoLead"]}>Markets &amp; Signals</span>
             <span className={styles["promoSep"]} aria-hidden="true" />
-            <span className={styles["promoNote"]}>Score past Solana swaps vs market candles</span>
-            <Link href="/report" className={styles["promoCta"]}>
+            <span className={styles["promoNote"]}>Live Solana heatmaps &amp; macro regime</span>
+            <Link href="/markets" className={styles["promoCta"]}>
               See more ›
             </Link>
           </div>
           <div className={styles["promoInner"]}>
             <p className={styles["promoBody"]}>
-              Paste any Solana wallet address to measure realized execution cost in basis points and
-              dollars against CoinGecko and GeckoTerminal candles, with explicit uncertainty bands
-              and fail-closed guards.
+              Track 500+ Solana assets across live sector heatmaps, CoinGecko macro cycle regimes,
+              trending DEX pools, RWAs, and curated AI market narratives in one terminal.
             </p>
-            <Link href="/report" className={styles["promoAction"]}>
-              Open Fill Report →
+            <Link href="/markets" className={styles["promoAction"]}>
+              Open Markets →
             </Link>
           </div>
         </div>

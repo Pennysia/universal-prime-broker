@@ -72,12 +72,12 @@ function sampleMarketRows(): TokenMarketData[] {
 }
 
 describe("AnnouncementBar", () => {
-  it("highlights live liquidity sources, links to /report, and has zero inline styles", () => {
+  it("highlights live liquidity sources, links to providers, and has zero inline styles", () => {
     const html = markup(<AnnouncementBar />);
 
     expect(html).toContain(`${PROVIDER_PROFILES.length} live Solana liquidity sources`);
-    expect(html).toContain("fill-quality audit");
-    expect(html).toContain('href="/report"');
+    expect(html).toContain("exact-bytes execution");
+    expect(html).toContain('href="/explore?tab=providers"');
     expect(html).toContain('aria-label="Dismiss announcement"');
     expect(html).not.toMatch(/ style\s*=/);
   });
@@ -347,9 +347,10 @@ describe("PWA manifest, robots, and sitemap", () => {
     const entries = sitemap();
     const urls = new Set(entries.map((entry) => entry.url));
 
-    for (const path of ["/", "/explore", "/report", "/compare"]) {
+    for (const path of ["/", "/explore", "/markets", "/compare"]) {
       expect(urls.has(`https://pennysia.com${path}`)).toBe(true);
     }
+    expect(urls.has("https://pennysia.com/report")).toBe(false);
     expect(urls.has("https://pennysia.com/swap")).toBe(false);
 
     for (const token of REVIEWED_TOKENS) {

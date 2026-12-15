@@ -15,11 +15,11 @@ export interface AnnouncementBarProps {
 
 /**
  * Quiet dismissible top announcement strip highlighting Pennysia's live Solana liquidity sources
- * and instant fill-quality audit, persisted for the current browser session in sessionStorage.
+ * and zero platform fee, persisted for the current browser session in sessionStorage.
  */
 export function AnnouncementBar({
   sourceCount = PROVIDER_PROFILES.length,
-  href = "/report",
+  href = "/explore?tab=providers",
 }: AnnouncementBarProps) {
   const [dismissed, setDismissed] = useState(false);
 
@@ -48,11 +48,11 @@ export function AnnouncementBar({
     <aside className={styles["announceBar"]} aria-label="Announcement">
       <p className={styles["announceCopy"]}>
         <span>
-          Pennysia quotes {sourceCount} live Solana liquidity sources with zero platform fee and an
-          instant fill-quality audit.
+          Pennysia quotes {sourceCount} live Solana liquidity sources with zero platform fee and
+          exact-bytes execution.
         </span>
         <Link href={href} className={styles["announceLink"]} prefetch={false}>
-          Run fill audit →
+          Explore sources →
         </Link>
       </p>
       <button

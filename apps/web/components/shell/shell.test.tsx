@@ -71,9 +71,9 @@ describe("navigation", () => {
   });
 
   it("marks the current page", () => {
-    const html = structure(<NavLinks pathname="/report/r1" />);
+    const html = structure(<NavLinks pathname="/explore/tokens" />);
     expect(html).toBe(
-      '<nav aria-label="Main"><a href="/">Trade</a><a aria-current="page" href="/report">Report</a></nav>',
+      '<nav aria-label="Main"><a href="/">Trade</a><a aria-current="page" href="/explore">Explore</a></nav>',
     );
   });
 });
@@ -155,7 +155,6 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const s of [
       'href="/perps"',
       'href="/screener"',
-      'href="/report"',
       'href="/markets"',
       'href="/compare"',
       'href="/faq"',
@@ -166,6 +165,7 @@ describe("CategoryBar and RootLayout shell", () => {
     for (const removed of [
       'href="/"',
       'href="/swap"',
+      'href="/report"',
       'href="/explore?tab=rankings"',
       'href="/explore?tab=providers"',
       'href="/methodology"',

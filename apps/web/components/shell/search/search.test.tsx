@@ -33,7 +33,7 @@ describe("searchCatalog", () => {
     expect(res.isEmptyQuery).toBe(true);
     expect(res.tokens.length).toBeGreaterThan(0);
     expect(res.tokens[0]?.sublabel).toBe("SOL");
-    expect(res.routes.map((r) => r.href)).toEqual(["/t/SOL", "/report", "/compare", "/portfolio"]);
+    expect(res.routes.map((r) => r.href)).toEqual(["/t/SOL", "/markets", "/compare", "/portfolio"]);
     expect(res.items.length).toBe(res.tokens.length + res.routes.length);
   });
 
@@ -72,7 +72,6 @@ describe("searchCatalog", () => {
       ["markets", "/markets"],
       ["macro", "/markets"],
       ["swap", "/t/SOL"],
-      ["report", "/report"],
       ["compare", "/compare"],
       ["portfolio", "/portfolio"],
       ["perps", "/perps"],
@@ -86,12 +85,12 @@ describe("searchCatalog", () => {
     }
   });
 
-  it("offers Fill Report audit and direct Open token actions when a base58 Solana address is pasted", () => {
+  it("offers View wallet profile and direct Open token actions when a base58 Solana address is pasted", () => {
     const addr = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
     const res = searchCatalog(addr);
 
     expect(res.walletAction).not.toBeNull();
-    expect(res.walletAction?.href).toBe(`/report?wallet=${addr}`);
+    expect(res.walletAction?.href).toBe(`/wallet/${addr}`);
     expect(res.items[0]?.kind).toBe("wallet");
     expect(res.mintAction).not.toBeNull();
     expect(res.mintAction?.href).toBe(`/t/${addr}`);

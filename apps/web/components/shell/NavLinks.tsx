@@ -3,7 +3,7 @@ import styles from "./NavLinks.module.css";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Trade" },
-  { href: "/report", label: "Report" },
+  { href: "/explore", label: "Explore" },
 ] as const;
 
 /** True when `pathname` is the item's page or below it ("/" only matches itself). */

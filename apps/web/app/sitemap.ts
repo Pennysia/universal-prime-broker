@@ -17,7 +17,6 @@ const STATIC_ROUTES: readonly StaticSitemapRoute[] = [
   { path: "/screener", changeFrequency: "hourly", priority: 0.92 },
   { path: "/perps", changeFrequency: "hourly", priority: 0.85 },
   { path: "/new-tokens", changeFrequency: "hourly", priority: 0.8 },
-  { path: "/report", changeFrequency: "daily", priority: 0.9 },
   { path: "/compare", changeFrequency: "daily", priority: 0.8 },
   { path: "/portfolio", changeFrequency: "daily", priority: 0.6 },
   { path: "/bookmarks", changeFrequency: "daily", priority: 0.5 },

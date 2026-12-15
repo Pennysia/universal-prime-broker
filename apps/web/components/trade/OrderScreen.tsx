@@ -80,11 +80,11 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           <p className={styles["error"]}>Order not found.</p>
           <p className={errorStyles["message"]}>
             Orders expire after 24 hours or when the server restarts. If this swap landed on chain,
-            you can inspect it in your wallet report.
+            you can review your balances in your portfolio.
           </p>
           <div className={errorStyles["actions"]}>
-            <Link href="/report" className={errorStyles["primary"]}>
-              Go to Report
+            <Link href="/portfolio" className={errorStyles["primary"]}>
+              Go to Portfolio
             </Link>
             <button type="button" className={errorStyles["secondary"]} onClick={retry}>
               Retry

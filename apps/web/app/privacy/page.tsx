@@ -109,7 +109,7 @@ export default function PrivacyPage() {
         <nav className={styles["links"]} aria-label="Related legal and app links">
           <Link href="/terms">Terms of Use</Link>
           <Link href="/">Back to Trade</Link>
-          <Link href="/report">Open Report</Link>
+          <Link href="/explore">Explore Tokens</Link>
         </nav>
       </article>
     </main>

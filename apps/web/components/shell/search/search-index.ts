@@ -170,10 +170,10 @@ export function searchCatalog(
     ? {
         id: `wallet-${trimmed}`,
         kind: "wallet",
-        label: "Audit wallet in Fill Report",
+        label: "View wallet profile",
         sublabel: `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`,
-        href: `/report?wallet=${encodeURIComponent(trimmed)}`,
-        badge: "Audit",
+        href: `/wallet/${encodeURIComponent(trimmed)}`,
+        badge: "Wallet",
         score: 1200,
       }
     : null;
