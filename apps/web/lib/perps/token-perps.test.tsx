@@ -183,7 +183,8 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     const revHtml = markup(
       <TokenList tokens={rev} totalCount={enriched.length} sort={{ key: "rank", dir: "desc" }} />,
     );
-    expect(revHtml).toContain(`>${enriched.length}.<`);
+    expect(revHtml).toContain(`>${enriched.length}<`);
+    expect(revHtml).not.toContain(`>${enriched.length}.<`);
 
     // Hover popovers display per-venue OI & Funding breakdowns
     const oiPop = markup(<OpenInterestPopover token={sol} />);

@@ -413,7 +413,7 @@ describe("Explore", () => {
     const html = markup(<Explore tokens={tokens} initialView="list" />);
     hasAll(html, [
       ">Token<",
-      ">1.<",
+      ">1<",
       ">Price<",
       ">24h%<",
       ">M Cap<",

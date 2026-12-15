@@ -11,10 +11,7 @@
 
 .row {
   display: grid;
-  grid-template-columns:
-    28px minmax(230px, 2.25fr) minmax(78px, 0.78fr) minmax(72px, 0.84fr) minmax(70px, 0.84fr)
-    minmax(68px, 0.82fr) minmax(74px, 0.86fr) minmax(68px, 0.82fr) minmax(74px, 0.86fr)
-    minmax(82px, 0.9fr) minmax(64px, 0.76fr) minmax(90px, 0.96fr);
+  grid-template-columns: 28px minmax(240px, 1fr) 84px 70px 68px 64px 74px 64px 74px 78px 68px 92px;
   column-gap: var(--space-4);
   align-items: center;
   min-height: 64px;
@@ -135,8 +132,8 @@
   position: absolute;
   top: calc(50% + 2px);
   left: auto;
-  right: -4px;
-  width: min(calc(100% - 68px), 260px);
+  right: -2px;
+  width: min(calc(100% - 68px), 340px);
   height: 44px;
   transform: translateY(-50%);
   display: block;
@@ -351,9 +348,7 @@
   }
 
   .row {
-    grid-template-columns:
-      28px minmax(220px, 2.25fr) minmax(78px, 0.78fr) minmax(72px, 0.84fr) minmax(70px, 0.84fr)
-      minmax(68px, 0.82fr) minmax(74px, 0.86fr) minmax(68px, 0.82fr) minmax(74px, 0.86fr);
+    grid-template-columns: 28px minmax(220px, 1fr) 84px 70px 68px 64px 74px 64px 74px;
   }
 }
 
@@ -363,7 +358,7 @@
   }
 
   .row {
-    grid-template-columns: 28px minmax(210px, 2.2fr) minmax(78px, 0.86fr) minmax(74px, 0.86fr);
+    grid-template-columns: 28px minmax(200px, 1fr) 84px 70px;
   }
 }
 
@@ -375,7 +370,7 @@
   }
 
   .row {
-    grid-template-columns: minmax(185px, 2.2fr) minmax(78px, 0.88fr) minmax(72px, 0.86fr);
+    grid-template-columns: minmax(170px, 1fr) 82px 68px;
   }
 
   .names {
@@ -383,7 +378,7 @@
   }
 
   .token .tokenSpark {
-    width: min(calc(100% - 44px), 220px);
+    width: min(calc(100% - 42px), 280px);
   }
 }
 
@@ -393,7 +388,7 @@
   }
 
   .row {
-    grid-template-columns: minmax(168px, 2.15fr) minmax(74px, 0.92fr) minmax(66px, 0.86fr);
+    grid-template-columns: minmax(150px, 1fr) 76px 64px;
     column-gap: var(--space-2);
     padding: 0 var(--space-3);
   }
@@ -402,7 +397,7 @@
     top: calc(50% + 2px);
     left: auto;
     right: -2px;
-    width: min(calc(100% - 42px), 176px);
+    width: min(calc(100% - 40px), 200px);
     height: 40px;
   }
 

@@ -38,7 +38,7 @@ import {
 } from "./token-list-sort";
 
 export { type ListColumnSort, type ListSortKey, nextListSort, sortTokensByColumn };
-export const LIST_DOT_GRID = { cols: 50, rows: 16, scale: 0.58 } as const;
+export const LIST_DOT_GRID = { cols: 60, rows: 16, scale: 0.58 } as const;
 
 export interface TokenListProps {
   readonly tokens: readonly EnrichedToken[];
@@ -135,7 +135,7 @@ export function TokenList({
                 <span className={styles["token"]}>
                   <span className={styles["tokenLead"]}>
                     <span className={cx(styles["muted"], styles["num"], styles["rank"])}>
-                      {reverseRank ? rankTotal - idx : idx + 1}.
+                      {reverseRank ? rankTotal - idx : idx + 1}
                     </span>
                     <TokenLogo
                       url={token.logoUrl}
