@@ -222,8 +222,10 @@ describe("/portfolio page and bigint valuation", () => {
       "Copy address",
       "Sign out",
       "Trade Spot &amp; Perps",
-      "Total reviewed value",
-      "24h weighted",
+      "Portfolio overview",
+      "Wallet Profiler →",
+      "Perp margin",
+      "Open perps",
       "Analytics",
       "Bag intel",
       "Orders",
@@ -319,8 +321,7 @@ describe("/portfolio page and bigint valuation", () => {
       </ApiProvider>,
     );
     expectAll(positionsHtml, [
-      "Total unified equity",
-      "Perp margin &amp; PnL",
+      "Perp margin",
       "$1,200.50",
       "+$45.25",
       "BTC-PERP",

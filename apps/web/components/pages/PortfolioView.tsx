@@ -16,13 +16,13 @@ import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
 import type { NewsArticleWire } from "../markets/intelligence-types";
-import { PortfolioPnlStrip } from "../portfolio/PortfolioPnlStrip";
 import { PortfolioRiskRadar } from "../portfolio/PortfolioRiskRadar";
 import { usePortfolioIntel } from "../portfolio/use-portfolio-intel";
 import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { PortfolioInsights } from "./PortfolioInsights";
+import { UnifiedSummaryStrip } from "./PortfolioOverviewCard";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
-import { PortfolioSide, UnifiedSummaryStrip } from "./PortfolioSide";
+import { PortfolioSide } from "./PortfolioSide";
 import { ProfileCredentialsCard } from "./ProfileCredentialsCard";
 import styles from "./pages.module.css";
 import { fetchPortfolioNews } from "./portfolio-bag-intel";
@@ -175,19 +175,14 @@ export function PortfolioView({
       <div className={styles["pfSummaryArea"]}>
         <h2 className={styles["pfSectionHeading"]}>Portfolio</h2>
         {connectedAddress !== null ? (
-          <>
-            <UnifiedSummaryStrip
-              summary={summary}
-              perpsAccount={perpsAccount}
-              perpsLoading={perpsLoading}
-            />
-            <PortfolioPnlStrip
-              wallet={connectedAddress}
-              intel={intel.walletIntel}
-              loading={intel.intelLoading}
-            />
-            <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
-          </>
+          <UnifiedSummaryStrip
+            wallet={connectedAddress}
+            summary={summary}
+            perpsAccount={perpsAccount}
+            perpsLoading={perpsLoading}
+            walletIntel={intel.walletIntel}
+            intelLoading={intel.intelLoading}
+          />
         ) : (
           <p className={styles["lede"]}>
             Unified Solana spot holdings, perpetual positions, and browser watchlist.
@@ -233,6 +228,11 @@ export function PortfolioView({
             loadError={balances.status === "error"}
             news={news}
             riskByMint={intel.riskByMint}
+            safetySection={
+              connectedAddress !== null ? (
+                <PortfolioRiskRadar risk={intel.risk} loading={intel.riskLoading} />
+              ) : null
+            }
           />
         ) : activeTab === "positions" ? (
           <PortfolioPerpsSection

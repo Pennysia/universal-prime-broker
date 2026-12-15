@@ -3,108 +3,12 @@
 import Link from "next/link";
 import { type EnrichedToken, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
-import {
-  computeUnifiedEquityText,
-  formatSignedUsdDecimal,
-  formatUsdDecimal,
-  type PerpsAccountWire,
-  parseSignedUsdE18,
-} from "../account/perps-account-api";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { WalletButton } from "../wallet/WalletButton";
 import styles from "./pages.module.css";
 import type { PortfolioSummary } from "./portfolio-math";
 import { StarButton } from "./TokenCard";
-
-export interface UnifiedSummaryStripProps {
-  readonly summary: PortfolioSummary | null;
-  readonly perpsAccount: PerpsAccountWire | null;
-  readonly perpsLoading: boolean;
-}
-
-/** Unified Prime Broker account summary strip combining Spot equity, 24h move, Perp margin & PnL, and Cash. */
-export function UnifiedSummaryStrip({
-  summary,
-  perpsAccount,
-  perpsLoading,
-}: UnifiedSummaryStripProps) {
-  const unifiedEquityText = computeUnifiedEquityText(
-    summary?.totalReviewedUsd ?? null,
-    perpsAccount,
-  );
-  const perpPnlE18 =
-    perpsAccount !== null ? parseSignedUsdE18(perpsAccount.totalUnrealizedPnlUsd) : null;
-  const perpPositionsCount = perpsAccount !== null ? perpsAccount.positions.length : null;
-  const pnlTone =
-    perpPnlE18 !== null && perpPnlE18 > 0n
-      ? styles["upText"]
-      : perpPnlE18 !== null && perpPnlE18 < 0n
-        ? styles["downText"]
-        : undefined;
-
-  return (
-    <section className={styles["pfSummaryArea"]} aria-label="Unified Prime Broker account">
-      <div className={styles["pfTotalBlock"]}>
-        <span className={styles["pfTotalLabel"]}>Total unified equity</span>
-        <div className={styles["pfTotalRow"]}>
-          <p className={styles["pfTotalValue"]}>{unifiedEquityText}</p>
-          {summary?.weightedChange24hPct !== null && summary?.weightedChange24hPct !== undefined ? (
-            <span className={styles["pfMoveBadge"]}>
-              <ChangeBadge value={summary.weightedChange24hPct} variant="pill" />
-              <span className={styles["statNote"]}>24h weighted</span>
-            </span>
-          ) : null}
-        </div>
-      </div>
-      <dl className={styles["stats4"]}>
-        <div className={styles["stat"]}>
-          <dt>Spot value</dt>
-          <dd className={styles["statValue"]}>
-            {summary === null ? "—" : formatUsd(summary.totalReviewedUsd)}
-          </dd>
-          <dd className={styles["statNote"]}>
-            Total reviewed value · {summary === null ? "—" : summary.solBalanceText}
-          </dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>Perp margin &amp; PnL</dt>
-          <dd className={styles["statValue"]}>
-            {perpsAccount === null ? "—" : formatUsdDecimal(perpsAccount.totalCollateralUsd)}
-          </dd>
-          <dd className={styles["statNote"]}>
-            {perpsAccount === null ? (
-              perpsLoading ? (
-                "Reading perp venues…"
-              ) : (
-                "Pacifica · Jupiter Perps · Phoenix Perps"
-              )
-            ) : (
-              <>
-                Unrealized{" "}
-                <span className={pnlTone}>
-                  {formatSignedUsdDecimal(perpsAccount.totalUnrealizedPnlUsd)}
-                </span>
-              </>
-            )}
-          </dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>Open perp positions</dt>
-          <dd className={styles["statValue"]}>
-            {perpPositionsCount === null ? "—" : String(perpPositionsCount)}
-          </dd>
-          <dd className={styles["statNote"]}>Pacifica · Jupiter Perps · Phoenix Perps</dd>
-        </div>
-        <div className={styles["stat"]}>
-          <dt>Cash (USDC)</dt>
-          <dd className={styles["statValue"]}>{summary === null ? "—" : summary.cashUsdcText}</dd>
-          <dd className={styles["statNote"]}>Available for spot &amp; margin</dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
 
 function SideWatchlistCard({
   savedTokens,
