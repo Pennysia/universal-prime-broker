@@ -4,7 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/ui/cx";
 import styles from "./MarketsHub.module.css";
 
-export type MarketsSectionId = "overview" | "discover" | "universe" | "pools" | "calendar" | "news";
+export type MarketsSectionId =
+  | "overview"
+  | "discover"
+  | "universe"
+  | "pools"
+  | "rwa"
+  | "treasuries"
+  | "calendar"
+  | "news";
 
 export const MARKETS_SECTIONS: readonly {
   readonly id: MarketsSectionId;
@@ -14,6 +22,8 @@ export const MARKETS_SECTIONS: readonly {
   { id: "discover", label: "Discover" },
   { id: "universe", label: "Universe" },
   { id: "pools", label: "DEX Pools" },
+  { id: "rwa", label: "RWAs" },
+  { id: "treasuries", label: "Treasuries" },
   { id: "calendar", label: "Calendar" },
   { id: "news", label: "News" },
 ];

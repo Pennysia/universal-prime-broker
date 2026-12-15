@@ -14,6 +14,8 @@ import { MarketsNewsSection } from "./MarketsNewsSection";
 import { MARKETS_SECTIONS, type MarketsSectionId, MarketsSectionTabs } from "./MarketsSectionTabs";
 import { TrendingPoolsCard } from "./MarketsTrendingPools";
 import { MarketsUniverseTable } from "./MarketsUniverseTable";
+import { RwaDeskPanel, type RwasWire } from "./RwaDeskPanel";
+import { TreasuriesPanel, type TreasuriesWire } from "./TreasuriesPanel";
 import type { LaunchpadToken, NewTokensResponse } from "./types";
 
 export type { MarketsSectionId };
@@ -23,6 +25,9 @@ const VALID_SECTIONS: Readonly<Record<string, MarketsSectionId>> = {
   discover: "discover",
   universe: "universe",
   pools: "pools",
+  rwa: "rwa",
+  rwas: "rwa",
+  treasuries: "treasuries",
   calendar: "calendar",
   news: "news",
 };
@@ -33,6 +38,9 @@ const HASH_TO_SECTION: Readonly<Record<string, MarketsSectionId>> = {
   "#discover": "discover",
   "#universe": "universe",
   "#pools": "pools",
+  "#rwa": "rwa",
+  "#rwas": "rwa",
+  "#treasuries": "treasuries",
   "#calendar": "calendar",
   "#events": "calendar",
   "#trending": "discover",
@@ -62,6 +70,8 @@ export interface MarketsHubProps {
   readonly initialUniverse?: TokenUniverseWire | null;
   readonly initialNewTokens?: readonly LaunchpadToken[] | null;
   readonly initialCalendar?: MarketCalendarWire | null;
+  readonly initialRwas?: RwasWire | null;
+  readonly initialTreasuries?: TreasuriesWire | null;
   readonly nowMs?: number;
   readonly fetchFn?: typeof fetch;
 }
@@ -74,6 +84,8 @@ export function MarketsHub({
   initialUniverse,
   initialNewTokens,
   initialCalendar,
+  initialRwas,
+  initialTreasuries,
   nowMs,
   fetchFn = defaultFetch,
 }: MarketsHubProps) {
@@ -238,6 +250,16 @@ export function MarketsHub({
             <TrendingPoolsCard pools={intelligence?.trendingPools ?? []} />
             <DeepPoolsPanel fetchFn={fetchFn} />
           </section>
+        ) : activeSection === "rwa" ? (
+          <RwaDeskPanel
+            fetchFn={fetchFn}
+            {...(initialRwas !== undefined ? { initialData: initialRwas } : {})}
+          />
+        ) : activeSection === "treasuries" ? (
+          <TreasuriesPanel
+            fetchFn={fetchFn}
+            {...(initialTreasuries !== undefined ? { initialData: initialTreasuries } : {})}
+          />
         ) : activeSection === "calendar" ? (
           <MarketsCalendarSection
             nowMs={effectiveNow}

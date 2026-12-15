@@ -8,6 +8,7 @@ import { sortPerpsSymbols, venueLabel } from "./markets-model";
 import { PerpsMarketTable } from "./PerpsMarketTable";
 import { PerpsOrderbookPanel } from "./PerpsOrderbookPanel";
 import { PerpsPreviewPanel } from "./PerpsPreviewPanel";
+import { PerpsUnderlyingsStrip, type PerpsUnderlyingsWire } from "./PerpsUnderlyingsStrip";
 import { indexCexBenchmarks } from "./perps-cex-edge";
 import { fetchPerpsMarketsLive, useDerivativesMacro } from "./perps-cex-format";
 import type {
@@ -27,6 +28,7 @@ export interface PerpsScreenProps {
   readonly initialPreviewError?: PerpsPreviewError | null;
   readonly initialOrderbook?: PerpsOrderbookResponse | null;
   readonly initialDerivatives?: DerivativesMacroWire | null;
+  readonly initialUnderlyings?: PerpsUnderlyingsWire | null;
   readonly nowMs?: number;
 }
 
@@ -37,24 +39,24 @@ export function PerpsScreen({
   initialPreviewError = null,
   initialOrderbook,
   initialDerivatives,
+  initialUnderlyings,
   nowMs,
 }: PerpsScreenProps) {
-  const [data, setData] = useState<PerpsMarketsResponse | null>(initialMarkets);
-  const [error, setError] = useState<string | null>(initialMarketsError);
+  const [data, setData] = useState(initialMarkets);
+  const [error, setError] = useState(initialMarketsError);
   const [loading, setLoading] = useState(initialMarkets === null && initialMarketsError === null);
-  const [filterSymbol, setFilterSymbol] = useState<string>("ALL");
+  const [filterSymbol, setFilterSymbol] = useState("ALL");
   const [searchText, setSearchText] = useState("");
   const [showAllMarkets, setShowAllMarkets] = useState(false);
-  const [previewSymbol, setPreviewSymbol] = useState<string>("SOL");
+  const [previewSymbol, setPreviewSymbol] = useState("SOL");
   const { data: derivatives } = useDerivativesMacro(initialDerivatives);
 
   const loadMarkets = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     const res = await fetchPerpsMarketsLive(signal);
-    if (res.ok) {
-      setData(res.data);
-    } else if (!res.aborted) {
+    if (res.ok) setData(res.data);
+    else if (!res.aborted) {
       setData(null);
       setError(res.message);
     }
@@ -69,15 +71,11 @@ export function PerpsScreen({
   }, [initialMarkets, initialMarketsError, loadMarkets]);
 
   const symbols = useMemo(
-    () =>
-      data !== null
-        ? sortPerpsSymbols(Object.keys(data.marketsBySymbol), data.marketsBySymbol)
-        : [],
+    () => (data ? sortPerpsSymbols(Object.keys(data.marketsBySymbol), data.marketsBySymbol) : []),
     [data],
   );
   const activePreviewSymbol =
     symbols.length === 0 || symbols.includes(previewSymbol) ? previewSymbol : (symbols[0] ?? "SOL");
-
   const filteredSymbols = useMemo(() => {
     const query = searchText.trim().toUpperCase();
     return symbols.filter(
@@ -86,12 +84,10 @@ export function PerpsScreen({
         (query === "" || sym.toUpperCase().includes(query)),
     );
   }, [symbols, filterSymbol, searchText]);
-
   const visibleSymbols =
     showAllMarkets || searchText.trim() !== "" || filterSymbol !== "ALL"
       ? filteredSymbols
       : filteredSymbols.slice(0, INITIAL_VISIBLE);
-  const chipSymbols = symbols.slice(0, 12);
   const selectedMarkets: readonly PerpsMarket[] = data?.marketsBySymbol[activePreviewSymbol] ?? [];
   const maxLeverageForSelected =
     selectedMarkets.length > 0 ? Math.max(...selectedMarkets.map((m) => m.maxLeverage)) : null;
@@ -181,6 +177,10 @@ export function PerpsScreen({
         nowMs={effectiveNow}
         {...(data === null ? {} : { marketsBySymbol: data.marketsBySymbol })}
       />
+      <PerpsUnderlyingsStrip
+        onPreview={setPreviewSymbol}
+        {...(initialUnderlyings === undefined ? {} : { initialData: initialUnderlyings })}
+      />
 
       <div className={styles["perpsGrid"]}>
         <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">
@@ -203,7 +203,7 @@ export function PerpsScreen({
                 >
                   All markets
                 </button>
-                {chipSymbols.map((sym) => (
+                {symbols.slice(0, 12).map((sym) => (
                   <button
                     key={sym}
                     type="button"
