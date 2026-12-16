@@ -23,11 +23,45 @@ non-custodial account and one interface**.
 | **Settlement & custody** | **100% non-custodial Solana Mainnet** — server builds, checks & simulates; wallet signs only |
 | **Automated verification** | **492** test files / **4,519** unit tests (exact-math invariants, attack simulations, rule enforcement) |
 
-| Home — Market Spotlight | Explore — Tokens & Market Data |
+| Home — Market Spotlight | Explore — Tokens & Discovery |
 |---|---|
 | ![Home: featured Solana spotlight, live ticker, market pulse, and top movers](docs/screenshots/home.png) | ![Explore: 848 listed tokens, categories, rankings, bundles, market data, and screener](docs/screenshots/explore.png) |
-| **Token Terminal — Unified Spot & Perps (`/t/SOL`)** | **Providers — 53 Integrated Venues** |
-| ![Token terminal: 1D LED dot-matrix chart, full-span volume, overlays, event pins, and unified trade box](docs/screenshots/token-sol.png) | ![Providers: 43 spot providers and 10 perps venues with live status](docs/screenshots/providers.png) |
+| **Token Terminal — Unified Spot & Perps (`/t/SOL`)** | **Explore List — Multi-Venue Routes, Leverage & Flow** |
+| ![Token terminal: 1D LED dot-matrix chart, full-span volume, overlays, event pins, and unified trade box](docs/screenshots/token-sol.png) | ![Explore list: dot-matrix sparklines, 250x/100x perp badges, buy/sell flow, OI, funding, and +30 venue route stacks](docs/screenshots/explore-list.png) |
+| **Market Intelligence — Sector Treemap & Macro Cycle** | **Providers — 53 Integrated Venues** |
+| ![Market intelligence: Solana sector treemap, breadth, 30D macro cycle regime, and CoinGecko AI insights](docs/screenshots/market-map.png) | ![Providers: 43 spot providers and 10 perps venues with live status](docs/screenshots/providers.png) |
+| **Ops Console — 63 Live Integrations (`/admin/integrations`)** | **Ops Console — Production Guardrails (`/admin/rules`)** |
+| ![Ops console integrations: 16 spot aggregators, 5 intents, 22 direct AMMs, 10 perps venues, and 10 infrastructure integrations](docs/screenshots/admin-integrations.png) | ![Ops console rules: protocol fee cap, slippage cap, order/24h notional caps, perps venue controls, and Kora/Privy gasless sponsorship](docs/screenshots/admin-rules.png) |
+
+## UX & Onboarding: One Platform Instead of Three Apps
+
+Trading on-chain today forces every user to juggle **three separate pieces of software**:
+
+1. **A wallet** to custody funds, fund accounts via on-ramps, and track portfolio balances.
+2. **Multiple exchanges** (spot DEXs, aggregators, and perps platforms), because no single venue
+   consistently offers the best price or deepest liquidity—sticking to one exchange means paying
+   real opportunity cost on every trade.
+3. **An analytics & news dashboard** to check charts, liquidity depth, token safety, market
+   sentiment, and news before placing an order.
+
+**Pennysia brings all three into one non-custodial Solana interface:**
+
+- **Instant Onboarding & Embedded Wallet ([Privy](https://www.privy.io/) + Wallet Standard):**
+  New and experienced users can sign in in seconds with **email, Google, or Apple** through
+  **Privy** embedded Solana wallets—non-custodial, private-key exportable, with built-in Solana
+  crypto deposits, fiat card / Apple Pay / Google Pay on-ramps, and optional gasless
+  sponsorship—or connect any browser **Wallet Standard** wallet (Phantom, Solflare, Backpack,
+  etc.). Balances, watchlists, on-chain wallet PnL, spot holdings, active perp positions, and an
+  interactive dot-matrix equity chart all live in one `/profile` hub.
+- **One Execution Surface Across 53 Venues:** Every order compares quotes across **43 spot
+  liquidity venues** and **10 perpetuals venues** (plus 4 cross-chain intent solvers) inside one
+  trade card with an interactive `1x` spot-to-perps leverage wheel—eliminating exchange hopping
+  and single-venue opportunity cost.
+- **Built-in Institutional Analytics:** CoinGecko-powered multi-series charts, Solana sector
+  Market Map treemap, DEX Pool Screener, macro cycle & Fear/Greed regime charts, news/event chart
+  pins, Tokenomics/Security/Holders/CEX-depth panels, and Smart-Money Avg Entry sit directly
+  beside execution—plus a live **Ops Console (`/admin`)** for managing all 63 integrations,
+  notional caps, circuit-breakers, and audit logs.
 
 ## Mainnet vs. Devnet & Live Capabilities
 
