@@ -37,11 +37,11 @@ function MoreMenuSections({
     >
       <div className={menuStyles["col"]}>
         <fieldset className={menuStyles["group"]}>
-          <legend className={menuStyles["groupLabel"]}>Trade</legend>
+          <legend className={menuStyles["groupLabel"]}>Analytics</legend>
           <RichLink
             href="/perps"
-            label="Perps"
-            hint="Perpetual futures across 10 venues"
+            label="Perps Analytics"
+            hint="Funding, open interest & L2 depth across 10 venues"
             icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
             onSelect={onSelect}
           />

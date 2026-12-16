@@ -350,7 +350,7 @@ describe("PerpsScreen and /perps page", () => {
         initialOrderbook={SAMPLE_ORDERBOOK}
       />,
     );
-    expect(html).toContain("<h1>Solana Perps</h1>");
+    expect(html).toContain("<h1>Perps Analytics</h1>");
     expect(html).toContain("SOL-PERP");
     expect(html).toContain("BTC-PERP");
     expect(html).toContain("Pacifica");
@@ -417,8 +417,8 @@ describe("PerpsScreen and /perps page", () => {
 
     const pageHtml = markup(<PerpsPage />);
     expect(pageHtml).toContain('<main id="main" tabindex="-1">');
-    expect(pageHtml).toContain("<h1>Solana Perps</h1>");
-    expect(perpsMetadata.title).toContain("Solana Perps");
+    expect(pageHtml).toContain("<h1>Perps Analytics</h1>");
+    expect(perpsMetadata.title).toContain("Perps Analytics");
     expect(pageHtml).not.toMatch(/ style\s*=/);
   });
 });

@@ -97,9 +97,9 @@ export const QUICK_ROUTES: readonly QuickRouteEntry[] = [
   },
   {
     href: "/perps",
-    label: "Perps",
-    description: "Perpetual markets and leverage overview",
-    keywords: ["perpetuals", "futures", "leverage", "funding"],
+    label: "Perps Analytics",
+    description: "Perpetual funding, open interest, L2 depth & venue analytics",
+    keywords: ["perps", "perpetuals", "futures", "leverage", "funding", "analytics"],
   },
   {
     href: "/new-tokens",

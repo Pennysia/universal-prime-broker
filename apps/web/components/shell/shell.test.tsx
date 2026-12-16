@@ -153,7 +153,13 @@ describe("CategoryBar and RootLayout shell", () => {
     expect(brandHtml).not.toContain('aria-haspopup="menu"');
 
     const moreSource = readFileSync(join(import.meta.dirname, "MoreMenu.tsx"), "utf8");
-    for (const s of ['href="/perps"', 'href="/compare"', 'href="/faq"', "Research &amp; Info"]) {
+    for (const s of [
+      'href="/perps"',
+      'label="Perps Analytics"',
+      'href="/compare"',
+      'href="/faq"',
+      "Research &amp; Info",
+    ]) {
       expect(moreSource).toContain(s);
     }
     for (const removed of [

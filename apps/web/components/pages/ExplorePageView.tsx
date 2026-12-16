@@ -287,7 +287,7 @@ export function ExplorePageView({
         <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
           CoinGecko
         </a>
-        . <Link href="/perps">Perps</Link>
+        . <Link href="/perps">Perps Analytics</Link>
       </p>
     </article>
   );

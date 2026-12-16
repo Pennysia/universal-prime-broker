@@ -143,6 +143,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     for (const s of [
       'aria-label="More"',
       'href="/perps"',
+      "Perps Analytics",
       'href="/compare"',
       'href="/faq"',
       "Research &amp; Info",

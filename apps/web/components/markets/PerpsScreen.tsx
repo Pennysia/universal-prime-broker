@@ -105,14 +105,14 @@ export function PerpsScreen({
       <header className={styles["header"]}>
         <div className={styles["headerText"]}>
           <div className={styles["titleRow"]}>
-            <h1>Solana Perps</h1>
+            <h1>Perps Analytics</h1>
             <span className={styles["countPill"]}>
               {symbols.length} {symbols.length === 1 ? "market" : "markets"}
             </span>
           </div>
           <p className={styles["lede"]}>
             Compare live mark prices, index prices, hourly funding rates, open interest, L2 depth,
-            and max leverage across 8 Solana-native and omnichain perpetual venues.
+            and max leverage across 10 Solana-native and omnichain perpetual venues.
           </p>
         </div>
         <div className={styles["headerActions"]}>
