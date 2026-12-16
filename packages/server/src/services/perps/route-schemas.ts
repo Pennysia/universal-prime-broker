@@ -110,3 +110,15 @@ export const PreviewBodySchema: Schema<PerpsOrderInput> = {
     };
   },
 };
+
+export const PreviewQuerySchema: Schema<PerpsOrderInput> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const obj = input as Record<string, unknown>;
+    const rawLev = obj["leverage"];
+    const leverage = typeof rawLev === "string" && rawLev.trim() !== "" ? Number(rawLev) : rawLev;
+    return PreviewBodySchema.parse({ ...obj, leverage });
+  },
+};

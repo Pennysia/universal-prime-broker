@@ -136,7 +136,7 @@ export function PerpTradeBox({
               autoComplete="off"
               aria-label="USDC margin collateral"
               className={styles["perpInput"]}
-              placeholder="100"
+              placeholder="0"
               disabled={busy}
               value={collateralUsd}
               onChange={(e) => {

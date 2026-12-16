@@ -1,14 +1,4 @@
-/**
- * Route assembly for the market & token intelligence APIs:
- * - GET /api/v1/tokens/:mint/chart (?range=1H|1D|1W|1M|1Y|ALL&metric=price|mcap)
- * - GET /api/v1/tokens/:mint/pools
- * - GET /api/v1/tokens/:mint/trades
- * - GET /api/v1/tokens/:mint/holders
- * - GET /api/v1/tokens/:mint/depth
- * - GET /api/v1/tokens/:mint/orderbook
- * - GET /api/v1/stream (?mints=...)
- * Every route declares `access: "public"` and validates path/query parameters strictly.
- */
+/** Public route assembly for token chart, pools, trades, holders, depth, orderbook, and SSE streams. */
 import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
@@ -21,7 +11,12 @@ import type { SwrCacheFactory } from "../../module";
 import { createChartLoader, type ScopedTokenChartResponse } from "./chart";
 import { createDepthLoader } from "./depth";
 import { createHoldersLoader } from "./holders";
-import { createTokenOrderbookLoader, type ExternalL2Loader, resolvePerpSymbol } from "./orderbook";
+import {
+  createTokenOrderbookLoader,
+  type ExternalL2Loader,
+  resolvePerpSymbol,
+  TokenBookVenueQuerySchema,
+} from "./orderbook";
 import { createPoolsService, type ScopedTokenTradesResponse } from "./pools";
 import {
   type ChartQuery,
@@ -58,6 +53,7 @@ export interface MarketIntelligenceDeps {
     ctx: Pick<Ctx<unknown, unknown>, "req" | "signal">,
     mint: Mint,
     symbol: string,
+    venue?: string,
   ) => Response;
   resolveCoingeckoId?: (mint: Mint) => Promise<string | null>;
   upstreamTimeoutMs?: number;
@@ -228,29 +224,28 @@ export function createMarketIntelligenceService(
     },
   };
 
-  const orderbookRoute: Route<unknown, unknown, OrderbookResponse> = {
+  const orderbookRoute: Route<{ venue?: string }, unknown, OrderbookResponse> = {
     method: "GET",
     path: "/api/v1/tokens/:mint/orderbook",
     access: "public",
     limit: { perClient: { perMinute: 60, burst: 20 } },
+    query: TokenBookVenueQuerySchema,
     cache: { maxAgeS: 1, swrS: 3 },
     deadlineMs: 8_000,
     async handler(ctx) {
-      const data = await orderbook.load(requireMintParam(ctx.params), ctx.signal);
-      if (data.source === null) {
-        return json(data, 200, "no-store");
-      }
-      return data;
+      const data = await orderbook.load(requireMintParam(ctx.params), ctx.signal, ctx.query.venue);
+      return data.source === null ? json(data, 200, "no-store") : data;
     },
   };
 
   const tokenByMint = new Map((deps.tokens ?? REVIEWED_TOKENS).map((t) => [t.mint, t]));
   const sseEncoder = new TextEncoder();
-  const orderbookStreamRoute: Route<unknown, unknown, Response> = {
+  const orderbookStreamRoute: Route<{ venue?: string }, unknown, Response> = {
     method: "GET",
     path: "/api/v1/tokens/:mint/orderbook/stream",
     access: "public",
     limit: { perClient: { perMinute: 60, burst: 20 } },
+    query: TokenBookVenueQuerySchema,
     cache: "no-store",
     deadlineMs: 8_000,
     async handler(ctx) {
@@ -258,9 +253,9 @@ export function createMarketIntelligenceService(
       const token = tokenByMint.get(targetMint) ?? null;
       const perpSymbol = resolvePerpSymbol(token?.symbol ?? null);
       if (perpSymbol !== null && deps.streamL2Book !== undefined) {
-        return deps.streamL2Book(ctx, targetMint, perpSymbol);
+        return deps.streamL2Book(ctx, targetMint, perpSymbol, ctx.query.venue);
       }
-      const snapshot = await orderbook.load(targetMint, ctx.signal);
+      const snapshot = await orderbook.load(targetMint, ctx.signal, ctx.query.venue);
       const payload = `event: book\ndata: ${JSON.stringify(snapshot)}\n\nevent: done\ndata: {"mode":"${snapshot.mode}"}\n\n`;
       return new Response(sseEncoder.encode(payload), {
         status: 200,

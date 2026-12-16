@@ -53,6 +53,20 @@
   gap: 5px;
 }
 
+.liveStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--positive);
+  flex-shrink: 0;
+}
+
 .refreshBtn {
   border: 0;
   padding: 2px 6px;

@@ -30,7 +30,8 @@ import { createPerpsOrderbookHub } from "./services/perps/book-hub";
 import { createPerpsBookStreamService } from "./services/perps/book-stream";
 import { createLivePerpsConfig } from "./services/perps/module";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
-import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
+import { createPerpsOrderbookLoader, type L2PerpsVenueId } from "./services/perps/orderbook";
+import { createPerpsPreviewStreamService } from "./services/perps/preview-stream";
 import { createPerpsRoutes } from "./services/perps/routes";
 import { createPerpsVenueRegistry, PUBLIC_MAINNET_RPC_URL } from "./services/perps/venues";
 
@@ -66,6 +67,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const perpsOrderbook = createPerpsOrderbookLoader({
     ...perpsBase,
     getLiveSnapshot: (sym, venue) => perpsBookHub.snapshot(sym, venue),
+    getLiveVenueBook: (sym, venue) => perpsBookHub.venueBook(sym, venue),
   });
   const perpsBookStream = createPerpsBookStreamService({
     hub: perpsBookHub,
@@ -84,12 +86,10 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
 
   const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });
   const perpsConfig = createLivePerpsConfig(liveAdmin);
-  const listPerps = (signal?: AbortSignal) => {
-    if (!perpsConfig.perpsEnabled || perpsConfig.allowedVenues.length === 0) {
-      return Promise.resolve([]);
-    }
-    return perpsVenues.listAll(signal ?? new AbortController().signal, perpsConfig.allowedVenues);
-  };
+  const listPerps = (signal?: AbortSignal) =>
+    !perpsConfig.perpsEnabled || perpsConfig.allowedVenues.length === 0
+      ? Promise.resolve([])
+      : perpsVenues.listAll(signal ?? new AbortController().signal, perpsConfig.allowedVenues);
 
   const marketProRoutes = createMarketProRoutes({
     coingecko: cgExtras,
@@ -138,9 +138,14 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     timers,
     log,
     tokens: REVIEWED_TOKENS,
-    loadL2Book: (symbol, signal) => perpsOrderbook.load(symbol, undefined, signal),
-    streamL2Book: (ctx, targetMint, symbol) =>
-      perpsBookStream.stream(ctx, { symbol, mint: targetMint }),
+    loadL2Book: (symbol, signal, venue) =>
+      perpsOrderbook.load(symbol, venue as L2PerpsVenueId | undefined, signal),
+    streamL2Book: (ctx, targetMint, symbol, venue) =>
+      perpsBookStream.stream(ctx, {
+        symbol,
+        venue: venue as L2PerpsVenueId | undefined,
+        mint: targetMint,
+      }),
     async resolveCoingeckoId(targetMint) {
       if (cgExtras.solanaPlatformIndex === undefined) return null;
       const idx = await cgExtras.solanaPlatformIndex("interactive").catch(() => null);
@@ -156,6 +161,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const getWalletOrders = (wallet: Wallet) =>
     input.observedOrders.ordersForWallet(wallet, clock.now());
   const getMarketPrices = makeMarketPriceLookup(coingecko);
+  const listPerpMarkets = async (signal?: AbortSignal) =>
+    (await listPerps(signal)).flatMap((r) => (r.ok ? r.markets : []));
   const accountRoutes = createAccountRoutes({
     rpc,
     sender,
@@ -168,15 +175,12 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     coingecko: cgExtras,
     cache,
     fetch: fetchFn,
-    async listPerpMarkets(signal) {
-      const results = await listPerps(signal);
-      return results.flatMap((r) => (r.ok ? r.markets : []));
-    },
+    listPerpMarkets,
   });
 
   const { vapidPublicKey, vapidPrivateKey, vapidSubject } = ext.alerts;
   const vapid =
-    vapidPublicKey !== null && vapidPrivateKey !== null && vapidSubject !== null
+    vapidPublicKey && vapidPrivateKey && vapidSubject
       ? loadVapidConfig({
           publicKey: vapidPublicKey,
           privateKey: vapidPrivateKey.reveal(),
@@ -192,26 +196,10 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     fetch: fetchFn,
     tokens: REVIEWED_TOKENS,
   });
-  const coinHistoryRoutes = createCoinHistoryRoutes({
-    coingecko: cgExtras,
-    cache,
-    clock,
-    tokens: REVIEWED_TOKENS,
-  });
-  const institutionalRoutes = createInstitutionalRoutes({
-    coingecko: cgExtras,
-    cache,
-    clock,
-    tokens: REVIEWED_TOKENS,
-    listPerpMarkets: async (signal) =>
-      (await listPerps(signal)).flatMap((r) => (r.ok ? r.markets : [])),
-  });
-  const discoveryRoutes = createDiscoveryRoutes({
-    coingecko: cgExtras,
-    cache,
-    clock,
-    tokens: REVIEWED_TOKENS,
-  });
+  const cgBase = { coingecko: cgExtras, cache, clock, tokens: REVIEWED_TOKENS };
+  const coinHistoryRoutes = createCoinHistoryRoutes(cgBase);
+  const institutionalRoutes = createInstitutionalRoutes({ ...cgBase, listPerpMarkets });
+  const discoveryRoutes = createDiscoveryRoutes(cgBase);
 
   const loadJupStats = createJupiterStatsLoader({
     fetch: fetchFn,
@@ -237,11 +225,22 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       );
     },
   });
+  const perpsPreviewStream = createPerpsPreviewStreamService({
+    venues: perpsVenues,
+    config: perpsConfig,
+    bookHub: perpsBookHub,
+    ...(cgExtras.derivatives === undefined ? {} : { derivatives: cgExtras.derivatives }),
+    clock,
+    timers,
+    log,
+  });
   const perpsRoutes = createPerpsRoutes({
     venues: perpsVenues,
     config: perpsConfig,
     orderbook: perpsOrderbook,
+    bookHub: perpsBookHub,
     bookStream: perpsBookStream,
+    previewStream: perpsPreviewStream,
     account: perpsAccount,
     ...(cgExtras.derivatives === undefined ? {} : { derivatives: cgExtras.derivatives }),
   });
@@ -286,6 +285,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       market.closeStreams();
       launchpad.closeStreams();
       perpsBookStream.closeAll();
+      perpsPreviewStream.closeAll();
       perpsBookHub.stop();
     },
   };

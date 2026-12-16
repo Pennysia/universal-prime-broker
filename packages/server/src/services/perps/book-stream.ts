@@ -15,6 +15,11 @@ import {
   type PerpsOrderbookLoader,
   type PerpsOrderbookResponse,
 } from "./orderbook";
+import { L2_PERPS_VENUES } from "./types";
+
+const NON_WS_L2_VENUES: readonly L2PerpsVenueId[] = L2_PERPS_VENUES.filter(
+  (v) => v !== "pacifica" && v !== "hyperliquid",
+);
 
 export const MAX_BOOK_SSE_CLIENTS = 100;
 export const BOOK_SSE_HEARTBEAT_MS = 15_000;
@@ -157,6 +162,30 @@ export function createPerpsBookStreamService(deps: BookStreamDeps): PerpsBookStr
             });
         };
 
+        let restSupplementsInFlight = false;
+        const syncNonWsVenues = () => {
+          if (
+            closed ||
+            target.venue !== undefined ||
+            restSupplementsInFlight ||
+            loader.loadRawVenues === undefined
+          ) {
+            return;
+          }
+          restSupplementsInFlight = true;
+          void loader
+            .loadRawVenues(symbol, NON_WS_L2_VENUES, pollAbort.signal)
+            .then((entries) => {
+              if (closed) return;
+              const ts = clock.now();
+              for (const entry of entries) hub.updateVenueBook(symbol, entry.venue, entry.book, ts);
+            })
+            .catch(() => {})
+            .finally(() => {
+              restSupplementsInFlight = false;
+            });
+        };
+
         const wsSupported = hub.supportsWs(target.venue);
         if (wsSupported) {
           unsub = hub.subscribe(symbol, target.venue, (book) => {
@@ -169,8 +198,10 @@ export function createPerpsBookStreamService(deps: BookStreamDeps): PerpsBookStr
         if (warm !== null) {
           lastWsAt = clock.now();
           send(encodeSse("book", formatPayload(warm, target.mint)));
+          syncNonWsVenues();
         } else {
           pushRest();
+          syncNonWsVenues();
         }
 
         fallbackTimer = timers.setInterval(() => {
@@ -178,6 +209,7 @@ export function createPerpsBookStreamService(deps: BookStreamDeps): PerpsBookStr
           const wsFresh =
             wsSupported && lastWsAt > 0 && clock.now() - lastWsAt < BOOK_SSE_WS_GRACE_MS;
           if (!wsFresh) pushRest();
+          else syncNonWsVenues();
         }, fallbackPollMs);
 
         heartbeatTimer = timers.setInterval(() => {

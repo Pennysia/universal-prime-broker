@@ -7,6 +7,8 @@ import { createPerpsOrderbookHub } from "./book-hub";
 import type { BookSocketLike } from "./book-hub-ws";
 import { createPerpsBookStreamService } from "./book-stream";
 import type { PerpsOrderbookLoader, PerpsOrderbookResponse } from "./orderbook";
+import { createPerpsPreviewStreamService } from "./preview-stream";
+import type { PerpsVenueRegistry } from "./venues";
 
 class MockSocket implements BookSocketLike {
   readyState = 0;
@@ -161,6 +163,91 @@ describe("PerpsOrderbookHub and SSE book stream", () => {
 
     ac.abort();
     expect(svc.clientCount()).toBe(0);
+    hub.stop();
+  });
+
+  it("merges non-WS venues (Phoenix/Bulk/Aster/Backpack) into All snapshots and streams live previews with WS mid overlay", async () => {
+    const clock = fixedClock(unixMs(1_797_000_000_000));
+    const timers = fakeTimers(clock);
+    const sockets = new Map<string, MockSocket>();
+    const hub = createPerpsOrderbookHub({
+      clock,
+      timers,
+      log: captureLog(),
+      createSocket(url) {
+        const s = new MockSocket();
+        sockets.set(url, s);
+        return s;
+      },
+    });
+    hub.updateVenueBook("SOL", "phoenix", {
+      bids: [{ price: 101.0, size: 8 }],
+      asks: [{ price: 101.2, size: 6 }],
+    });
+    hub.updateVenueBook("SOL", "bulk", {
+      bids: [{ price: 100.9, size: 4 }],
+      asks: [{ price: 101.3, size: 5 }],
+    });
+    const allSnap = hub.snapshot("SOL");
+    expect(allSnap?.venues).toEqual(["phoenix", "bulk"]);
+    expect(allSnap?.bids[0]?.price).toBe(101.0);
+    expect(hub.venueBook("SOL", "phoenix")?.book.bids[0]?.price).toBe(101.0);
+
+    const venues: PerpsVenueRegistry = {
+      async fetchVenue(v) {
+        return {
+          ok: true,
+          venue: v,
+          markets: [
+            {
+              symbol: "SOL",
+              venue: v,
+              markPriceUsd: "100.00",
+              indexPriceUsd: "100.00",
+              fundingRateHourlyBps: 0.1,
+              openInterestUsd: "1000000",
+              maxLeverage: 20,
+              minNotionalUsd: "10",
+              takerFeeBps: 3.5,
+              maintenanceMarginBps: 50,
+              observedAt: clock.now(),
+              source: { venue: v, endpoint: "test" },
+            },
+          ],
+        };
+      },
+      async listAll(_s, list = ["phoenix"]) {
+        return Promise.all(list.map((v) => this.fetchVenue(v, new AbortController().signal)));
+      },
+    };
+    const previewSvc = createPerpsPreviewStreamService({
+      venues,
+      config: {
+        perpsEnabled: true,
+        allowedVenues: ["phoenix"],
+        maxLeverage: 20,
+        maxNotionalUsd: 50_000,
+      },
+      bookHub: hub,
+      clock,
+      timers,
+      log: captureLog(),
+    });
+    const ac = new AbortController();
+    const res = previewSvc.stream(
+      { req: { signal: ac.signal } as Request, signal: ac.signal },
+      { symbol: "SOL", side: "long", collateralUsd: "100", leverage: 5 },
+    );
+    expect(res.status).toBe(200);
+    const reader = res.body?.getReader();
+    const dec = new TextDecoder();
+    const chunk1 = dec.decode((await reader?.read())?.value);
+    const chunk2 = dec.decode((await reader?.read())?.value);
+    // Live phoenix mid (101.1) overlays the stale REST markPriceUsd (100.00).
+    expect(chunk1 + chunk2).toContain("event: preview");
+    expect(chunk1 + chunk2).toContain('"entryPriceUsd":"101.1');
+    ac.abort();
+    expect(previewSvc.clientCount()).toBe(0);
     hub.stop();
   });
 });

@@ -1,9 +1,4 @@
-/**
- * Shared upstream WebSocket L2 orderbook hub for live perps streaming.
- * Maintains at most one upstream WebSocket per WS-capable venue (Pacifica & Hyperliquid),
- * subscribes lazily per symbol when SSE clients attach, closes idle subscriptions after 60s,
- * and throttles fan-out to <= 4 snapshots/sec (250ms). Stale feeds (> 15s) drop out.
- */
+/** Shared upstream WebSocket L2 orderbook hub for live multi-venue perps streaming. */
 import type { UnixMs } from "@upb/core/model/amount";
 import type { Clock, Logger, TimerHandle, Timers } from "@upb/core/model/runtime";
 import type { ParsedL2Book } from "./adapters/omnichain-book";
@@ -13,6 +8,7 @@ import {
   BOOK_PING_MS,
   BOOK_STALE_MS,
   type BookSocketLike,
+  collectFreshBooks,
   defaultCreateSocket,
   emptyVenueConn,
   HYPERLIQUID_WS_URL,
@@ -21,6 +17,7 @@ import {
   RECONNECT_BACKOFF_MS,
   safeClose,
   safeSend,
+  type VenueBookEntry,
   type VenueConn,
   venueSubscribeFrame,
   venueUnsubscribeFrame,
@@ -33,6 +30,7 @@ import {
   normalizeBookSymbol,
   type PerpsOrderbookResponse,
 } from "./orderbook";
+import { L2_PERPS_VENUES } from "./types";
 
 export interface PerpsOrderbookHubOptions {
   readonly clock: Clock;
@@ -51,15 +49,21 @@ export type BookListener = (book: PerpsOrderbookResponse) => void;
 export interface PerpsOrderbookHub {
   subscribe(symbol: string, venue: L2PerpsVenueId | undefined, listener: BookListener): () => void;
   snapshot(symbol: string, venue?: L2PerpsVenueId): PerpsOrderbookResponse | null;
+  venueBook(
+    symbol: string,
+    venue: L2PerpsVenueId,
+  ): { book: ParsedL2Book; observedAt: UnixMs } | null;
+  updateVenueBook(
+    symbol: string,
+    venue: L2PerpsVenueId,
+    book: ParsedL2Book,
+    observedAt?: UnixMs,
+  ): void;
   supportsWs(venue?: L2PerpsVenueId): boolean;
   watcherCount(): number;
   stop(): void;
 }
 
-interface VenueBookEntry {
-  book: ParsedL2Book;
-  observedAt: UnixMs;
-}
 interface Subscriber {
   readonly symbol: string;
   readonly venue: L2PerpsVenueId | undefined;
@@ -84,32 +88,30 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
     pacifica: options.pacificaWsUrl ?? PACIFICA_WS_URL,
     hyperliquid: options.hyperliquidWsUrl ?? HYPERLIQUID_WS_URL,
   };
-
   let stopped = false;
   const subscribers = new Set<Subscriber>();
   const symbolCounts = new Map<string, number>();
   const lingerTimers = new Map<string, TimerHandle>();
-  const booksBySymbol = new Map<string, Map<WsBookVenueId, VenueBookEntry>>();
+  const booksBySymbol = new Map<string, Map<L2PerpsVenueId, VenueBookEntry>>();
   const emitStates = new Map<string, EmitState>();
   const conns: Record<WsBookVenueId, VenueConn> = {
     pacifica: emptyVenueConn(),
     hyperliquid: emptyVenueConn(),
   };
 
+  function getVenueEntry(symbol: string, venue: L2PerpsVenueId): VenueBookEntry | null {
+    const entry = booksBySymbol.get(symbol)?.get(venue);
+    return entry !== undefined && clock.now() - entry.observedAt <= staleMs ? entry : null;
+  }
+
   function buildSnapshot(symbol: string, venue?: L2PerpsVenueId): PerpsOrderbookResponse | null {
-    if (venue !== undefined && !isWsVenue(venue)) return null;
-    const perVenue = booksBySymbol.get(symbol);
-    if (perVenue === undefined || perVenue.size === 0) return null;
-    const now = clock.now();
-    const targets: readonly WsBookVenueId[] = venue !== undefined ? [venue] : WS_BOOK_VENUES;
-    const fresh: { venue: L2PerpsVenueId; book: ParsedL2Book }[] = [];
-    let latestAt: UnixMs = 0 as UnixMs;
-    for (const v of targets) {
-      const entry = perVenue.get(v);
-      if (entry === undefined || now - entry.observedAt > staleMs) continue;
-      fresh.push({ venue: v, book: entry.book });
-      if (entry.observedAt > latestAt) latestAt = entry.observedAt;
-    }
+    const targets: readonly L2PerpsVenueId[] = venue !== undefined ? [venue] : L2_PERPS_VENUES;
+    const { fresh, latestAt } = collectFreshBooks(
+      booksBySymbol.get(symbol),
+      targets,
+      clock.now(),
+      staleMs,
+    );
     return fresh.length === 0 ? null : consolidateBooks(symbol, fresh, latestAt);
   }
 
@@ -123,42 +125,34 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
     for (const sub of [...subscribers]) {
       if (sub.symbol !== symbol) continue;
       const key = sub.venue ?? "all";
-      let snap = cache.get(key);
-      if (snap === undefined) {
-        snap = buildSnapshot(symbol, sub.venue);
-        cache.set(key, snap);
-      }
-      if (snap !== null) sub.listener(snap);
+      const snap = cache.has(key) ? cache.get(key) : buildSnapshot(symbol, sub.venue);
+      cache.set(key, snap ?? null);
+      if (snap) sub.listener(snap);
     }
   }
 
   function scheduleEmit(symbol: string): void {
     const now = clock.now();
-    let state = emitStates.get(symbol);
-    if (state === undefined) {
-      state = { lastEmitAt: 0, timer: null };
-      emitStates.set(symbol, state);
-    }
+    const state = emitStates.get(symbol) ?? { lastEmitAt: 0, timer: null };
+    emitStates.set(symbol, state);
     const elapsed = now - state.lastEmitAt;
     if (elapsed >= minEmitMs && state.timer === null) {
       flushEmit(symbol);
       return;
     }
-    if (state.timer !== null) return;
-    state.timer = timers.setTimeout(() => flushEmit(symbol), Math.max(1, minEmitMs - elapsed));
+    if (state.timer === null) {
+      state.timer = timers.setTimeout(() => flushEmit(symbol), Math.max(1, minEmitMs - elapsed));
+    }
   }
 
   function closeVenue(venue: WsBookVenueId): void {
     const conn = conns[venue];
     if (conn.reconnectTimer !== null) timers.clearTimeout(conn.reconnectTimer);
     if (conn.pingTimer !== null) timers.clearInterval(conn.pingTimer);
-    conn.reconnectTimer = null;
-    conn.pingTimer = null;
-    const sock = conn.socket;
+    conn.reconnectTimer = conn.pingTimer = null;
+    safeClose(conn.socket);
     conn.socket = null;
-    safeClose(sock);
   }
-
   function scheduleReconnect(venue: WsBookVenueId): void {
     const conn = conns[venue];
     if (stopped || conn.reconnectTimer !== null || conn.subscribed.size === 0) return;
@@ -170,6 +164,15 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
       conn.reconnectTimer = null;
       ensureVenue(venue);
     }, delay);
+  }
+  function setBook(symbol: string, venue: L2PerpsVenueId, book: ParsedL2Book, ts: UnixMs): void {
+    let perVenue = booksBySymbol.get(symbol);
+    if (perVenue === undefined) {
+      perVenue = new Map();
+      booksBySymbol.set(symbol, perVenue);
+    }
+    perVenue.set(venue, { book, observedAt: ts });
+    scheduleEmit(symbol);
   }
 
   function ensureVenue(venue: WsBookVenueId): void {
@@ -202,14 +205,7 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
     sock.addEventListener("message", (event) => {
       if (conn.socket !== sock) return;
       const frame = parseWsBookFrame(venue, event.data);
-      if (frame === null) return;
-      let perVenue = booksBySymbol.get(frame.symbol);
-      if (perVenue === undefined) {
-        perVenue = new Map();
-        booksBySymbol.set(frame.symbol, perVenue);
-      }
-      perVenue.set(venue, { book: frame.book, observedAt: clock.now() });
-      scheduleEmit(frame.symbol);
+      if (frame !== null) setBook(frame.symbol, venue, frame.book, clock.now());
     });
     const onDown = () => {
       if (conn.socket !== sock) return;
@@ -259,6 +255,21 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
     lingerTimers.set(symbol, handle);
   }
 
+  function stop() {
+    stopped = true;
+    subscribers.clear();
+    symbolCounts.clear();
+    for (const handle of lingerTimers.values()) timers.clearTimeout(handle);
+    lingerTimers.clear();
+    for (const s of emitStates.values()) if (s.timer !== null) timers.clearTimeout(s.timer);
+    emitStates.clear();
+    for (const v of WS_BOOK_VENUES) {
+      conns[v].subscribed.clear();
+      closeVenue(v);
+    }
+    booksBySymbol.clear();
+  }
+
   return {
     subscribe(rawSymbol, venue, listener) {
       const symbol = normalizeBookSymbol(rawSymbol);
@@ -267,31 +278,23 @@ export function createPerpsOrderbookHub(options: PerpsOrderbookHubOptions): Perp
       subscribers.add(sub);
       acquireSymbol(symbol);
       return () => {
-        if (!subscribers.delete(sub)) return;
-        releaseSymbol(symbol);
+        if (subscribers.delete(sub)) releaseSymbol(symbol);
       };
     },
     snapshot(rawSymbol, venue) {
       const symbol = normalizeBookSymbol(rawSymbol);
       return symbol === null ? null : buildSnapshot(symbol, venue);
     },
+    venueBook(rawSymbol, venue) {
+      const symbol = normalizeBookSymbol(rawSymbol);
+      return symbol === null ? null : getVenueEntry(symbol, venue);
+    },
+    updateVenueBook(rawSymbol, venue, book, observedAt) {
+      const symbol = normalizeBookSymbol(rawSymbol);
+      if (symbol !== null && !stopped) setBook(symbol, venue, book, observedAt ?? clock.now());
+    },
     supportsWs: (venue) => venue === undefined || isWsVenue(venue),
     watcherCount: () => subscribers.size,
-    stop() {
-      stopped = true;
-      subscribers.clear();
-      symbolCounts.clear();
-      for (const handle of lingerTimers.values()) timers.clearTimeout(handle);
-      lingerTimers.clear();
-      for (const state of emitStates.values()) {
-        if (state.timer !== null) timers.clearTimeout(state.timer);
-      }
-      emitStates.clear();
-      for (const v of WS_BOOK_VENUES) {
-        conns[v].subscribed.clear();
-        closeVenue(v);
-      }
-      booksBySymbol.clear();
-    },
+    stop,
   };
 }

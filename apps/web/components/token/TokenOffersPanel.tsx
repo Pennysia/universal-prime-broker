@@ -89,6 +89,7 @@ export function TokenOffersPanel(props: TokenOffersPanelProps) {
         symbol={symbol}
         previews={p?.previews ?? []}
         loading={p?.loading ?? false}
+        live={p?.live ?? false}
         error={p?.error ?? null}
         selectedVenue={p?.selectedVenue ?? null}
         {...(p?.refusals ? { refusals: p.refusals } : {})}

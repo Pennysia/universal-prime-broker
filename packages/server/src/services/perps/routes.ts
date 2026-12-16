@@ -9,23 +9,23 @@ import type { DerivativesLoader } from "@upb/coingecko/endpoints/derivatives";
 import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route } from "../../http/types";
 import type { PerpsAccountLoader } from "./account";
+import type { PerpsOrderbookHub } from "./book-hub";
 import type { PerpsBookStreamService } from "./book-stream";
-import {
-  annotateMarketsWithCexEdge,
-  annotatePreviewsWithCexEdge,
-  loadCexSnapshot,
-} from "./cex-basis";
-import { rankAndAnnotatePreviews, summarizeGuardrails, validatePerpsOrder } from "./guardrails";
+import { annotateMarketsWithCexEdge, loadCexSnapshot } from "./cex-basis";
 import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import type { L2PerpsVenueId, PerpsOrderbookLoader } from "./orderbook";
-import { AccountQuerySchema, BookQuerySchema, PreviewBodySchema } from "./route-schemas";
+import { evaluatePerpsPreview, type PerpsPreviewStreamService } from "./preview-stream";
+import {
+  AccountQuerySchema,
+  BookQuerySchema,
+  PreviewBodySchema,
+  PreviewQuerySchema,
+} from "./route-schemas";
 import {
   ALL_PERPS_VENUES,
   PERPS_VENUE_ACTIONS,
   type PerpsMarket,
   type PerpsOrderInput,
-  type PerpsOrderPreview,
-  type PerpsRefusalCode,
   type PerpsVenueId,
 } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
@@ -35,6 +35,7 @@ export const PERPS_BOOK_PATH = "/api/v1/perps/book";
 export const PERPS_BOOK_STREAM_PATH = "/api/v1/perps/book/stream";
 export const PERPS_ACCOUNT_PATH = "/api/v1/perps/account";
 export const PERPS_PREVIEW_PATH = "/api/v1/perps/preview";
+export const PERPS_PREVIEW_STREAM_PATH = "/api/v1/perps/preview/stream";
 
 const MAX_BODY_BYTES = 2_048;
 
@@ -42,7 +43,9 @@ export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly orderbook?: PerpsOrderbookLoader;
+  readonly bookHub?: PerpsOrderbookHub;
   readonly bookStream?: PerpsBookStreamService;
+  readonly previewStream?: PerpsPreviewStreamService;
   readonly account?: PerpsAccountLoader;
   readonly derivatives?: DerivativesLoader;
 }
@@ -125,67 +128,30 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
     cache: "no-store",
     deadlineMs: 6_000,
     async handler(ctx) {
-      const config = resolvePerpsConfig(deps.config);
-      if (!config.perpsEnabled) return errorOf("unavailable", { reason: "perps_disabled" });
-      const targetVenues = ctx.body.venue !== undefined ? [ctx.body.venue] : config.allowedVenues;
-      if (ctx.body.venue !== undefined && !config.allowedVenues.includes(ctx.body.venue)) {
-        return errorOf("policy_refused", {
-          code: "venue_not_allowed",
-          reason: `Venue '${ctx.body.venue}' is not enabled`,
-        });
-      }
-      if (targetVenues.length === 0) {
-        return errorOf("policy_refused", {
-          code: "venue_not_allowed",
-          reason: "No perpetuals venues are currently enabled",
-        });
-      }
-
-      const [results, cex] = await Promise.all([
-        deps.venues.listAll(ctx.signal, targetVenues),
-        loadCexSnapshot(deps.derivatives, ctx.now),
-      ]);
-      const matching: PerpsMarket[] = [];
-      let venueSuccesses = 0;
-      for (const r of results) {
-        if (!r.ok) continue;
-        venueSuccesses++;
-        for (const m of r.markets) {
-          if (m.symbol === ctx.body.symbol) matching.push(m);
-        }
-      }
-
-      if (venueSuccesses === 0) {
-        return errorOf("upstream_unavailable", { reason: "all_perps_venues_unavailable" });
-      }
-      if (matching.length === 0) return errorOf("not_found", { reason: "market_not_found" });
-
-      const valid: PerpsOrderPreview[] = [];
-      const refusals: { venue: PerpsVenueId; code: PerpsRefusalCode; reason: string }[] = [];
-      for (const market of matching) {
-        const res = validatePerpsOrder(ctx.body, market, config, ctx.now);
-        if (res.ok) valid.push(res.preview);
-        else refusals.push({ venue: market.venue, code: res.code, reason: res.reason });
-      }
-
-      const ranked = rankAndAnnotatePreviews(valid);
-      const previews =
-        cex.observedAt !== null
-          ? annotatePreviewsWithCexEdge(ranked, cex.tickers, cex.observedAt, ctx.now)
-          : ranked;
-      if (previews.length === 0 && refusals[0] !== undefined) {
-        return errorOf("policy_refused", { code: refusals[0].code, reason: refusals[0].reason });
-      }
-
-      return json(
-        { previews, refusals, guardrails: summarizeGuardrails(config), observedAt: ctx.now },
-        200,
-        "no-store",
-      );
+      const res = await evaluatePerpsPreview(deps, ctx.body, ctx.now, ctx.signal);
+      if (!res.ok) return errorOf(res.kind, res.detail);
+      return json(res.payload, 200, "no-store");
     },
   };
 
   const routes: AnyRoute[] = [marketsRoute, previewRoute];
+
+  if (deps.previewStream !== undefined) {
+    const previewStream = deps.previewStream;
+    const previewStreamRoute: Route<PerpsOrderInput, unknown, Response> = {
+      method: "GET",
+      path: PERPS_PREVIEW_STREAM_PATH,
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 20 } },
+      query: PreviewQuerySchema,
+      cache: "no-store",
+      deadlineMs: 5_000,
+      async handler(ctx) {
+        return previewStream.stream(ctx, ctx.query);
+      },
+    };
+    routes.push(previewStreamRoute);
+  }
 
   if (deps.orderbook !== undefined) {
     const loader = deps.orderbook;

@@ -9,7 +9,12 @@ import type { Wallet } from "@upb/core/model/amount";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WalletSigner } from "../../lib/wallet/signing";
 import { clampLeverage, LEVERAGE_MIN } from "./LeverageControl";
-import { executePerpAction, fetchPerpsPreview, type PerpExecState } from "./perp-exec";
+import { executePerpAction, type PerpExecState } from "./perp-exec";
+import {
+  isPositiveDecimalInput,
+  pickSelectedPerpVenue,
+  subscribePerpsPreviewStream,
+} from "./perp-preview-stream";
 import {
   canExecutePerpsAction,
   fetchPerpsMarketsCached,
@@ -38,6 +43,7 @@ export interface PerpTradeState {
   readonly refusals: readonly { readonly venue: PerpsVenueId; readonly reason: string }[];
   readonly guardrails: PerpsGuardrailsView | null;
   readonly loading: boolean;
+  readonly live: boolean;
   readonly error: string | null;
   readonly positions: readonly PerpsPositionItem[];
   readonly execState: PerpExecState;
@@ -48,8 +54,6 @@ export interface PerpTradeState {
   readonly closePosition: (pos: PerpsPositionItem) => void;
   readonly dismissExec: () => void;
 }
-
-const VALID_DECIMAL = /^\d{1,8}(\.\d{1,4})?$/;
 
 export function usePerpTrade(
   tokenSymbol: string,
@@ -63,31 +67,31 @@ export function usePerpTrade(
   const [markets, setMarkets] = useState<readonly PerpsMarketItem[]>([]);
   const [maxLeverage, setMaxLeverage] = useState(LEVERAGE_MIN);
   const [leverage, setLeverageState] = useState(LEVERAGE_MIN);
-  const [collateralUsd, setCollateralUsd] = useState("100");
+  const [collateralUsd, setCollateralUsd] = useState("");
   const [selectedVenue, setSelectedVenue] = useState<PerpsVenueId | null>(null);
   const [previews, setPreviews] = useState<readonly PerpsPreviewItem[]>([]);
   const [refusals, setRefusals] = useState<readonly { venue: PerpsVenueId; reason: string }[]>([]);
   const [guardrails, setGuardrails] = useState<PerpsGuardrailsView | null>(null);
   const [loading, setLoading] = useState(false);
+  const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [positions, setPositions] = useState<readonly PerpsPositionItem[]>([]);
   const [execState, setExecState] = useState<PerpExecState>({ phase: "idle" });
   const [nonce, setNonce] = useState(0);
   const [positionsNonce, setPositionsNonce] = useState(0);
   const delayedRefreshRef = useRef<number | null>(null);
-
   const schedulePositionsRefresh = useCallback(() => {
     setPositionsNonce((n) => n + 1);
     if (typeof window === "undefined") return;
     if (delayedRefreshRef.current !== null) window.clearTimeout(delayedRefreshRef.current);
     delayedRefreshRef.current = window.setTimeout(() => setPositionsNonce((n) => n + 1), 3_500);
   }, []);
-
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (delayedRefreshRef.current !== null) window.clearTimeout(delayedRefreshRef.current);
-    };
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
@@ -121,54 +125,50 @@ export function usePerpTrade(
 
   useEffect(() => {
     const clean = collateralUsd.trim();
-    if (
-      nonce < 0 ||
-      leverage <= LEVERAGE_MIN ||
-      !VALID_DECIMAL.test(clean) ||
-      /^0+(\.0+)?$/.test(clean)
-    ) {
+    if (nonce < 0 || leverage <= LEVERAGE_MIN || !isPositiveDecimalInput(clean)) {
       setPreviews([]);
       setRefusals([]);
       setError(null);
       setLoading(false);
+      setLive(false);
       return;
     }
 
-    const controller = new AbortController();
+    let stopStream: (() => void) | null = null;
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
-      fetchPerpsPreview(
+      stopStream = subscribePerpsPreviewStream(
         { symbol: perpSymbol, side: perpSide, collateralUsd: clean, leverage },
-        controller.signal,
-      )
-        .then((payload) => {
-          if (controller.signal.aborted) return;
-          setPreviews(payload.previews);
-          setRefusals(payload.refusals);
-          setGuardrails(payload.guardrails);
-          if (payload.guardrails.maxLeverage != null && leverage > payload.guardrails.maxLeverage) {
-            setLeverageState(clampLeverage(leverage, payload.guardrails.maxLeverage));
-          }
-          const bestExec = payload.previews.find((p) => canExecutePerpsAction(p.venue, "open", p));
-          setSelectedVenue((prev) =>
-            prev && payload.previews.some((p) => p.venue === prev)
-              ? prev
-              : (bestExec?.venue ?? payload.previews[0]?.venue ?? null),
-          );
-          setLoading(false);
-        })
-        .catch((err: unknown) => {
-          if (controller.signal.aborted) return;
-          setError(err instanceof Error ? err.message : "Perp preview failed");
-          setPreviews([]);
-          setLoading(false);
-        });
-    }, 240);
+        {
+          onLiveChange: setLive,
+          onPreview(payload) {
+            setPreviews(payload.previews);
+            setRefusals(payload.refusals);
+            setGuardrails(payload.guardrails);
+            if (
+              payload.guardrails.maxLeverage != null &&
+              leverage > payload.guardrails.maxLeverage
+            ) {
+              setLeverageState(clampLeverage(leverage, payload.guardrails.maxLeverage));
+            }
+            setSelectedVenue((prev) => pickSelectedPerpVenue(prev, payload.previews));
+            setError(null);
+            setLoading(false);
+          },
+          onError(message) {
+            setError(message);
+            setPreviews([]);
+            setLoading(false);
+          },
+        },
+      );
+    }, 200);
 
     return () => {
       window.clearTimeout(timer);
-      controller.abort();
+      stopStream?.();
+      setLive(false);
     };
   }, [leverage, collateralUsd, perpSymbol, perpSide, nonce]);
 
@@ -197,7 +197,7 @@ export function usePerpTrade(
   const submitOrder = useCallback(() => {
     const active = previews.find((p) => p.venue === selectedVenue) ?? previews[0] ?? null;
     const clean = collateralUsd.trim();
-    if (busy || signer === null || active === null || !VALID_DECIMAL.test(clean)) return;
+    if (busy || signer === null || active === null || !isPositiveDecimalInput(clean)) return;
     if (!canExecutePerpsAction(active.venue, "open", active)) return;
     void executePerpAction(
       {
@@ -211,9 +211,7 @@ export function usePerpTrade(
       },
       signer,
       setExecState,
-    ).then((res) => {
-      if (res !== null) schedulePositionsRefresh();
-    });
+    ).then((res) => res !== null && schedulePositionsRefresh());
   }, [
     busy,
     signer,
@@ -228,16 +226,19 @@ export function usePerpTrade(
 
   const runMarginAction = useCallback(
     (venue: PerpsVenueId, action: "deposit" | "withdraw") => {
-      if (busy || signer === null || !canExecutePerpsAction(venue, action)) return;
       const clean = collateralUsd.trim();
-      if (!VALID_DECIMAL.test(clean) || /^0+(\.0+)?$/.test(clean)) return;
+      if (
+        busy ||
+        signer === null ||
+        !canExecutePerpsAction(venue, action) ||
+        !isPositiveDecimalInput(clean)
+      )
+        return;
       void executePerpAction(
         { venue, action, symbol: perpSymbol, collateralUsd: clean, wallet: signer.address },
         signer,
         setExecState,
-      ).then((res) => {
-        if (res !== null) schedulePositionsRefresh();
-      });
+      ).then((res) => res !== null && schedulePositionsRefresh());
     },
     [busy, signer, collateralUsd, perpSymbol, schedulePositionsRefresh],
   );
@@ -265,9 +266,7 @@ export function usePerpTrade(
         },
         signer,
         setExecState,
-      ).then((res) => {
-        if (res !== null) schedulePositionsRefresh();
-      });
+      ).then((res) => res !== null && schedulePositionsRefresh());
     },
     [busy, signer, schedulePositionsRefresh],
   );
@@ -286,6 +285,7 @@ export function usePerpTrade(
     refusals,
     guardrails,
     loading,
+    live,
     error,
     positions,
     execState,

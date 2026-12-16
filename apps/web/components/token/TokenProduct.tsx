@@ -44,9 +44,8 @@ export interface TokenProductProps {
 
 function focusTradePanel(): void {
   const panel = document.getElementById("trade-panel");
-  if (!panel) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  panel.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  panel?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
 }
 
 /** Unified Spot & Perp token terminal: header+chart (+ split orderbook), offers, tabs, BuyBox, rail. */
@@ -99,6 +98,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         refusals: perp.refusals,
         markets: perp.markets,
         loading: perp.loading,
+        live: perp.live,
         error: perp.error,
         selectedVenue: perp.selectedVenue,
         onSelectVenue: perp.setSelectedVenue,

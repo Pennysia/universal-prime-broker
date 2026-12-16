@@ -9,6 +9,7 @@
  * with an explicit status message when unavailable.
  */
 
+import { useEffect, useMemo, useState } from "react";
 import { formatCompact, formatUsd } from "../../../lib/market/catalog";
 import {
   type RowFlashToken,
@@ -20,6 +21,25 @@ import styles from "./Depth.module.css";
 import type { OrderbookLevel, OrderbookResponse } from "./types";
 
 const VISIBLE_LEVELS = 9;
+
+type BookVenueFilter =
+  | "all"
+  | "pacifica"
+  | "phoenix"
+  | "bulk"
+  | "hyperliquid"
+  | "aster"
+  | "backpack";
+
+const BOOK_VENUES: readonly (readonly [BookVenueFilter, string])[] = [
+  ["all", "All"],
+  ["pacifica", "Pacifica"],
+  ["phoenix", "Phoenix"],
+  ["bulk", "Bulk"],
+  ["hyperliquid", "Hyperliquid"],
+  ["aster", "Aster"],
+  ["backpack", "Backpack"],
+];
 
 export interface TokenOrderbookProps {
   readonly mint: string;
@@ -121,14 +141,30 @@ function LevelRow({
 }
 
 export function TokenOrderbook({ mint, symbol, open, initialData = null }: TokenOrderbookProps) {
-  const encodedMint = encodeURIComponent(mint);
+  const [venueFilter, setVenueFilter] = useState<BookVenueFilter>("all");
+  const [l2Capable, setL2Capable] = useState<boolean>(initialData?.mode === "l2");
+
+  const { streamUrl, pollUrl } = useMemo(() => {
+    const encodedMint = encodeURIComponent(mint);
+    const qs = venueFilter !== "all" ? `?venue=${encodeURIComponent(venueFilter)}` : "";
+    return {
+      streamUrl: `/api/v1/tokens/${encodedMint}/orderbook/stream${qs}`,
+      pollUrl: `/api/v1/tokens/${encodedMint}/orderbook${qs}`,
+    };
+  }, [mint, venueFilter]);
+
+  const skipNetwork = initialData !== null && venueFilter === "all";
   const { data, loading, error, live, diff } = useOrderbookStream<OrderbookResponse>({
-    streamUrl: `/api/v1/tokens/${encodedMint}/orderbook/stream`,
-    pollUrl: `/api/v1/tokens/${encodedMint}/orderbook`,
+    streamUrl,
+    pollUrl,
     open,
-    initialData,
-    skipNetwork: initialData !== null,
+    initialData: skipNetwork ? initialData : null,
+    skipNetwork,
   });
+
+  useEffect(() => {
+    if (data?.mode === "l2") setL2Capable(true);
+  }, [data?.mode]);
 
   if (!open) return null;
 
@@ -139,9 +175,26 @@ export function TokenOrderbook({ mint, symbol, open, initialData = null }: Token
   const maxBid = bids.reduce((acc, lvl) => Math.max(lvl.total, acc), 0);
   const maxTotal = Math.max(maxAsk, maxBid, 1);
   const hasLevels = asks.length > 0 || bids.length > 0;
+  const showVenueBar = l2Capable || data?.mode === "l2" || venueFilter !== "all";
 
   return (
     <aside className={styles["obPane"]} aria-label={`${symbol} live orderbook`}>
+      {showVenueBar ? (
+        <fieldset className={styles["obVenueBar"]} aria-label="Orderbook venue">
+          {BOOK_VENUES.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={cx(styles["obVenueBtn"], venueFilter === key && styles["obVenueBtnOn"])}
+              aria-pressed={venueFilter === key}
+              onClick={() => setVenueFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+
       <div className={styles["obCols"]} aria-hidden="true">
         <span>Price</span>
         <span className={styles["obEnd"]}>Amount {symbol}</span>

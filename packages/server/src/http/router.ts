@@ -112,6 +112,7 @@ function isGeoGatedPath(path: string): boolean {
     path === "/api/v1/orders" ||
     path.startsWith("/api/v1/orders/") ||
     path === "/api/v1/perps/preview" ||
+    path === "/api/v1/perps/preview/stream" ||
     path === "/api/v1/perps/orders" ||
     path.startsWith("/api/v1/perps/orders/")
   );

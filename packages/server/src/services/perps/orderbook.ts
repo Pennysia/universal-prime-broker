@@ -1,8 +1,4 @@
-/**
- * Live L2 orderbook loader for perpetual venues (Pacifica, Phoenix Perps, Hyperliquid, Aster).
- * Strictly zero synthesized levels: fetches real L2 bids/asks, caches with short in-memory SWR
- * (`freshMs: 3_000, staleMs: 10_000`), and fails closed with empty sides and a reason on error.
- */
+/** Live L2 orderbook loader across all 6 perpetual venues (Pacifica, Phoenix, Bulk, Hyperliquid, Aster, Backpack). */
 import type { UnixMs } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import type { SwrCache, SwrCacheFactory } from "../../module";
@@ -51,12 +47,7 @@ export interface PerpsOrderbookResponse {
 }
 
 const SYMBOL_MAP: ReadonlyMap<string, string> = new Map(
-  (
-    "BONK:kBONK KBONK:kBONK PEPE:kPEPE KPEPE:kPEPE SHIB:kSHIB KSHIB:kSHIB " +
-    "CBBTC:BTC WBTC:BTC WETH:ETH WSOL:SOL NVDAX:NVDA TSLAX:TSLA GOOGLX:GOOGL " +
-    "METAX:META HOODX:HOOD CRCLX:CRCL MSTRX:MSTR QQQX:QQQ SPYX:SP500 " +
-    "GLDX:XAU SLVX:XAG SKHY:SKHYNIX"
-  )
+  "BONK:kBONK KBONK:kBONK PEPE:kPEPE KPEPE:kPEPE SHIB:kSHIB KSHIB:kSHIB CBBTC:BTC WBTC:BTC WETH:ETH WSOL:SOL NVDAX:NVDA TSLAX:TSLA GOOGLX:GOOGL METAX:META HOODX:HOOD CRCLX:CRCL MSTRX:MSTR QQQX:QQQ SPYX:SP500 GLDX:XAU SLVX:XAG SKHY:SKHYNIX"
     .split(" ")
     .map((p) => p.split(":") as [string, string]),
 );
@@ -78,15 +69,15 @@ const nonEmpty = (b: ParsedL2Book | null): ParsedL2Book | null =>
 function buildSide(levels: readonly RawBookLevel[], desc: boolean): PerpsBookLevel[] {
   const byPrice = new Map<number, number>();
   for (const lv of levels) byPrice.set(lv.price, (byPrice.get(lv.price) ?? 0) + lv.size);
-  const sorted = [...byPrice.entries()]
-    .sort((a, b) => (desc ? b[0] - a[0] : a[0] - b[0]))
-    .slice(0, MAX_LEVELS);
   let cumulative = 0;
-  return sorted.map(([price, size]) => {
-    const cleanSize = roundClean(size);
-    cumulative = roundClean(cumulative + cleanSize);
-    return { price, size: cleanSize, total: cumulative };
-  });
+  return [...byPrice.entries()]
+    .sort((a, b) => (desc ? b[0] - a[0] : a[0] - b[0]))
+    .slice(0, MAX_LEVELS)
+    .map(([price, size]) => {
+      const cleanSize = roundClean(size);
+      cumulative = roundClean(cumulative + cleanSize);
+      return { price, size: cleanSize, total: cumulative };
+    });
 }
 
 const PARSERS: Readonly<Record<L2PerpsVenueId, (j: unknown) => ParsedL2Book | null>> = {
@@ -97,7 +88,6 @@ const PARSERS: Readonly<Record<L2PerpsVenueId, (j: unknown) => ParsedL2Book | nu
   aster: parseAsterBook,
   backpack: parseBackpackBook,
 };
-
 export function consolidateBooks(
   symbol: string,
   books: readonly { venue: L2PerpsVenueId; book: ParsedL2Book }[],
@@ -134,7 +124,6 @@ export function consolidateBooks(
     reason: null,
   };
 }
-
 const emptyBook = (symbol: string, reason: string): PerpsOrderbookResponse => ({
   symbol,
   mode: "l2",
@@ -147,12 +136,11 @@ const emptyBook = (symbol: string, reason: string): PerpsOrderbookResponse => ({
   source: null,
   reason,
 });
-
 function createMemorySwr<V>(clock: Clock, maxAge: number): SwrCache<V> {
   const store = new Map<string, { value: V; storedAt: number }>();
-  const fresh = (key: string) => {
-    const hit = store.get(key);
-    return hit !== undefined && clock.now() - hit.storedAt < maxAge ? hit.value : undefined;
+  const fresh = (k: string) => {
+    const hit = store.get(k);
+    return hit && clock.now() - hit.storedAt < maxAge ? hit.value : undefined;
   };
   return {
     async get(key, load) {
@@ -175,6 +163,10 @@ export interface PerpsOrderbookOptions {
     symbol: string,
     venue?: L2PerpsVenueId,
   ) => PerpsOrderbookResponse | null;
+  readonly getLiveVenueBook?: (
+    symbol: string,
+    venue: L2PerpsVenueId,
+  ) => { readonly book: ParsedL2Book; readonly observedAt: UnixMs } | null;
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
@@ -190,6 +182,11 @@ export interface PerpsOrderbookLoader {
     venue?: L2PerpsVenueId,
     signal?: AbortSignal,
   ): Promise<PerpsOrderbookResponse>;
+  loadRawVenues?(
+    symbol: string,
+    venues: readonly L2PerpsVenueId[],
+    signal?: AbortSignal,
+  ): Promise<readonly { readonly venue: L2PerpsVenueId; readonly book: ParsedL2Book }[]>;
 }
 
 export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): PerpsOrderbookLoader {
@@ -215,31 +212,24 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
     try {
       const headers: Record<string, string> = { accept: "application/json" };
       const enc = encodeURIComponent(symbol);
-      let init: RequestInit = { headers, signal };
-      let url: string;
-      if (venue === "hyperliquid") {
-        url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
-        headers["content-type"] = "application/json";
-        init = {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ type: "l2Book", coin: symbol }),
-          signal,
-        };
-      } else if (venue === "pacifica") {
-        url = `${options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL}/book?symbol=${enc}`;
-      } else if (venue === "phoenix") {
-        url = `${options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL}/v1/view/orderbook/${enc}`;
-      } else if (venue === "bulk") {
-        const coin = encodeURIComponent(bulkBookSymbol(symbol));
-        url = `${options.bulkBaseUrl ?? BULK_BASE_URL}/l2book?type=l2book&coin=${coin}`;
-      } else if (venue === "backpack") {
-        const sym = encodeURIComponent(backpackBookSymbol(symbol));
-        url = `${options.backpackBaseUrl ?? BACKPACK_BASE_URL}/depth?symbol=${sym}`;
-      } else {
-        const sym = encodeURIComponent(asterBookSymbol(symbol));
-        url = `${options.asterBaseUrl ?? ASTER_BASE_URL}/fapi/v1/depth?symbol=${sym}&limit=20`;
-      }
+      const urlByVenue: Record<L2PerpsVenueId, string> = {
+        hyperliquid: options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL,
+        pacifica: `${options.pacificaBaseUrl ?? PACIFICA_BOOK_BASE_URL}/book?symbol=${enc}`,
+        phoenix: `${options.phoenixBaseUrl ?? PHOENIX_BOOK_BASE_URL}/v1/view/orderbook/${enc}`,
+        bulk: `${options.bulkBaseUrl ?? BULK_BASE_URL}/l2book?type=l2book&coin=${encodeURIComponent(bulkBookSymbol(symbol))}`,
+        backpack: `${options.backpackBaseUrl ?? BACKPACK_BASE_URL}/depth?symbol=${encodeURIComponent(backpackBookSymbol(symbol))}`,
+        aster: `${options.asterBaseUrl ?? ASTER_BASE_URL}/fapi/v1/depth?symbol=${encodeURIComponent(asterBookSymbol(symbol))}&limit=20`,
+      };
+      const init: RequestInit =
+        venue === "hyperliquid"
+          ? {
+              method: "POST",
+              headers: { ...headers, "content-type": "application/json" },
+              body: JSON.stringify({ type: "l2Book", coin: symbol }),
+              signal,
+            }
+          : { headers, signal };
+      const url = urlByVenue[venue];
       const res =
         venue === "pacifica"
           ? await fetchPacifica(options.fetchFn, url, init, options.pacificaApiKey)
@@ -257,13 +247,20 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
       const symbol = normalizeBookSymbol(rawSymbol);
       if (symbol === null) return emptyBook(rawSymbol, "invalid_symbol");
       if (signal?.aborted) return emptyBook(symbol, "no_orderbook");
-      const warm = options.getLiveSnapshot?.(symbol, venue) ?? null;
-      if (warm !== null) return warm;
+      if (venue !== undefined) {
+        const warm = options.getLiveSnapshot?.(symbol, venue) ?? null;
+        if (warm !== null) return warm;
+      }
       const key = `${venue ?? "all"}:${symbol}`;
       const shared = cache.get(key, async (cacheSignal) => {
         const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;
         const settled = await Promise.all(
-          targets.map(async (v) => ({ venue: v, book: await fetchOne(v, symbol, cacheSignal) })),
+          targets.map(async (v) => ({
+            venue: v,
+            book:
+              options.getLiveVenueBook?.(symbol, v)?.book ??
+              (await fetchOne(v, symbol, cacheSignal)),
+          })),
         );
         const valid = settled.filter(
           (e): e is { venue: L2PerpsVenueId; book: ParsedL2Book } => e.book !== null,
@@ -271,22 +268,31 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
         if (valid.length === 0) throw new Error("no_orderbook");
         return consolidateBooks(symbol, valid, options.clock.now());
       });
-      if (signal === undefined) {
-        return shared.catch(() => emptyBook(symbol, "no_orderbook"));
-      }
+      if (signal === undefined) return shared.catch(() => emptyBook(symbol, "no_orderbook"));
       let onAbort: (() => void) | null = null;
-      try {
-        return await new Promise<PerpsOrderbookResponse>((resolve, reject) => {
-          onAbort = () => reject(new Error("aborted"));
-          signal.addEventListener("abort", onAbort, { once: true });
-          shared.then(resolve, reject);
+      return new Promise<PerpsOrderbookResponse>((resolve, reject) => {
+        onAbort = () => reject(new Error("aborted"));
+        signal.addEventListener("abort", onAbort, { once: true });
+        shared.then(resolve, reject);
+      })
+        .catch(() => {
+          void shared.catch(() => {});
+          return emptyBook(symbol, "no_orderbook");
+        })
+        .finally(() => {
+          if (onAbort !== null) signal.removeEventListener("abort", onAbort);
         });
-      } catch {
-        void shared.catch(() => {});
-        return emptyBook(symbol, "no_orderbook");
-      } finally {
-        if (onAbort !== null) signal.removeEventListener("abort", onAbort);
-      }
+    },
+    async loadRawVenues(rawSymbol, venues, signal) {
+      const symbol = normalizeBookSymbol(rawSymbol);
+      if (symbol === null || signal?.aborted || venues.length === 0) return [];
+      const sig = signal ?? new AbortController().signal;
+      const settled = await Promise.all(
+        venues.map(async (v) => ({ venue: v, book: await fetchOne(v, symbol, sig) })),
+      );
+      return settled.filter(
+        (e): e is { venue: L2PerpsVenueId; book: ParsedL2Book } => e.book !== null,
+      );
     },
   };
 }

@@ -88,7 +88,26 @@ export function resolvePerpSymbol(tokenSymbol: string | null): string | null {
   return TOKEN_TO_PERP_SYMBOL[tokenSymbol.trim().toUpperCase()] ?? null;
 }
 
-export type ExternalL2Loader = (symbol: string, signal?: AbortSignal) => Promise<OrderbookResponse>;
+export type ExternalL2Loader = (
+  symbol: string,
+  signal?: AbortSignal,
+  venue?: string,
+) => Promise<OrderbookResponse>;
+
+const L2_BOOK_VENUES = new Set(["pacifica", "phoenix", "bulk", "hyperliquid", "aster", "backpack"]);
+
+/** Parses optional `?venue=` query param for `/api/v1/tokens/:mint/orderbook*`. */
+export const TokenBookVenueQuerySchema: import("../../http/types").Schema<{ venue?: string }> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) return { ok: true, value: {} };
+    const raw = (input as Record<string, unknown>)["venue"];
+    if (raw === undefined || raw === "") return { ok: true, value: {} };
+    if (typeof raw !== "string" || !L2_BOOK_VENUES.has(raw)) {
+      return { ok: false, issues: ["venue must be a supported L2 venue"] };
+    }
+    return { ok: true, value: { venue: raw } };
+  },
+};
 
 export interface TokenOrderbookDeps {
   readonly tokens?: readonly TokenInfo[];
@@ -97,7 +116,7 @@ export interface TokenOrderbookDeps {
 }
 
 export interface TokenOrderbookLoader {
-  load(mint: Mint, signal?: AbortSignal): Promise<OrderbookResponse>;
+  load(mint: Mint, signal?: AbortSignal, venue?: string): Promise<OrderbookResponse>;
 }
 
 function roundClean(value: number): number {
@@ -127,14 +146,17 @@ export function createTokenOrderbookLoader(deps: TokenOrderbookDeps): TokenOrder
   }
 
   return {
-    async load(mint, signal) {
+    async load(mint, signal, venue) {
       const token = byMint.get(mint) ?? null;
       const perpSymbol = resolvePerpSymbol(token?.symbol ?? null);
 
       if (perpSymbol !== null && deps.loadL2Book !== undefined) {
-        const l2 = await deps.loadL2Book(perpSymbol, signal);
+        const l2 = await deps.loadL2Book(perpSymbol, signal, venue);
         if (l2.source !== null && (l2.bids.length > 0 || l2.asks.length > 0)) {
           return { ...l2, mint };
+        }
+        if (venue !== undefined) {
+          return emptyOrderbook(mint, perpSymbol, "no_orderbook");
         }
       }
 

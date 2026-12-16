@@ -18,6 +18,7 @@ export interface PerpOffersTableProps {
   readonly refusals?: readonly { readonly venue: PerpsVenueId; readonly reason: string }[];
   readonly markets?: readonly PerpsMarketItem[];
   readonly loading: boolean;
+  readonly live?: boolean;
   readonly error: string | null;
   readonly selectedVenue: PerpsVenueId | null;
   readonly onSelectVenue?: ((venue: PerpsVenueId) => void) | undefined;
@@ -38,6 +39,7 @@ export function PerpOffersTable({
   refusals = [],
   markets = [],
   loading,
+  live = false,
   error,
   selectedVenue,
   onSelectVenue,
@@ -61,7 +63,10 @@ export function PerpOffersTable({
           <h2 className={styles["title"]}>Available perp offers ({previews.length})</h2>
         )}
         <div className={styles["refreshRow"]}>
-          <span>{loading ? "Quoting venues…" : "Live venue comparison"}</span>
+          <span className={styles["liveStatus"]}>
+            {live ? <span className={styles["liveDot"]} aria-hidden="true" /> : null}
+            {loading ? "Quoting venues…" : live ? "Live streaming" : "Live venue comparison"}
+          </span>
           {onRefresh ? (
             <button
               type="button"
@@ -82,7 +87,7 @@ export function PerpOffersTable({
       ) : previews.length === 0 ? (
         <p className={styles["empty"]}>
           {loading
-            ? "Comparing Pacifica, Phoenix Perps, and Jupiter Perps…"
+            ? "Comparing Pacifica, Bulk, GMTrade, Jupiter Perps, and omnichain venues…"
             : "Enter a USDC margin amount in the trade box to compare live perp venues."}
         </p>
       ) : (
