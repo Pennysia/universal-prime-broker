@@ -65,6 +65,38 @@ describe("endpoints/rwas", () => {
     expect(parseRwaMarkets({ bad: true }, unixMs(1))).toBeNull();
   });
 
+  it("parses live CoinGecko /rwas/markets schema with asset_type and tokenized_market_data", () => {
+    const livePayload = [
+      {
+        id: "gold",
+        symbol: "xau",
+        name: "Gold",
+        asset_type: "commodity",
+        image: "https://coin-images.coingecko.com/rwas/images/1/large/gold.png",
+        tokenized_market_data: {
+          current_price: 3646.04,
+          market_cap: 5_154_135_031,
+          total_volume: 194_294_366,
+          price_change_percentage_24h: -0.91069,
+          last_updated: "2026-12-16T11:40:30Z",
+        },
+      },
+    ];
+    const parsed = parseRwaMarkets(livePayload, unixMs(1_797_000_000_000));
+    expect(parsed?.markets).toHaveLength(1);
+    expect(parsed?.markets[0]).toMatchObject({
+      id: "gold",
+      symbol: "XAU",
+      name: "Gold",
+      assetClass: "commodity",
+      priceUsd: 3646.04,
+      marketCapUsd: 5_154_135_031,
+      volume24hUsd: 194_294_366,
+      change24hPct: -0.91069,
+      lastUpdated: unixMs(Date.parse("2026-12-16T11:40:30Z")),
+    });
+  });
+
   it("caches in memory for 30 minutes and deduplicates concurrent loads", async () => {
     const req = rwaMarketsRequest();
     expect(req.path).toBe("/rwas/markets");

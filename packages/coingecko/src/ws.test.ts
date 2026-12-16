@@ -155,6 +155,25 @@ describe("createCgWebSocket", () => {
     expect(ws.state().status).toBe("open");
     expect(ws.state().activeSubscriptions).toEqual({ C1: 1, G1: 1, G2: 1, G4: 1 });
 
+    // ActionCable requires waiting for confirm_subscription before sending command:"message".
+    expect(sock?.sent.every((f) => f.includes('"command":"subscribe"'))).toBe(true);
+    expect(sock?.sent.some((f) => f.includes('"command":"message"'))).toBe(false);
+
+    for (const chName of [
+      "CGSimplePrice",
+      "OnchainSimpleTokenPrice",
+      "OnchainTrade",
+      "OnchainNewToken",
+    ]) {
+      sock?.emitMessage(
+        JSON.stringify({
+          type: "confirm_subscription",
+          identifier: JSON.stringify({ channel: chName }),
+        }),
+      );
+    }
+    expect(sock?.sent.filter((f) => f.includes('"command":"message"'))).toHaveLength(4);
+
     // Dispatch events across all 4 channels.
     sock?.emitMessage(
       JSON.stringify({

@@ -91,20 +91,26 @@ export function parseRwaMarkets(json: unknown, observedAt: UnixMs): RwaMarketsDa
     const symbol = str(item?.["symbol"]);
     const name = str(item?.["name"]);
     if (item === null || id === null || symbol === null || name === null) continue;
+    const tmd = rec(item["tokenized_market_data"]);
     markets.push({
       id,
       symbol: symbol.toUpperCase(),
       name,
-      assetClass: str(item["asset_class"]) ?? str(item["category"]),
+      assetClass: str(item["asset_type"]) ?? str(item["asset_class"]) ?? str(item["category"]),
       issuer: str(item["issuer"]) ?? str(item["platform"]),
       chain: str(item["chain"]) ?? str(item["network"]),
       logoUrl: cgLogoUrl(item["image"]),
-      priceUsd: pos(item["current_price"]) ?? pos(item["price_usd"]),
-      marketCapUsd: nonNeg(item["market_cap"]) ?? nonNeg(item["market_cap_usd"]),
-      volume24hUsd: nonNeg(item["total_volume"]) ?? nonNeg(item["volume_24h_usd"]),
-      change24hPct: num(item["price_change_percentage_24h"]),
+      priceUsd: pos(tmd?.["current_price"]) ?? pos(item["current_price"]) ?? pos(item["price_usd"]),
+      marketCapUsd:
+        nonNeg(tmd?.["market_cap"]) ?? nonNeg(item["market_cap"]) ?? nonNeg(item["market_cap_usd"]),
+      volume24hUsd:
+        nonNeg(tmd?.["total_volume"]) ??
+        nonNeg(item["total_volume"]) ??
+        nonNeg(item["volume_24h_usd"]),
+      change24hPct:
+        num(tmd?.["price_change_percentage_24h"]) ?? num(item["price_change_percentage_24h"]),
       yieldPct: num(item["apy"]) ?? num(item["yield_pct"]),
-      lastUpdated: parseIsoMs(item["last_updated"]),
+      lastUpdated: parseIsoMs(tmd?.["last_updated"]) ?? parseIsoMs(item["last_updated"]),
     });
   }
   markets.sort((a, b) => (b.marketCapUsd ?? -1) - (a.marketCapUsd ?? -1));

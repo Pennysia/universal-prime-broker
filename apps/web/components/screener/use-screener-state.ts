@@ -129,7 +129,7 @@ export function useScreenerState({
   const runCategoryPools = useCallback(
     (categoryId: string) =>
       fetchPoolList(
-        `/api/v1/market/onchain-categories?categoryId=${encodeURIComponent(categoryId)}`,
+        `/api/v1/market/onchain-categories?categoryId=${encodeURIComponent(categoryId)}&network=solana`,
         null,
       ),
     [fetchPoolList],

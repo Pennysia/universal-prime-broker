@@ -95,10 +95,14 @@ export function parseDerivativesUnderlyings(
     out.push({
       symbol: symbol.toUpperCase(),
       name: str(item["name"]) ?? symbol.toUpperCase(),
-      coinId: str(item["coin_id"]),
-      indexPriceUsd: pos(item["index_price_usd"]) ?? pos(item["price"]),
+      coinId: str(item["coin_id"]) ?? str(item["id"]),
+      indexPriceUsd:
+        pos(item["index_price_usd"]) ?? pos(item["current_price"]) ?? pos(item["price"]),
       openInterestUsd: nonNeg(item["open_interest_usd"]) ?? nonNeg(item["open_interest"]),
-      volume24hUsd: nonNeg(item["volume_24h_usd"]) ?? nonNeg(item["volume_24h"]),
+      volume24hUsd:
+        nonNeg(item["volume_24h_usd"]) ??
+        nonNeg(item["total_volume"]) ??
+        nonNeg(item["volume_24h"]),
       avgFundingRatePct: num(item["avg_funding_rate"]) ?? num(item["funding_rate"]),
       basisPct: num(item["basis"]),
       contractsCount: countRaw !== null && Number.isInteger(countRaw) ? countRaw : null,

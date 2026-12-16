@@ -32,6 +32,8 @@ export const LP_DRAIN_THRESHOLD_USD = 50_000;
 export const LP_FRESH_MS = 120_000;
 export const LP_STALE_MS = 300_000;
 
+/** Solana DEXes currently tracked by CoinGecko `/liquidity_events` (verified live 2026-12-16). */
+export const LP_TRACKED_DEXES: ReadonlySet<string> = new Set(["pumpswap", "meteora-damm-v2"]);
 const MAX_EVENTS_OUT = 30;
 const FUTURE_SKEW_MS = 60_000;
 
@@ -96,21 +98,19 @@ function emptySummary(): TokenLpSummary {
   };
 }
 
-function unavailableLp(
-  targetMint: Mint,
+const unavailableLp = (
+  mint: Mint,
   poolAddress: string | null,
   reason: string,
-): TokenLpResponse {
-  return {
-    mint: targetMint,
-    poolAddress,
-    events: [],
-    summary: emptySummary(),
-    source: null,
-    observedAt: null,
-    reason,
-  };
-}
+): TokenLpResponse => ({
+  mint,
+  poolAddress,
+  events: [],
+  summary: emptySummary(),
+  source: null,
+  observedAt: null,
+  reason,
+});
 
 /** Computes 24h LP flow summary and drain alert flag strictly from observed events. */
 export function summarizeLpEvents(
@@ -187,18 +187,16 @@ class LpLoadError extends Error {
   }
 }
 
-function toEventView(ev: SolanaLiquidityEvent): TokenLpEventView {
-  return {
-    id: ev.id,
-    kind: ev.kind,
-    blockTimestamp: ev.blockTimestamp,
-    txHash: ev.txHash,
-    txFromAddress: ev.txFromAddress,
-    baseTokenAmount: ev.baseTokenAmount,
-    quoteTokenAmount: ev.quoteTokenAmount,
-    volumeUsd: ev.volumeUsd,
-  };
-}
+const toEventView = (ev: SolanaLiquidityEvent): TokenLpEventView => ({
+  id: ev.id,
+  kind: ev.kind,
+  blockTimestamp: ev.blockTimestamp,
+  txHash: ev.txHash,
+  txFromAddress: ev.txFromAddress,
+  baseTokenAmount: ev.baseTokenAmount,
+  quoteTokenAmount: ev.quoteTokenAmount,
+  volumeUsd: ev.volumeUsd,
+});
 
 export function createTokenLpRoute(
   deps: TokenLpRouteDeps,
@@ -216,14 +214,19 @@ export function createTokenLpRoute(
     maxEntries: 200,
   });
 
-  async function resolvePool(targetMint: Mint): Promise<string | null> {
-    const pinned = pinnedByMint.get(targetMint);
-    if (pinned !== undefined) return pinned;
+  async function trackedFallbackPools(targetMint: Mint, exclude?: string): Promise<string[]> {
     const poolsLoader = deps.coingecko.tokenPools;
-    if (poolsLoader === undefined) return null;
+    if (poolsLoader === undefined) return [];
     const res = await poolsLoader(targetMint, "interactive").catch(() => null);
-    if (res === null || !res.ok) return null;
-    return pickBestPool(res.value);
+    if (res === null || !res.ok) return [];
+    const tracked = res.value
+      .filter((p) => p.address !== exclude && LP_TRACKED_DEXES.has(p.dex.toLowerCase()))
+      .sort((a, b) => Number(b.reserveUsd ?? 0) - Number(a.reserveUsd ?? 0))
+      .map((p) => p.address);
+    if (exclude !== undefined) return tracked.slice(0, 2);
+    const best = pickBestPool(res.value);
+    if (best !== null && !tracked.includes(best)) tracked.push(best);
+    return tracked.slice(0, 2);
   }
 
   return {
@@ -243,33 +246,42 @@ export function createTokenLpRoute(
       if (loader === undefined) {
         return json(unavailableLp(targetMint, null, "unavailable"), 200, "no-store");
       }
-
       try {
         return await swr.get(targetMint, async () => {
-          const poolAddress = await resolvePool(targetMint);
-          if (poolAddress === null) throw new LpLoadError("no_pool", null);
+          const pinned = pinnedByMint.get(targetMint);
+          const candidates =
+            pinned !== undefined ? [pinned] : await trackedFallbackPools(targetMint);
+          if (candidates.length === 0) throw new LpLoadError("no_pool", null);
 
-          const res = await loader(poolAddress, "interactive").catch(() => ({
-            ok: false as const,
-            reason: "unreachable" as const,
-            retryAt: null,
-          }));
-          if (!res.ok) throw new LpLoadError(res.reason, poolAddress);
-
-          const now = deps.clock.now();
-          const sorted = [...res.value.events]
-            .sort((a, b) => (b.blockTimestamp ?? 0) - (a.blockTimestamp ?? 0))
-            .slice(0, MAX_EVENTS_OUT);
-
-          return {
-            mint: targetMint,
-            poolAddress,
-            events: sorted.map(toEventView),
-            summary: summarizeLpEvents(res.value.events, now),
-            source: "coingecko",
-            observedAt: res.value.observedAt,
-            reason: null,
-          };
+          const firstPool = candidates[0] as string;
+          let triedPinnedFallback = false;
+          for (let idx = 0; idx < candidates.length; idx += 1) {
+            const poolAddress = candidates[idx] as string;
+            const res = await loader(poolAddress, "interactive").catch(() => ({
+              ok: false as const,
+              reason: "unreachable" as const,
+            }));
+            if (res.ok) {
+              const sorted = [...res.value.events]
+                .sort((a, b) => (b.blockTimestamp ?? 0) - (a.blockTimestamp ?? 0))
+                .slice(0, MAX_EVENTS_OUT);
+              return {
+                mint: targetMint,
+                poolAddress,
+                events: sorted.map(toEventView),
+                summary: summarizeLpEvents(res.value.events, deps.clock.now()),
+                source: "coingecko",
+                observedAt: res.value.observedAt,
+                reason: null,
+              };
+            }
+            if (res.reason !== "bad_response") throw new LpLoadError(res.reason, poolAddress);
+            if (pinned !== undefined && !triedPinnedFallback) {
+              triedPinnedFallback = true;
+              candidates.push(...(await trackedFallbackPools(targetMint, pinned)));
+            }
+          }
+          throw new LpLoadError("dex_unsupported", firstPool);
         });
       } catch (err) {
         if (err instanceof LpLoadError) {

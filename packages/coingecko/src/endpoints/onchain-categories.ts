@@ -40,13 +40,21 @@ export interface OnchainCategoryPool {
   readonly network: string | null;
   readonly dex: string | null;
   readonly priceUsd: number | null;
+  readonly change5mPct?: number | null;
+  readonly change1hPct?: number | null;
+  readonly change6hPct?: number | null;
   readonly change24hPct: number | null;
   readonly volume24hUsd: number | null;
   readonly reserveUsd: number | null;
   readonly fdvUsd: number | null;
+  readonly marketCapUsd?: number | null;
   readonly buys24h: number | null;
   readonly sells24h: number | null;
+  readonly buyers24h?: number | null;
+  readonly sellers24h?: number | null;
+  readonly poolCreatedAt?: string | null;
   readonly baseTokenMint: Mint | null;
+  readonly quoteTokenMint?: Mint | null;
 }
 
 export interface OnchainCategoryPoolsData {
@@ -96,7 +104,7 @@ function parseSolanaMint(v: unknown): Mint | null {
 export const onchainCategoriesRequest = (): CgCallRequest => ({
   host: "onchain",
   path: "/categories",
-  query: {},
+  query: { sort: "h24_volume_usd_desc" },
   endpoint: "CG onchain/categories",
 });
 
@@ -105,7 +113,7 @@ export function onchainCategoryPoolsRequest(categoryId: string): CgCallRequest {
   return {
     host: "onchain",
     path: `/categories/${category_id}/pools`,
-    query: {},
+    query: { sort: "h24_volume_usd_desc" },
     endpoint: "CG onchain/categories/{category_id}/pools",
   };
 }
@@ -164,19 +172,30 @@ export function parseOnchainCategoryPools(
     const itemId = str(item?.["id"]);
     const relNet = str(rec(rec(rels?.["network"])?.["data"])?.["id"]);
     const prefixNet = itemId?.includes("_") ? (itemId.split("_")[0] ?? null) : null;
+    const rawCreated = str(attrs?.["pool_created_at"]);
+    const poolCreatedAt =
+      rawCreated !== null && Number.isFinite(Date.parse(rawCreated)) ? rawCreated : null;
     pools.push({
       poolAddress,
       name,
       network: relNet ?? prefixNet,
       dex: str(rec(rec(rels?.["dex"])?.["data"])?.["id"]),
       priceUsd: pos(attrs?.["base_token_price_usd"]),
+      change5mPct: num(chg?.["m5"]),
+      change1hPct: num(chg?.["h1"]),
+      change6hPct: num(chg?.["h6"]),
       change24hPct: num(chg?.["h24"]),
-      volume24hUsd: nonNeg(vol?.["h24"]),
+      volume24hUsd: nonNeg(vol?.["h24"]) ?? nonNeg(attrs?.["h24_volume_usd"]),
       reserveUsd: nonNeg(attrs?.["reserve_in_usd"]),
       fdvUsd: pos(attrs?.["fdv_usd"]),
+      marketCapUsd: pos(attrs?.["market_cap_usd"]),
       buys24h: nonNeg(tx24?.["buys"]),
       sells24h: nonNeg(tx24?.["sells"]),
+      buyers24h: nonNeg(tx24?.["buyers"]),
+      sellers24h: nonNeg(tx24?.["sellers"]),
+      poolCreatedAt,
       baseTokenMint: parseSolanaMint(rels?.["base_token"]),
+      quoteTokenMint: parseSolanaMint(rels?.["quote_token"]),
     });
   }
   return { categoryId, pools, observedAt };

@@ -12,14 +12,18 @@ import {
 
 const CHANNELS: readonly CgWsChannel[] = ["C1", "G1", "G2", "G4"];
 
+export type WsSendFn = (frame: string) => boolean | undefined;
+
 export interface WsSubsRegistry {
   add(
     channel: CgWsChannel,
     rawKey: string,
     listener: (event: CgWsEvent) => void,
-    send: (frame: string) => void,
+    send: WsSendFn,
   ): () => void;
-  replay(send: (frame: string) => void): void;
+  replay(send: WsSendFn): void;
+  onConfirm(channel: CgWsChannel, send: WsSendFn): void;
+  reset(): void;
   dispatch(event: CgWsEvent): void;
   counts(): Readonly<Record<CgWsChannel, number>>;
 }
@@ -37,6 +41,8 @@ export function createWsSubs(): WsSubsRegistry {
     G2: new Map(),
     G4: new Map(),
   };
+  const subscribed = new Set<CgWsChannel>();
+  const confirmed = new Set<CgWsChannel>();
 
   return {
     add(channel, rawKey, listener, send) {
@@ -44,7 +50,6 @@ export function createWsSubs(): WsSubsRegistry {
       if (key === "") return () => undefined;
       const chRefs = refs[channel];
       const chListeners = listeners[channel];
-      const wasEmpty = chRefs.size === 0;
       const prevCount = chRefs.get(key) ?? 0;
       chRefs.set(key, prevCount + 1);
       let set = chListeners.get(key);
@@ -55,8 +60,11 @@ export function createWsSubs(): WsSubsRegistry {
       set.add(listener);
 
       if (prevCount === 0) {
-        if (wasEmpty) send(wsSubscribeCmd(channel));
-        send(wsChannelUpdateCmd(channel, [...chRefs.keys()]));
+        if (!subscribed.has(channel)) {
+          if (send(wsSubscribeCmd(channel)) !== false) subscribed.add(channel);
+        } else if (confirmed.has(channel)) {
+          send(wsChannelUpdateCmd(channel, [...chRefs.keys()]));
+        }
       }
 
       let active = true;
@@ -72,17 +80,37 @@ export function createWsSubs(): WsSubsRegistry {
           return;
         }
         chRefs.delete(key);
-        if (chRefs.size === 0) send(wsUnsubscribeCmd(channel));
-        else send(wsChannelUpdateCmd(channel, [...chRefs.keys()]));
+        if (chRefs.size === 0) {
+          subscribed.delete(channel);
+          confirmed.delete(channel);
+          send(wsUnsubscribeCmd(channel));
+        } else if (confirmed.has(channel)) {
+          send(wsChannelUpdateCmd(channel, [...chRefs.keys()]));
+        }
       };
     },
     replay(send) {
+      subscribed.clear();
+      confirmed.clear();
       for (const ch of CHANNELS) {
-        const keys = [...refs[ch].keys()];
-        if (keys.length === 0) continue;
-        send(wsSubscribeCmd(ch));
-        send(wsChannelUpdateCmd(ch, keys));
+        if (refs[ch].size === 0) continue;
+        if (send(wsSubscribeCmd(ch)) !== false) subscribed.add(ch);
       }
+    },
+    onConfirm(channel, send) {
+      if (refs[channel].size === 0) {
+        subscribed.delete(channel);
+        confirmed.delete(channel);
+        send(wsUnsubscribeCmd(channel));
+        return;
+      }
+      subscribed.add(channel);
+      confirmed.add(channel);
+      send(wsChannelUpdateCmd(channel, [...refs[channel].keys()]));
+    },
+    reset() {
+      subscribed.clear();
+      confirmed.clear();
     },
     dispatch(event) {
       const chMap = listeners[event.channel];

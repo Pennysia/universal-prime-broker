@@ -234,6 +234,10 @@ export function parseCoinsMegafilter(
 export function createCoinsMegafilterLoader(call: CgCall, clock: Clock): CoinsMegafilterLoader {
   const cache = createTtlCache<CoinsMegafilterData>(clock, 64);
   const flight = singleFlight<CgResult<CoinsMegafilterData>>();
+  const applyPerPage = (data: CoinsMegafilterData, perPage?: number): CoinsMegafilterData =>
+    perPage !== undefined && data.coins.length > perPage
+      ? { ...data, coins: data.coins.slice(0, perPage) }
+      : data;
   return (params = {}, priority = "interactive") => {
     const req = buildCoinsMegafilterRequest(params);
     if (req === null) {
@@ -241,7 +245,8 @@ export function createCoinsMegafilterLoader(call: CgCall, clock: Clock): CoinsMe
     }
     const key = cacheKeyOf(req);
     const hit = cache.get(key);
-    if (hit !== undefined) return Promise.resolve({ ok: true, value: hit });
+    if (hit !== undefined)
+      return Promise.resolve({ ok: true, value: applyPerPage(hit, params.perPage) });
     return flight(key, async () => {
       const res = await call(req, priority);
       if (!res.ok) return { ok: false, reason: res.reason, retryAt: res.retryAt };
@@ -249,6 +254,6 @@ export function createCoinsMegafilterLoader(call: CgCall, clock: Clock): CoinsMe
       if (parsed === null) return { ok: false, reason: "bad_response", retryAt: null };
       cache.set(key, parsed, COINS_MEGAFILTER_TTL_MS);
       return { ok: true, value: parsed };
-    });
+    }).then((res) => (res.ok ? { ok: true, value: applyPerPage(res.value, params.perPage) } : res));
   };
 }

@@ -44,9 +44,11 @@ const CONSTRUCTED_POOLS = {
         base_token_price_usd: "180.5",
         reserve_in_usd: "15000000",
         fdv_usd: null,
-        price_change_percentage: { h24: "4.1" },
+        price_change_percentage: { m5: "0.3", h1: "1.2", h6: "2.5", h24: "4.1" },
         volume_usd: { h24: "64000000" },
-        transactions: { h24: { buys: 1200, sells: 950 } },
+        transactions: { h24: { buys: 1200, sells: 950, buyers: 400, sellers: 320 } },
+        market_cap_usd: "80000000000",
+        pool_created_at: "2026-01-01T00:00:00Z",
       },
       relationships: {
         network: { data: { id: "solana" } },
@@ -85,18 +87,62 @@ describe("endpoints/onchain-categories", () => {
       network: "solana",
       dex: "pumpswap",
       priceUsd: 180.5,
+      change5mPct: 0.3,
+      change1hPct: 1.2,
+      change6hPct: 2.5,
       change24hPct: 4.1,
       volume24hUsd: 64_000_000,
       reserveUsd: 15_000_000,
       fdvUsd: null,
+      marketCapUsd: 80_000_000_000,
       buys24h: 1200,
       sells24h: 950,
+      buyers24h: 400,
+      sellers24h: 320,
+      poolCreatedAt: "2026-01-01T00:00:00Z",
       baseTokenMint: mint(SOL),
+      quoteTokenMint: null,
+    });
+
+    // Live CoinGecko /onchain/categories/{id}/pools uses flat `h24_volume_usd`.
+    const liveShape = parseOnchainCategoryPools(
+      "pump-fun",
+      {
+        data: [
+          {
+            id: `solana_${POOL}`,
+            type: "pool",
+            attributes: {
+              address: POOL,
+              name: "DMR / SOL",
+              base_token_price_usd: "0.000839",
+              reserve_in_usd: "70534.09",
+              fdv_usd: "833890.7",
+              price_change_percentage: { m5: "-0.74", h1: "-26.58", h6: "-23.86", h24: "3614.79" },
+              h24_volume_usd: "6117248.72",
+              pool_created_at: "2026-12-15T19:06:41Z",
+            },
+            relationships: {
+              network: { data: { id: "solana" } },
+              dex: { data: { id: "pumpswap" } },
+              base_token: { data: { id: `solana_${SOL}` } },
+              quote_token: { data: { id: `solana_${SOL}` } },
+            },
+          },
+        ],
+      },
+      unixMs(1_797_000_000_000),
+    );
+    expect(liveShape?.pools[0]).toMatchObject({
+      volume24hUsd: 6_117_248.72,
+      change1hPct: -26.58,
+      quoteTokenMint: mint(SOL),
     });
   });
 
-  it("caches on-chain categories for 30 minutes", async () => {
+  it("caches on-chain categories for 30 minutes and requests h24 volume sort", async () => {
     const req = onchainCategoriesRequest();
+    expect(req.query).toEqual({ sort: "h24_volume_usd_desc" });
     const { call, clock, calls } = harness("analyst", {
       [routeOf("analyst", req)]: { json: CONSTRUCTED_CATEGORIES },
     });
@@ -114,6 +160,7 @@ describe("endpoints/onchain-categories", () => {
   it("validates categoryId and caches category pools for 5 minutes", async () => {
     const req = onchainCategoryPoolsRequest("pump-fun");
     expect(req.path).toBe("/categories/pump-fun/pools");
+    expect(req.query).toEqual({ sort: "h24_volume_usd_desc" });
     const { call, clock, calls } = harness("analyst", {
       [routeOf("analyst", req)]: { json: CONSTRUCTED_POOLS },
     });

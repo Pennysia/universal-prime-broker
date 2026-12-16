@@ -162,9 +162,10 @@ export function buildTreasuriesResponse(
   };
 }
 
-const TREASURY_PATTERN = /\b(treasur|t-?bill|bond|govt|government|sovereign|money market|yield)\b/i;
-const COMMODITY_PATTERN = /\b(gold|silver|commodit|metal|oil|platinum|paxg|xaut|gld)\b/i;
-const EQUITY_PATTERN = /\b(equit|stock|etf|share|xstock|index|s&p|nasdaq|sp500|equity)\b/i;
+const TREASURY_PATTERN =
+  /\b(treasur[a-z]*|t-?bills?|bonds?|govt|government|sovereign|money market|yield)\b/i;
+const COMMODITY_PATTERN = /\b(gold|silver|commodit[a-z]*|metals?|oil|platinum|paxg|xaut|gld)\b/i;
+const EQUITY_PATTERN = /\b(equit[a-z]*|stocks?|etfs?|shares?|xstocks?|index|s&p|nasdaq|sp500)\b/i;
 
 /** Classifies a CoinGecko RWA market entry into equities, treasuries, commodities, or other. */
 export function classifyRwaCategory(

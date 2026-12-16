@@ -130,8 +130,10 @@ export function createCgWebSocket(options: CgWebSocketOptions): CgWebSocketClien
     pongTimer = null;
   };
 
-  const sendRaw = (frame: string) => {
-    if (socket !== null && socket.readyState === WS_OPEN) socket.send(frame);
+  const sendRaw = (frame: string): boolean => {
+    if (socket === null || socket.readyState !== WS_OPEN) return false;
+    socket.send(frame);
+    return true;
   };
 
   const scheduleReconnect = () => {
@@ -209,7 +211,9 @@ export function createCgWebSocket(options: CgWebSocketOptions): CgWebSocketClien
       }
       const frame = parseWsFrame(ev.data);
       if (frame.kind === "ping") sendRaw(JSON.stringify({ type: "pong" }));
-      else if (frame.kind === "event") subs.dispatch(frame.event);
+      else if (frame.kind === "confirm" && frame.channel !== null) {
+        subs.onConfirm(frame.channel, sendRaw);
+      } else if (frame.kind === "event") subs.dispatch(frame.event);
     });
 
     ws.addEventListener("error", () => {
@@ -225,6 +229,7 @@ export function createCgWebSocket(options: CgWebSocketOptions): CgWebSocketClien
     ws.addEventListener("close", (ev) => {
       if (socket !== ws) return;
       socket = null;
+      subs.reset();
       clearHeartbeat();
       log.info("upstream.call", {
         host: "stream.coingecko.com",
@@ -254,6 +259,7 @@ export function createCgWebSocket(options: CgWebSocketOptions): CgWebSocketClien
       if (reconnectTimer !== null) timers.clearTimeout(reconnectTimer);
       reconnectTimer = null;
       clearHeartbeat();
+      subs.reset();
       const active = socket;
       socket = null;
       if (active !== null) active.close(1000, "stopped");

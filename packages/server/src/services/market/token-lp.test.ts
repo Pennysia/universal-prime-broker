@@ -264,4 +264,83 @@ describe("createTokenLpRoute", () => {
     expect(recoveredBody.source).toBe("coingecko");
     expect(recoveredBody.reason).toBeNull();
   });
+
+  it("falls back to PumpSwap / Meteora DAMM v2 pool when pinned pool returns bad_response, and returns dex_unsupported otherwise", async () => {
+    const clock = fixedClock(NOW);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    const PUMPSWAP_POOL = "2HN5wb5iiQ5x5x5x5x5x5x5x5x5x5x5x5x5x5x5x5x5x";
+    const tried: string[] = [];
+
+    const route = createTokenLpRoute({
+      coingecko: {
+        tokenPools: async () => ({
+          ok: true,
+          value: [
+            { address: SOL_POOL, dex: "orca", base: SOL, quote: USDC, reserveUsd: "50000000" },
+            {
+              address: PUMPSWAP_POOL,
+              dex: "pumpswap",
+              base: SOL,
+              quote: USDC,
+              reserveUsd: "1200000",
+            },
+          ],
+        }),
+        solanaPoolLiquidityEvents: async (pool) => {
+          tried.push(pool);
+          if (pool === SOL_POOL) return { ok: false, reason: "bad_response", retryAt: null };
+          return {
+            ok: true,
+            value: {
+              pool,
+              events: [mkEvent({ id: "ps-1", kind: "add", volumeUsd: 15_000 })],
+              observedAt: clock.now(),
+            },
+          };
+        },
+      },
+      cache,
+      clock,
+      tokens: REVIEWED_TOKENS,
+    });
+    const app = routeHarness([route], { clock, log, timers });
+    const res = await app.fetch(`/api/v1/tokens/${SOL}/lp-events`);
+    const body = (await res.json()) as TokenLpResponse;
+    expect(tried).toEqual([SOL_POOL, PUMPSWAP_POOL]);
+    expect(body.poolAddress).toBe(PUMPSWAP_POOL);
+    expect(body.reason).toBeNull();
+    expect(body.events).toHaveLength(1);
+
+    // When no tracked DEX pool exists, report dex_unsupported cleanly.
+    const unsupportedRoute = createTokenLpRoute({
+      coingecko: {
+        tokenPools: async () => ({
+          ok: true,
+          value: [
+            {
+              address: CUSTOM_POOL,
+              dex: "orca",
+              base: CUSTOM_MINT,
+              quote: USDC,
+              reserveUsd: "100000",
+            },
+          ],
+        }),
+        solanaPoolLiquidityEvents: async () => ({
+          ok: false,
+          reason: "bad_response",
+          retryAt: null,
+        }),
+      },
+      cache: createCacheFactory({ clock, log, timers }),
+      clock,
+      tokens: REVIEWED_TOKENS,
+    });
+    const app2 = routeHarness([unsupportedRoute], { clock, log, timers });
+    const res2 = await app2.fetch(`/api/v1/tokens/${CUSTOM_MINT}/lp-events`);
+    const body2 = (await res2.json()) as TokenLpResponse;
+    expect(body2.reason).toBe("dex_unsupported");
+  });
 });

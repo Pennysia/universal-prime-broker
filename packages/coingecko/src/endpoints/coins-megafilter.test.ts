@@ -108,4 +108,19 @@ describe("endpoints/coins-megafilter", () => {
     expect((await load(params)).ok).toBe(true);
     expect(calls).toHaveLength(2);
   });
+
+  it("slices returned coins when perPage is smaller than the page size", async () => {
+    const twoCoins = [
+      ...CONSTRUCTED_RESPONSE,
+      { ...CONSTRUCTED_RESPONSE[0], id: "jupiter-exchange-solana", symbol: "jup", name: "Jupiter" },
+    ];
+    const req = coinsMegafilterRequest({ category: "solana-ecosystem", order: "volume_desc" });
+    const { call, clock } = harness("analyst", {
+      [routeOf("analyst", req)]: { json: twoCoins },
+    });
+    const load = createCoinsMegafilterLoader(call, clock);
+    const res = await load({ category: "solana-ecosystem", order: "volume_desc", perPage: 1 });
+    expect(res.ok && res.value.coins).toHaveLength(1);
+    expect(res.ok && res.value.coins[0]?.id).toBe("solana");
+  });
 });

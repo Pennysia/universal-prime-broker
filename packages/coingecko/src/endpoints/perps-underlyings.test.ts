@@ -54,6 +54,32 @@ describe("endpoints/perps-underlyings", () => {
     expect(parseDerivativesUnderlyings({ bad: 1 }, unixMs(1))).toBeNull();
   });
 
+  it("parses live CoinGecko /derivatives/underlyings schema (id, current_price, total_volume)", () => {
+    const livePayload = [
+      {
+        id: "bitcoin",
+        symbol: "btc",
+        name: "Bitcoin",
+        underlying_type: "coin",
+        current_price: 43_944.74,
+        open_interest: 34_265_308_828.27,
+        funding_rate: 0.0024394,
+        total_volume: 602_159_442_157.89,
+      },
+    ];
+    const parsed = parseDerivativesUnderlyings(livePayload, unixMs(1_797_000_000_000));
+    expect(parsed?.underlyings).toHaveLength(1);
+    expect(parsed?.underlyings[0]).toMatchObject({
+      symbol: "BTC",
+      name: "Bitcoin",
+      coinId: "bitcoin",
+      indexPriceUsd: 43_944.74,
+      openInterestUsd: 34_265_308_828.27,
+      volume24hUsd: 602_159_442_157.89,
+      avgFundingRatePct: 0.0024394,
+    });
+  });
+
   it("caches in memory for 5 minutes and never caches failures", async () => {
     const req = derivativesUnderlyingsRequest();
     expect(req.path).toBe("/derivatives/underlyings");

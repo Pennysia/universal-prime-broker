@@ -1,10 +1,4 @@
-/**
- * CoinGecko WebSocket ActionCable frame builders and strict inbound parsers for channels:
- * - `C1` (`CGSimplePrice`)
- * - `G1` (`OnchainSimpleTokenPrice`)
- * - `G2` (`OnchainTrade`)
- * - `G4` (`OnchainNewToken`)
- */
+/** CoinGecko WebSocket ActionCable frame builders and parsers for `C1`, `G1`, `G2`, `G4`. */
 import { type UnixMs, unixMs } from "@upb/core/model/amount";
 
 export type CgWsChannel = "C1" | "G1" | "G2" | "G4";
@@ -15,6 +9,10 @@ export const WS_CHANNEL_NAMES: Readonly<Record<CgWsChannel, string>> = Object.fr
   G2: "OnchainTrade",
   G4: "OnchainNewToken",
 });
+
+const NAME_TO_CHANNEL: ReadonlyMap<string, CgWsChannel> = new Map(
+  (Object.entries(WS_CHANNEL_NAMES) as [CgWsChannel, string][]).map(([k, v]) => [v, k]),
+);
 
 export type CgWsNewTokenEventType = "launchpad_new" | "launchpad_graduated" | "dex_new";
 const DEFAULT_G4_EVENTS: readonly CgWsNewTokenEventType[] = [
@@ -88,7 +86,7 @@ export type WsFrame =
   | { readonly kind: "ping" }
   | { readonly kind: "pong" }
   | { readonly kind: "welcome" }
-  | { readonly kind: "confirm" }
+  | { readonly kind: "confirm"; readonly channel: CgWsChannel | null }
   | { readonly kind: "event"; readonly event: CgWsEvent }
   | { readonly kind: "ignored" };
 
@@ -109,11 +107,12 @@ const pos = (v: unknown): number | null => {
   const n = num(v);
   return n !== null && n > 0 ? n : null;
 };
-const slotOf = (v: unknown): bigint | null => {
-  if (typeof v === "number" && Number.isSafeInteger(v) && v > 0) return BigInt(v);
-  if (typeof v === "string" && /^[1-9]\d{0,19}$/.test(v)) return BigInt(v);
-  return null;
-};
+const slotOf = (v: unknown): bigint | null =>
+  typeof v === "number" && Number.isSafeInteger(v) && v > 0
+    ? BigInt(v)
+    : typeof v === "string" && /^[1-9]\d{0,19}$/.test(v)
+      ? BigInt(v)
+      : null;
 const tsMs = (v: unknown): UnixMs | null => {
   const n = num(v);
   if (n === null || n <= 0) return null;
@@ -121,17 +120,14 @@ const tsMs = (v: unknown): UnixMs | null => {
   return Number.isSafeInteger(ms) && ms > 0 ? unixMs(ms) : null;
 };
 
-export function wsIdentifier(channel: CgWsChannel): string {
-  return JSON.stringify({ channel: WS_CHANNEL_NAMES[channel] });
-}
+export const wsIdentifier = (channel: CgWsChannel): string =>
+  JSON.stringify({ channel: WS_CHANNEL_NAMES[channel] });
 
-export function wsSubscribeCmd(channel: CgWsChannel): string {
-  return JSON.stringify({ command: "subscribe", identifier: wsIdentifier(channel) });
-}
+export const wsSubscribeCmd = (channel: CgWsChannel): string =>
+  JSON.stringify({ command: "subscribe", identifier: wsIdentifier(channel) });
 
-export function wsUnsubscribeCmd(channel: CgWsChannel): string {
-  return JSON.stringify({ command: "unsubscribe", identifier: wsIdentifier(channel) });
-}
+export const wsUnsubscribeCmd = (channel: CgWsChannel): string =>
+  JSON.stringify({ command: "unsubscribe", identifier: wsIdentifier(channel) });
 
 export function wsChannelUpdateCmd(channel: CgWsChannel, keys: readonly string[]): string {
   let payload: Record<string, unknown>;
@@ -257,6 +253,19 @@ export function eventMatchKeys(event: CgWsEvent): readonly string[] {
   return [event.network, `${event.network}:${event.eventType}`];
 }
 
+const parseIdentifierChannel = (raw: unknown): CgWsChannel | null => {
+  let obj = rec(raw);
+  if (obj === null && typeof raw === "string") {
+    try {
+      obj = rec(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+  const ch = str(obj?.["channel"]);
+  return ch !== null ? (NAME_TO_CHANNEL.get(ch) ?? null) : null;
+};
+
 export function parseWsFrame(raw: unknown): WsFrame {
   const text =
     typeof raw === "string"
@@ -265,20 +274,18 @@ export function parseWsFrame(raw: unknown): WsFrame {
         ? new TextDecoder().decode(raw)
         : null;
   if (text === null || text.trim() === "") return { kind: "ignored" };
-  let json: unknown;
+  let obj: Record<string, unknown> | null;
   try {
-    json = JSON.parse(text);
+    obj = rec(JSON.parse(text));
   } catch {
     return { kind: "ignored" };
   }
-  const obj = rec(json);
   if (obj === null) return { kind: "ignored" };
   const type = obj["type"];
-  if (type === "ping") return { kind: "ping" };
-  if (type === "pong") return { kind: "pong" };
-  if (type === "welcome") return { kind: "welcome" };
-  if (type === "confirm_subscription") return { kind: "confirm" };
-  const payload = rec(obj["message"]) ?? obj;
-  const event = parseEvent(payload);
+  if (type === "ping" || type === "pong" || type === "welcome") return { kind: type };
+  if (type === "confirm_subscription") {
+    return { kind: "confirm", channel: parseIdentifierChannel(obj["identifier"]) };
+  }
+  const event = parseEvent(rec(obj["message"]) ?? obj);
   return event === null ? { kind: "ignored" } : { kind: "event", event };
 }

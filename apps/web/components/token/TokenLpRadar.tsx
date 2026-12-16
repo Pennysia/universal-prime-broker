@@ -37,6 +37,7 @@ const MAX_FEED_ROWS = 12;
 function statusBadge(lp: TokenLpPayload | null): { label: string; tone: BadgeTone } {
   if (lp === null) return { label: "Unavailable", tone: "neutral" };
   if (lp.reason === "plan_error") return { label: "Analyst+ required", tone: "neutral" };
+  if (lp.reason === "dex_unsupported") return { label: "DEX untracked", tone: "neutral" };
   if (lp.reason !== null) return { label: "Unavailable", tone: "neutral" };
   if (lp.summary.significantDrain) return { label: "Drain alert", tone: "negative" };
   const net = lp.summary.netFlowUsd24h;
@@ -51,6 +52,9 @@ function emptyMessage(symbol: string, lp: TokenLpPayload | null): string {
   }
   if (lp?.reason === "no_pool") {
     return `No active Solana liquidity pool found for ${symbol}.`;
+  }
+  if (lp?.reason === "dex_unsupported") {
+    return `CoinGecko LP events are not tracked for ${symbol}'s active DEX pools (tracked on PumpSwap & Meteora DAMM v2).`;
   }
   return `Live LP radar unavailable for ${symbol}${lp?.reason ? ` (${lp.reason})` : ""}.`;
 }
