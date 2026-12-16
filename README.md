@@ -8,7 +8,7 @@ non-custodial account and one interface**.
 - **Live Web Application (Cloudflare Containers):** **[https://upb.pennysia.com](https://upb.pennysia.com)**
   - Explore & Market Data Hub: [/explore](https://upb.pennysia.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
   - Unified Spot + Perps Token Terminal: [/t/SOL](https://upb.pennysia.com/t/SOL)
-  - Perpetual Futures Matrix: [/perps](https://upb.pennysia.com/perps)
+  - Perpetual Futures Analytics: [/perps](https://upb.pennysia.com/perps)
   - Unified Profile & Portfolio: [/profile](https://upb.pennysia.com/profile)
   - Execution Audit Report: [/report](https://upb.pennysia.com/report)
 - **Built for:** CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn, December 2026).
@@ -32,6 +32,18 @@ non-custodial account and one interface**.
 | ![Market intelligence: Solana sector treemap, breadth, 30D macro cycle regime, and CoinGecko AI insights](docs/screenshots/market-map.png) | ![Providers: 43 spot providers and 10 perps venues with live status](docs/screenshots/providers.png) |
 | **Ops Console — 63 Live Integrations (`/admin/integrations`)** | **Ops Console — Production Guardrails (`/admin/rules`)** |
 | ![Ops console integrations: 16 spot aggregators, 5 intents, 22 direct AMMs, 10 perps venues, and 10 infrastructure integrations](docs/screenshots/admin-integrations.png) | ![Ops console rules: protocol fee cap, slippage cap, order/24h notional caps, perps venue controls, and Kora/Privy gasless sponsorship](docs/screenshots/admin-rules.png) |
+
+### Global Token Search (`/` or `⌘K`)
+
+![Global token search modal: Trending, Hot, Top Gainers, Top Losers, Newly Listed dot-matrix cards, recently viewed tokens, and instant mint/wallet lookup](docs/screenshots/desktop-search.png)
+
+### Responsive Mobile & Tablet UI
+
+Full responsive layout with an adaptive 5-tab mobile footer, touch-scrollable market ticker & category rows, sticky mobile Buy/Sell bar, and draggable native-style bottom sheets (More, Sign-In, Deposit, Intro, Menu).
+
+| Mobile Home | Mobile Explore | Mobile Token Terminal | Draggable Bottom Sheets |
+|---|---|---|---|
+| ![Mobile Home: Market pulse, live ticker, 7D multi-asset chart, and 5-tab footer nav](docs/screenshots/mobile-home.png) | ![Mobile Explore: Trending, Top Gainers, Top Losers, and scrollable categories](docs/screenshots/mobile-explore.png) | ![Mobile Token Terminal: SOL 1D LED dot-matrix chart, volume, event pins, and sticky Buy/Sell bar](docs/screenshots/mobile-token.png) | ![Mobile More bottom sheet: Research & Info with Perps Analytics, Compare, and FAQ](docs/screenshots/mobile-more-sheet.png) |
 
 ## UX & Onboarding: One Platform Instead of Three Apps
 
@@ -62,6 +74,10 @@ Trading on-chain today forces every user to juggle **three separate pieces of so
   pins, Tokenomics/Security/Holders/CEX-depth panels, and Smart-Money Avg Entry sit directly
   beside execution—plus a live **Ops Console (`/admin`)** for managing all 63 integrations,
   notional caps, circuit-breakers, and audit logs.
+- **Responsive Across Desktop, Tablet & Mobile:** Designed to feel native at every viewport—desktop
+  command-palette token search (`/` or `⌘K`) and split-pane live WebSocket/SSE orderbook, plus a
+  mobile/tablet bottom navigation bar, sticky Buy/Sell action bar, touch-scrollable stats ticker
+  and category pills, draggable glass bottom sheets, and cross-platform haptic feedback.
 
 ## Mainnet vs. Devnet & Live Capabilities
 
