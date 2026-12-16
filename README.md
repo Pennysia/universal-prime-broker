@@ -5,12 +5,12 @@ exchanges—AMMs, CLOBs, aggregators, RFQ/intent solvers, and perp engines—reg
 underlying architecture, and settles on Solana so traders can access every venue from **one
 non-custodial account and one interface**.
 
-- **Live Web Application:** **[https://pennysia.com](https://pennysia.com)**
-  - Explore & Market Data Hub: [pennysia.com/explore](https://pennysia.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
-  - Unified Spot + Perps Token Terminal: [pennysia.com/t/SOL](https://pennysia.com/t/SOL)
-  - Perpetual Futures Matrix: [pennysia.com/perps](https://pennysia.com/perps)
-  - Unified Profile & Portfolio: [pennysia.com/profile](https://pennysia.com/profile)
-  - Execution Audit Report: [pennysia.com/report](https://pennysia.com/report)
+- **Live Demo (Cloudflare Tunnel):** **[https://emacs-organized-existed-cylinder.trycloudflare.com](https://emacs-organized-existed-cylinder.trycloudflare.com)**
+  - Explore & Market Data Hub: [/explore](https://emacs-organized-existed-cylinder.trycloudflare.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
+  - Unified Spot + Perps Token Terminal: [/t/SOL](https://emacs-organized-existed-cylinder.trycloudflare.com/t/SOL)
+  - Perpetual Futures Matrix: [/perps](https://emacs-organized-existed-cylinder.trycloudflare.com/perps)
+  - Unified Profile & Portfolio: [/profile](https://emacs-organized-existed-cylinder.trycloudflare.com/profile)
+  - Execution Audit Report: [/report](https://emacs-organized-existed-cylinder.trycloudflare.com/report)
 - **Built for:** CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn, December 2026).
 
 | Metric | Live Implementation |
@@ -23,11 +23,11 @@ non-custodial account and one interface**.
 | **Settlement & custody** | **100% non-custodial Solana Mainnet** — server builds, checks & simulates; wallet signs only |
 | **Automated verification** | **492** test files / **4,519** unit tests (exact-math invariants, attack simulations, rule enforcement) |
 
-| Trade | Receipt |
+| Home — Market Spotlight | Explore — Tokens & Market Data |
 |---|---|
-| ![Trade: offers ranked by net output, each against the CoinGecko market price](docs/screenshots/trade-offers.jpg) | ![Receipt: market, quoted, minimum, simulated and landed output](docs/screenshots/receipt-ladder.placeholder.svg) |
-| **Report** | **Fill drawer** |
-| ![Report: execution cost, improvement and noise for a wallet's swaps](docs/screenshots/report-summary.placeholder.svg) | ![Fill drawer: reference method, pool, age and band](docs/screenshots/fill-drawer.placeholder.svg) |
+| ![Home: featured Solana spotlight, live ticker, market pulse, and top movers](docs/screenshots/home.png) | ![Explore: 848 listed tokens, categories, rankings, bundles, market data, and screener](docs/screenshots/explore.png) |
+| **Token Terminal — Unified Spot & Perps (`/t/SOL`)** | **Providers — 53 Integrated Venues** |
+| ![Token terminal: 1D LED dot-matrix chart, full-span volume, overlays, event pins, and unified trade box](docs/screenshots/token-sol.png) | ![Providers: 43 spot providers and 10 perps venues with live status](docs/screenshots/providers.png) |
 
 ## Mainnet vs. Devnet & Live Capabilities
 
@@ -142,8 +142,10 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
 
 ## Try it
 
-You can test the hosted app at **[https://pennysia.com](https://pennysia.com)** or locally at
-http://localhost:3000. No wallet is needed to inspect live quotes, charts, market data, or reports.
+You can test the live app via our Cloudflare tunnel at
+**[https://emacs-organized-existed-cylinder.trycloudflare.com](https://emacs-organized-existed-cylinder.trycloudflare.com)**
+or locally at http://localhost:3000. No wallet is needed to inspect live quotes, charts, market
+data, or reports.
 
 **Explore & Market Data** (`/explore`). Unified discovery hub combining **Explore tokens**,
 **Rankings**, **Bundles**, **Market Data** (Market Map treemap, Macro & Fear/Greed, DEX Pool

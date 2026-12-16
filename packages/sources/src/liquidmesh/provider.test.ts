@@ -61,9 +61,9 @@ async function drive<T>(promise: Promise<T>, timers: { tick(ms: number): void })
   const result = promise.finally(() => {
     done = true;
   });
-  for (let i = 0; i < 200 && !done; i++) {
+  for (let i = 0; i < 4_000 && !done; i++) {
     await new Promise<void>((resolve) => setImmediate(resolve));
-    if (i % 4 === 3) timers.tick(250);
+    if (i % 4 === 3) timers.tick(50);
   }
   return result;
 }

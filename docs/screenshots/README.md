@@ -1,15 +1,10 @@
 # Screenshots
 
-Every image here must come from a real local run (`pnpm dev`), never from mocked data. Until
-then each one is a placeholder named `*.placeholder.svg`; replace it with an image of the same
-base name and update the link in the top-level README.
+Live desktop captures (1440×900, dark theme) used in the root `README.md`:
 
-| File | Screen | Needs |
-|---|---|---|
-| `trade-offers.jpg` | Trade, 1 SOL → USDC, the offers table with **You get (net)**, **vs market** and the price age (captured 2026-12-11 from a keyless local run) | done |
-| `receipt-ladder.png` | The receipt after a swap: market at quote → quoted → minimum → simulated → landed, fees apart | the orders lane and a real swap signed by the founder |
-| `report-summary.png` | `/report/[id]` for the founder's own wallet: plan badge, summary cards, fills table | a report on the founder's wallet |
-| `fill-drawer.png` | The same report with the costliest row's drawer open: gross, fees, method, pools, age, band, source note | a report on the founder's wallet |
-
-Capture at 1440 × 900 in a desktop browser, nothing personal on screen (no
-browser profile, bookmarks or other tabs), and crop to the app.
+| File | Screen |
+|---|---|
+| `home.png` | Homepage (`/`): featured token spotlight, live ticker, market pulse, and top movers |
+| `explore.png` | Explore hub (`/explore`): 848 listed Solana tokens, categories, rankings, bundles, and market data |
+| `token-sol.png` | Token terminal (`/t/SOL`): 1D LED dot-matrix chart, full-span volume, overlays, event pins, and unified spot/perps trade box |
+| `providers.png` | Providers directory (`/explore?tab=providers`): 43 spot providers + 10 perps venues with live status |

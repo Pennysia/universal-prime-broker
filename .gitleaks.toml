@@ -1,12 +1,20 @@
-# Gitleaks configuration: the default rules, plus one narrow allowlist.
-# Solana account addresses are public. Fields named ammKey or accountKey hold one in Jupiter and
-# RPC data, and the generic-api-key rule reads them as secrets. Only a base58 Solana address
-# (32 to 44 characters) in exactly those fields is allowed; every other finding still fails CI.
+# Gitleaks configuration: the default rules, plus narrow allowlists for public Solana addresses
+# and deterministic unit tests. Every real secret in source, config, docs, or history still fails CI.
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Solana account addresses in ammKey / accountKey fields"
+description = "Public base58 Solana addresses in fields whose names contain Key or Token"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
-regexes = ['''(?i)(ammKey|accountKey)["']?\s*[:=]\s*["'][1-9A-HJ-NP-Za-km-z]{32,44}["']''']
+regexes = [
+  '''(?i)(ammKey|accountKey|marketKey|tokenAddress|baseTokenMint|quoteTokenMint|outputToken|toToken|toTokenAddress|tokenContractAddress|token_out|quoteToken)["']?\s*[:=]\s*["']?[1-9A-HJ-NP-Za-km-z]{32,44}["']?''',
+]
+
+[[allowlists]]
+description = "Deterministic HMAC-SHA256 signature test vectors and pre-commit secret-scanner unit test"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^scripts/hooks/check-staged\.test\.ts$''',
+  '''^packages/sources/src/(bitget|okx)/sign\.test\.ts$''',
+]
