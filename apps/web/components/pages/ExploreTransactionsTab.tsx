@@ -7,6 +7,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { shortAddress, txUrl } from "../../lib/ui/links";
 import { formatTimeAgo } from "../token/depth/types";
 import { ExternalLink } from "../ui/ExternalLink";
+import { SkeletonTable } from "../ui/Skeleton";
 import { TokenLogo } from "../ui/TokenLogo";
 import styles from "./ExploreTransactions.module.css";
 import { ExploreTransactionsToolbar } from "./ExploreTransactionsToolbar";
@@ -145,9 +146,7 @@ export function ExploreTransactionsTab({
 
       <section className={styles["tableFrame"]} aria-label="Live Solana transactions">
         {status === "loading" ? (
-          <div className={styles["stateBox"]} role="status">
-            Loading live Solana swaps…
-          </div>
+          <SkeletonTable rows={8} label="Loading live Solana swaps…" />
         ) : status === "error" ? (
           <div className={styles["stateBox"]} role="alert">
             <span>Could not load recent on-chain swaps right now.</span>

@@ -4,6 +4,7 @@ import { DASH, MINUS } from "@upb/core/format";
 import { useEffect, useState } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonCardList } from "../ui/Skeleton";
 import styles from "./PerpsUnderlyingsStrip.module.css";
 import { formatSignedBps24h, formatSignedPct } from "./perps-cex-format";
 
@@ -127,9 +128,10 @@ export function PerpsUnderlyingsStrip({
       </div>
 
       {loading ? (
-        <p className={styles["notice"]} role="status">
-          Loading global CEX+DEX underlying OI and funding benchmarks…
-        </p>
+        <SkeletonCardList
+          cards={4}
+          label="Loading global CEX+DEX underlying OI and funding benchmarks…"
+        />
       ) : isAnalystGated ? (
         <p className={styles["notice"]} role="status">
           Global CEX+DEX underlying OI &amp; funding benchmark requires a CoinGecko Analyst+ API

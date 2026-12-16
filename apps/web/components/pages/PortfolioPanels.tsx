@@ -7,6 +7,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { cx } from "../../lib/ui/cx";
 import type { NewsArticleWire } from "../markets/intelligence-types";
 import type { PortfolioHoldingRiskWire } from "../portfolio/portfolio-risk-api";
+import { SkeletonTable } from "../ui/Skeleton";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { DotSpark } from "../visuals/DotSpark";
@@ -48,8 +49,8 @@ export function HoldingsPanel(props: HoldingsPanelProps) {
           Could not load balances from Solana RPC right now. Your funds are unaffected.
         </p>
       ) : summary === null ? (
-        <div className={styles["emptyPanel"]} role="status">
-          <p className={styles["emptyBody"]}>Loading balances from Solana RPC…</p>
+        <div className={styles["emptyPanel"]}>
+          <SkeletonTable rows={5} label="Loading balances from Solana RPC…" />
         </div>
       ) : summary.holdings.length === 0 ? (
         <div className={styles["emptyPanel"]}>

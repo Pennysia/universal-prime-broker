@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonTable } from "../ui/Skeleton";
 import { DerivativesMacroStrip, type DerivativesMacroWire } from "./DerivativesMacroStrip";
 import styles from "./Markets.module.css";
 import { sortPerpsSymbols, venueLabel } from "./markets-model";
@@ -235,10 +236,7 @@ export function PerpsScreen({
             </div>
           ) : loading && data === null ? (
             <div className={styles["emptyPanel"]}>
-              <h2 className={styles["emptyTitle"]}>Loading live perps markets…</h2>
-              <p className={styles["emptyBody"]}>
-                Fetching mark prices, funding rates, and open interest across Solana venues.
-              </p>
+              <SkeletonTable rows={6} label="Loading live perps markets…" />
             </div>
           ) : visibleSymbols.length === 0 ? (
             <div className={styles["emptyPanel"]}>

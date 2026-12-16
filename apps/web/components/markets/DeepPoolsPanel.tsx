@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { SkeletonTable } from "../ui/Skeleton";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./DeepPoolsPanel.module.css";
 
@@ -123,11 +124,13 @@ export function DeepPoolsPanel({
       </div>
 
       {rows.length === 0 ? (
-        <p className={styles["empty"]}>
-          {loading
-            ? "Loading top Solana DEX pools…"
-            : "Deepest Solana pool rankings are temporarily unavailable."}
-        </p>
+        loading ? (
+          <SkeletonTable rows={6} label="Loading top Solana DEX pools…" />
+        ) : (
+          <p className={styles["empty"]}>
+            Deepest Solana pool rankings are temporarily unavailable.
+          </p>
+        )
       ) : (
         <div className={styles["tableWrap"]}>
           <table className={styles["table"]}>

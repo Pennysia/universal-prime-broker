@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonCardList } from "../ui/Skeleton";
 import { AiInsightsRail } from "./AiInsightsRail";
 import type { NewsArticleWire } from "./intelligence-types";
 import styles from "./MarketsHub.module.css";
@@ -206,9 +207,7 @@ export function MarketsNewsHub({
           className={styles["section"]}
         >
           {loading && uniqueNews.length === 0 ? (
-            <p className={styles["emptyBox"]} role="status">
-              Loading latest crypto news…
-            </p>
+            <SkeletonCardList cards={6} label="Loading latest crypto news…" />
           ) : (
             <MarketsNewsSection news={filteredNews} nowMs={effectiveNow} showEmpty />
           )}

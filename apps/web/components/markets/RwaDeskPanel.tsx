@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonTable } from "../ui/Skeleton";
 import { ChangeBadge } from "../visuals/Change";
 import styles from "./RwaDeskPanel.module.css";
 
@@ -160,9 +161,7 @@ export function RwaDeskPanel({ initialData, fetchFn = defaultFetch }: RwaDeskPan
       </fieldset>
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading tokenized RWA markets…
-        </p>
+        <SkeletonTable rows={6} label="Loading tokenized RWA markets…" />
       ) : unavailable ? (
         <p className={styles["empty"]} role="status">
           Tokenized RWA markets are temporarily unavailable

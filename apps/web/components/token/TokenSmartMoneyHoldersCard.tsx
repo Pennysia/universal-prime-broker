@@ -8,6 +8,7 @@
 import { useId, useMemo } from "react";
 import type { HolderDistribution, HoldersChartWire } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonTable } from "../ui/Skeleton";
 import {
   buildHolderBandSegments,
   buildHolderTrendGeometry,
@@ -90,9 +91,11 @@ export function TokenSmartMoneyHoldersCard({
       </div>
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading {symbol} holder distribution and {days}d conviction trend…
-        </p>
+        <SkeletonTable
+          rows={4}
+          label={`Loading ${symbol} holder distribution and ${days}d conviction trend…`}
+          compact
+        />
       ) : (
         <>
           <div className={styles["bandBlock"]}>

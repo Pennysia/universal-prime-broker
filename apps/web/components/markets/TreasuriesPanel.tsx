@@ -4,6 +4,7 @@ import { DASH } from "@upb/core/format";
 import { useEffect, useMemo, useState } from "react";
 import { formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonTable } from "../ui/Skeleton";
 import styles from "./TreasuriesPanel.module.css";
 
 export type TreasuryCoinId = "solana" | "bitcoin" | "ethereum";
@@ -233,9 +234,7 @@ export function TreasuriesPanel({
       ) : null}
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading {sym} public treasury holdings…
-        </p>
+        <SkeletonTable rows={5} label={`Loading ${sym} public treasury holdings…`} />
       ) : unavailable ? (
         <p className={styles["empty"]} role="status">
           Public treasury holdings for {sym} are temporarily unavailable

@@ -8,6 +8,7 @@ import { tokenPath } from "../../lib/providers/catalog";
 import { COINGECKO_LEARN_URL } from "../home/FeaturedArticlesPanel";
 import { matchHeadlineTokens, type NewsRelatedToken } from "../home/MarketNewsPanel";
 import cardStyles from "../home/MarketNewsPanel.module.css";
+import { SkeletonCardList } from "../ui/Skeleton";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import {
@@ -224,9 +225,7 @@ export function MarketsArticlesSection({
       </div>
 
       {loading && items.length === 0 ? (
-        <p className={styles["emptyBox"]} role="status">
-          Loading featured articles…
-        </p>
+        <SkeletonCardList cards={4} label="Loading featured articles…" />
       ) : items.length === 0 ? (
         <p className={styles["emptyBox"]}>No featured articles available right now.</p>
       ) : (

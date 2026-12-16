@@ -1,0 +1,232 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  min-width: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Home hero + split */
+.heroCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--raised);
+  min-height: 290px;
+}
+
+.heroCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  justify-content: center;
+}
+
+.splitRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Explore 4-card discovery row */
+.quadGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.panelCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  min-width: 0;
+}
+
+.flatStatStrip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.flatStatCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Tab bar & category pill row */
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pillSm {
+  width: 82px;
+  height: 30px;
+}
+
+.pillMd {
+  width: 112px;
+  height: 34px;
+}
+
+/* Token cards grid (Explore / Home) */
+.tokenGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.tokenCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+.tokenHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sparkBox {
+  height: 68px;
+}
+
+/* Token product 2-column institutional frame (matches TokenProduct.module.css) */
+.tokenProduct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 410px);
+  gap: var(--space-5);
+  align-items: start;
+  min-width: 0;
+}
+
+.tokenMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.swapCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  min-height: 440px;
+}
+
+.inputWell {
+  height: 76px;
+  border-radius: var(--radius);
+}
+
+.ctaBar {
+  height: 48px;
+  border-radius: var(--radius-pill);
+}
+
+/* Profile hero + chart */
+.profileHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+.chartMini {
+  height: 150px;
+}
+
+/* Admin wrapper */
+.adminWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-4) 0;
+}
+
+.adminKpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 1200px) {
+  .tokenGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .quadGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flatStatStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1040px) {
+  .tokenProduct,
+  .heroCard,
+  .splitRow,
+  .profileHero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adminKpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .stack {
+    padding: 0 var(--frame-pad);
+    gap: var(--space-4);
+  }
+
+  .tokenGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .quadGrid,
+  .flatStatStrip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

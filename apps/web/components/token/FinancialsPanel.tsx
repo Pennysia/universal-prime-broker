@@ -4,6 +4,7 @@ import { DASH } from "@upb/core/format";
 import { useMemo, useState } from "react";
 import { formatCompact, formatUsd } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonStatGrid } from "../ui/Skeleton";
 import { ChangeBadge } from "../visuals/Change";
 import {
   buildFinancialsPolyline,
@@ -90,7 +91,7 @@ export function FinancialsPanel({
   if (loading && fin === null) {
     return (
       <div className={styles["stack"]} aria-busy="true">
-        <p className={styles["empty"]}>Loading {symbol} protocol fees &amp; revenue…</p>
+        <SkeletonStatGrid count={2} label={`Loading ${symbol} protocol fees & revenue…`} />
       </div>
     );
   }

@@ -8,6 +8,7 @@ import {
   type TokenIntelPayload,
 } from "../../lib/market/token-intel";
 import { cx } from "../../lib/ui/cx";
+import { SkeletonStatGrid } from "../ui/Skeleton";
 import { TokenHoldersCard } from "./depth/TokenHoldersCard";
 import styles from "./TokenGtScoreCard.module.css";
 
@@ -87,9 +88,10 @@ export function TokenGtScoreCard({ mint, symbol, initialIntel }: TokenGtScoreCar
       </div>
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading {symbol} on-chain security &amp; GT Score breakdown…
-        </p>
+        <SkeletonStatGrid
+          count={4}
+          label={`Loading ${symbol} on-chain security & GT Score breakdown…`}
+        />
       ) : intel === null || intel.reason !== null ? (
         <p className={styles["empty"]} role="status">
           On-chain GT Score &amp; risk intelligence unavailable for {symbol}

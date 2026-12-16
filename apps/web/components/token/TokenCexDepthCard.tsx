@@ -15,6 +15,7 @@ import { cx } from "../../lib/ui/cx";
 import { isSafeHref } from "../../lib/ui/links";
 import { Badge } from "../ui/Badge";
 import { ExternalLink } from "../ui/ExternalLink";
+import { SkeletonTable } from "../ui/Skeleton";
 import { type Column, Table } from "../ui/Table";
 import type { TokenDepthWithRef } from "./depth/TokenDepthCard";
 import { formatImpactBps } from "./depth/types";
@@ -233,9 +234,7 @@ export function TokenCexDepthCard({
       </dl>
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading {symbol} CEX orderbook benchmark…
-        </p>
+        <SkeletonTable rows={4} label={`Loading ${symbol} CEX orderbook benchmark…`} compact />
       ) : cex === null || cex.reason !== null ? (
         <p className={styles["empty"]} role="status">
           Major CEX orderbook depth unavailable for {symbol}

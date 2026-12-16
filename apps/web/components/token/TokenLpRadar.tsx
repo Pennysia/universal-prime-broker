@@ -14,6 +14,7 @@ import { cx } from "../../lib/ui/cx";
 import { accountUrl, poolUrl, shortAddress, txUrl } from "../../lib/ui/links";
 import { Badge, type BadgeTone } from "../ui/Badge";
 import { ExternalLink } from "../ui/ExternalLink";
+import { SkeletonTable } from "../ui/Skeleton";
 import { formatTimeAgo } from "./depth/types";
 import styles from "./TokenLpRadar.module.css";
 import {
@@ -127,9 +128,7 @@ export function TokenLpRadar({ mint, symbol, initialData, nowMs, className }: To
       </div>
 
       {loading ? (
-        <p className={styles["empty"]} role="status">
-          Loading {symbol} primary pool LP events…
-        </p>
+        <SkeletonTable rows={4} label={`Loading ${symbol} primary pool LP events…`} compact />
       ) : data === null || data.reason !== null ? (
         <p className={styles["empty"]} role="status">
           {emptyMessage(symbol, data)}
