@@ -5,12 +5,12 @@ exchanges—AMMs, CLOBs, aggregators, RFQ/intent solvers, and perp engines—reg
 underlying architecture, and settles on Solana so traders can access every venue from **one
 non-custodial account and one interface**.
 
-- **Live Demo (Cloudflare Tunnel):** **[https://emacs-organized-existed-cylinder.trycloudflare.com](https://emacs-organized-existed-cylinder.trycloudflare.com)**
-  - Explore & Market Data Hub: [/explore](https://emacs-organized-existed-cylinder.trycloudflare.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
-  - Unified Spot + Perps Token Terminal: [/t/SOL](https://emacs-organized-existed-cylinder.trycloudflare.com/t/SOL)
-  - Perpetual Futures Matrix: [/perps](https://emacs-organized-existed-cylinder.trycloudflare.com/perps)
-  - Unified Profile & Portfolio: [/profile](https://emacs-organized-existed-cylinder.trycloudflare.com/profile)
-  - Execution Audit Report: [/report](https://emacs-organized-existed-cylinder.trycloudflare.com/report)
+- **Live Web Application (Cloudflare Containers):** **[https://upb.pennysia.com](https://upb.pennysia.com)**
+  - Explore & Market Data Hub: [/explore](https://upb.pennysia.com/explore) (Tokens, Rankings, Bundles, Market Data & DEX Pool Screener, Providers, Live Transactions)
+  - Unified Spot + Perps Token Terminal: [/t/SOL](https://upb.pennysia.com/t/SOL)
+  - Perpetual Futures Matrix: [/perps](https://upb.pennysia.com/perps)
+  - Unified Profile & Portfolio: [/profile](https://upb.pennysia.com/profile)
+  - Execution Audit Report: [/report](https://upb.pennysia.com/report)
 - **Built for:** CoinGecko **Long Tail: Trading & Financial Markets** track (Superteam Earn, December 2026).
 
 | Metric | Live Implementation |
@@ -176,10 +176,9 @@ Reports, orders and receipts are kept in memory for 24 hours. Restarting the API
 
 ## Try it
 
-You can test the live app via our Cloudflare tunnel at
-**[https://emacs-organized-existed-cylinder.trycloudflare.com](https://emacs-organized-existed-cylinder.trycloudflare.com)**
-or locally at http://localhost:3000. No wallet is needed to inspect live quotes, charts, market
-data, or reports.
+You can test the live app at **[https://upb.pennysia.com](https://upb.pennysia.com)** (hosted
+24/7 on Cloudflare Containers) or locally at http://localhost:3000. No wallet is needed to inspect
+live quotes, charts, market data, or reports.
 
 **Explore & Market Data** (`/explore`). Unified discovery hub combining **Explore tokens**,
 **Rankings**, **Bundles**, **Market Data** (Market Map treemap, Macro & Fear/Greed, DEX Pool
