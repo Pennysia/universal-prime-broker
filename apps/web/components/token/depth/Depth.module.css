@@ -749,6 +749,38 @@
   pointer-events: none;
 }
 
+.obBarRect {
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.obRow[data-side="ask"][data-flash="up-a"],
+.obRow[data-side="ask"][data-flash="new-a"] {
+  animation: obAskFlashA 420ms ease-out;
+}
+
+.obRow[data-side="ask"][data-flash="up-b"],
+.obRow[data-side="ask"][data-flash="new-b"] {
+  animation: obAskFlashB 420ms ease-out;
+}
+
+.obRow[data-side="bid"][data-flash="up-a"],
+.obRow[data-side="bid"][data-flash="new-a"] {
+  animation: obBidFlashA 420ms ease-out;
+}
+
+.obRow[data-side="bid"][data-flash="up-b"],
+.obRow[data-side="bid"][data-flash="new-b"] {
+  animation: obBidFlashB 420ms ease-out;
+}
+
+.obRow[data-flash="down-a"] {
+  animation: obSizeDownA 360ms ease-out;
+}
+
+.obRow[data-flash="down-b"] {
+  animation: obSizeDownB 360ms ease-out;
+}
+
 .obPrice,
 .obSize,
 .obTotal {
@@ -771,6 +803,16 @@
   color: var(--ink-2);
 }
 
+.obRow[data-flash="up-a"] .obSize,
+.obRow[data-flash="new-a"] .obSize {
+  animation: obTextPopA 360ms ease-out;
+}
+
+.obRow[data-flash="up-b"] .obSize,
+.obRow[data-flash="new-b"] .obSize {
+  animation: obTextPopB 360ms ease-out;
+}
+
 .obSpread {
   display: flex;
   align-items: center;
@@ -788,9 +830,31 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   color: var(--text);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.obMid[data-tick="up-a"] {
+  animation: obMidUpA 400ms ease-out;
+}
+
+.obMid[data-tick="up-b"] {
+  animation: obMidUpB 400ms ease-out;
+}
+
+.obMid[data-tick="down-a"] {
+  animation: obMidDownA 400ms ease-out;
+}
+
+.obMid[data-tick="down-b"] {
+  animation: obMidDownB 400ms ease-out;
 }
 
 .obFoot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
   padding-top: 2px;
   font-size: 10.5px;
   color: var(--text-faint);
@@ -798,6 +862,145 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.obLiveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--positive);
+  flex-shrink: 0;
+  animation: obLivePulse 2s ease-in-out infinite;
+}
+
+@keyframes obAskFlashA {
+  0% {
+    background-color: color-mix(in srgb, var(--negative) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obAskFlashB {
+  0% {
+    background-color: color-mix(in srgb, var(--negative) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obBidFlashA {
+  0% {
+    background-color: color-mix(in srgb, var(--positive) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obBidFlashB {
+  0% {
+    background-color: color-mix(in srgb, var(--positive) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obSizeDownA {
+  0% {
+    background-color: color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obSizeDownB {
+  0% {
+    background-color: color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes obTextPopA {
+  0% {
+    color: var(--text);
+  }
+  100% {
+    color: var(--ink-2);
+  }
+}
+
+@keyframes obTextPopB {
+  0% {
+    color: var(--text);
+  }
+  100% {
+    color: var(--ink-2);
+  }
+}
+
+@keyframes obMidUpA {
+  0% {
+    color: var(--positive);
+  }
+  100% {
+    color: var(--text);
+  }
+}
+
+@keyframes obMidUpB {
+  0% {
+    color: var(--positive);
+  }
+  100% {
+    color: var(--text);
+  }
+}
+
+@keyframes obMidDownA {
+  0% {
+    color: var(--negative);
+  }
+  100% {
+    color: var(--text);
+  }
+}
+
+@keyframes obMidDownB {
+  0% {
+    color: var(--negative);
+  }
+  100% {
+    color: var(--text);
+  }
+}
+
+@keyframes obLivePulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obBarRect {
+    transition: none;
+  }
+  .obRow,
+  .obRow .obSize,
+  .obMid,
+  .obLiveDot {
+    animation: none;
+  }
 }
 
 .obSpreadBps {

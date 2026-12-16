@@ -26,6 +26,8 @@ import { createMarketProRoutes } from "./services/market/intelligence-routes";
 import { createMarketIntelligenceService } from "./services/market/routes";
 import { createJupiterStatsLoader } from "./services/meta/jupiter-stats";
 import { createPerpsAccountLoader } from "./services/perps/account";
+import { createPerpsOrderbookHub } from "./services/perps/book-hub";
+import { createPerpsBookStreamService } from "./services/perps/book-stream";
 import { createLivePerpsConfig } from "./services/perps/module";
 import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader } from "./services/perps/orderbook";
@@ -60,7 +62,18 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const ext = config.extensions;
   const perpsBase = { fetchFn, clock, cache, pacificaApiKey: ext.perps.pacificaApiKey };
   const perpsVenues = createPerpsVenueRegistry({ ...perpsBase, rpc });
-  const perpsOrderbook = createPerpsOrderbookLoader(perpsBase);
+  const perpsBookHub = createPerpsOrderbookHub({ clock, timers, log });
+  const perpsOrderbook = createPerpsOrderbookLoader({
+    ...perpsBase,
+    getLiveSnapshot: (sym, venue) => perpsBookHub.snapshot(sym, venue),
+  });
+  const perpsBookStream = createPerpsBookStreamService({
+    hub: perpsBookHub,
+    loader: perpsOrderbook,
+    clock,
+    timers,
+    log,
+  });
   const perpsAccount = createPerpsAccountLoader({
     ...perpsBase,
     venues: perpsVenues,
@@ -126,6 +139,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     log,
     tokens: REVIEWED_TOKENS,
     loadL2Book: (symbol, signal) => perpsOrderbook.load(symbol, undefined, signal),
+    streamL2Book: (ctx, targetMint, symbol) =>
+      perpsBookStream.stream(ctx, { symbol, mint: targetMint }),
     async resolveCoingeckoId(targetMint) {
       if (cgExtras.solanaPlatformIndex === undefined) return null;
       const idx = await cgExtras.solanaPlatformIndex("interactive").catch(() => null);
@@ -226,6 +241,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     venues: perpsVenues,
     config: perpsConfig,
     orderbook: perpsOrderbook,
+    bookStream: perpsBookStream,
     account: perpsAccount,
     ...(cgExtras.derivatives === undefined ? {} : { derivatives: cgExtras.derivatives }),
   });
@@ -269,6 +285,8 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     stop: () => {
       market.closeStreams();
       launchpad.closeStreams();
+      perpsBookStream.closeAll();
+      perpsBookHub.stop();
     },
   };
 }

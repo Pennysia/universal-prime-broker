@@ -25,8 +25,8 @@ export { type L2PerpsVenueId, parsePacificaBook, parsePhoenixBook };
 
 export const PACIFICA_BOOK_BASE_URL = "https://api.pacifica.fi/api/v1";
 export const PHOENIX_BOOK_BASE_URL = "https://perp-api.phoenix.trade";
-export const ORDERBOOK_FRESH_MS = 3_000;
-export const ORDERBOOK_STALE_MS = 10_000;
+export const ORDERBOOK_FRESH_MS = 600;
+export const ORDERBOOK_STALE_MS = 4_000;
 const BOOK_VENUE_TIMEOUT_MS = 3_500;
 const MAX_LEVELS = 20;
 
@@ -98,7 +98,7 @@ const PARSERS: Readonly<Record<L2PerpsVenueId, (j: unknown) => ParsedL2Book | nu
   backpack: parseBackpackBook,
 };
 
-function consolidateBooks(
+export function consolidateBooks(
   symbol: string,
   books: readonly { venue: L2PerpsVenueId; book: ParsedL2Book }[],
   observedAt: UnixMs,
@@ -171,6 +171,10 @@ export interface PerpsOrderbookOptions {
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly cache?: SwrCacheFactory;
+  readonly getLiveSnapshot?: (
+    symbol: string,
+    venue?: L2PerpsVenueId,
+  ) => PerpsOrderbookResponse | null;
   readonly pacificaBaseUrl?: string;
   readonly pacificaApiKey?: Secret | null;
   readonly phoenixBaseUrl?: string;
@@ -253,6 +257,8 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
       const symbol = normalizeBookSymbol(rawSymbol);
       if (symbol === null) return emptyBook(rawSymbol, "invalid_symbol");
       if (signal?.aborted) return emptyBook(symbol, "no_orderbook");
+      const warm = options.getLiveSnapshot?.(symbol, venue) ?? null;
+      if (warm !== null) return warm;
       const key = `${venue ?? "all"}:${symbol}`;
       const shared = cache.get(key, async (cacheSignal) => {
         const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;

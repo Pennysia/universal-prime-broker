@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import {
+  type RowFlashToken,
+  rowKey,
+  useOrderbookStream,
+} from "../../lib/market/useOrderbookStream";
 import { cx } from "../../lib/ui/cx";
 import { Badge } from "../ui/Badge";
 import styles from "./Markets.module.css";
@@ -10,7 +15,6 @@ import type { L2PerpsVenueId, PerpsBookLevel, PerpsOrderbookResponse } from "./t
 type BookVenueFilter = "all" | L2PerpsVenueId;
 
 const MAX_ROWS = 8;
-const POLL_MS = 5_000;
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 
 function depthWidth(total: number, maxTotal: number): number {
@@ -29,17 +33,25 @@ function BookRows({
   rows,
   maxTotal,
   side,
+  rowFlash,
 }: {
   readonly rows: readonly PerpsBookLevel[];
   readonly maxTotal: number;
   readonly side: "ask" | "bid";
+  readonly rowFlash: ReadonlyMap<string, RowFlashToken>;
 }) {
   return (
     <div className={styles["obRows"]}>
       {rows.map((level) => {
         const pct = depthWidth(level.total, maxTotal);
+        const flash = rowFlash.get(rowKey(side, level.price));
         return (
-          <div key={`${side}-${level.price}`} className={styles["obRow"]}>
+          <div
+            key={`${side}-${level.price}`}
+            className={styles["obRow"]}
+            data-side={side}
+            data-flash={flash}
+          >
             <svg
               className={styles["obBarSvg"]}
               viewBox="0 0 100 10"
@@ -80,7 +92,7 @@ export interface PerpsOrderbookPanelProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** Toggleable, visibility-aware consolidated L2 orderbook for the selected perps market. */
+/** Toggleable, visibility-aware live SSE L2 orderbook for the selected perps market. */
 export function PerpsOrderbookPanel({
   symbol,
   initialBook,
@@ -89,60 +101,35 @@ export function PerpsOrderbookPanel({
 }: PerpsOrderbookPanelProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [venueFilter, setVenueFilter] = useState<BookVenueFilter>("all");
-  const [book, setBook] = useState<PerpsOrderbookResponse | null>(initialBook ?? null);
-  const [loading, setLoading] = useState(false);
 
-  const loadBook = useCallback(
-    async (sym: string, venue: BookVenueFilter, signal?: AbortSignal) => {
-      if (sym.trim() === "") return;
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({ symbol: sym });
-        if (venue !== "all") params.set("venue", venue);
-        const res = await fetchFn(
-          `/api/v1/perps/book?${params.toString()}`,
-          signal === undefined
-            ? { headers: { accept: "application/json" } }
-            : { headers: { accept: "application/json" }, signal },
-        );
-        if (!res.ok) return;
-        const body = (await res.json().catch(() => null)) as PerpsOrderbookResponse | null;
-        if (!signal?.aborted && body !== null && Array.isArray(body.bids)) {
-          setBook(body);
-        }
-      } catch {
-        // Fail closed silently on aborted/offline polls; keep last valid or empty state.
-      } finally {
-        if (!signal?.aborted) setLoading(false);
-      }
-    },
-    [fetchFn],
-  );
-
-  useEffect(() => {
-    if (!open) return;
-    if (initialBook !== undefined && venueFilter === "all" && initialBook?.symbol === symbol) {
-      return;
-    }
-    const ctrl = new AbortController();
-    void loadBook(symbol, venueFilter, ctrl.signal);
-
-    const tick = () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void loadBook(symbol, venueFilter, ctrl.signal);
+  const { streamUrl, pollUrl } = useMemo(() => {
+    const clean = symbol.trim();
+    if (clean === "") return { streamUrl: null, pollUrl: null };
+    const params = new URLSearchParams({ symbol: clean });
+    if (venueFilter !== "all") params.set("venue", venueFilter);
+    const qs = params.toString();
+    return {
+      streamUrl: `/api/v1/perps/book/stream?${qs}`,
+      pollUrl: `/api/v1/perps/book?${qs}`,
     };
-    const timer = window.setInterval(tick, POLL_MS);
-    const onVisible = () => {
-      if (!document.hidden) void loadBook(symbol, venueFilter, ctrl.signal);
-    };
-    document.addEventListener("visibilitychange", onVisible);
+  }, [symbol, venueFilter]);
 
-    return () => {
-      ctrl.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [open, symbol, venueFilter, initialBook, loadBook]);
+  const skipNetwork =
+    initialBook !== undefined && venueFilter === "all" && initialBook?.symbol === symbol;
+
+  const {
+    data: book,
+    loading,
+    diff,
+    refresh,
+  } = useOrderbookStream<PerpsOrderbookResponse>({
+    streamUrl,
+    pollUrl,
+    open,
+    initialData: initialBook ?? null,
+    skipNetwork,
+    fetchFn,
+  });
 
   const asks = (book?.asks ?? []).slice(0, MAX_ROWS).reverse();
   const bids = (book?.bids ?? []).slice(0, MAX_ROWS);
@@ -165,7 +152,7 @@ export function PerpsOrderbookPanel({
               type="button"
               className={styles["symbolAction"]}
               disabled={loading}
-              onClick={() => void loadBook(symbol, venueFilter)}
+              onClick={() => void refresh()}
             >
               {loading ? "…" : "Refresh"}
             </button>
@@ -220,16 +207,16 @@ export function PerpsOrderbookPanel({
                 <span className={styles["obNum"]}>Size</span>
                 <span className={styles["obNum"]}>Total</span>
               </div>
-              <BookRows rows={asks} maxTotal={maxAsk} side="ask" />
+              <BookRows rows={asks} maxTotal={maxAsk} side="ask" rowFlash={diff.rowFlash} />
               <div className={styles["obMid"]}>
-                <span className={styles["obMidPrice"]}>
+                <span className={styles["obMidPrice"]} data-tick={diff.midTick ?? undefined}>
                   Mid {formatBookPrice(book?.midPrice ?? null)}
                 </span>
                 <span className={styles["muted"]}>
                   Spread {formatSpreadBps(book?.spreadBps ?? null)}
                 </span>
               </div>
-              <BookRows rows={bids} maxTotal={maxBid} side="bid" />
+              <BookRows rows={bids} maxTotal={maxBid} side="bid" rowFlash={diff.rowFlash} />
             </div>
           )}
         </>

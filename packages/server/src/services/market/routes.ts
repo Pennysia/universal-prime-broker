@@ -13,14 +13,15 @@ import type { CoinGeckoExtras } from "@upb/coingecko/extras";
 import type { CoinGecko } from "@upb/coingecko/types";
 import type { Mint, TokenInfo } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Logger, Secret, SecretUrl, Timers } from "@upb/core/model/runtime";
+import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import type { ProviderRegistry } from "@upb/sources/types";
 import { json } from "../../http/respond";
-import type { AnyRoute, Route } from "../../http/types";
+import type { AnyRoute, Ctx, Route } from "../../http/types";
 import type { SwrCacheFactory } from "../../module";
 import { createChartLoader, type ScopedTokenChartResponse } from "./chart";
 import { createDepthLoader } from "./depth";
 import { createHoldersLoader } from "./holders";
-import { createTokenOrderbookLoader, type ExternalL2Loader } from "./orderbook";
+import { createTokenOrderbookLoader, type ExternalL2Loader, resolvePerpSymbol } from "./orderbook";
 import { createPoolsService, type ScopedTokenTradesResponse } from "./pools";
 import {
   type ChartQuery,
@@ -53,6 +54,11 @@ export interface MarketIntelligenceDeps {
   log: Logger;
   tokens?: readonly TokenInfo[];
   loadL2Book?: ExternalL2Loader;
+  streamL2Book?: (
+    ctx: Pick<Ctx<unknown, unknown>, "req" | "signal">,
+    mint: Mint,
+    symbol: string,
+  ) => Response;
   resolveCoingeckoId?: (mint: Mint) => Promise<string | null>;
   upstreamTimeoutMs?: number;
   stream?: {
@@ -227,7 +233,7 @@ export function createMarketIntelligenceService(
     path: "/api/v1/tokens/:mint/orderbook",
     access: "public",
     limit: { perClient: { perMinute: 60, burst: 20 } },
-    cache: { maxAgeS: 3, swrS: 10 },
+    cache: { maxAgeS: 1, swrS: 3 },
     deadlineMs: 8_000,
     async handler(ctx) {
       const data = await orderbook.load(requireMintParam(ctx.params), ctx.signal);
@@ -238,6 +244,35 @@ export function createMarketIntelligenceService(
     },
   };
 
+  const tokenByMint = new Map((deps.tokens ?? REVIEWED_TOKENS).map((t) => [t.mint, t]));
+  const sseEncoder = new TextEncoder();
+  const orderbookStreamRoute: Route<unknown, unknown, Response> = {
+    method: "GET",
+    path: "/api/v1/tokens/:mint/orderbook/stream",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    cache: "no-store",
+    deadlineMs: 8_000,
+    async handler(ctx) {
+      const targetMint = requireMintParam(ctx.params);
+      const token = tokenByMint.get(targetMint) ?? null;
+      const perpSymbol = resolvePerpSymbol(token?.symbol ?? null);
+      if (perpSymbol !== null && deps.streamL2Book !== undefined) {
+        return deps.streamL2Book(ctx, targetMint, perpSymbol);
+      }
+      const snapshot = await orderbook.load(targetMint, ctx.signal);
+      const payload = `event: book\ndata: ${JSON.stringify(snapshot)}\n\nevent: done\ndata: {"mode":"${snapshot.mode}"}\n\n`;
+      return new Response(sseEncoder.encode(payload), {
+        status: 200,
+        headers: {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-cache, no-transform",
+          "x-accel-buffering": "no",
+        },
+      });
+    },
+  };
+
   const routes: readonly AnyRoute[] = [
     chartRoute,
     poolsRoute,
@@ -245,6 +280,7 @@ export function createMarketIntelligenceService(
     holdersRoute,
     depthRoute,
     orderbookRoute,
+    orderbookStreamRoute,
     stream.route,
   ];
 

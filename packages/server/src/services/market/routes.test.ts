@@ -168,6 +168,7 @@ describe("createMarketIntelligenceRoutes", () => {
       "GET /api/v1/tokens/:mint/holders",
       "GET /api/v1/tokens/:mint/depth",
       "GET /api/v1/tokens/:mint/orderbook",
+      "GET /api/v1/tokens/:mint/orderbook/stream",
       "GET /api/v1/stream",
     ]);
     expect(routes.every((r) => r.access === "public")).toBe(true);

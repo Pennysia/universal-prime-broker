@@ -9,6 +9,7 @@ import type { DerivativesLoader } from "@upb/coingecko/endpoints/derivatives";
 import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route } from "../../http/types";
 import type { PerpsAccountLoader } from "./account";
+import type { PerpsBookStreamService } from "./book-stream";
 import {
   annotateMarketsWithCexEdge,
   annotatePreviewsWithCexEdge,
@@ -31,6 +32,7 @@ import type { PerpsVenueRegistry } from "./venues";
 
 export const PERPS_MARKETS_PATH = "/api/v1/perps/markets";
 export const PERPS_BOOK_PATH = "/api/v1/perps/book";
+export const PERPS_BOOK_STREAM_PATH = "/api/v1/perps/book/stream";
 export const PERPS_ACCOUNT_PATH = "/api/v1/perps/account";
 export const PERPS_PREVIEW_PATH = "/api/v1/perps/preview";
 
@@ -40,6 +42,7 @@ export interface PerpsRouteDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly orderbook?: PerpsOrderbookLoader;
+  readonly bookStream?: PerpsBookStreamService;
   readonly account?: PerpsAccountLoader;
   readonly derivatives?: DerivativesLoader;
 }
@@ -192,15 +195,32 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       access: "public",
       limit: { perClient: { perMinute: 60, burst: 20 } },
       query: BookQuerySchema,
-      cache: { maxAgeS: 3, swrS: 10 },
+      cache: { maxAgeS: 1, swrS: 3 },
       deadlineMs: 6_000,
       async handler(ctx) {
         const data = await loader.load(ctx.query.symbol, ctx.query.venue, ctx.signal);
         if (data.source === null) return json(data, 200, "no-store");
-        return json(data, 200, { maxAgeS: 3, swrS: 10 });
+        return json(data, 200, { maxAgeS: 1, swrS: 3 });
       },
     };
     routes.push(bookRoute);
+  }
+
+  if (deps.bookStream !== undefined) {
+    const bookStream = deps.bookStream;
+    const bookStreamRoute: Route<{ symbol: string; venue?: L2PerpsVenueId }, unknown, Response> = {
+      method: "GET",
+      path: PERPS_BOOK_STREAM_PATH,
+      access: "public",
+      limit: { perClient: { perMinute: 60, burst: 20 } },
+      query: BookQuerySchema,
+      cache: "no-store",
+      deadlineMs: 5_000,
+      async handler(ctx) {
+        return bookStream.stream(ctx, { symbol: ctx.query.symbol, venue: ctx.query.venue });
+      },
+    };
+    routes.push(bookStreamRoute);
   }
 
   if (deps.account !== undefined) {
