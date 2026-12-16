@@ -10,7 +10,7 @@
     "start": "next start --port 3000"
   },
   "dependencies": {
-    "@privy-io/react-auth": "3.52.2",
+    "@privy-io/react-auth": "3.53.1",
     "@solana-program/memo": "0.16.0",
     "@solana-program/system": "0.16.0",
     "@solana-program/token": "0.18.0",
