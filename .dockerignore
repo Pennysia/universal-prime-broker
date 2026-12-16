@@ -27,6 +27,7 @@
 docs
 scripts
 deploy
+!deploy/cloudflare/start.sh
 Dockerfile*
 docker-compose*.yml
 *.md
