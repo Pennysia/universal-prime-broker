@@ -537,17 +537,15 @@
   flex-shrink: 0;
 }
 
-.obVenueTag {
+.obVenueLogo {
   display: inline-block;
+  width: 14px;
+  height: 14px;
   margin-left: 5px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: 9.5px;
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.02em;
-  vertical-align: middle;
+  border-radius: 999px;
+  object-fit: cover;
+  vertical-align: -2px;
+  flex-shrink: 0;
 }
 
 .obSpreadMeta {

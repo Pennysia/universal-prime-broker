@@ -93,6 +93,10 @@
   cursor: text;
 }
 
+.editWrap:focus-within {
+  border-color: var(--primary);
+}
+
 .editInput {
   width: 3ch;
   border: 0;
@@ -102,6 +106,13 @@
   text-align: right;
   font: inherit;
   outline: none;
+  box-shadow: none;
+}
+
+.editInput:focus,
+.editInput:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* Stands in for the amount/margin card at its height, full width of the trade box. */

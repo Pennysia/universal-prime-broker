@@ -205,6 +205,12 @@
   background: var(--surface);
 }
 
+.entityRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .entityCell {
   display: flex;
   flex-direction: column;

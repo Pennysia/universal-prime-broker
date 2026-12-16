@@ -764,17 +764,15 @@
   text-decoration: underline;
 }
 
-.obVenueTag {
+.obVenueLogo {
   display: inline-block;
-  margin-left: 4px;
-  padding: 0 3px;
-  border-radius: 2px;
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: 9px;
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.02em;
-  vertical-align: middle;
+  width: 14px;
+  height: 14px;
+  margin-left: 5px;
+  border-radius: 999px;
+  object-fit: cover;
+  vertical-align: -2px;
+  flex-shrink: 0;
 }
 
 .obSpreadMeta {

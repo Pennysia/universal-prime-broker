@@ -15,7 +15,7 @@ import {
 } from "../../../lib/market/useOrderbookStream";
 import { cx } from "../../../lib/ui/cx";
 import styles from "./Depth.module.css";
-import { OrderbookImbalanceBar, OrderbookVenueBar } from "./OrderbookChrome";
+import { OrderbookImbalanceBar, OrderbookVenueBar, OrderbookVenueLogo } from "./OrderbookChrome";
 import {
   type BookVenueId,
   bidImbalancePct,
@@ -25,8 +25,6 @@ import {
   formatBookSpreadSummary,
   formatBookVenueLabel,
   summarizeVenueHealth,
-  VENUE_NAME_MAP,
-  VENUE_SHORT_MAP,
 } from "./orderbook-view";
 import type { OrderbookLevel, OrderbookResponse } from "./types";
 
@@ -57,8 +55,6 @@ function LevelRow({
 }) {
   const pct = maxTotal > 0 ? Math.min(100, Math.max(4, (level.total / maxTotal) * 100)) : 0;
   const fill = side === "ask" ? "var(--negative)" : "var(--positive)";
-  const vShort = showVenueTag && level.venue ? (VENUE_SHORT_MAP[level.venue] ?? level.venue) : null;
-  const vFull = level.venue ? (VENUE_NAME_MAP[level.venue] ?? level.venue) : undefined;
   return (
     <li
       className={cx(styles["obRow"], onPick && styles["obRowPick"])}
@@ -89,10 +85,8 @@ function LevelRow({
         ) : (
           formatBookPriceBare(level.price)
         )}
-        {vShort !== null ? (
-          <span className={styles["obVenueTag"]} title={vFull}>
-            {vShort}
-          </span>
+        {showVenueTag ? (
+          <OrderbookVenueLogo venue={level.venue} className={styles["obVenueLogo"]} />
         ) : null}
       </span>
       <span className={styles["obSize"]}>{formatBookSize(level.size)}</span>

@@ -128,13 +128,18 @@
   text-align: right;
 }
 
+.entityRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .entityName {
   font-weight: var(--weight-bold);
   color: var(--text);
 }
 
 .entitySub {
-  margin-left: 6px;
   font-size: 11px;
   color: var(--text-muted);
 }

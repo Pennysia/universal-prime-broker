@@ -6,7 +6,8 @@
  * - Pure SVG Bid/Ask depth imbalance ratio bar (zero inline styles)
  */
 import { cx } from "../../../lib/ui/cx";
-import { ALL_L2_BOOK_VENUES, type BookVenueId } from "./orderbook-view";
+import { PERPS_LOGO_FILE } from "../../ui/ProviderLogo";
+import { ALL_L2_BOOK_VENUES, type BookVenueId, VENUE_NAME_MAP } from "./orderbook-view";
 
 export interface OrderbookVenueBarProps {
   readonly selectedVenues: ReadonlySet<BookVenueId>;
@@ -86,5 +87,32 @@ export function OrderbookImbalanceBar({ bidPct, classes }: OrderbookImbalanceBar
       </svg>
       <span className={classes.askText}>{100 - bidPct}%</span>
     </div>
+  );
+}
+
+/** Compact 14px self-hosted brand logo for a consolidated L2 orderbook level. */
+export function OrderbookVenueLogo({
+  venue,
+  className,
+}: {
+  readonly venue: string | undefined;
+  readonly className: string | undefined;
+}) {
+  if (!venue) return null;
+  const file = PERPS_LOGO_FILE[venue];
+  if (!file) return null;
+  const label = VENUE_NAME_MAP[venue] ?? venue;
+  return (
+    // biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles.
+    <img
+      src={`/brand/sources/${file}.png`}
+      alt={label}
+      title={label}
+      width={14}
+      height={14}
+      loading="lazy"
+      decoding="async"
+      className={className}
+    />
   );
 }

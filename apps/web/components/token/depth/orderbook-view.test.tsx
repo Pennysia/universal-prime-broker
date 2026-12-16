@@ -94,8 +94,10 @@ describe("multi-venue orderbook view helpers & TokenOrderbook rendering", () => 
     for (const label of ["Bullet", "Imperial", "Velocity", "Pacifica", "Phoenix", "Bulk"]) {
       expect(html).toContain(label);
     }
-    expect(html).toContain(">BUL</span>");
-    expect(html).toContain(">PHX</span>");
+    expect(html).toContain('src="/brand/sources/bullet.png"');
+    expect(html).toContain('src="/brand/sources/phoenix.png"');
+    expect(html).not.toContain(">BUL</span>");
+    expect(html).not.toContain(">PHX</span>");
     expect(html).toContain("Crossed 18.5 bps");
     expect(html).toContain("Arb +12.5 bps");
     expect(html).toContain("Orderbook imbalance 75% bids");

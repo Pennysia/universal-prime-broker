@@ -7,6 +7,7 @@ import { formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import type { TreasuriesWire, TreasuryCoinId } from "../markets/TreasuriesPanel";
 import { Badge } from "../ui/Badge";
+import { TreasuryEntityLogo } from "../ui/TreasuryEntityLogo";
 import styles from "./TokenTreasuriesCard.module.css";
 
 export interface TokenTreasuriesCardProps {
@@ -212,10 +213,19 @@ export function TokenTreasuriesCard({
                   {topRows.map((row) => (
                     <tr key={`${row.entityType}-${row.name}`}>
                       <td>
-                        <span className={styles["entityName"]}>{row.name}</span>
-                        {row.symbol !== null ? (
-                          <span className={styles["entitySub"]}>{row.symbol}</span>
-                        ) : null}
+                        <div className={styles["entityRow"]}>
+                          <TreasuryEntityLogo
+                            entityType={row.entityType}
+                            name={row.name}
+                            symbol={row.symbol}
+                            country={row.country}
+                            size={20}
+                          />
+                          <span className={styles["entityName"]}>{row.name}</span>
+                          {row.symbol !== null ? (
+                            <span className={styles["entitySub"]}>{row.symbol}</span>
+                          ) : null}
+                        </div>
                       </td>
                       <td>{row.country ?? DASH}</td>
                       <td className={styles["num"]}>

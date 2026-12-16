@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatCompact, formatCompactCount } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import { SkeletonTable } from "../ui/Skeleton";
+import { TreasuryEntityLogo } from "../ui/TreasuryEntityLogo";
 import styles from "./TreasuriesPanel.module.css";
 
 export type TreasuryCoinId = "solana" | "bitcoin" | "ethereum";
@@ -263,14 +264,23 @@ export function TreasuriesPanel({
                 <tr key={`${row.entityType}-${row.name}`}>
                   <td>{idx + 1}</td>
                   <td>
-                    <div className={styles["entityCell"]}>
-                      <span className={styles["entityName"]}>{row.name}</span>
-                      <span className={styles["entityMeta"]}>
-                        <span className={styles["typeBadge"]}>
-                          {row.entityType === "companies" ? "Company" : "Government"}
+                    <div className={styles["entityRow"]}>
+                      <TreasuryEntityLogo
+                        entityType={row.entityType}
+                        name={row.name}
+                        symbol={row.symbol}
+                        country={row.country}
+                        size={24}
+                      />
+                      <div className={styles["entityCell"]}>
+                        <span className={styles["entityName"]}>{row.name}</span>
+                        <span className={styles["entityMeta"]}>
+                          <span className={styles["typeBadge"]}>
+                            {row.entityType === "companies" ? "Company" : "Government"}
+                          </span>
+                          {row.symbol !== null ? <span>{row.symbol}</span> : null}
                         </span>
-                        {row.symbol !== null ? <span>{row.symbol}</span> : null}
-                      </span>
+                      </div>
                     </div>
                   </td>
                   <td>{row.country ?? DASH}</td>

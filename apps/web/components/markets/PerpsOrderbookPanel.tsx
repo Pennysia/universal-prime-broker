@@ -7,15 +7,17 @@ import {
   useOrderbookStream,
 } from "../../lib/market/useOrderbookStream";
 import { cx } from "../../lib/ui/cx";
-import { OrderbookImbalanceBar, OrderbookVenueBar } from "../token/depth/OrderbookChrome";
+import {
+  OrderbookImbalanceBar,
+  OrderbookVenueBar,
+  OrderbookVenueLogo,
+} from "../token/depth/OrderbookChrome";
 import {
   type BookVenueId,
   bidImbalancePct,
   filterBookSide,
   formatCrossedOrSpreadBps,
   summarizeVenueHealth,
-  VENUE_NAME_MAP,
-  VENUE_SHORT_MAP,
 } from "../token/depth/orderbook-view";
 import { Badge } from "../ui/Badge";
 import styles from "./Markets.module.css";
@@ -58,8 +60,6 @@ function BookRows({
       {rows.map((level) => {
         const pct = depthWidth(level.total, maxTotal);
         const flash = rowFlash.get(rowKey(side, level.price));
-        const vShort =
-          showVenueTag && level.venue ? (VENUE_SHORT_MAP[level.venue] ?? level.venue) : null;
         return (
           <div
             key={`${side}-${level.venue ?? "x"}-${level.price}-${level.total}`}
@@ -88,13 +88,8 @@ function BookRows({
               )}
             >
               {formatBookPrice(level.price)}
-              {vShort !== null ? (
-                <span
-                  className={styles["obVenueTag"]}
-                  title={level.venue ? (VENUE_NAME_MAP[level.venue] ?? level.venue) : undefined}
-                >
-                  {vShort}
-                </span>
+              {showVenueTag ? (
+                <OrderbookVenueLogo venue={level.venue} className={styles["obVenueLogo"]} />
               ) : null}
             </span>
             <span className={styles["obNum"]}>{formatBookSize(level.size)}</span>
