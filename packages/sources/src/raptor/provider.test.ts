@@ -40,17 +40,32 @@ function setup(routes: Record<string, FixtureResponse | FixtureHandler>) {
   return { provider, ctx, calls, clock, timers, log };
 }
 
-/** Runs a call to completion, moving fake time 100 ms at a time while it waits for its slot. */
-async function drive<T>(promise: Promise<T>, timers: { tick(ms: number): void }): Promise<T> {
+/** Runs a call to completion, moving fake time forward only while a timer is actually pending. */
+async function drive<T>(
+  promise: Promise<T>,
+  timers: { tick(ms: number): void; pending(): number },
+): Promise<T> {
   let done = false;
   const result = promise.finally(() => {
     done = true;
   });
-  // Slow machines (CI) need many event-loop turns for the body read between ticks, so fake time
-  // moves every fifth turn: at most 40 s of it, however many turns the I/O takes.
-  for (let i = 0; i < 2_000 && !done; i++) {
+  let pendingTurns = 0;
+  let ticks = 0;
+  // Wait out async threadpool work (WebCrypto PDA derivation, body reads) without burning ticks
+  // when no fake timer is registered yet; only advance virtual time while a timer is pending.
+  while (!done && ticks < 800) {
     await new Promise<void>((resolve) => setImmediate(resolve));
-    if (i % 5 === 4) timers.tick(100);
+    if (done) break;
+    if (timers.pending() === 0) {
+      pendingTurns = 0;
+      continue;
+    }
+    pendingTurns += 1;
+    if (pendingTurns >= 5) {
+      pendingTurns = 0;
+      ticks += 1;
+      timers.tick(50);
+    }
   }
   return result;
 }

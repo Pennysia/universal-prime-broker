@@ -73,15 +73,30 @@ function setup(routes: Record<string, FixtureResponse | FixtureHandler>, now = N
   return { provider, ctx, calls, clock, timers, log };
 }
 
-/** Advances fake time in 100 ms steps while a multi-call paced operation awaits its slots. */
-async function drive<T>(promise: Promise<T>, timers: { tick(ms: number): void }): Promise<T> {
+/** Advances fake time only while a timer is pending so threadpool work never exhausts the loop. */
+async function drive<T>(
+  promise: Promise<T>,
+  timers: { tick(ms: number): void; pending(): number },
+): Promise<T> {
   let done = false;
   const result = promise.finally(() => {
     done = true;
   });
-  for (let i = 0; i < 2_000 && !done; i++) {
+  let pendingTurns = 0;
+  let ticks = 0;
+  while (!done && ticks < 800) {
     await new Promise<void>((resolve) => setImmediate(resolve));
-    if (i % 5 === 4) timers.tick(100);
+    if (done) break;
+    if (timers.pending() === 0) {
+      pendingTurns = 0;
+      continue;
+    }
+    pendingTurns += 1;
+    if (pendingTurns >= 5) {
+      pendingTurns = 0;
+      ticks += 1;
+      timers.tick(50);
+    }
   }
   return result;
 }
