@@ -56,12 +56,24 @@ export type PerpsVenueId =
   | "jupiter_perps"
   | "gmtrade"
   | "bulk"
+  | "bullet"
+  | "imperial"
+  | "velocity"
   | "hyperliquid"
   | "orderly"
   | "lighter"
   | "aster"
   | "backpack";
-export type L2PerpsVenueId = "pacifica" | "phoenix" | "bulk" | "hyperliquid" | "aster" | "backpack";
+export type L2PerpsVenueId =
+  | "pacifica"
+  | "phoenix"
+  | "bulk"
+  | "bullet"
+  | "imperial"
+  | "velocity"
+  | "hyperliquid"
+  | "aster"
+  | "backpack";
 export type PerpsSide = "long" | "short";
 export type PerpsExecutableAction = "open" | "close" | "deposit" | "withdraw";
 
@@ -71,6 +83,9 @@ const DEFAULT_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecuta
   phoenix: ["withdraw"],
   gmtrade: ["open", "close"],
   bulk: ["open", "close", "deposit", "withdraw"],
+  bullet: [],
+  imperial: [],
+  velocity: [],
   hyperliquid: [],
   orderly: [],
   lighter: [],
@@ -200,6 +215,9 @@ const VENUE_DISPLAY_NAMES: Readonly<Record<PerpsVenueId, string>> = {
   jupiter_perps: "Jupiter Perps",
   gmtrade: "GMTrade",
   bulk: "Bulk",
+  bullet: "Bullet",
+  imperial: "Imperial",
+  velocity: "Velocity",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",

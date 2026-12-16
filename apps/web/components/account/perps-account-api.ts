@@ -13,6 +13,9 @@ export type PerpsAccountVenueId =
   | "jupiter_perps"
   | "gmtrade"
   | "bulk"
+  | "bullet"
+  | "imperial"
+  | "velocity"
   | "hyperliquid"
   | "orderly"
   | "lighter"
@@ -155,6 +158,9 @@ export const PERPS_ACCOUNT_VENUE_LABELS: Readonly<Record<PerpsAccountVenueId, st
   jupiter_perps: "Jupiter Perps",
   gmtrade: "GMTrade",
   bulk: "Bulk",
+  bullet: "Bullet",
+  imperial: "Imperial",
+  velocity: "Velocity",
   hyperliquid: "Hyperliquid",
   orderly: "Orderly",
   lighter: "Lighter",

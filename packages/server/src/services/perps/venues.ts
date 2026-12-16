@@ -1,8 +1,4 @@
-/**
- * Multi-venue Perps registry (Solana-native Pacifica, Phoenix Perps, Jupiter Perps, GMTrade +
- * omnichain Hyperliquid, Orderly, Lighter, Aster) using injected `fetch`, on-chain RPC decoding
- * for Jupiter Perps, fail-closed error handling (zero synthesized prices), and SWR caching.
- */
+/** Multi-venue Perps registry (13 venues) with injected fetch, fail-closed errors, and SWR caching. */
 import type { Clock, FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 import type { Rpc } from "@upb/solana/types";
 import type { SwrCache, SwrCacheFactory } from "../../module";
@@ -19,6 +15,11 @@ import {
   parseLighterMarkets,
   parseOrderlyMarkets,
 } from "./adapters/omnichain-parse";
+import {
+  loadBulletMarkets,
+  loadImperialMarkets,
+  loadVelocityMarkets,
+} from "./adapters/solana-clobs";
 import { loadJupiterPerpsOnChain } from "./jupiter-onchain";
 import { fetchPacifica } from "./pacifica-http";
 import { parseJupiterPerpsMarkets, parsePacificaMarkets, parsePhoenixMarkets } from "./parse";
@@ -53,6 +54,9 @@ export interface PerpsVenueOptions {
   readonly jupiterPerpsUrl?: string;
   readonly gmtradeBaseUrl?: string;
   readonly bulkBaseUrl?: string;
+  readonly bulletBaseUrl?: string;
+  readonly imperialBaseUrl?: string;
+  readonly velocityDataUrl?: string;
   readonly backpackBaseUrl?: string;
   readonly hyperliquidInfoUrl?: string;
   readonly orderlyBaseUrl?: string;
@@ -66,10 +70,8 @@ export interface PerpsVenueOptions {
 }
 
 class VenueFetchError extends Error {
-  readonly reason: PerpsVenueErrorReason;
-  constructor(reason: PerpsVenueErrorReason) {
+  constructor(readonly reason: PerpsVenueErrorReason) {
     super(reason);
-    this.reason = reason;
   }
 }
 
@@ -173,26 +175,33 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       ]);
       return needNonEmpty(parsePhoenixMarkets(m, now, s));
     }
+    const baseOpts = { fetchFn: options.fetchFn, now, signal };
     const optBase = (url: string | undefined) => (url !== undefined ? { baseUrl: url } : {});
-    if (v === "gmtrade" || v === "bulk" || v === "backpack") {
-      const load =
-        v === "gmtrade" ? loadGmtradeMarkets : v === "bulk" ? loadBulkMarkets : loadBackpackMarkets;
-      const baseUrl =
-        v === "gmtrade"
-          ? options.gmtradeBaseUrl
-          : v === "bulk"
-            ? options.bulkBaseUrl
-            : options.backpackBaseUrl;
-      return unwrap(await load({ fetchFn: options.fetchFn, now, signal, ...optBase(baseUrl) }));
-    }
+    if (v === "gmtrade")
+      return unwrap(await loadGmtradeMarkets({ ...baseOpts, ...optBase(options.gmtradeBaseUrl) }));
+    if (v === "bulk")
+      return unwrap(await loadBulkMarkets({ ...baseOpts, ...optBase(options.bulkBaseUrl) }));
+    if (v === "backpack")
+      return unwrap(
+        await loadBackpackMarkets({ ...baseOpts, ...optBase(options.backpackBaseUrl) }),
+      );
+    if (v === "bullet")
+      return unwrap(await loadBulletMarkets({ ...baseOpts, ...optBase(options.bulletBaseUrl) }));
+    if (v === "imperial")
+      return unwrap(
+        await loadImperialMarkets({ ...baseOpts, ...optBase(options.imperialBaseUrl) }),
+      );
+    if (v === "velocity")
+      return unwrap(
+        await loadVelocityMarkets({
+          ...baseOpts,
+          ...(options.velocityDataUrl ? { dataBaseUrl: options.velocityDataUrl } : {}),
+        }),
+      );
     if (v === "hyperliquid") {
       const url = options.hyperliquidInfoUrl ?? HYPERLIQUID_INFO_URL;
-      return needNonEmpty(
-        parseHyperliquidMarkets(
-          await postJson(options.fetchFn, url, { type: "metaAndAssetCtxs" }, signal),
-          now,
-        ),
-      );
+      const raw = await postJson(options.fetchFn, url, { type: "metaAndAssetCtxs" }, signal);
+      return needNonEmpty(parseHyperliquidMarkets(raw, now));
     }
     if (v === "orderly") {
       if (options.orderlyEnabled !== true) throw new VenueFetchError("unreachable");
@@ -219,16 +228,12 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       ]);
       return needNonEmpty(parseAsterMarkets(p, e, now));
     }
-    if (options.jupiterPerpsUrl !== undefined) {
-      const parsed = parseJupiterPerpsMarkets(
-        await fetchJson(options.fetchFn, options.jupiterPerpsUrl, signal),
-        now,
-      );
-      if (parsed === null) throw new VenueFetchError("bad_response");
-      return parsed;
+    if (options.jupiterPerpsUrl) {
+      const raw = await fetchJson(options.fetchFn, options.jupiterPerpsUrl, signal);
+      return needNonEmpty(parseJupiterPerpsMarkets(raw, now));
     }
     const onchain = await loadJupiterPerpsOnChain({
-      ...(options.rpc === undefined ? {} : { rpc: options.rpc }),
+      ...(options.rpc ? { rpc: options.rpc } : {}),
       fetchFn: options.fetchFn,
       fallbackRpcUrl: options.fallbackRpcUrl ?? PUBLIC_MAINNET_RPC_URL,
       now,
@@ -241,25 +246,22 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
   const venueTimeoutMs = Math.max(10, options.venueTimeoutMs ?? DEFAULT_VENUE_TIMEOUT_MS);
 
   async function loadVenueBounded(venue: PerpsVenueId, swrSignal: AbortSignal) {
-    const controller = new AbortController();
-    const flightSignal = AbortSignal.any([swrSignal, controller.signal]);
+    const ctrl = new AbortController();
+    const flightSignal = AbortSignal.any([swrSignal, ctrl.signal]);
     let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
-    let injectedTimer: ReturnType<Timers["setTimeout"]> | null = null;
+    let inj: ReturnType<Timers["setTimeout"]> | null = null;
     try {
       return await new Promise<readonly PerpsMarket[]>((resolve, reject) => {
         const onTimeout = () => {
-          controller.abort();
+          ctrl.abort();
           reject(new VenueFetchError("unreachable"));
         };
-        if (options.timers !== undefined) {
-          injectedTimer = options.timers.setTimeout(onTimeout, venueTimeoutMs);
-        } else {
-          timer = globalThis.setTimeout(onTimeout, venueTimeoutMs);
-        }
+        if (options.timers) inj = options.timers.setTimeout(onTimeout, venueTimeoutMs);
+        else timer = globalThis.setTimeout(onTimeout, venueTimeoutMs);
         loadVenue(venue, flightSignal).then(resolve, reject);
       });
     } finally {
-      if (injectedTimer !== null) options.timers?.clearTimeout(injectedTimer);
+      if (inj !== null) options.timers?.clearTimeout(inj);
       if (timer !== null) globalThis.clearTimeout(timer);
     }
   }
@@ -278,10 +280,13 @@ export function createPerpsVenueRegistry(options: PerpsVenueOptions): PerpsVenue
       return { ok: true, venue, markets };
     } catch (err) {
       void shared.catch(() => {});
-      const reason = err instanceof VenueFetchError ? err.reason : "unreachable";
-      return { ok: false, venue, reason };
+      return {
+        ok: false,
+        venue,
+        reason: err instanceof VenueFetchError ? err.reason : "unreachable",
+      };
     } finally {
-      if (onAbort !== null) signal.removeEventListener("abort", onAbort);
+      if (onAbort) signal.removeEventListener("abort", onAbort);
     }
   }
 

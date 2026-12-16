@@ -142,6 +142,16 @@ export interface OrderbookLevel {
   price: number;
   size: number;
   total: number;
+  venue?: string;
+}
+
+export interface OrderbookVenueStat {
+  venue: string;
+  healthy: boolean;
+  latencyMs: number | null;
+  stale: boolean;
+  bestBid: number | null;
+  bestAsk: number | null;
 }
 
 export interface OrderbookResponse {
@@ -149,10 +159,14 @@ export interface OrderbookResponse {
   symbol: string | null;
   mode: "l2" | "depth";
   venue: string | null;
+  venues?: readonly string[];
   bids: readonly OrderbookLevel[];
   asks: readonly OrderbookLevel[];
   midPrice: number | null;
   spreadBps: number | null;
+  crossed?: boolean;
+  arbEdgeBps?: number | null;
+  venueStats?: readonly OrderbookVenueStat[];
   observedAt: UnixMs | null;
   source: string | null;
   reason: string | null;

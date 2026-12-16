@@ -243,9 +243,9 @@ describe("PerpsOrderbookHub and SSE book stream", () => {
     const dec = new TextDecoder();
     const chunk1 = dec.decode((await reader?.read())?.value);
     const chunk2 = dec.decode((await reader?.read())?.value);
-    // Live phoenix mid (101.1) overlays the stale REST markPriceUsd (100.00).
+    // Live phoenix ask book ($101.2 x 10 SOL) fills the $500 long directly (walked L2 VWAP).
     expect(chunk1 + chunk2).toContain("event: preview");
-    expect(chunk1 + chunk2).toContain('"entryPriceUsd":"101.1');
+    expect(chunk1 + chunk2).toContain('"entryPriceUsd":"101.2"');
     ac.abort();
     expect(previewSvc.clientCount()).toBe(0);
     hub.stop();

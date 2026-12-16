@@ -64,6 +64,16 @@ export interface OrderbookLevel {
   readonly price: number;
   readonly size: number;
   readonly total: number;
+  readonly venue?: string;
+}
+
+export interface OrderbookVenueStat {
+  readonly venue: string;
+  readonly healthy: boolean;
+  readonly latencyMs: number | null;
+  readonly stale: boolean;
+  readonly bestBid: number | null;
+  readonly bestAsk: number | null;
 }
 
 export interface OrderbookResponse {
@@ -76,6 +86,9 @@ export interface OrderbookResponse {
   readonly asks: readonly OrderbookLevel[];
   readonly midPrice: number | null;
   readonly spreadBps: number | null;
+  readonly crossed?: boolean;
+  readonly arbEdgeBps?: number | null;
+  readonly venueStats?: readonly OrderbookVenueStat[];
   readonly observedAt: UnixMs | null;
   readonly source: string | null;
   readonly reason: string | null;
@@ -188,33 +201,18 @@ const DEX_LABELS: Readonly<Record<string, string>> = {
   stabble: "Stabble",
 };
 
-const MONTHS_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const;
-
+const MONTHS_SHORT = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
 /** Formats a GeckoTerminal DEX slug into a readable label. */
 export function formatDexName(dex: string): string {
   const key = dex.trim().toLowerCase();
-  const known = DEX_LABELS[key];
-  if (known !== undefined) return known;
+  if (DEX_LABELS[key] !== undefined) return DEX_LABELS[key];
   if (key.length === 0) return DASH;
   return key
     .split(/[-_\s]+/)
-    .filter((part) => part.length > 0)
-    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
+    .filter(Boolean)
+    .map((p) => `${p.slice(0, 1).toUpperCase()}${p.slice(1)}`)
     .join(" ");
 }
 

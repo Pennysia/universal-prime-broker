@@ -58,15 +58,19 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const spotOffersCount = vm.book !== null ? rankedOffers(vm.book).rows.length : 0;
   const offersCount = isPerp ? perp.previews.length : spotOffersCount;
   const offersEnabled = isPerp
-    ? parsePositiveDecimal(perp.collateralUsd) !== null ||
-      perp.previews.length > 0 ||
-      perp.loading ||
-      perp.error !== null
-    : parsePositiveDecimal(vm.state.inputs.amount) !== null ||
-      vm.state.key !== null ||
-      vm.book !== null ||
-      vm.state.loading ||
-      vm.quoteError !== null;
+    ? Boolean(
+        parsePositiveDecimal(perp.collateralUsd) ||
+          perp.previews.length ||
+          perp.loading ||
+          perp.error,
+      )
+    : Boolean(
+        parsePositiveDecimal(vm.state.inputs.amount) ||
+          vm.state.key ||
+          vm.book ||
+          vm.state.loading ||
+          vm.quoteError,
+      );
   const hasTopNotices = vm.bootError !== null || vm.recoveredOrderId !== null || vm.event !== null;
   const offersPanel = (
     <TokenOffersPanel
@@ -93,51 +97,40 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         store.touch();
         vm.setExpandedOfferId((o) => (o === id ? null : id));
       }}
-      perp={{
-        previews: perp.previews,
-        refusals: perp.refusals,
-        markets: perp.markets,
-        loading: perp.loading,
-        live: perp.live,
-        error: perp.error,
-        selectedVenue: perp.selectedVenue,
-        onSelectVenue: perp.setSelectedVenue,
-        onRefresh: perp.refreshPreview,
-      }}
+      perp={{ ...perp, onSelectVenue: perp.setSelectedVenue, onRefresh: perp.refreshPreview }}
     />
   );
   const tier = liveProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(liveProfile);
   const livePriceUsd = resolvedMarket?.priceUsd ?? null;
   const baseProps = { mint: token.mint, symbol: token.symbol };
-  const orderProgress =
-    vm.event !== null ? (
-      <OrderProgress
-        event={vm.event}
-        tokens={vm.lookup}
-        onConfirm={() => runner.confirmSign()}
-        onRebuild={() => {
-          runner.dismiss();
-          vm.rebuild();
-        }}
-        onDismiss={() => runner.dismiss()}
-      />
-    ) : null;
+  const orderProgress = vm.event ? (
+    <OrderProgress
+      event={vm.event}
+      tokens={vm.lookup}
+      onConfirm={() => runner.confirmSign()}
+      onRebuild={() => {
+        runner.dismiss();
+        vm.rebuild();
+      }}
+      onDismiss={() => runner.dismiss()}
+    />
+  ) : null;
   const tokenMeta = { tokenKey: token.mint, symbol: token.symbol, name: token.name };
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
       {orderProgress}
-      {vm.event?.phase === "done" && vm.event.order.receipt !== null ? (
+      {vm.event?.phase === "done" && vm.event.order.receipt && (
         <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
-      ) : null}
-      {vm.event === null ? (
+      )}
+      {!vm.event && (
         <p className={styles["ordersEmpty"]}>
           No active {token.symbol} order in this session.{" "}
           <Link href="/portfolio" className={styles["ordersLink"]}>
             View order history &amp; positions →
           </Link>
         </p>
-      ) : null}
+      )}
     </div>
   );
 
@@ -148,6 +141,13 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
         : { sell: token, buy: activeCounter, amount: "" },
     );
     if (scroll) focusTradePanel();
+  };
+  const handlePickLevel = (pickedSide: "buy" | "sell", price: number, size: number) => {
+    setSideInputs(pickedSide);
+    const margin = (price * size) / Math.max(perp.leverage, 1);
+    if (isPerp && Number.isFinite(margin) && margin > 0) {
+      perp.setCollateralUsd(String(Math.round(margin * 100) / 100));
+    }
   };
 
   return (
@@ -172,7 +172,7 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               onToggleOrderbook={() => setOrderbookOpen((prev) => !prev)}
             />
           </section>
-          <TokenOrderbook {...baseProps} open={orderbookOpen} />
+          <TokenOrderbook {...baseProps} open={orderbookOpen} onPickLevel={handlePickLevel} />
         </div>
 
         <div className={styles["tabsCol"]}>

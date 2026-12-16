@@ -240,11 +240,13 @@ describe("perps live feeds, orderbook, and account routes", () => {
     };
     expect(body.mode).toBe("l2");
     expect(body.venue).toBe("pacifica+phoenix");
-    // 56.40 level aggregated across Pacifica (100) + Phoenix (25) = 125
-    expect(body.bids[0]).toEqual({ price: 56.4, size: 125, total: 125 });
-    expect(body.bids[1]).toEqual({ price: 56.39, size: 40, total: 165 });
-    expect(body.asks[0]).toEqual({ price: 56.42, size: 50, total: 50 });
-    expect(body.midPrice).toBe(56.41);
+    // Per-level venue attribution preserves Pacifica (100) + Phoenix (25) at 56.40 (cumulative 125)
+    expect(body.bids[0]).toEqual({ price: 56.4, size: 100, total: 100, venue: "pacifica" });
+    expect(body.bids[1]).toEqual({ price: 56.4, size: 25, total: 125, venue: "phoenix" });
+    expect(body.bids[2]).toEqual({ price: 56.39, size: 40, total: 165, venue: "phoenix" });
+    expect(body.asks[0]).toEqual({ price: 56.42, size: 50, total: 50, venue: "pacifica" });
+    // Median of venue mids: (56.41 Pacifica + 56.415 Phoenix) / 2 = 56.4125
+    expect(body.midPrice).toBe(56.4125);
     expect(body.spreadBps).toBeCloseTo(3.55, 1);
 
     // Invalid symbol rejected with 400

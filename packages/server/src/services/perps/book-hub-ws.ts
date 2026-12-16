@@ -122,6 +122,8 @@ export function parseWsBookFrame(
 export interface VenueBookEntry {
   book: ParsedL2Book;
   observedAt: import("@upb/core/model/amount").UnixMs;
+  latencyMs?: number | null;
+  stale?: boolean;
 }
 
 export function collectFreshBooks<V extends string>(
@@ -130,16 +132,21 @@ export function collectFreshBooks<V extends string>(
   now: number,
   staleMs: number,
 ): {
-  fresh: { venue: V; book: ParsedL2Book }[];
+  fresh: { venue: V; book: ParsedL2Book; latencyMs?: number | null; stale?: boolean }[];
   latestAt: import("@upb/core/model/amount").UnixMs;
 } {
-  const fresh: { venue: V; book: ParsedL2Book }[] = [];
+  const fresh: { venue: V; book: ParsedL2Book; latencyMs?: number | null; stale?: boolean }[] = [];
   let latestAt = 0 as import("@upb/core/model/amount").UnixMs;
   if (perVenue === undefined || perVenue.size === 0) return { fresh, latestAt };
   for (const v of targets) {
     const entry = perVenue.get(v);
     if (entry === undefined || now - entry.observedAt > staleMs) continue;
-    fresh.push({ venue: v, book: entry.book });
+    fresh.push({
+      venue: v,
+      book: entry.book,
+      latencyMs: entry.latencyMs ?? null,
+      stale: entry.stale === true,
+    });
     if (entry.observedAt > latestAt) latestAt = entry.observedAt;
   }
   return { fresh, latestAt };

@@ -94,7 +94,17 @@ export type ExternalL2Loader = (
   venue?: string,
 ) => Promise<OrderbookResponse>;
 
-const L2_BOOK_VENUES = new Set(["pacifica", "phoenix", "bulk", "hyperliquid", "aster", "backpack"]);
+const L2_BOOK_VENUES = new Set([
+  "pacifica",
+  "phoenix",
+  "bulk",
+  "bullet",
+  "imperial",
+  "velocity",
+  "hyperliquid",
+  "aster",
+  "backpack",
+]);
 
 /** Parses optional `?venue=` query param for `/api/v1/tokens/:mint/orderbook*`. */
 export const TokenBookVenueQuerySchema: import("../../http/types").Schema<{ venue?: string }> = {

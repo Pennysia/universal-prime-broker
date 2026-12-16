@@ -9,12 +9,24 @@ export type PerpsVenueId =
   | "jupiter_perps"
   | "gmtrade"
   | "bulk"
+  | "bullet"
+  | "imperial"
+  | "velocity"
   | "hyperliquid"
   | "orderly"
   | "lighter"
   | "aster"
   | "backpack";
-export type L2PerpsVenueId = "pacifica" | "phoenix" | "bulk" | "hyperliquid" | "aster" | "backpack";
+export type L2PerpsVenueId =
+  | "pacifica"
+  | "phoenix"
+  | "bulk"
+  | "bullet"
+  | "imperial"
+  | "velocity"
+  | "hyperliquid"
+  | "aster"
+  | "backpack";
 export type PerpsSide = "long" | "short";
 
 export interface PerpsSourceRef {
@@ -162,6 +174,16 @@ export interface PerpsBookLevel {
   readonly price: number;
   readonly size: number;
   readonly total: number;
+  readonly venue?: L2PerpsVenueId;
+}
+
+export interface PerpsBookVenueStat {
+  readonly venue: L2PerpsVenueId;
+  readonly healthy: boolean;
+  readonly latencyMs: number | null;
+  readonly stale: boolean;
+  readonly bestBid: number | null;
+  readonly bestAsk: number | null;
 }
 
 export interface PerpsOrderbookResponse {
@@ -173,6 +195,9 @@ export interface PerpsOrderbookResponse {
   readonly asks: readonly PerpsBookLevel[];
   readonly midPrice: number | null;
   readonly spreadBps: number | null;
+  readonly crossed?: boolean;
+  readonly arbEdgeBps?: number | null;
+  readonly venueStats?: readonly PerpsBookVenueStat[];
   readonly observedAt: number | null;
   readonly source: string | null;
   readonly reason: string | null;

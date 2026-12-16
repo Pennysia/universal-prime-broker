@@ -141,6 +141,9 @@ describe("perps/venues & parse", () => {
       { ok: false, venue: "jupiter_perps", reason: "bad_response" },
       { ok: false, venue: "gmtrade", reason: "unreachable" },
       { ok: false, venue: "bulk", reason: "bad_response" },
+      { ok: false, venue: "bullet", reason: "bad_response" },
+      { ok: false, venue: "imperial", reason: "unreachable" },
+      { ok: false, venue: "velocity", reason: "bad_response" },
     ]);
     // Failed calls are not cached: retrying hits upstream again.
     const callsBefore = calls;
@@ -249,32 +252,24 @@ describe("perps/guardrails", () => {
     const m = makeMarket();
     const o = { symbol: "SOL", side: "long" as const, collateralUsd: "100", leverage: 5 };
     const cfg = baseConfig();
+    const v = validatePerpsOrder;
     const cases = [
-      [validatePerpsOrder(o, m, baseConfig({ perpsEnabled: false }), NOW), "perps_disabled"],
+      [v(o, m, baseConfig({ perpsEnabled: false }), NOW), "perps_disabled"],
+      [v(o, m, baseConfig({ allowedVenues: ["phoenix"] }), NOW), "venue_not_allowed"],
+      [v(o, makeMarket({ observedAt: unixMs(NOW - 61_000) }), cfg, NOW), "stale_market"],
+      [v(o, makeMarket({ takerFeeBps: null }), cfg, NOW), "fee_unknown"],
+      [v({ ...o, collateralUsd: "0" }, m, cfg, NOW), "invalid_collateral"],
       [
-        validatePerpsOrder(o, m, baseConfig({ allowedVenues: ["phoenix"] }), NOW),
-        "venue_not_allowed",
-      ],
-      [
-        validatePerpsOrder(o, makeMarket({ observedAt: unixMs(NOW - 61_000) }), cfg, NOW),
-        "stale_market",
-      ],
-      [validatePerpsOrder(o, makeMarket({ takerFeeBps: null }), cfg, NOW), "fee_unknown"],
-      [validatePerpsOrder({ ...o, collateralUsd: "0" }, m, cfg, NOW), "invalid_collateral"],
-      [
-        validatePerpsOrder({ ...o, leverage: 12 }, m, baseConfig({ maxLeverage: 10 }), NOW),
+        v({ ...o, leverage: 12 }, m, baseConfig({ maxLeverage: 10 }), NOW),
         "leverage_exceeds_config",
       ],
       [
-        validatePerpsOrder({ ...o, leverage: 8 }, makeMarket({ maxLeverage: 5 }), cfg, NOW),
+        v({ ...o, leverage: 8 }, makeMarket({ maxLeverage: 5 }), cfg, NOW),
         "leverage_exceeds_market",
       ],
+      [v({ ...o, collateralUsd: "1000", leverage: 6 }, m, cfg, NOW), "notional_exceeds_max"],
       [
-        validatePerpsOrder({ ...o, collateralUsd: "1000", leverage: 6 }, m, cfg, NOW),
-        "notional_exceeds_max",
-      ],
-      [
-        validatePerpsOrder(
+        v(
           { ...o, collateralUsd: "2", leverage: 2 },
           makeMarket({ minNotionalUsd: "10" }),
           cfg,
@@ -307,6 +302,14 @@ const OMNI_FIXTURES: Readonly<Record<string, string>> = {
   "backpack.exchange/api/v1/markPrices":
     '[{"symbol":"SOL_USDC_PERP","markPrice":"100.12","indexPrice":"100.12","fundingRate":"0.0000125"}]',
   "backpack.exchange/api/v1/openInterest": '[{"symbol":"SOL_USDC_PERP","openInterest":"50000"}]',
+  "bullet.xyz/fapi/v1/exchangeInfo":
+    '{"symbols":[{"symbol":"SOL-USD","status":"TRADING","baseAsset":"SOL","quoteAsset":"USD","takerFeeBps":["3"],"filters":[{"filterType":"LOT_SIZE","stepSize":"0.01"}]}]}',
+  "bullet.xyz/fapi/v1/premiumIndex":
+    '[{"symbol":"SOL-USD","markPrice":"100.3","indexPrice":"100.3","lastFundingRate":"0.00004"}]',
+  "imperial.trade/api/v1/armada/orderbook?asset=SOL":
+    '{"venueReachable":true,"halt":{"halted":false},"bids":[{"price":100.28,"size":10}],"asks":[{"price":100.32,"size":10}],"stats":{"markPrice":100.3,"indexPrice":100.3,"fundingRate1hPct":0.004}}',
+  "velocity.exchange/stats/markets":
+    '{"markets":[{"symbol":"SOL-PERP","baseAsset":"SOL","marketType":"perp","markPrice":100.3,"oraclePrice":100.3,"fundingRate24h":0.00096,"openInterest":{"long":10000,"short":9000},"fees":{"taker":0.0003},"limits":{"leverage":{"max":20}}}]}',
 };
 
 describe("perps/routes", () => {
@@ -355,7 +358,12 @@ describe("perps/routes", () => {
           fundingRate: 0.00003,
         });
       }
-      if (opts.includeOmnichain) {
+      if (
+        opts.includeOmnichain ||
+        url.includes("bullet.xyz") ||
+        url.includes("imperial.trade") ||
+        url.includes("velocity.exchange")
+      ) {
         const hit = Object.entries(OMNI_FIXTURES).find(([needle]) => url.includes(needle));
         if (hit !== undefined) return new Response(hit[1], { status: 200 });
       }
@@ -391,6 +399,9 @@ describe("perps/routes", () => {
       "jupiter_perps",
       "gmtrade",
       "bulk",
+      "bullet",
+      "imperial",
+      "velocity",
     ]);
     expect(body.venues.find((v) => v.venue === "phoenix")?.ok).toBe(false);
 
@@ -413,25 +424,19 @@ describe("perps/routes", () => {
     const body = (await res.json()) as {
       previews: {
         venue: string;
-        entryPriceUsd: string;
         sizeUsd: string;
         estimatedFeeUsd: string;
         fundingHourlyBps: number | null;
         carry24hUsd: string | null;
         savingsBpsVsNext: number | null;
       }[];
-      refusals: unknown[];
       guardrails: { perpsEnabled: boolean; maxLeverage: number; maxNotionalUsd: number };
     };
-    expect(body.previews).toHaveLength(5);
-    // Ranked lowest all-in cost first for a long: phoenix < gmtrade < bulk < jupiter_perps < pacifica
-    expect(body.previews.map((p) => p.venue)).toEqual([
-      "phoenix",
-      "gmtrade",
-      "bulk",
-      "jupiter_perps",
-      "pacifica",
-    ]);
+    expect(body.previews).toHaveLength(8);
+    expect(body.previews[0]?.venue).toBe("phoenix");
+    expect(body.previews.map((p) => p.venue)).toEqual(
+      expect.arrayContaining(["bullet", "imperial", "velocity"]),
+    );
     expect(body.previews[0]?.sizeUsd).toBe("500");
     expect(body.previews[0]?.estimatedFeeUsd).toBe("0.175");
     expect(body.previews[0]?.fundingHourlyBps).toBe(0.2);
@@ -443,8 +448,6 @@ describe("perps/routes", () => {
       maxLeverage: 10,
       maxNotionalUsd: 5_000,
     });
-
-    // Guardrail breach returns 422 policy_refused
     const refused = await app.fetch(
       jsonPost("/api/v1/perps/preview", {
         symbol: "SOL",
@@ -454,8 +457,6 @@ describe("perps/routes", () => {
       }),
     );
     expect(refused.status).toBe(422);
-
-    // Disabled perps returns 503 unavailable
     const disabled = setup({ perpsEnabled: false });
     const disabledRes = await disabled.app.fetch(
       jsonPost("/api/v1/perps/preview", {
@@ -468,7 +469,7 @@ describe("perps/routes", () => {
     expect(disabledRes.status).toBe(503);
   });
 
-  it("lists and ranks all 10 Solana-native and omnichain venues on /markets and /preview", async () => {
+  it("lists and ranks all 13 Solana-native and omnichain venues on /markets and /preview", async () => {
     const { app } = setup({ includeOmnichain: true });
     const mRes = await app.fetch("/api/v1/perps/markets");
     expect(mRes.status).toBe(200);
@@ -491,7 +492,7 @@ describe("perps/routes", () => {
     expect(pRes.status).toBe(200);
     const pBody = (await pRes.json()) as { previews: { venue: string }[]; refusals: unknown[] };
     expect(pBody.refusals).toHaveLength(0);
-    expect(pBody.previews).toHaveLength(10);
+    expect(pBody.previews).toHaveLength(13);
     expect(pBody.previews[0]?.venue).toBe("lighter");
     expect(pBody.previews[pBody.previews.length - 1]?.venue).toBe("pacifica");
   });

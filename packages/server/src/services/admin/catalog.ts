@@ -225,6 +225,27 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     notes: "Keyless Solana-native validator-embedded CLOB perps (open, close, deposit, withdraw)",
   },
   {
+    id: "bullet",
+    name: "Bullet",
+    kind: "solana_clob",
+    envKeys: [],
+    notes: "Keyless Solana network-extension CLOB L2 book & hourly funding",
+  },
+  {
+    id: "imperial",
+    name: "Imperial",
+    kind: "solana_clob",
+    envKeys: [],
+    notes: "Keyless Solana Armada CLOB L2 orderbook & funding comparison",
+  },
+  {
+    id: "velocity",
+    name: "Velocity",
+    kind: "solana_clob",
+    envKeys: [],
+    notes: "Keyless Solana DLOB + vAMM L2 orderbook & funding comparison",
+  },
+  {
     id: "hyperliquid",
     name: "Hyperliquid",
     kind: "omnichain_perps",
@@ -262,21 +283,12 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
 ]);
 
 export const PROVIDER_ENTRY_MAP: ReadonlyMap<ProviderId, ProviderEntry> = new Map(
-  PROVIDER_ENTRIES.map((entry) => [entry.id, entry]),
+  PROVIDER_ENTRIES.map((e) => [e.id, e]),
 );
-
-export function isDirectProvider(id: ProviderId): boolean {
-  return DIRECT_SET.has(id);
-}
-
+export const isDirectProvider = (id: ProviderId): boolean => DIRECT_SET.has(id);
 export function envKeysForProvider(id: ProviderId): string[] {
-  const vars = PROVIDER_VARS[id as KeyedProvider] as
+  const v = PROVIDER_VARS[id as KeyedProvider] as
     | { key: string; secret?: string; passphrase?: string; project?: string }
     | undefined;
-  if (vars === undefined) return [];
-  const keys: string[] = [vars.key];
-  if (vars.secret !== undefined) keys.push(vars.secret);
-  if (vars.passphrase !== undefined) keys.push(vars.passphrase);
-  if (vars.project !== undefined) keys.push(vars.project);
-  return keys;
+  return v ? [v.key, v.secret, v.passphrase, v.project].filter((k): k is string => !!k) : [];
 }

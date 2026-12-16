@@ -60,6 +60,24 @@ Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**
 - **L2 Book:** `GET https://api.backpack.exchange/api/v1/depth?symbol=<SYM>_USDC_PERP` (`bids: [[price, size]], asks: [[price, size]]`; maps `KBONK`/`KPEPE`/`KSHIB` -> `kBONK_USDC_PERP`/`kPEPE_USDC_PERP`/`kSHIB_USDC_PERP`).
 - **Fees / Margin:** Tier 1 (<\$500k 30d futures vol) `takerFeeBps: 5.0` (`0.050%`); `maxLeverage = clamp(round(1 / imfFunction.base))`, `maintenanceMarginBps = max(25, round(mmfFunction.base * 10_000))`.
 
+## 8. Bullet (`bullet`) — Solana Network Extension CLOB
+- **Verified live:** **2026-12-17**
+- **Docs:** `https://tradingapi.bullet.xyz/docs/` (50 req/s per IP, 150 burst)
+- **Markets:** `GET https://tradingapi.bullet.xyz/fapi/v1/exchangeInfo` (31 live `TRADING` markets, Binance-FAPI compatible) joined with `GET /fapi/v1/premiumIndex` (`markPrice`, `indexPrice`, hourly `lastFundingRate * 10_000` bps/hr).
+- **L2 Book:** `GET https://tradingapi.bullet.xyz/fapi/v1/depth?symbol=<SYM>-USD&limit=20` (`bids: [[price, size]], asks: [[price, size]]`).
+- **Fees:** Live `takerFeeBps[0]` reported in `exchangeInfo` (currently `0` bps).
+
+## 9. Imperial (`imperial`) — Solana Armada CLOB
+- **Verified live:** **2026-12-17**
+- **Endpoint:** `GET https://api.imperial.trade/api/v1/armada/orderbook?asset=<SYM>` (verified live for `SOL`, `BTC`, `ETH`, `HYPE`, `WIF`).
+- **Response:** `bids` / `asks` (`{ price, size, quoteSize, total }`), `stats` (`markPrice`, `indexPrice`, `fundingRate1hPct * 100` bps/hr), plus `venueReachable` and `halt.halted` flags (strictly fail closed when halted or unreachable).
+
+## 10. Velocity (`velocity`) — Solana DLOB + vAMM (Drift fork)
+- **Verified live:** **2026-12-17**
+- **Docs:** `https://docs.velocity.exchange/developers`
+- **Markets:** `GET https://data.velocity.exchange/stats/markets` (5 live `marketType: "perp"` markets: `SOL-PERP`, `BTC-PERP`, `ETH-PERP`, `HYPE-PERP`, `ZEC-PERP`, reporting `markPrice`, `oraclePrice`, `limits.leverage.max`, `fees.taker`, `fundingRate24h`, `openInterest`).
+- **L2 Book:** `GET https://dlob.velocity.exchange/l2?marketName=<SYM>-PERP&depth=20` (`price / 1e6`, `size / 1e9`).
+
 ## Evaluated & Skipped: Axiom.trade (Spot & Perps)
 - **Verified:** **2026-12-15**
 - **Perps:** Axiom routes perpetuals through Hyperliquid (already integrated directly via `hyperliquid`) rather than running an independent Solana perp engine.

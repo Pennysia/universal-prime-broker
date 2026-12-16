@@ -178,7 +178,12 @@ export function createPerpsBookStreamService(deps: BookStreamDeps): PerpsBookStr
             .then((entries) => {
               if (closed) return;
               const ts = clock.now();
-              for (const entry of entries) hub.updateVenueBook(symbol, entry.venue, entry.book, ts);
+              for (const entry of entries) {
+                hub.updateVenueBook(symbol, entry.venue, entry.book, ts, {
+                  latencyMs: entry.latencyMs ?? null,
+                  stale: entry.stale === true,
+                });
+              }
             })
             .catch(() => {})
             .finally(() => {
