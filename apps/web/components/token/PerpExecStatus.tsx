@@ -78,7 +78,10 @@ export function PerpPositionsList({
       <span className={styles["posTitle"]}>Open {symbol} positions</span>
       <ul className={styles["posList"]}>
         {positions.map((pos) => (
-          <li key={`${pos.venue}-${pos.side}`} className={styles["posItem"]}>
+          <li
+            key={`${pos.venue}-${pos.symbol}-${pos.side}-${pos.isolated ? "iso" : "cross"}`}
+            className={styles["posItem"]}
+          >
             <span>
               {venueDisplayName(pos.venue)} · {pos.side === "long" ? "Long" : "Short"}{" "}
               {pos.sizeBase}

@@ -68,7 +68,7 @@ export type PerpsExecutableAction = "open" | "close" | "deposit" | "withdraw";
 const DEFAULT_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsExecutableAction[]>> = {
   pacifica: ["open", "close", "deposit", "withdraw"],
   jupiter_perps: ["open", "close"],
-  phoenix: ["deposit", "withdraw"],
+  phoenix: ["withdraw"],
   gmtrade: ["open", "close"],
   bulk: ["open", "close", "deposit", "withdraw"],
   hyperliquid: [],

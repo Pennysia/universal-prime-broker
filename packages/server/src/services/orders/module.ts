@@ -127,6 +127,9 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
       });
       return {
         routes: [build, submit, read],
+        start: async () => {
+          if (ctx.stores.orders.inFlight().length > 0) settler.wake();
+        },
         stop: () => settler.stop(),
         api,
       };

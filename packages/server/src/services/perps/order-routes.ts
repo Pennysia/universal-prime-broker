@@ -83,6 +83,10 @@ const BuildBodySchema: Schema<PerpsOrderBuildRequest> = {
         : typeof rawSize === "number" && Number.isFinite(rawSize)
           ? String(rawSize)
           : undefined;
+    const rawIso = obj["isolated"];
+    if (rawIso !== undefined && typeof rawIso !== "boolean") {
+      return { ok: false, issues: ["isolated must be a boolean"] };
+    }
 
     return {
       ok: true,
@@ -95,6 +99,7 @@ const BuildBodySchema: Schema<PerpsOrderBuildRequest> = {
         ...(collateralUsd !== undefined ? { collateralUsd } : {}),
         ...(rawLev !== undefined ? { leverage: rawLev } : {}),
         ...(sizeBase !== undefined ? { sizeBase } : {}),
+        ...(rawIso !== undefined ? { isolated: rawIso } : {}),
       },
     };
   },
@@ -189,7 +194,12 @@ export function createPerpsOrderRoutes(deps: PerpsOrderRoutesDeps): readonly Any
     async handler(ctx) {
       const id = ctx.params["id"] ?? "";
       if (!ORDER_ID_RE.test(id)) throw new ApiError("bad_request", "invalid perps order id");
-      const submitted = await submitPerpsOrder({ ...deps, store }, id, ctx.body, ctx.signal);
+      const submitted = await submitPerpsOrder(
+        { ...deps, config: resolvePerpsConfig(deps.config), store },
+        id,
+        ctx.body,
+        ctx.signal,
+      );
       return json(submitted, 200, "no-store");
     },
   };

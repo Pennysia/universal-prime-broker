@@ -9,7 +9,7 @@ import styles from "./Account.module.css";
 
 const MARGIN_VENUES = [
   { id: "pacifica", label: "Pacifica" },
-  { id: "phoenix", label: "Phoenix Perps" },
+  { id: "bulk", label: "Bulk" },
 ] as const;
 
 type MarginVenueId = (typeof MARGIN_VENUES)[number]["id"];
@@ -74,7 +74,7 @@ export function PortfolioPerpMarginBar({
           ))}
         </fieldset>
         <span className={styles["marginHint"]}>
-          Jupiter Perps uses wallet USDC directly (no vault deposit needed)
+          Jupiter Perps &amp; GMTrade use wallet USDC directly (no vault deposit needed)
         </span>
       </div>
 
@@ -142,6 +142,8 @@ export function PortfolioPerpMarginBar({
                 Solscan ↗
               </a>
             </>
+          ) : execState.venueOrderId !== null ? (
+            ` · #${execState.venueOrderId}`
           ) : null}
         </p>
       ) : execState.phase === "error" ? (

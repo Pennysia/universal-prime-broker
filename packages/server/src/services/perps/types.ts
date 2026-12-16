@@ -40,7 +40,7 @@ export const PERPS_VENUE_ACTIONS: Readonly<Record<PerpsVenueId, readonly PerpsEx
   Object.freeze({
     pacifica: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
     jupiter_perps: Object.freeze(["open", "close"] as const),
-    phoenix: Object.freeze(["deposit", "withdraw"] as const),
+    phoenix: Object.freeze(["withdraw"] as const),
     gmtrade: Object.freeze(["open", "close"] as const),
     bulk: Object.freeze(["open", "close", "deposit", "withdraw"] as const),
     hyperliquid: Object.freeze([] as const),
@@ -174,6 +174,8 @@ export interface PerpsGuardrailsSummary {
 
 export interface PerpsGuardrailConfig {
   readonly perpsEnabled: boolean;
+  /** Emergency global order kill-switch (`OPS_ORDERS_PAUSED`); blocks all build & submit actions. */
+  readonly ordersPaused?: boolean;
   readonly allowedVenues: readonly PerpsVenueId[];
   readonly allowedSymbols?: readonly string[];
   /** Optional platform-wide ceiling; null lets each venue enforce its own leverage range. */

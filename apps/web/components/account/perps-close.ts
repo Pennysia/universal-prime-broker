@@ -113,6 +113,7 @@ export async function closePerpPosition({
         symbol: position.symbol,
         side: position.side,
         sizeBase: position.sizeBase,
+        isolated: position.isolated,
         wallet: signer.address,
       }),
     });

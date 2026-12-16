@@ -1,11 +1,14 @@
 /**
  * On-chain GMTrade (`gmsol_store`) open position reader for `GET /api/v1/perps/account`.
- * Derives `Position` PDAs for top liquid GMTrade markets (USDC collateral, long & short),
- * reads them in a single batched `getMultipleAccounts` RPC call, and fails closed on RPC error.
+ * Derives `Position` PDAs for all listed GMTrade markets (USDC collateral, long & short),
+ * reads them in chunked `getMultipleAccounts` RPC batches, and resolves true index-mint decimals
+ * for any open positions so entry price and base size are exact across 6/8/9-decimal assets.
  */
 import { parseDecimal, toDecimalString } from "@upb/core/decimal";
 import {
+  decodeGmtradeMarketMeta,
   decodeGmtradePosition,
+  deriveGmtradeMarketAddress,
   deriveGmtradePositionAddress,
   GMTRADE_USDC_MINT,
 } from "@upb/solana/perps/gmtrade-state";
@@ -13,7 +16,22 @@ import type { AccountInfo, Address, Rpc } from "@upb/solana/types";
 import type { VenueAccountResult } from "../account-parse";
 import type { PerpsAccountPosition, PerpsMarket } from "../types";
 
-const MAX_MARKETS_TO_SCAN = 20;
+const RPC_BATCH_SIZE = 100;
+const SPL_MINT_DECIMALS_OFFSET = 44;
+const SPL_MINT_MIN_BYTES = 45;
+
+async function fetchAccountsChunked(
+  rpc: Pick<Rpc, "getMultipleAccounts">,
+  addrs: readonly Address[],
+): Promise<(AccountInfo | null)[]> {
+  if (addrs.length === 0) return [];
+  const chunks: Address[][] = [];
+  for (let i = 0; i < addrs.length; i += RPC_BATCH_SIZE) {
+    chunks.push(addrs.slice(i, i + RPC_BATCH_SIZE) as Address[]);
+  }
+  const results = await Promise.all(chunks.map((c) => rpc.getMultipleAccounts(c)));
+  return results.flat();
+}
 
 export async function loadGmtradeAccount(params: {
   readonly wallet: Address;
@@ -37,11 +55,9 @@ export async function loadGmtradeAccount(params: {
     };
   }
 
-  const scannable = markets
-    .filter((m): m is PerpsMarket & { readonly marketTokenMint: string } =>
-      Boolean(m.marketTokenMint),
-    )
-    .slice(0, MAX_MARKETS_TO_SCAN);
+  const scannable = markets.filter((m): m is PerpsMarket & { readonly marketTokenMint: string } =>
+    Boolean(m.marketTokenMint),
+  );
 
   if (scannable.length === 0) {
     return {
@@ -59,8 +75,11 @@ export async function loadGmtradeAccount(params: {
     };
   }
 
-  const slots: { readonly market: PerpsMarket; readonly isLong: boolean; readonly pda: Address }[] =
-    [];
+  const slots: {
+    readonly market: PerpsMarket & { readonly marketTokenMint: string };
+    readonly isLong: boolean;
+    readonly pda: Address;
+  }[] = [];
   for (const market of scannable) {
     const mint = market.marketTokenMint as Address;
     const [longPda, shortPda] = await Promise.all([
@@ -73,7 +92,10 @@ export async function loadGmtradeAccount(params: {
 
   let accounts: readonly (AccountInfo | null)[];
   try {
-    accounts = await rpc.getMultipleAccounts(slots.map((s) => s.pda));
+    accounts = await fetchAccountsChunked(
+      rpc,
+      slots.map((s) => s.pda),
+    );
   } catch {
     return {
       status: { venue: "gmtrade", ok: false, reason: "unreachable" },
@@ -83,27 +105,77 @@ export async function loadGmtradeAccount(params: {
     };
   }
 
-  const positions: PerpsAccountPosition[] = [];
-  let totalCollateralE6 = 0n;
-
+  const matched: {
+    readonly slot: (typeof slots)[number];
+    readonly decoded: NonNullable<ReturnType<typeof decodeGmtradePosition>>;
+  }[] = [];
   for (let i = 0; i < slots.length; i += 1) {
     const slot = slots[i];
     const acc = accounts[i];
     if (slot === undefined || acc == null) continue;
     const decoded = decodeGmtradePosition(acc.data);
     if (decoded === null || decoded.sizeInUsdE20 <= 0n) continue;
+    matched.push({ slot, decoded });
+  }
 
+  // Resolve true index-token decimals only for markets with open positions (0 RPC calls when flat).
+  const decimalsByMarketMint = new Map<string, number>();
+  if (matched.length > 0) {
+    const uniqueMints = [...new Set(matched.map((m) => m.slot.market.marketTokenMint))];
+    try {
+      const marketPdas = await Promise.all(
+        uniqueMints.map((mint) => deriveGmtradeMarketAddress(mint as Address)),
+      );
+      const marketAccs = await fetchAccountsChunked(rpc, marketPdas);
+      const indexMints: { readonly marketMint: string; readonly indexMint: Address }[] = [];
+      for (let i = 0; i < uniqueMints.length; i += 1) {
+        const marketMint = uniqueMints[i];
+        const marketAcc = marketAccs[i];
+        if (marketMint === undefined || marketAcc == null) continue;
+        const meta = decodeGmtradeMarketMeta(marketAcc.data);
+        if (meta !== null) {
+          indexMints.push({ marketMint, indexMint: meta.indexTokenMint });
+        }
+      }
+      if (indexMints.length > 0) {
+        const mintAccs = await fetchAccountsChunked(
+          rpc,
+          indexMints.map((m) => m.indexMint),
+        );
+        for (let i = 0; i < indexMints.length; i += 1) {
+          const entry = indexMints[i];
+          const info = mintAccs[i];
+          if (entry !== undefined && info != null && info.data.length >= SPL_MINT_MIN_BYTES) {
+            const dec = info.data[SPL_MINT_DECIMALS_OFFSET];
+            if (dec !== undefined && dec <= 18) {
+              decimalsByMarketMint.set(entry.marketMint, dec);
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall back to mark-price implied base sizing if optional metadata lookup fails.
+    }
+  }
+
+  const positions: PerpsAccountPosition[] = [];
+  let totalCollateralE6 = 0n;
+
+  for (const { slot, decoded } of matched) {
     const collateralE6 = decoded.collateralAmount;
     totalCollateralE6 += collateralE6;
     const sizeUsdE6 = decoded.sizeInUsdE20 / 10n ** 14n;
+    const indexDec = decimalsByMarketMint.get(slot.market.marketTokenMint);
     const markE6 = parseDecimal(slot.market.markPriceUsd, 6, "truncate");
     const sizeBase =
-      markE6.ok && markE6.value > 0n
-        ? toDecimalString((sizeUsdE6 * 100_000_000n) / markE6.value, 8)
-        : toDecimalString(decoded.sizeInTokens, 9);
+      indexDec !== undefined
+        ? toDecimalString(decoded.sizeInTokens, indexDec)
+        : markE6.ok && markE6.value > 0n
+          ? toDecimalString((sizeUsdE6 * 100_000_000n) / markE6.value, 8)
+          : toDecimalString(decoded.sizeInTokens, 9);
     const entryPriceUsd =
-      decoded.sizeInTokens > 0n
-        ? toDecimalString((sizeUsdE6 * 1_000_000_000n) / decoded.sizeInTokens, 6)
+      indexDec !== undefined && decoded.sizeInTokens > 0n
+        ? toDecimalString((sizeUsdE6 * 10n ** BigInt(indexDec)) / decoded.sizeInTokens, 6)
         : slot.market.markPriceUsd;
 
     positions.push({

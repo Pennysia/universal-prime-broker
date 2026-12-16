@@ -158,7 +158,7 @@ export async function buildBulkMessages(params: {
     isBuy: req.side === "short", // closing a short buys; closing a long sells
     size: sizeBase,
     reduceOnly: true,
-    isolated: false,
+    isolated: req.isolated ?? false,
     slippageBps: DEFAULT_BULK_SLIPPAGE_BPS,
     nonce,
     account: walletAddr,

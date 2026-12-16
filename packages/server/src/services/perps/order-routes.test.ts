@@ -204,8 +204,14 @@ describe("perps order build, submit, and status routes", () => {
       venue: "pacifica",
       status: "filled",
       venueOrderId: "pac-ord-42",
+      signature: null,
     });
     expect(relayed).toHaveLength(2);
+    // Verify Pacifica client_order_id is a valid RFC 4122 UUID v4 string.
+    const orderBody = relayed[1]?.body as { client_order_id?: string };
+    expect(orderBody.client_order_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
 
     // Replay returns 409 conflict; GET status returns filled receipt.
     const replay = await app.fetch(

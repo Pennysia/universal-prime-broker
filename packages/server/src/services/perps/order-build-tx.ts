@@ -17,10 +17,10 @@ import {
 } from "@upb/solana/perps/jupiter-perps";
 import { PACIFICA_MIN_DEPOSIT_RAW, pacificaDepositIx } from "@upb/solana/perps/pacifica";
 import {
-  emberDepositIx,
+  emberWithdrawIx,
   PHOENIX_USD_MINT,
+  PHOENIX_USDC_MINT,
   type PhoenixExchangeKeys,
-  phoenixDepositFundsIx,
   phoenixWithdrawFundsIx,
 } from "@upb/solana/perps/phoenix-perps";
 import { deriveAta } from "@upb/solana/tx/ata";
@@ -247,13 +247,16 @@ export async function buildVenueInstructions(params: {
     };
   }
 
-  if (req.venue === "phoenix" && (req.action === "deposit" || req.action === "withdraw")) {
+  if (req.venue === "phoenix" && req.action === "withdraw") {
     const amountRaw = parseUsdRaw(req.collateralUsd);
     if (amountRaw === null || amountRaw < 1_000_000n) {
       throw new ApiError("bad_request", "Phoenix amount must be at least 1 USDC");
     }
     const keys = await fetchPhoenixKeys(fetchFn, params.phoenixBaseUrl ?? PHOENIX_BASE_URL, signal);
-    const phUsdAta = await deriveAta(walletAddr, PHOENIX_USD_MINT, TOKEN_PROGRAM);
+    const [phUsdAta, usdcAta] = await Promise.all([
+      deriveAta(walletAddr, PHOENIX_USD_MINT, TOKEN_PROGRAM),
+      deriveAta(walletAddr, PHOENIX_USDC_MINT, TOKEN_PROGRAM),
+    ]);
     const ixs: Ix[] = [
       createAtaIdempotent({
         payer: walletAddr,
@@ -262,19 +265,22 @@ export async function buildVenueInstructions(params: {
         mint: PHOENIX_USD_MINT,
         tokenProgram: TOKEN_PROGRAM,
       }),
+      createAtaIdempotent({
+        payer: walletAddr,
+        ata: usdcAta,
+        owner: walletAddr,
+        mint: PHOENIX_USDC_MINT,
+        tokenProgram: TOKEN_PROGRAM,
+      }),
+      await phoenixWithdrawFundsIx(walletAddr, amountRaw, keys),
+      await emberWithdrawIx(walletAddr, amountRaw),
     ];
-    if (req.action === "deposit") {
-      ixs.push(await emberDepositIx(walletAddr, amountRaw));
-      ixs.push(await phoenixDepositFundsIx(walletAddr, amountRaw, keys));
-    } else {
-      ixs.push(await phoenixWithdrawFundsIx(walletAddr, amountRaw, keys));
-    }
     const amt = toDecimalString(amountRaw, 6);
     return {
       venueIxs: ixs,
       review: {
         venue: "phoenix",
-        action: req.action,
+        action: "withdraw",
         symbol: "USDC",
         side: null,
         collateralUsd: amt,
@@ -284,7 +290,7 @@ export async function buildVenueInstructions(params: {
         entryPriceUsd: null,
         estFeeUsd: "0",
         estLiquidationPriceUsd: null,
-        summary: `${req.action === "deposit" ? "Deposit" : "Withdraw"} $${amt} USDC on Phoenix Perps`,
+        summary: `Withdraw $${amt} USDC on Phoenix Perps`,
       },
     };
   }

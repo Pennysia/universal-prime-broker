@@ -15,6 +15,7 @@ import { signedTransaction } from "@upb/solana/tx/serialize";
 import { SIGNATURE_BYTES, verifySigned } from "@upb/solana/tx/verify-signed";
 import type { Address, Rpc } from "@upb/solana/types";
 import { BULK_BASE_URL } from "./adapters/bulk";
+import { type PerpsConfigSource, resolvePerpsConfig } from "./module";
 import type { PerpsOrderStore } from "./order-store";
 import type { PerpsOrderSubmitRequest, PerpsOrderSubmitResponse } from "./order-types";
 import { fetchPacifica } from "./pacifica-http";
@@ -22,6 +23,7 @@ import { PACIFICA_BASE_URL } from "./venues";
 
 export interface PerpsOrderSubmitDeps {
   readonly store: PerpsOrderStore;
+  readonly config?: PerpsConfigSource;
   readonly rpc: Pick<Rpc, "sendTransaction">;
   readonly sender?: Sender | null;
   readonly fetchFn: FetchFn;
@@ -60,6 +62,24 @@ export async function submitPerpsOrder(
   }
   if (ticket.status !== "built") {
     throw new ApiError("order_state", `Perps order is already ${ticket.status}`);
+  }
+  if (deps.config !== undefined) {
+    const config = resolvePerpsConfig(deps.config);
+    if (config.ordersPaused === true) {
+      throw new ApiError("unavailable", "Order execution is paused by operations", {
+        reason: "orders_paused",
+      });
+    }
+    if (ticket.action === "open" && !config.perpsEnabled) {
+      throw new ApiError("unavailable", "Perpetuals opens are paused", {
+        reason: "perps_disabled",
+      });
+    }
+    if (!config.allowedVenues.includes(ticket.venue)) {
+      throw new ApiError("policy_refused", `Venue '${ticket.venue}' is not enabled`, {
+        code: "venue_not_allowed",
+      });
+    }
   }
 
   const walletAddr = ticket.wallet as Address;
@@ -104,10 +124,8 @@ export async function submitPerpsOrder(
     };
 
     let venueOrderId: string | null = null;
-    let lastSig: string | null = null;
 
     for (const { msg, sig58 } of verified) {
-      lastSig = sig58;
       if (isBulk) {
         if (msg.bulkBody === undefined) {
           throw new ApiError("internal", "Ticket missing Bulk order payload");
@@ -193,10 +211,12 @@ export async function submitPerpsOrder(
 
     const finalStatus: "submitted" | "filled" =
       ticket.action === "open" || ticket.action === "close" ? "filled" : "submitted";
+    // Off-chain message signatures are not Solana transaction hashes; keep `signature: null`
+    // so UI renders `venueOrderId` rather than a 404 Solscan link.
     deps.store.complete(orderId, {
       status: finalStatus,
       venueOrderId,
-      signature: lastSig,
+      signature: null,
     });
     deps.log.info("order.perps_submitted", {
       venue: ticket.venue,
@@ -208,7 +228,7 @@ export async function submitPerpsOrder(
       venue: ticket.venue,
       status: finalStatus,
       venueOrderId,
-      signature: lastSig,
+      signature: null,
     };
   }
 

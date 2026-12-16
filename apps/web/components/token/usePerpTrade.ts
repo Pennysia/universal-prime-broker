@@ -256,6 +256,7 @@ export function usePerpTrade(
           symbol: pos.symbol,
           side: pos.side,
           sizeBase: pos.sizeBase,
+          isolated: pos.isolated,
           wallet: signer.address,
         },
         signer,

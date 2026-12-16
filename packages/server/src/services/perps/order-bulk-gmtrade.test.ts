@@ -81,7 +81,9 @@ function makePositionAccount(owner: Address): AccountInfo {
   };
 }
 
-async function setup(opts: { bulkReject?: boolean; gmtradeHasPosition?: boolean } = {}) {
+async function setup(
+  opts: { bulkReject?: boolean; gmtradeHasPosition?: boolean; ordersPaused?: boolean } = {},
+) {
   const kp = testKeypair();
   const owner = kp.wallet as unknown as Address;
   const clock = fixedClock(NOW);
@@ -216,6 +218,7 @@ async function setup(opts: { bulkReject?: boolean; gmtradeHasPosition?: boolean 
     venues,
     config: {
       perpsEnabled: true,
+      ...(opts.ordersPaused === true ? { ordersPaused: true } : {}),
       allowedVenues: ["pacifica", "jupiter_perps", "phoenix", "bulk", "gmtrade"],
       maxLeverage: 20,
       maxNotionalUsd: 50_000,
@@ -381,5 +384,46 @@ describe("Bulk.trade & GMTrade non-custodial execution + Orderly offline", () =>
     );
     expect(closeSub.status).toBe(200);
     expect(sentTxs).toHaveLength(2);
+  });
+
+  it("enforces global ordersPaused kill-switch, refuses Phoenix deposits, and honors Bulk isolated close", async () => {
+    const paused = await setup({ ordersPaused: true });
+    const pausedClose = await paused.harness.fetch(
+      jsonPost("/api/v1/perps/orders/build", {
+        venue: "bulk",
+        action: "close",
+        symbol: "SOL",
+        side: "long",
+        sizeBase: "5",
+        isolated: true,
+        wallet: paused.kp.wallet,
+      }),
+    );
+    expect(pausedClose.status).toBe(503);
+
+    const active = await setup();
+    const phoenixDep = await active.harness.fetch(
+      jsonPost("/api/v1/perps/orders/build", {
+        venue: "phoenix",
+        action: "deposit",
+        symbol: "SOL",
+        collateralUsd: "50",
+        wallet: active.kp.wallet,
+      }),
+    );
+    expect(phoenixDep.status).toBe(400);
+
+    const isoClose = await active.harness.fetch(
+      jsonPost("/api/v1/perps/orders/build", {
+        venue: "bulk",
+        action: "close",
+        symbol: "SOL",
+        side: "long",
+        sizeBase: "5",
+        isolated: true,
+        wallet: active.kp.wallet,
+      }),
+    );
+    expect(isoClose.status).toBe(200);
   });
 });

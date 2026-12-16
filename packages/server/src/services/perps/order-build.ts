@@ -46,6 +46,11 @@ export async function buildPerpsOrder(
 ): Promise<PerpsOrderBuildResponse> {
   const now = deps.clock.now();
   const config = resolvePerpsConfig(deps.config);
+  if (config.ordersPaused === true) {
+    throw new ApiError("unavailable", "Order execution is paused by operations", {
+      reason: "orders_paused",
+    });
+  }
   if (req.action === "open" && !config.perpsEnabled) {
     throw new ApiError("unavailable", "Perpetuals opens are paused", { reason: "perps_disabled" });
   }
@@ -159,8 +164,16 @@ export async function buildPerpsOrder(
   const wire = unsignedTransaction(compiled.message);
   const sim = await deps.rpc.simulateTransaction(wire, writableAccounts(ixs));
   if (sim.err !== null) {
-    throw new ApiError("simulation_failed", "Perps transaction failed simulation", {
-      reason: "simulation_error",
+    const logHint = (sim.logs ?? [])
+      .filter((line) => /Error|insufficient|failed|custom program error/i.test(line))
+      .slice(-1)[0];
+    const errText = typeof sim.err === "string" ? sim.err : JSON.stringify(sim.err);
+    const reason = logHint
+      ? `Simulation failed: ${logHint.slice(0, 140)}`
+      : `Simulation failed (${errText.slice(0, 100)})`;
+    throw new ApiError("simulation_failed", reason, {
+      reason,
+      simErr: errText.slice(0, 140),
     });
   }
 

@@ -35,7 +35,7 @@ export interface PortfolioPerpsSectionProps {
 }
 
 function positionKey(pos: PerpsAccountPositionWire): string {
-  return `${pos.venue}-${pos.symbol}-${pos.side}`;
+  return `${pos.venue}-${pos.symbol}-${pos.side}-${pos.isolated ? "iso" : "cross"}`;
 }
 
 /** Live perpetual positions & venue equity summary for `/portfolio`. */

@@ -206,7 +206,8 @@ export async function buildGmtradeInstructions(params: {
       kind: GMTRADE_ORDER_KIND_MARKET_DECREASE,
       decreaseSwapType: GMTRADE_SWAP_TYPE_NO_SWAP,
       executionLamports: GMTRADE_MIN_EXECUTION_LAMPORTS,
-      initialCollateralDeltaAmount: existing.collateralAmount,
+      // Full close: pass 0n so the keeper returns all net remaining collateral after PnL & fees.
+      initialCollateralDeltaAmount: 0n,
       sizeDeltaValueE20: existing.sizeInUsdE20,
       isLong,
       isCollateralLong,

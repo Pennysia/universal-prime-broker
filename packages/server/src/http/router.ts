@@ -105,10 +105,15 @@ export const PRE_PARSE_LIMIT: BucketLimit = { perMinute: 300, burst: 60 };
 
 const PRE_PARSE_PARTITION = "__pre_parse__";
 
-/** Routes subject to configured country-header geoblocking (quote and order execution). */
+/** Routes subject to configured country-header geoblocking (spot & perps quote/order execution). */
 function isGeoGatedPath(path: string): boolean {
   return (
-    path === "/api/v1/quote" || path === "/api/v1/orders" || path.startsWith("/api/v1/orders/")
+    path === "/api/v1/quote" ||
+    path === "/api/v1/orders" ||
+    path.startsWith("/api/v1/orders/") ||
+    path === "/api/v1/perps/preview" ||
+    path === "/api/v1/perps/orders" ||
+    path.startsWith("/api/v1/perps/orders/")
   );
 }
 

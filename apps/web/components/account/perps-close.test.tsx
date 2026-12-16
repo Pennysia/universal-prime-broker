@@ -123,6 +123,7 @@ describe("closePerpPosition non-custodial flow", () => {
         symbol: "SOL",
         side: "long",
         sizeBase: "5",
+        isolated: false,
         wallet: WALLET.wallet,
       },
     });

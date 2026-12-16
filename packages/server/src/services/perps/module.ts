@@ -29,13 +29,14 @@ export function perpsConfigFromRules(
   rules: Pick<
     AdminPolicyRules,
     "perpsEnabled" | "perpsAllowedVenues" | "perpsMaxLeverage" | "perpsMaxNotionalUsd"
-  >,
+  > & { readonly ordersPaused?: boolean },
 ): PerpsGuardrailConfig {
   const allowedVenues = rules.perpsAllowedVenues.filter((v): v is PerpsVenueId =>
     VALID_PERPS_VENUES.has(v),
   );
   return {
     perpsEnabled: rules.perpsEnabled,
+    ...(rules.ordersPaused === true ? { ordersPaused: true } : {}),
     allowedVenues,
     maxLeverage: rules.perpsMaxLeverage ?? DEFAULT_PERPS_MAX_LEVERAGE,
     maxNotionalUsd: rules.perpsMaxNotionalUsd ?? DEFAULT_PERPS_MAX_NOTIONAL_USD,
@@ -59,6 +60,9 @@ export function createLivePerpsConfig(
   return {
     get perpsEnabled() {
       return perpsConfigFromRules(runtimeConfig.getRules()).perpsEnabled;
+    },
+    get ordersPaused() {
+      return runtimeConfig.getRules().ordersPaused;
     },
     get allowedVenues() {
       return perpsConfigFromRules(runtimeConfig.getRules()).allowedVenues;

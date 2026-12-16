@@ -23,6 +23,7 @@ export interface PerpsOrderBuildRequest {
   readonly collateralUsd?: string;
   readonly leverage?: number;
   readonly sizeBase?: string;
+  readonly isolated?: boolean;
   readonly wallet: string;
 }
 
@@ -139,12 +140,15 @@ export async function fetchPerpsPreview(
   });
   const parsed = (await res.json().catch(() => null)) as
     | PerpsPreviewResponse
-    | { error?: { reason?: string; message?: string } }
+    | { error?: { reason?: string; message?: string; detail?: { reason?: string } } }
     | null;
   if (!res.ok) {
     const msg =
       parsed && "error" in parsed
-        ? (parsed.error?.reason ?? parsed.error?.message ?? `HTTP ${res.status}`)
+        ? (parsed.error?.detail?.reason ??
+          parsed.error?.reason ??
+          parsed.error?.message ??
+          `HTTP ${res.status}`)
         : `HTTP ${res.status}`;
     throw new Error(msg);
   }

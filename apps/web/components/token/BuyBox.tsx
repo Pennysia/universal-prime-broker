@@ -99,10 +99,10 @@ export function BuyBox(props: BuyBoxProps) {
     (props.onRefreshQuote ?? (() => props.onAction("requote")))();
   };
 
-  const toggleSide = () => {
-    if (locked) return;
+  const selectSide = (next: "buy" | "sell") => {
+    if (locked || next === side) return;
     props.onTouch();
-    props.onSideChange(side === "buy" ? "sell" : "buy");
+    props.onSideChange(next);
   };
 
   const counterPicker = (compact: boolean) => (
@@ -145,7 +145,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segBuy"]}
             aria-pressed={side === "buy"}
             disabled={locked}
-            onClick={toggleSide}
+            onClick={() => selectSide("buy")}
           >
             Buy/Long
           </button>
@@ -154,7 +154,7 @@ export function BuyBox(props: BuyBoxProps) {
             className={styles["segSell"]}
             aria-pressed={side === "sell"}
             disabled={locked}
-            onClick={toggleSide}
+            onClick={() => selectSide("sell")}
           >
             Sell/Short
           </button>

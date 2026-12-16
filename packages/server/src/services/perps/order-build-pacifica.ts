@@ -18,8 +18,13 @@ import type { PerpsVenueRegistry } from "./venues";
 
 const PACIFICA_EXPIRY_MS = 60_000;
 
-function newId(prefix: string, random: RandomFn): string {
-  return `${prefix}_${Buffer.from(random(12)).toString("base64url")}`;
+/** Formats 16 random bytes as an RFC 4122 UUID v4 string required by Pacifica REST (`client_order_id`, `idempotency_key`). */
+function newUuidV4(random: RandomFn): string {
+  const b = new Uint8Array(random(16));
+  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
+  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Buffer.from(b).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 function parseUsdRaw(text: string | undefined): bigint | null {
@@ -71,7 +76,7 @@ export async function buildPacificaMessages(params: {
       type: "withdraw",
       timestamp: now,
       expiryWindow: PACIFICA_EXPIRY_MS,
-      data: { amount, idempotency_key: newId("wd", random) },
+      data: { amount, idempotency_key: newUuidV4(random) },
     };
     const bytes = pacificaSigningBytes(payload);
     if (bytes === null) throw new ApiError("bad_request", "Cannot encode withdraw message");
@@ -166,7 +171,7 @@ export async function buildPacificaMessages(params: {
         side: req.side === "long" ? "bid" : "ask",
         slippage_percent: "1",
         reduce_only: false,
-        client_order_id: newId("co", random),
+        client_order_id: newUuidV4(random),
       },
     };
     const ordBytes = pacificaSigningBytes(ordPayload);
@@ -213,7 +218,7 @@ export async function buildPacificaMessages(params: {
       side: req.side === "long" ? "ask" : "bid",
       slippage_percent: "1",
       reduce_only: true,
-      client_order_id: newId("cl", random),
+      client_order_id: newUuidV4(random),
     },
   };
   const closeBytes = pacificaSigningBytes(closePayload);

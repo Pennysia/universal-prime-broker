@@ -1,3 +1,6 @@
+import { fixedClock } from "@upb/testkit/clock";
+import { captureLog } from "@upb/testkit/log";
+import { fakeTimers } from "@upb/testkit/timers";
 import { describe, expect, it } from "vitest";
 import {
   checkGeo,
@@ -8,7 +11,9 @@ import {
   geoBlockedResponse,
   normalizeCountryCode,
 } from "./geo";
-import { SECURITY_HEADERS } from "./respond";
+import { json, SECURITY_HEADERS } from "./respond";
+import { createRouter } from "./router";
+import type { AnyRoute } from "./types";
 
 const hdrs = (init: Record<string, string>) => new Headers(init);
 
@@ -274,5 +279,58 @@ describe("geoBlockedResponse", () => {
     expect(raw).not.toContain("cf-ipcountry");
     expect(raw).not.toContain("x-vercel-ip-country");
     expect(raw).not.toContain("x-country");
+  });
+
+  it("enforces GEO_BLOCKED_COUNTRIES on Perps preview and order routes while allowing read-only markets", async () => {
+    const ok = async () => json({ ok: true });
+    const limit = { perClient: { perMinute: 60, burst: 10 } };
+    const base = {
+      access: "public" as const,
+      limit,
+      cache: "no-store" as const,
+      deadlineMs: 5_000,
+      handler: ok,
+    };
+    const routes: AnyRoute[] = [
+      { method: "POST", path: "/api/v1/perps/preview", ...base },
+      { method: "POST", path: "/api/v1/perps/orders/build", ...base },
+      { method: "GET", path: "/api/v1/perps/markets", ...base },
+    ];
+    const router = createRouter({
+      routes,
+      clock: fixedClock(0),
+      log: captureLog(),
+      timers: fakeTimers(),
+      random: (n) => new Uint8Array(n).fill(1),
+      internalToken: null,
+      geoBlockedCountries: ["KP"],
+      trustedProxyHops: 1,
+      trustedProxyCidrs: ["127.0.0.1/32"],
+    });
+    const conn = { peer: "127.0.0.1" };
+    const hdr = { "content-type": "application/json", "cf-ipcountry": "KP" };
+    const r1 = await router.fetch(
+      new Request("http://api.test/api/v1/perps/preview", {
+        method: "POST",
+        headers: hdr,
+        body: "{}",
+      }),
+      conn,
+    );
+    expect(r1.status).toBe(451);
+    const r2 = await router.fetch(
+      new Request("http://api.test/api/v1/perps/orders/build", {
+        method: "POST",
+        headers: hdr,
+        body: "{}",
+      }),
+      conn,
+    );
+    expect(r2.status).toBe(451);
+    const r3 = await router.fetch(
+      new Request("http://api.test/api/v1/perps/markets", { headers: { "cf-ipcountry": "KP" } }),
+      conn,
+    );
+    expect(r3.status).toBe(200);
   });
 });

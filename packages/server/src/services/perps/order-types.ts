@@ -21,6 +21,7 @@ export interface PerpsOrderBuildRequest {
   readonly collateralUsd?: string;
   readonly leverage?: number;
   readonly sizeBase?: string;
+  readonly isolated?: boolean;
   readonly wallet: string;
 }
 
