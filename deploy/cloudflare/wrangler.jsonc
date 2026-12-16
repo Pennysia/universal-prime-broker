@@ -1,7 +1,7 @@
 {
   // Cloudflare Containers deployment for Pennysia (Universal Prime Broker).
   // Binds https://upb.pennysia.com directly via Cloudflare Custom Domain (auto TLS + global Anycast).
-  "name": "upb-pennysia",
+  "name": "universal-prime-broker",
   "main": "worker.ts",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["nodejs_compat"],

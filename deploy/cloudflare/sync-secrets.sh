@@ -41,7 +41,7 @@ for (const rawLine of fs.readFileSync(process.argv[1], "utf8").split("\n")) {
   out[k] = v;
 }
 fs.writeFileSync(process.argv[2], JSON.stringify(out));
-console.log("Uploading " + Object.keys(out).length + " runtime secrets to upb-pennysia...");
+console.log("Uploading " + Object.keys(out).length + " runtime secrets to universal-prime-broker...");
 ' "$ENV_FILE" "$TMP_SECRETS"
 
 npx --yes wrangler secret bulk "$TMP_SECRETS" --config "$DIR/wrangler.jsonc"
