@@ -88,6 +88,8 @@ export const DECLARED_EVENTS = {
   "rpc.kora_refused": ["origin", "method"],
   "upstream.launchpad_enricher_failed": [],
   "upstream.tokens_xyz_failed": [],
+  "upstream.perps_book_ws_reconnect": ["venue", "delayMs"],
+  "http.perps_book_stream_closed": ["symbol", "reason", "ms"],
 } as const satisfies Record<EventName, readonly string[]>;
 
 export type DeclaredEvent = keyof typeof DECLARED_EVENTS;
