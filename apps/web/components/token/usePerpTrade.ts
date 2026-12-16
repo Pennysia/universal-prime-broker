@@ -61,21 +61,19 @@ export function usePerpTrade(
   const perpSide: PerpsSide = side === "buy" ? "long" : "short";
 
   const [markets, setMarkets] = useState<readonly PerpsMarketItem[]>([]);
-  const [maxLeverage, setMaxLeverage] = useState<number>(LEVERAGE_MIN);
-  const [leverage, setLeverageState] = useState<number>(LEVERAGE_MIN);
-  const [collateralUsd, setCollateralUsd] = useState<string>("100");
+  const [maxLeverage, setMaxLeverage] = useState(LEVERAGE_MIN);
+  const [leverage, setLeverageState] = useState(LEVERAGE_MIN);
+  const [collateralUsd, setCollateralUsd] = useState("100");
   const [selectedVenue, setSelectedVenue] = useState<PerpsVenueId | null>(null);
   const [previews, setPreviews] = useState<readonly PerpsPreviewItem[]>([]);
-  const [refusals, setRefusals] = useState<
-    readonly { readonly venue: PerpsVenueId; readonly reason: string }[]
-  >([]);
+  const [refusals, setRefusals] = useState<readonly { venue: PerpsVenueId; reason: string }[]>([]);
   const [guardrails, setGuardrails] = useState<PerpsGuardrailsView | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [positions, setPositions] = useState<readonly PerpsPositionItem[]>([]);
   const [execState, setExecState] = useState<PerpExecState>({ phase: "idle" });
-  const [nonce, setNonce] = useState<number>(0);
-  const [positionsNonce, setPositionsNonce] = useState<number>(0);
+  const [nonce, setNonce] = useState(0);
+  const [positionsNonce, setPositionsNonce] = useState(0);
   const delayedRefreshRef = useRef<number | null>(null);
 
   const schedulePositionsRefresh = useCallback(() => {
@@ -85,12 +83,11 @@ export function usePerpTrade(
     delayedRefreshRef.current = window.setTimeout(() => setPositionsNonce((n) => n + 1), 3_500);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    return () => {
       if (delayedRefreshRef.current !== null) window.clearTimeout(delayedRefreshRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -113,9 +110,13 @@ export function usePerpTrade(
     };
   }, [perpSymbol]);
 
+  const effectiveMaxLeverage =
+    guardrails?.maxLeverage != null
+      ? Math.max(LEVERAGE_MIN, Math.min(maxLeverage, guardrails.maxLeverage))
+      : maxLeverage;
   const setLeverage = useCallback(
-    (next: number) => setLeverageState(clampLeverage(next, maxLeverage)),
-    [maxLeverage],
+    (next: number) => setLeverageState(clampLeverage(next, effectiveMaxLeverage)),
+    [effectiveMaxLeverage],
   );
 
   useEffect(() => {
@@ -146,6 +147,9 @@ export function usePerpTrade(
           setPreviews(payload.previews);
           setRefusals(payload.refusals);
           setGuardrails(payload.guardrails);
+          if (payload.guardrails.maxLeverage != null && leverage > payload.guardrails.maxLeverage) {
+            setLeverageState(clampLeverage(leverage, payload.guardrails.maxLeverage));
+          }
           const bestExec = payload.previews.find((p) => canExecutePerpsAction(p.venue, "open", p));
           setSelectedVenue((prev) =>
             prev && payload.previews.some((p) => p.venue === prev)
@@ -271,7 +275,7 @@ export function usePerpTrade(
   return {
     perpSymbol,
     markets,
-    maxLeverage,
+    maxLeverage: effectiveMaxLeverage,
     leverage,
     setLeverage,
     collateralUsd,

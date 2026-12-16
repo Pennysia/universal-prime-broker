@@ -7,8 +7,9 @@ import { createHash } from "node:crypto";
 import { unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, FetchFn, Logger } from "@upb/core/model/runtime";
+import { SENDER_MIN_TIP_LAMPORTS, SENDER_TIP_ACCOUNTS } from "@upb/solana/constants";
 import { hasForbiddenTokenApproval } from "@upb/solana/perps/pacifica";
-import { setComputeUnitLimit, setComputeUnitPrice } from "@upb/solana/tx/builders";
+import { setComputeUnitLimit, setComputeUnitPrice, tipTransfer } from "@upb/solana/tx/builders";
 import { compileV0 } from "@upb/solana/tx/compile";
 import { writableAccounts } from "@upb/solana/tx/policy/check";
 import { unsignedTransaction } from "@upb/solana/tx/serialize";
@@ -33,7 +34,15 @@ export interface PerpsOrderBuildDeps {
   readonly clock: Clock;
   readonly log: Logger;
   readonly random: RandomFn;
+  readonly senderOn?: boolean;
   readonly phoenixBaseUrl?: string;
+}
+
+function pickPerpsSenderTip(wallet: Address, random: RandomFn): Ix {
+  const idx = (random(1)[0] ?? 0) % SENDER_TIP_ACCOUNTS.length;
+  const tipAccount = SENDER_TIP_ACCOUNTS[idx];
+  if (tipAccount === undefined) throw new RangeError("no Sender tip accounts");
+  return tipTransfer(wallet, tipAccount, SENDER_MIN_TIP_LAMPORTS);
 }
 
 const newOrderId = (random: RandomFn): string =>
@@ -140,7 +149,12 @@ export async function buildPerpsOrder(
     ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),
     signal,
   });
-  const ixs: Ix[] = [setComputeUnitLimit(300_000), setComputeUnitPrice(5_000n), ...venueIxs];
+  const ixs: Ix[] = [
+    setComputeUnitLimit(300_000),
+    setComputeUnitPrice(5_000n),
+    ...venueIxs,
+    ...(deps.senderOn === true ? [pickPerpsSenderTip(walletAddr, deps.random)] : []),
+  ];
 
   if (hasForbiddenTokenApproval(ixs)) {
     throw new ApiError("policy_refused", "Token approvals are never permitted", {

@@ -9,7 +9,7 @@ import {
   GMTRADE_USDC_MINT,
 } from "@upb/solana/perps/gmtrade-state";
 import { signedTransaction } from "@upb/solana/tx/serialize";
-import type { AccountInfo, Address } from "@upb/solana/types";
+import type { AccountInfo, Address, SignatureStatus } from "@upb/solana/types";
 import { fixedClock } from "@upb/testkit/clock";
 import { testKeypair } from "@upb/testkit/keys";
 import { captureLog } from "@upb/testkit/log";
@@ -82,7 +82,13 @@ function makePositionAccount(owner: Address): AccountInfo {
 }
 
 async function setup(
-  opts: { bulkReject?: boolean; gmtradeHasPosition?: boolean; ordersPaused?: boolean } = {},
+  opts: {
+    bulkReject?: boolean;
+    gmtradeHasPosition?: boolean;
+    ordersPaused?: boolean;
+    senderOn?: boolean;
+    sigStatus?: SignatureStatus | null;
+  } = {},
 ) {
   const kp = testKeypair();
   const owner = kp.wallet as unknown as Address;
@@ -205,6 +211,9 @@ async function setup(
         return null;
       });
     },
+    async getSignatureStatuses() {
+      return [opts.sigStatus ?? null];
+    },
   };
 
   const venues = createPerpsVenueRegistry({
@@ -214,6 +223,16 @@ async function setup(
     bulkBaseUrl: "https://bulk.test/api/v1",
     gmtradeBaseUrl: "https://gmtrade.test",
   });
+  const sender = opts.senderOn
+    ? {
+        origin: "https://sender.test",
+        send: async (wire: Uint8Array) => {
+          sentTxs.push(wire);
+          return base58Encode(new Uint8Array(64).fill(9));
+        },
+        counters: () => ({ calls: 0, rateLimited: 0, errors: 0 }),
+      }
+    : null;
   const routes = createPerpsOrderRoutes({
     venues,
     config: {
@@ -224,6 +243,7 @@ async function setup(
       maxNotionalUsd: 50_000,
     },
     rpc,
+    sender,
     fetchFn,
     clock,
     log,
@@ -425,5 +445,52 @@ describe("Bulk.trade & GMTrade non-custodial execution + Orderly offline", () =>
       }),
     );
     expect(isoClose.status).toBe(200);
+  });
+
+  it("appends Helius Sender tip when sender is enabled and tracks on-chain confirmation status", async () => {
+    const withSender = await setup({
+      senderOn: true,
+      sigStatus: {
+        slot: 100n,
+        confirmations: 1,
+        failed: false,
+        err: null,
+        confirmationStatus: "confirmed",
+      },
+    });
+    const noSender = await setup();
+    const body = {
+      venue: "bulk",
+      action: "deposit",
+      symbol: "USDC",
+      collateralUsd: "25",
+      wallet: withSender.kp.wallet,
+    };
+    const b1 = (await (
+      await withSender.harness.fetch(jsonPost("/api/v1/perps/orders/build", body))
+    ).json()) as PerpsOrderBuildResponse;
+    const b2 = (await (
+      await noSender.harness.fetch(
+        jsonPost("/api/v1/perps/orders/build", { ...body, wallet: noSender.kp.wallet }),
+      )
+    ).json()) as PerpsOrderBuildResponse;
+    if (b1.kind !== "transaction" || b2.kind !== "transaction") throw new Error("expected tx");
+    // Sender-enabled tx carries the extra tip account + tip transfer instruction.
+    expect(Buffer.from(b1.transactionB64, "base64").length).toBeGreaterThan(
+      Buffer.from(b2.transactionB64, "base64").length,
+    );
+    const msg = new Uint8Array(Buffer.from(b1.transactionB64, "base64")).subarray(65);
+    await withSender.harness.fetch(
+      jsonPost(`/api/v1/perps/orders/${b1.orderId}/submit`, {
+        signedTransaction: Buffer.from(signedTransaction(withSender.kp.sign(msg), msg)).toString(
+          "base64",
+        ),
+      }),
+    );
+    const statusRes = await withSender.harness.fetch(
+      new Request(`http://test/api/v1/perps/orders/${b1.orderId}`),
+    );
+    expect(statusRes.status).toBe(200);
+    expect(((await statusRes.json()) as { status: string }).status).toBe("filled");
   });
 });

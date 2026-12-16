@@ -178,8 +178,8 @@ export function PortfolioPerpsSection({
         <div className={styles["emptyState"]}>
           <p className={styles["emptyTitle"]}>Connect a wallet to view perp positions</p>
           <p className={styles["emptyBody"]}>
-            Pennysia reads public perpetual margin accounts across Pacifica, Jupiter Perps, and
-            Phoenix Perps with zero custody.
+            Pennysia reads public perpetual margin accounts across Pacifica, Bulk, GMTrade, Jupiter
+            Perps, and Phoenix Perps with zero custody.
           </p>
         </div>
       ) : error !== null && account === null ? (
@@ -201,8 +201,8 @@ export function PortfolioPerpsSection({
         <div className={styles["emptyState"]}>
           <p className={styles["emptyTitle"]}>No open perpetual positions</p>
           <p className={styles["emptyBody"]}>
-            Open perp positions across Pacifica, Jupiter Perps, and Phoenix Perps appear here with
-            live entry, mark, unrealized PnL, funding, and liquidation prices.
+            Open perp positions across Pacifica, Bulk, GMTrade, Jupiter Perps, and Phoenix Perps
+            appear here with live entry, mark, unrealized PnL, funding, and liquidation prices.
           </p>
           <div className={styles["actions"]}>
             <Link href="/perps" className={styles["ghostBtn"]}>

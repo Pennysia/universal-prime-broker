@@ -240,6 +240,7 @@ export interface JupiterDecreaseInput {
   readonly market: JupiterPerpsMarketMeta;
   readonly side: JupiterPerpsSide;
   readonly priceSlippage: bigint;
+  readonly jupiterMinimumOut?: bigint | null;
   readonly counter: bigint;
   readonly entirePosition?: boolean;
   readonly sizeUsdDelta?: bigint;
@@ -266,7 +267,7 @@ export async function createDecreasePositionMarketRequestIx(
     ...u64le(entire ? 0n : (input.collateralUsdDelta ?? 0n)),
     ...u64le(entire ? 0n : (input.sizeUsdDelta ?? 0n)),
     ...u64le(input.priceSlippage),
-    ...optU64(null),
+    ...optU64(input.jupiterMinimumOut ?? null),
     1,
     entire ? 1 : 0, // entirePosition: Some(bool)
     ...u64le(input.counter),

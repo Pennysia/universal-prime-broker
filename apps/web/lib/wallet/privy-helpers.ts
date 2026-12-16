@@ -91,7 +91,7 @@ export function isCaptchaError(err: unknown): boolean {
   return /captcha|turnstile/i.test(errorText(err, ""));
 }
 
-/** Signs one transaction via Privy and enforces expiry + exact server message bytes. */
+/** Signs one transaction via Privy and enforces expiry timeout + exact server message bytes. */
 export async function signPrivyTransaction<W>(
   walletObj: W | null,
   address: Wallet | null,
@@ -105,13 +105,17 @@ export async function signPrivyTransaction<W>(
   nowMs = Date.now(),
 ): Promise<Uint8Array> {
   if (walletObj === null || address === null) throw new WalletError("not_connected");
-  if (expiresAt - nowMs <= 0) throw new WalletError("expired");
+  const remainingMs = expiresAt - nowMs;
+  if (remainingMs <= 0) throw new WalletError("expired");
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    const { signedTransaction } = await sign({
-      transaction,
-      wallet: walletObj,
-      chain: SOLANA_MAINNET_CHAIN,
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new WalletError("expired")), remainingMs);
     });
+    const { signedTransaction } = await Promise.race([
+      sign({ transaction, wallet: walletObj, chain: SOLANA_MAINNET_CHAIN }),
+      timeout,
+    ]);
     if (
       !(signedTransaction instanceof Uint8Array) ||
       !sameMessage(transaction, signedTransaction)
@@ -121,6 +125,8 @@ export async function signPrivyTransaction<W>(
     return signedTransaction;
   } catch (err) {
     throw mapSignError(err);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
 }
 

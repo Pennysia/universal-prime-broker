@@ -19,6 +19,7 @@ import {
   deriveAllJupiterPositions,
   JUPITER_POSITION_DISC,
   JUPITER_POSITION_MIN_BYTES,
+  jupiterCloseMinOut,
 } from "./jupiter-position";
 import { hasForbiddenTokenApproval } from "./pacifica";
 
@@ -119,5 +120,51 @@ describe("solana/perps/jupiter-perps", () => {
     buf[0] = (buf[0] ?? 0) ^ 0xff;
     view.setBigUint64(161, 600_000_000n, true);
     expect(decodeJupiterPositionAccount(buf)).toBeNull();
+  });
+
+  it("computes conservative jupiterMinimumOut for long closes and encodes it in decrease ix", async () => {
+    const sol = jupiterPerpsMarket("SOL");
+    if (sol === null) throw new Error("expected SOL market");
+    const longPos = {
+      side: "long" as const,
+      priceUsdE6: 100_000_000n,
+      sizeUsdE6: 500_000_000n,
+      collateralUsdE6: 100_000_000n,
+      realisedPnlUsdE6: 0n,
+      openTimeSec: 1_797_000_000n,
+      updateTimeSec: 1_797_000_000n,
+      lockedAmount: 5_000_000_000n,
+    };
+    // Mark $110 -> slippage $108.90 -> +$44.50 PnL -> ~143.4 USDC net -> ~136.2 USDC minOut
+    const minOut = jupiterCloseMinOut(longPos, 108_900_000n, 1_797_000_600n);
+    expect(minOut).not.toBeNull();
+    expect(minOut).toBeGreaterThan(130_000_000n);
+    expect(minOut).toBeLessThan(144_000_000n);
+    // Underwater long returns null so a distressed close is never blocked.
+    expect(jupiterCloseMinOut(longPos, 70_000_000n, 1_797_000_600n)).toBeNull();
+    // Short positions settle directly in USDC and never require a collateral swap floor.
+    expect(
+      jupiterCloseMinOut({ ...longPos, side: "short" }, 90_000_000n, 1_797_000_600n),
+    ).toBeNull();
+
+    const decWithGuard = await createDecreasePositionMarketRequestIx({
+      owner: OWNER,
+      market: sol,
+      side: "long",
+      priceSlippage: 108_900_000n,
+      jupiterMinimumOut: minOut,
+      counter: 101n,
+      entirePosition: true,
+    });
+    const decNoGuard = await createDecreasePositionMarketRequestIx({
+      owner: OWNER,
+      market: sol,
+      side: "long",
+      priceSlippage: 108_900_000n,
+      counter: 101n,
+      entirePosition: true,
+    });
+    // Option<u64> Some(v) adds 8 bytes over None.
+    expect(decWithGuard.ix.data.length - decNoGuard.ix.data.length).toBe(8);
   });
 });

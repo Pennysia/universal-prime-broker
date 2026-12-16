@@ -1,10 +1,4 @@
-/**
- * Multi-venue wallet perpetuals account & open positions aggregator (`GET /api/v1/perps/account`).
- * Reads real public state from Pacifica (`/account` + `/positions`), Phoenix Perps
- * (`/v1/trader/state/{wallet}`), and Jupiter Perps (on-chain Anchor `Position` PDAs), failing
- * closed per venue so partial availability works cleanly. Short in-memory SWR
- * (`freshMs: 3_000, staleMs: 10_000`); never synthesizes positions or PnL.
- */
+/** Multi-venue wallet perpetuals account & open positions aggregator (`GET /api/v1/perps/account`). */
 import { lamports as toLamports } from "@upb/core/model/amount";
 import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import { deriveAllJupiterPositions } from "@upb/solana/perps/jupiter-position";
@@ -129,13 +123,8 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
       return failedVenue("pacifica", "bad_response");
     }
 
-    const markBySymbol = new Map<string, string>();
-    const mRes = await options.venues.fetchVenue("pacifica", signal);
-    if (mRes.ok) {
-      for (const m of mRes.markets) markBySymbol.set(m.symbol, m.markPriceUsd);
-    }
     return (
-      parsePacificaAccount(accJson, posJson, markBySymbol) ??
+      parsePacificaAccount(accJson, posJson, await loadMarkMap("pacifica", signal)) ??
       failedVenue("pacifica", "bad_response")
     );
   }
@@ -167,7 +156,7 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
   async function fetchAccountsFallback(
     addresses: readonly Address[],
     signal: AbortSignal,
-  ): Promise<readonly (AccountInfo | null)[] | null> {
+  ): Promise<(AccountInfo | null)[] | null> {
     if (options.fallbackRpcUrl === undefined) return null;
     const res = await options.fetchFn(options.fallbackRpcUrl, {
       method: "POST",
@@ -181,17 +170,13 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
       signal,
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as {
-      result?: {
-        value?: ({
-          data?: [string, string];
-          owner?: string;
-          lamports?: number;
-          executable?: boolean;
-        } | null)[];
-      };
+    type RawAcc = {
+      data?: [string, string];
+      owner?: string;
+      lamports?: number;
+      executable?: boolean;
     };
-    const values = json.result?.value;
+    const values = ((await res.json()) as { result?: { value?: (RawAcc | null)[] } }).result?.value;
     if (!Array.isArray(values) || values.length < addresses.length) return null;
     return values.map((v, i) => {
       if (v == null || !Array.isArray(v.data) || typeof v.data[0] !== "string") return null;
@@ -208,6 +193,32 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     });
   }
 
+  const loadAccounts = async (
+    addresses: readonly Address[],
+    signal: AbortSignal,
+  ): Promise<(AccountInfo | null)[] | null> => {
+    if (options.rpc !== undefined) {
+      try {
+        return await options.rpc.getMultipleAccounts(addresses);
+      } catch {
+        // Fall through to fallback RPC when configured.
+      }
+    }
+    return options.fallbackRpcUrl !== undefined
+      ? fetchAccountsFallback(addresses, signal).catch(() => null)
+      : null;
+  };
+
+  async function loadMarkMap(
+    venue: PerpsVenueId,
+    signal: AbortSignal,
+  ): Promise<Map<string, string>> {
+    const map = new Map<string, string>();
+    const res = await options.venues.fetchVenue(venue, signal);
+    if (res.ok) for (const m of res.markets) map.set(m.symbol, m.markPriceUsd);
+    return map;
+  }
+
   async function loadJupiterPerps(
     wallet: string,
     signal: AbortSignal,
@@ -218,41 +229,20 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     } catch {
       return failedVenue("jupiter_perps", "bad_response");
     }
-    const addresses = slots.map((s) => s.address);
-    let accounts: readonly (AccountInfo | null)[] | null = null;
-    if (options.rpc !== undefined) {
-      try {
-        accounts = await options.rpc.getMultipleAccounts(addresses);
-      } catch {
-        accounts = null;
-      }
-    }
-    if (accounts === null && options.fallbackRpcUrl !== undefined) {
-      try {
-        accounts = await fetchAccountsFallback(addresses, signal);
-      } catch {
-        accounts = null;
-      }
-    }
+    const accounts = await loadAccounts(
+      slots.map((s) => s.address),
+      signal,
+    );
     if (accounts === null) return failedVenue("jupiter_perps", "unreachable");
-
-    const markBySymbol = new Map<string, string>();
-    const mRes = await options.venues.fetchVenue("jupiter_perps", signal);
-    if (mRes.ok) {
-      for (const m of mRes.markets) markBySymbol.set(m.symbol, m.markPriceUsd);
-    }
-    return parseJupiterPositions(slots, accounts, markBySymbol);
+    return parseJupiterPositions(slots, accounts, await loadMarkMap("jupiter_perps", signal));
   }
 
   async function loadBulk(wallet: string, signal: AbortSignal): Promise<VenueAccountResult> {
-    const markBySymbol = new Map<string, string>();
-    const mRes = await options.venues.fetchVenue("bulk", signal);
-    if (mRes.ok) for (const m of mRes.markets) markBySymbol.set(m.symbol, m.markPriceUsd);
     return loadBulkAccount({
       fetchFn: options.fetchFn,
       wallet,
       signal,
-      markBySymbol,
+      markBySymbol: await loadMarkMap("bulk", signal),
       ...(options.bulkBaseUrl !== undefined ? { baseUrl: options.bulkBaseUrl } : {}),
     });
   }
@@ -262,7 +252,13 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
     return loadGmtradeAccount({
       wallet: wallet as Address,
       markets: mRes.ok ? mRes.markets : [],
-      ...(options.rpc ? { rpc: options.rpc } : {}),
+      rpc: {
+        getMultipleAccounts: async (addrs) => {
+          const accs = await loadAccounts(addrs, signal);
+          if (accs === null) throw new Error("gmtrade_rpc_unavailable");
+          return accs;
+        },
+      },
     });
   }
 
@@ -271,12 +267,12 @@ export function createPerpsAccountLoader(options: PerpsAccountOptions): PerpsAcc
       try {
         return await cache.get(wallet, async (cacheSignal) => {
           const combined = signal ? AbortSignal.any([signal, cacheSignal]) : cacheSignal;
+          const hasRpc = options.rpc !== undefined || options.fallbackRpcUrl !== undefined;
           const loaders: Promise<VenueAccountResult>[] = [
             loadPacifica(wallet, combined),
             loadPhoenix(wallet, combined),
             loadBulk(wallet, combined),
-            ...(options.rpc ? [loadGmtrade(wallet, combined)] : []),
-            ...(options.rpc || options.fallbackRpcUrl ? [loadJupiterPerps(wallet, combined)] : []),
+            ...(hasRpc ? [loadGmtrade(wallet, combined), loadJupiterPerps(wallet, combined)] : []),
           ];
           const results = await Promise.all(loaders);
           if (results.every((r) => !r.status.ok)) throw new Error("all_venues_failed");

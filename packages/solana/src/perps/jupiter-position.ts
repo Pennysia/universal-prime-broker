@@ -97,3 +97,25 @@ export async function deriveAllJupiterPositions(
     address: addresses[i] as Address,
   }));
 }
+
+/**
+ * Computes a conservative USDC `jupiterMinimumOut` (6 decimals) for closing a Jupiter Perps long
+ * position into USDC, accounting for closing fees and worst-case borrow accrual since `updateTimeSec`.
+ * Returns `null` for shorts (already USDC collateral) or underwater/heavily-borrowed positions so a
+ * distressed close is never blocked by an overly tight swap floor.
+ */
+export function jupiterCloseMinOut(
+  pos: DecodedJupiterPosition,
+  priceSlippageE6: bigint,
+  nowSec: bigint,
+): bigint | null {
+  if (pos.side !== "long" || pos.priceUsdE6 <= 0n || priceSlippageE6 <= 0n) return null;
+  const pnlE6 = (pos.sizeUsdE6 * (priceSlippageE6 - pos.priceUsdE6)) / pos.priceUsdE6;
+  const closeFeeE6 = pos.sizeUsdE6 / 500n;
+  const elapsedSec = nowSec > pos.updateTimeSec ? nowSec - pos.updateTimeSec : 0n;
+  const ageHours = elapsedSec / 3_600n + 1n;
+  const worstBorrowE6 = (pos.sizeUsdE6 * ageHours) / 5_000n;
+  const netE6 = pos.collateralUsdE6 + pnlE6 - closeFeeE6 - worstBorrowE6;
+  const minOut = (netE6 * 95n) / 100n;
+  return minOut > 0n ? minOut : null;
+}

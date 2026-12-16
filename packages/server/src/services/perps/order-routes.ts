@@ -150,7 +150,7 @@ export interface PerpsOrderRoutesDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction" | "sendTransaction"> &
-    Partial<Pick<Rpc, "getMultipleAccounts">>;
+    Partial<Pick<Rpc, "getMultipleAccounts" | "getSignatureStatuses">>;
   readonly sender?: Sender | null;
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
@@ -175,7 +175,7 @@ export function createPerpsOrderRoutes(deps: PerpsOrderRoutesDeps): readonly Any
     deadlineMs: 10_000,
     async handler(ctx) {
       const built = await buildPerpsOrder(
-        { ...deps, config: resolvePerpsConfig(deps.config), store },
+        { ...deps, config: resolvePerpsConfig(deps.config), store, senderOn: deps.sender != null },
         ctx.body,
         ctx.signal,
       );
@@ -216,7 +216,29 @@ export function createPerpsOrderRoutes(deps: PerpsOrderRoutesDeps): readonly Any
       if (!ORDER_ID_RE.test(id)) throw new ApiError("bad_request", "invalid perps order id");
       const view = store.view(id);
       if (view === null) throw new ApiError("not_found", "Perps order not found");
-      return json(view, 200, "no-store");
+      if (
+        view.kind === "transaction" &&
+        view.status === "submitted" &&
+        view.signature !== null &&
+        deps.rpc.getSignatureStatuses !== undefined
+      ) {
+        try {
+          const [sigStatus] = await deps.rpc.getSignatureStatuses([view.signature]);
+          if (sigStatus != null) {
+            if (sigStatus.failed || sigStatus.err !== null) {
+              store.complete(id, { status: "failed" });
+            } else if (
+              sigStatus.confirmationStatus === "confirmed" ||
+              sigStatus.confirmationStatus === "finalized"
+            ) {
+              store.complete(id, { status: "filled" });
+            }
+          }
+        } catch {
+          // Non-fatal: return latest known ticket state if RPC status check is unavailable.
+        }
+      }
+      return json(store.view(id) ?? view, 200, "no-store");
     },
   };
 
