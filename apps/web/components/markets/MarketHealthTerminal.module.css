@@ -787,6 +787,13 @@
   pointer-events: none;
 }
 
+.tileSymXs {
+  fill: var(--text);
+  font-size: 8px;
+  font-weight: var(--weight-medium);
+  pointer-events: none;
+}
+
 .tilePctLg {
   fill: var(--ink-2);
   font-size: 11px;

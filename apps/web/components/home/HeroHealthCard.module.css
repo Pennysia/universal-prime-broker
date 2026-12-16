@@ -316,6 +316,13 @@
   pointer-events: none;
 }
 
+.symXs {
+  fill: var(--text);
+  font-size: 8px;
+  font-weight: var(--weight-medium);
+  pointer-events: none;
+}
+
 .tilePct {
   fill: var(--ink-2);
   font-size: 9.5px;
@@ -585,6 +592,13 @@
   .headRow,
   .segRow {
     padding-inline: var(--space-3);
+  }
+
+  .mapWrap,
+  .mapSvg,
+  .skeleton {
+    height: 320px;
+    min-height: 320px;
   }
 
   .legend {

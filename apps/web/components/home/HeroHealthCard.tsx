@@ -5,11 +5,15 @@ import { formatCompact } from "../../lib/market/catalog";
 import { cx } from "../../lib/ui/cx";
 import {
   formatSignedPct,
-  type HealthMapGroup,
   type HealthMapPeriod,
   type MarketHealthWire,
   shortSectorLabel,
 } from "../markets/health-types";
+import {
+  fitTileSymbol,
+  MOBILE_TREEMAP_MAX_W,
+  selectHeroHealthGroups,
+} from "../markets/treemap-compact";
 import { isSoftTreemapTone, layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
 import {
   compactMapGroups,
@@ -37,19 +41,6 @@ const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {
 
 export interface HeroHealthCardProps {
   readonly initialHealth?: MarketHealthWire | null;
-}
-
-function selectSegmentGroups(
-  allGroups: readonly HealthMapGroup[],
-  activeSegment: string,
-): readonly HealthMapGroup[] {
-  if (activeSegment === "all") return compactMapGroups(allGroups);
-  const found = allGroups.find((g) => g.id === activeSegment);
-  if (found === undefined) return compactMapGroups(allGroups);
-  const tokens = [...found.tokens]
-    .sort((a, b) => (b.marketCapUsd ?? -1) - (a.marketCapUsd ?? -1))
-    .slice(0, 20);
-  return tokens.length > 0 ? [{ ...found, tokens }] : [];
 }
 
 /** Wide interactive Market Health heatmap with graduated bullish/bearish shades and category tabs. */
@@ -105,19 +96,23 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
 
   const activeSegment = segmentTabs.some((t) => t.id === segment) ? segment : "all";
   const singleCategory = activeSegment !== "all";
+  const isCompact = box.w < MOBILE_TREEMAP_MAX_W;
 
   const layout = useMemo(
     () =>
-      layoutMarketMap(selectSegmentGroups(health?.mapGroups ?? [], activeSegment), {
-        width: box.w,
-        height: box.h,
-        metric: "marketCap",
-        changeWindow: period,
-        groupHeaderH: singleCategory ? 0 : 18,
-        groupGap: singleCategory ? 0 : 5,
-        tileGap: 1.5,
-      }),
-    [health, activeSegment, singleCategory, period, box.w, box.h],
+      layoutMarketMap(
+        selectHeroHealthGroups(health?.mapGroups ?? [], activeSegment, isCompact, compactMapGroups),
+        {
+          width: box.w,
+          height: box.h,
+          metric: "marketCap",
+          changeWindow: period,
+          groupHeaderH: singleCategory ? 0 : 18,
+          groupGap: singleCategory ? 0 : 5,
+          tileGap: 1.5,
+        },
+      ),
+    [health, activeSegment, isCompact, singleCategory, period, box.w, box.h],
   );
 
   const tiles = useMemo(
@@ -207,10 +202,17 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
               const cxPos = tile.x + tile.width / 2;
               const cyPos = tile.y + tile.height / 2;
               const pctText = formatSignedPct(tile.changePct);
-              const showSym =
+              const regularSym =
                 tile.width >= Math.max(30, tile.token.symbol.length * 6.8 + 8) && tile.height >= 22;
+              const symLabel = regularSym
+                ? tile.token.symbol
+                : fitTileSymbol(tile.token.symbol, tile.width, tile.height);
+              const showSym = symLabel !== null;
+              const compactSym = !regularSym;
               const showPct =
-                showSym && tile.width >= Math.max(46, pctText.length * 6 + 8) && tile.height >= 38;
+                regularSym &&
+                tile.width >= Math.max(46, pctText.length * 6 + 8) &&
+                tile.height >= 38;
               const large =
                 tile.width >= Math.max(84, tile.token.symbol.length * 8.4 + 14) &&
                 tile.height >= 54;
@@ -243,12 +245,12 @@ export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
                         textAnchor="middle"
                         dominantBaseline="central"
                         className={cx(
-                          large ? styles["symLg"] : styles["symSm"],
+                          large ? styles["symLg"] : compactSym ? styles["symXs"] : styles["symSm"],
                           lightInk && styles["tileInkLight"],
                           soft && styles["tileInkSoft"],
                         )}
                       >
-                        {tile.token.symbol}
+                        {symLabel}
                       </text>
                       {showPct ? (
                         <text

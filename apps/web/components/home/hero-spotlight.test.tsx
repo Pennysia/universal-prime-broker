@@ -291,12 +291,13 @@ describe("HeroSideRail", () => {
       "Layer 1",
       "BTC",
       "SOL",
+      "FIGR_HELOC",
       "$1.80T",
       "$88.0B",
       'aria-label="Market heatmap segments"',
       'viewBox="0 0 920 290"',
     ]);
-    hasNone(liveHtml, ["118 up", "48 down", "FIGR_HELOC"]);
+    hasNone(liveHtml, ["118 up", "48 down"]);
     expect(liveHtml).not.toMatch(/ style\s*=/);
   });
 });

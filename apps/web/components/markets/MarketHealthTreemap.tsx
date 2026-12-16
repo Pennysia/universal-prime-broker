@@ -15,113 +15,17 @@ import {
 } from "./health-types";
 import styles from "./MarketHealthTerminal.module.css";
 import { MarketHealthTreemapHeader } from "./MarketHealthTreemapHeader";
-import {
-  isSoftTreemapTone,
-  layoutMarketMap,
-  type TreemapTileLayout,
-  type TreemapTone,
-} from "./treemap-layout";
+import { MarketHealthTileVisual } from "./MarketHealthTreemapTile";
+import { curateCompactGroups, MOBILE_TREEMAP_MAX_W } from "./treemap-compact";
+import { layoutMarketMap } from "./treemap-layout";
 
 const MAP_W = 920;
 const MAP_H = 560;
-const TONE_CLASS: Readonly<Record<TreemapTone, string | undefined>> = {
-  up4: styles["tileUp4"],
-  up3: styles["tileUp3"],
-  up2: styles["tileUp2"],
-  up1: styles["tileUp1"],
-  flat: styles["tileFlat"],
-  down1: styles["tileDown1"],
-  down2: styles["tileDown2"],
-  down3: styles["tileDown3"],
-  down4: styles["tileDown4"],
-};
-const SYM_CLASS = {
-  lg: styles["tileSymLg"],
-  md: styles["tileSymMd"],
-  sm: styles["tileSymSm"],
-  none: undefined,
-} as const;
 
 const toneTextClass = (val: number | null) => {
   const t = pctTone(val);
   return t === "up" ? styles["toneUp"] : t === "down" ? styles["toneDown"] : styles["toneFlat"];
 };
-
-function TileVisual({
-  tile,
-  pctText,
-  metric,
-}: {
-  readonly tile: TreemapTileLayout<HealthMapToken>;
-  readonly pctText: string;
-  readonly metric: HealthMapMetric;
-}) {
-  const cxPos = tile.x + tile.width / 2;
-  const cyPos = tile.y + tile.height / 2;
-  const showPct = tile.labelTier === "lg" || tile.labelTier === "md";
-  const subVal = metric === "volume" ? tile.token.volume24hUsd : tile.token.marketCapUsd;
-  const showSub = tile.labelTier === "lg" && tile.height >= 76 && subVal !== null;
-  const soft = isSoftTreemapTone(tile.tone);
-  const lightInk = tile.tone !== "flat" && !soft;
-  return (
-    <>
-      <title>{`${tile.token.symbol} · ${tile.token.name} · ${formatUsd(tile.token.priceUsd)} (${pctText})`}</title>
-      <rect
-        x={tile.x}
-        y={tile.y}
-        width={tile.width}
-        height={tile.height}
-        rx={2.5}
-        className={cx(styles["mapTileRect"], TONE_CLASS[tile.tone])}
-      />
-      {tile.labelTier !== "none" ? (
-        <text
-          x={cxPos}
-          y={showSub ? cyPos - 12 : showPct ? cyPos - 4 : cyPos}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className={cx(
-            SYM_CLASS[tile.labelTier],
-            lightInk && styles["tileInkLight"],
-            soft && styles["tileInkSoft"],
-          )}
-        >
-          {tile.token.symbol}
-        </text>
-      ) : null}
-      {showPct ? (
-        <text
-          x={cxPos}
-          y={showSub ? cyPos + 4 : cyPos + (tile.labelTier === "lg" ? 13 : 10)}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className={cx(
-            tile.labelTier === "lg" ? styles["tilePctLg"] : styles["tilePctMd"],
-            lightInk && styles["tilePctLight"],
-            soft && styles["tilePctSoft"],
-          )}
-        >
-          {pctText}
-        </text>
-      ) : null}
-      {showSub ? (
-        <text
-          x={cxPos}
-          y={cyPos + 19}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className={cx(
-            styles["tileSubLg"],
-            lightInk && styles["tileSubLight"],
-            soft && styles["tilePctSoft"],
-          )}
-        >
-          {formatCompact(subVal)}
-        </text>
-      ) : null}
-    </>
-  );
-}
 
 export interface MarketHealthTreemapProps {
   readonly groups: readonly HealthMapGroup[];
@@ -164,7 +68,9 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
   const layout = useMemo(() => {
     const filtered =
       activeSubmarket === null ? groups.filter((g) => g.id !== "stablecoins") : groups;
-    const target = filtered.length > 0 ? filtered : groups;
+    const base = filtered.length > 0 ? filtered : groups;
+    const target =
+      box.w < MOBILE_TREEMAP_MAX_W ? curateCompactGroups(base, { singleCategory, metric }) : base;
     return layoutMarketMap(target, {
       width: box.w,
       height: box.h,
@@ -209,9 +115,21 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                   <rect x={g.x} y={g.y} width={Math.max(0, g.width)} height={g.headerHeight + 2} />
                 </clipPath>
               ))}
+              {layout.flatMap((g, gi) =>
+                g.tiles.map((t, ti) => (
+                  <clipPath key={t.token.id} id={`mh-t-${gi}-${ti}`}>
+                    <rect
+                      x={t.x + 1}
+                      y={t.y + 1}
+                      width={Math.max(0, t.width - 2)}
+                      height={Math.max(0, t.height - 2)}
+                    />
+                  </clipPath>
+                )),
+              )}
             </defs>
 
-            {layout.map((g) => (
+            {layout.map((g, gi) => (
               <g key={g.group.id}>
                 {g.headerHeight > 0 && g.width >= 48 ? (
                   <a
@@ -233,7 +151,7 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                   </a>
                 ) : null}
 
-                {g.tiles.map((tile) => {
+                {g.tiles.map((tile, ti) => {
                   const pctText = formatSignedPct(tile.changePct);
                   const href =
                     tile.token.tradeHref ??
@@ -251,7 +169,12 @@ export function MarketHealthTreemap(props: MarketHealthTreemapProps) {
                         if (tile.token.tradeHref === null) e.preventDefault();
                       }}
                     >
-                      <TileVisual tile={tile} pctText={pctText} metric={metric} />
+                      <MarketHealthTileVisual
+                        tile={tile}
+                        pctText={pctText}
+                        metric={metric}
+                        clipId={`mh-t-${gi}-${ti}`}
+                      />
                     </a>
                   );
                 })}
