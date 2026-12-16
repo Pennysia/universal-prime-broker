@@ -21,26 +21,13 @@ shutdown() {
 
 trap shutdown TERM INT
 
-cd /app/apps/server
-node --import tsx src/main.ts &
+# Boot API and Next.js in parallel to minimize cold-start time on 0.5 vCPU.
+# worker.ts gates public traffic on `/api/v1/meta` through port 3000 so neither
+# process serves traffic until both Next.js and the internal API are ready.
+(cd /app/apps/server && exec node --import tsx src/main.ts) &
 SERVER_PID=$!
 
-# Wait until the internal API passes /healthz before exposing Next.js on port 3000.
-i=0
-while [ "$i" -lt 60 ]; do
-  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-    echo "API server exited before becoming healthy" >&2
-    exit 1
-  fi
-  if node -e 'fetch("http://127.0.0.1:4020/healthz").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then
-    break
-  fi
-  i=$((i + 1))
-  sleep 0.5
-done
-
-cd /app/apps/web
-node ./node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3000 &
+(cd /app/apps/web && exec node ./node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3000) &
 WEB_PID=$!
 
 # Exit immediately if either process crashes so Cloudflare Containers restarts cleanly.

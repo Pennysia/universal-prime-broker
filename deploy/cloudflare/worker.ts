@@ -2,10 +2,12 @@
  * Cloudflare Worker + Container Durable Object fronting Pennysia (Universal Prime Broker)
  * on `https://upb.pennysia.com`.
  *
- * Routes all traffic to one warm singleton `UpbContainer` instance (`standard-1`, 4 GiB RAM)
- * running both `@upb/server` (127.0.0.1:4020) and `@upb/web` (0.0.0.0:3000).
- * Every API secret is injected at container boot from Cloudflare Worker Secrets (never baked
- * into the image or git).
+ * - Serves `/_next/static/*`, `/brand/*`, and public `Cache-Control: public` GET `/api/v1/*`
+ *   responses straight from Cloudflare's nearest edge POP (`caches.default`) so first-time
+ *   devices download all JS/CSS/fonts/JSON in ~20ms instead of queuing on the origin container.
+ * - Routes dynamic SSR, writes, SSE streams, and cache misses to one warm singleton
+ *   `UpbContainer` (`standard-1`, 4 GiB RAM) running `@upb/server` + `@upb/web`.
+ * - A 10-minute Cron Trigger (`scheduled`) keeps the container warm to avoid 30s cold boots.
  */
 import { DurableObject } from "cloudflare:workers";
 
@@ -38,10 +40,73 @@ interface WorkerEnv {
   readonly [key: string]: unknown;
 }
 
+interface WorkerCtx {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
 const APP_PORT = 3000;
 const IDLE_SLEEP_MS = 30 * 60_000;
 const STARTUP_ATTEMPTS = 60;
 const STARTUP_STEP_MS = 500;
+const IMMUTABLE_CC = "public, max-age=31536000, immutable";
+const STATIC_CC = "public, max-age=86400, stale-while-revalidate=604800";
+
+type EdgeCachePolicy = "immutable" | "static" | "api" | null;
+
+function edgeCachePolicy(request: Request): EdgeCachePolicy {
+  if (request.method !== "GET") return null;
+  if (request.headers.has("authorization")) return null;
+  const accept = request.headers.get("accept") ?? "";
+  if (accept.includes("text/event-stream")) return null;
+
+  const { pathname } = new URL(request.url);
+  if (pathname.startsWith("/_next/static/")) return "immutable";
+  if (
+    pathname.startsWith("/brand/") ||
+    pathname === "/icon.svg" ||
+    pathname === "/favicon.ico" ||
+    pathname === "/manifest.webmanifest"
+  ) {
+    return "static";
+  }
+  if (
+    pathname.startsWith("/api/v1/") &&
+    !pathname.startsWith("/api/v1/admin") &&
+    !pathname.startsWith("/api/v1/orders") &&
+    !pathname.startsWith("/api/v1/internal") &&
+    !pathname.includes("/stream")
+  ) {
+    return "api";
+  }
+  return null;
+}
+
+function getEdgeCache(): EdgeCache | null {
+  const storage = (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches;
+  return storage?.default ?? null;
+}
+
+function isCacheableApiResponse(res: Response): boolean {
+  if (res.status !== 200) return false;
+  if (res.headers.has("set-cookie")) return false;
+  const cc = (res.headers.get("cache-control") ?? "").toLowerCase();
+  return cc.includes("public") && !cc.includes("no-store") && !cc.includes("private");
+}
+
+function withEdgeHeader(res: Response, status: "HIT" | "MISS", overrideCc?: string): Response {
+  const headers = new Headers(res.headers);
+  headers.set("x-upb-edge-cache", status);
+  if (overrideCc !== undefined) {
+    headers.set("cache-control", overrideCc);
+    headers.delete("set-cookie");
+  }
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 
 /** Collects every configured string env var / secret bound on the Worker for container startup. */
 function collectContainerEnv(env: WorkerEnv): Record<string, string> {
@@ -151,8 +216,42 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx: WorkerCtx): Promise<Response> {
+    const policy = edgeCachePolicy(request);
+    const edgeCache = policy !== null ? getEdgeCache() : null;
+    const cacheKey = edgeCache !== null ? new Request(request.url, { method: "GET" }) : null;
+
+    if (edgeCache !== null && cacheKey !== null) {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached !== undefined) return withEdgeHeader(cached, "HIT");
+    }
+
     const stub = env.UPB_CONTAINER.get(env.UPB_CONTAINER.idFromName("primary"));
-    return stub.fetch(request);
+    const originRes = await stub.fetch(request);
+
+    if (edgeCache !== null && cacheKey !== null && originRes.status === 200) {
+      if (policy === "immutable" || policy === "static") {
+        const cc = policy === "immutable" ? IMMUTABLE_CC : STATIC_CC;
+        const wrapped = withEdgeHeader(originRes, "MISS", cc);
+        ctx.waitUntil(edgeCache.put(cacheKey, wrapped.clone()).catch(() => undefined));
+        return wrapped;
+      }
+      if (policy === "api" && isCacheableApiResponse(originRes)) {
+        const wrapped = withEdgeHeader(originRes, "MISS");
+        ctx.waitUntil(edgeCache.put(cacheKey, wrapped.clone()).catch(() => undefined));
+        return wrapped;
+      }
+    }
+
+    return originRes;
+  },
+
+  async scheduled(_controller: unknown, env: WorkerEnv, ctx: WorkerCtx): Promise<void> {
+    const stub = env.UPB_CONTAINER.get(env.UPB_CONTAINER.idFromName("primary"));
+    const ping = stub
+      .fetch(new Request("https://upb.pennysia.com/api/v1/meta", { method: "GET" }))
+      .then((res) => res.body?.cancel())
+      .catch(() => undefined);
+    ctx.waitUntil(ping);
   },
 };
