@@ -206,13 +206,21 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       <AppHeader stats={<span>Stats</span>} primaryNav={<PrimaryNav pathname="/" />} />,
     );
     expect(headerHtml).toContain('data-at-top="true"');
-    // Moving stats ticker sits directly underneath sticky <header> in normal flow so scrolling never collapses layout height.
-    expect(headerHtml.indexOf("</header>")).toBeLessThan(headerHtml.indexOf("Stats"));
+    // Moving stats ticker sits directly underneath <header> + mobile fixed-header spacer in normal flow.
+    expect(headerHtml).toContain("headerSpacer");
+    expect(headerHtml.indexOf("</header>")).toBeLessThan(headerHtml.indexOf("headerSpacer"));
+    expect(headerHtml.indexOf("headerSpacer")).toBeLessThan(headerHtml.indexOf("Stats"));
 
-    expect(readShell("../../app/globals.css")).toContain("overflow-x: clip;");
-    expect(readShell("../../app/globals.css")).toContain("overscroll-behavior-y: none;");
+    const globalsCss = readShell("../../app/globals.css");
+    expect(globalsCss).toContain("overflow-x: clip;");
+    expect(globalsCss).toContain("overscroll-behavior-y: none;");
+    expect(globalsCss).not.toMatch(/html,\s*body\s*\{[^}]*overflow-x:\s*clip;/);
     const headerCss = readShell("./AppHeader.module.css");
     expect(headerCss).toContain("--header-active-h: var(--header-stuck-h);");
+    expect(headerCss).toContain("overflow-anchor: none;");
+    const mobileHeaderCss = headerCss.slice(headerCss.indexOf("@media (max-width: 1024px)"));
+    expect(mobileHeaderCss).toContain("position: fixed;");
+    expect(mobileHeaderCss).toContain("height: var(--header-stuck-h);");
     expect(headerCss).toContain("border-bottom: 1px solid var(--border);");
     expect(headerCss).toContain("border-bottom-color: transparent;");
     expect(headerCss).toContain(

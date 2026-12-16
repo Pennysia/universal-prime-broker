@@ -7,6 +7,8 @@ import { BrandMenu } from "./BrandMenu";
 import { useAtPageTop, useHeaderScroll } from "./useHeaderScroll";
 
 export interface AppHeaderProps {
+  /** Optional operations notice rendered directly below the navbar and above the stats ticker. */
+  banner?: ReactNode;
   /** Very top single-row global stats ticker bar. */
   stats?: ReactNode;
   /** Primary navigation links rendered immediately to the right of the brand logo. */
@@ -20,11 +22,10 @@ export interface AppHeaderProps {
 }
 
 /**
- * Sticky Pennysia topbar: slides out smoothly on mobile downward scroll and reveals on upward
- * scroll, with global market stats at the very top, BrandMenu + primary links on the left,
- * search and actions on the right, and CategoryBar flush below.
+ * Sticky Pennysia topbar (fixed with an exact-height flow spacer on mobile/tablet to prevent
+ * iOS WebKit sticky-layer drift over the stats ticker when scrolling back to the top).
  */
-export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeaderProps) {
+export function AppHeader({ banner, stats, primaryNav, search, nav, actions }: AppHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const hidden = useHeaderScroll(headerRef);
   const atTop = useAtPageTop();
@@ -71,6 +72,8 @@ export function AppHeader({ stats, primaryNav, search, nav, actions }: AppHeader
           </div>
         </div>
       </header>
+      <div className={styles["headerSpacer"]} aria-hidden="true" />
+      {banner}
       {stats !== undefined ? <div className={styles["statsBar"]}>{stats}</div> : null}
     </>
   );

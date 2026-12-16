@@ -49,8 +49,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <a href="#main" className={headerStyles["skip"]}>
             Skip to content
           </a>
-          <OpsBanner />
           <AppHeader
+            banner={<OpsBanner />}
             stats={<HeaderMarketStats />}
             primaryNav={<PrimaryNav />}
             search={<GlobalSearch />}

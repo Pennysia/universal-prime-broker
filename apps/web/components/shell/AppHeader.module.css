@@ -1,7 +1,12 @@
+.headerSpacer {
+  display: none;
+}
+
 .statsBar {
   flex: none;
   width: 100%;
   min-width: 0;
+  overflow-anchor: none;
 }
 
 .header {
@@ -172,6 +177,24 @@
 }
 
 @media (max-width: 1024px) {
+  /* Use fixed positioning + an exact-height flow spacer on mobile/tablet so iOS WebKit's
+     dynamic URL bar resize never drifts a sticky header downward over the stats ticker at top. */
+  .header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+
+  .headerSpacer {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: var(--header-stuck-h);
+    overflow-anchor: none;
+  }
+
   .main {
     grid-template-columns: 1fr auto auto;
     grid-template-areas: "left search account";

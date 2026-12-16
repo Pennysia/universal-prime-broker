@@ -187,13 +187,18 @@ export function useHeaderScroll(
       resetVisible();
     };
 
+    const vv = window.visualViewport ?? null;
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener(HEADER_REVEAL_EVENT, onReveal);
+    vv?.addEventListener("resize", onScroll);
+    vv?.addEventListener("scroll", onScroll);
     if (respectSuppress) window.addEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
     mq?.addEventListener("change", onMediaChange);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener(HEADER_REVEAL_EVENT, onReveal);
+      vv?.removeEventListener("resize", onScroll);
+      vv?.removeEventListener("scroll", onScroll);
       if (respectSuppress) window.removeEventListener(HEADER_SUPPRESS_EVENT, onSuppressChange);
       mq?.removeEventListener("change", onMediaChange);
       if (frame !== 0) window.cancelAnimationFrame(frame);
@@ -243,9 +248,14 @@ export function useAtPageTop(): boolean {
     const onScroll = () => {
       if (frame === 0) frame = window.requestAnimationFrame(sync);
     };
+    const vv = window.visualViewport ?? null;
     window.addEventListener("scroll", onScroll, { passive: true });
+    vv?.addEventListener("resize", onScroll);
+    vv?.addEventListener("scroll", onScroll);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      vv?.removeEventListener("resize", onScroll);
+      vv?.removeEventListener("scroll", onScroll);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
   }, []);
