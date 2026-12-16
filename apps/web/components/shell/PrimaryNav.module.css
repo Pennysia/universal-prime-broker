@@ -27,6 +27,7 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
   transition: color var(--dur-1) var(--ease);
 }
 
@@ -39,11 +40,17 @@
   height: 28px;
 }
 
-.link:hover,
-.dropBtn:hover,
 .dropBtnOpen {
   color: var(--text);
   text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover,
+  .dropBtn:hover {
+    color: var(--text);
+    text-decoration: none;
+  }
 }
 
 .link:focus-visible,

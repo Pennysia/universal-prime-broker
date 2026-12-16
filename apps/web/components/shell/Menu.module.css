@@ -13,6 +13,7 @@
   background: none;
   color: var(--text);
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .logoLight {
@@ -127,7 +128,7 @@
 .menuMore {
   top: calc(100% + 23px);
   left: -12px;
-  width: min(600px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
+  width: min(340px, calc((100vw / var(--zoom)) - 2 * var(--gutter)));
 }
 
 .menuMoreBottom {
@@ -236,6 +237,7 @@
   font-weight: var(--weight-medium);
   text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background var(--dur-1) var(--ease);
 }
 

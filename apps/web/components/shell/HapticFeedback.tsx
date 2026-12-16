@@ -100,6 +100,9 @@ export function HapticFeedback() {
       const target = touchTarget;
       touchTarget = null;
       if (!event.isTrusted || target === null) return;
+      // Only fire Vibration API on touchend; never fire the iOS hidden <label>.click() during
+      // touchend capture, which can cancel the pending native click on tapped navigation links.
+      if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
       const touch = event.changedTouches[0];
       if (touch !== undefined) {
         const dx = Math.abs(touch.clientX - touchStartX);
@@ -124,7 +127,8 @@ export function HapticFeedback() {
     document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
     document.addEventListener("touchcancel", onTouchCancel, { capture: true, passive: true });
     document.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
-    document.addEventListener("click", onClick, { capture: true });
+    // Bubble phase guarantees React/Next <Link> click handlers run before iOS <label>.click().
+    document.addEventListener("click", onClick);
     return () => {
       clearTimers();
       registerIosSwitchHaptic(null);
@@ -132,7 +136,7 @@ export function HapticFeedback() {
       document.removeEventListener("touchstart", onTouchStart, { capture: true });
       document.removeEventListener("touchcancel", onTouchCancel, { capture: true });
       document.removeEventListener("touchend", onTouchEnd, { capture: true });
-      document.removeEventListener("click", onClick, { capture: true });
+      document.removeEventListener("click", onClick);
     };
   }, [switchId]);
 

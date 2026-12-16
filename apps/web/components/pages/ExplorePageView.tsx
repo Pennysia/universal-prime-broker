@@ -87,19 +87,28 @@ export function ExplorePageView({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const applyFromLocation = () => {
-      const parsed = parseExploreUrl(window.location.search, window.location.hash);
-      setSection(parsed.section);
-      setCategory(parsed.category);
-      setVerifiedOnly(parsed.verifiedOnly);
+      const p = parseExploreUrl(window.location.search, window.location.hash);
+      setSection(p.section);
+      setCategory(p.category);
+      setVerifiedOnly(p.verifiedOnly);
     };
-    if (window.location.search.length > 1 || window.location.hash.length > 1) {
-      applyFromLocation();
-    }
+    const resetExplore = () => {
+      setSection("tokens");
+      setCategory("all");
+      setVerifiedOnly(false);
+      setPages(1);
+      if (window.location.search || window.location.hash)
+        window.history.replaceState(null, "", "/explore");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    if (window.location.search.length > 1 || window.location.hash.length > 1) applyFromLocation();
     window.addEventListener("popstate", applyFromLocation);
     window.addEventListener("hashchange", applyFromLocation);
+    window.addEventListener("upb:explore-reset", resetExplore);
     return () => {
       window.removeEventListener("popstate", applyFromLocation);
       window.removeEventListener("hashchange", applyFromLocation);
+      window.removeEventListener("upb:explore-reset", resetExplore);
     };
   }, []);
 
@@ -107,11 +116,8 @@ export function ExplorePageView({
     (nextSection: ExploreSectionTab, nextCat: ExploreCategoryFilter, nextVerified: boolean) => {
       if (typeof window === "undefined") return;
       const nextUrl = buildExploreUrl("all", nextCat, nextVerified, nextSection);
-      if (
-        `${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl
-      ) {
-        window.history.replaceState(null, "", nextUrl);
-      }
+      const cur = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (cur !== nextUrl) window.history.replaceState(null, "", nextUrl);
     },
     [],
   );

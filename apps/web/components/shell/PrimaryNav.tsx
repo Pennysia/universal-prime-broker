@@ -18,6 +18,8 @@ export interface PrimaryNavProps {
   readonly initialOpenMenu?: "more";
 }
 
+export const EXPLORE_RESET_EVENT = "upb:explore-reset";
+
 const EXPLORE_ACTIVE_HREFS: ReadonlySet<string> = new Set(["/explore", "/new-tokens"]);
 
 function resolveNavActive(pathname: string | null): string | null {
@@ -105,7 +107,6 @@ export function PrimaryNav({
           href="/"
           className={cx(styles["link"], styles["tabItem"], active === "/" && styles["linkOn"])}
           aria-current={active === "/" ? "page" : undefined}
-          prefetch={false}
         >
           <span className={styles["navIcon"]} aria-hidden="true">
             <NavIcon size={iconSize} strokeWidth={iconStroke}>
@@ -124,7 +125,11 @@ export function PrimaryNav({
           exploreActive && styles["linkOn"],
         )}
         aria-current={exploreActive ? "page" : undefined}
-        prefetch={false}
+        onClick={() => {
+          if (pathname === "/explore" && typeof window !== "undefined") {
+            window.dispatchEvent(new Event(EXPLORE_RESET_EVENT));
+          }
+        }}
       >
         {bottom ? (
           <span className={styles["navIcon"]} aria-hidden="true">
@@ -141,7 +146,6 @@ export function PrimaryNav({
         href="/t/SOL"
         className={cx(styles["link"], bottom && styles["tabItem"], tradeActive && styles["linkOn"])}
         aria-current={tradeActive ? "page" : undefined}
-        prefetch={false}
       >
         {bottom ? (
           <span className={styles["navIcon"]} aria-hidden="true">
@@ -161,7 +165,6 @@ export function PrimaryNav({
             href="/profile"
             className={cx(styles["link"], styles["tabItem"], profileActive && styles["linkOn"])}
             aria-current={profileActive ? "page" : undefined}
-            prefetch={false}
           >
             <span className={styles["navIcon"]} aria-hidden="true">
               <NavIcon size={iconSize} strokeWidth={iconStroke}>

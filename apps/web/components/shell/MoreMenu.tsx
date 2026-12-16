@@ -24,20 +24,12 @@ function isMoreRoute(pathname: string | null | undefined): boolean {
   return Boolean(pathname && MORE_ROUTE_RE.test(pathname));
 }
 
-function MoreMenuSections({
-  singleColumn,
-  onSelect,
-}: {
-  readonly singleColumn: boolean;
-  readonly onSelect: () => void;
-}) {
+function MoreMenuSections({ onSelect }: { readonly onSelect: () => void }) {
   return (
-    <div
-      className={cx(menuStyles["cols"], singleColumn ? menuStyles["cols1"] : menuStyles["cols2"])}
-    >
+    <div className={cx(menuStyles["cols"], menuStyles["cols1"])}>
       <div className={menuStyles["col"]}>
         <fieldset className={menuStyles["group"]}>
-          <legend className={menuStyles["groupLabel"]}>Analytics</legend>
+          <legend className={menuStyles["groupLabel"]}>Research &amp; Info</legend>
           <RichLink
             href="/perps"
             label="Perps Analytics"
@@ -45,11 +37,6 @@ function MoreMenuSections({
             icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
             onSelect={onSelect}
           />
-        </fieldset>
-      </div>
-      <div className={menuStyles["col"]}>
-        <fieldset className={menuStyles["group"]}>
-          <legend className={menuStyles["groupLabel"]}>Research &amp; Info</legend>
           <RichLink
             href="/compare"
             label="Compare"
@@ -97,6 +84,13 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
   const iconSize = bottom ? 22 : 15;
   const sheetRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+
+  const popoverSetOpen = popover.setOpen;
+  useEffect(() => {
+    if (pathname === undefined) return;
+    setSheetOpen(false);
+    popoverSetOpen(false);
+  }, [pathname, popoverSetOpen]);
 
   useSheetDrag(sheetRef, bottom && presence.mounted && presence.state === "open", close);
 
@@ -159,7 +153,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           </div>
 
           <div className={menuStyles["sheetBody"]}>
-            <MoreMenuSections singleColumn onSelect={close} />
+            <MoreMenuSections onSelect={close} />
           </div>
         </div>
       </div>
@@ -228,7 +222,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
           data-dropdown="down"
           data-state={presence.state}
         >
-          <MoreMenuSections singleColumn={false} onSelect={close} />
+          <MoreMenuSections onSelect={close} />
         </div>
       ) : null}
 

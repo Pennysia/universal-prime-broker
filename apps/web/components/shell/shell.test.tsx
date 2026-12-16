@@ -163,6 +163,8 @@ describe("CategoryBar and RootLayout shell", () => {
       expect(moreSource).toContain(s);
     }
     for (const removed of [
+      ">Trade</legend>",
+      ">Analytics</legend>",
       'href="/"',
       'href="/swap"',
       'href="/report"',
