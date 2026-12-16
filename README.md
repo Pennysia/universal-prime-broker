@@ -19,7 +19,7 @@ non-custodial account and one interface**.
 | **Perpetual futures venues** | **10** (5 Solana-native + 5 omnichain venues; unified `1x` spot-to-perps leverage wheel) |
 | **Cross-chain intent solvers** | **4** (Mayan Swift, deBridge DLN, LI.FI, Relay) |
 | **CoinGecko API coverage** | **36** endpoint modules (Coins API + Onchain/GeckoTerminal API) + Pro WebSocket (G1/G4) |
-| **Token universe** | **67** audited core tokens + dynamic Solana ecosystem index (CoinGecko + Solana Foundation `tokens.xyz`) |
+| **Token universe** | **848+** live Solana tokens (**765** verified via CoinGecko + Solana Foundation `tokens.xyz`, including **67** audited core tokens pinned in git) |
 | **Settlement & custody** | **100% non-custodial Solana Mainnet** — server builds, checks & simulates; wallet signs only |
 | **Automated verification** | **492** test files / **4,519** unit tests (exact-math invariants, attack simulations, rule enforcement) |
 
@@ -207,15 +207,18 @@ providers + 10 perps venues + execution track record), and live **Transactions**
 4. Browse token intelligence tabs alongside **Offers**: **About**, **Tokenomics**, **Security**
    (GT Score + LP Drain Radar), **Holders**, **Financials**, **Pools**, **Trades**, and **My orders**.
 
+**Token Coverage.** Pennysia dynamically indexes **848+ live Solana tokens** (**765 verified** via
+CoinGecko + Solana Foundation `tokens.xyz`, plus any Solana mint via live lookup) across Explore,
+Search, Charts, and Trading. At the core, the audited default set pins 67 reviewed tokens in git.
 The Trade list is 67 reviewed tokens: SOL, USDC, USDT, JUP, BONK, WIF, JTO, PYTH, RAY, mSOL,
 ORCA, KMNO, MPLX, MET, DBR, ORE, PUMP, PYUSD, USDG, USD1, USDS, EURC, cbBTC, WBTC, ETH, ZEC,
 HYPE, JitoSOL, JupSOL, BNSOL, dSOL, INF, bSOL, TRUMP, PENGU, FARTCOIN, AAPLx, MSFTx, GOOGLx,
 AMZNx, NVDAx, METAx, TSLAx, SPYx, QQQx, CRCLx, MSTRx, GMEx, JLP, GLDx, CASH, JupUSD, PSOL,
 bbSOL, hSOL, BP, SKR, ARC, USELESS, jellyjelly, SPCX, TTWO, NVDA, TSLA, AMZN, AMD and SKHY.
-Each mint, its decimals, token program and pinned pool were generated from CoinGecko and the
-chain, then reviewed and committed (`scripts/tokens/generate.ts`). Beyond the 67 core tokens,
-dynamic discovery indexes Solana ecosystem tokens from CoinGecko and `tokens.xyz`, and the report
-reads any token, long tail included.
+Each core mint, its decimals, token program and pinned pool were generated from CoinGecko and the
+chain, then reviewed and committed (`scripts/tokens/generate.ts`), while dynamic discovery merges
+the broader CoinGecko Solana ecosystem and `tokens.xyz` verified registry (`GET /api/v1/tokens/universe`),
+and the report reads any token, long tail included.
 
 **Profile & Portfolio** (`/profile`). Unified Solana account hub with Deposit/Withdraw modal
 (crypto QR + Privy fiat on-ramp), Watchlist, interactive dot-matrix equity chart, live SPL/SOL
@@ -296,7 +299,7 @@ and `G4` on-chain pool trades) multiplexes real-time SSE ticks to token pages an
 | `/coins/{id}/market_chart?vs_currency=usd&days=…` | all | Token chart: canonical USD price, market-cap, derived circulating supply, and full-span fallback volume across `1H`–`ALL`; cached in memory only (≤ 6 h). | `packages/coingecko/src/endpoints/market-chart.ts` |
 | `/coins/{id}` (runtime profile) | all | Token page: community sentiment, ATH/ATL, supply, market-cap rank, description and verified links (`GET /api/v1/tokens/:key/profile`); cached in memory only (10 min). | `packages/coingecko/src/endpoints/coin-profile.ts` |
 | `/coins/{id}/supply_breakdown` | Analyst | Token page Tokenomics tab: circulating, non-circulating, outstanding and total supply plus labeled non-circulating wallets (`GET /api/v1/tokens/:key/fundamentals`); cached in memory only (15 min). | `packages/coingecko/src/endpoints/supply-breakdown.ts` |
-| `/coins/list?include_platform=true` and `/coins/markets?category=solana-ecosystem` | all | Markets & search: verified Solana mint map (6 h TTL) and top 200 Solana ecosystem coins merged with the reviewed catalog (`GET /api/v1/tokens/universe`); memory-only (10 min). | `packages/coingecko/src/endpoints/solana-universe.ts` |
+| `/coins/list?include_platform=true` and `/coins/markets?category=solana-ecosystem` | all | Markets & search: verified Solana mint map (6 h TTL) and Solana ecosystem coins merged with the reviewed catalog and Solana Foundation `tokens.xyz` (**848+** live tokens via `GET /api/v1/tokens/universe`); memory-only (10 min). | `packages/coingecko/src/endpoints/solana-universe.ts` |
 | `/global`, `/global/decentralized_finance_defi`, `/search/trending`, `/coins/top_gainers_losers` | all (`top_gainers_losers`: Analyst) | Market intelligence: global crypto & DeFi macro, dominance, trending coins/categories, and 24h gainers/losers (`GET /api/v1/market/intelligence`); memory-only SWR (3–5 min). | `packages/coingecko/src/endpoints/intelligence.ts` |
 | `/coins/categories`, `/news`, `/onchain/networks/solana/trending_pools` | all (`news`: Analyst) | Market intelligence: crypto sectors leaderboard, live news articles, and trending Solana DEX pools (`GET /api/v1/market/intelligence`); memory-only SWR (3–10 min). | `packages/coingecko/src/endpoints/intelligence-feed.ts` |
 | `/news` (per-coin & paginated), `/coins/list/new` | Analyst | Market calendar & token chart events: recent CoinGecko listings (`activated_at`) and token-specific news catalysts (`GET /api/v1/market/calendar`, `GET /api/v1/tokens/:key/events`); memory-only (10–15 min). | `packages/coingecko/src/endpoints/calendar-feed.ts` |
