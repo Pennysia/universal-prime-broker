@@ -131,8 +131,14 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
 
     const incoming = new URL(request.url);
     headers.set("x-forwarded-host", incoming.host);
+    incoming.protocol = "http:";
 
-    const forwarded = new Request(request, { headers });
+    const forwarded = new Request(incoming.toString(), {
+      method: request.method,
+      headers,
+      body: request.method === "GET" || request.method === "HEAD" ? null : request.body,
+      redirect: "manual",
+    });
     return this.container.getTcpPort(APP_PORT).fetch(forwarded);
   }
 
