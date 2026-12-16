@@ -9,7 +9,7 @@
     "start": "tsx --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.5",
+    "@hono/node-server": "2.1.11",
     "@upb/config": "workspace:*",
     "@upb/server": "workspace:*",
     "hono": "4.13.16",
