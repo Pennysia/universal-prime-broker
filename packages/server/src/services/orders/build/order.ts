@@ -73,7 +73,7 @@ export function estimateOrderUsd(
     mint: Mint,
     resolvedDecimals?: number,
   ): number | null => {
-    if (!usable(ref, now, MAX_AGE_MS.shopGate)) return null;
+    if (!usable(ref, now, MAX_AGE_MS.shopDisplay)) return null;
     const dec = reviewedToken(mint)?.decimals ?? resolvedDecimals;
     if (dec === undefined) return null;
     const scale = 10n ** BigInt(dec);

@@ -1,8 +1,9 @@
 import { parseConfig } from "@upb/config/parse";
 import { decode } from "@upb/core/contract/codec";
 import { BuildTicketSchema } from "@upb/core/contract/order";
-import { priceE18, raw, type UnixMs } from "@upb/core/model/amount";
+import { priceE18, raw, type UnixMs, unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
+import { MAX_AGE_MS } from "@upb/core/model/observed";
 import { TOKEN_PROGRAM } from "@upb/solana/constants";
 import { deriveAta } from "@upb/solana/tx/ata";
 import type { ProtocolFeeTransfer, SwapParts } from "@upb/solana/types";
@@ -36,7 +37,7 @@ import {
 } from "../testing";
 import { fakeChain } from "../testing-chain";
 import { asAddress } from "../testing-world";
-import { buildOrder, enforceProtocolFeeCap } from "./order";
+import { buildOrder, enforceProtocolFeeCap, estimateOrderUsd } from "./order";
 
 const TAKER = testKeypair().wallet;
 
@@ -258,5 +259,32 @@ describe("POST /api/v1/orders", () => {
     expect(() => enforceProtocolFeeCap(overCeiling, 1_000_000_000n, 100_000_000n, 500)).toThrow(
       ApiError,
     );
+  });
+
+  it("estimates USD notional within MAX_AGE_MS.shopDisplay and fails closed once stale", () => {
+    const now = unixMs(1_797_000_000_000);
+    const makeRef = (ageMs: number) => ({
+      value: { value: priceE18(100n * 10n ** 18n), base: SOL, quote: "usd" as const },
+      source: { id: "coingecko" as const, endpoint: "CG simple token_price" },
+      observedAt: unixMs(now - ageMs),
+      fetchedAt: now,
+    });
+    const base = quotedOffer(now);
+    const fresh90s: QuotedOffer = {
+      ...base,
+      book: {
+        ...base.book,
+        reference: { sell: makeRef(90_000), buy: null, marketOut: null },
+      },
+    };
+    expect(estimateOrderUsd(fresh90s, now)).toBe(100);
+    const stale6m: QuotedOffer = {
+      ...base,
+      book: {
+        ...base.book,
+        reference: { sell: makeRef(MAX_AGE_MS.shopDisplay + 1), buy: null, marketOut: null },
+      },
+    };
+    expect(estimateOrderUsd(stale6m, now)).toBeNull();
   });
 });
