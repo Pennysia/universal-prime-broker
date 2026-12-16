@@ -156,8 +156,9 @@ output {
   font-variant-numeric: tabular-nums;
 }
 
-/* Lock background scroll while a modal dialog (e.g. FillDrawer) is mounted, with zero inline styles. */
-body:has([role="dialog"][aria-modal="true"]) {
+/* Lock background scroll on <html> (never <body>, which would turn <body> into a nested scroll
+   container and unstick the sticky top navbar) while a modal dialog is open. */
+html:has([role="dialog"][aria-modal="true"]) {
   overflow: hidden;
 }
 

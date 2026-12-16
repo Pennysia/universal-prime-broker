@@ -145,6 +145,11 @@ export function useHeaderScroll(
         resetVisible();
         return;
       }
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) {
+        lastYRef.current = window.scrollY;
+        accumRef.current = 0;
+        return;
+      }
       const scrollY = window.scrollY;
       const suppressed = respectSuppress && isHeaderSuppressed();
       const next = nextHeaderHidden(hiddenRef.current, {

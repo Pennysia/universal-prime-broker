@@ -64,9 +64,12 @@ describe("design tokens", () => {
     expect(globals).toMatch(/table,[\s\S]*font-variant-numeric: tabular-nums/);
   });
 
-  it("locks body scroll via CSS when a modal dialog is open and keeps scrollbar gutter stable", () => {
+  it("locks root html scroll via CSS when a modal dialog is open without breaking sticky header", () => {
     const globals = readFileSync(join(WEB, "app/globals.css"), "utf8");
     expect(globals).toMatch(
+      /html:has\(\[role="dialog"\]\[aria-modal="true"\]\)[\s\S]*overflow: hidden/,
+    );
+    expect(globals).not.toMatch(
       /body:has\(\[role="dialog"\]\[aria-modal="true"\]\)[\s\S]*overflow: hidden/,
     );
     expect(globals).toContain("scrollbar-gutter: stable");
