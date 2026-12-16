@@ -214,7 +214,7 @@ export function createZeroxProvider(options: ZeroxOptions): Provider {
     ctx: ProviderContext,
     maxWaitMs: number,
   ): Promise<Called> {
-    const accounts = await takerAccounts(taker, request.sell, request.buy);
+    const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
     if (accounts === null) return { ok: false, status: "unavailable" };
     let body: string;
     try {

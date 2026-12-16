@@ -184,7 +184,7 @@ export function createBinanceProvider(options: BinanceOptions): Provider {
       const { request } = quoted.payload;
       const slippagePercent = bpsToPercent(request.slippageBps);
       if (slippagePercent === null) return { ok: false, status: "invalid_response" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       // Fresh re-quote for a live quoteId, vendorName, and output ceiling.

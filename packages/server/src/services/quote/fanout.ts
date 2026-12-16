@@ -9,9 +9,10 @@
  * The hard deadline is 2.8 s, not the route's 3.5 s, so the book is still joined, ranked and
  * encoded inside the route deadline instead of the route answering 504 and losing the quotes.
  */
-import { U64_MAX } from "@upb/core/model/amount";
+import { type Mint, U64_MAX } from "@upb/core/model/amount";
 import type { ProviderOutcome, ProviderStatus, QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, FetchFn, Logger, TimerHandle, Timers } from "@upb/core/model/runtime";
+import type { Address } from "@upb/solana/types";
 import type { Provider, ProviderQuote, QuoteResult } from "@upb/sources/types";
 import { crashFields } from "../../infra/log";
 
@@ -25,6 +26,8 @@ export interface FanoutDeps {
   timers: Timers;
   /** Live paused spot provider IDs to skip without calling upstream. */
   pausedSources?: ReadonlySet<string>;
+  /** On-chain verified token programs for dynamic unreviewed SPL/Token-2022 mints. */
+  tokenPrograms?: ReadonlyMap<Mint, Address>;
 }
 
 export interface FanoutLimits {
@@ -153,6 +156,7 @@ export function fanOut(
         clock,
         log,
         signal: AbortSignal.any([signal, slot.controller.signal]),
+        ...(deps.tokenPrograms === undefined ? {} : { tokenPrograms: deps.tokenPrograms }),
       };
       let pending: Promise<QuoteResult>;
       try {

@@ -11,6 +11,7 @@ import { thirdPartyFee } from "@upb/core/fees";
 import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, Timers } from "@upb/core/model/runtime";
+import { WSOL_MINT } from "@upb/solana/constants";
 import type { Rpc, SwapProgramRule } from "@upb/solana/types";
 import { takerAccounts } from "../accounts";
 import { type HttpAnswer, type ProviderFailure, providerCall } from "../http-source";
@@ -199,7 +200,7 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request, shownOut } = quoted.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await callEndpoint(
@@ -226,7 +227,26 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
         ctx.log.warn("order.refused", { provider: "debridge", reason: "transaction_encoding" });
         return { ok: false, status: "invalid_response" };
       }
-      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
+      const feeKind =
+        quote.protocolFee === null
+          ? null
+          : quote.protocolFee.mint === WSOL_MINT && request.sell !== WSOL_MINT
+            ? ("input_sol" as const)
+            : quote.protocolFee.mint === request.sell
+              ? ("input_token" as const)
+              : ("output_token" as const);
+      const feeExpect =
+        quote.protocolFee !== null && quote.protocolFee.raw > 0n && feeKind !== null
+          ? {
+              kind: feeKind,
+              maxAmount: quote.protocolFee.raw,
+              mint: quote.protocolFee.mint,
+              baseAmount: feeKind === "output_token" ? floor : request.amount,
+            }
+          : undefined;
+      const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms, {
+        ...(feeExpect !== undefined ? { protocolFee: feeExpect } : {}),
+      });
       if (!extracted.ok) {
         ctx.log.warn("order.refused", { provider: "debridge", reason: extracted.reason });
         return { ok: false, status: extracted.status };
@@ -243,6 +263,9 @@ export function createDebridgeProvider(options: DebridgeOptions): Provider {
           cuHint: null,
           sourceAccount: accounts.source,
           destinationAccount: accounts.destination,
+          ...(extracted.extracted.protocolFee !== undefined
+            ? { protocolFee: extracted.extracted.protocolFee }
+            : {}),
         },
       };
     },

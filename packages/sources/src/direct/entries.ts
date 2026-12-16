@@ -42,6 +42,14 @@ import { sharedDirectRpcReader } from "./rpc-cache";
 
 export const DIRECT_OFFER_TTL_MS = 15_000;
 
+/** Direct venues with implemented on-chain swap instruction builders. */
+const EXECUTABLE_DIRECT_VENUES: ReadonlySet<DirectVenueProviderId> = new Set([
+  "raydium_cpmm",
+  "raydium_amm",
+  "saber",
+  "sanctum",
+]);
+
 export const DIRECT_VENUE_PROGRAMS: Readonly<Record<DirectVenueProviderId, Address>> =
   Object.freeze({
     raydium_cpmm: RAYDIUM_CPMM_PROGRAM,
@@ -97,6 +105,10 @@ export function createDirectVenueProvider(options: DirectProviderOptions): Provi
     needsWallet: false,
     rules: options.rules ?? rulesForDirectVenue(id),
     async quote(request, ctx: ProviderContext): Promise<QuoteResult> {
+      // Skip RPC reads for quote-only / unimplemented direct venues in production routing.
+      if (options.pools === undefined && !EXECUTABLE_DIRECT_VENUES.has(id)) {
+        return { ok: false, status: "no_route" };
+      }
       const fetched = await evaluateDirectVenue(id, reader, request, ctx.signal, options.pools);
       if (!fetched.ok) return fetched;
       // Never emit an offer whose direct swap instruction builder is not yet implemented.

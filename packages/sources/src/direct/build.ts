@@ -143,7 +143,7 @@ export async function buildDirectSwap(
   if (!isDirectPayload(payload, venue)) return { ok: false, status: "invalid_response" };
   const { poolAddress, request, shownOut } = payload;
 
-  const accounts = await takerAccounts(taker, request.sell, request.buy);
+  const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
   if (accounts === null) return { ok: false, status: "unavailable" };
 
   const targetPools =

@@ -11,6 +11,8 @@ import { quoteKey } from "@upb/core/contract/quote-key";
 import { ApiError } from "@upb/core/model/errors";
 import type { ProviderId, ProviderStatus, QuoteBook, QuoteRequest } from "@upb/core/model/offer";
 import type { Clock, FetchFn, Logger, Timers } from "@upb/core/model/runtime";
+import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "@upb/solana/constants";
+import type { Address } from "@upb/solana/types";
 import type { ProviderRegistry } from "@upb/sources/types";
 import type { PrioritySample, QuoteApi } from "../../apis";
 import type { RandomFn } from "../../module";
@@ -69,8 +71,17 @@ export function createQuoteService(deps: QuoteServiceDeps): QuoteService {
         pausedSources.size === 0
           ? deps.providers.list()
           : deps.providers.list().filter((p) => !pausedSources.has(p.id.toLowerCase()));
+      const tokenPrograms = new Map([
+        [pair.sell.mint, pair.sell.program === "token-2022" ? TOKEN_2022_PROGRAM : TOKEN_PROGRAM],
+        [pair.buy.mint, pair.buy.program === "token-2022" ? TOKEN_2022_PROGRAM : TOKEN_PROGRAM],
+      ] as [typeof pair.sell.mint, Address][]);
       const [fan, market] = await Promise.all([
-        fanOut(activeProviders, request, { ...deps, pausedSources }, controller.signal),
+        fanOut(
+          activeProviders,
+          request,
+          { ...deps, pausedSources, tokenPrograms },
+          controller.signal,
+        ),
         loadReference(deps, sell, pair, controller.signal),
       ]);
       for (const outcome of fan.outcomes) lastStatus.set(outcome.provider, outcome.status);

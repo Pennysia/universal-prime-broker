@@ -199,7 +199,7 @@ export function createRelayProvider(options: RelayOptions): Provider {
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request, shownOut } = quoted.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchQuote(request, accounts.taker, ctx, BUILD_MAX_WAIT_MS, "build");
@@ -257,7 +257,9 @@ export function createRelayProvider(options: RelayOptions): Provider {
           ctx.log.warn("order.refused", { provider: "relay", reason: "transaction_encoding" });
           return { ok: false, status: "invalid_response" };
         }
-        const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms);
+        const extracted = await extractAtomicV0Swap(bytes, accounts, options.rpc, allowedPrograms, {
+          ...(feeExpect !== undefined ? { protocolFee: feeExpect } : {}),
+        });
         if (!extracted.ok) {
           ctx.log.warn("order.refused", { provider: "relay", reason: extracted.reason });
           return { ok: false, status: extracted.status };
@@ -272,6 +274,9 @@ export function createRelayProvider(options: RelayOptions): Provider {
             cuHint: null,
             sourceAccount: accounts.source,
             destinationAccount: accounts.destination,
+            ...(extracted.extracted.protocolFee !== undefined
+              ? { protocolFee: extracted.extracted.protocolFee }
+              : {}),
           },
         };
       }

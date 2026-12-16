@@ -35,22 +35,30 @@ export async function associatedTokenAddress(
   return ata;
 }
 
-/** The token program of a reviewed mint (wSOL is SPL Token); null when not reviewed. */
-export function tokenProgramOf(mint: Mint): Address | null {
+/**
+ * The token program of a reviewed mint (wSOL is SPL Token), or an on-chain verified program
+ * passed via `programs` for dynamic unreviewed mints; null otherwise (fail closed).
+ */
+export function tokenProgramOf(mint: Mint, programs?: ReadonlyMap<Mint, Address>): Address | null {
   if (mint === WSOL_MINT) return TOKEN_PROGRAM;
   const token = reviewedToken(mint);
-  if (token === null) return null;
-  return token.program === "spl-token" ? TOKEN_PROGRAM : TOKEN_2022_PROGRAM;
+  if (token !== null) {
+    return token.program === "spl-token" ? TOKEN_PROGRAM : TOKEN_2022_PROGRAM;
+  }
+  const resolved = programs?.get(mint);
+  if (resolved === TOKEN_PROGRAM || resolved === TOKEN_2022_PROGRAM) return resolved;
+  return null;
 }
 
-/** The taker's input and output accounts for a pair; null when a mint is not reviewed. */
+/** The taker's input and output accounts for a pair; null when a mint's program is unknown. */
 export async function takerAccounts(
   taker: Wallet,
   sell: Mint,
   buy: Mint,
+  programs?: ReadonlyMap<Mint, Address>,
 ): Promise<TakerAccounts | null> {
-  const sellProgram = tokenProgramOf(sell);
-  const buyProgram = tokenProgramOf(buy);
+  const sellProgram = tokenProgramOf(sell, programs);
+  const buyProgram = tokenProgramOf(buy, programs);
   if (sellProgram === null || buyProgram === null) return null;
   const owner = address(taker);
   return {

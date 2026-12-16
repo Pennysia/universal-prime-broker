@@ -194,7 +194,7 @@ export function createRocketxProvider(options: RocketxOptions): Provider {
       const sellTok = reviewedToken(request.sell);
       const buyTok = reviewedToken(request.buy);
       if (sellTok === null || buyTok === null) return { ok: false, status: "no_route" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchDexQuote(

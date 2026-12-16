@@ -161,7 +161,12 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
     rules: options.rules,
     async quote(request, ctx): Promise<QuoteResult> {
       if (request.taker === null) return { ok: false, status: "needs_wallet" };
-      const accounts = await takerAccounts(request.taker, request.sell, request.buy);
+      const accounts = await takerAccounts(
+        request.taker,
+        request.sell,
+        request.buy,
+        ctx.tokenPrograms,
+      );
       if (accounts === null) return { ok: false, status: "unavailable" };
       const fresh = await fetchQuote(request, accounts.taker, ctx, QUOTE_MAX_WAIT_MS, "quote");
       if (!fresh.ok) return fresh;
@@ -201,7 +206,7 @@ export function createOneinchProvider(options: OneinchOptions): Provider {
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request, shownOut } = quoted.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchQuote(request, accounts.taker, ctx, BUILD_MAX_WAIT_MS, "build");

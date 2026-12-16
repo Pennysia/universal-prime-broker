@@ -168,7 +168,7 @@ export function createOkxProvider(options: OkxOptions): Provider {
       const { request } = quoted.payload;
       const slippagePercent = bpsToPercent(request.slippageBps);
       if (slippagePercent === null) return { ok: false, status: "invalid_response" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
       const answer = await signedGet(
         `GET ${OKX_SWAP_INSTRUCTION_PATH}`,

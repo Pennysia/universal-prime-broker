@@ -213,7 +213,7 @@ export function createLiquidMeshProvider(options: LiquidMeshOptions): Provider {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request } = quoted.payload;
       if (!validRequest(request)) return { ok: false, status: "unavailable" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       // 1. Fresh re-quote for the real taker before calling POST /v1/sol/swap.

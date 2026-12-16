@@ -69,6 +69,8 @@ export interface PipelineInput {
   taker: Wallet;
   sell: Leg;
   buy: Leg;
+  /** Optional exact ATA byte size (for Token-2022 mints with required account extensions). */
+  buyAccountSize?: number;
   amount: Raw;
   /** The reviewed floor the user saw. */
   floor: Raw;
@@ -134,7 +136,9 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
   const draft = await compose({ ...base, budget: computeBudget(parts.cuHint, []) });
   const writable = writableAccounts(draft.instructions);
   const tables = parts.lookupTables;
-  const size = TOKEN_ACCOUNT_SIZE[buy.program === TOKEN_2022_PROGRAM ? "token-2022" : "spl-token"];
+  const size =
+    input.buyAccountSize ??
+    TOKEN_ACCOUNT_SIZE[buy.program === TOKEN_2022_PROGRAM ? "token-2022" : "spl-token"];
 
   const fallbackBlockhashAt = clock.now();
   const [bhEntry, accounts, fees, outputRent] = await Promise.all([

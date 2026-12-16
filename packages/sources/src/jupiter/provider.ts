@@ -90,7 +90,7 @@ export function createJupiterProvider(options: JupiterOptions): Provider {
     ctx: ProviderContext,
     maxWaitMs: number,
   ): Promise<Called> {
-    const accounts = await takerAccounts(taker, request.sell, request.buy);
+    const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
     if (accounts === null) return { ok: false, status: "unavailable" };
     const outcome = await gate.acquire(ctx.signal, maxWaitMs);
     if (outcome !== "go") return { ok: false, status: outcome === "aborted" ? "timeout" : outcome };

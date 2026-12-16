@@ -231,7 +231,7 @@ export function createHashflowProvider(options: HashflowOptions): Provider {
       const { request, shownOut } = quote.payload;
       const pairErr = pairStatus(request);
       if (pairErr !== null) return { ok: false, status: pairErr };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const firm = await requestFirmRfq(

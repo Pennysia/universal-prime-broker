@@ -164,7 +164,7 @@ export function createJupiterzProvider(options: JupiterzOptions): Provider {
     async build(quote, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quote.payload)) return { ok: false, status: "invalid_response" };
       const { request, shownOut } = quote.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchOrder(request, accounts.taker, ctx, BUILD_MAX_WAIT_MS, "build");

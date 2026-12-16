@@ -191,7 +191,7 @@ export function createBitgetProvider(options: BitgetOptions): Provider {
       const { request, market } = quoted.payload;
       const slippage = bpsToPercentNumber(request.slippageBps);
       if (slippage === null) return { ok: false, status: "invalid_response" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
       const answer = await signedPost(
         BITGET_SWAP_PATH,

@@ -8,11 +8,13 @@ import { decodeBase64, encodeBase64 } from "@upb/core/contract/transaction";
 import { raw, type Wallet } from "@upb/core/model/amount";
 import type { BuildTicket, OrderView } from "@upb/core/model/order";
 import type { EnrichedToken } from "../../lib/market/catalog";
+import { ticketMismatch } from "../../lib/trade/ticket-check";
 import { type SignTransactionItem, WalletError, type WalletSigner } from "../../lib/wallet/signing";
 import {
   type BundleLegState,
   DEFAULT_BUNDLE_SLIPPAGE_BPS,
   describeBundleError,
+  initialBundleLegs,
   MIN_LEG_USDC_RAW,
   sleepAbortable,
   USDC_MINT,
@@ -47,20 +49,9 @@ export async function fetchBundleQuotes({
   signal,
 }: FetchBundleQuotesParams): Promise<readonly BundleLegState[]> {
   const api = createApiClient(fetchFn, "");
-  const results: BundleLegState[] = tokens.map((token, idx) => ({
-    mint: token.mint,
-    symbol: token.symbol,
-    decimals: token.decimals,
-    sellRaw: parts[idx] ?? 0n,
+  const results: BundleLegState[] = initialBundleLegs(tokens, parts).map((leg) => ({
+    ...leg,
     phase: "quoting",
-    quoteId: null,
-    offerId: null,
-    provider: null,
-    expectedOutRaw: null,
-    minOutRaw: null,
-    orderId: null,
-    signature: null,
-    error: null,
   }));
 
   const quoteLeg = async (idx: number): Promise<BundleLegState> => {
@@ -129,6 +120,7 @@ export interface ExecuteBundleCheckoutParams {
   readonly legs: readonly BundleLegState[];
   readonly signer: WalletSigner;
   readonly fetchFn?: typeof fetch;
+  readonly now?: () => number;
   readonly onUpdate: (legs: readonly BundleLegState[]) => void;
 }
 
@@ -147,6 +139,7 @@ export async function executeBundleCheckout({
   legs,
   signer,
   fetchFn = defaultFetch,
+  now = Date.now,
   onUpdate,
 }: ExecuteBundleCheckoutParams): Promise<BundleCheckoutResult> {
   const api = createApiClient(fetchFn, "");
@@ -186,8 +179,26 @@ export async function executeBundleCheckout({
           taker: signer.address,
         });
         const unsigned = decodeBase64(ticket.transaction);
-        if (unsigned === null || ticket.offerId !== leg.offerId) {
-          throw new Error("Server ticket did not match the quoted offer.");
+        const mismatch =
+          unsigned === null ||
+          leg.provider === null ||
+          leg.expectedOutRaw === null ||
+          leg.minOutRaw === null
+            ? "offer"
+            : ticketMismatch(
+                ticket,
+                {
+                  id: leg.offerId,
+                  provider: leg.provider,
+                  sell: { mint: USDC_MINT, raw: raw(leg.sellRaw) },
+                  out: { mint: leg.mint, raw: leg.expectedOutRaw },
+                  floor: { raw: leg.minOutRaw, enforcedBy: "lighthouse" },
+                },
+                signer.address,
+                unsigned,
+              );
+        if (unsigned === null || mismatch !== null) {
+          throw new Error(`Refused transaction (${mismatch}): did not match quoted offer.`);
         }
         builtEntries.push({ idx, ticket, unsigned });
       } catch (err) {
@@ -251,6 +262,9 @@ export async function executeBundleCheckout({
       state[entry.idx] = { ...cur, phase: "submitting" };
       emit();
       try {
+        if (now() >= entry.ticket.expiresAt) {
+          throw new WalletError("expired", "Order ticket expired before submission.");
+        }
         const order: OrderView = await api.submit(entry.ticket.orderId, {
           signedTransaction: encodeBase64(signed),
         });

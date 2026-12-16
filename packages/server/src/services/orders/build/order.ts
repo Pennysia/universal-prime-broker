@@ -11,7 +11,7 @@
  */
 import type { BuildRequest } from "@upb/core/contract/order";
 import { toDecimalString } from "@upb/core/decimal";
-import { MAX_PROTOCOL_FEE_BPS } from "@upb/core/fees";
+import { MAX_PROTOCOL_FEE_BPS, TOKEN_ACCOUNT_SIZE } from "@upb/core/fees";
 import type { Lamports, Mint, UnixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import { MAX_AGE_MS } from "@upb/core/model/observed";
@@ -28,7 +28,7 @@ import { checkOrderAllowed, WalletDailyTracker } from "../../../infra/ops/contro
 import type { RuntimeAdminConfig } from "../../../infra/ops/runtime-config";
 import type { RandomFn } from "../../../module";
 import type { ContextBook } from "../context";
-import type { LegResolver } from "./mint-leg";
+import type { LegResolver, ResolvedLeg } from "./mint-leg";
 import { prepare } from "./pipeline";
 import { requote } from "./requote";
 import type { BlockhashReader } from "./rpc-cache";
@@ -62,23 +62,33 @@ export interface BuildDeps {
 }
 
 /** Computes fresh USD notional for a quoted order from its reference price; null fails closed when caps are active. */
-export function estimateOrderUsd(quoted: QuotedOffer, now: UnixMs): number | null {
+export function estimateOrderUsd(
+  quoted: QuotedOffer,
+  now: UnixMs,
+  decimals?: { readonly sell?: number | undefined; readonly buy?: number | undefined },
+): number | null {
   const tryLeg = (
     ref: QuotedOffer["book"]["reference"]["sell"],
     amountRaw: bigint,
     mint: Mint,
+    resolvedDecimals?: number,
   ): number | null => {
     if (!usable(ref, now, MAX_AGE_MS.shopGate)) return null;
-    const token = reviewedToken(mint);
-    if (token === null) return null;
-    const scale = 10n ** BigInt(token.decimals);
+    const dec = reviewedToken(mint)?.decimals ?? resolvedDecimals;
+    if (dec === undefined) return null;
+    const scale = 10n ** BigInt(dec);
     const usdE18 = (amountRaw * ref.value.value) / scale;
     const usd = Number(toDecimalString(usdE18, 18));
     return Number.isFinite(usd) && usd >= 0 ? usd : null;
   };
   return (
-    tryLeg(quoted.book.reference.sell, quoted.offer.sell.raw, quoted.offer.sell.mint) ??
-    tryLeg(quoted.book.reference.buy, quoted.offer.out.raw, quoted.offer.out.mint)
+    tryLeg(
+      quoted.book.reference.sell,
+      quoted.offer.sell.raw,
+      quoted.offer.sell.mint,
+      decimals?.sell,
+    ) ??
+    tryLeg(quoted.book.reference.buy, quoted.offer.out.raw, quoted.offer.out.mint, decimals?.buy)
   );
 }
 
@@ -105,10 +115,15 @@ export function enforceProtocolFeeCap(
 }
 
 /** A leg from the reviewed list; a mint that is not on it is never built. */
-export function legOf(mint: Mint): Leg {
+export function legOf(mint: Mint): ResolvedLeg {
   const token = reviewedToken(mint);
   if (token === null) throw new ApiError("bad_request", "token not reviewed", { reason: "token" });
-  return { mint, program: tokenProgramOf(token.program) };
+  return {
+    mint,
+    program: tokenProgramOf(token.program),
+    decimals: token.decimals,
+    accountSize: TOKEN_ACCOUNT_SIZE[token.program],
+  };
 }
 
 export async function buildOrder(
@@ -133,6 +148,10 @@ export async function buildOrder(
   const quoted = quote.loadQuotedOffer(request.quoteId, request.offerId, call.now);
   if (quoted === null) throw new ApiError("quote_expired", "The quote has expired");
   const { offer } = quoted;
+  const sell =
+    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.sell.mint) : legOf(offer.sell.mint);
+  const buy =
+    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.out.mint) : legOf(offer.out.mint);
   let orderUsd: number | null = null;
   if (deps.runtimeConfig !== undefined && liveRules !== undefined) {
     if (quoted.request.slippageBps > liveRules.maxSlippageBps) {
@@ -141,7 +160,7 @@ export async function buildOrder(
         maxSlippageBps: liveRules.maxSlippageBps,
       });
     }
-    orderUsd = estimateOrderUsd(quoted, call.now);
+    orderUsd = estimateOrderUsd(quoted, call.now, { sell: sell.decimals, buy: buy.decimals });
     const tracker = deps.walletTracker ?? new WalletDailyTracker();
     const allowed = checkOrderAllowed(deps.runtimeConfig.toOperatorControls(), tracker, {
       wallet: request.taker,
@@ -157,15 +176,16 @@ export async function buildOrder(
       );
     }
   }
-  const sell =
-    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.sell.mint) : legOf(offer.sell.mint);
-  const buy =
-    deps.resolveLeg !== undefined ? await deps.resolveLeg(offer.out.mint) : legOf(offer.out.mint);
+  const tokenPrograms = new Map<Mint, Leg["program"]>([
+    [sell.mint, sell.program],
+    [buy.mint, buy.program],
+  ]);
   const { provider, parts } = await requote(deps.providers, quoted, request.taker, {
     fetch: deps.fetch,
     clock: deps.clock,
     log: deps.log,
     signal: call.signal,
+    tokenPrograms,
   });
   if (deps.runtimeConfig !== undefined) {
     enforceProtocolFeeCap(
@@ -189,6 +209,7 @@ export async function buildOrder(
       taker: request.taker,
       sell,
       buy,
+      ...(buy.accountSize === undefined ? {} : { buyAccountSize: buy.accountSize }),
       amount: offer.sell.raw,
       floor: offer.floor.raw,
       parts,

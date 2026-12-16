@@ -358,9 +358,9 @@ describe("direct on-chain Solana liquidity providers", () => {
     expect(noRoute).toEqual({ ok: false, status: "no_route" });
     expect(rpcCalls).toBe(callsBefore);
 
-    // RPC error -> unavailable
+    // RPC error on an executable direct venue -> unavailable; quote-only venue skips RPC cleanly
     const broken = createDirectVenueProvider({
-      id: "orca",
+      id: "raydium_amm",
       rpc: {
         getMultipleAccounts: async () => {
           throw new Error("rpc down");

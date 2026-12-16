@@ -2,7 +2,7 @@
  * Quote providers (lead-owned). A provider quotes from the endpoint we execute and, at build,
  * hands back exactly one swap instruction; its raw payloads never leave the server.
  */
-import type { Raw, UnixMs, Wallet } from "@upb/core/model/amount";
+import type { Mint, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import type { FeeLine } from "@upb/core/model/fees";
 import type {
   ProviderId,
@@ -12,7 +12,7 @@ import type {
   RouteHop,
 } from "@upb/core/model/offer";
 import type { Clock, FetchFn, Logger, ProviderCredential } from "@upb/core/model/runtime";
-import type { SwapParts, SwapProgramRule } from "@upb/solana/types";
+import type { Address, SwapParts, SwapProgramRule } from "@upb/solana/types";
 
 export interface ProviderContext {
   fetch: FetchFn;
@@ -20,6 +20,8 @@ export interface ProviderContext {
   log: Logger;
   /** Aborts on the request deadline or client disconnect. */
   signal: AbortSignal;
+  /** On-chain verified token programs for dynamic unreviewed SPL/Token-2022 mints. */
+  tokenPrograms?: ReadonlyMap<Mint, Address>;
 }
 
 /** One provider's answer, before fees and the market reference are joined in. */

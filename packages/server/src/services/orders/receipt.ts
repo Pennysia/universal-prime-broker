@@ -39,7 +39,7 @@ import type { TokenLeg, UnpricedReason } from "@upb/core/model/report";
 import type { Clock } from "@upb/core/model/runtime";
 import { REVIEWED_TOKENS, reviewedToken } from "@upb/core/tokens/reviewed";
 import { deliveredBySwap } from "@upb/solana/balance/delivered";
-import { WSOL_MINT } from "@upb/solana/constants";
+import { TOKEN_2022_PROGRAM, WSOL_MINT } from "@upb/solana/constants";
 import { candidateAccounts, venueOf } from "@upb/solana/read/labels";
 import { parseWalletSwap } from "@upb/solana/read/wallet-swap";
 import type { Address, ParsedTx, Rpc } from "@upb/solana/types";
@@ -71,15 +71,28 @@ const PINNED_POOLS: ReadonlyMap<Mint, string> = new Map(
   REVIEWED_TOKENS.flatMap((t) => (t.referencePool === null ? [] : [[t.mint, t.referencePool]])),
 );
 
-function legOf(mint: Mint, amount: Raw): TokenLeg | null {
+function legOf(mint: Mint, amount: Raw, tx?: ParsedTx): TokenLeg | null {
   const token = reviewedToken(mint);
-  if (token === null) return null;
+  if (token !== null) {
+    return {
+      mint,
+      raw: amount,
+      decimals: token.decimals,
+      program: token.program,
+      symbol: token.symbol,
+    };
+  }
+  if (tx === undefined) return null;
+  const bal =
+    tx.balances.postTokens.find((b) => b.mint === mint) ??
+    tx.balances.preTokens.find((b) => b.mint === mint);
+  if (bal === undefined) return null;
   return {
     mint,
     raw: amount,
-    decimals: token.decimals,
-    program: token.program,
-    symbol: token.symbol,
+    decimals: bal.decimals,
+    program: bal.programId === TOKEN_2022_PROGRAM ? "token-2022" : "spl-token",
+    symbol: mint.slice(0, 6),
   };
 }
 
@@ -90,8 +103,8 @@ export function landedSwap(tx: ParsedTx, order: StoredOrder): ParsedSwap | strin
   if (order.settlement?.kind === "escrow") {
     const delivered = deliveredBySwap(tx, wallet, order.offer.out.mint);
     if (!delivered.ok || delivered.raw < order.terms.minOut.raw) return "delivery_mismatch";
-    const sell = legOf(order.offer.sell.mint, order.terms.sell.raw);
-    const buy = legOf(order.offer.out.mint, delivered.raw);
+    const sell = legOf(order.offer.sell.mint, order.terms.sell.raw, tx);
+    const buy = legOf(order.offer.out.mint, delivered.raw, tx);
     if (sell === null || buy === null) return "not_reviewed";
     const venue = venueOf(tx);
     return {
@@ -114,8 +127,8 @@ export function landedSwap(tx: ParsedTx, order: StoredOrder): ParsedSwap | strin
   }
   const delivered = deliveredBySwap(tx, wallet, swap.buy.mint);
   if (!delivered.ok || delivered.raw !== swap.buy.raw) return "delivery_mismatch";
-  const sell = legOf(swap.sell.mint, swap.sell.raw);
-  const buy = legOf(swap.buy.mint, swap.buy.raw);
+  const sell = legOf(swap.sell.mint, swap.sell.raw, tx);
+  const buy = legOf(swap.buy.mint, swap.buy.raw, tx);
   if (sell === null || buy === null) return "not_reviewed";
   const venue = venueOf(tx);
   return {

@@ -199,7 +199,7 @@ export function createRangoProvider(options: RangoOptions): Provider {
       const fromAsset = rangoAssetId(request.sell);
       const toAsset = rangoAssetId(request.buy);
       if (fromAsset === null || toAsset === null) return { ok: false, status: "no_route" };
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await callRango(

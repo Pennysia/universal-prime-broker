@@ -124,7 +124,7 @@ export function createRaptorProvider(options: RaptorOptions): Provider {
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request } = quoted.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
       let kept = quoted.payload.quote;
       for (let attempt = 0; ; attempt++) {

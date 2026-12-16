@@ -1,9 +1,10 @@
 import { encodeBase64 } from "@upb/core/contract/transaction";
-import { base58Encode } from "@upb/core/model/base58";
+import { base58Decode, base58Encode } from "@upb/core/model/base58";
 import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import { testKeypair } from "@upb/testkit/keys";
 import { describe, expect, it } from "vitest";
 import { enrichTokens } from "../../lib/market/catalog";
+import { LIGHTHOUSE_PROGRAM } from "../../lib/trade/ticket-check";
 import { markup } from "../../lib/ui/testing";
 import { WalletError, type WalletSigner } from "../../lib/wallet/signing";
 import { BundleBuyCard } from "./BundleBuyCard";
@@ -28,14 +29,37 @@ function pickEnriched(symbols: readonly string[]) {
   });
 }
 
-function makeUnsignedV0(tag: number): Uint8Array {
-  const wire = new Uint8Array(65 + 8);
+function i128Le(v: bigint): Uint8Array {
+  let x = BigInt.asUintN(128, v);
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i += 1) {
+    out[i] = Number(x & 0xffn);
+    x >>= 8n;
+  }
+  return out;
+}
+
+function makeUnsignedV0(sellRaw: bigint, floorRaw: bigint): Uint8Array {
+  const taker = base58Decode(WALLET.wallet) ?? new Uint8Array(32);
+  const lh = base58Decode(LIGHTHOUSE_PROGRAM) ?? new Uint8Array(32);
+  const ix = (bound: bigint) => Uint8Array.from([1, 0, 23, 4, 0, 1, 0, 64, 6, ...i128Le(bound), 4]);
+  const msg = Uint8Array.from([
+    0x80, // v0
+    1,
+    0,
+    1, // 1 signer, 0 ro-signer, 1 ro-unsigned (lighthouse)
+    2, // 2 static keys
+    ...taker,
+    ...lh,
+    ...new Uint8Array(32), // blockhash
+    2, // 2 instructions
+    ...ix(-sellRaw),
+    ...ix(floorRaw),
+    0, // 0 address lookup tables
+  ]);
+  const wire = new Uint8Array(65 + msg.length);
   wire[0] = 1;
-  wire[65] = 0x80;
-  wire[66] = 1;
-  wire[67] = 0;
-  wire[68] = 1;
-  wire[69] = tag;
+  wire.set(msg, 65);
   return wire;
 }
 
@@ -114,8 +138,8 @@ describe("bundle-exec parallel quoting & signAllTransactions checkout", () => {
     const parts = splitEqually(100_000_000n, 2);
     const sig1 = base58Encode(WALLET.sign(Uint8Array.from([1, 2, 3])));
     const sig2 = base58Encode(WALLET.sign(Uint8Array.from([4, 5, 6])));
-    const unsigned1 = makeUnsignedV0(1);
-    const unsigned2 = makeUnsignedV0(2);
+    const unsigned1 = makeUnsignedV0(50_000_000n, 248_750_000n);
+    const unsigned2 = makeUnsignedV0(50_000_000n, 49_750_000n);
 
     const QUOTE_SOL_ID = "quote_sol_00000001";
     const QUOTE_JUP_ID = "quote_jup_00000002";
@@ -232,6 +256,7 @@ describe("bundle-exec parallel quoting & signAllTransactions checkout", () => {
       legs: quoted,
       signer,
       fetchFn: fakeFetch,
+      now: () => 1_760_000_005_000,
       onUpdate: (next) => {
         finalLegs = next;
       },

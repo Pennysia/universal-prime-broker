@@ -168,7 +168,7 @@ export function createSunriseProvider(options: SunriseOptions): Provider {
     async build(quoted, taker: Wallet, ctx): Promise<BuildResult> {
       if (!isPayload(quoted.payload)) return { ok: false, status: "invalid_response" };
       const { request, shownOut } = quoted.payload;
-      const accounts = await takerAccounts(taker, request.sell, request.buy);
+      const accounts = await takerAccounts(taker, request.sell, request.buy, ctx.tokenPrograms);
       if (accounts === null) return { ok: false, status: "unavailable" };
 
       const fresh = await fetchQuotes(request, accounts.taker, ctx, BUILD_MAX_WAIT_MS, "build");
