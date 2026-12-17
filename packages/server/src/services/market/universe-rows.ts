@@ -10,6 +10,26 @@ import {
 } from "./tokens-xyz-catalog";
 import type { UniverseToken } from "./universe";
 
+const SPARKLINE_MAX_POINTS = 36;
+
+/** Downsamples verbose 168-point sparklines to 36 compact points (preserving start, tail & 24h slice). */
+export function compactSparkline(
+  points: readonly number[] | null | undefined,
+): readonly number[] | null {
+  if (!points || points.length === 0) return null;
+  const round = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(5)) : v);
+  if (points.length <= SPARKLINE_MAX_POINTS) return points.map(round);
+  const out: number[] = [];
+  const lastIdx = points.length - 1;
+  const step = lastIdx / (SPARKLINE_MAX_POINTS - 1);
+  for (let i = 0; i < SPARKLINE_MAX_POINTS; i += 1) {
+    const idx = i === SPARKLINE_MAX_POINTS - 1 ? lastIdx : Math.round(i * step);
+    const val = points[idx];
+    if (val !== undefined) out.push(round(val));
+  }
+  return out;
+}
+
 export function perpLookup(
   symbol: string,
   perpsBySymbol: ReadonlyMap<string, readonly string[]>,
@@ -68,7 +88,7 @@ export function buildReviewedUniverseRow(
     volume24hUsd: m?.volume24hUsd ?? eco?.volume24hUsd ?? null,
     high24hUsd: m?.high24hUsd ?? eco?.high24hUsd ?? null,
     low24hUsd: m?.low24hUsd ?? eco?.low24hUsd ?? null,
-    sparkline7d: m?.sparkline7d ?? eco?.sparkline7d ?? null,
+    sparkline7d: compactSparkline(m?.sparkline7d ?? eco?.sparkline7d ?? null),
     hasPerp: venues.length > 0,
     maxPerpLeverage: perpLeverageLookup(t.symbol, perpLevMap),
     perpVenues: venues,
@@ -110,7 +130,7 @@ export function buildEcosystemUniverseRow(
     volume24hUsd: c.volume24hUsd,
     high24hUsd: c.high24hUsd,
     low24hUsd: c.low24hUsd,
-    sparkline7d: c.sparkline7d,
+    sparkline7d: compactSparkline(c.sparkline7d),
     hasPerp: venues.length > 0,
     maxPerpLeverage: perpLeverageLookup(c.symbol, perpLevMap),
     perpVenues: venues,
@@ -148,7 +168,7 @@ export function buildTokensXyzUniverseRow(
     volume24hUsd: cgMarket?.volume24hUsd ?? null,
     high24hUsd: cgMarket?.high24hUsd ?? null,
     low24hUsd: cgMarket?.low24hUsd ?? null,
-    sparkline7d: cgMarket?.sparkline7d ?? null,
+    sparkline7d: compactSparkline(cgMarket?.sparkline7d),
     hasPerp: venues.length > 0,
     maxPerpLeverage: perpLeverageLookup(symbol, perpLevMap),
     perpVenues: venues,

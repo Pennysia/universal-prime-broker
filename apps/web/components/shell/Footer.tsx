@@ -74,12 +74,12 @@ export function Footer({
         <div className={styles["bottom"]}>
           <nav className={styles["links"]} aria-label="Footer">
             {navLinks?.map((link) => (
-              <Link key={link.href} href={link.href}>
+              <Link key={link.href} href={link.href} prefetch={false}>
                 {link.label}
               </Link>
             ))}
             {legalLinks?.map((link) => (
-              <Link key={link.href} href={link.href}>
+              <Link key={link.href} href={link.href} prefetch={false}>
                 {link.label}
               </Link>
             ))}
@@ -92,7 +92,7 @@ export function Footer({
         </div>
         {disclaimer !== undefined ? (
           <p className={styles["disclaimer"]}>
-            <Link href={disclaimer.href} className={styles["disclaimerLead"]}>
+            <Link href={disclaimer.href} prefetch={false} className={styles["disclaimerLead"]}>
               {disclaimer.label}
             </Link>{" "}
             {disclaimer.text}

@@ -9,7 +9,7 @@ const PENNYSIA_MARK_PATH =
 /** Plain Pennysia navbar logo linking directly to the homepage. */
 export function BrandMenu() {
   return (
-    <Link href="/" className={styles["brandBtn"]} aria-label="Pennysia home">
+    <Link href="/" prefetch={false} className={styles["brandBtn"]} aria-label="Pennysia home">
       {/* Plain <img>: next/image emits inline styles blocked by our strict nonce CSP. */}
       {/* biome-ignore lint/performance/noImgElement: CSP forbids next/image inline styles. */}
       <img

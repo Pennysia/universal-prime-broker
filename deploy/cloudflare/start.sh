@@ -21,10 +21,10 @@ shutdown() {
 
 trap shutdown TERM INT
 
-# Boot API and Next.js in parallel to minimize cold-start time on 0.5 vCPU.
+# Boot pre-bundled API (~100ms) and Next.js in parallel to minimize cold-start time on 0.5 vCPU.
 # worker.ts gates public traffic on `/api/v1/meta` through port 3000 so neither
 # process serves traffic until both Next.js and the internal API are ready.
-(cd /app/apps/server && exec node --import tsx src/main.ts) &
+(cd /app/apps/server && exec node dist/main.mjs) &
 SERVER_PID=$!
 
 (cd /app/apps/web && exec node ./node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3000) &

@@ -105,6 +105,7 @@ export function PrimaryNav({
       {bottom ? (
         <Link
           href="/"
+          prefetch={false}
           className={cx(styles["link"], styles["tabItem"], active === "/" && styles["linkOn"])}
           aria-current={active === "/" ? "page" : undefined}
         >
@@ -119,6 +120,7 @@ export function PrimaryNav({
 
       <Link
         href="/explore"
+        prefetch={false}
         className={cx(
           styles["link"],
           bottom && styles["tabItem"],
@@ -144,6 +146,7 @@ export function PrimaryNav({
 
       <Link
         href="/t/SOL"
+        prefetch={false}
         className={cx(styles["link"], bottom && styles["tabItem"], tradeActive && styles["linkOn"])}
         aria-current={tradeActive ? "page" : undefined}
       >
@@ -163,6 +166,7 @@ export function PrimaryNav({
         signedIn ? (
           <Link
             href="/profile"
+            prefetch={false}
             className={cx(styles["link"], styles["tabItem"], profileActive && styles["linkOn"])}
             aria-current={profileActive ? "page" : undefined}
           >

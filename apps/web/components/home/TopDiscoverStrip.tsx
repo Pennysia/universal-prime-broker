@@ -171,7 +171,7 @@ function ReviewedDiscoverCard(p: {
         <ul className={styles["list"]}>
           {p.rows.map((token) => (
             <li key={token.mint}>
-              <Link href={tokenPath(token.symbol)} className={styles["row"]}>
+              <Link href={tokenPath(token.symbol)} prefetch={false} className={styles["row"]}>
                 <span className={styles["left"]}>
                   <TokenLogo
                     url={token.logoUrl}
@@ -249,7 +249,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
                     ? "Scanning newly created Solana pools…"
                     : "Live launchpad scanner updates as new pools open."}
                 </p>
-                <Link href="/new-tokens" className={styles["emptyLink"]}>
+                <Link href="/new-tokens" prefetch={false} className={styles["emptyLink"]}>
                   Open new-tokens scanner →
                 </Link>
               </div>
@@ -262,6 +262,7 @@ export function TopDiscoverStrip({ tokens, initialNewTokens }: TopDiscoverStripP
                     <li key={`${tok.mint}-${tok.poolAddress}`}>
                       <Link
                         href={reviewed ? tokenPath(reviewed.symbol) : "/new-tokens"}
+                        prefetch={false}
                         className={styles["row"]}
                       >
                         <span className={styles["left"]}>

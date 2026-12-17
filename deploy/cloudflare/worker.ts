@@ -51,10 +51,18 @@ interface EdgeCache {
 
 const APP_PORT = 3000;
 const IDLE_SLEEP_MS = 30 * 60_000;
+const ALARM_REFRESH_MS = 60_000;
 const STARTUP_ATTEMPTS = 60;
 const STARTUP_STEP_MS = 500;
 const IMMUTABLE_CC = "public, max-age=31536000, immutable";
 const STATIC_CC = "public, max-age=86400, stale-while-revalidate=604800";
+const WARMUP_PATHS = [
+  "/api/v1/meta",
+  "/api/v1/market",
+  "/api/v1/market/intelligence",
+  "/api/v1/perps/markets",
+  "/api/v1/tokens/universe?limit=1000",
+] as const;
 
 type EdgeCachePolicy = "immutable" | "static" | "api" | null;
 
@@ -68,6 +76,7 @@ function edgeCachePolicy(request: Request): EdgeCachePolicy {
   if (pathname.startsWith("/_next/static/")) return "immutable";
   if (
     pathname.startsWith("/brand/") ||
+    pathname.startsWith("/tokens/") ||
     pathname === "/icon.svg" ||
     pathname === "/favicon.ico" ||
     pathname === "/manifest.webmanifest"
@@ -98,9 +107,15 @@ function isCacheableApiResponse(res: Response): boolean {
   return cc.includes("public") && !cc.includes("no-store") && !cc.includes("private");
 }
 
-function withEdgeHeader(res: Response, status: "HIT" | "MISS", overrideCc?: string): Response {
+function withEdgeHeader(
+  res: Response,
+  status: "HIT" | "MISS",
+  overrideCc?: string,
+  stripVary = false,
+): Response {
   const headers = new Headers(res.headers);
   headers.set("x-upb-edge-cache", status);
+  if (stripVary) headers.delete("vary");
   if (overrideCc !== undefined) {
     headers.set("cache-control", overrideCc);
     headers.delete("set-cookie");
@@ -135,7 +150,7 @@ function collectContainerEnv(env: WorkerEnv): Record<string, string> {
 
 export class UpbContainer extends DurableObject<WorkerEnv> {
   private readyPromise: Promise<void> | null = null;
-  private monitoring = false;
+  private lastAlarmAt = 0;
 
   private get container(): RuntimeContainer {
     const c = (this.ctx as unknown as ContainerState).container;
@@ -155,22 +170,12 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
           env: collectContainerEnv(this.env),
         });
       }
-      if (!this.monitoring) {
-        this.monitoring = true;
-        const done = container
-          .monitor()
-          .catch(() => undefined)
-          .finally(() => {
-            this.monitoring = false;
-            this.readyPromise = null;
-          });
-        (this.ctx as unknown as ContainerState).waitUntil(done);
-      }
 
       const port = container.getTcpPort(APP_PORT);
       for (let i = 0; i < STARTUP_ATTEMPTS; i += 1) {
         try {
           const probe = await port.fetch("http://container/api/v1/meta");
+          await probe.body?.cancel().catch(() => undefined);
           if (probe.status < 500) return;
         } catch {
           // Container still booting API + Next.js.
@@ -186,7 +191,11 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    await (this.ctx as unknown as ContainerState).storage.setAlarm(Date.now() + IDLE_SLEEP_MS);
+    const now = Date.now();
+    if (now - this.lastAlarmAt >= ALARM_REFRESH_MS) {
+      this.lastAlarmAt = now;
+      await (this.ctx as unknown as ContainerState).storage.setAlarm(now + IDLE_SLEEP_MS);
+    }
     await this.ensureReady();
 
     const headers = new Headers(request.headers);
@@ -237,7 +246,7 @@ export default {
         return wrapped;
       }
       if (policy === "api" && isCacheableApiResponse(originRes)) {
-        const wrapped = withEdgeHeader(originRes, "MISS");
+        const wrapped = withEdgeHeader(originRes, "MISS", undefined, true);
         ctx.waitUntil(edgeCache.put(cacheKey, wrapped.clone()).catch(() => undefined));
         return wrapped;
       }
@@ -248,10 +257,20 @@ export default {
 
   async scheduled(_controller: unknown, env: WorkerEnv, ctx: WorkerCtx): Promise<void> {
     const stub = env.UPB_CONTAINER.get(env.UPB_CONTAINER.idFromName("primary"));
-    const ping = stub
-      .fetch(new Request("https://upb.pennysia.com/api/v1/meta", { method: "GET" }))
-      .then((res) => res.body?.cancel())
-      .catch(() => undefined);
-    ctx.waitUntil(ping);
+    const edgeCache = getEdgeCache();
+    const warm = Promise.all(
+      WARMUP_PATHS.map(async (path) => {
+        const url = `https://upb.pennysia.com${path}`;
+        const res = await stub.fetch(new Request(url, { method: "GET" })).catch(() => null);
+        if (!res) return;
+        if (edgeCache !== null && isCacheableApiResponse(res)) {
+          const wrapped = withEdgeHeader(res, "MISS", undefined, true);
+          await edgeCache.put(new Request(url, { method: "GET" }), wrapped).catch(() => undefined);
+          return;
+        }
+        await res.body?.cancel().catch(() => undefined);
+      }),
+    );
+    ctx.waitUntil(warm);
   },
 };
