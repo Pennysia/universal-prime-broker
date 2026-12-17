@@ -55,13 +55,38 @@ export function candleSpanMs(candles: readonly CandlePoint[]): number {
 }
 
 const MAX_1H_ALL_POOLS_STALE_MS = 20 * 60_000;
+const RANGE_WINDOW_MS: Partial<Record<ChartRange, number>> = {
+  "1H": 3_600_000,
+  "1D": 86_400_000,
+  "1W": 7 * 86_400_000,
+  "1M": 30 * 86_400_000,
+};
+
+/** Minimum in-window candle count expected from token-wide OHLCV before checking primary-pool fallback. */
+const MIN_ALL_POOLS_COUNT: Partial<Record<ChartRange, number>> = {
+  "1H": 30,
+  "1D": 76,
+  "1W": 135,
+  "1M": 144,
+};
 
 /** Returns the newest candle timestamp, or 0 when empty. */
 export function latestCandleTs(candles: readonly CandlePoint[]): number {
   return candles[candles.length - 1]?.t ?? 0;
 }
 
-/** True when token-wide candles are too short or stale (1H) and should check primary-pool fallback. */
+/** Counts candles falling inside the trailing `windowMs` ending at the newest candle. */
+function recentWindowCount(candles: readonly CandlePoint[], windowMs: number): number {
+  const latest = latestCandleTs(candles);
+  if (latest === 0) return 0;
+  let n = 0;
+  for (const c of candles) {
+    if (c.t >= latest - windowMs) n += 1;
+  }
+  return n;
+}
+
+/** True when token-wide candles are too short, stale (1H), or sparse and should check primary-pool fallback. */
 export function isShortAllPoolsHistory(
   range: ChartRange,
   candles: readonly CandlePoint[],
@@ -72,23 +97,39 @@ export function isShortAllPoolsHistory(
     if (latest === 0 || nowMs - latest > MAX_1H_ALL_POOLS_STALE_MS) return true;
   }
   const minSpan = MIN_ALL_POOLS_SPAN_MS[range] ?? 0;
-  return minSpan > 0 && candleSpanMs(candles) < minSpan;
+  if (minSpan > 0 && candleSpanMs(candles) < minSpan) return true;
+  const minCount = MIN_ALL_POOLS_COUNT[range] ?? 0;
+  const winMs = RANGE_WINDOW_MS[range];
+  if (minCount > 0 && winMs !== undefined && candles.length >= 3) {
+    if (recentWindowCount(candles, winMs) < minCount) return true;
+  }
+  return false;
 }
 
-/** True when a single-pool fallback has better coverage or 1H freshness than token-wide candles. */
+/** True when a single-pool fallback has better coverage, density, or 1H freshness than token-wide candles. */
 export function isBetterPoolFallback(
   range: ChartRange,
   allCandles: readonly CandlePoint[],
   poolCandles: readonly CandlePoint[],
 ): boolean {
   if (poolCandles.length === 0) return false;
+  const winMs = RANGE_WINDOW_MS[range];
   if (range === "1H") {
     return (
+      (winMs !== undefined &&
+        recentWindowCount(poolCandles, winMs) > recentWindowCount(allCandles, winMs)) ||
       latestCandleTs(poolCandles) > latestCandleTs(allCandles) ||
       candleSpanMs(poolCandles) > candleSpanMs(allCandles)
     );
   }
-  return candleSpanMs(poolCandles) > candleSpanMs(allCandles);
+  const poolSpan = candleSpanMs(poolCandles);
+  const allSpan = candleSpanMs(allCandles);
+  if (poolSpan > allSpan) return true;
+  const minSpan = MIN_ALL_POOLS_SPAN_MS[range] ?? 0;
+  if (poolSpan < minSpan) return false;
+  return winMs !== undefined
+    ? recentWindowCount(poolCandles, winMs) > recentWindowCount(allCandles, winMs)
+    : poolCandles.length > allCandles.length;
 }
 
 /** Attempts Analyst+ token-wide multi-pool OHLCV via CoinGecko client; fails closed cleanly. */

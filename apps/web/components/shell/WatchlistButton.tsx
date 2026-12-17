@@ -24,12 +24,20 @@ export interface WatchlistButtonProps {
   readonly tokens?: readonly EnrichedToken[];
 }
 
-function BookmarkSvg({ filled, className }: { filled?: boolean; className?: string }) {
+function BookmarkSvg({
+  filled,
+  className,
+  size = 16,
+}: {
+  filled?: boolean;
+  className?: string;
+  size?: number;
+}) {
   return (
     <svg
       className={className}
-      width="16"
-      height="16"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
@@ -91,24 +99,10 @@ export function WatchlistButtonView({
         aria-haspopup="dialog"
         aria-expanded={shown}
         aria-label="Watchlist"
+        title="Watchlist"
         onClick={togglePopover}
       >
-        <BookmarkSvg className={styles["icon"] ?? ""} />
-        <span className={styles["label"]}>Watchlist</span>
-        <svg
-          className={cx(styles["chev"], shown && styles["chevOpen"])}
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <BookmarkSvg size={22} className={styles["icon"] ?? ""} />
       </button>
 
       {presence.mounted ? (

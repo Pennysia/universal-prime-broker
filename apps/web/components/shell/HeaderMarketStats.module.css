@@ -1,8 +1,6 @@
 .bar {
   width: 100%;
   min-width: 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 
@@ -47,14 +45,12 @@
 .list {
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  gap: 24px;
+  gap: 36px;
   flex: none;
   flex-wrap: nowrap;
-  min-width: calc(100vw / var(--zoom));
   height: var(--statsbar-h);
   margin: 0;
-  padding: 0 24px 0 0;
+  padding: 0 36px 0 0;
   list-style: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -66,19 +62,11 @@
   flex: none;
 }
 
-.divItem {
-  flex: none;
-  align-self: stretch;
-  width: 1px;
-  height: 100%;
-  background: var(--border);
-}
-
 .link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 0;
+  padding: 2px 0;
   color: inherit;
   text-decoration: none;
   transition: opacity var(--dur-1) var(--ease);
@@ -94,6 +82,12 @@
   outline: 2px solid var(--text);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+.topicIcon {
+  flex: none;
+  display: block;
+  color: var(--text-muted);
 }
 
 .label {
@@ -139,8 +133,8 @@
 
 @media (max-width: 760px) {
   .list {
-    gap: 18px;
-    padding-right: 18px;
+    gap: 26px;
+    padding-right: 26px;
   }
 }
 

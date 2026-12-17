@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { formatCompact } from "../../lib/market/catalog";
 import { useMarketIntelligence } from "../../lib/market/intelligence-client";
 import { cx } from "../../lib/ui/cx";
@@ -40,6 +40,58 @@ function fearGreedTone(value: number): string | undefined {
   return styles["tonePos"];
 }
 
+type TopicIconId = "coins" | "exchanges" | "mcap" | "vol" | "sentiment" | "gauge";
+
+function TopicIcon({ kind }: { readonly kind: TopicIconId }) {
+  return (
+    <svg
+      className={styles["topicIcon"]}
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {kind === "coins" ? (
+        <>
+          <circle cx="9.5" cy="10.5" r="5.5" />
+          <path d="M15.4 8.6a5.5 5.5 0 1 1-4.8 9.8" />
+        </>
+      ) : kind === "exchanges" ? (
+        <>
+          <path d="m16 4 4 4-4 4" />
+          <path d="M20 8H6" />
+          <path d="m8 20-4-4 4-4" />
+          <path d="M4 16h14" />
+        </>
+      ) : kind === "mcap" ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3v9h9" />
+        </>
+      ) : kind === "vol" ? (
+        <>
+          <path d="M5 19v-6" />
+          <path d="M12 19V5" />
+          <path d="M19 19v-10" />
+        </>
+      ) : kind === "sentiment" ? (
+        <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+      ) : (
+        <>
+          <path d="M4.5 17a8.5 8.5 0 1 1 15 0" />
+          <path d="m12 15 4-4.5" />
+          <circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function StatList({
   stats,
   clone = false,
@@ -53,22 +105,19 @@ function StatList({
       aria-hidden={clone || undefined}
     >
       {stats.map((stat) => (
-        <Fragment key={stat.id}>
-          <li className={styles["item"]}>
-            <Link
-              href={stat.href}
-              className={styles["link"]}
-              tabIndex={clone ? -1 : undefined}
-              prefetch={false}
-            >
-              {stat.icon}
-              <span className={styles["label"]}>{stat.label}</span>
-              <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
-              {stat.note}
-            </Link>
-          </li>
-          <li className={styles["divItem"]} aria-hidden="true" />
-        </Fragment>
+        <li key={stat.id} className={styles["item"]}>
+          <Link
+            href={stat.href}
+            className={styles["link"]}
+            tabIndex={clone ? -1 : undefined}
+            prefetch={false}
+          >
+            {stat.icon}
+            <span className={styles["label"]}>{stat.label}</span>
+            <span className={cx(styles["val"], stat.tone)}>{stat.value}</span>
+            {stat.note}
+          </Link>
+        </li>
       ))}
     </ul>
   );
@@ -94,13 +143,20 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
 
   const coins = formatInt(g?.activeCryptocurrencies);
   if (coins !== null) {
-    stats.push({ id: "coins", label: "Coins", value: coins, href: "/explore?tab=markets" });
+    stats.push({
+      id: "coins",
+      icon: <TopicIcon kind="coins" />,
+      label: "Coins",
+      value: coins,
+      href: "/explore?tab=markets",
+    });
   }
 
   const exchanges = formatInt(g?.marketsCount);
   if (exchanges !== null) {
     stats.push({
       id: "exchanges",
+      icon: <TopicIcon kind="exchanges" />,
       label: "Exchanges",
       value: exchanges,
       href: "/explore?tab=markets",
@@ -110,6 +166,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   if (g?.totalMarketCapUsd != null) {
     stats.push({
       id: "mcap",
+      icon: <TopicIcon kind="mcap" />,
       label: "Market Cap",
       value: formatCompact(g.totalMarketCapUsd),
       note:
@@ -127,6 +184,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   if (g?.totalVolume24hUsd != null) {
     stats.push({
       id: "vol",
+      icon: <TopicIcon kind="vol" />,
       label: "24h Volume",
       value: formatCompact(g.totalVolume24hUsd),
       href: "/explore?tab=markets",
@@ -138,6 +196,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
     const tone = bullish ? styles["tonePos"] : styles["toneNeg"];
     stats.push({
       id: "crypto-sent",
+      icon: <TopicIcon kind="sentiment" />,
       label: "Crypto Sentiment",
       value: `${Math.round(cryptoUp)}%`,
       note: <span className={cx(styles["noteText"], tone)}>{bullish ? "Bullish" : "Bearish"}</span>,
@@ -163,6 +222,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
   if (fg !== null) {
     stats.push({
       id: "fg",
+      icon: <TopicIcon kind="gauge" />,
       label: "Fear & Greed",
       value: `${fg.value}`,
       note: (
@@ -186,6 +246,7 @@ export function HeaderMarketStats({ initialData }: HeaderMarketStatsProps) {
       >
         <div ref={trackRef} className={styles["track"]}>
           <StatList stats={stats} />
+          <StatList stats={stats} clone />
           <StatList stats={stats} clone />
         </div>
       </div>

@@ -143,9 +143,9 @@ export async function loadSearchUniverse(
   const fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   const request = (async (): Promise<readonly UniverseSearchToken[] | null> => {
     try {
+      // Never bind a single caller's unmount AbortSignal to the shared singleton inflight request.
       const response = await fetchFn(UNIVERSE_ENDPOINT, {
         headers: { accept: "application/json" },
-        ...(options.signal ? { signal: options.signal } : {}),
       });
       if (!response.ok) return cached?.tokens ?? null;
       const body: unknown = await response.json();

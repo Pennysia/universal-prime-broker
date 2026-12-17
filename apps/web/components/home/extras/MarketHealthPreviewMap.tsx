@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { cx } from "../../../lib/ui/cx";
 import {
   formatSignedPct,
@@ -43,6 +46,43 @@ export function loadGlobalHealth(): Promise<MarketHealthWire | null> {
       healthInFlight = null;
     });
   return healthInFlight;
+}
+
+/** React hook loading `/api/v1/market/health?scope=global` with automatic retry on transient failure. */
+export function useGlobalHealth(initialHealth?: MarketHealthWire | null): MarketHealthWire | null {
+  const [health, setHealth] = useState<MarketHealthWire | null>(() =>
+    initialHealth !== undefined ? initialHealth : getCachedGlobalHealth(),
+  );
+
+  useEffect(() => {
+    if (initialHealth !== undefined) {
+      setHealth(initialHealth);
+      return;
+    }
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const run = () => {
+      void loadGlobalHealth().then((next) => {
+        if (!active) return;
+        if (next !== null) {
+          setHealth(next);
+          return;
+        }
+        if (attempts < 3) {
+          attempts += 1;
+          retryTimer = setTimeout(run, attempts * 2_000);
+        }
+      });
+    };
+    run();
+    return () => {
+      active = false;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+    };
+  }, [initialHealth]);
+
+  return health;
 }
 
 const TONE_FILL: Readonly<Record<TreemapTone, string | undefined>> = {

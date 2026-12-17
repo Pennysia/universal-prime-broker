@@ -15,11 +15,7 @@ import {
   selectHeroHealthGroups,
 } from "../markets/treemap-compact";
 import { isSoftTreemapTone, layoutMarketMap, type TreemapTone } from "../markets/treemap-layout";
-import {
-  compactMapGroups,
-  getCachedGlobalHealth,
-  loadGlobalHealth,
-} from "./extras/MarketHealthPreviewMap";
+import { compactMapGroups, useGlobalHealth } from "./extras/MarketHealthPreviewMap";
 import { HealthHoverTip, type HoveredHealthTile } from "./HealthHoverTip";
 import styles from "./HeroHealthCard.module.css";
 import { HeroHealthHeader } from "./HeroHealthHeader";
@@ -45,25 +41,12 @@ export interface HeroHealthCardProps {
 
 /** Wide interactive Market Health heatmap with graduated bullish/bearish shades and category tabs. */
 export function HeroHealthCard({ initialHealth }: HeroHealthCardProps) {
-  const [health, setHealth] = useState<MarketHealthWire | null>(() =>
-    initialHealth !== undefined ? initialHealth : getCachedGlobalHealth(),
-  );
+  const health = useGlobalHealth(initialHealth);
   const [segment, setSegment] = useState<string>("all");
   const [period, setPeriod] = useState<HealthMapPeriod>("24h");
   const mapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: DEFAULT_W, h: DEFAULT_H });
   const [hovered, setHovered] = useState<HoveredHealthTile | null>(null);
-
-  useEffect(() => {
-    if (initialHealth !== undefined) return;
-    let active = true;
-    void loadGlobalHealth().then((data) => {
-      if (active && data !== null) setHealth(data);
-    });
-    return () => {
-      active = false;
-    };
-  }, [initialHealth]);
 
   useEffect(() => {
     const el = mapRef.current;

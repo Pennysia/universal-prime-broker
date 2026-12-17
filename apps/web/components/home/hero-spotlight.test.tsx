@@ -239,7 +239,7 @@ describe("HeroSideRail", () => {
     );
     expect((html.match(/<ol\b/g) ?? []).length).toBe(4);
     expect([...html.matchAll(/railRank[^>]*>([1-5])<\/span>/g)].map((m) => m[1]).join("")).toBe(
-      "1231231123",
+      "123123123123",
     );
     const titles = [">Trending<", ">Top Gainers<", ">Top Losers<", ">Newly Listed<"];
     expect(titles.map((s) => html.indexOf(s))).toEqual(

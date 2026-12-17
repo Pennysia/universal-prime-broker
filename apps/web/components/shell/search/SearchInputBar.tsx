@@ -29,7 +29,7 @@ function MagnifierIcon({ size, className }: { size: number; className?: string |
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.8"
       strokeLinecap="round"
       aria-hidden="true"
     >
@@ -82,12 +82,12 @@ export function SearchInputBar({
         aria-controls={controlsId}
         onClick={onOpenMobile}
       >
-        <MagnifierIcon size={19} />
+        <MagnifierIcon size={22} />
       </button>
 
       <div className={styles["searchHead"]}>
         <label className={styles["pill"]} htmlFor={inputId}>
-          <MagnifierIcon size={17} className={styles["icon"]} />
+          <MagnifierIcon size={22} className={styles["icon"]} />
           <span className={styles["srOnly"]}>Search tokens</span>
           <input
             id={inputId}

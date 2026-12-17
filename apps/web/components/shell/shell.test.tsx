@@ -183,10 +183,11 @@ describe("CategoryBar and RootLayout shell", () => {
     }
   });
 
-  it("renders mobile monogram SVG in BrandMenu and mobile Intro item in SiteMenu dispatching OPEN_INTRO_EVENT", () => {
+  it("renders full Pennysia logo in BrandMenu across all viewports and mobile Intro item in SiteMenu dispatching OPEN_INTRO_EVENT", () => {
     const brandHtml = markup(<BrandMenu />);
-    expect(brandHtml).toContain('viewBox="80 84 350 348"');
-    expect(brandHtml).toContain('width="28"');
+    expect(brandHtml).toContain("/brand/logo-on-light.svg");
+    expect(brandHtml).toContain("/brand/logo-on-dark.svg");
+    expect(brandHtml).not.toContain("logoMarkMobile");
     expect(brandHtml).not.toMatch(/ style\s*=/);
 
     const siteHtml = markup(<SiteMenu initialOpen />);
@@ -207,13 +208,13 @@ describe("CategoryBar and RootLayout shell", () => {
 
     const langHtml = markup(<LanguageButton initialOpen />);
     expect(langHtml).toContain('aria-label="Language: English"');
-    expect(langHtml).toContain('width="20"');
+    expect(langHtml).toContain('width="22"');
     expect(langHtml).not.toContain(">EN<");
     expect(langHtml).toContain(">English<");
     expect(langHtml).not.toMatch(/ style\s*=/);
 
     const themeHtml = markup(<ThemeToggle />);
-    expect(themeHtml).toContain('width="20"');
+    expect(themeHtml).toContain('width="22"');
     expect(themeHtml).not.toMatch(/ style\s*=/);
 
     const langCss = readFileSync(join(import.meta.dirname, "LanguageButton.module.css"), "utf8");

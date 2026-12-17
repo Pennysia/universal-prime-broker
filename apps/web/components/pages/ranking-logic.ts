@@ -112,9 +112,7 @@ export function selectRankingTokens(
   }
 
   if (feed === "gainers") {
-    const pos = pool.filter((t) => t.change24hPct !== null && t.change24hPct > 0);
-    const list = pos.length > 0 ? pos : pool;
-    return [...list]
+    return [...pool]
       .sort(
         (a, b) =>
           desc(a.change24hPct, b.change24hPct) ||
@@ -124,9 +122,7 @@ export function selectRankingTokens(
       .slice(0, limit);
   }
 
-  const neg = pool.filter((t) => t.change24hPct !== null && t.change24hPct < 0);
-  const list = neg.length > 0 ? neg : pool;
-  return [...list]
+  return [...pool]
     .sort(
       (a, b) =>
         asc(a.change24hPct, b.change24hPct) ||

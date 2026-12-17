@@ -2,7 +2,7 @@ import type { UnixMs } from "@upb/core/model/amount";
 import { describe, expect, it } from "vitest";
 import { markup } from "../../../lib/ui/testing";
 import { ChartHoverBubble } from "./ChartHoverBubble";
-import { buildCandleGeometry, buildOverlayGeometry } from "./chart-geometry";
+import { buildCandleGeometry, buildOverlayGeometry, PAD_LEFT, PLOT_W } from "./chart-geometry";
 import {
   alignSeries,
   barAt,
@@ -13,6 +13,7 @@ import {
   parseStoredOverlays,
   VOLUME_LIFT,
 } from "./chart-overlays";
+import { bucketVolumeBars, volumeBarHeight, volumeBarSlot } from "./chart-volume";
 import type { CandlePoint, ChartOverlays } from "./types";
 
 const NOW_MS = Date.UTC(2026, 11, 11, 16, 0, 0) as UnixMs;
@@ -116,5 +117,61 @@ describe("chart-overlays math and ChartHoverBubble", () => {
     expect(bubbleHtml).toContain("$91.0B");
     expect(bubbleHtml).toContain("Volume");
     expect(bubbleHtml).toContain("$920K");
+  });
+
+  it("scales volumeBarHeight linearly and guards extreme >3x outlier spikes without crushing normal bars", () => {
+    const bandH = 52.8;
+    // Normal range: pure proportional linear scaling (max <= 3x P96).
+    const normal = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1_000];
+    expect(volumeBarHeight(500, normal, bandH)).toBeCloseTo(bandH * 0.5, 0);
+    expect(volumeBarHeight(1_000, normal, bandH)).toBeCloseTo(bandH, 0);
+
+    // Extreme outlier (>3x P96): soft-knee engages so normal bars stay clearly readable.
+    const skewed = [100, 120, 150, 180, 200, 220, 250, 280, 300, 5_000];
+    const medianH = volumeBarHeight(200, skewed, bandH);
+    const p96H = volumeBarHeight(300, skewed, bandH);
+    const spikeH = volumeBarHeight(5_000, skewed, bandH);
+    expect(medianH).toBeGreaterThanOrEqual(24);
+    expect(p96H).toBeGreaterThan(medianH);
+    expect(spikeH).toBeGreaterThan(p96H);
+    expect(spikeH).toBeLessThanOrEqual(bandH);
+    expect(volumeBarHeight(0, skewed, bandH)).toBe(0);
+
+    // Flat sub-day CoinGecko rolling-24h fallback avoids uniform 100%-tall bricks.
+    const flatRolling = [38_400_000, 38_700_000, 39_100_000, 39_600_000];
+    const lowRoll = volumeBarHeight(38_400_000, flatRolling, bandH, true);
+    const hiRoll = volumeBarHeight(39_600_000, flatRolling, bandH, true);
+    expect(hiRoll - lowRoll).toBeGreaterThan(10);
+  });
+
+  it("buckets dense 1Y/ALL series into <=76 non-overlapping bars conserving total volume", () => {
+    const dayMs = 86_400_000;
+    const t0 = NOW_MS - 365 * dayMs;
+    const raw = Array.from({ length: 365 }, (_, i) => ({
+      x0: t0 + i * dayMs,
+      x1: t0 + (i + 1) * dayMs,
+      v: 10_000 + (i % 7) * 2_000,
+    }));
+    const expectedTotal = raw.reduce((acc, b) => acc + b.v, 0);
+    const plan = bucketVolumeBars(raw, t0, NOW_MS, dayMs, "coingecko");
+    expect(plan.bars.length).toBeLessThanOrEqual(76);
+    expect(plan.bars.length).toBeGreaterThanOrEqual(50);
+    expect(plan.bars.reduce((acc, b) => acc + b.v, 0)).toBeCloseTo(expectedTotal, 4);
+
+    // Every adjacent rendered bar has strictly positive whitespace separation (zero overlap).
+    const tSpan = NOW_MS - t0;
+    const slots = plan.bars.map((b) =>
+      volumeBarSlot(
+        PAD_LEFT + ((b.t0 - t0) / tSpan) * PLOT_W,
+        PAD_LEFT + ((b.t1 - t0) / tSpan) * PLOT_W,
+        PAD_LEFT,
+        PLOT_W,
+      ),
+    );
+    for (let i = 1; i < slots.length; i += 1) {
+      const prev = slots[i - 1];
+      const cur = slots[i];
+      expect(prev && cur && prev.x + prev.width).toBeLessThan(cur?.x ?? 0);
+    }
   });
 });

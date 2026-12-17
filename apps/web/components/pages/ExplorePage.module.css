@@ -436,7 +436,7 @@
 .catStat {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 6px;
   min-width: 0;
   padding: 14px 16px;
@@ -481,7 +481,7 @@
 
 .catStatTip {
   position: absolute;
-  top: 38px;
+  top: calc(100% + 6px);
   left: 16px;
   z-index: 45;
   width: max-content;
@@ -720,7 +720,7 @@
   }
 
   .catStatTip {
-    top: 34px;
+    top: calc(100% + 6px);
   }
 
   .catStat:nth-child(odd) .catStatTip {

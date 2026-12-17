@@ -38,9 +38,7 @@ export function selectTopLosers(
   limit = TOP_LIMIT,
 ): EnrichedToken[] {
   const nonStables = tokens.filter((t) => t.category !== "stable");
-  const neg = nonStables.filter((t) => t.change24hPct !== null && t.change24hPct < 0);
-  const pool = neg.length > 0 ? neg : nonStables;
-  return [...pool]
+  return [...nonStables]
     .sort(
       (a, b) =>
         compareNullableAsc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol),

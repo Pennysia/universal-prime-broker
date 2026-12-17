@@ -22,56 +22,23 @@ export interface ChartRangeSpec {
   marketChartDays: MarketChartDays;
 }
 
+const spec = (
+  timeframe: ChartRangeSpec["timeframe"],
+  aggregate: number,
+  limit: number,
+  freshMs: number,
+  staleMs: number,
+  marketChartDays: MarketChartDays,
+): ChartRangeSpec => ({ timeframe, aggregate, limit, freshMs, staleMs, marketChartDays });
+
 /** Per-range OHLCV geometry and SWR cache bounds (fresh + stale <= 24 h). */
 export const CHART_SPECS: Readonly<Record<ChartRange, ChartRangeSpec>> = {
-  "1H": {
-    timeframe: "minute",
-    aggregate: 1,
-    limit: 60,
-    freshMs: 60_000,
-    staleMs: 300_000,
-    marketChartDays: "1",
-  },
-  "1D": {
-    timeframe: "minute",
-    aggregate: 15,
-    limit: 96,
-    freshMs: 120_000,
-    staleMs: 900_000,
-    marketChartDays: "1",
-  },
-  "1W": {
-    timeframe: "hour",
-    aggregate: 1,
-    limit: 168,
-    freshMs: 300_000,
-    staleMs: 3_600_000,
-    marketChartDays: "7",
-  },
-  "1M": {
-    timeframe: "hour",
-    aggregate: 4,
-    limit: 180,
-    freshMs: 900_000,
-    staleMs: 7_200_000,
-    marketChartDays: "30",
-  },
-  "1Y": {
-    timeframe: "day",
-    aggregate: 1,
-    limit: 365,
-    freshMs: 3_600_000,
-    staleMs: 21_600_000,
-    marketChartDays: "365",
-  },
-  ALL: {
-    timeframe: "day",
-    aggregate: 1,
-    limit: 1000,
-    freshMs: 7_200_000,
-    staleMs: 43_200_000,
-    marketChartDays: "max",
-  },
+  "1H": spec("minute", 1, 60, 60_000, 300_000, "1"),
+  "1D": spec("minute", 15, 96, 120_000, 900_000, "1"),
+  "1W": spec("hour", 1, 168, 300_000, 3_600_000, "7"),
+  "1M": spec("hour", 4, 180, 900_000, 7_200_000, "30"),
+  "1Y": spec("day", 1, 365, 3_600_000, 21_600_000, "365"),
+  ALL: spec("day", 1, 1000, 7_200_000, 43_200_000, "max"),
 };
 
 const MAX_1H_STALE_MS = 20 * 60_000;
@@ -222,12 +189,13 @@ export function selectPriceSeries(
         now - lastGt.t <= MAX_1H_STALE_MS &&
         Math.abs(lastGt.c - lastCg.v) / lastCg.v <= MAX_1H_DIVERGENCE
       ) {
-        return candles.map((c) => ({ t: c.t, p: c.c }));
+        const recent = candles.filter((c) => c.t >= lastGt.t - 3_600_000);
+        if (recent.length >= 2 && (recent.length >= 15 || recent.length >= cgPrices.length)) {
+          return recent.map((c) => ({ t: c.t, p: c.c }));
+        }
       }
-      if (cgPrices.length >= 2) return cgPrices.map((pt) => ({ t: pt.t, p: pt.v }));
-    } else if (cgPrices.length >= 2) {
-      return cgPrices.map((pt) => ({ t: pt.t, p: pt.v }));
     }
+    if (cgPrices.length >= 2) return cgPrices.map((pt) => ({ t: pt.t, p: pt.v }));
   }
   return candles.length > 0 ? candles.map((c) => ({ t: c.t, p: c.c })) : undefined;
 }
@@ -272,7 +240,14 @@ export function buildChartOverlays(
       : targetSpan > 0
         ? overlapSpanMs(cgVols, cgPeriod, viewStart, viewEnd)
         : seriesSpanMs(cgVols);
-  const gtAdequate = targetSpan <= 0 || gtSpan >= targetSpan * MIN_GT_VOLUME_COVERAGE;
+  const gtInViewPositive =
+    targetSpan > 0
+      ? gtVols.filter((p) => p.v > 0 && p.t + gtPeriod > viewStart && p.t <= viewEnd).length
+      : gtPositive;
+  const gtAdequate =
+    targetSpan <= 0 ||
+    gtSpan >= targetSpan * MIN_GT_VOLUME_COVERAGE ||
+    (range === "1H" && gtInViewPositive >= 2);
 
   let volume: readonly SeriesPoint[] | undefined;
   let volumePeriodMs: number | null = null;

@@ -15,26 +15,35 @@ export interface IntroButtonProps {
   readonly initialOpen?: boolean;
 }
 
-export function CompassIcon({ className }: { className?: string | undefined }) {
+export function InfoIcon({
+  className,
+  size = 20,
+}: {
+  readonly className?: string | undefined;
+  readonly size?: number | undefined;
+}) {
   return (
     <svg
       className={className}
-      width="16"
-      height="16"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-      <path
-        d="M16.2 7.8l-2.6 5.8-5.8 2.6 2.6-5.8z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
     </svg>
   );
+}
+
+export function CompassIcon({ className }: { className?: string | undefined }) {
+  return <InfoIcon className={className} size={16} />;
 }
 
 const STEPS = [
@@ -157,10 +166,10 @@ export function IntroButton({ initialOpen = false }: IntroButtonProps = {}) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Intro"
+        title="Intro"
         onClick={() => setOpen(true)}
       >
-        <CompassIcon />
-        <span className={styles["label"]}>Intro</span>
+        <InfoIcon size={22} />
       </button>
       {modal !== null
         ? typeof document !== "undefined"

@@ -9,15 +9,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   background: transparent;
-  color: var(--text);
+  color: var(--text-muted);
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease);
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .button[aria-expanded="true"]::after {
@@ -31,13 +33,19 @@
 
 @media (hover: hover) and (pointer: fine) {
   .button:hover {
-    color: var(--ink-2);
+    background: var(--surface);
+    color: var(--text);
   }
+}
+
+.button[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .menu {
   position: absolute;
-  top: calc(100% + 21px);
+  top: calc(100% + 12px);
   right: 0;
   z-index: 60;
   min-width: 148px;

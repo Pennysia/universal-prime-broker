@@ -53,13 +53,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             banner={<OpsBanner />}
             stats={<HeaderMarketStats />}
             primaryNav={<PrimaryNav />}
-            search={<GlobalSearch />}
+            search={
+              <>
+                <GlobalSearch />
+                <IntroButton />
+              </>
+            }
             actions={
               <>
-                <IntroButton />
-                <WatchlistButton />
-                <WalletButton />
+                <span className={headerStyles["walletSlot"]}>
+                  <WalletButton />
+                </span>
                 <span className={headerStyles["desktopOnly"]}>
+                  <WatchlistButton />
                   <LanguageButton />
                   <ThemeToggle />
                 </span>

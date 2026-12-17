@@ -24,6 +24,7 @@ import {
   PLOT_W,
   SVG_H,
   SVG_W,
+  VOL_FLOOR_Y,
 } from "./chart-geometry";
 import { VOLUME_LIFT } from "./chart-overlays";
 import styles from "./Depth.module.css";
@@ -151,24 +152,41 @@ export function MultiRangeChartPlot({
           </g>
         ))}
 
-        {overlays.volumeBars.map((bar) => (
-          <rect
-            key={bar.key}
-            x={bar.x}
-            y={bar.y}
-            width={bar.width}
-            height={bar.height}
-            rx={1}
-            fill={
-              bar.dir === "up"
-                ? "var(--chart-up)"
-                : bar.dir === "down"
-                  ? "var(--chart-down)"
-                  : "var(--chart-volume)"
-            }
-            fillOpacity={0.45}
+        {hasVolume ? (
+          <line
+            x1={PAD_LEFT}
+            y1={VOL_FLOOR_Y}
+            x2={PAD_LEFT + PLOT_W}
+            y2={VOL_FLOOR_Y}
+            stroke="var(--border)"
+            strokeOpacity={0.5}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
           />
-        ))}
+        ) : null}
+
+        {overlays.volumeBars.map((bar) => {
+          const hoveredT = activeIdx !== null && activePoint !== null ? activePoint.candle.t : null;
+          const isBarHovered = hoveredT !== null && hoveredT >= bar.t0 && hoveredT <= bar.t1;
+          return (
+            <rect
+              key={bar.key}
+              x={bar.x}
+              y={bar.y}
+              width={bar.width}
+              height={bar.height}
+              rx={1}
+              fill={
+                bar.dir === "up"
+                  ? "var(--chart-up)"
+                  : bar.dir === "down"
+                    ? "var(--chart-down)"
+                    : "var(--chart-volume)"
+              }
+              fillOpacity={isBarHovered ? 0.9 : 0.44}
+            />
+          );
+        })}
 
         {priceOn ? (
           <ChartPriceMarks

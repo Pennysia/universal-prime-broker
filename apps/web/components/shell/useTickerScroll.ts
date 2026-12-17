@@ -123,8 +123,13 @@ export function useTickerScroll(
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     s.reducedMotion = mq.matches;
 
+    const measureLoop = () => {
+      const first = track.firstElementChild as HTMLElement | null;
+      return first !== null && first.offsetWidth > 1 ? first.offsetWidth : track.scrollWidth / 2;
+    };
+
     const build = () => {
-      const loopW = track.scrollWidth / 2;
+      const loopW = measureLoop();
       if (!Number.isFinite(loopW) || loopW <= 1) return;
       const prevOffset = readOffset(s);
       const dur = (loopW / (window.innerWidth <= MOBILE_BP ? MOBILE_SPEED : DESKTOP_SPEED)) * 1000;
@@ -154,7 +159,7 @@ export function useTickerScroll(
     const ro =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
-            if (Math.abs(track.scrollWidth / 2 - s.loopW) > 2) build();
+            if (Math.abs(measureLoop() - s.loopW) > 2) build();
           })
         : null;
     ro?.observe(track);

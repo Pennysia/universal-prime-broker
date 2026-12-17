@@ -5,6 +5,22 @@
   box-sizing: border-box;
 }
 
+/* Hide scrollbars globally while keeping wheel, trackpad, and touch scrolling smooth. */
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 @media (min-width: 761px) {
   html {
     zoom: var(--zoom);

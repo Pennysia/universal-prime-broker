@@ -88,16 +88,22 @@ export function selectHighlightFeedTokens(
       .slice(0, limit);
   }
   if (feed === "gainers") {
-    const pos = nonStables.filter((t) => t.change24hPct !== null && t.change24hPct > 0);
-    const pool = pos.length > 0 ? pos : nonStables;
-    return [...pool]
-      .sort((a, b) => desc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol))
+    return [...nonStables]
+      .sort(
+        (a, b) =>
+          desc(a.change24hPct, b.change24hPct) ||
+          desc(a.volume24hUsd, b.volume24hUsd) ||
+          a.symbol.localeCompare(b.symbol),
+      )
       .slice(0, limit);
   }
-  const neg = nonStables.filter((t) => t.change24hPct !== null && t.change24hPct < 0);
-  const pool = neg.length > 0 ? neg : nonStables;
-  return [...pool]
-    .sort((a, b) => asc(a.change24hPct, b.change24hPct) || a.symbol.localeCompare(b.symbol))
+  return [...nonStables]
+    .sort(
+      (a, b) =>
+        asc(a.change24hPct, b.change24hPct) ||
+        desc(a.volume24hUsd, b.volume24hUsd) ||
+        a.symbol.localeCompare(b.symbol),
+    )
     .slice(0, limit);
 }
 

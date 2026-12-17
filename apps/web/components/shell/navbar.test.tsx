@@ -86,7 +86,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     for (const absent of ["DeFi Cap", "DeFi 24h Vol", "Dominance", "53.1%"]) {
       expect(html).not.toContain(absent);
     }
-    expect(html).toContain('<li class="_divItem');
+    expect(html).not.toContain("_divItem");
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain("listClone");
     expect(html).not.toMatch(/ style\s*=/);
@@ -94,7 +94,6 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
 
     const statsCss = readShell("./HeaderMarketStats.module.css");
     expect(statsCss).toContain("background: var(--bg);");
-    expect(statsCss).toContain("height: 100%;");
     expect(statsCss).toContain("overflow: hidden;");
     expect(statsCss).toContain("touch-action: pan-y;");
     expect(statsCss).toContain("will-change: transform;");
@@ -224,7 +223,7 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(headerCss).toContain("border-bottom: 1px solid var(--border);");
     expect(headerCss).toContain("border-bottom-color: transparent;");
     expect(headerCss).toContain(
-      "grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 520px) minmax(0, 1fr);",
+      "grid-template-columns: minmax(0, 1fr) clamp(350px, 38vw, 580px) minmax(0, 1fr);",
     );
     expect(headerCss).not.toContain("grid-template-rows: 0fr;");
 
@@ -233,32 +232,32 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
       "grid-template-columns: repeat(5, minmax(0, 1fr));",
     );
     expect(readShell("../../styles/tokens.css")).toContain("--bottomnav-h: 67px;");
-    expect(readShell("../../styles/tokens.css")).toContain("--topbar-h: 66px;");
+    expect(readShell("../../styles/tokens.css")).toContain("--topbar-h: 58px;");
     expect(readShell("../../styles/tokens.css")).toContain(
       "--header-stuck-h: calc(var(--topbar-h) + 1px);",
     );
     expect(readShell("./PrimaryNav.module.css")).toContain("height: 52px;");
-    expect(readShell("../wallet/Wallet.module.css")).toContain("height: 34px;");
+    expect(readShell("../wallet/Wallet.module.css")).toContain("height: 38px;");
     const bottomNavHtml = markup(<PrimaryNav pathname="/" variant="bottom" />);
     expect(bottomNavHtml).toContain('width="22"');
     expect(bottomNavHtml).not.toContain("m6 9 6 6 6-6");
     expect(readShell("./PrimaryNav.module.css")).toContain("gap: 24px;");
-    expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 23px);");
+    expect(readShell("./PrimaryNav.module.css")).toContain("top: calc(100% + 14px);");
     expect(readShell("./PrimaryNav.module.css")).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
     const menuCss = readShell("./Menu.module.css");
     expect(menuCss).toContain("top: calc(var(--header-active-h, var(--header-h)) - 1px);");
-    expect(menuCss).toContain(".menuMore {\n  top: calc(100% + 23px);\n  left: -12px;");
+    expect(menuCss).toContain(".menuMore {\n  top: calc(100% + 14px);\n  left: -12px;");
     expect(menuCss).toContain(
       "bottom: calc(var(--bottomnav-h) + 8px + env(safe-area-inset-bottom));",
     );
     expect(readShell("./WatchlistButton.module.css")).toContain(
       "top: calc(var(--header-active-h, var(--header-h)) - 1px);",
     );
-    expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 19px);");
+    expect(readShell("./search/Search.module.css")).toContain("top: calc(100% + 12px);");
     expect(readShell("./search/Search.module.css")).toContain("transform: translateX(-50%);");
-    expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 23px);");
+    expect(readShell("../wallet/Wallet.module.css")).toContain("top: calc(100% + 14px);");
     const popoverSrc = readShell("../../lib/trade/use-popover.ts");
     expect(popoverSrc).toContain("if (hover && hoveredRef.current) return;");
     expect(popoverSrc).toContain("onPointerEnter");

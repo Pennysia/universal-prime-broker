@@ -22,12 +22,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: var(--control-h);
-  min-height: var(--control-h);
+  height: 44px;
+  min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   color: var(--text-muted);
   cursor: text;
   transition:
@@ -36,7 +36,8 @@
 }
 
 .pill:hover {
-  background: var(--surface-raised);
+  background: var(--surface);
+  border-color: var(--border-strong);
 }
 
 .pill:focus-within {
@@ -47,22 +48,29 @@
 
 .icon {
   flex: none;
+  color: color-mix(in srgb, var(--border-strong) 55%, var(--text-faint));
+  transition: color var(--dur-1) var(--ease);
+}
+
+.pill:focus-within .icon {
   color: var(--text-muted);
 }
 
 .input {
   flex: 1;
   min-width: 0;
-  min-height: calc(var(--control-h) - 2px);
+  min-height: 42px;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text);
-  font-size: var(--text-base);
+  font-size: 16px;
+  font-weight: var(--weight-medium);
 }
 
 .input::placeholder {
-  color: var(--text-muted);
+  color: color-mix(in srgb, var(--border-strong) 55%, var(--text-faint));
+  opacity: 1;
 }
 
 .input:focus-visible {
@@ -142,7 +150,7 @@
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  top: calc(100% + 19px);
+  top: calc(100% + 12px);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -734,11 +742,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 42px;
+    height: 42px;
     padding: 0;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: 50%;
     background: transparent;
     color: var(--text);
     cursor: pointer;
@@ -785,10 +793,10 @@
     align-items: center;
     justify-content: center;
     flex: none;
-    height: 38px;
-    padding: 0 6px;
+    height: 40px;
+    padding: 0 10px;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--text-muted);
     font-size: var(--text-md);

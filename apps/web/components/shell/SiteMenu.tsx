@@ -198,7 +198,7 @@ export function SiteMenu({ initialOpen = false }: { initialOpen?: boolean } = {}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>

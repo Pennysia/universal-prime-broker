@@ -77,7 +77,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (entry === null) return { title: "Token not found · Pennysia" };
   const { token } = entry;
   return {
-    title: `Trade ${token.symbol} (${token.name}) · Pennysia`,
+    title: `${token.symbol} (${token.name}) | Pennysia`,
     description: `Compare live Solana swap quotes for ${token.name} (${token.symbol}) across 15 liquidity providers with on-chain minimum output protection.`,
   };
 }

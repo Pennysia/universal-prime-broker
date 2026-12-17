@@ -87,15 +87,14 @@ export function buildMovers(tokens: readonly EnrichedHealthToken[]): {
   );
   const pool = nonStables.length > 0 ? nonStables : tokens;
 
-  const gainers = pool
-    .filter((t) => t.change24hPct !== null && t.change24hPct > 0)
+  const priced = pool.filter((t) => t.change24hPct !== null);
+  const gainers = [...priced]
     .sort(
       (a, b) => (b.change24hPct ?? 0) - (a.change24hPct ?? 0) || a.symbol.localeCompare(b.symbol),
     )
     .slice(0, 8)
     .map(toMover);
-  const losers = pool
-    .filter((t) => t.change24hPct !== null && t.change24hPct < 0)
+  const losers = [...priced]
     .sort(
       (a, b) => (a.change24hPct ?? 0) - (b.change24hPct ?? 0) || a.symbol.localeCompare(b.symbol),
     )

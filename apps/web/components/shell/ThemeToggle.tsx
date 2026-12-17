@@ -28,8 +28,8 @@ export function ThemeToggle() {
     >
       <svg
         className={styles["sun"]}
-        width="20"
-        height="20"
+        width="22"
+        height="22"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -43,8 +43,8 @@ export function ThemeToggle() {
       </svg>
       <svg
         className={styles["moon"]}
-        width="20"
-        height="20"
+        width="22"
+        height="22"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

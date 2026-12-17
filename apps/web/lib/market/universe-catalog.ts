@@ -114,13 +114,11 @@ export function useExpandedCatalog(reviewed: readonly EnrichedToken[]): readonly
 
   useEffect(() => {
     let active = true;
-    const controller = new AbortController();
-    void loadSearchUniverse({ signal: controller.signal }).then((list) => {
+    void loadSearchUniverse().then((list) => {
       if (active && list !== null) setUniverse(list);
     });
     return () => {
       active = false;
-      controller.abort();
     };
   }, []);
 

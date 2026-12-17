@@ -213,7 +213,7 @@ describe("SignInModalView", () => {
 });
 
 describe("PrivyWalletButtonView", () => {
-  it("renders a primary Deposit button to the left of the compact 30px avatar button when signed in", () => {
+  it("renders a primary Deposit button to the left of the compact 34px avatar button when signed in", () => {
     const addr = wallet("11111111111111111111111111111111");
     const html = markup(
       <PrivyWalletButtonView
@@ -248,8 +248,8 @@ describe("PrivyWalletButtonView", () => {
     expect(html).not.toMatch(/ style\s*=/);
 
     const walletCss = readFileSync(join(import.meta.dirname, "Wallet.module.css"), "utf8");
-    expect(walletCss).toContain("width: 30px;\n  height: 30px;");
-    expect(walletCss).toContain("width: 28px;\n    height: 28px;");
+    expect(walletCss).toContain("width: 34px;\n  height: 34px;");
+    expect(walletCss).toContain("width: 32px;\n    height: 32px;");
     expect(walletCss).toContain(".profileAnchor {\n    display: none;\n  }");
   });
 });

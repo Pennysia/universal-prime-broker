@@ -57,24 +57,26 @@
 }
 
 .trigger {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 12px;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
+  border-radius: 50%;
+  background: transparent;
   color: var(--text-muted);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease);
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .trigger:hover,
 .trigger[aria-expanded="true"] {
+  background: var(--surface);
   color: var(--text);
 }
 

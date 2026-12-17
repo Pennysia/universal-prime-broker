@@ -77,8 +77,14 @@ export function buildHoverRows(
       rows.push({ id: line.id, label: line.label, value: formatOverlay(line.id, val) });
     }
   }
-  if (volumeOn && volumePeriodMs !== null && volumePoints.length > 0) {
-    const vol = barAt(volumePoints, volumePeriodMs, timestamp);
+  if (volumeOn) {
+    const matchedBar = overlays.volumeBars.find((b) => timestamp >= b.t0 && timestamp <= b.t1);
+    const vol =
+      matchedBar !== undefined
+        ? matchedBar.v
+        : volumePeriodMs !== null && volumePoints.length > 0
+          ? barAt(volumePoints, volumePeriodMs, timestamp)
+          : null;
     if (vol !== null) {
       rows.push({ id: "volume", label: "Volume", value: formatOverlay("volume", vol) });
     }

@@ -25,6 +25,7 @@ import { TokenProductTabs } from "./TokenProductTabs";
 import { TokenRail } from "./TokenRail";
 import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
+import { useTokenTabTitle } from "./useTokenTabTitle";
 
 export interface TokenProductProps {
   readonly token: TokenInfo;
@@ -92,6 +93,16 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   const tier = liveProfile?.tier ?? "reviewed";
   const resolvedMarket = vm.tokenMarket ?? marketFromProfile(liveProfile);
   const livePriceUsd = resolvedMarket?.priceUsd ?? null;
+  useTokenTabTitle({
+    mint: token.mint,
+    symbol: token.symbol,
+    name: token.name,
+    priceUsd: livePriceUsd,
+    change24hPct: resolvedMarket?.change24hPct ?? null,
+    isPerp,
+    hasPerps: perp.hasPerps,
+    perpSymbol: perp.perpSymbol,
+  });
   const baseProps = { mint: token.mint, symbol: token.symbol };
   const orderProgress = vm.event ? (
     <OrderProgress

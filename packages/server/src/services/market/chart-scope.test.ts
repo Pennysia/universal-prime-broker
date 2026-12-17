@@ -280,4 +280,61 @@ describe("createChartLoader scope=all-pools", () => {
     expect(staleOverlays.volumeSource).toBe("coingecko");
     expect(staleOverlays.volume).toHaveLength(3);
   });
+
+  it("upgrades sparse 1H all-pools candles to denser primary-pool candles", async () => {
+    const clock = fixedClock(NOW);
+    const timers = fakeTimers(clock);
+    const log = captureLog();
+    const cache = createCacheFactory({ clock, log, timers });
+    const nowSec = Math.floor(NOW / 1000);
+    const poolRows = Array.from({ length: 45 }, (_, i) => [
+      nowSec - (45 - i) * 60,
+      150,
+      151,
+      149,
+      150.5,
+      50_000,
+    ]);
+    const fx = fixtureFetch({
+      [ohlcvUrl(SOL_POOL, "1H", SOL)]: {
+        json: {
+          data: { attributes: { ohlcv_list: poolRows } },
+          meta: { base: { address: SOL }, quote: { address: USDC } },
+        },
+      },
+    });
+    const loader = createChartLoader({
+      coingecko: {
+        ...unwiredCoinGecko(clock),
+        solanaTokenOhlcv: async (targetMint, timeframe, aggregate = 1) => ({
+          ok: true,
+          value: {
+            mint: targetMint,
+            timeframe,
+            aggregate,
+            // Only 5 candles in the trailing 1H (sparse secondary pool) -> falls back to dense primary pool.
+            candles: [0, 1, 2, 3, 4].map((i) => ({
+              ts: unixMs(NOW - (50 - i * 10) * 60_000),
+              open: 150,
+              high: 151,
+              low: 149,
+              close: 150,
+              volume: 200,
+            })),
+            observedAt: clock.now(),
+          },
+        }),
+      },
+      fetch: fx.fetch,
+      cache,
+      clock,
+      timers,
+      tokens: REVIEWED_TOKENS,
+    });
+
+    const res = await loader.load(SOL, "1H", { scope: "all-pools" });
+    expect(res.scope).toBe("pool");
+    expect(res.scopeFallbackReason).toBe("partial_history");
+    expect(res.candles).toHaveLength(45);
+  });
 });

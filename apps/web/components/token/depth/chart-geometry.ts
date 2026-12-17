@@ -18,6 +18,7 @@ import {
   VOLUME_HEIGHT,
   VOLUME_LIFT,
 } from "./chart-overlays";
+import { bucketVolumeBars, volumeBarHeight, volumeBarSlot } from "./chart-volume";
 import type { CandlePoint, ChartMetric, ChartOverlays, ChartRange, SeriesPoint } from "./types";
 
 export const SVG_W = 720;
@@ -29,6 +30,7 @@ export const PAD_BOTTOM = 28;
 export const PLOT_W = SVG_W - PAD_LEFT - Y_AXIS_W;
 export const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
 export const BASE_Y = PAD_TOP + PLOT_H;
+export const VOL_FLOOR_Y = BASE_Y - 3;
 const Y_TICKS = 5;
 const X_TICKS = 6;
 
@@ -61,6 +63,8 @@ export interface ChartGeometry {
 
 export interface PlottedVolumeBar {
   readonly key: string;
+  readonly t0: number;
+  readonly t1: number;
   readonly x: number;
   readonly width: number;
   readonly y: number;
@@ -129,12 +133,8 @@ export function buildCandleGeometry(
   useHighLow = false,
   lift = 0,
 ): ChartGeometry {
-  const minRaw = useHighLow
-    ? Math.min(...candles.map((c) => c.l))
-    : Math.min(...candles.map((c) => c.c));
-  const maxRaw = useHighLow
-    ? Math.max(...candles.map((c) => c.h))
-    : Math.max(...candles.map((c) => c.c));
+  const minRaw = Math.min(...candles.map((c) => (useHighLow ? c.l : c.c)));
+  const maxRaw = Math.max(...candles.map((c) => (useHighLow ? c.h : c.c)));
   const rawSpan = maxRaw - minRaw;
   const pad = rawSpan > 0 ? rawSpan * 0.04 : Math.max(Math.abs(maxRaw) * 0.01, 1e-6);
   const baseDomain: [number, number] = [minRaw - pad, maxRaw + pad];
@@ -223,32 +223,38 @@ export function buildOverlayGeometry(
     const volPts = overlayPointsOf(overlays, "volume");
     const periodMs = overlays?.volumePeriodMs ?? null;
     if (volPts.length >= 2 && periodMs !== null && periodMs > 0 && tSpan > 0) {
-      const bars = barsInView(volPts, periodMs, geometry.tStart, geometry.tEnd);
-      const maxVol = bars.reduce((acc, b) => Math.max(b.v, acc), 0);
+      const rawBars = barsInView(volPts, periodMs, geometry.tStart, geometry.tEnd);
+      const plan = bucketVolumeBars(
+        rawBars,
+        geometry.tStart,
+        geometry.tEnd,
+        periodMs,
+        overlays?.volumeSource,
+      );
+      const sortedPos = plan.bars.map((b) => b.v).sort((a, b) => a - b);
       const bandH = PLOT_H * VOLUME_HEIGHT;
-      if (maxVol > 0 && bars.length > 0) {
-        for (const bar of bars) {
-          const x0 = PAD_LEFT + ((bar.x0 - geometry.tStart) / tSpan) * PLOT_W;
-          const x1 = PAD_LEFT + ((bar.x1 - geometry.tStart) / tSpan) * PLOT_W;
-          const rawW = Math.max(1.5, x1 - x0 - 1);
-          const height = bar.v > 0 ? Math.max(1.5, round1((bar.v / maxVol) * bandH)) : 0;
+      if (sortedPos.length > 0) {
+        for (const bar of plan.bars) {
+          const slotX0 = PAD_LEFT + ((bar.t0 - geometry.tStart) / tSpan) * PLOT_W;
+          const slotX1 = PAD_LEFT + ((bar.t1 - geometry.tStart) / tSpan) * PLOT_W;
+          const { x, width } = volumeBarSlot(slotX0, slotX1, PAD_LEFT, PLOT_W);
+          const height = volumeBarHeight(bar.v, sortedPos, bandH, plan.rollingSubDay);
           if (height <= 0) continue;
           volumeBars.push({
-            key: `${bar.x0}-${bar.x1}`,
-            x: round1(x0),
-            width: round1(Math.min(18, rawW)),
-            y: round1(BASE_Y - height),
+            key: `${bar.t0}-${bar.t1}`,
+            t0: bar.t0,
+            t1: bar.t1,
+            x,
+            width,
+            y: round1(VOL_FLOOR_Y - height),
             height,
-            dir: barDirection(rows, bar.x0, bar.x1),
+            dir: barDirection(rows, bar.t0, bar.t1),
             v: bar.v,
           });
         }
-      } else {
-        notes.volume = "No volume data for this range";
       }
-    } else {
-      notes.volume = "No volume data for this range";
     }
+    if (volumeBars.length === 0) notes.volume = "No volume data for this range";
   }
 
   const lift = volumeBars.length > 0 ? VOLUME_LIFT : 0;

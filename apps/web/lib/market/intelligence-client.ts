@@ -48,11 +48,25 @@ export function useMarketIntelligence(
   useEffect(() => {
     if (initialData !== undefined) return;
     let active = true;
-    void loadMarketIntelligence().then((next) => {
-      if (active && next !== null) setData(next);
-    });
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const run = () => {
+      void loadMarketIntelligence().then((next) => {
+        if (!active) return;
+        if (next !== null) {
+          setData(next);
+          return;
+        }
+        if (attempts < 3) {
+          attempts += 1;
+          retryTimer = setTimeout(run, attempts * 2_000);
+        }
+      });
+    };
+    run();
     return () => {
       active = false;
+      if (retryTimer !== null) clearTimeout(retryTimer);
     };
   }, [initialData]);
 

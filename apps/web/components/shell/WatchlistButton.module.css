@@ -8,18 +8,18 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 12px;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
+  border-radius: 50%;
+  background: transparent;
   color: var(--text-muted);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease);
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .trigger[aria-expanded="true"]::after {
@@ -33,6 +33,7 @@
 
 .trigger:hover,
 .triggerOpen {
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -45,19 +46,9 @@
   flex: none;
 }
 
-.chev {
-  flex: none;
-  color: var(--text-muted);
-  transition: transform var(--dur-1) var(--ease);
-}
-
-.chevOpen {
-  transform: rotate(180deg);
-}
-
 .panel {
   position: absolute;
-  top: calc(100% + 21px);
+  top: calc(100% + 12px);
   right: 0;
   z-index: 60;
   display: flex;
@@ -372,11 +363,6 @@
     justify-content: center;
   }
 
-  .label,
-  .chev {
-    display: none;
-  }
-
   .panel {
     position: fixed;
     top: calc(var(--header-active-h, var(--header-h)) - 1px);
@@ -395,7 +381,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trigger,
-  .chev,
   .row,
   .removeBtn,
   .quickBtn,

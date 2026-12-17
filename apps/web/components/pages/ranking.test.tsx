@@ -102,9 +102,11 @@ describe("RankingPageView and ranking-logic", () => {
 
     const gainersAll = selectRankingTokens("gainers", tokens, [SAMPLE_NEW], byMint, "all", false);
     expect(gainersAll[0]?.symbol).toBe("JUP");
+    expect(gainersAll).toHaveLength(10);
 
     const losersAll = selectRankingTokens("losers", tokens, [SAMPLE_NEW], byMint, "all", false);
     expect(losersAll[0]?.symbol).toBe("BONK");
+    expect(losersAll).toHaveLength(10);
 
     const trendingStables = selectRankingTokens(
       "trending",

@@ -61,8 +61,8 @@ export const OVERLAYS: readonly OverlayDef[] = [
   },
 ];
 
-export const VOLUME_HEIGHT = 0.22;
-export const VOLUME_GAP = 0.08;
+export const VOLUME_HEIGHT = 0.24;
+export const VOLUME_GAP = 0.06;
 export const VOLUME_LIFT = VOLUME_HEIGHT + VOLUME_GAP;
 export const MIN_RELATIVE_SPAN = 0.0002;
 export const MIN_COVERAGE = 0.1;
@@ -72,17 +72,14 @@ export const OVERLAY_STORAGE_KEY = "pennysia.chart.overlays";
 export const DEFAULT_OVERLAYS: readonly OverlayId[] = ["volume"];
 
 export const SERIES_SLACK_MS: Readonly<Record<ChartRange, number>> = {
-  "1H": 10 * 60_000,
-  "1D": 90 * 60_000,
-  "1W": 6 * 3_600_000,
-  "1M": 12 * 3_600_000,
-  "1Y": 3 * 86_400_000,
-  ALL: 7 * 86_400_000,
+  "1H": 600_000,
+  "1D": 5_400_000,
+  "1W": 21_600_000,
+  "1M": 43_200_000,
+  "1Y": 259_200_000,
+  ALL: 604_800_000,
 };
-
-export function parseStoredPrice(raw: string | null): boolean {
-  return raw !== "0";
-}
+export const parseStoredPrice = (raw: string | null): boolean => raw !== "0";
 
 /**
  * Restores stored overlay selections; defaults to `["volume"]` when nothing was stored yet.
@@ -191,6 +188,7 @@ export interface VolumeBar {
 }
 
 /** Volume bars overlapping `[start, end]`, clipped to the visible chart span. */
+
 export function barsInView(
   points: readonly SeriesPoint[],
   periodMs: number,
