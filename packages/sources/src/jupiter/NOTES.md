@@ -78,3 +78,14 @@ page changes, and update this file in the same commit.
   accounts when the list is generated (`../standins/verify.ts`).
 - `/swap/v2/order` answered 400 "Failed to get quotes" once for a taker (spike 2026-12-10); we
   never use `/order`.
+
+
+## Spot Limit Orders (Trigger API v1, verified live 2026-12-17)
+
+- Base URL: `https://api.jup.ag/trigger/v1` (probed live 2026-12-17: `/getTriggerOrders` 200 OK keyless; optional `x-api-key` header via `JUPITER_API_KEY`).
+- Endpoints used:
+  - `POST /createOrder` (`{ inputMint, outputMint, maker, payer, params: { makingAmount, takingAmount, expiredAt? }, computeUnitPrice: "auto" }`) → `{ order, transaction, requestId }`.
+  - `POST /cancelOrder` (`{ maker, order, computeUnitPrice: "auto" }`) → `{ transaction, requestId }`.
+  - `POST /execute` (`{ requestId, signedTransaction }`) → `{ signature, status }`.
+  - `GET /getTriggerOrders?user=<wallet>&orderStatus=active` → `{ orders: [...] }`.
+- Server inspects every returned transaction before handing it to the browser: confirms wallet is fee payer (`staticAccounts[0]`), blocks SPL Token / Token-2022 `Approve` / `ApproveChecked` / `SetAuthority` (Rule 8), stores exact message bytes + any co-signer pre-signature in a 120 s ticket, and re-serializes from verified signature + stored bytes on submit (Rule 4).

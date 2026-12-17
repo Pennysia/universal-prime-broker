@@ -13,15 +13,12 @@ import type { CtaAction, CtaState, RiskTick as Tick } from "../../lib/trade/cta"
 import type { TradeInputs } from "../../lib/trade/store";
 import { cx } from "../../lib/ui/cx";
 import type { WalletErrorCode } from "../../lib/wallet/store";
-import { RiskTick } from "../trade/RiskTick";
-import { SwapButton } from "../trade/SwapButton";
 import { type PickerWallet, WalletPicker } from "../wallet/WalletPicker";
 import styles from "./BuyBox.module.css";
-import { BuyBoxDetails } from "./BuyBoxDetails";
-import { BuyBoxDriftBanner, BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
+import { BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
+import { BuyBoxSpotSection } from "./BuyBoxSpotSection";
 import { LEVERAGE_MIN, LeverageButton, LeverageScale } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
-import { SpotAmountWell } from "./SpotAmountWell";
 import { TokenPickerDialog } from "./TokenPickerDialog";
 import type { PerpTradeState } from "./usePerpTrade";
 
@@ -85,8 +82,6 @@ export function BuyBox(props: BuyBoxProps) {
   const leverage = perp?.leverage ?? LEVERAGE_MIN;
   const maxLeverage = perp?.maxLeverage ?? LEVERAGE_MIN;
   const isSpot = leverage <= LEVERAGE_MIN;
-  const payToken = side === "buy" ? counterToken : token;
-  const getToken = side === "buy" ? token : counterToken;
   const live = useBuyBoxLive({
     baseMint: token.mint,
     counterMint: counterToken.mint,
@@ -188,62 +183,35 @@ export function BuyBox(props: BuyBoxProps) {
       ) : null}
 
       {isSpot ? (
-        <>
-          {!levOpen ? (
-            <SpotAmountWell
-              side={side}
-              payToken={payToken}
-              amount={inputs.amount}
-              locked={locked}
-              connected={connected}
-              balances={balances}
-              marketByMint={activeMarket}
-              counterPicker={counterPicker(false)}
-              onAmountChange={props.onAmountChange}
-              onTouch={props.onTouch}
-            />
-          ) : null}
-
-          {live.drift !== null ? (
-            <BuyBoxDriftBanner
-              drift={live.drift}
-              disabled={locked}
-              loading={props.loading}
-              onRefresh={handleDriftRefresh}
-            />
-          ) : null}
-
-          <BuyBoxDetails
-            side={side}
-            sellToken={inputs.sell ?? payToken}
-            buyToken={inputs.buy ?? getToken}
-            offer={offer}
-            rankedBy={props.rankedBy}
-            loading={props.loading}
-            locked={locked}
-            slippageBps={inputs.slippageBps}
-            executionMode={props.executionMode}
-            meta={props.meta}
-            receivePicker={counterPicker(true)}
-            onSlippageChange={(bps) => {
-              props.onTouch();
-              props.onSlippageChange(bps);
-            }}
-            onExecutionModeChange={props.onExecutionModeChange}
-          />
-
-          {offer !== null && props.quoteKey !== null ? (
-            <RiskTick
-              offer={offer}
-              quoteKey={props.quoteKey}
-              tick={props.tick}
-              disabled={locked}
-              onChange={props.onTickChange}
-            />
-          ) : null}
-
-          <SwapButton state={props.cta} onAction={props.onAction} />
-        </>
+        <BuyBoxSpotSection
+          token={token}
+          counterToken={counterToken}
+          side={side}
+          inputs={inputs}
+          offer={offer}
+          rankedBy={props.rankedBy}
+          loading={props.loading}
+          locked={locked}
+          levOpen={levOpen}
+          quoteKey={props.quoteKey}
+          meta={props.meta}
+          balances={balances}
+          connected={connected}
+          activeMarket={activeMarket}
+          drift={live.drift}
+          tick={props.tick}
+          cta={props.cta}
+          executionMode={props.executionMode}
+          counterPicker={counterPicker}
+          onAmountChange={props.onAmountChange}
+          onSlippageChange={props.onSlippageChange}
+          onExecutionModeChange={props.onExecutionModeChange}
+          onTickChange={props.onTickChange}
+          onAction={props.onAction}
+          onConnect={() => (props.onConnect ? props.onConnect() : props.onAction("connect"))}
+          onDriftRefresh={handleDriftRefresh}
+          onTouch={props.onTouch}
+        />
       ) : perp !== undefined ? (
         <PerpTradeBox
           symbol={perp.perpSymbol}

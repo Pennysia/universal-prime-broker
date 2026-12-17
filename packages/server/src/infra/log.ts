@@ -72,6 +72,8 @@ export const DECLARED_EVENTS = {
   "order.bundle_sent": ["legs", "atomic"],
   "order.bundle_fallback": ["legs", "reason"],
   "order.bundle_failed": ["legs", "refused"],
+  "order.limit_built": ["kind"],
+  "order.limit_submitted": ["kind", "via"],
   "order.perps_built": ["venue", "action", "kind"],
   "order.perps_submitted": ["venue", "action", "status"],
   "order.on_chain": ["state"],
