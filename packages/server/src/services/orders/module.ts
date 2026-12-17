@@ -172,7 +172,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         return view === null ? null : attachReceiptPoolShare(view, scorecards.get(id));
       });
       return {
-        routes: [build, submit, bundleSubmit, ...limitRoutes, read],
+        routes: [build, bundleSubmit, ...limitRoutes, submit, read],
         start: async () => {
           if (ctx.stores.orders.inFlight().length > 0) settler.wake();
         },

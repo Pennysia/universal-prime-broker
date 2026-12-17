@@ -82,6 +82,13 @@ function matchSegments(segments: Segment[], parts: string[]): SegmentMatch {
   return params;
 }
 
+/** Count literal segments so exact static routes always beat parameterized routes. */
+function literalCount(segments: readonly Segment[]): number {
+  let count = 0;
+  for (const s of segments) if ("literal" in s) count += 1;
+  return count;
+}
+
 /** Builds the table once; duplicate method + path pairs and malformed paths throw. */
 export function routeTable<R extends Matchable>(routes: readonly R[]): RouteTable<R> {
   const compiled: Compiled<R>[] = [];
@@ -92,6 +99,7 @@ export function routeTable<R extends Matchable>(routes: readonly R[]): RouteTabl
     seen.add(key);
     compiled.push({ route, segments: compile(route.path) });
   }
+  compiled.sort((a, b) => literalCount(b.segments) - literalCount(a.segments));
   return {
     routes,
     match(method, rawPath) {

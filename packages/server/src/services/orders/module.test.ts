@@ -267,4 +267,31 @@ describe("createOrdersModule production wiring", () => {
     });
     await s.app.stop();
   });
+
+  it("routes /orders/bundle/submit, /orders/limit/submit, and /orders/limit ahead of :id routes", async () => {
+    const s = await setup();
+    const bundleRes = await s.app.fetch(
+      jsonPost("/api/v1/orders/bundle/submit", {}, { origin: TEST_ORIGIN }),
+      { peer: "198.51.100.91" },
+    );
+    expect(bundleRes.status).toBe(400);
+    const bundleBody = (await bundleRes.json()) as { error?: { detail?: { issue?: string } } };
+    expect(bundleBody.error?.detail?.issue).toContain("orders");
+
+    const limitSubmitRes = await s.app.fetch(
+      jsonPost("/api/v1/orders/limit/submit", {}, { origin: TEST_ORIGIN }),
+      { peer: "198.51.100.92" },
+    );
+    expect(limitSubmitRes.status).toBe(400);
+    const limitSubmitBody = (await limitSubmitRes.json()) as {
+      error?: { detail?: { issue?: string } };
+    };
+    expect(limitSubmitBody.error?.detail?.issue).toContain("ticketId");
+
+    const limitListRes = await s.app.fetch(new Request(`${TEST_ORIGIN}/api/v1/orders/limit`), {
+      peer: "198.51.100.93",
+    });
+    expect(limitListRes.status).toBe(400);
+    await s.app.stop();
+  });
 });

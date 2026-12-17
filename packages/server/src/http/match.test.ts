@@ -76,6 +76,34 @@ describe("routeTable.match", () => {
     expect(table.match("GET", "healthz").kind).toBe("bad_path");
   });
 
+  it("prefers literal routes over parameterized routes regardless of registration order", () => {
+    const t = routeTable([
+      { method: "GET", path: "/api/v1/orders/:id" },
+      { method: "GET", path: "/api/v1/orders/limit" },
+      { method: "POST", path: "/api/v1/orders/:id/submit" },
+      { method: "POST", path: "/api/v1/orders/bundle/submit" },
+      { method: "POST", path: "/api/v1/orders/limit/submit" },
+    ]);
+    const listMatch = t.match("GET", "/api/v1/orders/limit");
+    expect(listMatch).toMatchObject({ kind: "found", route: { path: "/api/v1/orders/limit" } });
+    const bundleMatch = t.match("POST", "/api/v1/orders/bundle/submit");
+    expect(bundleMatch).toMatchObject({
+      kind: "found",
+      route: { path: "/api/v1/orders/bundle/submit" },
+    });
+    const limitSubmitMatch = t.match("POST", "/api/v1/orders/limit/submit");
+    expect(limitSubmitMatch).toMatchObject({
+      kind: "found",
+      route: { path: "/api/v1/orders/limit/submit" },
+    });
+    const paramMatch = t.match("POST", "/api/v1/orders/ord_123/submit");
+    expect(paramMatch).toMatchObject({
+      kind: "found",
+      route: { path: "/api/v1/orders/:id/submit" },
+      params: { id: "ord_123" },
+    });
+  });
+
   it("refuses bad route tables at build time", () => {
     expect(() => routeTable([...ROUTES, { method: "GET", path: "/healthz" }])).toThrow(/duplicate/);
     expect(() => routeTable([{ method: "GET", path: "/a/" }])).toThrow(/trailing/);
