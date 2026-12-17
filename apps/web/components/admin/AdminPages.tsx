@@ -2,6 +2,7 @@
 
 import { useAdmin } from "./AdminContext";
 import { AuditLogPanel } from "./AuditLogPanel";
+import { FeaturesCatalogPanel } from "./FeaturesCatalogPanel";
 import { IntegrationsPanel } from "./IntegrationsPanel";
 import { RulesPanel } from "./RulesPanel";
 import { SystemHealthPanel } from "./SystemHealthPanel";
@@ -14,6 +15,18 @@ export function AdminIntegrationsView() {
       integrations={admin.snapshot.integrations}
       busyId={admin.toggleBusyId}
       onToggle={admin.toggleProvider}
+    />
+  );
+}
+
+export function AdminFeaturesView() {
+  const admin = useAdmin();
+  if (admin.snapshot === null) return null;
+  return (
+    <FeaturesCatalogPanel
+      features={admin.snapshot.features ?? []}
+      rules={admin.snapshot.rules}
+      overrides={admin.snapshot.overrides}
     />
   );
 }

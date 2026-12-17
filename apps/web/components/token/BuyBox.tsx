@@ -20,6 +20,7 @@ import { BuyBoxSpotSection } from "./BuyBoxSpotSection";
 import { LEVERAGE_MIN, LeverageButton, LeverageScale } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
 import { TokenPickerDialog } from "./TokenPickerDialog";
+import { isKnownPerpSymbol } from "./usePerpData";
 import type { PerpTradeState } from "./usePerpTrade";
 
 export type TradeSide = "buy" | "sell";
@@ -81,7 +82,8 @@ export function BuyBox(props: BuyBoxProps) {
   const levPanelId = useId();
   const leverage = perp?.leverage ?? LEVERAGE_MIN;
   const maxLeverage = perp?.maxLeverage ?? LEVERAGE_MIN;
-  const isSpot = leverage <= LEVERAGE_MIN;
+  const hasPerps = perp !== undefined ? perp.hasPerps : isKnownPerpSymbol(token.symbol);
+  const isSpot = !hasPerps || leverage <= LEVERAGE_MIN;
   const live = useBuyBoxLive({
     baseMint: token.mint,
     counterMint: counterToken.mint,
@@ -145,7 +147,7 @@ export function BuyBox(props: BuyBoxProps) {
             disabled={locked}
             onClick={() => selectSide("buy")}
           >
-            Buy/Long
+            {hasPerps ? "Buy/Long" : "Buy"}
           </button>
           <button
             type="button"
@@ -154,24 +156,26 @@ export function BuyBox(props: BuyBoxProps) {
             disabled={locked}
             onClick={() => selectSide("sell")}
           >
-            Sell/Short
+            {hasPerps ? "Sell/Short" : "Sell"}
           </button>
         </fieldset>
 
-        <LeverageButton
-          value={leverage}
-          max={maxLeverage}
-          open={levOpen}
-          disabled={locked}
-          controlsId={levPanelId}
-          buttonRef={levBtnRef}
-          onToggle={() => setLevOpen((open) => !open)}
-          onChange={(next) => perp?.setLeverage(next)}
-          onClose={() => setLevOpen(false)}
-        />
+        {hasPerps ? (
+          <LeverageButton
+            value={leverage}
+            max={maxLeverage}
+            open={levOpen}
+            disabled={locked}
+            controlsId={levPanelId}
+            buttonRef={levBtnRef}
+            onToggle={() => setLevOpen((open) => !open)}
+            onChange={(next) => perp?.setLeverage(next)}
+            onClose={() => setLevOpen(false)}
+          />
+        ) : null}
       </div>
 
-      {levOpen && perp !== undefined ? (
+      {hasPerps && levOpen && perp !== undefined ? (
         <LeverageScale
           id={levPanelId}
           value={leverage}

@@ -10,7 +10,69 @@ import {
   type PerpsMarketItem,
   type PerpsPositionItem,
   parsePositiveDecimal,
+  perpSymbolFor,
 } from "./provider-groups";
+
+/** Known major perp symbols used as SSR hint before live /api/v1/perps/markets hydrates. */
+const KNOWN_PERP_SYMBOLS: ReadonlySet<string> = new Set([
+  "SOL",
+  "BTC",
+  "ETH",
+  "JUP",
+  "WIF",
+  "BONK",
+  "KBONK",
+  "RAY",
+  "JTO",
+  "PYTH",
+  "PUMP",
+  "HYPE",
+  "FARTCOIN",
+  "PENGU",
+  "TRUMP",
+  "ZEC",
+  "ORCA",
+  "RENDER",
+  "LINK",
+  "AAVE",
+  "UNI",
+  "ENA",
+  "CRV",
+  "DOGE",
+  "SUI",
+  "XRP",
+  "BNB",
+  "AVAX",
+  "ADA",
+  "NEAR",
+  "TAO",
+  "VIRTUAL",
+  "ARB",
+  "LTC",
+  "WLD",
+  "PEPE",
+  "KPEPE",
+  "SHIB",
+  "KSHIB",
+  "PAXG",
+  "NVDA",
+  "TSLA",
+  "AMZN",
+  "AMD",
+  "GOOGL",
+  "META",
+  "HOOD",
+  "CRCL",
+  "MSTR",
+  "QQQ",
+  "SP500",
+  "XAU",
+  "XAG",
+]);
+
+export function isKnownPerpSymbol(symbol: string): boolean {
+  return KNOWN_PERP_SYMBOLS.has(perpSymbolFor(symbol));
+}
 
 /** Local state bundle for Perps order type (Market/Limit), TIF, and optional TP/SL prices. */
 export function usePerpOrderMode() {
@@ -37,9 +99,14 @@ export function usePerpOrderMode() {
 export function usePerpMarkets(
   perpSymbol: string,
   onHydrateLeverage: (next: number) => void,
-): { readonly markets: readonly PerpsMarketItem[]; readonly maxLeverage: number } {
+): {
+  readonly markets: readonly PerpsMarketItem[];
+  readonly maxLeverage: number;
+  readonly hasPerps: boolean;
+} {
   const [markets, setMarkets] = useState<readonly PerpsMarketItem[]>([]);
   const [maxLeverage, setMaxLeverage] = useState(LEVERAGE_MIN);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -49,6 +116,7 @@ export function usePerpMarkets(
       setMarkets(list);
       const top = list.reduce((acc, m) => Math.max(m.maxLeverage, acc), LEVERAGE_MIN);
       setMaxLeverage(top);
+      setLoaded(true);
       if (top > LEVERAGE_MIN && typeof window !== "undefined") {
         const rawLev = new URLSearchParams(window.location.search).get("leverage");
         const parsed = rawLev ? parsePositiveDecimal(rawLev) : null;
@@ -62,7 +130,11 @@ export function usePerpMarkets(
     };
   }, [perpSymbol, onHydrateLeverage]);
 
-  return { markets, maxLeverage };
+  const hasPerps = loaded
+    ? markets.length > 0 && maxLeverage > LEVERAGE_MIN
+    : isKnownPerpSymbol(perpSymbol);
+
+  return { markets, maxLeverage, hasPerps };
 }
 
 /** Fetches the connected wallet's live open perp positions for a single symbol. */

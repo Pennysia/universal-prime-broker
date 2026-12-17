@@ -31,6 +31,7 @@ import { usePerpMarkets, usePerpOrderMode, usePerpPositions } from "./usePerpDat
 
 export interface PerpTradeState {
   readonly perpSymbol: string;
+  readonly hasPerps: boolean;
   readonly markets: readonly PerpsMarketItem[];
   readonly maxLeverage: number;
   readonly leverage: number;
@@ -102,7 +103,7 @@ export function usePerpTrade(
     [],
   );
 
-  const { markets, maxLeverage } = usePerpMarkets(perpSymbol, setLeverageState);
+  const { markets, maxLeverage, hasPerps } = usePerpMarkets(perpSymbol, setLeverageState);
   const positions = usePerpPositions(perpSymbol, leverage, walletAddress, positionsNonce);
 
   const effectiveMaxLeverage =
@@ -269,6 +270,7 @@ export function usePerpTrade(
 
   return {
     perpSymbol,
+    hasPerps,
     markets,
     maxLeverage: effectiveMaxLeverage,
     leverage,

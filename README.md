@@ -270,7 +270,8 @@ unsafe**. Hover a reason for its detail; the guard reasons are explained under
 Two processes, one monorepo: the **API** (`apps/server`, `@upb/server`) holds every key and talks
 to Solana RPC, all spot/perps/intent liquidity venues, and CoinGecko; the **web** (`apps/web`,
 Next.js 16) holds zero secrets and proxies same-origin `/api/*` requests to the API. Deep layering
-rules and paths live in [ARCHITECTURE.md](ARCHITECTURE.md); production ops in
+rules and paths live in [ARCHITECTURE.md](ARCHITECTURE.md); the complete feature & user/admin
+configuration registry lives in [docs/FEATURES.md](docs/FEATURES.md); production ops in
 [docs/operations/runbook.md](docs/operations/runbook.md); per-provider setup in
 [docs/operations/providers.md](docs/operations/providers.md).
 

@@ -7,6 +7,7 @@ import styles from "./ProductTabs.module.css";
 export type ProductTabId =
   | "offers"
   | "about"
+  | "perps"
   | "tokenomics"
   | "safety"
   | "holders"
@@ -31,6 +32,8 @@ export interface ProductTabsProps {
   readonly offersCount?: number;
   readonly offersDisabledHint?: string;
   readonly about: ReactNode;
+  readonly perps?: ReactNode;
+  readonly perpsCount?: number;
   readonly tokenomics?: ReactNode;
   readonly holders?: ReactNode;
   readonly financials?: ReactNode;
@@ -54,6 +57,8 @@ export function ProductTabs({
   offersCount = 0,
   offersDisabledHint = DEFAULT_OFFERS_HINT,
   about,
+  perps,
+  perpsCount = 0,
   tokenomics,
   holders,
   financials,
@@ -97,6 +102,7 @@ export function ProductTabs({
   }, [canUseOffers]);
 
   const offersLabel = offersCount > 0 ? `Offers (${offersCount})` : "Offers";
+  const perpsLabel = perpsCount > 0 ? `Perps (${perpsCount})` : "Perps";
 
   const panels: readonly {
     readonly id: ProductTabId;
@@ -105,6 +111,7 @@ export function ProductTabs({
   }[] = [
     ...(offers !== undefined ? [{ id: "offers" as const, label: offersLabel, body: offers }] : []),
     { id: "about" as const, label: "About", body: about },
+    ...(perps !== undefined ? [{ id: "perps" as const, label: perpsLabel, body: perps }] : []),
     ...(tokenomics !== undefined
       ? [{ id: "tokenomics" as const, label: "Tokenomics", body: tokenomics }]
       : []),

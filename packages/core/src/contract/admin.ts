@@ -3,9 +3,11 @@ import * as v from "valibot";
 import { MAX_PROTOCOL_FEE_BPS } from "../fees";
 import { MAX_SLIPPAGE_BPS, type UnixMs } from "../model/amount";
 import { type AdminCoinGeckoKeyInfo, AdminCoinGeckoKeyInfoSchema } from "./admin-cg";
+import { type AdminFeatureItem, AdminFeatureItemSchema } from "./feature-registry";
 import { CountSchema, picklistOf, text, UnixMsSchema, type WireSchema } from "./primitives";
 
 export type { AdminCoinGeckoKeyInfo } from "./admin-cg";
+export type { AdminFeatureItem } from "./feature-registry";
 
 export const ADMIN_MAX_PROTOCOL_FEE_BPS = MAX_PROTOCOL_FEE_BPS;
 export const ADMIN_MAX_SLIPPAGE_BPS = MAX_SLIPPAGE_BPS;
@@ -131,6 +133,7 @@ export interface AdminSnapshot {
   defaults: AdminPolicyRules;
   overrides: AdminPolicyField[];
   integrations: AdminIntegrationItem[];
+  features?: AdminFeatureItem[] | undefined;
   system: AdminSystemInfo;
   audit: AdminAuditEntry[];
 }
@@ -179,21 +182,14 @@ export const AdminPolicyFieldSchema: WireSchema<AdminPolicyField> = v.picklist([
   ...ADMIN_POLICY_FIELDS,
 ]);
 
+const intRange = (min: number, max: number): WireSchema<number> =>
+  v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
+
 const PolicyRulesStrictObject = v.strictObject({
   ordersPaused: v.boolean(),
   pausedSources: sourceList(64),
-  maxProtocolFeeBps: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0),
-    v.maxValue(ADMIN_MAX_PROTOCOL_FEE_BPS),
-  ),
-  maxSlippageBps: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1),
-    v.maxValue(ADMIN_MAX_SLIPPAGE_BPS),
-  ),
+  maxProtocolFeeBps: intRange(0, ADMIN_MAX_PROTOCOL_FEE_BPS),
+  maxSlippageBps: intRange(1, ADMIN_MAX_SLIPPAGE_BPS),
   maxOrderUsd: v.nullable(PositiveUsdSchema),
   walletDailyUsd: v.nullable(PositiveUsdSchema),
   perpsEnabled: v.boolean(),
@@ -295,6 +291,7 @@ export const AdminSnapshotSchema: WireSchema<AdminSnapshot> = v.strictObject({
   defaults: AdminPolicyRulesSchema,
   overrides: v.array(AdminPolicyFieldSchema),
   integrations: v.array(AdminIntegrationItemSchema),
+  features: v.optional(v.array(AdminFeatureItemSchema)),
   system: AdminSystemInfoSchema,
   audit: v.pipe(v.array(AdminAuditEntrySchema), v.maxLength(ADMIN_AUDIT_MAX_ENTRIES)),
 });

@@ -30,6 +30,8 @@ export interface TokenProductTabsProps {
   readonly offersPanel: ReactNode;
   readonly offersEnabled: boolean;
   readonly offersCount: number;
+  readonly perpsPanel?: ReactNode;
+  readonly perpsCount?: number;
   readonly ordersPanel: ReactNode;
 }
 
@@ -45,6 +47,8 @@ export function TokenProductTabs({
   offersPanel,
   offersEnabled,
   offersCount,
+  perpsPanel,
+  perpsCount = 0,
   ordersPanel,
 }: TokenProductTabsProps) {
   const baseProps = { mint: token.mint, symbol: token.symbol };
@@ -54,6 +58,8 @@ export function TokenProductTabs({
       offers={offersPanel}
       offersEnabled={offersEnabled}
       offersCount={offersCount}
+      perps={perpsPanel}
+      perpsCount={perpsCount}
       about={
         <TokenAboutPanel
           token={token}

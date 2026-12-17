@@ -14,13 +14,14 @@ import shell from "./AdminShell.module.css";
 interface NavDef {
   readonly href: string;
   readonly label: string;
-  readonly icon: "overview" | "integrations" | "rules" | "system" | "audit";
+  readonly icon: "overview" | "integrations" | "features" | "rules" | "system" | "audit";
   readonly exact?: boolean;
 }
 
 const NAV_ITEMS: readonly NavDef[] = [
   { href: "/admin", label: "Overview", icon: "overview", exact: true },
   { href: "/admin/integrations", label: "Integrations", icon: "integrations" },
+  { href: "/admin/features", label: "Features", icon: "features" },
   { href: "/admin/rules", label: "Rules", icon: "rules" },
   { href: "/admin/system", label: "System", icon: "system" },
   { href: "/admin/audit", label: "Audit", icon: "audit" },
@@ -56,6 +57,13 @@ function NavIcon({ kind }: { readonly kind: NavDef["icon"] }) {
           <circle cx="12" cy="12" r="3" />
         </>
       ) : null}
+      {kind === "features" ? (
+        <>
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 12 12 17 22 12" />
+          <polyline points="2 17 12 22 22 17" />
+        </>
+      ) : null}
       {kind === "rules" ? (
         <>
           <line x1="4" y1="6" x2="20" y2="6" />
@@ -81,6 +89,7 @@ function NavIcon({ kind }: { readonly kind: NavDef["icon"] }) {
 
 function sectionTitle(pathname: string): string {
   if (pathname.startsWith("/admin/integrations")) return "Integrations";
+  if (pathname.startsWith("/admin/features")) return "Features & Config";
   if (pathname.startsWith("/admin/rules")) return "Rules & Limits";
   if (pathname.startsWith("/admin/system")) return "System";
   if (pathname.startsWith("/admin/audit")) return "Audit Log";
@@ -127,6 +136,9 @@ function AdminShellFrame({ children }: { readonly children: ReactNode }) {
 
   const badgeFor = (href: string): { value: number; warn?: boolean } | null => {
     if (href === "/admin/integrations") return { value: snapshot.integrations.length };
+    if (href === "/admin/features" && (snapshot.features?.length ?? 0) > 0) {
+      return { value: snapshot.features?.length ?? 0 };
+    }
     if (href === "/admin/rules" && snapshot.overrides.length > 0) {
       return { value: snapshot.overrides.length, warn: true };
     }

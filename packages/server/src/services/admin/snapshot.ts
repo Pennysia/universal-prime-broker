@@ -27,6 +27,7 @@ import {
   PROVIDER_ENTRY_MAP,
   SPOT_PROVIDER_META,
 } from "./catalog";
+import { buildAdminFeatureItems } from "./feature-status";
 import { buildInfraIntegrations } from "./infra-inventory";
 
 export interface AdminOrderCounts {
@@ -181,6 +182,7 @@ export function buildAdminSnapshot(deps: AdminSnapshotDeps, now: UnixMs): AdminS
       ...buildPerpsIntegrations(deps.config, rules),
       ...buildInfraIntegrations(deps, rules),
     ],
+    features: buildAdminFeatureItems(deps.config, rules),
     system,
     audit: deps.runtimeConfig.getAudit(),
   };

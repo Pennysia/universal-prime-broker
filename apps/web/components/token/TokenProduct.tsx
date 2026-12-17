@@ -18,6 +18,7 @@ import { parsePositiveDecimal } from "./provider-groups";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
 import { TokenHeader } from "./TokenHeader";
 import { TokenOffersPanel } from "./TokenOffersPanel";
+import { TokenPerpsPanel } from "./TokenPerpsPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenProductNotices } from "./TokenProductNotices";
 import { TokenProductTabs } from "./TokenProductTabs";
@@ -199,6 +200,20 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
               offersPanel={offersPanel}
               offersEnabled={offersEnabled}
               offersCount={offersCount}
+              perpsPanel={
+                perp.markets.length > 0 ? (
+                  <TokenPerpsPanel
+                    symbol={perp.perpSymbol}
+                    markets={perp.markets}
+                    onTradeVenue={(venue, venueMaxLev) => {
+                      perp.setSelectedVenue(venue);
+                      perp.setLeverage(Math.min(5, Math.max(2, venueMaxLev)));
+                      focusTradePanel();
+                    }}
+                  />
+                ) : undefined
+              }
+              perpsCount={perp.markets.length}
               ordersPanel={myOrdersPanel}
             />
           </div>
