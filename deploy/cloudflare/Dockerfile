@@ -56,7 +56,7 @@ COPY packages/server/src ./packages/server/src
 COPY packages/solana/src ./packages/solana/src
 COPY packages/sources/src ./packages/sources/src
 COPY apps/web ./apps/web
-RUN pnpm exec esbuild apps/server/src/main.ts --bundle --platform=node --target=node22 --format=esm --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" --outfile=apps/server/dist/main.mjs
+RUN ESB=$(find node_modules/.pnpm -path '*/node_modules/esbuild/bin/esbuild' -print -quit) && "$ESB" apps/server/src/main.ts --bundle --platform=node --target=node22 --format=esm --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" --outfile=apps/server/dist/main.mjs
 RUN pnpm --filter @upb/web build && rm -rf apps/web/.next/cache && mkdir -p apps/web/.next/cache
 
 FROM node:22.22.3-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752 AS runner
