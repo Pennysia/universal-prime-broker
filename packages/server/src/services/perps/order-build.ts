@@ -88,7 +88,8 @@ export async function buildPerpsOrder(
 
   const isMessageOrder =
     (req.venue === "pacifica" && req.action !== "deposit") ||
-    (req.venue === "bulk" && (req.action === "open" || req.action === "close"));
+    (req.venue === "bulk" &&
+      (req.action === "open" || req.action === "close" || req.action === "cancel"));
 
   if (isMessageOrder) {
     const { messages, review } =

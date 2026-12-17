@@ -261,6 +261,16 @@ export function BuyBox(props: BuyBoxProps) {
           execState={perp.execState}
           executionMode={props.executionMode}
           onExecutionModeChange={props.onExecutionModeChange}
+          orderType={perp.orderType}
+          limitPriceUsd={perp.limitPriceUsd}
+          tif={perp.tif}
+          takeProfitPriceUsd={perp.takeProfitPriceUsd}
+          stopLossPriceUsd={perp.stopLossPriceUsd}
+          onOrderTypeChange={perp.setOrderType}
+          onLimitPriceChange={perp.setLimitPriceUsd}
+          onTifChange={perp.setTif}
+          onTakeProfitChange={perp.setTakeProfitPriceUsd}
+          onStopLossChange={perp.setStopLossPriceUsd}
           onCollateralChange={perp.setCollateralUsd}
           onSelectVenue={perp.setSelectedVenue}
           onConnect={() => (props.onConnect ? props.onConnect() : props.onAction("connect"))}

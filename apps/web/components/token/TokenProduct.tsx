@@ -130,8 +130,13 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
   };
   const handlePickLevel = (pickedSide: "buy" | "sell", price: number, size: number) => {
     setSideInputs(pickedSide);
+    if (!isPerp) return;
+    if (Number.isFinite(price) && price > 0) {
+      perp.setOrderType("limit");
+      perp.setLimitPriceUsd(String(price));
+    }
     const margin = (price * size) / Math.max(perp.leverage, 1);
-    if (isPerp && Number.isFinite(margin) && margin > 0) {
+    if (Number.isFinite(margin) && margin > 0) {
       perp.setCollateralUsd(String(Math.round(margin * 100) / 100));
     }
   };

@@ -1,5 +1,6 @@
 /**
- * Pacifica off-chain signing message builder for `open`, `close`, and `withdraw`.
+ * Pacifica off-chain signing message builder for `open` (market or limit + native TP/SL),
+ * `close`, `withdraw`, `tpsl`, and `cancel`.
  * Produces canonical sorted-JSON signing bytes stored verbatim in the order ticket.
  */
 import { parseDecimal, toDecimalString } from "@upb/core/decimal";
@@ -13,43 +14,36 @@ import type {
   PerpsOrderReview,
   StoredSignableMessage,
 } from "./order-types";
+import {
+  buildPacificaCancel,
+  buildPacificaPositionTpsl,
+  buildPacificaTpslFields,
+  buildPacificaWithdraw,
+  newPacificaUuidV4,
+} from "./pacifica-extra";
+import { validateLimitAndTpsl } from "./tpsl-guardrails";
 import type { PerpsGuardrailConfig } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
 const PACIFICA_EXPIRY_MS = 60_000;
 
-/** Formats 16 random bytes as an RFC 4122 UUID v4 string required by Pacifica REST (`client_order_id`, `idempotency_key`). */
-function newUuidV4(random: RandomFn): string {
-  const b = new Uint8Array(random(16));
-  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
-  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
-  const hex = Buffer.from(b).toString("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-}
-
-function parseUsdRaw(text: string | undefined): bigint | null {
-  if (text === undefined) return null;
-  const res = parseDecimal(text.trim(), 6, "refuse");
-  return res.ok && res.value > 0n ? res.value : null;
-}
-
-/** Quantizes USD notional / mark price down to an exact integer multiple of `lotSize` (bigint). */
+/** Quantizes USD notional / price down to an exact integer multiple of `lotSize` (bigint). */
 export function quantizePacificaBase(
   sizeE6: bigint,
-  markE6: bigint,
+  priceE6: bigint,
   lotSize: string | null | undefined,
 ): string | null {
-  if (sizeE6 <= 0n || markE6 <= 0n) return null;
+  if (sizeE6 <= 0n || priceE6 <= 0n) return null;
   if (lotSize != null && lotSize.trim() !== "") {
     const lotE12 = parseDecimal(lotSize.trim(), 12, "truncate");
     if (lotE12.ok && lotE12.value > 0n) {
-      const rawE12 = (sizeE6 * 1_000_000_000_000n) / markE6;
+      const rawE12 = (sizeE6 * 1_000_000_000_000n) / priceE6;
       const lots = rawE12 / lotE12.value;
       if (lots <= 0n) return null;
       return toDecimalString(lots * lotE12.value, 12);
     }
   }
-  const baseE4 = (sizeE6 * 10_000n) / markE6;
+  const baseE4 = (sizeE6 * 10_000n) / priceE6;
   return baseE4 > 0n ? toDecimalString(baseE4, 4) : null;
 }
 
@@ -64,49 +58,11 @@ export async function buildPacificaMessages(params: {
   readonly signal: AbortSignal;
 }): Promise<{ messages: StoredSignableMessage[]; review: PerpsOrderReview }> {
   const { req, symbolUpper, bookSymbol, now, venues, config, random, signal } = params;
-  const messages: StoredSignableMessage[] = [];
 
-  if (req.action === "withdraw") {
-    const amountRaw = parseUsdRaw(req.collateralUsd);
-    if (amountRaw === null || amountRaw < 1_000_000n) {
-      throw new ApiError("bad_request", "Withdraw amount must be at least 1 USDC");
-    }
-    const amount = toDecimalString(amountRaw, 6);
-    const payload = {
-      type: "withdraw",
-      timestamp: now,
-      expiryWindow: PACIFICA_EXPIRY_MS,
-      data: { amount, idempotency_key: newUuidV4(random) },
-    };
-    const bytes = pacificaSigningBytes(payload);
-    if (bytes === null) throw new ApiError("bad_request", "Cannot encode withdraw message");
-    messages.push({
-      id: "m1",
-      type: "withdraw",
-      signingBytes: bytes,
-      signingBytesB64: Buffer.from(bytes).toString("base64"),
-      summary: `Withdraw $${amount} USDC from Pacifica`,
-      endpoint: "/account/withdraw",
-      payload,
-    });
-    return {
-      messages,
-      review: {
-        venue: "pacifica",
-        action: "withdraw",
-        symbol: "USDC",
-        side: null,
-        collateralUsd: amount,
-        sizeUsd: amount,
-        sizeBase: null,
-        leverage: null,
-        entryPriceUsd: null,
-        estFeeUsd: "1",
-        estLiquidationPriceUsd: null,
-        summary: `Withdraw $${amount} USDC from Pacifica`,
-      },
-    };
-  }
+  if (req.action === "withdraw") return buildPacificaWithdraw(req, now, random);
+  if (req.action === "tpsl")
+    return buildPacificaPositionTpsl({ req, symbolUpper, bookSymbol, now, random });
+  if (req.action === "cancel") return buildPacificaCancel({ req, symbolUpper, bookSymbol, now });
 
   const venueRes = await venues.fetchVenue("pacifica", signal);
   if (!venueRes.ok) throw new ApiError("upstream_unavailable", "Pacifica markets unavailable");
@@ -114,6 +70,8 @@ export async function buildPacificaMessages(params: {
   if (market === undefined) {
     throw new ApiError("not_found", `Pacifica market ${symbolUpper} not found`);
   }
+
+  const messages: StoredSignableMessage[] = [];
 
   if (req.action === "open") {
     if (req.side === undefined || req.collateralUsd === undefined || req.leverage === undefined) {
@@ -132,6 +90,20 @@ export async function buildPacificaMessages(params: {
       now,
     );
     if (!checked.ok) throw new ApiError("policy_refused", checked.reason, { code: checked.code });
+
+    const orderType = req.orderType ?? "market";
+    const tpsl = validateLimitAndTpsl({
+      side: req.side,
+      orderType,
+      markPriceUsd: market.markPriceUsd,
+      entryPriceUsd: checked.preview.entryPriceUsd,
+      estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
+      sizeUsd: checked.preview.sizeUsd,
+      limitPriceUsd: req.limitPriceUsd,
+      takeProfitPriceUsd: req.takeProfitPriceUsd,
+      stopLossPriceUsd: req.stopLossPriceUsd,
+    });
+    if (!tpsl.ok) throw new ApiError("bad_request", tpsl.reason, { code: tpsl.code });
 
     const levPayload = {
       type: "update_leverage",
@@ -152,37 +124,51 @@ export async function buildPacificaMessages(params: {
     });
 
     const sizeE6 = parseDecimal(checked.preview.sizeUsd, 6, "truncate");
-    const markE6 = parseDecimal(market.markPriceUsd, 6, "truncate");
-    if (!sizeE6.ok || !markE6.ok || markE6.value <= 0n) {
-      throw new ApiError("upstream_unavailable", "Invalid market mark price");
+    const refPxE6 = parseDecimal(tpsl.limitPriceUsd ?? market.markPriceUsd, 6, "truncate");
+    if (!sizeE6.ok || !refPxE6.ok || refPxE6.value <= 0n) {
+      throw new ApiError("upstream_unavailable", "Invalid market price");
     }
-    const quantized = quantizePacificaBase(sizeE6.value, markE6.value, market.lotSize);
+    const quantized = quantizePacificaBase(sizeE6.value, refPxE6.value, market.lotSize);
     const amount = req.sizeBase?.trim() || quantized;
     if (amount === null) {
       throw new ApiError("bad_request", `Order size is below Pacifica lot size for ${bookSymbol}`);
     }
+
+    const tpslFields = buildPacificaTpslFields({
+      takeProfitPriceUsd: tpsl.takeProfitPriceUsd,
+      stopLossPriceUsd: tpsl.stopLossPriceUsd,
+      random,
+    });
+    const isLimit = orderType === "limit" && tpsl.limitPriceUsd !== null;
+    const ordType = isLimit ? "create_order" : "create_market_order";
+    const endpoint = isLimit ? "/orders/create" : "/orders/create_market";
     const ordPayload = {
-      type: "create_market_order",
+      type: ordType,
       timestamp: now + 1,
       expiryWindow: PACIFICA_EXPIRY_MS,
       data: {
         symbol: bookSymbol,
         amount,
         side: req.side === "long" ? "bid" : "ask",
-        slippage_percent: "1",
+        ...(isLimit
+          ? { price: tpsl.limitPriceUsd, tif: req.tif ?? "GTC" }
+          : { slippage_percent: "1" }),
         reduce_only: false,
-        client_order_id: newUuidV4(random),
+        client_order_id: newPacificaUuidV4(random),
+        ...tpslFields,
       },
     };
     const ordBytes = pacificaSigningBytes(ordPayload);
     if (ordBytes === null) throw new ApiError("bad_request", "Cannot encode order message");
     messages.push({
       id: "m2",
-      type: "create_market_order",
+      type: ordType,
       signingBytes: ordBytes,
       signingBytesB64: Buffer.from(ordBytes).toString("base64"),
-      summary: `Open ${req.side} ${amount} ${bookSymbol} (~$${checked.preview.sizeUsd})`,
-      endpoint: "/orders/create_market",
+      summary: isLimit
+        ? `Limit ${req.side} ${amount} ${bookSymbol} @ $${tpsl.limitPriceUsd}`
+        : `Open ${req.side} ${amount} ${bookSymbol} (~$${checked.preview.sizeUsd})`,
+      endpoint,
       payload: ordPayload,
     });
     return {
@@ -192,14 +178,23 @@ export async function buildPacificaMessages(params: {
         action: "open",
         symbol: symbolUpper,
         side: req.side,
+        orderType,
+        limitPriceUsd: tpsl.limitPriceUsd,
+        takeProfitPriceUsd: tpsl.takeProfitPriceUsd,
+        stopLossPriceUsd: tpsl.stopLossPriceUsd,
+        estTakeProfitUsd: tpsl.estTakeProfitUsd,
+        estStopLossUsd: tpsl.estStopLossUsd,
+        riskRewardRatio: tpsl.riskRewardRatio,
         collateralUsd: checked.preview.collateralUsd,
         sizeUsd: checked.preview.sizeUsd,
         sizeBase: amount,
         leverage: req.leverage,
-        entryPriceUsd: checked.preview.entryPriceUsd,
+        entryPriceUsd: tpsl.effectiveEntryPriceUsd,
         estFeeUsd: checked.preview.estFeeUsd,
         estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
-        summary: `Pacifica ${req.side} ${bookSymbol} ${req.leverage}x ($${checked.preview.sizeUsd})`,
+        summary: isLimit
+          ? `Pacifica Limit ${req.side} ${bookSymbol} ${req.leverage}x @ $${tpsl.limitPriceUsd}`
+          : `Pacifica ${req.side} ${bookSymbol} ${req.leverage}x ($${checked.preview.sizeUsd})`,
       },
     };
   }
@@ -218,7 +213,7 @@ export async function buildPacificaMessages(params: {
       side: req.side === "long" ? "ask" : "bid",
       slippage_percent: "1",
       reduce_only: true,
-      client_order_id: newUuidV4(random),
+      client_order_id: newPacificaUuidV4(random),
     },
   };
   const closeBytes = pacificaSigningBytes(closePayload);

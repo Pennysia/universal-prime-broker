@@ -1,7 +1,7 @@
 /**
- * GMTrade (GMX-Solana) on-chain Solana instruction builder for `open` (`MarketIncrease`)
- * and `close` (`MarketDecrease`). Reads live `Market`, `User`, `Position`, and index-mint
- * decimals from Solana RPC, failing closed on missing accounts or non-USDC markets.
+ * GMTrade (GMX-Solana) on-chain Solana instruction builder for `open` (`MarketIncrease` /
+ * `LimitIncrease` + optional native TP/SL), `close` (full or partial `MarketDecrease`),
+ * and `tpsl` (`LimitDecrease` / `StopLossDecrease`).
  */
 import { parseDecimal } from "@upb/core/decimal";
 import type { UnixMs } from "@upb/core/model/amount";
@@ -17,15 +17,23 @@ import {
   GMSOL_STORE_PROGRAM_ID,
   GMTRADE_MARKET_DECIMALS,
   GMTRADE_MIN_EXECUTION_LAMPORTS,
-  GMTRADE_ORDER_KIND_MARKET_DECREASE,
+  GMTRADE_ORDER_KIND_LIMIT_DECREASE,
+  GMTRADE_ORDER_KIND_LIMIT_INCREASE,
   GMTRADE_ORDER_KIND_MARKET_INCREASE,
-  GMTRADE_SWAP_TYPE_NO_SWAP,
+  GMTRADE_ORDER_KIND_STOP_LOSS_DECREASE,
   GMTRADE_USDC_MINT,
 } from "@upb/solana/perps/gmtrade-state";
 import type { Address, Ix, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
 import { validatePerpsOrder } from "./guardrails";
+import {
+  buildGmtradeCloseOrTpsl,
+  buildGmtradeTriggerDecreaseIxs,
+  computeGmtradeAcceptablePrice,
+  parseGmtradeUnitPrice,
+} from "./order-build-gmtrade-tpsl";
 import type { PerpsOrderBuildRequest, PerpsOrderReview } from "./order-types";
+import { validateLimitAndTpsl } from "./tpsl-guardrails";
 import type { PerpsGuardrailConfig } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
@@ -36,19 +44,6 @@ function parseUsdRaw(text: string | undefined): bigint | null {
   if (text === undefined) return null;
   const res = parseDecimal(text.trim(), 6, "refuse");
   return res.ok && res.value > 0n ? res.value : null;
-}
-
-/** Scales USD price string to GMTrade unit-price (`u128` at `20 - indexTokenDecimals`) with ±1% slip. */
-function computeAcceptableUnitPrice(
-  markPriceUsd: string,
-  indexTokenDecimals: number,
-  slipUp: boolean,
-): bigint | null {
-  const unitScale = GMTRADE_MARKET_DECIMALS - indexTokenDecimals;
-  if (unitScale < 0 || unitScale > 20) return null;
-  const parsed = parseDecimal(markPriceUsd.trim(), unitScale, "truncate");
-  if (!parsed.ok || parsed.value <= 0n) return null;
-  return slipUp ? (parsed.value * 101n) / 100n : (parsed.value * 99n) / 100n;
 }
 
 export async function buildGmtradeInstructions(params: {
@@ -116,6 +111,7 @@ export async function buildGmtradeInstructions(params: {
   }
   const indexDecimals = indexMintAcc.data[SPL_MINT_DECIMALS_OFFSET] ?? 9;
   const nonce32 = random(32);
+  const ctx = { walletAddr, marketMeta, indexDecimals, isLong, isCollateralLong, random };
 
   if (req.action === "open") {
     if (req.collateralUsd === undefined || req.leverage === undefined) {
@@ -135,25 +131,46 @@ export async function buildGmtradeInstructions(params: {
     );
     if (!checked.ok) throw new ApiError("policy_refused", checked.reason, { code: checked.code });
 
+    const orderType = req.orderType ?? "market";
+    const tpsl = validateLimitAndTpsl({
+      side: req.side,
+      orderType,
+      markPriceUsd: live.markPriceUsd,
+      entryPriceUsd: checked.preview.entryPriceUsd,
+      estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
+      sizeUsd: checked.preview.sizeUsd,
+      limitPriceUsd: req.limitPriceUsd,
+      takeProfitPriceUsd: req.takeProfitPriceUsd,
+      stopLossPriceUsd: req.stopLossPriceUsd,
+    });
+    if (!tpsl.ok) throw new ApiError("bad_request", tpsl.reason, { code: tpsl.code });
+
     const sizeUsdE20 = parseDecimal(checked.preview.sizeUsd, GMTRADE_MARKET_DECIMALS, "truncate");
     const collateralRaw = parseUsdRaw(checked.preview.collateralUsd);
-    const acceptablePrice = computeAcceptableUnitPrice(live.markPriceUsd, indexDecimals, isLong);
+    const isLimit = orderType === "limit" && tpsl.limitPriceUsd !== null;
+    const triggerPrice = isLimit ? parseGmtradeUnitPrice(tpsl.limitPriceUsd, indexDecimals) : null;
+    const acceptablePrice = computeGmtradeAcceptablePrice(
+      tpsl.limitPriceUsd ?? live.markPriceUsd,
+      indexDecimals,
+      isLong,
+    );
     if (
       !sizeUsdE20.ok ||
       sizeUsdE20.value <= 0n ||
       collateralRaw === null ||
-      acceptablePrice === null
+      acceptablePrice === null ||
+      (isLimit && triggerPrice === null)
     ) {
       throw new ApiError("bad_request", "Invalid GMTrade order amounts");
     }
 
-    const venueIxs = await buildGmtradeMarketOrderIxs({
+    const baseIxs = await buildGmtradeMarketOrderIxs({
       owner: walletAddr,
       marketMeta,
       collateralMint: GMTRADE_USDC_MINT,
       nonce32,
       orderParams: {
-        kind: GMTRADE_ORDER_KIND_MARKET_INCREASE,
+        kind: isLimit ? GMTRADE_ORDER_KIND_LIMIT_INCREASE : GMTRADE_ORDER_KIND_MARKET_INCREASE,
         decreaseSwapType: null,
         executionLamports: GMTRADE_MIN_EXECUTION_LAMPORTS,
         initialCollateralDeltaAmount: collateralRaw,
@@ -161,12 +178,35 @@ export async function buildGmtradeInstructions(params: {
         isLong,
         isCollateralLong,
         minOutput: 0n,
+        triggerPrice,
         acceptablePrice,
         shouldUnwrapNativeToken: false,
       },
       needsPrepareUser: userAcc === null,
       needsPreparePosition: posAcc === null,
     });
+
+    const venueIxs: Ix[] = [...baseIxs];
+    if (tpsl.takeProfitPriceUsd !== null) {
+      venueIxs.push(
+        ...(await buildGmtradeTriggerDecreaseIxs(ctx, {
+          kind: GMTRADE_ORDER_KIND_LIMIT_DECREASE,
+          triggerPriceUsd: tpsl.takeProfitPriceUsd,
+          sizeUsdE20: sizeUsdE20.value,
+          needsPrepareUser: false,
+        })),
+      );
+    }
+    if (tpsl.stopLossPriceUsd !== null) {
+      venueIxs.push(
+        ...(await buildGmtradeTriggerDecreaseIxs(ctx, {
+          kind: GMTRADE_ORDER_KIND_STOP_LOSS_DECREASE,
+          triggerPriceUsd: tpsl.stopLossPriceUsd,
+          sizeUsdE20: sizeUsdE20.value,
+          needsPrepareUser: false,
+        })),
+      );
+    }
 
     return {
       venueIxs,
@@ -175,65 +215,38 @@ export async function buildGmtradeInstructions(params: {
         action: "open",
         symbol: symbolUpper,
         side: req.side,
+        orderType,
+        limitPriceUsd: tpsl.limitPriceUsd,
+        takeProfitPriceUsd: tpsl.takeProfitPriceUsd,
+        stopLossPriceUsd: tpsl.stopLossPriceUsd,
+        estTakeProfitUsd: tpsl.estTakeProfitUsd,
+        estStopLossUsd: tpsl.estStopLossUsd,
+        riskRewardRatio: tpsl.riskRewardRatio,
         collateralUsd: checked.preview.collateralUsd,
         sizeUsd: checked.preview.sizeUsd,
         sizeBase: null,
         leverage: req.leverage,
-        entryPriceUsd: checked.preview.entryPriceUsd,
+        entryPriceUsd: tpsl.effectiveEntryPriceUsd,
         estFeeUsd: checked.preview.estFeeUsd,
         estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
-        summary: `GMTrade ${req.side} ${symbolUpper} ${req.leverage}x ($${checked.preview.sizeUsd})`,
+        summary: isLimit
+          ? `GMTrade Limit ${req.side} ${symbolUpper} ${req.leverage}x @ $${tpsl.limitPriceUsd}`
+          : `GMTrade ${req.side} ${symbolUpper} ${req.leverage}x ($${checked.preview.sizeUsd})`,
       },
     };
   }
 
-  // Close entire on-chain GMTrade position
   const existing = posAcc !== null ? decodeGmtradePosition(posAcc.data) : null;
   if (existing === null || existing.sizeInUsdE20 <= 0n) {
     throw new ApiError("not_found", `No open GMTrade ${req.side} ${symbolUpper} position found`);
   }
-  const acceptablePrice = computeAcceptableUnitPrice(live.markPriceUsd, indexDecimals, !isLong);
-  if (acceptablePrice === null) {
-    throw new ApiError("upstream_unavailable", "Invalid GMTrade mark price");
-  }
-
-  const venueIxs = await buildGmtradeMarketOrderIxs({
-    owner: walletAddr,
-    marketMeta,
-    collateralMint: GMTRADE_USDC_MINT,
-    nonce32,
-    orderParams: {
-      kind: GMTRADE_ORDER_KIND_MARKET_DECREASE,
-      decreaseSwapType: GMTRADE_SWAP_TYPE_NO_SWAP,
-      executionLamports: GMTRADE_MIN_EXECUTION_LAMPORTS,
-      // Full close: pass 0n so the keeper returns all net remaining collateral after PnL & fees.
-      initialCollateralDeltaAmount: 0n,
-      sizeDeltaValueE20: existing.sizeInUsdE20,
-      isLong,
-      isCollateralLong,
-      minOutput: 0n,
-      acceptablePrice,
-      shouldUnwrapNativeToken: false,
-    },
+  return buildGmtradeCloseOrTpsl({
+    ctx,
+    req,
+    symbolUpper,
+    markPriceUsd: live.markPriceUsd,
+    existing,
     needsPrepareUser: userAcc === null,
-    needsPreparePosition: false,
+    nonce32,
   });
-
-  return {
-    venueIxs,
-    review: {
-      venue: "gmtrade",
-      action: "close",
-      symbol: symbolUpper,
-      side: req.side,
-      collateralUsd: null,
-      sizeUsd: null,
-      sizeBase: null,
-      leverage: null,
-      entryPriceUsd: live.markPriceUsd,
-      estFeeUsd: null,
-      estLiquidationPriceUsd: null,
-      summary: `Close GMTrade ${req.side} ${symbolUpper} position`,
-    },
-  };
 }

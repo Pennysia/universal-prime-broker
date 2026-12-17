@@ -7,9 +7,10 @@
 import type { UnixMs } from "@upb/core/model/amount";
 import type { BulkPreparedMarketOrder } from "@upb/solana/perps/bulk";
 import type { PacificaSignedMessage } from "@upb/solana/perps/pacifica";
+import type { PerpsOrderType, PerpsTimeInForce } from "./tpsl-guardrails";
 import type { PerpsSide, PerpsVenueId } from "./types";
 
-export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw";
+export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw" | "tpsl" | "cancel";
 export type PerpsOrderKind = "message" | "transaction";
 export type PerpsOrderStatus = "built" | "submitted" | "filled" | "failed";
 export type PerpsExecutionMode = "standard" | "mev_protect";
@@ -19,9 +20,18 @@ export interface PerpsOrderBuildRequest {
   readonly action: PerpsOrderAction;
   readonly symbol: string;
   readonly side?: PerpsSide;
+  readonly orderType?: PerpsOrderType;
+  readonly limitPriceUsd?: string;
+  readonly tif?: PerpsTimeInForce;
+  readonly takeProfitPriceUsd?: string;
+  readonly stopLossPriceUsd?: string;
   readonly collateralUsd?: string;
   readonly leverage?: number;
   readonly sizeBase?: string;
+  /** Optional partial close percentage in basis points (100..10000; 10000 = full close). */
+  readonly closeRatioBps?: number;
+  /** Exchange order id when cancelling a resting limit order (`action: "cancel"`). */
+  readonly venueOrderId?: string;
   readonly isolated?: boolean;
   readonly executionMode?: PerpsExecutionMode;
   readonly wallet: string;
@@ -32,6 +42,13 @@ export interface PerpsOrderReview {
   readonly action: PerpsOrderAction;
   readonly symbol: string;
   readonly side: PerpsSide | null;
+  readonly orderType?: PerpsOrderType;
+  readonly limitPriceUsd?: string | null;
+  readonly takeProfitPriceUsd?: string | null;
+  readonly stopLossPriceUsd?: string | null;
+  readonly estTakeProfitUsd?: string | null;
+  readonly estStopLossUsd?: string | null;
+  readonly riskRewardRatio?: string | null;
   readonly collateralUsd: string | null;
   readonly sizeUsd: string | null;
   readonly sizeBase: string | null;

@@ -66,6 +66,20 @@ export async function buildJupiterPerpsInstructions(params: {
   }
 
   if (req.action === "open") {
+    if (req.orderType === "limit") {
+      throw new ApiError(
+        "policy_refused",
+        "Jupiter Perps executes Market keeper opens; switch to Pacifica, Bulk, or GMTrade for Limit orders",
+        { code: "limit_unsupported_on_venue" },
+      );
+    }
+    if (req.takeProfitPriceUsd || req.stopLossPriceUsd) {
+      throw new ApiError(
+        "policy_refused",
+        "Jupiter Perps open requests do not bundle TP/SL; switch to Pacifica or GMTrade for native TP/SL",
+        { code: "tpsl_unsupported_on_venue" },
+      );
+    }
     if (req.side === undefined || req.collateralUsd === undefined || req.leverage === undefined) {
       throw new ApiError("bad_request", "open requires side, collateralUsd, and leverage");
     }
@@ -123,21 +137,31 @@ export async function buildJupiterPerpsInstructions(params: {
   }
 
   if (req.side === undefined) throw new ApiError("bad_request", "close requires side");
+  const ratioBps = BigInt(req.closeRatioBps ?? 10_000);
   const priceSlippage =
     req.side === "long" ? (mark6.value * 99n) / 100n : (mark6.value * 101n) / 100n;
   let jupiterMinimumOut: bigint | null = null;
-  if (req.side === "long" && rpc !== undefined) {
-    const posPda = await deriveJupiterPosition(walletAddr, jupMarket, "long");
+  let partialSizeUsd = 0n;
+  let partialColUsd = 0n;
+  if (rpc !== undefined && (req.side === "long" || ratioBps < 10_000n)) {
+    const posPda = await deriveJupiterPosition(walletAddr, jupMarket, req.side);
     const [posAcc] = await rpc.getMultipleAccounts([posPda]).catch(() => [null]);
     const decoded = posAcc != null ? decodeJupiterPositionAccount(posAcc.data) : null;
     if (decoded !== null) {
-      jupiterMinimumOut = jupiterCloseMinOut(
-        decoded,
-        priceSlippage,
-        BigInt(Math.floor(now / 1000)),
-      );
+      if (ratioBps < 10_000n) {
+        partialSizeUsd = (decoded.sizeUsdE6 * ratioBps) / 10_000n;
+        partialColUsd = (decoded.collateralUsdE6 * ratioBps) / 10_000n;
+      }
+      if (req.side === "long" && ratioBps >= 10_000n) {
+        jupiterMinimumOut = jupiterCloseMinOut(
+          decoded,
+          priceSlippage,
+          BigInt(Math.floor(now / 1000)),
+        );
+      }
     }
   }
+  const entirePosition = ratioBps >= 10_000n || partialSizeUsd <= 0n;
   const ownerUsdcAta = await deriveAta(walletAddr, JUPITER_USDC_MINT, TOKEN_PROGRAM);
   const { ix } = await createDecreasePositionMarketRequestIx({
     owner: walletAddr,
@@ -146,7 +170,8 @@ export async function buildJupiterPerpsInstructions(params: {
     priceSlippage,
     jupiterMinimumOut,
     counter: randomU64(random),
-    entirePosition: true,
+    entirePosition,
+    ...(entirePosition ? {} : { sizeUsdDelta: partialSizeUsd, collateralUsdDelta: partialColUsd }),
   });
   return {
     venueIxs: [

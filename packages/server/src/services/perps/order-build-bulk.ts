@@ -6,18 +6,9 @@
 import { parseDecimal, toDecimalString } from "@upb/core/decimal";
 import type { UnixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
-import { TOKEN_PROGRAM } from "@upb/solana/constants";
-import {
-  BULK_DOMAIN_MAINNET,
-  BULK_MIN_DEPOSIT_RAW,
-  BULK_USDC_MINT,
-  buildBulkMarketOrder,
-  bulkDepositIx,
-  bulkWithdrawIntentIx,
-} from "@upb/solana/perps/bulk";
-import { deriveAta } from "@upb/solana/tx/ata";
-import { createAtaIdempotent } from "@upb/solana/tx/builders";
-import type { Address, Ix } from "@upb/solana/types";
+import { BULK_DOMAIN_MAINNET, buildBulkMarketOrder } from "@upb/solana/perps/bulk";
+import { buildBulkCancelOrder, buildBulkLimitOrder } from "@upb/solana/perps/bulk-orders";
+import type { Address } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
 import { bulkBookSymbol } from "./adapters/bulk";
 import { validatePerpsOrder } from "./guardrails";
@@ -26,6 +17,7 @@ import type {
   PerpsOrderReview,
   StoredSignableMessage,
 } from "./order-types";
+import { validateLimitAndTpsl } from "./tpsl-guardrails";
 import type { PerpsGuardrailConfig } from "./types";
 import type { PerpsVenueRegistry } from "./venues";
 
@@ -78,6 +70,47 @@ export async function buildBulkMessages(params: {
   const walletAddr = req.wallet as Address;
   const nonce = BigInt(now) * 1_000_000n + randomSubMsNanos(random);
 
+  if (req.action === "cancel") {
+    const oid = req.venueOrderId?.trim();
+    if (!oid) throw new ApiError("bad_request", "cancel requires venueOrderId");
+    const prepared = buildBulkCancelOrder({
+      symbol: bulkSymbol,
+      oid,
+      nonce,
+      account: walletAddr,
+      domain: BULK_DOMAIN_MAINNET,
+    });
+    if (prepared === null) throw new ApiError("bad_request", "Cannot encode Bulk cancel order");
+    return {
+      messages: [
+        {
+          id: "m1",
+          type: "bulk_cancel_order",
+          signingBytes: prepared.base58SigningBytes,
+          signingBytesB64: Buffer.from(prepared.base58SigningBytes).toString("base64"),
+          summary: `Cancel Bulk ${bulkSymbol} order`,
+          endpoint: "/order",
+          bulkBody: { wireAction: prepared.wireAction, nonceStr: prepared.nonceStr },
+          sigMode: "base58",
+        },
+      ],
+      review: {
+        venue: "bulk",
+        action: "cancel",
+        symbol: symbolUpper,
+        side: null,
+        collateralUsd: null,
+        sizeUsd: null,
+        sizeBase: null,
+        leverage: null,
+        entryPriceUsd: null,
+        estFeeUsd: "0",
+        estLiquidationPriceUsd: null,
+        summary: `Cancel Bulk ${bulkSymbol} order`,
+      },
+    };
+  }
+
   if (req.action === "open") {
     if (req.side === undefined || req.collateralUsd === undefined || req.leverage === undefined) {
       throw new ApiError("bad_request", "open requires side, collateralUsd, and leverage");
@@ -96,36 +129,73 @@ export async function buildBulkMessages(params: {
     );
     if (!checked.ok) throw new ApiError("policy_refused", checked.reason, { code: checked.code });
 
-    const sizeE6 = parseDecimal(checked.preview.sizeUsd, 6, "truncate");
-    const markE6 = parseDecimal(market.markPriceUsd, 6, "truncate");
-    if (!sizeE6.ok || !markE6.ok || markE6.value <= 0n) {
-      throw new ApiError("upstream_unavailable", "Invalid Bulk mark price");
+    const orderType = req.orderType ?? "market";
+    const tpsl = validateLimitAndTpsl({
+      side: req.side,
+      orderType,
+      markPriceUsd: market.markPriceUsd,
+      entryPriceUsd: checked.preview.entryPriceUsd,
+      estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
+      sizeUsd: checked.preview.sizeUsd,
+      limitPriceUsd: req.limitPriceUsd,
+      takeProfitPriceUsd: req.takeProfitPriceUsd,
+      stopLossPriceUsd: req.stopLossPriceUsd,
+    });
+    if (!tpsl.ok) throw new ApiError("bad_request", tpsl.reason, { code: tpsl.code });
+    if (tpsl.takeProfitPriceUsd !== null || tpsl.stopLossPriceUsd !== null) {
+      throw new ApiError(
+        "policy_refused",
+        "Bulk supports Market and Limit orders; switch to Pacifica or GMTrade for native TP/SL",
+        { code: "tpsl_unsupported_on_venue" },
+      );
     }
-    const quantized = quantizeBulkBase(sizeE6.value, markE6.value, market.lotSize);
+
+    const sizeE6 = parseDecimal(checked.preview.sizeUsd, 6, "truncate");
+    const refPxE6 = parseDecimal(tpsl.limitPriceUsd ?? market.markPriceUsd, 6, "truncate");
+    if (!sizeE6.ok || !refPxE6.ok || refPxE6.value <= 0n) {
+      throw new ApiError("upstream_unavailable", "Invalid Bulk price");
+    }
+    const quantized = quantizeBulkBase(sizeE6.value, refPxE6.value, market.lotSize);
     const sizeBase = req.sizeBase?.trim() || quantized;
     if (sizeBase === null) {
       throw new ApiError("bad_request", `Order size is below Bulk lot size for ${bulkSymbol}`);
     }
 
-    const prepared = buildBulkMarketOrder({
-      symbol: bulkSymbol,
-      isBuy: req.side === "long",
-      size: sizeBase,
-      reduceOnly: false,
-      isolated: false,
-      slippageBps: DEFAULT_BULK_SLIPPAGE_BPS,
-      nonce,
-      account: walletAddr,
-      domain: BULK_DOMAIN_MAINNET,
-    });
-    if (prepared === null) throw new ApiError("bad_request", "Cannot encode Bulk market order");
+    const isLimit = orderType === "limit" && tpsl.limitPriceUsd !== null;
+    const prepared = isLimit
+      ? buildBulkLimitOrder({
+          symbol: bulkSymbol,
+          isBuy: req.side === "long",
+          price: tpsl.limitPriceUsd,
+          size: sizeBase,
+          tif: req.tif ?? "GTC",
+          reduceOnly: false,
+          isolated: false,
+          nonce,
+          account: walletAddr,
+          domain: BULK_DOMAIN_MAINNET,
+        })
+      : buildBulkMarketOrder({
+          symbol: bulkSymbol,
+          isBuy: req.side === "long",
+          size: sizeBase,
+          reduceOnly: false,
+          isolated: false,
+          slippageBps: DEFAULT_BULK_SLIPPAGE_BPS,
+          nonce,
+          account: walletAddr,
+          domain: BULK_DOMAIN_MAINNET,
+        });
+    if (prepared === null) throw new ApiError("bad_request", "Cannot encode Bulk order");
 
     const msg: StoredSignableMessage = {
       id: "m1",
-      type: "bulk_market_order",
+      type: isLimit ? "bulk_limit_order" : "bulk_market_order",
       signingBytes: prepared.base58SigningBytes,
       signingBytesB64: Buffer.from(prepared.base58SigningBytes).toString("base64"),
-      summary: `Open ${req.side} ${sizeBase} ${bulkSymbol} (~$${checked.preview.sizeUsd})`,
+      summary: isLimit
+        ? `Limit ${req.side} ${sizeBase} ${bulkSymbol} @ $${tpsl.limitPriceUsd}`
+        : `Open ${req.side} ${sizeBase} ${bulkSymbol} (~$${checked.preview.sizeUsd})`,
       endpoint: "/order",
       bulkBody: { wireAction: prepared.wireAction, nonceStr: prepared.nonceStr },
       sigMode: "base58",
@@ -137,14 +207,18 @@ export async function buildBulkMessages(params: {
         action: "open",
         symbol: symbolUpper,
         side: req.side,
+        orderType,
+        limitPriceUsd: tpsl.limitPriceUsd,
         collateralUsd: checked.preview.collateralUsd,
         sizeUsd: checked.preview.sizeUsd,
         sizeBase,
         leverage: req.leverage,
-        entryPriceUsd: checked.preview.entryPriceUsd,
+        entryPriceUsd: tpsl.effectiveEntryPriceUsd,
         estFeeUsd: checked.preview.estFeeUsd,
         estLiquidationPriceUsd: checked.preview.estLiquidationPriceUsd,
-        summary: `Bulk ${req.side} ${bulkSymbol} ${req.leverage}x ($${checked.preview.sizeUsd})`,
+        summary: isLimit
+          ? `Bulk Limit ${req.side} ${bulkSymbol} ${req.leverage}x @ $${tpsl.limitPriceUsd}`
+          : `Bulk ${req.side} ${bulkSymbol} ${req.leverage}x ($${checked.preview.sizeUsd})`,
       },
     };
   }
@@ -191,54 +265,6 @@ export async function buildBulkMessages(params: {
       estFeeUsd: null,
       estLiquidationPriceUsd: null,
       summary: `Close Bulk ${req.side} ${sizeBase} ${bulkSymbol}`,
-    },
-  };
-}
-
-/** Builds Bulk.trade on-chain USDC vault deposit or withdrawal-intent instructions. */
-export async function buildBulkVaultInstructions(params: {
-  readonly req: PerpsOrderBuildRequest;
-  readonly walletAddr: Address;
-}): Promise<{ venueIxs: Ix[]; review: PerpsOrderReview }> {
-  const { req, walletAddr } = params;
-  const parsed =
-    req.collateralUsd !== undefined ? parseDecimal(req.collateralUsd.trim(), 6, "refuse") : null;
-  if (parsed === null || !parsed.ok || parsed.value < BULK_MIN_DEPOSIT_RAW) {
-    throw new ApiError("bad_request", "Bulk amount must be at least 1 USDC");
-  }
-  const amountRaw = parsed.value;
-  const amt = toDecimalString(amountRaw, 6);
-  const ixs: Ix[] = [];
-  if (req.action === "withdraw") {
-    const ownerUsdcAta = await deriveAta(walletAddr, BULK_USDC_MINT, TOKEN_PROGRAM);
-    ixs.push(
-      createAtaIdempotent({
-        payer: walletAddr,
-        ata: ownerUsdcAta,
-        owner: walletAddr,
-        mint: BULK_USDC_MINT,
-        tokenProgram: TOKEN_PROGRAM,
-      }),
-    );
-    ixs.push(await bulkWithdrawIntentIx(walletAddr, amountRaw));
-  } else {
-    ixs.push(await bulkDepositIx(walletAddr, amountRaw));
-  }
-  return {
-    venueIxs: ixs,
-    review: {
-      venue: "bulk",
-      action: req.action,
-      symbol: "USDC",
-      side: null,
-      collateralUsd: amt,
-      sizeUsd: amt,
-      sizeBase: null,
-      leverage: null,
-      entryPriceUsd: null,
-      estFeeUsd: "0",
-      estLiquidationPriceUsd: null,
-      summary: `${req.action === "deposit" ? "Deposit" : "Withdraw"} $${amt} USDC on Bulk`,
     },
   };
 }

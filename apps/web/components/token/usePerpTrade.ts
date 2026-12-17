@@ -16,6 +16,7 @@ import {
   pickSelectedPerpVenue,
   subscribePerpsPreviewStream,
 } from "./perp-preview-stream";
+import type { PerpOrderType, PerpTimeInForce } from "./perp-tpsl-math";
 import {
   canExecutePerpsAction,
   type PerpsGuardrailsView,
@@ -26,7 +27,7 @@ import {
   type PerpsVenueId,
   perpSymbolFor,
 } from "./provider-groups";
-import { usePerpMarkets, usePerpPositions } from "./usePerpData";
+import { usePerpMarkets, usePerpOrderMode, usePerpPositions } from "./usePerpData";
 
 export interface PerpTradeState {
   readonly perpSymbol: string;
@@ -36,6 +37,16 @@ export interface PerpTradeState {
   readonly setLeverage: (next: number) => void;
   readonly collateralUsd: string;
   readonly setCollateralUsd: (next: string) => void;
+  readonly orderType: PerpOrderType;
+  readonly setOrderType: (next: PerpOrderType) => void;
+  readonly limitPriceUsd: string;
+  readonly setLimitPriceUsd: (next: string) => void;
+  readonly tif: PerpTimeInForce;
+  readonly setTif: (next: PerpTimeInForce) => void;
+  readonly takeProfitPriceUsd: string;
+  readonly setTakeProfitPriceUsd: (next: string) => void;
+  readonly stopLossPriceUsd: string;
+  readonly setStopLossPriceUsd: (next: string) => void;
   readonly selectedVenue: PerpsVenueId | null;
   readonly setSelectedVenue: (venue: PerpsVenueId) => void;
   readonly previews: readonly PerpsPreviewItem[];
@@ -66,6 +77,7 @@ export function usePerpTrade(
 
   const [leverage, setLeverageState] = useState(LEVERAGE_MIN);
   const [collateralUsd, setCollateralUsd] = useState("");
+  const mode = usePerpOrderMode();
   const [selectedVenue, setSelectedVenue] = useState<PerpsVenueId | null>(null);
   const [previews, setPreviews] = useState<readonly PerpsPreviewItem[]>([]);
   const [refusals, setRefusals] = useState<readonly { venue: PerpsVenueId; reason: string }[]>([]);
@@ -161,12 +173,19 @@ export function usePerpTrade(
     const clean = collateralUsd.trim();
     if (busy || signer === null || active === null || !isPositiveDecimalInput(clean)) return;
     if (!canExecutePerpsAction(active.venue, "open", active)) return;
+    const tp = mode.takeProfitPriceUsd.trim();
+    const sl = mode.stopLossPriceUsd.trim();
+    const lim = mode.limitPriceUsd.trim();
     void executePerpAction(
       {
         venue: active.venue,
         action: "open",
         symbol: perpSymbol,
         side: perpSide,
+        orderType: mode.orderType,
+        ...(mode.orderType === "limit" && lim !== "" ? { limitPriceUsd: lim, tif: mode.tif } : {}),
+        ...(tp !== "" ? { takeProfitPriceUsd: tp } : {}),
+        ...(sl !== "" ? { stopLossPriceUsd: sl } : {}),
         collateralUsd: clean,
         leverage,
         executionMode,
@@ -183,6 +202,11 @@ export function usePerpTrade(
     collateralUsd,
     perpSymbol,
     perpSide,
+    mode.orderType,
+    mode.limitPriceUsd,
+    mode.tif,
+    mode.takeProfitPriceUsd,
+    mode.stopLossPriceUsd,
     leverage,
     executionMode,
     schedulePositionsRefresh,
@@ -251,6 +275,7 @@ export function usePerpTrade(
     setLeverage,
     collateralUsd,
     setCollateralUsd,
+    ...mode,
     selectedVenue,
     setSelectedVenue,
     previews,

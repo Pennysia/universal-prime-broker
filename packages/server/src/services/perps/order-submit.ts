@@ -209,8 +209,10 @@ export async function submitPerpsOrder(
       }
     }
 
-    const finalStatus: "submitted" | "filled" =
-      ticket.action === "open" || ticket.action === "close" ? "filled" : "submitted";
+    const isImmediateFill =
+      (ticket.action === "open" || ticket.action === "close") &&
+      ticket.review.orderType !== "limit";
+    const finalStatus: "submitted" | "filled" = isImmediateFill ? "filled" : "submitted";
     // Off-chain message signatures are not Solana transaction hashes; keep `signature: null`
     // so UI renders `venueOrderId` rather than a 404 Solscan link.
     deps.store.complete(orderId, {

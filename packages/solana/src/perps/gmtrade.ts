@@ -18,8 +18,11 @@ import {
   deriveGmtradeUserAddress,
   GMSOL_DEFAULT_STORE,
   GMSOL_STORE_PROGRAM_ID,
+  type GMTRADE_ORDER_KIND_LIMIT_DECREASE,
+  GMTRADE_ORDER_KIND_LIMIT_INCREASE,
   type GMTRADE_ORDER_KIND_MARKET_DECREASE,
   GMTRADE_ORDER_KIND_MARKET_INCREASE,
+  type GMTRADE_ORDER_KIND_STOP_LOSS_DECREASE,
   type GmtradeMarketMeta,
 } from "./gmtrade-state";
 
@@ -28,10 +31,15 @@ const DISC_PREPARE_USER = new Uint8Array([190, 173, 143, 193, 139, 80, 231, 133]
 const DISC_PREPARE_POSITION = new Uint8Array([178, 215, 55, 90, 137, 15, 108, 15]);
 const DISC_CREATE_ORDER_V2 = new Uint8Array([200, 157, 3, 182, 3, 164, 162, 240]);
 
+export type GmtradeOrderKind =
+  | typeof GMTRADE_ORDER_KIND_MARKET_INCREASE
+  | typeof GMTRADE_ORDER_KIND_MARKET_DECREASE
+  | typeof GMTRADE_ORDER_KIND_LIMIT_INCREASE
+  | typeof GMTRADE_ORDER_KIND_LIMIT_DECREASE
+  | typeof GMTRADE_ORDER_KIND_STOP_LOSS_DECREASE;
+
 export interface GmtradeOrderParams {
-  readonly kind:
-    | typeof GMTRADE_ORDER_KIND_MARKET_INCREASE
-    | typeof GMTRADE_ORDER_KIND_MARKET_DECREASE;
+  readonly kind: GmtradeOrderKind;
   readonly decreaseSwapType: number | null;
   readonly executionLamports: bigint;
   readonly initialCollateralDeltaAmount: bigint;
@@ -39,6 +47,7 @@ export interface GmtradeOrderParams {
   readonly isLong: boolean;
   readonly isCollateralLong: boolean;
   readonly minOutput: bigint | null;
+  readonly triggerPrice?: bigint | null;
   readonly acceptablePrice: bigint | null;
   readonly shouldUnwrapNativeToken: boolean;
 }
@@ -78,7 +87,9 @@ export function encodeGmtradeOrderParams(p: GmtradeOrderParams): Uint8Array {
     p.minOutput === null
       ? new Uint8Array([0])
       : concatBytes([new Uint8Array([1]), u128le(p.minOutput)]),
-    new Uint8Array([0]), // trigger_price = None
+    p.triggerPrice === undefined || p.triggerPrice === null
+      ? new Uint8Array([0])
+      : concatBytes([new Uint8Array([1]), u128le(p.triggerPrice)]),
     p.acceptablePrice === null
       ? new Uint8Array([0])
       : concatBytes([new Uint8Array([1]), u128le(p.acceptablePrice)]),
@@ -141,7 +152,9 @@ export async function buildGmtradeMarketOrderIxs(params: {
 }): Promise<readonly Ix[]> {
   const { owner, marketMeta, collateralMint, nonce32, orderParams } = params;
   const store = marketMeta.store;
-  const isIncrease = orderParams.kind === GMTRADE_ORDER_KIND_MARKET_INCREASE;
+  const isIncrease =
+    orderParams.kind === GMTRADE_ORDER_KIND_MARKET_INCREASE ||
+    orderParams.kind === GMTRADE_ORDER_KIND_LIMIT_INCREASE;
   const [market, user, position, order, eventAuthority] = await Promise.all([
     deriveGmtradeMarketAddress(marketMeta.marketTokenMint, store),
     deriveGmtradeUserAddress(owner, store),

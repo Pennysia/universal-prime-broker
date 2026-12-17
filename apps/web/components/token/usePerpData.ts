@@ -3,6 +3,7 @@
 import type { Wallet } from "@upb/core/model/amount";
 import { useEffect, useState } from "react";
 import { clampLeverage, LEVERAGE_MIN } from "./LeverageControl";
+import type { PerpOrderType, PerpTimeInForce } from "./perp-tpsl-math";
 import {
   fetchPerpsMarketsCached,
   type PerpsAccountPayload,
@@ -10,6 +11,27 @@ import {
   type PerpsPositionItem,
   parsePositiveDecimal,
 } from "./provider-groups";
+
+/** Local state bundle for Perps order type (Market/Limit), TIF, and optional TP/SL prices. */
+export function usePerpOrderMode() {
+  const [orderType, setOrderType] = useState<PerpOrderType>("market");
+  const [limitPriceUsd, setLimitPriceUsd] = useState("");
+  const [tif, setTif] = useState<PerpTimeInForce>("GTC");
+  const [takeProfitPriceUsd, setTakeProfitPriceUsd] = useState("");
+  const [stopLossPriceUsd, setStopLossPriceUsd] = useState("");
+  return {
+    orderType,
+    setOrderType,
+    limitPriceUsd,
+    setLimitPriceUsd,
+    tif,
+    setTif,
+    takeProfitPriceUsd,
+    setTakeProfitPriceUsd,
+    stopLossPriceUsd,
+    setStopLossPriceUsd,
+  };
+}
 
 /** Loads available perp markets for a token and hydrates `?leverage=N` on mount. */
 export function usePerpMarkets(

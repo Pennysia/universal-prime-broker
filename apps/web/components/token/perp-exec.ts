@@ -13,16 +13,23 @@ import { walletErrorLine } from "../../lib/wallet/copy";
 import { WalletError, type WalletSigner } from "../../lib/wallet/signing";
 import type { PerpsPreviewResponse, PerpsSide, PerpsVenueId } from "./provider-groups";
 
-export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw";
+export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw" | "tpsl" | "cancel";
 
 export interface PerpsOrderBuildRequest {
   readonly venue: PerpsVenueId;
   readonly action: PerpsOrderAction;
   readonly symbol: string;
   readonly side?: PerpsSide;
+  readonly orderType?: "market" | "limit";
+  readonly limitPriceUsd?: string;
+  readonly tif?: "GTC" | "IOC" | "ALO";
+  readonly takeProfitPriceUsd?: string;
+  readonly stopLossPriceUsd?: string;
   readonly collateralUsd?: string;
   readonly leverage?: number;
   readonly sizeBase?: string;
+  readonly closeRatioBps?: number;
+  readonly venueOrderId?: string;
   readonly isolated?: boolean;
   readonly executionMode?: "standard" | "mev_protect";
   readonly wallet: string;

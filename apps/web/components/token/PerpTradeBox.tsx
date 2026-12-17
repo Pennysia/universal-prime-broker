@@ -12,19 +12,24 @@ import { cx } from "../../lib/ui/cx";
 import type { PerpsCexEdge } from "../markets/types";
 import styles from "./BuyBox.module.css";
 import { PerpExecBanner, PerpPositionsList } from "./PerpExecStatus";
+import { PerpMarginWell } from "./PerpMarginWell";
+import { PerpOrderControls } from "./PerpOrderControls";
 import { PerpPreviewDetails } from "./PerpPreviewDetails";
 import type { PerpExecState } from "./perp-exec";
 import {
+  computeClientTpsl,
+  type PerpOrderType,
+  type PerpTimeInForce,
+  venueSupportsOrderMode,
+} from "./perp-tpsl-math";
+import {
   canExecutePerpsAction,
-  formatDecimalUsd,
   type PerpsGuardrailsView,
   type PerpsPositionItem,
   type PerpsPreviewItem,
   type PerpsVenueId,
   venueDisplayName,
 } from "./provider-groups";
-
-const MARGIN_PRESETS = ["25", "100", "500", "1000"] as const;
 
 export interface PerpTradeBoxProps {
   readonly symbol: string;
@@ -44,6 +49,16 @@ export interface PerpTradeBoxProps {
   readonly execState: PerpExecState;
   readonly executionMode?: ExecutionMode | undefined;
   readonly onExecutionModeChange?: ((mode: ExecutionMode) => void) | undefined;
+  readonly orderType?: PerpOrderType;
+  readonly limitPriceUsd?: string;
+  readonly tif?: PerpTimeInForce;
+  readonly takeProfitPriceUsd?: string;
+  readonly stopLossPriceUsd?: string;
+  readonly onOrderTypeChange?: (next: PerpOrderType) => void;
+  readonly onLimitPriceChange?: (next: string) => void;
+  readonly onTifChange?: (next: PerpTimeInForce) => void;
+  readonly onTakeProfitChange?: (next: string) => void;
+  readonly onStopLossChange?: (next: string) => void;
   readonly onCollateralChange: (next: string) => void;
   readonly onSelectVenue: (venue: PerpsVenueId) => void;
   readonly onConnect: () => void;
@@ -72,6 +87,16 @@ export function PerpTradeBox({
   execState,
   executionMode = "standard",
   onExecutionModeChange,
+  orderType = "market",
+  limitPriceUsd = "",
+  tif = "GTC",
+  takeProfitPriceUsd = "",
+  stopLossPriceUsd = "",
+  onOrderTypeChange,
+  onLimitPriceChange,
+  onTifChange,
+  onTakeProfitChange,
+  onStopLossChange,
   onCollateralChange,
   onSelectVenue,
   onConnect,
@@ -82,14 +107,28 @@ export function PerpTradeBox({
   onDismissExec,
 }: PerpTradeBoxProps) {
   const active = previews.find((item) => item.venue === selectedVenue) ?? previews[0] ?? null;
-  const bestExec = previews.find((item) => canExecutePerpsAction(item.venue, "open", item)) ?? null;
+  const hasTpsl = takeProfitPriceUsd.trim() !== "" || stopLossPriceUsd.trim() !== "";
+  const tpslSummary = computeClientTpsl({
+    side,
+    orderType,
+    entryPriceUsd: active?.entryPriceUsd ?? null,
+    estLiquidationPriceUsd: active?.estLiquidationPriceUsd ?? null,
+    sizeUsd: active?.sizeUsd ?? null,
+    limitPriceUsd,
+    takeProfitPriceUsd,
+    stopLossPriceUsd,
+  });
+  const venueSupportsMode = (item: PerpsPreviewItem) =>
+    canExecutePerpsAction(item.venue, "open", item) &&
+    venueSupportsOrderMode(item.venue, orderType, hasTpsl);
+  const bestExec = previews.find(venueSupportsMode) ?? null;
   const sideLabel = side === "buy" ? "Long" : "Short";
   const busy =
     execState.phase === "building" ||
     execState.phase === "signing" ||
     execState.phase === "submitting";
   const perpsPaused = guardrails !== null && !guardrails.perpsEnabled;
-  const canOpenVenue = active !== null && canExecutePerpsAction(active.venue, "open", active);
+  const canOpenVenue = active !== null && venueSupportsMode(active);
   const canDeposit =
     connected && !busy && active !== null && canExecutePerpsAction(active.venue, "deposit", active);
   const canWithdraw =
@@ -98,9 +137,11 @@ export function PerpTradeBox({
     onWithdraw !== undefined &&
     active !== null &&
     canExecutePerpsAction(active.venue, "withdraw", active);
-  const canSubmit = connected && !busy && !loading && canOpenVenue && !perpsPaused;
+  const canSubmit =
+    connected && !busy && !loading && canOpenVenue && !perpsPaused && tpslSummary.error === null;
   const canSwitchToExec = !busy && active !== null && !canOpenVenue && bestExec !== null;
 
+  const modeVerb = orderType === "limit" ? `Limit ${sideLabel}` : sideLabel;
   const ctaLabel = !connected
     ? "Sign in to trade"
     : busy
@@ -109,61 +150,43 @@ export function PerpTradeBox({
         ? "Perps execution paused"
         : active !== null
           ? canOpenVenue
-            ? `${sideLabel} ${symbol} ${leverage}x via ${venueDisplayName(active.venue)}`
+            ? `${modeVerb} ${symbol} ${leverage}x via ${venueDisplayName(active.venue)}`
             : bestExec !== null
-              ? `Switch to ${venueDisplayName(bestExec.venue)} to trade`
-              : `${venueDisplayName(active.venue)} is quote-only`
+              ? `Switch to ${venueDisplayName(bestExec.venue)} for ${hasTpsl ? "TP/SL" : orderType === "limit" ? "Limit" : "trade"}`
+              : `${venueDisplayName(active.venue)} does not support this mode`
           : loading
             ? "Quoting live perp venues…"
             : `Enter margin to ${sideLabel.toLowerCase()} ${symbol}`;
 
   return (
     <div className={styles["perpStack"]}>
+      {!hideMarginCard && onOrderTypeChange !== undefined ? (
+        <PerpOrderControls
+          side={side}
+          busy={busy}
+          refPriceUsd={active?.entryPriceUsd ?? null}
+          orderType={orderType}
+          limitPriceUsd={limitPriceUsd}
+          tif={tif}
+          takeProfitPriceUsd={takeProfitPriceUsd}
+          stopLossPriceUsd={stopLossPriceUsd}
+          tpslSummary={tpslSummary}
+          onOrderTypeChange={onOrderTypeChange}
+          onLimitPriceChange={onLimitPriceChange ?? (() => {})}
+          onTifChange={onTifChange ?? (() => {})}
+          onTakeProfitChange={onTakeProfitChange ?? (() => {})}
+          onStopLossChange={onStopLossChange ?? (() => {})}
+        />
+      ) : null}
+
       {!hideMarginCard ? (
-        <div className={styles["amount"]}>
-          <div className={styles["amountTop"]}>
-            <span>Margin (USDC)</span>
-            <span>
-              {active !== null
-                ? `Size ${formatDecimalUsd(active.sizeUsd)}`
-                : `${leverage}x notional`}
-            </span>
-          </div>
-          <div className={styles["amountMain"]}>
-            <input
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-label="USDC margin collateral"
-              className={styles["perpInput"]}
-              placeholder="0"
-              disabled={busy}
-              value={collateralUsd}
-              onChange={(e) => {
-                const next = e.target.value.replace(/[^0-9.]/g, "").slice(0, 12);
-                if (next === "" || /^\d*\.?\d*$/.test(next)) onCollateralChange(next);
-              }}
-            />
-            <span className={styles["staticToken"]}>USDC</span>
-          </div>
-          <fieldset className={styles["presetRow"]}>
-            <legend className={styles["srOnly"]}>Margin presets</legend>
-            {MARGIN_PRESETS.map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                disabled={busy}
-                className={cx(
-                  styles["presetChip"],
-                  collateralUsd === amt && styles["presetChipOn"],
-                )}
-                onClick={() => onCollateralChange(amt)}
-              >
-                ${amt === "1000" ? "1,000" : amt}
-              </button>
-            ))}
-          </fieldset>
-        </div>
+        <PerpMarginWell
+          collateralUsd={collateralUsd}
+          sizeUsd={active?.sizeUsd ?? null}
+          leverage={leverage}
+          busy={busy}
+          onCollateralChange={onCollateralChange}
+        />
       ) : null}
 
       {previews.length > 1 ? (

@@ -21,7 +21,7 @@ import { deriveAta } from "@upb/solana/tx/ata";
 import { createAtaIdempotent } from "@upb/solana/tx/builders";
 import type { Address, Ix, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
-import { buildBulkVaultInstructions } from "./order-build-bulk";
+import { buildBulkVaultInstructions } from "./order-build-bulk-vault";
 import { buildGmtradeInstructions } from "./order-build-gmtrade";
 import { buildJupiterPerpsInstructions } from "./order-build-jupiter";
 import type { PerpsOrderBuildRequest, PerpsOrderReview } from "./order-types";
@@ -83,7 +83,10 @@ export async function buildVenueInstructions(params: {
     return buildBulkVaultInstructions({ req, walletAddr });
   }
 
-  if (req.venue === "gmtrade" && (req.action === "open" || req.action === "close")) {
+  if (
+    req.venue === "gmtrade" &&
+    (req.action === "open" || req.action === "close" || req.action === "tpsl")
+  ) {
     return buildGmtradeInstructions({
       req,
       symbolUpper,
