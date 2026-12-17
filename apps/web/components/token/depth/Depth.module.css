@@ -831,6 +831,7 @@
 
 .obHealth {
   margin-left: auto;
+  flex-shrink: 0;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -995,15 +996,19 @@
 }
 
 .obFoot {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 5px;
+  min-width: 0;
   padding-top: 2px;
   font-size: 10.5px;
   color: var(--text-faint);
-  text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+}
+
+.obFoot > span:not(.obLiveDot):not(.obHealth) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
