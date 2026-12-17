@@ -39,10 +39,16 @@ function emptyTokenMarket(token: TokenInfo): TokenMarket {
     holders: null,
     liquidityUsd: null,
     buySharePct: null,
+    buyVolume24hUsd: null,
+    sellVolume24hUsd: null,
     volumeChange24hPct: null,
     sparkline7d: null,
     observedAt: null,
   };
+}
+
+function posOrNull(n: number | null | undefined): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function emptySnapshot(tokens: readonly TokenInfo[], fetchedAt: UnixMs): MarketSnapshot {
@@ -57,14 +63,29 @@ function mapToken(
   token: TokenInfo,
   item: CoinMarketItem | undefined,
   jup: JupiterTokenStats | undefined,
+  now: UnixMs,
 ): TokenMarket {
-  if (item === undefined) {
+  const cgVol = posOrNull(item?.volume24hUsd);
+  const cgMcap = posOrNull(item?.marketCapUsd);
+  // Treat a CoinGecko row with zero/missing volume AND missing 24h change (e.g. frozen/delisted ID
+  // like `drift-staked-sol`) as stale when Jupiter Token API v2 has a live on-chain price.
+  const cgDead =
+    item === undefined || (cgVol === null && item.change24hPct === null && jup?.priceUsd != null);
+
+  if (cgDead) {
     return {
       ...emptyTokenMarket(token),
+      priceUsd: jup?.priceUsd ?? item?.priceUsd ?? null,
+      change24hPct: jup?.change24hPct ?? null,
+      marketCapUsd: jup?.marketCapUsd ?? cgMcap,
+      volume24hUsd: jup?.volume24hUsd ?? null,
       holders: jup?.holders ?? null,
       liquidityUsd: jup?.liquidityUsd ?? null,
       buySharePct: jup?.buySharePct ?? null,
+      buyVolume24hUsd: jup?.buyVolume24hUsd ?? null,
+      sellVolume24hUsd: jup?.sellVolume24hUsd ?? null,
       volumeChange24hPct: jup?.volumeChange24hPct ?? null,
+      observedAt: jup?.priceUsd != null ? now : (item?.observedAt ?? null),
     };
   }
   return {
@@ -73,13 +94,15 @@ function mapToken(
     change1hPct: item.change1hPct,
     change24hPct: item.change24hPct,
     change7dPct: item.change7dPct,
-    marketCapUsd: item.marketCapUsd,
-    volume24hUsd: item.volume24hUsd,
+    marketCapUsd: cgMcap,
+    volume24hUsd: cgVol,
     high24hUsd: item.high24hUsd,
     low24hUsd: item.low24hUsd,
     holders: jup?.holders ?? null,
     liquidityUsd: jup?.liquidityUsd ?? null,
     buySharePct: jup?.buySharePct ?? null,
+    buyVolume24hUsd: jup?.buyVolume24hUsd ?? null,
+    sellVolume24hUsd: jup?.sellVolume24hUsd ?? null,
     volumeChange24hPct: jup?.volumeChange24hPct ?? null,
     sparkline7d: item.sparkline7d,
     observedAt: item.observedAt,
@@ -135,15 +158,17 @@ export function marketRoute(deps: MarketRouteDeps): Route<unknown, unknown, unkn
               : Promise.resolve(new Map<string, JupiterTokenStats>()),
           ]);
           if (!result.ok) throw new Error(`coingecko markets: ${result.reason}`);
+          const now = clock.now();
           return {
             tokens: tokens.map((token) =>
               mapToken(
                 token,
                 token.coingeckoId === null ? undefined : result.value.get(token.coingeckoId),
                 jupStats.get(token.mint),
+                now,
               ),
             ),
-            fetchedAt: clock.now(),
+            fetchedAt: now,
             source: "coingecko",
           };
         });

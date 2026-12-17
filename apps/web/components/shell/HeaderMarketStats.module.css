@@ -5,6 +5,7 @@
 }
 
 .viewport {
+  position: relative;
   width: 100%;
   min-width: 0;
   height: var(--statsbar-h);
@@ -16,17 +17,31 @@
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    #000 28px,
-    #000 calc(100% - 28px),
+    #000 56px,
+    #000 calc(100% - 36px),
     transparent 100%
   );
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    #000 28px,
-    #000 calc(100% - 28px),
+    #000 56px,
+    #000 calc(100% - 36px),
     transparent 100%
   );
+}
+
+.viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 64px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--bg) 0%, transparent 100%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
 }
 
 .viewportDragging {
@@ -132,6 +147,27 @@
 }
 
 @media (max-width: 760px) {
+  .viewport {
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 28px,
+      #000 calc(100% - 28px),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 28px,
+      #000 calc(100% - 28px),
+      transparent 100%
+    );
+  }
+
+  .viewport::before {
+    width: 32px;
+  }
+
   .list {
     gap: 26px;
     padding-right: 26px;
@@ -142,6 +178,10 @@
   .viewport {
     mask-image: none;
     -webkit-mask-image: none;
+  }
+
+  .viewport::before {
+    display: none;
   }
 
   .list {

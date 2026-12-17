@@ -293,6 +293,10 @@ const OMNI_FIXTURES: Readonly<Record<string, string>> = {
     '{"order_book_details":[{"market_id":2,"symbol":"SOL","market_type":"perp","status":"active","mark_price":"100.05","index_price":"100.05","min_initial_margin_fraction":500,"maintenance_margin_fraction":250,"taker_fee":"0.0002","open_interest_usd":"50000000","min_quote_amount":"10"}]}',
   "funding-rates":
     '{"funding_rates":[{"exchange":"lighter","market_id":2,"symbol":"SOL","rate":0.00008}]}',
+  "bullet.xyz/fapi/v1/exchangeInfo":
+    '{"symbols":[{"symbol":"SOL-USD","status":"TRADING","baseAsset":"SOL","quoteAsset":"USD","takerFeeBps":["3"],"filters":[{"filterType":"LOT_SIZE","stepSize":"0.01"}]}]}',
+  "bullet.xyz/fapi/v1/premiumIndex":
+    '[{"symbol":"SOL-USD","markPrice":"100.3","indexPrice":"100.3","lastFundingRate":"0.00032"}]',
   premiumIndex:
     '[{"symbol":"SOLUSDT","markPrice":"100.15","indexPrice":"100.15","lastFundingRate":"0.0001"}]',
   exchangeInfo:
@@ -302,14 +306,10 @@ const OMNI_FIXTURES: Readonly<Record<string, string>> = {
   "backpack.exchange/api/v1/markPrices":
     '[{"symbol":"SOL_USDC_PERP","markPrice":"100.12","indexPrice":"100.12","fundingRate":"0.0000125"}]',
   "backpack.exchange/api/v1/openInterest": '[{"symbol":"SOL_USDC_PERP","openInterest":"50000"}]',
-  "bullet.xyz/fapi/v1/exchangeInfo":
-    '{"symbols":[{"symbol":"SOL-USD","status":"TRADING","baseAsset":"SOL","quoteAsset":"USD","takerFeeBps":["3"],"filters":[{"filterType":"LOT_SIZE","stepSize":"0.01"}]}]}',
-  "bullet.xyz/fapi/v1/premiumIndex":
-    '[{"symbol":"SOL-USD","markPrice":"100.3","indexPrice":"100.3","lastFundingRate":"0.00004"}]',
   "imperial.trade/api/v1/armada/orderbook?asset=SOL":
     '{"venueReachable":true,"halt":{"halted":false},"bids":[{"price":100.28,"size":10}],"asks":[{"price":100.32,"size":10}],"stats":{"markPrice":100.3,"indexPrice":100.3,"fundingRate1hPct":0.004}}',
   "velocity.exchange/stats/markets":
-    '{"markets":[{"symbol":"SOL-PERP","baseAsset":"SOL","marketType":"perp","markPrice":100.3,"oraclePrice":100.3,"fundingRate24h":0.00096,"openInterest":{"long":10000,"short":9000},"fees":{"taker":0.0003},"limits":{"leverage":{"max":20}}}]}',
+    '{"markets":[{"symbol":"SOL-PERP","baseAsset":"SOL","marketType":"perp","markPrice":100.3,"oraclePrice":100.3,"fundingRate24h":0.004,"openInterest":{"long":10000,"short":9000},"fees":{"taker":0.0003},"limits":{"leverage":{"max":20}}}]}',
 };
 
 describe("perps/routes", () => {

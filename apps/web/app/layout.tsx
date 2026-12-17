@@ -51,8 +51,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </a>
           <AppHeader
             banner={<OpsBanner />}
-            stats={<HeaderMarketStats />}
-            primaryNav={<PrimaryNav />}
             search={
               <>
                 <GlobalSearch />
@@ -77,6 +75,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           />
         </>
       }
+      stats={<HeaderMarketStats />}
+      sidebar={<PrimaryNav variant="sidebar" />}
       footer={
         <>
           <HapticFeedback />

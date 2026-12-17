@@ -89,6 +89,8 @@ describe("GET /api/v1/market", () => {
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      buyVolume24hUsd: null,
+      sellVolume24hUsd: null,
       volumeChange24hPct: null,
       sparkline7d: [140.1, 145.2, 152.4],
       observedAt: SOL_ITEM.observedAt,
@@ -175,15 +177,30 @@ describe("GET /api/v1/market", () => {
     const parsed = parseJupiterTokenStats([
       {
         id: solMint,
+        usdPrice: 152.45,
+        mcap: 72_100_000_000,
         holderCount: 3_820_662,
         liquidity: 1_027_261_702.5,
-        stats24h: { buyVolume: 600, sellVolume: 400, volumeChange: 14.25 },
+        stats24h: {
+          buyVolume: 60_000,
+          sellVolume: 40_000,
+          volumeChange: 14.25,
+          priceChange: 5.5,
+        },
       },
       {
         id: "neg-vol",
         holderCount: 500,
         liquidity: 120_000,
-        stats24h: { buyVolume: 300, sellVolume: 700, volumeChange: -22.8 },
+        stats24h: { buyVolume: 30_000, sellVolume: 70_000, volumeChange: -22.8 },
+      },
+      {
+        id: "dust-vol",
+        usdPrice: 71.3,
+        mcap: 98_400_000,
+        holderCount: 4_237,
+        liquidity: 98_400_000,
+        stats24h: { buyVolume: 55, sellVolume: 37, volumeChange: -99.9, priceChange: 7.5 },
       },
       {
         id: "bad-numbers",
@@ -196,19 +213,50 @@ describe("GET /api/v1/market", () => {
       holders: 3_820_662,
       liquidityUsd: 1_027_261_702.5,
       buySharePct: 60,
+      buyVolume24hUsd: 60_000,
+      sellVolume24hUsd: 40_000,
       volumeChange24hPct: 14.25,
+      priceUsd: 152.45,
+      marketCapUsd: 72_100_000_000,
+      change24hPct: 5.5,
+      volume24hUsd: 100_000,
     });
     expect(parsed.get("neg-vol")).toEqual({
       holders: 500,
       liquidityUsd: 120_000,
       buySharePct: 30,
+      buyVolume24hUsd: 30_000,
+      sellVolume24hUsd: 70_000,
       volumeChange24hPct: -22.8,
+      priceUsd: null,
+      marketCapUsd: null,
+      change24hPct: null,
+      volume24hUsd: 100_000,
+    });
+    // Dust 24h DEX volume (< $10K) fails closed to buySharePct: null while preserving live price/MCap
+    expect(parsed.get("dust-vol")).toEqual({
+      holders: 4_237,
+      liquidityUsd: 98_400_000,
+      buySharePct: null,
+      buyVolume24hUsd: 55,
+      sellVolume24hUsd: 37,
+      volumeChange24hPct: -99.9,
+      priceUsd: 71.3,
+      marketCapUsd: 98_400_000,
+      change24hPct: 7.5,
+      volume24hUsd: 92,
     });
     expect(parsed.get("bad-numbers")).toEqual({
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      buyVolume24hUsd: null,
+      sellVolume24hUsd: null,
       volumeChange24hPct: null,
+      priceUsd: null,
+      marketCapUsd: null,
+      change24hPct: null,
+      volume24hUsd: null,
     });
 
     const seenHeaders: Record<string, string>[] = [];
@@ -228,7 +276,7 @@ describe("GET /api/v1/market", () => {
               id: solMint,
               holderCount: 3_820_662,
               liquidity: 1_027_261_702.5,
-              stats24h: { buyVolume: 650, sellVolume: 350, volumeChange: -8.4 },
+              stats24h: { buyVolume: 65_000, sellVolume: 35_000, volumeChange: -8.4 },
             },
           ]),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -252,8 +300,62 @@ describe("GET /api/v1/market", () => {
       holders: 3_820_662,
       liquidityUsd: 1_027_261_702.5,
       buySharePct: 65,
+      buyVolume24hUsd: 65_000,
+      sellVolume24hUsd: 35_000,
       volumeChange24hPct: -8.4,
     });
+
+    // Dead CoinGecko feed (zero volume & null 24h change, like stale dSOL) falls back to live Jupiter price/MCap.
+    const dsol = REVIEWED_TOKENS.find((t) => t.symbol === "dSOL");
+    if (dsol !== undefined && dsol.coingeckoId !== null) {
+      const deadCgId = dsol.coingeckoId;
+      const fallbackSetup = setup(
+        async () => ({
+          ok: true,
+          value: new Map([
+            [
+              deadCgId,
+              {
+                ...SOL_ITEM,
+                id: deadCgId,
+                priceUsd: 128.92,
+                change24hPct: null,
+                marketCapUsd: 294_000_000,
+                volume24hUsd: 0,
+              },
+            ],
+          ]),
+        }),
+        async () =>
+          new Map([
+            [
+              dsol.mint,
+              {
+                holders: 4_237,
+                liquidityUsd: 98_400_000,
+                buySharePct: null,
+                buyVolume24hUsd: 55,
+                sellVolume24hUsd: 37,
+                volumeChange24hPct: -99.9,
+                priceUsd: 71.3,
+                marketCapUsd: 98_400_000,
+                change24hPct: 7.57,
+                volume24hUsd: 92,
+              },
+            ],
+          ]),
+      );
+      const fbRes = await fallbackSetup.app.fetch("/api/v1/market");
+      const fbDec = decode(MarketSnapshotSchema, await fbRes.text());
+      if (!fbDec.ok) throw new Error(fbDec.issues.join("; "));
+      const fbRow = fbDec.value.tokens.find((t) => t.mint === dsol.mint);
+      expect(fbRow).toMatchObject({
+        priceUsd: 71.3,
+        change24hPct: 7.57,
+        marketCapUsd: 98_400_000,
+        buySharePct: null,
+      });
+    }
 
     // When Jupiter fails (503/network), /api/v1/market still answers 200 with CoinGecko data and null stats.
     const failingLoader = createJupiterStatsLoader({

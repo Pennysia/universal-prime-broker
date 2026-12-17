@@ -4,6 +4,8 @@ import { REVIEWED_TOKENS } from "@upb/core/tokens/reviewed";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -24,6 +26,21 @@ import { type SearchableToken, type SearchResultItem, searchCatalog } from "./se
 import { usePoolDiscovery } from "./use-pool-discovery";
 
 const DEFAULT_ENRICHED = enrichTokens(REVIEWED_TOKENS);
+
+/** Breakpoint matching `@media (max-width: 1279px)` where GlobalSearch uses the full-screen modal. */
+export const SEARCH_MOBILE_MEDIA = "(max-width: 1279px)";
+
+/** True while the active viewport renders GlobalSearch in full-screen compact modal mode. */
+export function isCompactSearchViewport(
+  matchMediaFn?: (query: string) => { readonly matches: boolean },
+): boolean {
+  const mm =
+    matchMediaFn ??
+    (typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia.bind(window)
+      : null);
+  return mm?.(SEARCH_MOBILE_MEDIA).matches ?? false;
+}
 
 function toBrowseTokens(tokens: readonly SearchableToken[]): readonly EnrichedToken[] {
   const enriched = tokens.filter((t): t is EnrichedToken => "category" in t && "sparkline24h" in t);
@@ -77,7 +94,6 @@ export function GlobalSearchView({
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(initialOpen);
   const presence = usePresence(open);
-  const [mobileModal, setMobileModal] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -86,7 +102,6 @@ export function GlobalSearchView({
     onOpen?.();
   };
   const openFromMobile = () => {
-    setMobileModal(true);
     openDropdown();
     requestAnimationFrame(() => inputRef.current?.focus());
   };
@@ -114,12 +129,33 @@ export function GlobalSearchView({
       ? (visibleItems[activeIndex] ?? null)
       : null;
 
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
-    setMobileModal(false);
     setActiveIndex(-1);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (isCompactSearchViewport()) return;
+      const target = event.target;
+      if (target instanceof Node && !formRef.current?.contains(target)) {
+        close();
+      }
+    };
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onWindowKeyDown);
+    };
+  }, [open, close]);
 
   const selectItem = (item: SearchResultItem) => {
     const mint = item.token?.mint ?? item.pool?.baseTokenMint;
@@ -181,7 +217,7 @@ export function GlobalSearchView({
       data-state={presence.mounted ? presence.state : undefined}
       onSubmit={onSubmit}
       onBlur={(event) => {
-        if (mobileModal) return;
+        if (isCompactSearchViewport()) return;
         if (!formRef.current?.contains(event.relatedTarget)) {
           setOpen(false);
           setActiveIndex(-1);

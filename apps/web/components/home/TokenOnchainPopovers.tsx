@@ -74,6 +74,14 @@ export function BuyFlowPopover({ token }: { readonly token: EnrichedToken }) {
             <span className={styles["pos"]}>Buys {buy}%</span>
             <span className={styles["neg"]}>Sells {sell}%</span>
           </div>
+          {token.buyVolume24hUsd != null && token.sellVolume24hUsd != null ? (
+            <div className={styles["statRow"]}>
+              <span className={styles["statKey"]}>24h DEX Buy / Sell</span>
+              <span className={styles["statVal"]}>
+                {formatCompact(token.buyVolume24hUsd)} / {formatCompact(token.sellVolume24hUsd)}
+              </span>
+            </div>
+          ) : null}
           <div className={styles["statRow"]}>
             <span className={styles["statKey"]}>Orderflow bias</span>
             <span className={styles["statVal"]}>{bias}</span>
@@ -81,12 +89,12 @@ export function BuyFlowPopover({ token }: { readonly token: EnrichedToken }) {
         </div>
       ) : null}
       <p className={styles["desc"]}>
-        Percentage of 24-hour on-chain swap transactions that were buys on the token&apos;s primary
-        Solana DEX pool.
+        Share of 24-hour Solana DEX swap volume (USD) that was buy-side across aggregated pools.
+        Tokens under $10K 24h DEX volume show —.
       </p>
       <div className={styles["foot"]}>
         <span>Source</span>
-        <span>GeckoTerminal on-chain pool</span>
+        <span>Jupiter Token API v2</span>
       </div>
     </>
   );
@@ -131,12 +139,12 @@ export function LiquidityPopover({ token }: { readonly token: EnrichedToken }) {
         </div>
       ) : null}
       <p className={styles["desc"]}>
-        On-chain USD reserve depth in the primary Solana liquidity pool. Deeper pools mean lower
-        price impact on large swaps.
+        Aggregated Solana on-chain USD liquidity depth. For liquid staking tokens (LSTs), this
+        includes the underlying stake-pool reserve.
       </p>
       <div className={styles["foot"]}>
         <span>Source</span>
-        <span>GeckoTerminal via CoinGecko</span>
+        <span>Jupiter Token API v2</span>
       </div>
     </>
   );
@@ -186,7 +194,7 @@ export function HoldersPopover({ token }: { readonly token: EnrichedToken }) {
       </p>
       <div className={styles["foot"]}>
         <span>Source</span>
-        <span>Solana on-chain / CoinGecko</span>
+        <span>Jupiter / Solana on-chain</span>
       </div>
     </>
   );

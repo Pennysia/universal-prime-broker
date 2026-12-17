@@ -8,12 +8,20 @@ import type { FetchFn, Secret, Timers } from "@upb/core/model/runtime";
 const JUP_TOKEN_SEARCH_URL = "https://api.jup.ag/tokens/v2/search";
 const MAX_MINTS_PER_CHUNK = 100;
 const REQUEST_TIMEOUT_MS = 3_500;
+/** Minimum 24h Solana DEX swap volume (USD) required before showing a Buy Flow percentage. */
+export const MIN_BUY_FLOW_VOLUME_USD = 10_000;
 
 export interface JupiterTokenStats {
   readonly holders: number | null;
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
+  readonly buyVolume24hUsd: number | null;
+  readonly sellVolume24hUsd: number | null;
   readonly volumeChange24hPct: number | null;
+  readonly priceUsd: number | null;
+  readonly marketCapUsd: number | null;
+  readonly change24hPct: number | null;
+  readonly volume24hUsd: number | null;
 }
 
 export type JupiterStatsLoader = (
@@ -32,6 +40,11 @@ const rec = (v: unknown): Record<string, unknown> | null =>
 
 const finiteNum = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
+
+const posNum = (v: unknown): number | null => {
+  const n = finiteNum(v);
+  return n !== null && n > 0 ? n : null;
+};
 
 const nonNegNum = (v: unknown): number | null => {
   const n = finiteNum(v);
@@ -56,14 +69,20 @@ export function parseJupiterTokenStats(json: unknown): Map<string, JupiterTokenS
     const sellVol = nonNegNum(stats24h?.["sellVolume"]);
     const totalVol = buyVol !== null && sellVol !== null ? buyVol + sellVol : 0;
     const buySharePct =
-      buyVol !== null && sellVol !== null && totalVol > 0
+      buyVol !== null && sellVol !== null && totalVol >= MIN_BUY_FLOW_VOLUME_USD
         ? Math.round((buyVol / totalVol) * 1_000) / 10
         : null;
     out.set(id, {
       holders: nonNegInt(item["holderCount"]),
-      liquidityUsd: nonNegNum(item["liquidity"]),
+      liquidityUsd: posNum(item["liquidity"]),
       buySharePct,
+      buyVolume24hUsd: buyVol !== null && totalVol > 0 ? buyVol : null,
+      sellVolume24hUsd: sellVol !== null && totalVol > 0 ? sellVol : null,
       volumeChange24hPct: finiteNum(stats24h?.["volumeChange"]),
+      priceUsd: posNum(item["usdPrice"]),
+      marketCapUsd: posNum(item["mcap"]),
+      change24hPct: finiteNum(stats24h?.["priceChange"]),
+      volume24hUsd: totalVol > 0 ? totalVol : null,
     });
   }
   return out;

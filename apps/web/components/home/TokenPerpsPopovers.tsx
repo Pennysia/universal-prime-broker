@@ -157,19 +157,31 @@ export function FundingPopover({ token }: { readonly token: EnrichedToken }) {
             <span className={styles["venueId"]}>
               <PerpsVenueLogo venue={v.venue} label={v.venueName} size={20} />
               <span className={styles["venueName"]}>{v.venueName}</span>
+              {v.isBorrowFee ? <span className={styles["venueLev"]}>Borrow</span> : null}
             </span>
             <span className={styles["venueRight"]}>
-              <span className={cx(styles["statVal"], fundingToneClass(v.fundingRateHourlyBps))}>
+              <span
+                className={cx(
+                  styles["statVal"],
+                  v.isBorrowFee ? undefined : fundingToneClass(v.fundingRateHourlyBps),
+                )}
+              >
                 {formatFundingHourlyPct(v.fundingRateHourlyBps)}
               </span>
-              <span className={styles["venueSub"]}>{formatFundingApr(v.fundingRateHourlyBps)}</span>
+              <span className={styles["venueSub"]}>
+                {v.isBorrowFee
+                  ? `${formatFundingApr(v.fundingRateHourlyBps)} borrow`
+                  : formatFundingApr(v.fundingRateHourlyBps)}
+              </span>
             </span>
           </div>
         ))}
       </div>
       <p className={styles["desc"]}>
-        Positive funding means longs pay shorts; negative means shorts pay longs. Rates vary by
-        venue.
+        Positive 2-sided funding means longs pay shorts; negative means shorts pay longs.
+        {perps.venues.some((v) => v.isBorrowFee)
+          ? " Pool borrow fees (e.g. Jupiter Perps) apply to both sides and are excluded from the 2-sided headline rate."
+          : " Rates vary by venue."}
       </p>
       <div className={styles["actions"]}>
         <Link

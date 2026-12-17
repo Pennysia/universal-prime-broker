@@ -427,7 +427,9 @@ describe("default watchlist and popup backdrop standardization", () => {
     );
     const heroCss = read("../home/HeroSpotlight.module.css");
     expect(heroCss).toContain("top: calc(var(--header-stuck-h) + 16px);");
-    expect(heroCss).toContain("width: calc(100vw / var(--zoom));");
+    expect(heroCss).toContain(
+      "width: calc((100vw / var(--zoom)) - var(--sidebar-w) - 2 * var(--content-pad));",
+    );
     expect(heroCss).toContain("padding: 0 var(--space-4);");
     for (const rel of [
       "../wallet/SignInModal.module.css",

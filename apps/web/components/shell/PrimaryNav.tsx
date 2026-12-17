@@ -12,8 +12,8 @@ import { useHeaderScroll } from "./useHeaderScroll";
 
 export interface PrimaryNavProps {
   readonly pathname?: string | null;
-  /** Render inline in the desktop header or as the fixed mobile/tablet bottom tab bar. */
-  readonly variant?: "header" | "bottom";
+  /** Render inline in the desktop header, as the desktop left icon rail, or as the mobile bottom tab bar. */
+  readonly variant?: "header" | "sidebar" | "bottom";
   /** Opens a dropdown immediately (used in unit tests). */
   readonly initialOpenMenu?: "more";
 }
@@ -55,8 +55,9 @@ function NavIcon({
 
 /**
  * Primary navigation:
- * - Desktop header (`variant="header"`): Explore, Trade (`/t/SOL`), and More (compact 2-column
- *   menu for Trade and Research & Info; clicking the plain logo returns Home), keeping Search centered.
+ * - Desktop sidebar (`variant="sidebar"`): YouTube-style borderless vertical icon rail (Home,
+ *   Explore, Trade, More) pinned below the moving stats bar to the bottom of the viewport.
+ * - Desktop header (`variant="header"`): compact horizontal links (Explore, Trade, More).
  * - Mobile/tablet footer (`variant="bottom"`): Home, Explore, Trade, More, and Profile.
  */
 export function PrimaryNav({
@@ -72,13 +73,15 @@ export function PrimaryNav({
   const tradeActive = Boolean(pathname?.startsWith("/t/"));
   const profileActive = pathname === "/profile" || pathname === "/portfolio";
   const bottom = variant === "bottom";
+  const sidebar = variant === "sidebar";
+  const showIcons = bottom || sidebar;
   const walletCtx = useContext(WalletContext);
   const signedIn = walletCtx?.auth.signedIn ?? false;
   const openSignIn = walletCtx?.auth.openSignIn ?? null;
   const navRef = useRef<HTMLElement>(null);
   const scrollHidden = useHeaderScroll(navRef, { mobileOnly: true, respectSuppress: false });
   const bottomHidden = bottom && scrollHidden;
-  const iconSize = bottom ? 22 : 15;
+  const iconSize = sidebar ? 26 : bottom ? 22 : 15;
   const iconStroke = bottom ? 1.9 : 1.8;
 
   useEffect(() => {
@@ -96,17 +99,23 @@ export function PrimaryNav({
       ref={navRef}
       className={cx(
         styles["nav"],
+        sidebar && styles["navSidebar"],
         bottom && styles["navBottom"],
         bottomHidden && styles["navBottomHidden"],
       )}
       data-hidden={bottomHidden ? "true" : undefined}
       aria-label={bottom ? "Mobile navigation" : "Primary"}
     >
-      {bottom ? (
+      {showIcons ? (
         <Link
           href="/"
           prefetch={false}
-          className={cx(styles["link"], styles["tabItem"], active === "/" && styles["linkOn"])}
+          className={cx(
+            styles["link"],
+            bottom && styles["tabItem"],
+            sidebar && styles["sideItem"],
+            active === "/" && styles["linkOn"],
+          )}
           aria-current={active === "/" ? "page" : undefined}
         >
           <span className={styles["navIcon"]} aria-hidden="true">
@@ -124,6 +133,7 @@ export function PrimaryNav({
         className={cx(
           styles["link"],
           bottom && styles["tabItem"],
+          sidebar && styles["sideItem"],
           exploreActive && styles["linkOn"],
         )}
         aria-current={exploreActive ? "page" : undefined}
@@ -133,7 +143,7 @@ export function PrimaryNav({
           }
         }}
       >
-        {bottom ? (
+        {showIcons ? (
           <span className={styles["navIcon"]} aria-hidden="true">
             <NavIcon size={iconSize} strokeWidth={iconStroke}>
               <circle cx="12" cy="12" r="9" />
@@ -147,10 +157,15 @@ export function PrimaryNav({
       <Link
         href="/t/SOL"
         prefetch={false}
-        className={cx(styles["link"], bottom && styles["tabItem"], tradeActive && styles["linkOn"])}
+        className={cx(
+          styles["link"],
+          bottom && styles["tabItem"],
+          sidebar && styles["sideItem"],
+          tradeActive && styles["linkOn"],
+        )}
         aria-current={tradeActive ? "page" : undefined}
       >
-        {bottom ? (
+        {showIcons ? (
           <span className={styles["navIcon"]} aria-hidden="true">
             <NavIcon size={iconSize} strokeWidth={iconStroke}>
               <path d="M7 7h11l-3-3M17 17H6l3 3" />
@@ -160,7 +175,12 @@ export function PrimaryNav({
         <span className={styles["navLabel"]}>Trade</span>
       </Link>
 
-      <MoreMenu pathname={pathname} bottom={bottom} initialOpen={initialOpenMenu === "more"} />
+      <MoreMenu
+        pathname={pathname}
+        bottom={bottom}
+        sidebar={sidebar}
+        initialOpen={initialOpenMenu === "more"}
+      />
 
       {bottom ? (
         signedIn ? (

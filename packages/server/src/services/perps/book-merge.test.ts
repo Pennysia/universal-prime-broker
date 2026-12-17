@@ -83,7 +83,7 @@ describe("Solana CLOB perps adapters (Bullet, Imperial, Velocity)", () => {
               symbol: "SOL-USD",
               markPrice: "54.08",
               indexPrice: "54.10",
-              lastFundingRate: "0.00005",
+              lastFundingRate: "0.0001",
             },
           ]),
           { status: 200 },
@@ -101,8 +101,20 @@ describe("Solana CLOB perps adapters (Bullet, Imperial, Velocity)", () => {
                 oraclePrice: "54.07",
                 limits: { leverage: { max: 20 } },
                 fees: { taker: 0.0002 },
-                fundingRate24h: "0.0024",
+                fundingRate24h: "0.00125",
                 openInterest: { long: "100", short: "-90" },
+              },
+              {
+                symbol: "BTC-PERP",
+                marketType: "perp",
+                status: "reduceOnly",
+                baseAsset: "BTC",
+                markPrice: "65000",
+                oraclePrice: "65000",
+                limits: { leverage: { max: 20 } },
+                fees: { taker: 0.0002 },
+                fundingRate24h: "0.00125",
+                openInterest: { long: "1", short: "0" },
               },
             ],
           }),
@@ -134,7 +146,7 @@ describe("Solana CLOB perps adapters (Bullet, Imperial, Velocity)", () => {
       symbol: "SOL",
       venue: "bullet",
       takerFeeBps: 0,
-      fundingRateHourlyBps: 0.5,
+      fundingRateHourlyBps: 0.125,
     });
 
     const vel = await loadVelocityMarkets({
@@ -143,12 +155,13 @@ describe("Solana CLOB perps adapters (Bullet, Imperial, Velocity)", () => {
       signal: sig,
       dataBaseUrl: "https://vel.test",
     });
+    expect(vel.ok && vel.markets).toHaveLength(1);
     expect(vel.ok && vel.markets[0]).toMatchObject({
       symbol: "SOL",
       venue: "velocity",
       takerFeeBps: 2,
       maxLeverage: 20,
-      fundingRateHourlyBps: 1,
+      fundingRateHourlyBps: 0.125,
     });
 
     const imp = await loadImperialMarkets({

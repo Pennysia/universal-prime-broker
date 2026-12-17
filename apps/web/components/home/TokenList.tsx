@@ -134,9 +134,6 @@ export function TokenList({
                 <span className={styles["bookmarkSlot"]} aria-hidden="true" />
                 <span className={styles["token"]}>
                   <span className={styles["tokenLead"]}>
-                    <span className={cx(styles["muted"], styles["num"], styles["rank"])}>
-                      {reverseRank ? rankTotal - idx : idx + 1}
-                    </span>
                     <TokenLogo
                       url={token.logoUrl}
                       mint={token.mint}
@@ -156,7 +153,12 @@ export function TokenList({
                   ) : null}
                   <span className={cx(styles["names"], hasSpark && styles["namesOverSpark"])}>
                     <span className={styles["symRow"]}>
-                      <span className={styles["sym"]}>{token.symbol}</span>
+                      <span className={styles["sym"]}>
+                        <span className={cx(styles["muted"], styles["num"], styles["rank"])}>
+                          {reverseRank ? rankTotal - idx : idx + 1}.
+                        </span>
+                        {token.symbol}
+                      </span>
                       {maxLev !== null ? (
                         <span
                           className={styles["levBadge"]}

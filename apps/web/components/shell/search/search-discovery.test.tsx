@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { markup } from "../../../lib/ui/testing";
 import { GlobalSearchView } from "./GlobalSearch";
+import { isCompactSearchViewport, SEARCH_MOBILE_MEDIA } from "./GlobalSearchView";
 import {
   loadVerifiedMints,
   POOL_SEARCH_CACHE_TTL_MS,
@@ -139,5 +142,17 @@ describe("GlobalSearch unlisted Solana pool lookup and CG Verified badge", () =>
     );
     expect(solHtml).toContain("CG Verified");
     expect(solHtml).not.toMatch(/ style\s*=/);
+  });
+
+  it("dismisses desktop dropdown after resizing from mobile via live viewport media query and outside pointerdown/Escape", () => {
+    expect(SEARCH_MOBILE_MEDIA).toBe("(max-width: 1279px)");
+    expect(isCompactSearchViewport((q) => ({ matches: q === SEARCH_MOBILE_MEDIA }))).toBe(true);
+    expect(isCompactSearchViewport(() => ({ matches: false }))).toBe(false);
+
+    const viewSrc = readFileSync(join(import.meta.dirname, "GlobalSearchView.tsx"), "utf8");
+    expect(viewSrc).not.toContain("setMobileModal");
+    expect(viewSrc).toContain('document.addEventListener("pointerdown", onPointerDown)');
+    expect(viewSrc).toContain('window.addEventListener("keydown", onWindowKeyDown)');
+    expect(viewSrc).toContain("if (isCompactSearchViewport()) return;");
   });
 });

@@ -19,7 +19,11 @@ export interface TokenPerpsVenueItem {
   readonly maxLeverage: number;
   readonly openInterestUsd: number | null;
   readonly fundingRateHourlyBps: number | null;
+  /** True for 1-sided pool borrow venues (e.g. Jupiter Perps) vs 2-sided peer-to-peer funding. */
+  readonly isBorrowFee?: boolean;
 }
+
+const BORROW_FEE_VENUES: ReadonlySet<PerpsVenueId> = new Set(["jupiter_perps"]);
 
 export type FundingAggregationMethod = "oi-weighted" | "venue-average" | "single-venue";
 
@@ -105,6 +109,7 @@ export function summarizePerpsForSymbol(
           maxLeverage: row.maxLeverage,
           openInterestUsd: oi,
           fundingRateHourlyBps: fr,
+          ...(BORROW_FEE_VENUES.has(row.venue) ? { isBorrowFee: true } : {}),
         });
       }
     }
@@ -122,18 +127,26 @@ export function summarizePerpsForSymbol(
   let maxLeverage = 0;
   let totalOi = 0;
   let hasAnyOi = false;
-  let weightedFrNum = 0;
-  let weightedFrDen = 0;
-  let weightedFrCount = 0;
-  let simpleFrSum = 0;
-  let simpleFrCount = 0;
-
   for (const v of venues) {
     if (v.maxLeverage > maxLeverage) maxLeverage = v.maxLeverage;
     if (v.openInterestUsd !== null) {
       hasAnyOi = true;
       totalOi += v.openInterestUsd;
     }
+  }
+
+  // Prefer genuine 2-sided funding venues for the headline funding rate so 1-sided pool borrow fees
+  // (like Jupiter Perps JLP borrow) do not distort longs-vs-shorts funding direction.
+  const twoSidedFunding = venues.filter((v) => !v.isBorrowFee && v.fundingRateHourlyBps !== null);
+  const fundingPool = twoSidedFunding.length > 0 ? twoSidedFunding : venues;
+
+  let weightedFrNum = 0;
+  let weightedFrDen = 0;
+  let weightedFrCount = 0;
+  let simpleFrSum = 0;
+  let simpleFrCount = 0;
+
+  for (const v of fundingPool) {
     if (v.fundingRateHourlyBps !== null) {
       simpleFrSum += v.fundingRateHourlyBps;
       simpleFrCount += 1;

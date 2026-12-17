@@ -108,6 +108,8 @@ export async function loadBulletMarkets(opts: {
     const mark = toPosNum(prem?.["markPrice"]);
     const index = toPosNum(prem?.["indexPrice"]) ?? mark;
     if (mark === null || index === null) continue;
+    // Bullet `/fapi/v1/premiumIndex` quotes `lastFundingRate` on Binance's 8h baseline (0.0001 = 1 bps / 8h),
+    // while Bullet settles hourly (0.00125%/hr = 0.125 bps/hr). Normalize to hourly bps.
     const fundingRaw = toFiniteNum(prem?.["lastFundingRate"]);
     const takerArr = Array.isArray(r["takerFeeBps"]) ? r["takerFeeBps"] : [];
     const takerFeeBps = toFiniteNum(takerArr[0]) ?? BULLET_DEFAULT_TAKER_BPS;
@@ -120,7 +122,7 @@ export async function loadBulletMarkets(opts: {
       markPriceUsd: cleanDec(mark),
       indexPriceUsd: cleanDec(index),
       fundingRateHourlyBps:
-        fundingRaw === null ? null : Math.round(fundingRaw * 10_000 * 100) / 100,
+        fundingRaw === null ? null : Math.round(((fundingRaw * 10_000) / 8) * 10_000) / 10_000,
       openInterestUsd: null,
       maxLeverage: 20,
       minNotionalUsd: "5",
@@ -169,6 +171,10 @@ export async function loadVelocityMarkets(opts: {
     if (typeof row !== "object" || row === null) continue;
     const r = row as Record<string, unknown>;
     if (r["marketType"] !== "perp" || typeof r["symbol"] !== "string") continue;
+    const status = typeof r["status"] === "string" ? r["status"].toLowerCase() : null;
+    if (status !== null && status !== "active" && status !== "open" && status !== "trading") {
+      continue;
+    }
     const mark = toPosNum(r["markPrice"]) ?? toPosNum(r["oraclePrice"]);
     const index = toPosNum(r["oraclePrice"]) ?? mark;
     if (mark === null || index === null) continue;
@@ -178,8 +184,10 @@ export async function loadVelocityMarkets(opts: {
     const takerDec = toFiniteNum(fees?.taker);
     const takerFeeBps =
       takerDec !== null ? Math.round(takerDec * 10_000 * 100) / 100 : VELOCITY_DEFAULT_TAKER_BPS;
-    const f24 = toFiniteNum(r["fundingRate24h"]);
-    const fundingRateHourlyBps = f24 === null ? null : Math.round((f24 / 24) * 10_000 * 100) / 100;
+    // Velocity `/stats/markets` reports `fundingRate24h` as % per hour (0.001250 = 0.00125%/hr = 0.125 bps/hr).
+    const fHourlyPct = toFiniteNum(r["fundingRate24h"]);
+    const fundingRateHourlyBps =
+      fHourlyPct === null ? null : Math.round(fHourlyPct * 100 * 10_000) / 10_000;
     const oiObj = r["openInterest"] as { long?: unknown; short?: unknown } | undefined;
     const oiBase = Math.max(
       Math.abs(toFiniteNum(oiObj?.long) ?? 0),

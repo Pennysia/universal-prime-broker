@@ -95,6 +95,8 @@ export function mergeUniverseEnriched(
       holders: null,
       liquidityUsd: null,
       buySharePct: null,
+      buyVolume24hUsd: null,
+      sellVolume24hUsd: null,
       sparkline7d,
       sparkline24h,
       observedAt: null,

@@ -38,22 +38,30 @@ export interface TokenMarketData {
   readonly holders?: number | null | undefined;
   readonly liquidityUsd?: number | null | undefined;
   readonly buySharePct?: number | null | undefined;
+  readonly buyVolume24hUsd?: number | null | undefined;
+  readonly sellVolume24hUsd?: number | null | undefined;
   readonly sparkline7d: readonly number[] | null;
   readonly observedAt: number | null;
 }
 
-export interface EnrichedToken
-  extends TokenInfo,
-    Omit<
-      TokenMarketData,
-      "mint" | "holders" | "liquidityUsd" | "buySharePct" | "volumeChange24hPct"
-    > {
+type OptMarketFields =
+  | "mint"
+  | "holders"
+  | "liquidityUsd"
+  | "buySharePct"
+  | "buyVolume24hUsd"
+  | "sellVolume24hUsd"
+  | "volumeChange24hPct";
+
+export interface EnrichedToken extends TokenInfo, Omit<TokenMarketData, OptMarketFields> {
   readonly category: TokenCategory;
   readonly categoryLabel: string;
   readonly volumeChange24hPct: number | null;
   readonly holders: number | null;
   readonly liquidityUsd: number | null;
   readonly buySharePct: number | null;
+  readonly buyVolume24hUsd?: number | null;
+  readonly sellVolume24hUsd?: number | null;
   readonly sparkline24h: readonly number[] | null;
   readonly verified?: boolean;
   readonly launchpad?: LaunchpadToken | null;
@@ -102,6 +110,8 @@ export function enrichTokens(
       holders: market?.holders ?? null,
       liquidityUsd: market?.liquidityUsd ?? null,
       buySharePct: market?.buySharePct ?? null,
+      buyVolume24hUsd: market?.buyVolume24hUsd ?? null,
+      sellVolume24hUsd: market?.sellVolume24hUsd ?? null,
       sparkline7d,
       sparkline24h,
       observedAt: market?.observedAt ?? null,
@@ -135,32 +145,27 @@ const COMPACT_UNITS: readonly (readonly [number, string])[] = [
   [1e3, "K"],
 ];
 
-/** Formats a large USD figure into compact notation ($1.42B, $84.2M, $320K). */
-export function formatCompact(n: number | null | undefined): string {
+function formatScaled(n: number | null | undefined, prefix: string, countMode: boolean): string {
   if (!isFiniteNum(n)) return "—";
   const sign = n < 0 ? "−" : "";
   const abs = Math.abs(n);
   for (const [divisor, suffix] of COMPACT_UNITS) {
     if (abs < divisor) continue;
     const scaled = abs / divisor;
-    return `${sign}$${scaled.toFixed(scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2)}${suffix}`;
+    const digits = scaled >= 100 ? 0 : countMode || scaled >= 10 ? 1 : 2;
+    return `${sign}${prefix}${scaled.toFixed(digits)}${suffix}`;
   }
-  return `${sign}$${abs.toFixed(abs >= 100 ? 0 : 2)}`;
+  return countMode
+    ? `${sign}${Math.round(abs).toLocaleString("en-US")}`
+    : `${sign}${prefix}${abs.toFixed(abs >= 100 ? 0 : 2)}`;
 }
 
+/** Formats a large USD figure into compact notation ($1.42B, $84.2M, $320K). */
+export const formatCompact = (n: number | null | undefined): string => formatScaled(n, "$", false);
+
 /** Formats a non-currency count into compact notation (3.8M, 248K, 31.6K, 834, or —). */
-export function formatCompactCount(n: number | null | undefined): string {
-  if (!isFiniteNum(n)) return "—";
-  const sign = n < 0 ? "−" : "";
-  const abs = Math.abs(n);
-  for (const [divisor, suffix] of COMPACT_UNITS) {
-    if (abs < divisor) continue;
-    const scaled = abs / divisor;
-    const digits = scaled >= 100 ? 0 : 1;
-    return `${sign}${scaled.toFixed(digits)}${suffix}`;
-  }
-  return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
-}
+export const formatCompactCount = (n: number | null | undefined): string =>
+  formatScaled(n, "", true);
 
 /** Formats a signed percentage change (+4.21%, -1.08%, 0.00%, or —). */
 export function formatPct(n: number | null | undefined): string {
@@ -199,14 +204,8 @@ function weightedAverageChange(tokens: readonly EnrichedToken[]): number | null 
 }
 
 function sumFinite(values: readonly (number | null)[]): number | null {
-  let sum = 0;
-  let count = 0;
-  for (const v of values) {
-    if (!isFiniteNum(v)) continue;
-    sum += v;
-    count += 1;
-  }
-  return count > 0 ? sum : null;
+  const nums = values.filter(isFiniteNum);
+  return nums.length > 0 ? nums.reduce((acc, v) => acc + v, 0) : null;
 }
 
 /** Summarizes market cap, 24h volume, and non-stable breadth across a token set. */

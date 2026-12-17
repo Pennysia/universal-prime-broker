@@ -158,6 +158,81 @@
   color: var(--text);
 }
 
+.navSidebar {
+  position: sticky;
+  top: var(--header-stuck-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: calc((100vh / var(--zoom)) - var(--header-stuck-h));
+  padding: 12px 10px 16px;
+  background: var(--bg);
+  transition:
+    top 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(html[data-header-hidden="true"]) .navSidebar {
+  top: 0;
+  height: calc(100vh / var(--zoom));
+}
+
+.anchorSidebar {
+  display: flex;
+  width: 100%;
+}
+
+.sideItem {
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: auto;
+  min-height: 68px;
+  padding: 12px 4px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: var(--weight-medium);
+  line-height: 1.15;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.sideItem.linkOn {
+  color: var(--text);
+  font-weight: var(--weight-bold);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sideItem:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+}
+
+.sideItem.dropBtnOpen {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sideItem[aria-expanded="true"]::after {
+  left: 100%;
+  right: auto;
+  top: -8px;
+  bottom: -8px;
+  width: 16px;
+  height: auto;
+}
+
+.sideItem .navLabel {
+  max-width: 100%;
+  text-align: center;
+}
+
 @media (max-width: 1279px) {
   .nav {
     gap: 18px;
@@ -248,6 +323,7 @@
   .dropBtn,
   .chev,
   .item,
+  .navSidebar,
   .navBottom {
     transition: none;
   }

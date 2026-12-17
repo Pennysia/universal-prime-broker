@@ -672,8 +672,17 @@
 .stickyBarStuck {
   margin: 0 calc(var(--gutter) * -1);
   padding: 6px var(--gutter);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow-1);
+}
+
+.stickyBarStuck::after {
+  content: "";
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .barLeft {

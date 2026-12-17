@@ -16,6 +16,8 @@ export interface MoreMenuProps {
   readonly pathname?: string | null;
   /** Render as a bottom-footer tab whose menu opens as a draggable modal/bottom sheet. */
   readonly bottom?: boolean;
+  /** Render as a desktop sidebar icon-above-label item whose menu opens to the right. */
+  readonly sidebar?: boolean;
   /** Opens the menu immediately (used in unit tests). */
   readonly initialOpen?: boolean;
 }
@@ -66,7 +68,12 @@ function MoreMenuSections({ onSelect }: { readonly onSelect: () => void }) {
  * Compact two-column "More" dropdown for desktop topbar, and single-column draggable modal/bottom
  * sheet (matching Sign-in & Deposit sheet behavior) when rendered in the mobile/tablet footer bar.
  */
-export function MoreMenu({ pathname, bottom = false, initialOpen = false }: MoreMenuProps = {}) {
+export function MoreMenu({
+  pathname,
+  bottom = false,
+  sidebar = false,
+  initialOpen = false,
+}: MoreMenuProps = {}) {
   const popover = usePopover({ hover: !bottom });
   const [sheetOpen, setSheetOpen] = useState(false);
   const open = bottom ? sheetOpen : popover.open;
@@ -81,7 +88,8 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
     if (bottom) setSheetOpen((prev) => !prev);
     else popover.toggle();
   };
-  const iconSize = bottom ? 22 : 15;
+  const showIcon = bottom || sidebar;
+  const iconSize = sidebar ? 26 : bottom ? 22 : 15;
   const sheetRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -161,7 +169,11 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
 
   return (
     <div
-      className={cx(navStyles["anchor"], bottom && navStyles["anchorBottom"])}
+      className={cx(
+        navStyles["anchor"],
+        bottom && navStyles["anchorBottom"],
+        sidebar && navStyles["anchorSidebar"],
+      )}
       ref={bottom ? undefined : popover.ref}
       {...(bottom ? {} : popover.hoverProps)}
     >
@@ -170,6 +182,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         className={cx(
           navStyles["dropBtn"],
           bottom && navStyles["tabItem"],
+          sidebar && navStyles["sideItem"],
           isActive && navStyles["linkOn"],
           shown && navStyles["dropBtnOpen"],
         )}
@@ -178,7 +191,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         aria-label="More"
         onClick={toggle}
       >
-        {bottom ? (
+        {showIcon ? (
           <span className={navStyles["navIcon"]} aria-hidden="true">
             <svg
               width={iconSize}
@@ -195,7 +208,7 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
         ) : null}
         <span className={navStyles["labelRow"]}>
           <span className={navStyles["navLabel"]}>More</span>
-          {!bottom ? (
+          {!showIcon ? (
             <svg
               className={cx(navStyles["chev"], shown && navStyles["chevOpen"])}
               width="12"
@@ -216,7 +229,10 @@ export function MoreMenu({ pathname, bottom = false, initialOpen = false }: More
 
       {!bottom && presence.mounted ? (
         <div
-          className={cx(menuStyles["menu"], menuStyles["menuMore"])}
+          className={cx(
+            menuStyles["menu"],
+            sidebar ? menuStyles["menuSidebar"] : menuStyles["menuMore"],
+          )}
           role="menu"
           aria-label="More"
           data-dropdown="down"

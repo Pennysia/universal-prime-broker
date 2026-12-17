@@ -45,9 +45,16 @@ const SAMPLE_PAYLOAD: PerpsMarketsPayload = {
       }),
       makeRow({
         symbol: "SOL",
-        venue: "jupiter_perps",
+        venue: "pacifica",
         openInterestUsd: "50000000",
         fundingRateHourlyBps: 0.2,
+        maxLeverage: 20,
+      }),
+      makeRow({
+        symbol: "SOL",
+        venue: "jupiter_perps",
+        openInterestUsd: "50000000",
+        fundingRateHourlyBps: 0.9,
         maxLeverage: 250,
       }),
       makeRow({
@@ -100,11 +107,18 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     const sol = summarizePerpsForSymbol("SOL", SAMPLE_PAYLOAD.marketsBySymbol);
     expect(sol).not.toBeNull();
     expect(sol?.maxLeverage).toBe(250);
-    expect(sol?.totalOpenInterestUsd).toBe(250_000_000);
-    // OI-weighted: (200M*0.1 + 50M*0.2) / 250M = 0.12 bps/h (Aster omitted OI doesn't skew weighted average)
+    expect(sol?.totalOpenInterestUsd).toBe(300_000_000);
+    // OI-weighted over 2-sided venues only: (200M*0.1 + 50M*0.2) / 250M = 0.12 bps/h
+    // (Jupiter Perps 1-sided borrow fee & Aster omitted OI do not skew 2-sided funding)
     expect(sol?.fundingRateHourlyBps).toBeCloseTo(0.12, 6);
     expect(sol?.fundingMethod).toBe("oi-weighted");
-    expect(sol?.venues.map((v) => v.venue)).toEqual(["hyperliquid", "jupiter_perps", "aster"]);
+    expect(sol?.venues.map((v) => v.venue)).toEqual([
+      "hyperliquid",
+      "jupiter_perps",
+      "pacifica",
+      "aster",
+    ]);
+    expect(sol?.venues.find((v) => v.venue === "jupiter_perps")?.isBorrowFee).toBe(true);
 
     // BONK merges KBONK + BONK venues
     const bonk = summarizePerpsForSymbol("BONK", SAMPLE_PAYLOAD.marketsBySymbol);
@@ -157,7 +171,7 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     expect(listHtml.indexOf(">Liquidity<")).toBeLessThan(listHtml.indexOf(">OI<"));
     expect(listHtml).toContain(">250x<");
     expect(listHtml.indexOf(">250x<")).toBeLessThan(listHtml.indexOf('alt="Verified"'));
-    expect(listHtml).toContain("$250M");
+    expect(listHtml).toContain("$300M");
     expect(listHtml).toContain("+0.0012%");
     expect(listHtml).not.toMatch(/ style\s*=/);
 
@@ -183,13 +197,12 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     const revHtml = markup(
       <TokenList tokens={rev} totalCount={enriched.length} sort={{ key: "rank", dir: "desc" }} />,
     );
-    expect(revHtml).toContain(`>${enriched.length}<`);
-    expect(revHtml).not.toContain(`>${enriched.length}.<`);
+    expect(revHtml).toContain(`>${enriched.length}.</span>${rev[0]?.symbol}`);
 
     // Hover popovers display per-venue OI & Funding breakdowns
     const oiPop = markup(<OpenInterestPopover token={sol} />);
     expect(oiPop).toContain("SOL-PERP Open Interest");
-    expect(oiPop).toContain("$250M");
+    expect(oiPop).toContain("$300M");
     expect(oiPop).toContain("Hyperliquid");
     expect(oiPop).toContain("Jupiter Perps");
     expect(oiPop).toContain("Up to 250x");
@@ -200,5 +213,6 @@ describe("token-perps aggregation, formatting, and UI integration", () => {
     expect(fundingPop).toContain("+10.5% APR");
     expect(fundingPop).toContain("Hyperliquid");
     expect(fundingPop).toContain("Jupiter Perps");
+    expect(fundingPop).toContain("Borrow");
   });
 });

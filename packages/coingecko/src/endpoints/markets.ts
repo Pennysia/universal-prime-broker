@@ -67,10 +67,6 @@ function positiveFinite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function nonNegativeFinite(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
 function parseSparkline(value: unknown): number[] | null {
   const prices = record(value)?.["price"];
   if (!Array.isArray(prices) || prices.length < 2 || prices.length > MAX_SPARKLINE_POINTS) {
@@ -113,8 +109,8 @@ export function parseMarkets(json: unknown): Map<string, CoinMarketItem> | null 
       change1hPct: finiteNumber(rec["price_change_percentage_1h_in_currency"]),
       change24hPct,
       change7dPct: finiteNumber(rec["price_change_percentage_7d_in_currency"]),
-      marketCapUsd: nonNegativeFinite(rec["market_cap"]),
-      volume24hUsd: nonNegativeFinite(rec["total_volume"]),
+      marketCapUsd: positiveFinite(rec["market_cap"]),
+      volume24hUsd: positiveFinite(rec["total_volume"]),
       high24hUsd: positiveFinite(rec["high_24h"]),
       low24hUsd: positiveFinite(rec["low_24h"]),
       sparkline7d: parseSparkline(rec["sparkline_in_7d"]),

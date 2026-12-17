@@ -67,11 +67,6 @@ const pos = (v: unknown): number | null => {
   return n !== null && n > 0 ? n : null;
 };
 
-const nonNeg = (v: unknown): number | null => {
-  const n = num(v);
-  return n !== null && n >= 0 ? n : null;
-};
-
 function parseSparkline(v: unknown): number[] | null {
   const prices = rec(v)?.["price"];
   if (!Array.isArray(prices) || prices.length < 2 || prices.length > MAX_SPARKLINE_POINTS) {
@@ -165,9 +160,9 @@ export function parseSolanaEcosystem(json: unknown): EcosystemCoin[] | null {
       change24hPct:
         num(c["price_change_percentage_24h_in_currency"]) ?? num(c["price_change_percentage_24h"]),
       change7dPct: num(c["price_change_percentage_7d_in_currency"]),
-      marketCapUsd: nonNeg(c["market_cap"]),
+      marketCapUsd: pos(c["market_cap"]),
       marketCapRank: pos(c["market_cap_rank"]),
-      volume24hUsd: nonNeg(c["total_volume"]),
+      volume24hUsd: pos(c["total_volume"]),
       high24hUsd: pos(c["high_24h"]),
       low24hUsd: pos(c["low_24h"]),
       sparkline7d: parseSparkline(c["sparkline_in_7d"]),

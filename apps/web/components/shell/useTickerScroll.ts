@@ -2,6 +2,7 @@
 
 import {
   type DragEvent,
+  type FocusEvent,
   type MouseEvent,
   type PointerEvent,
   type RefObject,
@@ -26,26 +27,29 @@ export function wrapTickerOffset(offset: number, loopWidth: number): number {
   return mod < 0 ? mod + loopWidth : mod;
 }
 
-interface TickerState {
-  anim: Animation | null;
-  loopW: number;
-  dur: number;
-  offsetPx: number;
-  hovering: boolean;
-  focused: boolean;
-  reducedMotion: boolean;
-  wheelTimer: number | null;
-  inertiaRaf: number;
-  pointerId: number | null;
-  locked: "none" | "x" | "y";
-  moved: boolean;
-  startX: number;
-  startY: number;
-  startOffset: number;
-  lastX: number;
-  lastTime: number;
-  velocity: number;
+function createTickerState() {
+  return {
+    anim: null as Animation | null,
+    loopW: 0,
+    dur: 0,
+    offsetPx: 0,
+    hovering: false,
+    focused: false,
+    reducedMotion: false,
+    wheelTimer: null as number | null,
+    inertiaRaf: 0,
+    pointerId: null as number | null,
+    locked: "none" as "none" | "x" | "y",
+    moved: false,
+    startX: 0,
+    startY: 0,
+    startOffset: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+  };
 }
+type TickerState = ReturnType<typeof createTickerState>;
 
 function readOffset(s: TickerState): number {
   if (s.anim === null || s.loopW <= 0 || s.dur <= 0) return s.offsetPx;
@@ -77,6 +81,12 @@ function syncPlay(s: TickerState): void {
   }
 }
 
+function isPointInside(el: HTMLElement | null, x: number, y: number): boolean {
+  if (el === null) return false;
+  const r = el.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
 function stopInertia(s: TickerState): void {
   if (s.inertiaRaf === 0) return;
   window.cancelAnimationFrame(s.inertiaRaf);
@@ -93,26 +103,7 @@ export function useTickerScroll(
   enabled: boolean,
 ) {
   const [dragging, setDragging] = useState(false);
-  const stRef = useRef<TickerState>({
-    anim: null,
-    loopW: 0,
-    dur: 0,
-    offsetPx: 0,
-    hovering: false,
-    focused: false,
-    reducedMotion: false,
-    wheelTimer: null,
-    inertiaRaf: 0,
-    pointerId: null,
-    locked: "none",
-    moved: false,
-    startX: 0,
-    startY: 0,
-    startOffset: 0,
-    lastX: 0,
-    lastTime: 0,
-    velocity: 0,
-  });
+  const stRef = useRef<TickerState>(createTickerState());
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
@@ -166,10 +157,8 @@ export function useTickerScroll(
 
     return () => {
       stopInertia(s);
-      if (s.wheelTimer !== null) {
-        window.clearTimeout(s.wheelTimer);
-        s.wheelTimer = null;
-      }
+      if (s.wheelTimer !== null) window.clearTimeout(s.wheelTimer);
+      s.wheelTimer = null;
       ro?.disconnect();
       mq.removeEventListener("change", onMotion);
       window.removeEventListener("resize", build);
@@ -232,8 +221,14 @@ export function useTickerScroll(
     s.pointerId = null;
     s.locked = "none";
     setDragging(false);
-    if (viewportRef.current?.hasPointerCapture(e.pointerId)) {
-      viewportRef.current.releasePointerCapture(e.pointerId);
+    const vp = viewportRef.current;
+    if (vp?.hasPointerCapture(e.pointerId)) vp.releasePointerCapture(e.pointerId);
+    if (e.pointerType !== "mouse" || !isPointInside(vp, e.clientX, e.clientY)) s.hovering = false;
+    if (wasX) {
+      s.focused = false;
+      if (document.activeElement instanceof HTMLElement && vp?.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
     }
     if (!wasX || performance.now() - s.lastTime >= 80 || Math.abs(s.velocity) <= MIN_VEL) {
       syncPlay(s);
@@ -286,7 +281,10 @@ export function useTickerScroll(
         }
       },
       onMouseLeave: () => setFlag("hovering", false),
-      onFocus: () => setFlag("focused", true),
+      onFocus: (e: FocusEvent<HTMLDivElement>) => {
+        if (e.target instanceof Element && e.target.matches(":focus-visible"))
+          setFlag("focused", true);
+      },
       onBlur: () => setFlag("focused", false),
       onPointerDown,
       onPointerMove,

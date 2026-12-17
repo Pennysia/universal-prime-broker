@@ -5,6 +5,7 @@ import { markup } from "../../lib/ui/testing";
 import { AppHeader } from "./AppHeader";
 import { HeaderMarketStats } from "./HeaderMarketStats";
 import { PrimaryNav } from "./PrimaryNav";
+import { PublicChrome } from "./PublicChrome";
 import { nextStatsVisible, STATS_HIDE_Y, STATS_SHOW_Y } from "./useHeaderScroll";
 import { wrapTickerOffset } from "./useTickerScroll";
 
@@ -110,6 +111,8 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     );
     expect(downBlock).not.toContain("setPointerCapture");
     expect(tickerSrc).toContain("onDragStart");
+    expect(tickerSrc).toContain(":focus-visible");
+    expect(tickerSrc).toContain("isPointInside");
   });
 
   it("renders PrimaryNav desktop header (Explore, Trade, More) and 5-tab mobile footer (Home, Explore, Trade, More, Profile)", () => {
@@ -198,6 +201,71 @@ describe("Navbar stats, primary/bottom navigation, and dropdown positioning", ()
     expect(markup(<PrimaryNav pathname="/category/stablecoin" />)).toContain('aria-current="page"');
     expect(markup(<PrimaryNav pathname="/new-tokens" />)).toContain('aria-current="page"');
     expect(markup(<PrimaryNav pathname="/t/SOL" />)).toContain(">Explore<");
+
+    const sidebarHtml = markup(
+      <PrimaryNav pathname="/explore" variant="sidebar" initialOpenMenu="more" />,
+    );
+    for (const s of [
+      "navSidebar",
+      "sideItem",
+      'href="/"',
+      ">Home<",
+      'href="/explore"',
+      ">Explore<",
+      'href="/t/SOL"',
+      ">Trade<",
+      ">More<",
+      "menuSidebar",
+      'href="/perps"',
+      'href="/compare"',
+      'href="/faq"',
+      'width="26"',
+    ]) {
+      expect(sidebarHtml).toContain(s);
+    }
+    expect(sidebarHtml.indexOf(">Home<")).toBeLessThan(sidebarHtml.indexOf(">Explore<"));
+    expect(sidebarHtml.indexOf(">Explore<")).toBeLessThan(sidebarHtml.indexOf(">Trade<"));
+    expect(sidebarHtml.indexOf(">Trade<")).toBeLessThan(sidebarHtml.indexOf(">More<"));
+    expect(sidebarHtml).not.toContain("m6 9 6 6 6-6");
+    expect((sidebarHtml.match(/navIcon/g) ?? []).length).toBe(4);
+    expect(sidebarHtml).not.toMatch(/ style\s*=/);
+
+    const layoutSrc = readShell("../../app/layout.tsx");
+    expect(layoutSrc).toContain('sidebar={<PrimaryNav variant="sidebar" />}');
+    expect(layoutSrc).toContain("stats={<HeaderMarketStats />}");
+    expect(layoutSrc).not.toContain("primaryNav={<PrimaryNav");
+    const chromeCss = readShell("./PublicChrome.module.css");
+    expect(chromeCss).toContain("width: var(--sidebar-w);");
+    expect(chromeCss).not.toContain("border-right");
+    const statsCss = readShell("./HeaderMarketStats.module.css");
+    expect(statsCss).toContain("backdrop-filter: blur(4px);");
+
+    const homeChrome = markup(
+      <PublicChrome
+        pathname="/"
+        header={<header />}
+        stats={<span>Live Ticker</span>}
+        sidebar={<nav />}
+        footer={<footer />}
+      >
+        <main />
+      </PublicChrome>,
+    );
+    expect(homeChrome).toContain("Live Ticker");
+    expect(homeChrome).not.toContain("contentCompact");
+    const exploreChrome = markup(
+      <PublicChrome
+        pathname="/explore"
+        header={<header />}
+        stats={<span>Live Ticker</span>}
+        sidebar={<nav />}
+        footer={<footer />}
+      >
+        <main />
+      </PublicChrome>,
+    );
+    expect(exploreChrome).not.toContain("Live Ticker");
+    expect(exploreChrome).toContain("contentCompact");
   });
 
   it("hides topbar border-bottom at page top, prevents overscroll bounce, and anchors dropdowns to live height tokens", () => {
