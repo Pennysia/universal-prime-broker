@@ -15,7 +15,7 @@ import {
   type PerpsAccountPositionWire,
   type PerpsAccountWire,
 } from "./perps-account-api";
-import { closePerpPosition } from "./perps-close";
+import { closePerpPosition, updatePerpPositionTpsl } from "./perps-close";
 import { createPerpLiqAlert, type PushSubscriptionWire } from "./perps-liq-alert";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
@@ -87,17 +87,42 @@ export function PortfolioPerpsSection({
     }
   };
 
-  const handleClosePosition = async (pos: PerpsAccountPositionWire) => {
+  const handleClosePosition = async (pos: PerpsAccountPositionWire, closeRatioBps = 10_000) => {
     if (signer === null) return;
     const key = positionKey(pos);
     setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase: "building" } }));
     const res = await closePerpPosition({
       position: pos,
       signer,
+      closeRatioBps,
       fetchFn,
       onPhase: (phase) => setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase } })),
     });
     if (res.ok) {
+      setCloseMap((prev) => ({
+        ...prev,
+        [key]: { kind: "done", signature: res.signature, venueOrderId: res.venueOrderId },
+      }));
+      onRetry?.();
+    } else {
+      setCloseMap((prev) => ({ ...prev, [key]: { kind: "error", message: res.message } }));
+    }
+  };
+
+  const handleSaveTpsl = async (pos: PerpsAccountPositionWire, tpUsd: string, slUsd: string) => {
+    if (signer === null) return;
+    const key = positionKey(pos);
+    setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase: "building" } }));
+    const res = await updatePerpPositionTpsl({
+      position: pos,
+      takeProfitPriceUsd: tpUsd,
+      stopLossPriceUsd: slUsd,
+      signer,
+      fetchFn,
+      onPhase: (phase) => setCloseMap((prev) => ({ ...prev, [key]: { kind: "busy", phase } })),
+    });
+    if (res.ok) {
+      setAlertToast({ kind: "ok", message: `Updated TP/SL for ${pos.symbol}-PERP.` });
       setCloseMap((prev) => ({
         ...prev,
         [key]: { kind: "done", signature: res.signature, venueOrderId: res.venueOrderId },
@@ -252,7 +277,8 @@ export function PortfolioPerpsSection({
                     position={pos}
                     canClose={signer !== null}
                     closeState={closeMap[key]}
-                    onClose={(target) => void handleClosePosition(target)}
+                    onClose={(target, ratioBps) => void handleClosePosition(target, ratioBps)}
+                    onSaveTpsl={(target, tp, sl) => void handleSaveTpsl(target, tp, sl)}
                     alertState={alertMap[key]}
                     onAlertLiq={(target) => void handleLiqAlert(target)}
                   />

@@ -7,6 +7,7 @@ import { txUrl } from "../../lib/ui/links";
 import { canExecutePerpsAction } from "../token/provider-groups";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
+import { LiqHealthCell, PerpRowRiskControls } from "./PortfolioPerpRiskControls";
 import {
   formatSignedUsdDecimal,
   formatUsdDecimal,
@@ -53,17 +54,19 @@ export interface PortfolioPerpRowProps {
   readonly position: PerpsAccountPositionWire;
   readonly canClose: boolean;
   readonly closeState: RowCloseState | undefined;
-  readonly onClose: (pos: PerpsAccountPositionWire) => void;
+  readonly onClose: (pos: PerpsAccountPositionWire, ratioBps?: number) => void;
+  readonly onSaveTpsl?: (pos: PerpsAccountPositionWire, tpUsd: string, slUsd: string) => void;
   readonly alertState?: RowAlertState | undefined;
   readonly onAlertLiq?: ((pos: PerpsAccountPositionWire) => void) | undefined;
 }
 
-/** Single perpetual position row with non-custodial Close, 1-click Liq Alert, and Manage/Trade. */
+/** Single perpetual position row with SVG Liq Health, Partial Close, Edit TP/SL, and Liq Alert. */
 export function PortfolioPerpRow({
   position,
   canClose,
   closeState,
   onClose,
+  onSaveTpsl,
   alertState,
   onAlertLiq,
 }: PortfolioPerpRowProps) {
@@ -105,7 +108,9 @@ export function PortfolioPerpRow({
       <td className={cx(styles["numeric"], pnlToneClass(position.fundingUsd))}>
         {formatSignedUsdDecimal(position.fundingUsd)}
       </td>
-      <td className={styles["numeric"]}>{formatUsdDecimal(position.liquidationPriceUsd)}</td>
+      <td className={styles["numeric"]}>
+        <LiqHealthCell position={position} />
+      </td>
       <td className={styles["numeric"]}>
         <div className={styles["actionStack"]}>
           <div className={styles["actionCell"]}>
@@ -131,7 +136,7 @@ export function PortfolioPerpRow({
                     ? `Close ${position.symbol}-PERP via ${venueName}`
                     : "Reconnect wallet to sign a close order"
               }
-              onClick={() => onClose(position)}
+              onClick={() => onClose(position, 10_000)}
             >
               {busy ? phaseLabel(closeState.phase) : "Close"}
             </button>
@@ -139,6 +144,15 @@ export function PortfolioPerpRow({
               Manage / Trade →
             </Link>
           </div>
+          {venueSupportsClose ? (
+            <PerpRowRiskControls
+              position={position}
+              canSign={canSubmitClose}
+              busy={busy}
+              onPartialClose={(target, ratioBps) => onClose(target, ratioBps)}
+              {...(onSaveTpsl !== undefined ? { onSaveTpsl } : {})}
+            />
+          ) : null}
           {alertState?.kind === "done" ? (
             <span className={styles["closeOk"]} role="status">
               Alert set: {alertState.plan.symbol} {alertState.plan.direction}{" "}

@@ -854,3 +854,106 @@
     padding: var(--space-2) var(--space-3);
   }
 }
+
+.liqCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.liqBarWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.liqSvg {
+  width: 56px;
+  height: 5px;
+  display: block;
+}
+
+.liqTrack {
+  fill: var(--border);
+}
+
+.liqFillSafe {
+  fill: var(--positive);
+  color: var(--positive);
+}
+
+.liqFillWarn {
+  fill: var(--warn);
+  color: var(--warn);
+}
+
+.liqFillDanger {
+  fill: var(--negative);
+  color: var(--negative);
+}
+
+.liqPct {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.riskControls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.partialRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.partialBtn {
+  min-height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.partialBtn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.partialBtnOn {
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--positive);
+  border-radius: 6px;
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.tpslInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tpslMiniInput {
+  width: 72px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}

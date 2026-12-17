@@ -11,6 +11,7 @@ import type { WalletState } from "../../lib/wallet/store";
 import { useWallet, useWalletAuth, useWalletStore } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
 import { useDeposit } from "../account/DepositProvider";
+import { OpenLimitOrdersCard } from "../account/OpenLimitOrdersCard";
 import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
 import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
@@ -261,6 +262,11 @@ export function PortfolioView({
           </div>
         ) : activeTab === "orders" && connectedAddress !== null ? (
           <div id="portfolio-panel-orders" role="tabpanel" aria-labelledby="portfolio-tab-orders">
+            <OpenLimitOrdersCard
+              wallet={connectedAddress}
+              signer={walletStore.signer()}
+              fetchFn={fetchFn}
+            />
             <PortfolioOrdersTable wallet={connectedAddress} />
           </div>
         ) : (

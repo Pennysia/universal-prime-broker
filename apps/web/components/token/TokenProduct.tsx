@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { rankedOffers } from "../../lib/trade/offers";
 import { cx } from "../../lib/ui/cx";
+import { OpenLimitOrdersCard } from "../account/OpenLimitOrdersCard";
 import { OrderProgress } from "../trade/OrderProgress";
 import { Receipt } from "../trade/Receipt";
 import { BuyBox } from "./BuyBox";
@@ -109,10 +110,13 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
       {vm.event?.phase === "done" && vm.event.order.receipt && (
         <Receipt row={vm.event.order.receipt.row} bookMarketOut={vm.startedMarketOut} />
       )}
+      {wallet.status === "connected" && wallet.address !== null ? (
+        <OpenLimitOrdersCard wallet={wallet.address} signer={vm.signer} filterMint={token.mint} />
+      ) : null}
       {!vm.event && (
         <p className={styles["ordersEmpty"]}>
-          No active {token.symbol} order in this session.{" "}
-          <Link href="/portfolio" className={styles["ordersLink"]}>
+          No active {token.symbol} swap in this session.{" "}
+          <Link href="/profile?tab=orders" className={styles["ordersLink"]}>
             View order history &amp; positions →
           </Link>
         </p>

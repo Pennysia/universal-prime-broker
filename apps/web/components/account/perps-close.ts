@@ -6,6 +6,7 @@
 import { decodeBase64, encodeBase64 } from "@upb/core/contract/transaction";
 import { unixMs } from "@upb/core/model/amount";
 import { WalletError, type WalletSigner } from "../../lib/wallet/signing";
+import { scaleBaseSizeByBps } from "./perp-risk-math";
 import type { PerpsAccountPositionWire, PerpsAccountVenueId } from "./perps-account-api";
 
 export type PerpsClosePhase = "building" | "signing" | "submitting";
@@ -59,6 +60,8 @@ export type ClosePerpResult =
 export interface ClosePerpPositionParams {
   readonly position: PerpsAccountPositionWire;
   readonly signer: WalletSigner;
+  /** Optional partial close percentage in bps (2500=25%, 5000=50%, 7500=75%, 10000=100%). */
+  readonly closeRatioBps?: number;
   readonly fetchFn?: typeof fetch;
   readonly onPhase?: (phase: PerpsClosePhase) => void;
 }
@@ -93,13 +96,13 @@ function mapWalletFailure(error: unknown): string {
   return error instanceof Error ? error.message : "Could not sign close order.";
 }
 
-/** Builds, signs (message or transaction), and submits a reduce-only close order for a position. */
-export async function closePerpPosition({
-  position,
-  signer,
-  fetchFn = defaultFetch,
-  onPhase,
-}: ClosePerpPositionParams): Promise<ClosePerpResult> {
+async function runPerpsOrderPayload(params: {
+  readonly buildBody: Record<string, unknown>;
+  readonly signer: WalletSigner;
+  readonly fetchFn: typeof fetch;
+  readonly onPhase?: ((phase: PerpsClosePhase) => void) | undefined;
+}): Promise<ClosePerpResult> {
+  const { buildBody, signer, fetchFn, onPhase } = params;
   onPhase?.("building");
 
   let built: PerpsOrderBuildWire;
@@ -107,26 +110,18 @@ export async function closePerpPosition({
     const res = await fetchFn("/api/v1/perps/orders/build", {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({
-        venue: position.venue,
-        action: "close",
-        symbol: position.symbol,
-        side: position.side,
-        sizeBase: position.sizeBase,
-        isolated: position.isolated,
-        wallet: signer.address,
-      }),
+      body: JSON.stringify(buildBody),
     });
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok || typeof body !== "object" || body === null || !("orderId" in body)) {
       return {
         ok: false,
-        message: readErrorMessage(body, "Could not prepare close order right now."),
+        message: readErrorMessage(body, "Could not prepare perps order right now."),
       };
     }
     built = body as PerpsOrderBuildWire;
   } catch {
-    return { ok: false, message: "Could not reach the server to prepare close order." };
+    return { ok: false, message: "Could not reach the server to prepare order." };
   }
 
   onPhase?.("signing");
@@ -137,27 +132,23 @@ export async function closePerpPosition({
   try {
     if (built.kind === "message") {
       if (!Array.isArray(built.messages) || built.messages.length === 0) {
-        return { ok: false, message: "Server returned no signing messages for close order." };
+        return { ok: false, message: "Server returned no signing messages." };
       }
       const signatures: { readonly id: string; readonly signature: string }[] = [];
       for (const msg of built.messages) {
         const bytes = decodeBase64(msg.signingBytesB64);
-        if (bytes === null) {
-          return { ok: false, message: "Server returned invalid signing bytes." };
-        }
+        if (bytes === null) return { ok: false, message: "Server returned invalid signing bytes." };
         const sig = await signer.signMessage(bytes);
         signatures.push({ id: msg.id, signature: encodeBase64(sig) });
       }
       submitPayload = { signatures };
     } else if (built.kind === "transaction") {
       const wire = decodeBase64(built.transactionB64);
-      if (wire === null) {
-        return { ok: false, message: "Server returned an invalid transaction." };
-      }
+      if (wire === null) return { ok: false, message: "Server returned an invalid transaction." };
       const signed = await signer.signTransaction(wire, unixMs(built.expiresAt));
       submitPayload = { signedTransaction: encodeBase64(signed) };
     } else {
-      return { ok: false, message: "Unsupported close order response kind." };
+      return { ok: false, message: "Unsupported order response kind." };
     }
   } catch (err) {
     return { ok: false, message: mapWalletFailure(err) };
@@ -172,10 +163,7 @@ export async function closePerpPosition({
     });
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok || typeof body !== "object" || body === null || !("status" in body)) {
-      return {
-        ok: false,
-        message: readErrorMessage(body, "Could not submit close order."),
-      };
+      return { ok: false, message: readErrorMessage(body, "Could not submit order.") };
     }
     const submitted = body as PerpsOrderSubmitWire;
     return {
@@ -186,6 +174,62 @@ export async function closePerpPosition({
       signature: submitted.signature ?? null,
     };
   } catch {
-    return { ok: false, message: "Network error while submitting close order." };
+    return { ok: false, message: "Network error while submitting order." };
   }
+}
+
+/** Builds, signs (message or transaction), and submits a full or partial reduce-only close order. */
+export async function closePerpPosition({
+  position,
+  signer,
+  closeRatioBps = 10_000,
+  fetchFn = defaultFetch,
+  onPhase,
+}: ClosePerpPositionParams): Promise<ClosePerpResult> {
+  const scaledSize = scaleBaseSizeByBps(position.sizeBase, closeRatioBps) ?? position.sizeBase;
+  return runPerpsOrderPayload({
+    buildBody: {
+      venue: position.venue,
+      action: "close",
+      symbol: position.symbol,
+      side: position.side,
+      sizeBase: scaledSize,
+      ...(closeRatioBps < 10_000 ? { closeRatioBps } : {}),
+      isolated: position.isolated,
+      wallet: signer.address,
+    },
+    signer,
+    fetchFn,
+    onPhase,
+  });
+}
+
+/** Builds, signs, and submits native TP/SL updates for an open Pacifica or GMTrade position. */
+export async function updatePerpPositionTpsl(params: {
+  readonly position: PerpsAccountPositionWire;
+  readonly takeProfitPriceUsd?: string;
+  readonly stopLossPriceUsd?: string;
+  readonly signer: WalletSigner;
+  readonly fetchFn?: typeof fetch;
+  readonly onPhase?: (phase: PerpsClosePhase) => void;
+}): Promise<ClosePerpResult> {
+  const tp = params.takeProfitPriceUsd?.trim() ?? "";
+  const sl = params.stopLossPriceUsd?.trim() ?? "";
+  if (tp === "" && sl === "") {
+    return { ok: false, message: "Enter a Take Profit or Stop Loss USD price." };
+  }
+  return runPerpsOrderPayload({
+    buildBody: {
+      venue: params.position.venue,
+      action: "tpsl",
+      symbol: params.position.symbol,
+      side: params.position.side,
+      ...(tp !== "" ? { takeProfitPriceUsd: tp } : {}),
+      ...(sl !== "" ? { stopLossPriceUsd: sl } : {}),
+      wallet: params.signer.address,
+    },
+    signer: params.signer,
+    fetchFn: params.fetchFn ?? defaultFetch,
+    onPhase: params.onPhase,
+  });
 }
