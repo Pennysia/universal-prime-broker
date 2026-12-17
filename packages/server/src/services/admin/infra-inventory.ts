@@ -106,8 +106,20 @@ export function buildInfraIntegrations(
       active: senderOn,
       envKeys: ["SENDER_URL"],
       notes: senderOn
-        ? "SWQOS fast transaction relay enabled"
+        ? "SWQOS & Sender Max (MEV Protect) transaction relay enabled"
         : "Disabled — falling back to primary RPC",
+    },
+    {
+      id: "sanctum_gateway",
+      name: "Sanctum Gateway",
+      kind: "tx_sender",
+      authStatus: config.solana.sanctumGatewayUrl != null ? "configured" : "keyless",
+      active: config.solana.sanctumGatewayUrl != null,
+      envKeys: ["SANCTUM_GATEWAY_URL", "SANCTUM_GATEWAY_API_KEY"],
+      notes:
+        config.solana.sanctumGatewayUrl != null
+          ? "Multi-rail RPC + SWQOS + Jito failover active"
+          : "Optional failover — unset (Helius Sender + RPC handle landing)",
     },
     {
       id: "coingecko",

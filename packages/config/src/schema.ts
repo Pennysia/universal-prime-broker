@@ -13,6 +13,8 @@ export const CONFIG_KEYS = [
   "SOLANA_RPC_FALLBACK_URL",
   "SOLANA_RPC_RPS",
   "SENDER_URL",
+  "SANCTUM_GATEWAY_URL",
+  "SANCTUM_GATEWAY_API_KEY",
   "JUPITER_API_KEY",
   "ZEROX_API_KEY",
   "TITAN_API_KEY",
@@ -133,6 +135,8 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   SOLANA_RPC_FALLBACK_URL: null,
   SOLANA_RPC_RPS: null,
   SENDER_URL: "https://sender.helius-rpc.com/fast?swqos_only=true",
+  SANCTUM_GATEWAY_URL: null,
+  SANCTUM_GATEWAY_API_KEY: null,
   JUPITER_API_KEY: null,
   ZEROX_API_KEY: null,
   TITAN_API_KEY: null,
@@ -254,6 +258,8 @@ export interface Config {
     fallbackRpcUrl: SecretUrl | null;
     rpcRps: number | null;
     senderUrl: SecretUrl | null;
+    sanctumGatewayUrl?: SecretUrl | null;
+    sanctumGatewayApiKey?: Secret | null;
   };
   /** null: the provider's key is unset. */
   providers: Readonly<Record<KeyedProvider, ProviderCredential | null>>;

@@ -650,6 +650,8 @@ stops the start with a message naming the variable, never its value.
 | `SOLANA_RPC_FALLBACK_URL` | unset (no failover) | Optional secondary Solana JSON-RPC URL retried automatically on primary HTTP 429, 5xx, timeout, or unreachable; never logged |
 | `SOLANA_RPC_RPS` | unset (default safe profile) | Optional paid Solana RPC ceiling (`1`–`500` req/s); wired into `createRpc()` pacer |
 | `SENDER_URL` | `https://sender.helius-rpc.com/fast?swqos_only=true` | Helius Sender for landing, or `off` (no tip, RPC only) |
+| `SANCTUM_GATEWAY_URL` | unset (off) | Optional Sanctum Gateway JSON-RPC endpoint used as multi-rail failover when RPC and Helius Sender both fail |
+| `SANCTUM_GATEWAY_API_KEY` | unset (off) | Optional Sanctum Gateway Bearer API key (never logged) |
 | `JUPITER_API_KEY` | unset (keyless) | Optional Jupiter key for a higher rate limit |
 | `ZEROX_API_KEY` | unset (off) | Optional 0x Solana Swap API key (`0x-api-key`) |
 | `TITAN_API_KEY` | unset (off) | Optional Titan Developers Portal API key (`x-api-key`) |

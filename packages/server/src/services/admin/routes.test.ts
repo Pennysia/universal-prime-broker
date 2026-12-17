@@ -48,6 +48,7 @@ const RESOLVED_PROFILE: PlanProfile = {
 const INFRA_IDS = [
   "solana_rpc",
   "helius_sender",
+  "sanctum_gateway",
   "coingecko",
   "privy_sponsor",
   "kora_paymaster",
@@ -284,7 +285,7 @@ describe("GET /internal/admin/state inventory & zero-secret guarantee", () => {
     expect(perpsItems.map((i) => i.id)).toEqual([...ALL_PERPS_VENUE_IDS]);
     expect(perpsItems).toHaveLength(13);
     expect(infraItems.map((i) => i.id)).toEqual([...INFRA_IDS]);
-    expect(infraItems).toHaveLength(10);
+    expect(infraItems).toHaveLength(11);
 
     const byId = new Map(snap.integrations.map((i) => [i.id, i]));
     expect(byId.get("jupiter")?.authStatus).toBe("configured");
@@ -473,7 +474,7 @@ describe("admin mutations, validation, audit trail & reset", () => {
       PEER,
     );
     const snap = await decodeSnapshot(stateRes);
-    expect(snap.integrations).toHaveLength(66);
+    expect(snap.integrations).toHaveLength(67);
     expect(snap.system.internalTokenConfigured).toBe(true);
 
     const patchRes = await app.fetch(

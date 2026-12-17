@@ -3,6 +3,7 @@
  * the rent of token accounts is read from the chain on first use and cached.
  */
 import type { FetchFn } from "@upb/core/model/runtime";
+import { createSanctumGateway } from "@upb/solana/send/gateway";
 import { createSender } from "@upb/solana/send/sender";
 import { WalletDailyTracker } from "../../infra/ops/controls";
 import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "../../infra/ops/runtime-config";
@@ -52,6 +53,15 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               clock: ctx.clock,
               timers: ctx.timers,
               log: ctx.log,
+            });
+      const gatewayUrl = ctx.config.solana.sanctumGatewayUrl ?? null;
+      const gateway =
+        gatewayUrl === null
+          ? null
+          : createSanctumGateway({
+              url: gatewayUrl,
+              apiKey: ctx.config.solana.sanctumGatewayApiKey ?? null,
+              fetch: options.fetch,
             });
       const liveConfig =
         options.runtimeConfig ?? createRuntimeAdminConfig(ctx.config, { persistPath: null });
@@ -110,6 +120,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               contexts,
               rpc: ctx.rpc,
               sender,
+              gateway,
               clock: ctx.clock,
               log: ctx.log,
               onSent: () => settler.wake(),
@@ -130,6 +141,7 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
               contexts,
               rpc: ctx.rpc,
               sender,
+              gateway,
               clock: ctx.clock,
               log: ctx.log,
               onSent: () => settler.wake(),

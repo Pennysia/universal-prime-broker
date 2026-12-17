@@ -9,6 +9,7 @@
  */
 import type { ApiError } from "@upb/core/model/errors";
 import { type Broadcast, broadcast } from "@upb/solana/send/broadcast";
+import type { SanctumGateway } from "@upb/solana/send/gateway";
 import type { Sender } from "@upb/solana/send/sender";
 import type { Rpc } from "@upb/solana/types";
 import type { StoredOrder } from "../../../apis";
@@ -17,6 +18,8 @@ export interface SendDeps {
   rpc: Pick<Rpc, "sendTransaction">;
   /** null when SENDER_URL=off. */
   sender: Sender | null;
+  /** Optional Sanctum Gateway multi-rail failover when RPC & Sender both fail. */
+  gateway?: SanctumGateway | null | undefined;
 }
 
 export type SendOutcome = "sent" | "refused";

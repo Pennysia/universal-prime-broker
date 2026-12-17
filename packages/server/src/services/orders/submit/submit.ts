@@ -24,6 +24,7 @@ export interface SubmitDeps {
   store: VerifyDeps["store"] & RecheckDeps["store"];
   rpc: RecheckDeps["rpc"] & SendDeps["rpc"];
   sender: SendDeps["sender"];
+  gateway?: SendDeps["gateway"];
   contexts: RecheckDeps["contexts"];
   clock: VerifyDeps["clock"];
   log: Logger;

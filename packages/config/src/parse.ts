@@ -169,6 +169,10 @@ export function parseConfig(env: Env): Config {
   }
 
   const sender = read(env, "SENDER_URL") ?? "off";
+  const sanctumRaw = read(env, "SANCTUM_GATEWAY_URL");
+  const sanctumGatewayUrl =
+    sanctumRaw === null || sanctumRaw === "off" ? null : url("SANCTUM_GATEWAY_URL", sanctumRaw);
+  const sanctumGatewayApiKey = key("SANCTUM_GATEWAY_API_KEY", read(env, "SANCTUM_GATEWAY_API_KEY"));
   const token = key("INTERNAL_TOKEN", read(env, "INTERNAL_TOKEN"));
   if (token !== null && token.reveal().length < MIN_INTERNAL_TOKEN_LENGTH) {
     throw new ConfigError("INTERNAL_TOKEN", `must be at least ${MIN_INTERNAL_TOKEN_LENGTH} chars`);
@@ -200,6 +204,8 @@ export function parseConfig(env: Env): Config {
       fallbackRpcUrl,
       rpcRps,
       senderUrl: sender === "off" ? null : url("SENDER_URL", sender),
+      sanctumGatewayUrl,
+      sanctumGatewayApiKey,
     },
     providers: providerCredentials(env),
     server: {

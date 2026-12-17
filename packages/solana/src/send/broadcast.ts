@@ -7,6 +7,7 @@
 import { ApiError } from "@upb/core/model/errors";
 import { firstSignature } from "../rpc/send";
 import type { Rpc } from "../types";
+import type { SanctumGateway } from "./gateway";
 import type { Sender } from "./sender";
 
 export type SendOutcome = { ok: true } | { ok: false; error: ApiError };
@@ -19,6 +20,8 @@ export interface Broadcast {
   rpc: SendOutcome;
   /** null when Sender is off. */
   sender: SendOutcome | null;
+  /** null when Sanctum Gateway failover was not configured or not needed. */
+  gateway?: SendOutcome | null;
 }
 
 async function outcome(send: Promise<string>): Promise<SendOutcome> {
@@ -35,7 +38,11 @@ async function outcome(send: Promise<string>): Promise<SendOutcome> {
 }
 
 export async function broadcast(
-  deps: { rpc: Pick<Rpc, "sendTransaction">; sender: Sender | null },
+  deps: {
+    rpc: Pick<Rpc, "sendTransaction">;
+    sender: Sender | null;
+    gateway?: SanctumGateway | null | undefined;
+  },
   wire: Uint8Array,
   options?: { readonly mevProtect?: boolean },
 ): Promise<Broadcast> {
@@ -49,5 +56,17 @@ export async function broadcast(
             : deps.sender.send(wire),
         );
   const [sender, rpc] = await Promise.all([sendViaSender, outcome(deps.rpc.sendTransaction(wire))]);
-  return { signature, accepted: rpc.ok || sender?.ok === true, rpc, sender };
+  let accepted = rpc.ok || sender?.ok === true;
+  let gateway: SendOutcome | null = null;
+  if (!accepted && deps.gateway != null) {
+    gateway = await outcome(deps.gateway.send(wire));
+    accepted = gateway.ok;
+  }
+  return {
+    signature,
+    accepted,
+    rpc,
+    sender,
+    ...(gateway !== null ? { gateway } : {}),
+  };
 }
