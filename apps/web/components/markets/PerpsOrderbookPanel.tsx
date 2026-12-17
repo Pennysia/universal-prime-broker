@@ -8,6 +8,7 @@ import {
 } from "../../lib/market/useOrderbookStream";
 import { cx } from "../../lib/ui/cx";
 import {
+  OrderbookArbTrigger,
   OrderbookImbalanceBar,
   OrderbookVenueBar,
   OrderbookVenueLogo,
@@ -255,9 +256,13 @@ export function PerpsOrderbookPanel({
                       ? formatCrossedOrSpreadBps(book.spreadBps, true)
                       : `Spread ${formatCrossedOrSpreadBps(book?.spreadBps)}`}
                   </span>
-                  {arbBps !== null && arbBps > 0 ? (
-                    <Badge tone="positive">Arb +{arbBps.toFixed(1)} bps</Badge>
-                  ) : null}
+                  <OrderbookArbTrigger
+                    symbol={symbol}
+                    arbBps={arbBps}
+                    asks={rawAsks}
+                    bids={bids}
+                    className={styles["obVenueBtn"]}
+                  />
                 </span>
               </div>
               <BookRows

@@ -5,9 +5,13 @@
  * - Multi-select venue toggle bar across all 9 L2 venues with live health dots
  * - Pure SVG Bid/Ask depth imbalance ratio bar (zero inline styles)
  */
+import { useMemo, useState } from "react";
 import { cx } from "../../../lib/ui/cx";
 import { PERPS_LOGO_FILE } from "../../ui/ProviderLogo";
+import { findArbOpportunity } from "./arb-ticket-math";
+import { CrossVenueArbModal } from "./CrossVenueArbModal";
 import { ALL_L2_BOOK_VENUES, type BookVenueId, VENUE_NAME_MAP } from "./orderbook-view";
+import type { OrderbookLevel } from "./types";
 
 export interface OrderbookVenueBarProps {
   readonly selectedVenues: ReadonlySet<BookVenueId>;
@@ -114,5 +118,47 @@ export function OrderbookVenueLogo({
       decoding="async"
       className={className}
     />
+  );
+}
+
+/** Interactive `Arb +X.X bps` trigger button + Cross-Venue Basis / Arb Ticket dialog. */
+export function OrderbookArbTrigger({
+  symbol,
+  arbBps,
+  asks,
+  bids,
+  className,
+}: {
+  readonly symbol: string;
+  readonly arbBps: number | null;
+  readonly asks: readonly OrderbookLevel[];
+  readonly bids: readonly OrderbookLevel[];
+  readonly className: string | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const opp = useMemo(
+    () => (arbBps !== null && arbBps > 0 ? findArbOpportunity(asks, bids) : null),
+    [arbBps, asks, bids],
+  );
+  if (arbBps === null || arbBps <= 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        title="Open Cross-Venue Basis / Arb Ticket"
+        onClick={() => setOpen(true)}
+      >
+        Arb +{arbBps.toFixed(1)} bps ↗
+      </button>
+      {open && opp?.headline != null ? (
+        <CrossVenueArbModal
+          symbol={symbol}
+          pair={opp.headline}
+          executableFallback={opp.executablePair}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

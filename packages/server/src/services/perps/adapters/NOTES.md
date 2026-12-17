@@ -82,3 +82,19 @@ Keyless read-only market & L2 orderbook adapters verified live on **2026-12-13**
 - **Verified:** **2026-12-15**
 - **Perps:** Axiom routes perpetuals through Hyperliquid (already integrated directly via `hyperliquid`) rather than running an independent Solana perp engine.
 - **Spot:** Axiom (`axiom.trade`) is a consumer trading terminal with no official public REST quote/swap developer API (`api.axiom.trade` is session/Cloudflare-gated; unofficial community wrappers require raw private keys or session scraping, violating non-custodial signing rules). Its spot routing executes against Solana AMMs (Raydium, Orca, Meteora, PumpSwap/pump.fun) which Pennysia already quotes directly on-chain.
+
+
+## Execution Audit: Limit / TP / SL & New CLOB Venues (Verified 2026-12-17)
+
+- **Pacifica (`pacifica`):**
+  - Limit orders: `POST /api/v1/orders/create` (`type: "create_order"`, `tif: "GTC" | "IOC" | "ALO"`, optional `take_profit` & `stop_loss` objects with `stop_price` + `trigger_price_type: "mark_price"`).
+  - Position TP/SL update: `POST /api/v1/positions/tpsl` (`type: "set_position_tpsl"`).
+  - Cancel resting order: `POST /api/v1/orders/cancel` (`type: "cancel_order"`).
+- **Bulk (`bulk`):** Verified against `Bulk-trade/bulk-keychain/crates/bulk-keychain/src/{sdk_compat,types}.rs`:
+  - `TxAction::LimitOrder` (discriminant `1`, Legacy layout: `c, b, px(1e8), sz(1e8), tif(u32: GTC=0, IOC=1, ALO=2), r, i`).
+  - `TxAction::Cancel` (discriminant `3`: `c, oid(32-byte hash)`).
+- **GMTrade (`gmtrade`):** Verified against `gmsol-labs/gmx-solana/crates/programs/idls/gmsol_store.json`:
+  - `OrderKind`: `LimitIncrease = 6`, `LimitDecrease = 7` (TP), `StopLossDecrease = 8` (SL), using `Option<u128> trigger_price` in `CreateOrderParams`.
+- **Bullet (`bullet`):** Rollup `CallMessage` transactions signed with Ed25519 via `bullet-rust-sdk-wasm` + Bullet L2 deposit/onboarding; kept honest as quote + consolidated L2 venue (`PERPS_VENUE_ACTIONS.bullet = []`).
+- **Imperial (`imperial`):** Trading endpoints (`POST /api/v1/mobile/orders`) require stateful mobile JWT authentication (`POST /mobile/connect` -> `/mobile/exchange`) and Imperial vault profiles; kept honest as quote + consolidated L2 venue (`PERPS_VENUE_ACTIONS.imperial = []`).
+- **Velocity (`velocity`):** On-chain Drift-fork program (`vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P`) requiring `@velocity-exchange/sdk` subaccount initialization and Drift-layout oracle accounts; kept honest as quote + consolidated L2 venue (`PERPS_VENUE_ACTIONS.velocity = []`).

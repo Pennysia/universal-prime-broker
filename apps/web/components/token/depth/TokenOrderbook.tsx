@@ -15,7 +15,12 @@ import {
 } from "../../../lib/market/useOrderbookStream";
 import { cx } from "../../../lib/ui/cx";
 import styles from "./Depth.module.css";
-import { OrderbookImbalanceBar, OrderbookVenueBar, OrderbookVenueLogo } from "./OrderbookChrome";
+import {
+  OrderbookArbTrigger,
+  OrderbookImbalanceBar,
+  OrderbookVenueBar,
+  OrderbookVenueLogo,
+} from "./OrderbookChrome";
 import {
   type BookVenueId,
   bidImbalancePct,
@@ -222,9 +227,13 @@ export function TokenOrderbook({
                   data?.crossed,
                 )}
               </span>
-              {arbBps !== null && arbBps > 0 ? (
-                <span className={styles["obArbPill"]}>Arb +{arbBps.toFixed(1)} bps</span>
-              ) : null}
+              <OrderbookArbTrigger
+                symbol={symbol}
+                arbBps={arbBps}
+                asks={rawAsks}
+                bids={bids}
+                className={styles["obArbPill"]}
+              />
             </span>
           </div>
 
