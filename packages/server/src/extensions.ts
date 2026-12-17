@@ -33,6 +33,7 @@ import { createPerpsOrderRoutes } from "./services/perps/order-routes";
 import { createPerpsOrderbookLoader, type L2PerpsVenueId } from "./services/perps/orderbook";
 import { createPerpsPreviewStreamService } from "./services/perps/preview-stream";
 import { createPerpsRoutes } from "./services/perps/routes";
+import { L2_PERPS_VENUES } from "./services/perps/types";
 import { createPerpsVenueRegistry, PUBLIC_MAINNET_RPC_URL } from "./services/perps/venues";
 
 export { type ObservedOrders, observeOrderStore };
@@ -61,20 +62,27 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
   const { config, clock, fetch: fetchFn, log, random } = input;
   const { timers, rpc, coingecko, providers, cache } = input;
   const ext = config.extensions;
+  const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });
+  const perpsConfig = createLivePerpsConfig(liveAdmin);
+  const getAllowedL2 = (): readonly L2PerpsVenueId[] => {
+    if (!perpsConfig.perpsEnabled) return [];
+    const allowed = new Set<string>(perpsConfig.allowedVenues);
+    return L2_PERPS_VENUES.filter((v) => allowed.has(v));
+  };
   const perpsBase = { fetchFn, clock, cache, pacificaApiKey: ext.perps.pacificaApiKey };
   const perpsVenues = createPerpsVenueRegistry({ ...perpsBase, rpc });
-  const perpsBookHub = createPerpsOrderbookHub({ clock, timers, log });
+  const bookDeps = { clock, timers, log, getAllowedVenues: getAllowedL2 };
+  const perpsBookHub = createPerpsOrderbookHub(bookDeps);
   const perpsOrderbook = createPerpsOrderbookLoader({
     ...perpsBase,
+    getAllowedVenues: getAllowedL2,
     getLiveSnapshot: (sym, venue) => perpsBookHub.snapshot(sym, venue),
     getLiveVenueBook: (sym, venue) => perpsBookHub.venueBook(sym, venue),
   });
   const perpsBookStream = createPerpsBookStreamService({
+    ...bookDeps,
     hub: perpsBookHub,
     loader: perpsOrderbook,
-    clock,
-    timers,
-    log,
   });
   const perpsAccount = createPerpsAccountLoader({
     ...perpsBase,
@@ -83,9 +91,6 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     fallbackRpcUrl: PUBLIC_MAINNET_RPC_URL,
   });
   const cgExtras = coingecko as CoinGecko & Partial<CoinGeckoExtras>;
-
-  const liveAdmin = input.runtimeConfig ?? createRuntimeAdminConfig(config, { persistPath: null });
-  const perpsConfig = createLivePerpsConfig(liveAdmin);
   const listPerps = (signal?: AbortSignal) =>
     !perpsConfig.perpsEnabled || perpsConfig.allowedVenues.length === 0
       ? Promise.resolve([])

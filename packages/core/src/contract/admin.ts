@@ -32,8 +32,10 @@ export const ALL_PERPS_VENUE_IDS = [
   "backpack",
 ] as const;
 
+const NON_SOLANA_PERPS = new Set(["hyperliquid", "orderly", "lighter", "aster", "backpack"]);
+
 export const DEFAULT_PERPS_ALLOWED_VENUES = ALL_PERPS_VENUE_IDS.filter(
-  (v): v is Exclude<(typeof ALL_PERPS_VENUE_IDS)[number], "orderly"> => v !== "orderly",
+  (v) => !NON_SOLANA_PERPS.has(v),
 );
 
 export const ADMIN_POLICY_FIELDS = [

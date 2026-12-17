@@ -250,7 +250,7 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     name: "Hyperliquid",
     kind: "omnichain_perps",
     envKeys: [],
-    notes: "Keyless omnichain perps L2 orderbook & funding comparison",
+    notes: "Paused by default (non-Solana EVM); enable in Admin for multi-chain L2 & funding",
   },
   {
     id: "orderly",
@@ -264,21 +264,22 @@ export const PERPS_VENUE_META: readonly PerpsVenueMeta[] = Object.freeze([
     name: "Lighter",
     kind: "omnichain_perps",
     envKeys: [],
-    notes: "Keyless omnichain perps market & funding comparison",
+    notes:
+      "Paused by default (non-Solana zk-L2); enable in Admin for multi-chain markets & funding",
   },
   {
     id: "aster",
     name: "Aster",
     kind: "omnichain_perps",
     envKeys: [],
-    notes: "Keyless omnichain perps L2 orderbook & funding comparison",
+    notes: "Paused by default (non-Solana EVM); enable in Admin for multi-chain L2 & funding",
   },
   {
     id: "backpack",
     name: "Backpack",
     kind: "omnichain_perps",
     envKeys: [],
-    notes: "Keyless Solana-ecosystem USDC perps L2 orderbook, open interest & hourly funding",
+    notes: "Paused by default (off-chain CEX); enable in Admin for multi-chain L2 & funding",
   },
 ]);
 

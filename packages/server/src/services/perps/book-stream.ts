@@ -38,6 +38,7 @@ export interface BookStreamDeps {
   readonly clock: Clock;
   readonly timers: Timers;
   readonly log: Logger;
+  readonly getAllowedVenues?: () => readonly L2PerpsVenueId[];
   readonly maxClients?: number;
   readonly heartbeatMs?: number;
   readonly maxLifetimeMs?: number;
@@ -172,9 +173,15 @@ export function createPerpsBookStreamService(deps: BookStreamDeps): PerpsBookStr
           ) {
             return;
           }
+          const allowed = deps.getAllowedVenues?.();
+          const targets =
+            allowed === undefined
+              ? NON_WS_L2_VENUES
+              : NON_WS_L2_VENUES.filter((v) => allowed.includes(v));
+          if (targets.length === 0) return;
           restSupplementsInFlight = true;
           void loader
-            .loadRawVenues(symbol, NON_WS_L2_VENUES, pollAbort.signal)
+            .loadRawVenues(symbol, targets, pollAbort.signal)
             .then((entries) => {
               if (closed) return;
               const ts = clock.now();

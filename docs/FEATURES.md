@@ -82,7 +82,7 @@ Editable live without restarting the server (persisted atomically to `admin-over
 | `maxOrderUsd` | Max Single Order (USD) | Uncapped (`OPS_MAX_ORDER_USD`) | Optional per-order USD notional limit. |
 | `walletDailyUsd` | Wallet 24h Notional Cap (USD) | Uncapped (`OPS_WALLET_DAILY_USD`) | Optional rolling 24-hour per-wallet USD cap. |
 | `perpsEnabled` | Perps Trading Enabled | `false` (`PERPS_ENABLED`) | Master toggle for perps execution previews and order builders. |
-| `perpsAllowedVenues` | Allowed Perps Venues | All active venues (`PERPS_ALLOWED_VENUES`) | Allowlist of active perps venues surfaced for quotes and execution. |
+| `perpsAllowedVenues` | Allowed Perps Venues | Solana-native venues (`PERPS_ALLOWED_VENUES`) | Allowlist of active perps venues (non-Solana venues stay paused until enabled for multi-chain). |
 | `perpsMaxLeverage` | Perps Max Leverage Cap | `20x` (`PERPS_MAX_LEVERAGE`) | Global ceiling on allowed perps leverage (`1`–`500x`). |
 | `perpsMaxNotionalUsd` | Perps Max Order Notional (USD) | `$100,000` (`PERPS_MAX_NOTIONAL_USD`) | Per-order maximum notional USD cap for perps. |
 | `gaslessEnabled` | Kora Gasless Enabled | `false` (`GASLESS_ENABLED`) | Enables Kora gasless fee-payer sponsorship on Solana transactions. |

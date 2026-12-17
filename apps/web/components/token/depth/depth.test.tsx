@@ -248,13 +248,12 @@ describe("MultiRangeChart and TokenOrderbook", () => {
     expect(openHtml).toContain("Total SOL");
     expect(openHtml).toContain("Pacifica + Phoenix L2");
     expect(openHtml).toContain('aria-label="Orderbook venue"');
-    for (const v of ["All", "Pacifica", "Phoenix", "Bulk", "Hyperliquid", "Aster", "Backpack"]) {
+    for (const v of ["All", "Pacifica", "Phoenix", "Bulk", "Bullet", "Imperial", "Velocity"])
       expect(openHtml).toContain(`>${v}</button>`);
-    }
-    expect(openHtml).toContain("Spread: $0.10 (0.07%)");
-    expect(openHtml).toContain("154.05");
-    expect(openHtml).toContain("153.95");
-    expect(openHtml).toContain("<rect");
+    for (const v of ["Hyperliquid", "Aster", "Backpack"])
+      expect(openHtml).not.toContain(`>${v}</button>`);
+    for (const s of ["Spread: $0.10 (0.07%)", "154.05", "153.95", "<rect"])
+      expect(openHtml).toContain(s);
   });
 
   it("fails closed with an explicit empty state when candles are unavailable", () => {

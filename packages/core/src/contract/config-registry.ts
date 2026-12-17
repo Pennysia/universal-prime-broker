@@ -85,8 +85,8 @@ export const ADMIN_CONFIG_SPECS: readonly AdminConfigSpec[] = Object.freeze([
     "perpsAllowedVenues",
     "Allowed Perps Venues",
     "perps_execution",
-    "All active venues (PERPS_ALLOWED_VENUES)",
-    "Allowlist of active perps venues surfaced for quotes and execution.",
+    "Solana-native venues (PERPS_ALLOWED_VENUES)",
+    "Allowlist of active perps venues (non-Solana venues stay paused until enabled).",
   ),
   r(
     "perpsMaxLeverage",

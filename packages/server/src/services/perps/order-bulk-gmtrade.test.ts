@@ -254,8 +254,10 @@ async function setup(
 }
 
 describe("Bulk.trade & GMTrade non-custodial execution + Orderly offline", () => {
-  it("keeps Orderly offline by default and excluded from DEFAULT_PERPS_ALLOWED_VENUES", async () => {
-    expect(DEFAULT_PERPS_ALLOWED_VENUES).not.toContain("orderly");
+  it("defaults DEFAULT_PERPS_ALLOWED_VENUES to Solana-native venues and keeps Orderly offline", async () => {
+    for (const nonSol of ["hyperliquid", "orderly", "lighter", "aster", "backpack"]) {
+      expect(DEFAULT_PERPS_ALLOWED_VENUES).not.toContain(nonSol);
+    }
     expect(DEFAULT_PERPS_ALLOWED_VENUES).toContain("bulk");
     expect(DEFAULT_PERPS_ALLOWED_VENUES).toContain("gmtrade");
 

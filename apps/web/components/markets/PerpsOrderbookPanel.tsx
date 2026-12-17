@@ -216,6 +216,7 @@ export function PerpsOrderbookPanel({
           <OrderbookVenueBar
             selectedVenues={selectedVenues}
             healthySet={healthySet}
+            availableVenues={book?.venueStats?.map((s) => s.venue) ?? book?.venues}
             onResetAll={() => setSelectedVenues(new Set())}
             onToggleVenue={toggleVenue}
             classes={{

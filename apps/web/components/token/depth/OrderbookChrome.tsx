@@ -10,12 +10,18 @@ import { cx } from "../../../lib/ui/cx";
 import { PERPS_LOGO_FILE } from "../../ui/ProviderLogo";
 import { findArbOpportunity } from "./arb-ticket-math";
 import { CrossVenueArbModal } from "./CrossVenueArbModal";
-import { ALL_L2_BOOK_VENUES, type BookVenueId, VENUE_NAME_MAP } from "./orderbook-view";
+import {
+  ALL_L2_BOOK_VENUES,
+  type BookVenueId,
+  SOLANA_L2_BOOK_VENUES,
+  VENUE_NAME_MAP,
+} from "./orderbook-view";
 import type { OrderbookLevel } from "./types";
 
 export interface OrderbookVenueBarProps {
   readonly selectedVenues: ReadonlySet<BookVenueId>;
   readonly healthySet: ReadonlySet<string>;
+  readonly availableVenues?: readonly string[] | undefined;
   readonly onResetAll: () => void;
   readonly onToggleVenue: (venue: BookVenueId) => void;
   readonly classes: {
@@ -29,10 +35,14 @@ export interface OrderbookVenueBarProps {
 export function OrderbookVenueBar({
   selectedVenues,
   healthySet,
+  availableVenues,
   onResetAll,
   onToggleVenue,
   classes,
 }: OrderbookVenueBarProps) {
+  const extraSet = new Set<string>([...(availableVenues ?? []), ...selectedVenues]);
+  const solanaIds = new Set<string>(SOLANA_L2_BOOK_VENUES.map(([id]) => id));
+  const venueList = ALL_L2_BOOK_VENUES.filter(([id]) => solanaIds.has(id) || extraSet.has(id));
   return (
     <fieldset className={classes.bar} aria-label="Orderbook venue">
       <button
@@ -43,7 +53,7 @@ export function OrderbookVenueBar({
       >
         All
       </button>
-      {ALL_L2_BOOK_VENUES.map(([id, label]) => {
+      {venueList.map(([id, label]) => {
         const active = selectedVenues.has(id);
         return (
           <button

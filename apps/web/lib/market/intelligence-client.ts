@@ -41,9 +41,9 @@ export function loadMarketIntelligence(): Promise<HeroIntelligenceData | null> {
 export function useMarketIntelligence(
   initialData?: HeroIntelligenceData | null,
 ): HeroIntelligenceData | null {
-  const [data, setData] = useState<HeroIntelligenceData | null>(() =>
-    initialData !== undefined ? initialData : (cachedIntel?.data ?? null),
-  );
+  // Always initialize from SSR-consistent initialData ?? null so hydration never
+  // diverges from the server; warm cachedIntel populates immediately in useEffect.
+  const [data, setData] = useState<HeroIntelligenceData | null>(initialData ?? null);
 
   useEffect(() => {
     if (initialData !== undefined) return;

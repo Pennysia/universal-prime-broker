@@ -117,6 +117,7 @@ export interface PerpsOrderbookOptions {
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly cache?: SwrCacheFactory;
+  readonly getAllowedVenues?: () => readonly L2PerpsVenueId[];
   readonly getLiveSnapshot?: (
     symbol: string,
     venue?: L2PerpsVenueId,
@@ -162,6 +163,12 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
         ORDERBOOK_FRESH_MS + ORDERBOOK_STALE_MS,
       );
   const lastHealthy = new Map<string, { book: ParsedL2Book; at: number }>();
+  const fallbackFromCache = (key: string, start: number) => {
+    const now = options.clock.now();
+    const prev = lastHealthy.get(key);
+    const fresh = prev !== undefined && now - prev.at < LAST_HEALTHY_TTL_MS;
+    return { book: fresh ? prev.book : null, latencyMs: Math.max(0, now - start), stale: fresh };
+  };
 
   async function fetchOne(
     venue: L2PerpsVenueId,
@@ -208,19 +215,9 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
         lastHealthy.set(key, { book: parsed, at: now });
         return { book: parsed, latencyMs, stale: false };
       }
-      const prev = lastHealthy.get(key);
-      if (prev !== undefined && now - prev.at < LAST_HEALTHY_TTL_MS) {
-        return { book: prev.book, latencyMs, stale: true };
-      }
-      return { book: null, latencyMs, stale: false };
+      return fallbackFromCache(key, start);
     } catch {
-      const now = options.clock.now();
-      const latencyMs = Math.max(0, now - start);
-      const prev = lastHealthy.get(key);
-      if (prev !== undefined && now - prev.at < LAST_HEALTHY_TTL_MS) {
-        return { book: prev.book, latencyMs, stale: true };
-      }
-      return { book: null, latencyMs, stale: false };
+      return fallbackFromCache(key, start);
     } finally {
       globalThis.clearTimeout(timer);
     }
@@ -231,13 +228,17 @@ export function createPerpsOrderbookLoader(options: PerpsOrderbookOptions): Perp
       const symbol = normalizeBookSymbol(rawSymbol);
       if (symbol === null) return emptyBook(rawSymbol, "invalid_symbol");
       if (signal?.aborted) return emptyBook(symbol, "no_orderbook");
+      const allowed = options.getAllowedVenues ? options.getAllowedVenues() : L2_PERPS_VENUES;
+      if (venue !== undefined && !allowed.includes(venue))
+        return emptyBook(symbol, "venue_disabled");
+      if (venue === undefined && allowed.length === 0) return emptyBook(symbol, "no_orderbook");
       if (venue !== undefined) {
         const warm = options.getLiveSnapshot?.(symbol, venue) ?? null;
         if (warm !== null) return warm;
       }
-      const key = `${venue ?? "all"}:${symbol}`;
+      const key = `${venue ?? allowed.join("+")}:${symbol}`;
       const shared = cache.get(key, async (cacheSignal) => {
-        const targets: readonly L2PerpsVenueId[] = venue ? [venue] : L2_PERPS_VENUES;
+        const targets: readonly L2PerpsVenueId[] = venue ? [venue] : allowed;
         const settled = await Promise.all(
           targets.map(async (v) => {
             const live = options.getLiveVenueBook?.(symbol, v);

@@ -29,6 +29,9 @@ export const ALL_L2_BOOK_VENUES: readonly (readonly [BookVenueId, string, string
   ["backpack", "Backpack", "BPK"],
 ];
 
+export const SOLANA_L2_BOOK_VENUES: readonly (readonly [BookVenueId, string, string])[] =
+  ALL_L2_BOOK_VENUES.slice(0, 6);
+
 export const VENUE_NAME_MAP: Readonly<Record<string, string>> = Object.fromEntries(
   ALL_L2_BOOK_VENUES.map(([id, name]) => [id, name]),
 );

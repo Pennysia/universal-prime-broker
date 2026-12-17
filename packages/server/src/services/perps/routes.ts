@@ -74,7 +74,7 @@ export function createPerpsRoutes(deps: PerpsRouteDeps): AnyRoute[] {
       const rawBySymbol: Record<string, PerpsMarket[]> = {};
       let okCount = 0;
 
-      const venues = ALL_PERPS_VENUES.map((venueId) => {
+      const venues = activeTargets.map((venueId) => {
         const executableActions = PERPS_VENUE_ACTIONS[venueId];
         const r = resultByVenue.get(venueId);
         if (r === undefined) {

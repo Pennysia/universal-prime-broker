@@ -167,6 +167,7 @@ export function TokenOrderbook({
         <OrderbookVenueBar
           selectedVenues={selectedVenues}
           healthySet={healthySet}
+          availableVenues={data?.venueStats?.map((s) => s.venue) ?? data?.venues}
           onResetAll={() => setSelectedVenues(new Set())}
           onToggleVenue={toggleVenue}
           classes={{
