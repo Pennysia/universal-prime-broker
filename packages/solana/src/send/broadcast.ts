@@ -37,11 +37,17 @@ async function outcome(send: Promise<string>): Promise<SendOutcome> {
 export async function broadcast(
   deps: { rpc: Pick<Rpc, "sendTransaction">; sender: Sender | null },
   wire: Uint8Array,
+  options?: { readonly mevProtect?: boolean },
 ): Promise<Broadcast> {
   const signature = firstSignature(wire);
-  const [sender, rpc] = await Promise.all([
-    deps.sender === null ? Promise.resolve(null) : outcome(deps.sender.send(wire)),
-    outcome(deps.rpc.sendTransaction(wire)),
-  ]);
+  const sendViaSender =
+    deps.sender === null
+      ? Promise.resolve(null)
+      : outcome(
+          options?.mevProtect === true && deps.sender.sendMax !== undefined
+            ? deps.sender.sendMax(wire)
+            : deps.sender.send(wire),
+        );
+  const [sender, rpc] = await Promise.all([sendViaSender, outcome(deps.rpc.sendTransaction(wire))]);
   return { signature, accepted: rpc.ok || sender?.ok === true, rpc, sender };
 }

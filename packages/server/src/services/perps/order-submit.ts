@@ -245,8 +245,9 @@ export async function submitPerpsOrder(
   const sig58 = base58Encode(sig);
 
   if (deps.sender != null) {
+    const sendMax = ticket.executionMode === "mev_protect" ? deps.sender.sendMax : undefined;
     try {
-      await deps.sender.send(ourWire);
+      await (sendMax !== undefined ? sendMax(ourWire) : deps.sender.send(ourWire));
     } catch {
       await deps.rpc.sendTransaction(ourWire);
     }

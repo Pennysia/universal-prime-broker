@@ -24,6 +24,8 @@ import {
 import { type Lamports, microLamportsPerCu, type Raw } from "@upb/core/model/amount";
 import {
   MAX_TIP_LAMPORTS,
+  MEV_PROTECT_MAX_TIP_LAMPORTS,
+  SENDER_MAX_MIN_TIP_LAMPORTS,
   SENDER_MIN_TIP_LAMPORTS,
   SENDER_TIP_ACCOUNTS,
   TOKEN_PROGRAM,
@@ -41,8 +43,8 @@ export interface PolicyContext {
   amount: Raw;
   /** The reviewed floor the user saw. */
   floor: Raw;
-  /** "required" when sending through Sender, "off" when SENDER_URL=off. */
-  tip: "required" | "off";
+  /** "required" for standard Sender SWQOS, "mev_protect" for Sender Max (0.001 SOL), "off" when disabled. */
+  tip: "required" | "mev_protect" | "off";
   /** Present only for async on-chain escrow intent swaps. */
   settlement?: EscrowSettlement | null;
   /** Optional bounded (<= 1.00%) protocol/provider fee transfer. */
@@ -241,7 +243,9 @@ function checkTip(tip: Of<"sol_transfer"> | null, ctx: PolicyContext): ValueFact
   }
   if (tip === null || !is(tip.from, ctx.accounts.wallet)) fail("tip");
   if (!tip.to.static || !SENDER_TIP_ACCOUNTS.includes(tip.to.address)) fail("tip_account");
-  if (tip.lamports < SENDER_MIN_TIP_LAMPORTS || tip.lamports > MAX_TIP_LAMPORTS) fail("tip_amount");
+  const minTip = ctx.tip === "mev_protect" ? SENDER_MAX_MIN_TIP_LAMPORTS : SENDER_MIN_TIP_LAMPORTS;
+  const maxTip = ctx.tip === "mev_protect" ? MEV_PROTECT_MAX_TIP_LAMPORTS : MAX_TIP_LAMPORTS;
+  if (tip.lamports < minTip || tip.lamports > maxTip) fail("tip_amount");
   return { account: tip.to.address, lamports: tip.lamports };
 }
 

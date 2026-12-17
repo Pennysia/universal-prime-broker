@@ -18,6 +18,7 @@ import type { Lamports, Raw, UnixMs, Wallet } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock } from "@upb/core/model/runtime";
 import {
+  SENDER_MAX_MIN_TIP_LAMPORTS,
   SENDER_MIN_TIP_LAMPORTS,
   SENDER_TIP_ACCOUNTS,
   TOKEN_2022_PROGRAM,
@@ -51,6 +52,7 @@ export interface PipelineDeps {
     | "getLatestBlockhash"
     | "getMultipleAccounts"
     | "getRecentPrioritizationFees"
+    | "getPriorityFeeEstimate"
     | "simulateTransaction"
   >;
   clock: Clock;
@@ -77,6 +79,8 @@ export interface PipelineInput {
   parts: SwapParts;
   /** The swap programs of the provider that built the parts. */
   rules: readonly SwapProgramRule[];
+  /** Optional execution lane: "standard" (SWQOS) or "mev_protect" (Sender Max multi-path). */
+  executionMode?: "standard" | "mev_protect";
 }
 
 export interface Prepared {
@@ -100,11 +104,16 @@ export interface Prepared {
 }
 
 /** A published Sender tip account, chosen at random (kept static in the message). */
-export function pickTip(random: RandomFn): Tip {
+export function pickTip(
+  random: RandomFn,
+  executionMode: "standard" | "mev_protect" = "standard",
+): Tip {
   const byte = random(1)[0] ?? 0;
   const account = SENDER_TIP_ACCOUNTS[byte % SENDER_TIP_ACCOUNTS.length];
   if (account === undefined) throw new RangeError("no Sender tip accounts");
-  return { account, lamports: SENDER_MIN_TIP_LAMPORTS };
+  const lamports =
+    executionMode === "mev_protect" ? SENDER_MAX_MIN_TIP_LAMPORTS : SENDER_MIN_TIP_LAMPORTS;
+  return { account, lamports };
 }
 
 function swapWritable(parts: SwapParts): Address[] {
@@ -129,7 +138,8 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
   const { rpc, clock } = deps;
   const { parts, amount, floor, sell, buy } = input;
   const wallet = input.taker as string as Address;
-  const tip = deps.senderOn ? pickTip(deps.random) : null;
+  const executionMode = input.executionMode ?? "standard";
+  const tip = deps.senderOn ? pickTip(deps.random, executionMode) : null;
   const base = { wallet, sell, buy, amount, floor, parts, tip };
 
   // The accounts do not depend on the budget: a draft gives the writable set to read.
@@ -140,15 +150,21 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     input.buyAccountSize ??
     TOKEN_ACCOUNT_SIZE[buy.program === TOKEN_2022_PROGRAM ? "token-2022" : "spl-token"];
 
+  const swapKeys = swapWritable(parts);
   const fallbackBlockhashAt = clock.now();
-  const [bhEntry, accounts, fees, outputRent] = await Promise.all([
+  const [bhEntry, accounts, fees, heliusFee, outputRent] = await Promise.all([
     deps.latestBlockhash !== undefined
       ? deps.latestBlockhash()
       : rpc
           .getLatestBlockhash()
           .then((blockhash) => ({ blockhash, fetchedAt: fallbackBlockhashAt })),
     rpc.getMultipleAccounts([...tables, ...writable]),
-    rpc.getRecentPrioritizationFees(swapWritable(parts)),
+    rpc.getRecentPrioritizationFees(swapKeys),
+    rpc.getPriorityFeeEstimate !== undefined
+      ? rpc
+          .getPriorityFeeEstimate(swapKeys, executionMode === "mev_protect" ? "High" : "Medium")
+          .catch(() => null)
+      : Promise.resolve(null),
     deps.rent(size),
   ]);
   const blockhash = bhEntry.blockhash;
@@ -159,10 +175,8 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     preState.set(address, accounts[tables.length + i] ?? null);
   });
 
-  const budget = computeBudget(
-    parts.cuHint,
-    fees.map((f) => f.microLamportsPerCu),
-  );
+  const feeSamples = heliusFee !== null ? [heliusFee] : fees.map((f) => f.microLamportsPerCu);
+  const budget = computeBudget(parts.cuHint, feeSamples);
   deps.onSample?.({ microLamportsPerCu: budget.price, at: clock.now() });
   const composed = await compose({ ...base, budget });
   for (const address of writableAccounts(composed.instructions)) {
@@ -184,7 +198,7 @@ export async function prepare(deps: PipelineDeps, input: PipelineInput): Promise
     accounts: composed.accounts,
     amount,
     floor,
-    tip: deps.senderOn ? "required" : "off",
+    tip: !deps.senderOn ? "off" : executionMode === "mev_protect" ? "mev_protect" : "required",
     settlement,
     protocolFee: parts.protocolFee ?? null,
   });

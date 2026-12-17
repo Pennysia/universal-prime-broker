@@ -6,12 +6,13 @@
  * (`Long`/`Short`, `Deposit USDC` for Pacifica/Phoenix, and `Close` on open positions).
  */
 
+import type { ExecutionMode } from "@upb/core/contract/order";
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import type { PerpsCexEdge } from "../markets/types";
 import styles from "./BuyBox.module.css";
 import { PerpExecBanner, PerpPositionsList } from "./PerpExecStatus";
-import { PerpTradeBoxCexPill } from "./PerpTradeBoxCexPill";
+import { PerpPreviewDetails } from "./PerpPreviewDetails";
 import type { PerpExecState } from "./perp-exec";
 import {
   canExecutePerpsAction,
@@ -41,6 +42,8 @@ export interface PerpTradeBoxProps {
   readonly positions: readonly PerpsPositionItem[];
   readonly connected: boolean;
   readonly execState: PerpExecState;
+  readonly executionMode?: ExecutionMode | undefined;
+  readonly onExecutionModeChange?: ((mode: ExecutionMode) => void) | undefined;
   readonly onCollateralChange: (next: string) => void;
   readonly onSelectVenue: (venue: PerpsVenueId) => void;
   readonly onConnect: () => void;
@@ -49,11 +52,6 @@ export interface PerpTradeBoxProps {
   readonly onWithdraw?: (venue: PerpsVenueId) => void;
   readonly onClosePosition: (pos: PerpsPositionItem) => void;
   readonly onDismissExec: () => void;
-}
-
-function formatFunding(bps: number | null): string {
-  if (bps === null || !Number.isFinite(bps)) return "—";
-  return `${bps > 0 ? "+" : ""}${bps.toFixed(2)} bps/hr`;
 }
 
 export function PerpTradeBox({
@@ -72,6 +70,8 @@ export function PerpTradeBox({
   positions,
   connected,
   execState,
+  executionMode = "standard",
+  onExecutionModeChange,
   onCollateralChange,
   onSelectVenue,
   onConnect,
@@ -192,36 +192,15 @@ export function PerpTradeBox({
           {error}
         </p>
       ) : active !== null ? (
-        <>
-          <PerpTradeBoxCexPill
-            symbol={symbol}
-            entryPriceUsd={active.entryPriceUsd}
-            fundingHourlyBps={active.fundingHourlyBps}
-            serverEdge={cexEdge !== undefined ? cexEdge : active.cexEdge}
-            {...(nowMs === undefined ? {} : { nowMs })}
-          />
-          <dl className={styles["kv"]}>
-            <dt>Venue</dt>
-            <dd className={styles["kvProvider"]}>
-              <span className={styles["providerName"]}>{venueDisplayName(active.venue)}</span>
-              {active.savingsBpsVsNext != null && active.savingsBpsVsNext > 0 ? (
-                <span className={styles["perpEdge"]}>
-                  saves {active.savingsBpsVsNext.toFixed(1)} bps
-                </span>
-              ) : null}
-            </dd>
-            <dt>Entry price</dt>
-            <dd>{formatDecimalUsd(active.entryPriceUsd)}</dd>
-            <dt>Est. fee</dt>
-            <dd>{formatDecimalUsd(active.estimatedFeeUsd)}</dd>
-            <dt>Funding / hr</dt>
-            <dd>{formatFunding(active.fundingHourlyBps)}</dd>
-            <dt>24h carry</dt>
-            <dd>{formatDecimalUsd(active.carry24hUsd)}</dd>
-            <dt>Est. liquidation</dt>
-            <dd>{formatDecimalUsd(active.estLiquidationPriceUsd)}</dd>
-          </dl>
-        </>
+        <PerpPreviewDetails
+          symbol={symbol}
+          active={active}
+          cexEdge={cexEdge}
+          nowMs={nowMs}
+          busy={busy}
+          executionMode={executionMode}
+          onExecutionModeChange={onExecutionModeChange}
+        />
       ) : (
         <p className={styles["perpNote"]} role="status">
           {loading

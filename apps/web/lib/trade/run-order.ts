@@ -8,6 +8,7 @@
  */
 import type { ApiClient } from "@upb/core/contract/client";
 import { type AnyErrorCode, errorCodeOf } from "@upb/core/contract/errors";
+import type { ExecutionMode } from "@upb/core/contract/order";
 import { decodeBase64, encodeBase64 } from "@upb/core/contract/transaction";
 import type { Wallet } from "@upb/core/model/amount";
 import type { BuildTicket, FailureReason, OrderView } from "@upb/core/model/order";
@@ -31,6 +32,8 @@ export interface OrderIntent {
   taker: Wallet;
   /** The offer the user clicked: the ticket must match it before the wallet sees it. */
   offer: ChosenOffer;
+  /** Optional Helius execution lane (`standard` SWQOS or `mev_protect` Sender Max). */
+  executionMode?: ExecutionMode;
 }
 
 export type OrderFailure =
@@ -111,8 +114,16 @@ export async function* runOrder(
   yield { phase: "building" };
   let ticket: BuildTicket;
   try {
-    const { quoteId, offerId, taker } = intent;
-    ticket = await api.build({ quoteId, offerId, taker }, { signal });
+    const { quoteId, offerId, taker, executionMode } = intent;
+    ticket = await api.build(
+      {
+        quoteId,
+        offerId,
+        taker,
+        ...(executionMode === undefined ? {} : { executionMode }),
+      },
+      { signal },
+    );
   } catch (error) {
     if (signal.aborted) return;
     yield {

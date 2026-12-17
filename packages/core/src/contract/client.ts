@@ -22,6 +22,10 @@ import {
   type BuildRequest,
   BuildRequestSchema,
   BuildTicketSchema,
+  type BundleSubmitRequest,
+  BundleSubmitRequestSchema,
+  type BundleSubmitResponse,
+  BundleSubmitResponseSchema,
   OrderViewSchema,
   type SubmitRequest,
   SubmitRequestSchema,
@@ -49,6 +53,7 @@ export interface ApiClient {
   quote(request: QuoteRequest, options?: CallOptions): Promise<QuoteBook>;
   build(request: BuildRequest, options?: CallOptions): Promise<BuildTicket>;
   submit(orderId: string, request: SubmitRequest, options?: CallOptions): Promise<OrderView>;
+  submitBundle?(request: BundleSubmitRequest, options?: CallOptions): Promise<BundleSubmitResponse>;
   order(orderId: string, options?: CallOptions): Promise<OrderView>;
   createReport(request: CreateReportRequest, options?: CallOptions): Promise<CreateReportResponse>;
   report(reportId: string, options?: CallOptions): Promise<ReportView>;
@@ -190,6 +195,13 @@ export function createApiClient(fetchFn: FetchFn, base: string): ApiClient {
         `/orders/${id(orderId)}/submit`,
         options,
         body(SubmitRequestSchema, request),
+      ),
+    submitBundle: (request, options) =>
+      call(
+        BundleSubmitResponseSchema,
+        "/orders/bundle/submit",
+        options,
+        body(BundleSubmitRequestSchema, request),
       ),
     order: (orderId, options) => call(OrderViewSchema, `/orders/${id(orderId)}`, options),
     createReport: (request, options) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ExecutionMode } from "@upb/core/contract/order";
 import { SOL_MINT } from "@upb/core/fees";
 import type { Mint, Raw, TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
@@ -113,6 +114,7 @@ export function useTokenProductState(
   const [expandedOfferId, setExpandedOfferId] = useState<string | null>(null);
   const [tick, setTick] = useState<Tick | null>(null);
   const [picking, setPicking] = useState(false);
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>("standard");
 
   const picker = pickerOpen(picking, wallet.status === "connected");
   if (picker !== picking) setPicking(picker);
@@ -188,16 +190,18 @@ export function useTokenProductState(
   const cta = ctaState(ctaInput(now));
 
   const startSwap = (chosen: Offer | null) => {
-    const signer = walletStore.signer();
-    if (signer === null || book === null || chosen === null) return;
+    const activeSigner = walletStore.signer();
+    if (activeSigner === null || book === null || chosen === null) return;
     startedMarketOut.current = book.reference.marketOut;
     store.setPhase("order");
-    void runner
-      .start(
-        { quoteId: book.quoteId, offerId: chosen.id, taker: signer.address, offer: chosen },
-        signer,
-      )
-      .finally(() => store.setPhase("edit"));
+    const intent = {
+      quoteId: book.quoteId,
+      offerId: chosen.id,
+      taker: activeSigner.address,
+      offer: chosen,
+      executionMode,
+    };
+    void runner.start(intent, activeSigner).finally(() => store.setPhase("edit"));
   };
 
   const rebuild = () => {
@@ -287,5 +291,7 @@ export function useTokenProductState(
     onAction,
     setPreferredCounterMint,
     liveProfile,
+    executionMode,
+    setExecutionMode,
   };
 }

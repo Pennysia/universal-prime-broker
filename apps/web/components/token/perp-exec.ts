@@ -24,6 +24,7 @@ export interface PerpsOrderBuildRequest {
   readonly leverage?: number;
   readonly sizeBase?: string;
   readonly isolated?: boolean;
+  readonly executionMode?: "standard" | "mev_protect";
   readonly wallet: string;
 }
 

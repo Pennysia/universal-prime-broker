@@ -13,9 +13,10 @@ import { buildOrder } from "./build/order";
 import { createBlockhashCache, createRentCache } from "./build/rpc-cache";
 import { createContextBook } from "./context";
 import { createReceiptQueue } from "./receipts";
-import { buildRoute, submitRoute, viewRoute } from "./routes";
+import { buildRoute, bundleSubmitRoute, submitRoute, viewRoute } from "./routes";
 import { attachReceiptPoolShare, createScorecardCache } from "./scorecard";
 import { createSettler } from "./settler";
+import { submitOrderBundle } from "./submit/bundle-submit";
 import { submitOrder } from "./submit/submit";
 import { viewOf } from "./view";
 
@@ -120,13 +121,36 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         },
         { store: ctx.stores.orders, isOrdersPaused },
       );
+      const bundleSubmit = bundleSubmitRoute(
+        async (items, now, signal) => {
+          const res = await submitOrderBundle(
+            {
+              store: ctx.stores.orders,
+              contexts,
+              rpc: ctx.rpc,
+              sender,
+              clock: ctx.clock,
+              log: ctx.log,
+              onSent: () => settler.wake(),
+            },
+            items,
+            signal,
+          );
+          return {
+            atomic: res.atomic,
+            bundleId: res.bundleId,
+            orders: res.orders.map((order) => viewOf(order, now)),
+          };
+        },
+        { store: ctx.stores.orders, isOrdersPaused },
+      );
       const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
       const read = viewRoute((id) => {
         const view = api.get(id);
         return view === null ? null : attachReceiptPoolShare(view, scorecards.get(id));
       });
       return {
-        routes: [build, submit, read],
+        routes: [build, submit, bundleSubmit, read],
         start: async () => {
           if (ctx.stores.orders.inFlight().length > 0) settler.wake();
         },

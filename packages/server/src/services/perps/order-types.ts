@@ -12,6 +12,7 @@ import type { PerpsSide, PerpsVenueId } from "./types";
 export type PerpsOrderAction = "open" | "close" | "deposit" | "withdraw";
 export type PerpsOrderKind = "message" | "transaction";
 export type PerpsOrderStatus = "built" | "submitted" | "filled" | "failed";
+export type PerpsExecutionMode = "standard" | "mev_protect";
 
 export interface PerpsOrderBuildRequest {
   readonly venue: PerpsVenueId;
@@ -22,6 +23,7 @@ export interface PerpsOrderBuildRequest {
   readonly leverage?: number;
   readonly sizeBase?: string;
   readonly isolated?: boolean;
+  readonly executionMode?: PerpsExecutionMode;
   readonly wallet: string;
 }
 
@@ -114,6 +116,7 @@ export interface StoredPerpsOrder {
   readonly messages?: readonly StoredSignableMessage[];
   readonly txMessage?: Uint8Array;
   readonly messageHash?: string;
+  readonly executionMode?: PerpsExecutionMode;
   readonly review: PerpsOrderReview;
   readonly createdAt: UnixMs;
   readonly expiresAt: UnixMs;

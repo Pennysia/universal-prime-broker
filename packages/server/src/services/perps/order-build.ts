@@ -7,7 +7,11 @@ import { createHash } from "node:crypto";
 import { unixMs } from "@upb/core/model/amount";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock, FetchFn, Logger } from "@upb/core/model/runtime";
-import { SENDER_MIN_TIP_LAMPORTS, SENDER_TIP_ACCOUNTS } from "@upb/solana/constants";
+import {
+  SENDER_MAX_MIN_TIP_LAMPORTS,
+  SENDER_MIN_TIP_LAMPORTS,
+  SENDER_TIP_ACCOUNTS,
+} from "@upb/solana/constants";
 import { hasForbiddenTokenApproval } from "@upb/solana/perps/pacifica";
 import { setComputeUnitLimit, setComputeUnitPrice, tipTransfer } from "@upb/solana/tx/builders";
 import { compileV0 } from "@upb/solana/tx/compile";
@@ -29,7 +33,7 @@ export interface PerpsOrderBuildDeps {
   readonly config: PerpsConfigSource;
   readonly store: PerpsOrderStore;
   readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction"> &
-    Partial<Pick<Rpc, "getMultipleAccounts">>;
+    Partial<Pick<Rpc, "getMultipleAccounts" | "getPriorityFeeEstimate">>;
   readonly fetchFn: FetchFn;
   readonly clock: Clock;
   readonly log: Logger;
@@ -38,11 +42,18 @@ export interface PerpsOrderBuildDeps {
   readonly phoenixBaseUrl?: string;
 }
 
-function pickPerpsSenderTip(wallet: Address, random: RandomFn): Ix {
+const DEFAULT_PERPS_CU_PRICE = 5_000n;
+const MAX_PERPS_CU_PRICE = 2_500_000n;
+
+function pickPerpsSenderTip(wallet: Address, random: RandomFn, mevProtect: boolean): Ix {
   const idx = (random(1)[0] ?? 0) % SENDER_TIP_ACCOUNTS.length;
   const tipAccount = SENDER_TIP_ACCOUNTS[idx];
   if (tipAccount === undefined) throw new RangeError("no Sender tip accounts");
-  return tipTransfer(wallet, tipAccount, SENDER_MIN_TIP_LAMPORTS);
+  return tipTransfer(
+    wallet,
+    tipAccount,
+    mevProtect ? SENDER_MAX_MIN_TIP_LAMPORTS : SENDER_MIN_TIP_LAMPORTS,
+  );
 }
 
 const newOrderId = (random: RandomFn): string =>
@@ -149,11 +160,27 @@ export async function buildPerpsOrder(
     ...(deps.phoenixBaseUrl === undefined ? {} : { phoenixBaseUrl: deps.phoenixBaseUrl }),
     signal,
   });
+  const mevProtect = req.executionMode === "mev_protect";
+  const writableForFee = writableAccounts(venueIxs);
+  const [bh, estFee] = await Promise.all([
+    deps.rpc.getLatestBlockhash(),
+    deps.rpc.getPriorityFeeEstimate !== undefined
+      ? deps.rpc
+          .getPriorityFeeEstimate(writableForFee, mevProtect ? "High" : "Medium")
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const cuPrice =
+    estFee !== null && estFee > DEFAULT_PERPS_CU_PRICE
+      ? estFee > MAX_PERPS_CU_PRICE
+        ? MAX_PERPS_CU_PRICE
+        : estFee
+      : DEFAULT_PERPS_CU_PRICE;
   const ixs: Ix[] = [
     setComputeUnitLimit(300_000),
-    setComputeUnitPrice(5_000n),
+    setComputeUnitPrice(cuPrice),
     ...venueIxs,
-    ...(deps.senderOn === true ? [pickPerpsSenderTip(walletAddr, deps.random)] : []),
+    ...(deps.senderOn === true ? [pickPerpsSenderTip(walletAddr, deps.random, mevProtect)] : []),
   ];
 
   if (hasForbiddenTokenApproval(ixs)) {
@@ -161,8 +188,6 @@ export async function buildPerpsOrder(
       code: "approval",
     });
   }
-
-  const bh = await deps.rpc.getLatestBlockhash();
   const keepStatic = new Set<Address>();
   for (const ix of ixs) {
     keepStatic.add(ix.programAddress);
@@ -201,6 +226,7 @@ export async function buildPerpsOrder(
     kind: "transaction",
     txMessage: compiled.message,
     messageHash,
+    executionMode: mevProtect ? "mev_protect" : "standard",
     review,
     createdAt: now,
     expiresAt,

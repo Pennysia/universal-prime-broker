@@ -1,6 +1,7 @@
 "use client";
 
 import type { MetaView } from "@upb/core/contract/meta";
+import type { ExecutionMode } from "@upb/core/contract/order";
 import { SOL_DECIMALS, SOL_MINT } from "@upb/core/fees";
 import type { TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
@@ -13,6 +14,7 @@ import { FundsLine } from "../trade/FundsLine";
 import { SlippageChips } from "../trade/SlippageChips";
 import { Amount } from "../ui/Amount";
 import styles from "./BuyBox.module.css";
+import { ExecutionLaneToggle } from "./ExecutionLaneToggle";
 
 export interface BuyBoxDetailsProps {
   readonly side: "buy" | "sell";
@@ -23,9 +25,11 @@ export interface BuyBoxDetailsProps {
   readonly loading: boolean;
   readonly locked: boolean;
   readonly slippageBps: number;
+  readonly executionMode?: ExecutionMode | undefined;
   readonly meta: MetaView | null;
   readonly receivePicker: ReactNode;
   readonly onSlippageChange: (bps: number) => void;
+  readonly onExecutionModeChange?: ((mode: ExecutionMode) => void) | undefined;
 }
 
 /** Collapsible `You get` disclosure in the BuyBox: minimum received, slippage, fees, best provider. */
@@ -38,9 +42,11 @@ export function BuyBoxDetails({
   loading,
   locked,
   slippageBps,
+  executionMode = "standard",
   meta,
   receivePicker,
   onSlippageChange,
+  onExecutionModeChange,
 }: BuyBoxDetailsProps) {
   const outMetric = offer === null ? null : rankMetric(offer, rankedBy);
   const protoFee =
@@ -112,6 +118,19 @@ export function BuyBoxDetails({
           <dd className={styles["kvSlip"]}>
             <SlippageChips value={slippageBps} disabled={locked} onChange={onSlippageChange} />
           </dd>
+
+          {onExecutionModeChange !== undefined ? (
+            <>
+              <dt className={styles["kvMid"]}>Execution</dt>
+              <dd className={styles["kvSlip"]}>
+                <ExecutionLaneToggle
+                  value={executionMode}
+                  disabled={locked}
+                  onChange={onExecutionModeChange}
+                />
+              </dd>
+            </>
+          ) : null}
 
           <dt>Pennysia fee</dt>
           <dd>

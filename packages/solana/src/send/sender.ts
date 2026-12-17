@@ -45,12 +45,33 @@ export function hasSenderApiKey(url: SecretUrl): boolean {
   return false;
 }
 
+/**
+ * Derives the Helius Sender Max URL (multi-path: Helius + Jito + Harmonic + Rakurai) from a
+ * configured `swqos_only=true` Sender URL by removing `swqos_only`. Returns null if the URL
+ * did not carry `swqos_only` (already multi-path).
+ */
+export function deriveSenderMaxUrl(url: SecretUrl): SecretUrl | null {
+  const parsed = new URL(url.reveal().toString());
+  if (!parsed.searchParams.has("swqos_only")) return null;
+  parsed.searchParams.delete("swqos_only");
+  const next = new URL(parsed.toString());
+  return {
+    origin: next.origin,
+    reveal: () => next,
+    toJSON: () => next.origin,
+  };
+}
+
 export interface Sender {
   readonly origin: string;
   /** True when the Sender URL carries an API key (50 req/s tier); false when keyless (1 req/s). */
   readonly keyed?: boolean;
+  /** True when a dedicated Sender Max multi-path route is available for `mev_protect` orders. */
+  readonly supportsMax?: boolean;
   /** Returns the transaction's signature; throws ApiError. */
   send(wire: Uint8Array): Promise<string>;
+  /** Sends via Helius Sender Max (Helius + Jito + Harmonic + Rakurai); requires 0.001 SOL tip. */
+  sendMax?(wire: Uint8Array): Promise<string>;
   counters(): Readonly<UpstreamCounters>;
 }
 
@@ -79,10 +100,29 @@ export function createSender(options: SenderOptions): SenderClient {
     limits: options.limits ?? (keyed ? SENDER_KEYED_LIMITS : SENDER_LIMITS),
   });
   const caller = createCaller({ transport, pacer });
+  const maxUrl = deriveSenderMaxUrl(options.url);
+  const maxCaller =
+    maxUrl === null
+      ? caller
+      : createCaller({
+          transport: createTransport({ ...options, url: maxUrl, timeoutMs: SENDER_TIMEOUT_MS }),
+          pacer,
+        });
   return {
     origin: transport.origin,
     keyed,
+    supportsMax: true,
     send: (wire) => sendTransaction(caller, wire),
-    counters: () => caller.counters(),
+    sendMax: (wire) => sendTransaction(maxCaller, wire),
+    counters: () => {
+      const a = caller.counters();
+      if (maxCaller === caller) return a;
+      const b = maxCaller.counters();
+      return {
+        calls: a.calls + b.calls,
+        rateLimited: a.rateLimited + b.rateLimited,
+        errors: a.errors + b.errors,
+      };
+    },
   };
 }

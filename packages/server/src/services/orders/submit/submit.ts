@@ -13,6 +13,7 @@
  */
 import { ApiError } from "@upb/core/model/errors";
 import type { Logger } from "@upb/core/model/runtime";
+import { SENDER_MAX_MIN_TIP_LAMPORTS } from "@upb/solana/constants";
 import type { StoredOrder } from "../../../apis";
 import { applyEvent } from "../transition";
 import { type SendDeps, sendOwn } from "./send";
@@ -78,7 +79,8 @@ export async function submitOrder(
     });
   }
   if (latest.state !== "submitting") return latest;
-  const { outcome, broadcast } = await sendOwn(deps, latest);
+  const mevProtect = (deps.contexts.get(orderId)?.tip ?? 0n) >= SENDER_MAX_MIN_TIP_LAMPORTS;
+  const { outcome, broadcast } = await sendOwn(deps, latest, { mevProtect });
   const event =
     outcome === "sent" ? ({ kind: "sent" } as const) : ({ kind: "send_refused" } as const);
   const next = deps.store.update(orderId, (current) =>

@@ -2,6 +2,7 @@
 
 import type { WalletBalances } from "@upb/core/contract/balances";
 import type { MetaView } from "@upb/core/contract/meta";
+import type { ExecutionMode } from "@upb/core/contract/order";
 import type { TokenInfo } from "@upb/core/model/amount";
 import type { Offer } from "@upb/core/model/offer";
 import type { RankedBy } from "@upb/core/rank";
@@ -48,6 +49,8 @@ export interface BuyBoxProps {
   readonly walletConnecting: string | null;
   readonly walletError: WalletErrorCode | null;
   readonly perp?: PerpTradeState | undefined;
+  readonly executionMode?: ExecutionMode | undefined;
+  readonly onExecutionModeChange?: ((mode: ExecutionMode) => void) | undefined;
   readonly liveStreamOverride?: LivePriceStreamSnapshot | null | undefined;
   readonly onRefreshQuote?: (() => void) | undefined;
   readonly onSideChange: (side: TradeSide) => void;
@@ -219,12 +222,14 @@ export function BuyBox(props: BuyBoxProps) {
             loading={props.loading}
             locked={locked}
             slippageBps={inputs.slippageBps}
+            executionMode={props.executionMode}
             meta={props.meta}
             receivePicker={counterPicker(true)}
             onSlippageChange={(bps) => {
               props.onTouch();
               props.onSlippageChange(bps);
             }}
+            onExecutionModeChange={props.onExecutionModeChange}
           />
 
           {offer !== null && props.quoteKey !== null ? (
@@ -254,6 +259,8 @@ export function BuyBox(props: BuyBoxProps) {
           positions={perp.positions}
           connected={connected}
           execState={perp.execState}
+          executionMode={props.executionMode}
+          onExecutionModeChange={props.onExecutionModeChange}
           onCollateralChange={perp.setCollateralUsd}
           onSelectVenue={perp.setSelectedVenue}
           onConnect={() => (props.onConnect ? props.onConnect() : props.onAction("connect"))}

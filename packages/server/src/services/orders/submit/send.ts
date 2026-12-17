@@ -71,8 +71,9 @@ export function wireOf(order: StoredOrder): Uint8Array {
 export async function sendOwn(
   deps: SendDeps,
   order: StoredOrder,
+  options?: { readonly mevProtect?: boolean },
 ): Promise<{ outcome: SendOutcome; broadcast: Broadcast }> {
-  const result = await broadcast(deps, wireOf(order));
+  const result = await broadcast(deps, wireOf(order), options);
   if (result.signature !== order.signature) {
     throw new RangeError("send: the stored bytes carry another signature");
   }

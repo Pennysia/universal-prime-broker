@@ -179,11 +179,18 @@ export interface Rpc {
   getRecentPrioritizationFees(
     addresses: readonly Address[],
   ): Promise<{ slot: bigint; microLamportsPerCu: bigint }[]>;
+  /** Optional Helius `getPriorityFeeEstimate` per writable accounts; null when unsupported. */
+  getPriorityFeeEstimate?(
+    addresses: readonly Address[],
+    level?: "Medium" | "High" | "VeryHigh",
+  ): Promise<bigint | null>;
   getMinimumBalanceForRentExemption(size: number): Promise<Lamports>;
   /** sigVerify false, replaceRecentBlockhash false, processed, inner instructions on. */
   simulateTransaction(wire: Uint8Array, accounts: readonly Address[]): Promise<SimResult>;
   /** skipPreflight true, maxRetries 0. Returns the signature. */
   sendTransaction(wire: Uint8Array): Promise<string>;
+  /** Optional Helius proxied Jito atomic bundle submission (1..5 signed txs); returns bundleId. */
+  sendBundle?(wires: readonly Uint8Array[]): Promise<string>;
   getSignatureStatuses(signatures: readonly string[]): Promise<(SignatureStatus | null)[]>;
   getSignaturesForAddress(
     address: Address,

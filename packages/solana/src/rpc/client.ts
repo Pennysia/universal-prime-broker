@@ -4,9 +4,10 @@
  * once and hands it to every module.
  */
 import type { Clock, FetchFn, Logger, SecretUrl, Timers } from "@upb/core/model/runtime";
+import { sendBundle } from "../send/bundle";
 import type { Rpc } from "../types";
 import { createCaller } from "./batch";
-import { getRecentPrioritizationFees } from "./fees";
+import { getPriorityFeeEstimate, getRecentPrioritizationFees } from "./fees";
 import { createPacer, limitsFor, type PaceLimits, type Pacer, type RpcPriority } from "./pace";
 import { createReads } from "./reads";
 import { getSignatureStatuses, sendTransaction } from "./send";
@@ -68,8 +69,11 @@ export function createRpc(options: RpcOptions): RpcClient {
     getMultipleAccounts: (addresses) => reads.getMultipleAccounts(addresses),
     getMinimumBalanceForRentExemption: (size) => reads.getMinimumBalanceForRentExemption(size),
     getRecentPrioritizationFees: (addresses) => getRecentPrioritizationFees(interactive, addresses),
+    getPriorityFeeEstimate: (addresses, level) =>
+      getPriorityFeeEstimate(interactive, addresses, level),
     simulateTransaction: (wire, accounts) => simulateTransaction(interactive, wire, accounts),
     sendTransaction: (wire) => sendTransaction(interactive, wire),
+    sendBundle: (wires) => sendBundle(interactive, wires),
     getSignatureStatuses: (signatures) => getSignatureStatuses(interactive, signatures),
     getSignaturesForAddress: (address, page) => getSignaturesForAddress(background, address, page),
     getTransactions: (signatures) => getTransactions(background, signatures),

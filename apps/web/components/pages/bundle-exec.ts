@@ -4,9 +4,8 @@
  */
 import { createApiClient } from "@upb/core/contract/client";
 import { errorCodeOf } from "@upb/core/contract/errors";
-import { decodeBase64, encodeBase64 } from "@upb/core/contract/transaction";
+import { decodeBase64 } from "@upb/core/contract/transaction";
 import { raw, type Wallet } from "@upb/core/model/amount";
-import type { BuildTicket, OrderView } from "@upb/core/model/order";
 import type { EnrichedToken } from "../../lib/market/catalog";
 import { ticketMismatch } from "../../lib/trade/ticket-check";
 import { type SignTransactionItem, WalletError, type WalletSigner } from "../../lib/wallet/signing";
@@ -19,6 +18,7 @@ import {
   sleepAbortable,
   USDC_MINT,
 } from "./bundle-math";
+import { type BuiltBundleEntry, submitSignedBundle } from "./bundle-submit-helper";
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init);
 const QUOTE_CONCURRENCY = 3;
@@ -126,6 +126,8 @@ export interface ExecuteBundleCheckoutParams {
 
 export interface BundleCheckoutResult {
   readonly ok: boolean;
+  readonly atomic?: boolean;
+  readonly bundleId?: string | null;
   readonly submittedCount: number;
   readonly failedCount: number;
   readonly summaryError: string | null;
@@ -165,7 +167,7 @@ export async function executeBundleCheckout({
   }
   emit();
 
-  const builtEntries: { idx: number; ticket: BuildTicket; unsigned: Uint8Array }[] = [];
+  const builtEntries: BuiltBundleEntry[] = [];
   let buildFailures = 0;
 
   await Promise.all(
@@ -251,46 +253,12 @@ export async function executeBundleCheckout({
     return { ok: false, submittedCount: 0, failedCount: builtEntries.length, summaryError: msg };
   }
 
-  let submittedCount = 0;
-  let failedCount = 0;
-
-  await Promise.all(
-    builtEntries.map(async (entry, i) => {
-      const cur = state[entry.idx];
-      const signed = signedList[i];
-      if (cur === undefined || signed === undefined) return;
-      state[entry.idx] = { ...cur, phase: "submitting" };
-      emit();
-      try {
-        if (now() >= entry.ticket.expiresAt) {
-          throw new WalletError("expired", "Order ticket expired before submission.");
-        }
-        const order: OrderView = await api.submit(entry.ticket.orderId, {
-          signedTransaction: encodeBase64(signed),
-        });
-        submittedCount += 1;
-        state[entry.idx] = {
-          ...cur,
-          phase: "submitted",
-          orderId: order.orderId,
-          signature: order.signature,
-          error: null,
-        };
-      } catch (err) {
-        failedCount += 1;
-        state[entry.idx] = { ...cur, phase: "error", error: describeBundleError(err, "submit") };
-      }
-      emit();
-    }),
-  );
-
-  return {
-    ok: failedCount === 0 && submittedCount > 0,
-    submittedCount,
-    failedCount,
-    summaryError:
-      failedCount > 0
-        ? `${submittedCount} of ${builtEntries.length} swaps submitted; ${failedCount} failed.`
-        : null,
-  };
+  return submitSignedBundle({
+    api,
+    entries: builtEntries,
+    signedList,
+    state,
+    now,
+    emit,
+  });
 }

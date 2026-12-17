@@ -190,6 +190,43 @@ describe("bundle-exec parallel quoting & signAllTransactions checkout", () => {
           headers: { "content-type": "application/json" },
         });
       }
+      if (url === "/api/v1/orders/bundle/submit") {
+        const makeView = (isSol: boolean) => ({
+          orderId: isSol ? ORDER_SOL_ID : ORDER_JUP_ID,
+          state: "submitted",
+          taker: WALLET.wallet,
+          provider: isSol ? "jupiter" : "dflow",
+          offerId: isSol ? `jupiter:offer-${QUOTE_SOL_ID}` : `dflow:offer-${QUOTE_JUP_ID}`,
+          terms: {
+            sell: { mint: USDC_MINT, raw: "50000000" },
+            minOut: {
+              mint: isSol ? (tokens[0]?.mint ?? "") : (tokens[1]?.mint ?? ""),
+              raw: isSol ? "248750000" : "49750000",
+            },
+            expectedOut: {
+              mint: isSol ? (tokens[0]?.mint ?? "") : (tokens[1]?.mint ?? ""),
+              raw: isSol ? "250000000" : "50000000",
+            },
+            fees: [],
+          },
+          checks: [],
+          signature: isSol ? sig1 : sig2,
+          failure: null,
+          createdAt: 1_760_000_000_000,
+          submittedAt: 1_760_000_001_000,
+          settledAt: null,
+          expiresAt: 1_760_000_030_000,
+          receipt: null,
+        });
+        return new Response(
+          JSON.stringify({
+            atomic: true,
+            bundleId: "bundle_atomic_01",
+            orders: [makeView(true), makeView(false)],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
       if (url.startsWith("/api/v1/orders/") && url.endsWith("/submit")) {
         const isSol = url.includes(ORDER_SOL_ID);
         const buyMint = isSol ? (tokens[0]?.mint ?? "") : (tokens[1]?.mint ?? "");
@@ -264,11 +301,13 @@ describe("bundle-exec parallel quoting & signAllTransactions checkout", () => {
 
     expect(batchSize).toBe(2);
     expect(result.ok).toBe(true);
+    expect(result.atomic).toBe(true);
+    expect(result.bundleId).toBe("bundle_atomic_01");
     expect(result.submittedCount).toBe(2);
     expect(finalLegs.every((l) => l.phase === "submitted")).toBe(true);
     expect(finalLegs[0]?.signature).toBe(sig1);
     expect(finalLegs[1]?.signature).toBe(sig2);
-    expect(calls.filter((c) => c.startsWith("POST /api/v1/orders/"))).toHaveLength(2);
+    expect(calls.filter((c) => c === "POST /api/v1/orders/bundle/submit")).toHaveLength(1);
 
     // Rejection in wallet must mark legs errored and never submit anything.
     const rejectingSigner: WalletSigner = {

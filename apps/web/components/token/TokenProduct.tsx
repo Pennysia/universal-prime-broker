@@ -9,31 +9,18 @@ import { OrderProgress } from "../trade/OrderProgress";
 import { Receipt } from "../trade/Receipt";
 import { BuyBox } from "./BuyBox";
 import { MultiRangeChart } from "./depth/MultiRangeChart";
-import { TokenDepthCard } from "./depth/TokenDepthCard";
 import { TokenOrderbook } from "./depth/TokenOrderbook";
-import { TokenPoolsTable } from "./depth/TokenPoolsTable";
-import { TokenTradesTable } from "./depth/TokenTradesTable";
 import { MobileBuyBar } from "./depth/TokenUtilityBar";
-import { FinancialsPanel } from "./FinancialsPanel";
 import { LEVERAGE_MIN } from "./LeverageControl";
-import { ProductTabs } from "./ProductTabs";
 import { marketFromProfile, type TokenProfileData } from "./profile-types";
 import { parsePositiveDecimal } from "./provider-groups";
-import { SecurityBountyCard } from "./SecurityBountyCard";
 import { TokenBreadcrumb } from "./TokenBreadcrumb";
-import { TokenCexDepthCard } from "./TokenCexDepthCard";
-import { TokenSafetyStack } from "./TokenGtScoreCard";
 import { TokenHeader } from "./TokenHeader";
-import { TokenAboutPanel, TokenSafetyPanel } from "./TokenInfoPanels";
-import { TokenLpRadar } from "./TokenLpRadar";
 import { TokenOffersPanel } from "./TokenOffersPanel";
-import { TokenomicsPanel } from "./TokenomicsPanel";
 import styles from "./TokenProduct.module.css";
 import { TokenProductNotices } from "./TokenProductNotices";
+import { TokenProductTabs } from "./TokenProductTabs";
 import { TokenRail } from "./TokenRail";
-import { TokenSentimentCard } from "./TokenSentimentCard";
-import { TokenTreasuriesCard } from "./TokenTreasuriesCard";
-import { TopHoldersPanel } from "./TopHoldersPanel";
 import { usePerpTrade } from "./usePerpTrade";
 import { useTokenProductState } from "./useTokenProductState";
 
@@ -52,7 +39,7 @@ function focusTradePanel(): void {
 export function TokenProduct({ token, initialProfile = null }: TokenProductProps) {
   const vm = useTokenProductState(token, initialProfile);
   const { store, runner, wallet, walletStore, wallets, activeCounter, side, liveProfile } = vm;
-  const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer);
+  const perp = usePerpTrade(token.symbol, side, wallet.address, vm.signer, vm.executionMode);
   const [orderbookOpen, setOrderbookOpen] = useState(false);
   const isPerp = perp.leverage > LEVERAGE_MIN;
   const spotOffersCount = vm.book !== null ? rankedOffers(vm.book).rows.length : 0;
@@ -116,7 +103,6 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
       onDismiss={() => runner.dismiss()}
     />
   ) : null;
-  const tokenMeta = { tokenKey: token.mint, symbol: token.symbol, name: token.name };
   const myOrdersPanel = (
     <div className={styles["ordersPanel"]}>
       {orderProgress}
@@ -193,41 +179,18 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             </>
           ) : null}
           <div className={styles["tabsArea"]}>
-            <ProductTabs
-              offers={offersPanel}
+            <TokenProductTabs
+              token={token}
+              tier={tier}
+              resolvedMarket={resolvedMarket}
+              livePriceUsd={livePriceUsd}
+              allTokens={vm.allTokens}
+              marketByMint={vm.marketByMint}
+              liveProfile={liveProfile}
+              offersPanel={offersPanel}
               offersEnabled={offersEnabled}
               offersCount={offersCount}
-              about={
-                <TokenAboutPanel
-                  token={token}
-                  market={resolvedMarket}
-                  allTokens={vm.allTokens}
-                  marketByMint={vm.marketByMint}
-                  profile={liveProfile}
-                  sentiment={<TokenSentimentCard token={token} initialProfile={liveProfile} />}
-                  depth={
-                    <>
-                      <TokenDepthCard {...baseProps} decimals={token.decimals} />
-                      <TokenCexDepthCard {...baseProps} coinKey={token.coingeckoId ?? token.mint} />
-                      <TokenTreasuriesCard symbol={token.symbol} coingeckoId={token.coingeckoId} />
-                    </>
-                  }
-                />
-              }
-              tokenomics={<TokenomicsPanel {...tokenMeta} />}
-              safety={<TokenSafetyPanel token={token} tier={tier} />}
-              safetyExtra={
-                <>
-                  <SecurityBountyCard {...tokenMeta} />
-                  <TokenSafetyStack {...baseProps} />
-                  <TokenLpRadar {...baseProps} />
-                </>
-              }
-              holders={<TopHoldersPanel {...baseProps} currentPriceUsd={livePriceUsd} />}
-              financials={<FinancialsPanel {...tokenMeta} />}
-              pools={<TokenPoolsTable {...baseProps} />}
-              trades={<TokenTradesTable {...baseProps} />}
-              orders={myOrdersPanel}
+              ordersPanel={myOrdersPanel}
             />
           </div>
         </div>
@@ -260,6 +223,8 @@ export function TokenProduct({ token, initialProfile = null }: TokenProductProps
             walletConnecting={wallet.status === "connecting" ? wallet.name : null}
             walletError={wallet.error}
             perp={perp}
+            executionMode={vm.executionMode}
+            onExecutionModeChange={vm.setExecutionMode}
             onRefreshQuote={vm.refreshQuotes}
             onSideChange={(next) => setSideInputs(next)}
             onCounterPick={(picked) => {

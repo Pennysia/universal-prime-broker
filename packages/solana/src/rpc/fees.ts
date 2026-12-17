@@ -38,3 +38,33 @@ export function p50(samples: readonly FeeSample[]): MicroLamportsPerCu | null {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return sorted[Math.ceil(sorted.length / 2) - 1] ?? null;
 }
+
+export type PriorityFeeLevel = "Medium" | "High" | "VeryHigh";
+
+/**
+ * Helius `getPriorityFeeEstimate` for a transaction's exact writable account keys.
+ * Returns null cleanly on non-Helius RPCs or malformed responses (caller falls back to
+ * `getRecentPrioritizationFees`, never synthesizing a fee).
+ */
+export async function getPriorityFeeEstimate(
+  caller: RpcCaller,
+  accounts: readonly Address[],
+  priorityLevel: PriorityFeeLevel = "Medium",
+): Promise<MicroLamportsPerCu | null> {
+  if (accounts.length === 0) return null;
+  const keys = accounts.slice(0, MAX_FEE_ACCOUNTS);
+  try {
+    const result = await caller.call("getPriorityFeeEstimate", [
+      { accountKeys: [...keys], options: { priorityLevel } },
+    ]);
+    if (result === null || typeof result !== "object" || Array.isArray(result)) return null;
+    const raw = (result as Record<string, unknown>)["priorityFeeEstimate"];
+    if (typeof raw === "bigint" && raw >= 0n) return microLamportsPerCu(raw);
+    if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+      return microLamportsPerCu(BigInt(Math.ceil(raw)));
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

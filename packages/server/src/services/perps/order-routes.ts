@@ -87,6 +87,10 @@ const BuildBodySchema: Schema<PerpsOrderBuildRequest> = {
     if (rawIso !== undefined && typeof rawIso !== "boolean") {
       return { ok: false, issues: ["isolated must be a boolean"] };
     }
+    const rawMode = obj["executionMode"];
+    if (rawMode !== undefined && rawMode !== "standard" && rawMode !== "mev_protect") {
+      return { ok: false, issues: ["executionMode must be 'standard' or 'mev_protect'"] };
+    }
 
     return {
       ok: true,
@@ -100,6 +104,7 @@ const BuildBodySchema: Schema<PerpsOrderBuildRequest> = {
         ...(rawLev !== undefined ? { leverage: rawLev } : {}),
         ...(sizeBase !== undefined ? { sizeBase } : {}),
         ...(rawIso !== undefined ? { isolated: rawIso } : {}),
+        ...(rawMode !== undefined ? { executionMode: rawMode } : {}),
       },
     };
   },
@@ -150,7 +155,7 @@ export interface PerpsOrderRoutesDeps {
   readonly venues: PerpsVenueRegistry;
   readonly config: PerpsConfigSource;
   readonly rpc: Pick<Rpc, "getLatestBlockhash" | "simulateTransaction" | "sendTransaction"> &
-    Partial<Pick<Rpc, "getMultipleAccounts" | "getSignatureStatuses">>;
+    Partial<Pick<Rpc, "getMultipleAccounts" | "getSignatureStatuses" | "getPriorityFeeEstimate">>;
   readonly sender?: Sender | null;
   readonly fetchFn: FetchFn;
   readonly clock: Clock;

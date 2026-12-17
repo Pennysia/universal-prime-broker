@@ -44,7 +44,8 @@ export interface BuildDeps {
     | "getMultipleAccounts"
     | "getRecentPrioritizationFees"
     | "simulateTransaction"
-  >;
+  > &
+    Partial<Pick<Rpc, "getPriorityFeeEstimate">>;
   fetch: FetchFn;
   clock: Clock;
   log: Logger;
@@ -214,6 +215,7 @@ export async function buildOrder(
       floor: offer.floor.raw,
       parts,
       rules: provider.rules,
+      ...(request.executionMode === undefined ? {} : { executionMode: request.executionMode }),
     },
   );
   const { ticket } = issueTicket(

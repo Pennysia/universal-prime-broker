@@ -78,8 +78,12 @@ export const SENDER_TIP_ACCOUNTS: readonly Address[] = [
 ].map((text) => address(text));
 /** The smallest tip Sender accepts with swqos_only=true. */
 export const SENDER_MIN_TIP_LAMPORTS = 5_000n;
-/** The most our policy lets a transaction tip. */
+/** The most our policy lets a standard swqos_only transaction tip. */
 export const MAX_TIP_LAMPORTS = 10_000n;
+/** Helius Sender Max minimum tip (0.001 SOL) for simultaneous Helius + Jito + Harmonic + Rakurai routing. */
+export const SENDER_MAX_MIN_TIP_LAMPORTS = 1_000_000n;
+/** Hard policy ceiling for explicit MEV-Protect / Sender Max tips (0.001 SOL). */
+export const MEV_PROTECT_MAX_TIP_LAMPORTS = 1_000_000n;
 
 const JITO_SOURCE = "https://docs.jito.wtf/lowlatencytxnsend/ getTipAccounts (2026-12-11)";
 export const JITO_TIP_ACCOUNTS: readonly Address[] = [

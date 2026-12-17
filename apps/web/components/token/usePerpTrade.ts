@@ -5,6 +5,7 @@
  * connected wallet open positions, and non-custodial Perps execution (`open` / `close` / `deposit`).
  */
 
+import type { ExecutionMode } from "@upb/core/contract/order";
 import type { Wallet } from "@upb/core/model/amount";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WalletSigner } from "../../lib/wallet/signing";
@@ -17,17 +18,15 @@ import {
 } from "./perp-preview-stream";
 import {
   canExecutePerpsAction,
-  fetchPerpsMarketsCached,
-  type PerpsAccountPayload,
   type PerpsGuardrailsView,
   type PerpsMarketItem,
   type PerpsPositionItem,
   type PerpsPreviewItem,
   type PerpsSide,
   type PerpsVenueId,
-  parsePositiveDecimal,
   perpSymbolFor,
 } from "./provider-groups";
+import { usePerpMarkets, usePerpPositions } from "./usePerpData";
 
 export interface PerpTradeState {
   readonly perpSymbol: string;
@@ -60,12 +59,11 @@ export function usePerpTrade(
   side: "buy" | "sell",
   walletAddress: Wallet | null,
   signer: WalletSigner | null = null,
+  executionMode: ExecutionMode = "standard",
 ): PerpTradeState {
   const perpSymbol = perpSymbolFor(tokenSymbol);
   const perpSide: PerpsSide = side === "buy" ? "long" : "short";
 
-  const [markets, setMarkets] = useState<readonly PerpsMarketItem[]>([]);
-  const [maxLeverage, setMaxLeverage] = useState(LEVERAGE_MIN);
   const [leverage, setLeverageState] = useState(LEVERAGE_MIN);
   const [collateralUsd, setCollateralUsd] = useState("");
   const [selectedVenue, setSelectedVenue] = useState<PerpsVenueId | null>(null);
@@ -75,7 +73,6 @@ export function usePerpTrade(
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [positions, setPositions] = useState<readonly PerpsPositionItem[]>([]);
   const [execState, setExecState] = useState<PerpExecState>({ phase: "idle" });
   const [nonce, setNonce] = useState(0);
   const [positionsNonce, setPositionsNonce] = useState(0);
@@ -93,26 +90,8 @@ export function usePerpTrade(
     [],
   );
 
-  useEffect(() => {
-    let active = true;
-    void fetchPerpsMarketsCached().then((payload) => {
-      if (!active || payload === null) return;
-      const list = payload.marketsBySymbol[perpSymbol] ?? [];
-      setMarkets(list);
-      const top = list.reduce((acc, m) => Math.max(m.maxLeverage, acc), LEVERAGE_MIN);
-      setMaxLeverage(top);
-      if (top > LEVERAGE_MIN && typeof window !== "undefined") {
-        const rawLev = new URLSearchParams(window.location.search).get("leverage");
-        const parsed = rawLev ? parsePositiveDecimal(rawLev) : null;
-        if (parsed !== null && parsed > LEVERAGE_MIN) {
-          setLeverageState(clampLeverage(parsed, top));
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [perpSymbol]);
+  const { markets, maxLeverage } = usePerpMarkets(perpSymbol, setLeverageState);
+  const positions = usePerpPositions(perpSymbol, leverage, walletAddress, positionsNonce);
 
   const effectiveMaxLeverage =
     guardrails?.maxLeverage != null
@@ -172,23 +151,6 @@ export function usePerpTrade(
     };
   }, [leverage, collateralUsd, perpSymbol, perpSide, nonce]);
 
-  useEffect(() => {
-    if (positionsNonce < 0 || leverage <= LEVERAGE_MIN || walletAddress === null) {
-      setPositions([]);
-      return;
-    }
-    const controller = new AbortController();
-    const url = `/api/v1/perps/account?${new URLSearchParams({ wallet: walletAddress }).toString()}`;
-    fetch(url, { signal: controller.signal, headers: { accept: "application/json" } })
-      .then(async (res) => (res.ok ? ((await res.json()) as PerpsAccountPayload) : null))
-      .then((payload) => {
-        if (controller.signal.aborted || payload === null) return;
-        setPositions(payload.positions.filter((pos) => pos.symbol.toUpperCase() === perpSymbol));
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [leverage, walletAddress, perpSymbol, positionsNonce]);
-
   const busy =
     execState.phase === "building" ||
     execState.phase === "signing" ||
@@ -207,6 +169,7 @@ export function usePerpTrade(
         side: perpSide,
         collateralUsd: clean,
         leverage,
+        executionMode,
         wallet: signer.address,
       },
       signer,
@@ -221,6 +184,7 @@ export function usePerpTrade(
     perpSymbol,
     perpSide,
     leverage,
+    executionMode,
     schedulePositionsRefresh,
   ]);
 
@@ -235,12 +199,19 @@ export function usePerpTrade(
       )
         return;
       void executePerpAction(
-        { venue, action, symbol: perpSymbol, collateralUsd: clean, wallet: signer.address },
+        {
+          venue,
+          action,
+          symbol: perpSymbol,
+          collateralUsd: clean,
+          executionMode,
+          wallet: signer.address,
+        },
         signer,
         setExecState,
       ).then((res) => res !== null && schedulePositionsRefresh());
     },
-    [busy, signer, collateralUsd, perpSymbol, schedulePositionsRefresh],
+    [busy, signer, collateralUsd, perpSymbol, executionMode, schedulePositionsRefresh],
   );
   const depositMargin = useCallback(
     (v: PerpsVenueId) => runMarginAction(v, "deposit"),
@@ -262,13 +233,14 @@ export function usePerpTrade(
           side: pos.side,
           sizeBase: pos.sizeBase,
           isolated: pos.isolated,
+          executionMode,
           wallet: signer.address,
         },
         signer,
         setExecState,
       ).then((res) => res !== null && schedulePositionsRefresh());
     },
-    [busy, signer, schedulePositionsRefresh],
+    [busy, signer, executionMode, schedulePositionsRefresh],
   );
 
   return {

@@ -9,6 +9,8 @@ import { asSchema, parseWire } from "@upb/core/contract/codec";
 import {
   type BuildRequest,
   BuildRequestSchema,
+  type BundleSubmitRequest,
+  BundleSubmitRequestSchema,
   type SubmitRequest,
   SubmitRequestSchema,
 } from "@upb/core/contract/order";
@@ -21,9 +23,12 @@ import type { RandomFn } from "../../module";
 export const BUILD_MAX_BYTES = 1_024;
 /** One base64 packet (1,644 characters) and the JSON around it. */
 export const SUBMIT_MAX_BYTES = 4_096;
+/** Up to 5 signed base64 transactions for atomic bundle submit. */
+export const BUNDLE_SUBMIT_MAX_BYTES = 24_576;
 
 export const BUILD_BODY: Schema<BuildRequest> = asSchema(BuildRequestSchema);
 export const SUBMIT_BODY: Schema<SubmitRequest> = asSchema(SubmitRequestSchema);
+export const BUNDLE_SUBMIT_BODY: Schema<BundleSubmitRequest> = asSchema(BundleSubmitRequestSchema);
 
 /** 128 random bits, base64url, with a prefix: `o_` + 22 characters. */
 export function newOrderId(random: RandomFn): string {

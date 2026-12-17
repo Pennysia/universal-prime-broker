@@ -7,6 +7,9 @@ import { encode } from "@upb/core/contract/codec";
 import {
   type BuildRequest,
   BuildTicketSchema,
+  type BundleSubmitRequest,
+  type BundleSubmitResponse,
+  BundleSubmitResponseSchema,
   OrderViewSchema,
   type SubmitRequest,
 } from "@upb/core/contract/order";
@@ -20,6 +23,8 @@ import type { Route } from "../../http/types";
 import {
   BUILD_BODY,
   BUILD_MAX_BYTES,
+  BUNDLE_SUBMIT_BODY,
+  BUNDLE_SUBMIT_MAX_BYTES,
   orderIdOf,
   SUBMIT_BODY,
   SUBMIT_MAX_BYTES,
@@ -28,6 +33,7 @@ import {
 
 export const BUILD_PATH = "/api/v1/orders";
 export const SUBMIT_PATH = "/api/v1/orders/:id/submit";
+export const BUNDLE_SUBMIT_PATH = "/api/v1/orders/bundle/submit";
 export const VIEW_PATH = "/api/v1/orders/:id";
 
 /** Build and submit: 10 per client per minute, at most 4 at once overall, 8 s each. */
@@ -165,6 +171,37 @@ export function submitRoute(
           }
         }
       }
+    },
+  };
+}
+
+export type BundleSubmitFn = (
+  items: readonly { readonly orderId: string; readonly signed: Uint8Array }[],
+  now: UnixMs,
+  signal: AbortSignal,
+) => Promise<BundleSubmitResponse>;
+
+/** POST /api/v1/orders/bundle/submit: atomic 2–5 leg bundle submission. */
+export function bundleSubmitRoute(
+  submit: BundleSubmitFn,
+  options?: WalletLimitOptions,
+): Route<unknown, BundleSubmitRequest, Response> {
+  return {
+    method: "POST",
+    path: BUNDLE_SUBMIT_PATH,
+    access: "public",
+    limit: ORDER_WRITE_LIMIT,
+    body: { schema: BUNDLE_SUBMIT_BODY, maxBytes: BUNDLE_SUBMIT_MAX_BYTES },
+    cache: "no-store",
+    deadlineMs: ORDER_WRITE_DEADLINE_MS,
+    async handler(ctx) {
+      if (options?.isOrdersPaused?.() === true) throw ordersPausedError();
+      const items = ctx.body.orders.map((row) => ({
+        orderId: row.orderId,
+        signed: signedBytesOf({ signedTransaction: row.signedTransaction }),
+      }));
+      const res = await submit(items, ctx.now, ctx.signal);
+      return encoded(BundleSubmitResponseSchema, res);
     },
   };
 }
