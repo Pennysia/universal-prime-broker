@@ -164,6 +164,7 @@ export function DepositMethodsView({
   hasCard,
   hasBank,
   onOpenCrypto,
+  onOpenBridge,
   onOpenCash,
   onBankTransfer,
 }: {
@@ -171,6 +172,7 @@ export function DepositMethodsView({
   readonly hasCard: boolean;
   readonly hasBank: boolean;
   readonly onOpenCrypto: () => void;
+  readonly onOpenBridge?: () => void;
   readonly onOpenCash: () => void;
   readonly onBankTransfer: () => void;
 }) {
@@ -189,6 +191,18 @@ export function DepositMethodsView({
           badges={<TokenBadgeStack />}
           onClick={onOpenCrypto}
         />
+        {onOpenBridge !== undefined ? (
+          <MethodRow
+            icon={
+              <DepositIcon size={20}>
+                <path d="M4 17h16M7 17V9a5 5 0 0 1 10 0v8" />
+              </DepositIcon>
+            }
+            title="Bridge from another chain"
+            detail="Fund from Base, Arbitrum, or Ethereum"
+            onClick={onOpenBridge}
+          />
+        ) : null}
         {hasCard ? (
           <MethodRow
             icon={

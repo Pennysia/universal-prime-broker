@@ -228,7 +228,7 @@ describe("account routes", () => {
 
   it("declares access: public on every account route", () => {
     const { routes } = setupRoutes();
-    expect(routes).toHaveLength(10);
+    expect(routes).toHaveLength(13);
     for (const r of routes) expect(r.access).toBe("public");
   });
 

@@ -68,6 +68,16 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
       "Target-price Solana limit orders via Jupiter Trigger v1 with exact-bytes verification.",
   },
   {
+    id: "spot_recurring_dca",
+    name: "Non-Custodial Recurring DCA",
+    category: "spot_execution",
+    surface: "/t/[symbol], /profile",
+    owner: "both",
+    controlledBy: ["ordersPaused"],
+    summary:
+      "Automated time-based Solana DCA schedules via Jupiter Recurring v1 with exact-bytes signing and 1-click cancel.",
+  },
+  {
     id: "spot_smart_fill",
     name: "Spot Smart Fill (TWAP Micro-Slicing)",
     category: "spot_execution",
@@ -187,6 +197,26 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     controlledBy: ["ordersPaused"],
     summary:
       "Surfaces idle native SOL above a 0.05 SOL gas reserve with live Sanctum/LST exchange rates and 1-click best-route staking.",
+  },
+  {
+    id: "prime_financing_kamino",
+    name: "Prime Financing & Live Kamino Yield",
+    category: "wallet_portfolio",
+    surface: "/profile, /api/v1/account/financing",
+    owner: "user",
+    controlledBy: ["SOLANA_RPC_URL"],
+    summary:
+      "Live observed Kamino Main Market supply/borrow APYs, non-custodial USDC borrow capacity, and active obligation tracking.",
+  },
+  {
+    id: "cross_chain_bridge_deposit",
+    name: "Cross-Chain Bridge Deposit & Live Status",
+    category: "wallet_portfolio",
+    surface: "Deposit modal, /api/v1/intents/*",
+    owner: "both",
+    controlledBy: ["RELAY_API_KEY", "LIFI_API_KEY"],
+    summary:
+      "Multi-solver EVM-to-Solana quotes (Mayan, deBridge, LI.FI, Relay) with Relay deposit-address generation and live settlement polling.",
   },
   {
     id: "price_alerts_push",

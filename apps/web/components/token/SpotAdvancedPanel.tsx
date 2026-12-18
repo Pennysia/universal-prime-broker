@@ -8,11 +8,12 @@ import { cx } from "../../lib/ui/cx";
 import { useWalletSigner } from "../../lib/wallet/WalletProvider";
 import styles from "./BuyBox.module.css";
 import { nudgePriceByBps } from "./perp-tpsl-math";
+import { SpotDcaForm } from "./SpotDcaForm";
 import { SpotSmartFillForm } from "./SpotSmartFillForm";
 import { executeSpotLimitOrder } from "./spot-advanced-exec";
 import { computeLimitTakingAmount, formatTokenRaw } from "./spot-advanced-math";
 
-export type SpotTradeMode = "swap" | "limit" | "smart_fill";
+export type SpotTradeMode = "swap" | "limit" | "dca" | "smart_fill";
 
 const LIMIT_NUDGES = [
   { label: "-5%", bps: -500n },
@@ -30,7 +31,7 @@ const EXPIRY_OPTIONS = [
 ] as const;
 
 export interface SpotAdvancedPanelProps {
-  readonly mode: "limit" | "smart_fill";
+  readonly mode: "limit" | "dca" | "smart_fill";
   readonly side: "buy" | "sell";
   readonly baseToken: TokenInfo;
   readonly sellToken: TokenInfo;
@@ -77,6 +78,18 @@ export function SpotAdvancedPanel(props: SpotAdvancedPanelProps) {
 
   const parsedSell = parseAmountInput(amountText, sellToken.decimals);
   const sellRaw = parsedSell.ok && parsedSell.raw > 0n ? parsedSell.raw : null;
+
+  if (mode === "dca") {
+    return (
+      <SpotDcaForm
+        sellToken={sellToken}
+        buyToken={buyToken}
+        sellRaw={sellRaw}
+        connected={connected}
+        onConnect={onConnect}
+      />
+    );
+  }
 
   if (mode === "smart_fill") {
     return (

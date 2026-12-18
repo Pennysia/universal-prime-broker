@@ -13,6 +13,7 @@ import { createLegResolver } from "./build/mint-leg";
 import { buildOrder } from "./build/order";
 import { createBlockhashCache, createRentCache } from "./build/rpc-cache";
 import { createContextBook } from "./context";
+import { createSpotDcaRoutes } from "./dca-routes";
 import { createSpotLimitRoutes } from "./limit-routes";
 import { createReceiptQueue } from "./receipts";
 import { buildRoute, bundleSubmitRoute, submitRoute, viewRoute } from "./routes";
@@ -166,13 +167,22 @@ export function createOrdersModule(options: OrdersModuleOptions): AppModule<"ord
         apiKey: ctx.config.providers.jupiter?.key ?? null,
         isOrdersPaused,
       });
+      const dcaRoutes = createSpotDcaRoutes({
+        fetchFn: options.fetch,
+        rpc: ctx.rpc,
+        clock: ctx.clock,
+        log: ctx.log,
+        random: ctx.random,
+        apiKey: ctx.config.providers.jupiter?.key ?? null,
+        isOrdersPaused,
+      });
       const api = createOrdersApi({ store: ctx.stores.orders, clock: ctx.clock });
       const read = viewRoute((id) => {
         const view = api.get(id);
         return view === null ? null : attachReceiptPoolShare(view, scorecards.get(id));
       });
       return {
-        routes: [build, bundleSubmit, ...limitRoutes, submit, read],
+        routes: [build, bundleSubmit, ...limitRoutes, ...dcaRoutes, submit, read],
         start: async () => {
           if (ctx.stores.orders.inFlight().length > 0) settler.wake();
         },

@@ -3,6 +3,8 @@
  * - `GET /api/v1/intents/chains` (`access: "public"`)
  * - `GET /api/v1/intents/quote` (`access: "public"`, `cache-control: no-store`)
  */
+
+import type { Clock, FetchFn, Secret } from "@upb/core/model/runtime";
 import { json } from "../../http/respond";
 import type { AnyRoute, Route, Schema } from "../../http/types";
 import {
@@ -10,12 +12,19 @@ import {
   INTENT_CHAINS,
   INTENT_SOLVERS,
   type IntentChainConfig,
+  type IntentChainId,
   type IntentQuoteBook,
   type IntentQuoteRequest,
   type IntentSolverId,
   isValidTokenForChain,
   isValidWalletForChain,
 } from "./chains";
+import {
+  type BridgeDepositRequest,
+  type BridgeStatusSolver,
+  createBridgeDepositAddress,
+  fetchBridgeStatus,
+} from "./deposit-address";
 import type { IntentRouter } from "./solvers";
 
 const RAW_AMOUNT_RE = /^[1-9]\d{0,35}$/;
@@ -113,8 +122,56 @@ const intentQuoteQuerySchema: Schema<IntentQuoteRequest> = {
   },
 };
 
+const depositBodySchema: Schema<BridgeDepositRequest> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return { ok: false, issues: ["body must be a JSON object"] };
+    }
+    const rec = input as Record<string, unknown>;
+    const fromChain =
+      typeof rec["fromChain"] === "string" ? findIntentChain(rec["fromChain"]) : null;
+    if (fromChain === null || fromChain.kind !== "evm") {
+      return { ok: false, issues: ["fromChain must be a supported EVM network"] };
+    }
+    const amount = typeof rec["amount"] === "string" ? rec["amount"].trim() : "";
+    const recipient = typeof rec["recipient"] === "string" ? rec["recipient"].trim() : "";
+    const refundTo = typeof rec["refundTo"] === "string" ? rec["refundTo"].trim() : "";
+    if (!RAW_AMOUNT_RE.test(amount))
+      return { ok: false, issues: ["amount must be a positive integer string"] };
+    if (recipient === "" || refundTo === "") {
+      return { ok: false, issues: ["recipient and refundTo are required"] };
+    }
+    return {
+      ok: true,
+      value: { fromChain: fromChain.id as IntentChainId, amount, recipient, refundTo },
+    };
+  },
+};
+
+const statusQuerySchema: Schema<{
+  readonly solver: BridgeStatusSolver;
+  readonly requestId: string;
+}> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null) {
+      return { ok: false, issues: ["query must be an object"] };
+    }
+    const rec = input as Record<string, unknown>;
+    const solver = rec["solver"] === "relay" || rec["solver"] === "debridge" ? rec["solver"] : null;
+    const requestId = typeof rec["requestId"] === "string" ? rec["requestId"].trim() : "";
+    if (solver === null) return { ok: false, issues: ["solver must be 'relay' or 'debridge'"] };
+    if (requestId.length < 8 || requestId.length > 128) {
+      return { ok: false, issues: ["requestId is required"] };
+    }
+    return { ok: true, value: { solver, requestId } };
+  },
+};
+
 export interface IntentRoutesDeps {
   readonly router: IntentRouter;
+  readonly fetchFn?: FetchFn;
+  readonly clock?: Clock;
+  readonly relayApiKey?: Secret | null;
 }
 
 export function createIntentRoutes(deps: IntentRoutesDeps): readonly AnyRoute[] {
@@ -144,5 +201,48 @@ export function createIntentRoutes(deps: IntentRoutesDeps): readonly AnyRoute[] 
     },
   };
 
-  return [chainsRoute, quoteRoute];
+  if (deps.fetchFn === undefined || deps.clock === undefined) {
+    return [chainsRoute, quoteRoute];
+  }
+  const execDeps = {
+    fetchFn: deps.fetchFn,
+    clock: deps.clock,
+    relayApiKey: deps.relayApiKey ?? null,
+  };
+
+  const depositAddressRoute: Route<unknown, BridgeDepositRequest, Response> = {
+    method: "POST",
+    path: "/api/v1/intents/deposit-address",
+    access: "public",
+    limit: { perClient: { perMinute: 20, burst: 8 } },
+    body: { schema: depositBodySchema, maxBytes: 1_024 },
+    cache: "no-store",
+    deadlineMs: 8_000,
+    async handler(ctx) {
+      return json(
+        await createBridgeDepositAddress(execDeps, ctx.body, ctx.signal),
+        200,
+        "no-store",
+      );
+    },
+  };
+
+  const statusRoute: Route<
+    { readonly solver: BridgeStatusSolver; readonly requestId: string },
+    unknown,
+    Response
+  > = {
+    method: "GET",
+    path: "/api/v1/intents/status",
+    access: "public",
+    limit: { perClient: { perMinute: 60, burst: 20 } },
+    query: statusQuerySchema,
+    cache: "no-store",
+    deadlineMs: 6_000,
+    async handler(ctx) {
+      return json(await fetchBridgeStatus(execDeps, ctx.query, ctx.signal), 200, "no-store");
+    },
+  };
+
+  return [chainsRoute, quoteRoute, depositAddressRoute, statusRoute];
 }

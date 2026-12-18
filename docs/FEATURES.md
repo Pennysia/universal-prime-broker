@@ -24,6 +24,7 @@ the leverage scale (`1x`–venue max), and multi-venue L2 orderbook. **Non-perp 
 | `spot_best_price` | Spot Best-Price Aggregation | Spot | `/t/[symbol]` | User + Admin | `ordersPaused`, `pausedSources`, `maxSlippageBps`, `maxProtocolFeeBps` | Quotes 43 Solana spot venues (aggregators, RFQs, direct AMMs) ranked net of fees. |
 | `helius_execution_lanes` | Execution Lanes & Dynamic Priority Fees | Spot | `/t/[symbol]` | User + Admin | `SENDER_URL`, `ordersPaused` | Standard (SWQOS) vs MEV Protect (Helius Sender Max) with live `getPriorityFeeEstimate`. |
 | `spot_limit_orders` | Non-Custodial Spot Limit Orders | Spot | `/t/[symbol]`, `/profile` | User + Admin | `ordersPaused` | Target-price Solana limit orders via Jupiter Trigger v1 with exact-bytes verification. |
+| `spot_recurring_dca` | Non-Custodial Recurring DCA | Spot | `/t/[symbol]`, `/profile` | User + Admin | `ordersPaused` | Automated time-based Solana DCA schedules via Jupiter Recurring v1 with exact-bytes signing and 1-click cancel. |
 | `spot_smart_fill` | Spot Smart Fill (TWAP Micro-Slicing) | Spot | `/t/[symbol]` | User | `ordersPaused`, `maxOrderUsd`, `walletDailyUsd` | Splits large/high-impact swaps into 2–5 sequential exact-bigint slices. |
 | `atomic_bundles` | Atomic Multi-Leg Bundles | Spot | `/api/v1/orders/bundle/submit` | Admin | `ordersPaused`, `SENDER_URL` | Submits 2–5 signed transactions atomically via Helius `sendBundle` with RPC fallback. |
 | `perps_execution` | Cross-Venue Perps Execution | Perps | `/t/[symbol]`, `/perps` | User + Admin | `perpsEnabled`, `perpsAllowedVenues`, `perpsMaxLeverage`, `perpsMaxNotionalUsd` | Live non-custodial perps on Pacifica, Bulk, GMTrade, and Jupiter Perps with guided 1-flow Fund & Open margin orchestration. |
@@ -36,7 +37,9 @@ the leverage scale (`1x`–venue max), and multi-venue L2 orderbook. **Non-perp 
 | `perps_risk_desk` | Unified Risk Desk & Open Orders Manager | Wallet & Desk | `/profile`, `/t/[symbol]` | User | `perpsEnabled`, `ordersPaused` | SVG distance-to-liquidation health bars, inline TP/SL edits, partial close, shareable PNG PnL cards, and 1-click cancel. |
 | `ata_rent_reclaim` | 1-Click Empty ATA Rent Reclaim | Wallet & Desk | `/profile`, `/api/v1/reclaim/*` | User | `SOLANA_RPC_URL`, `SENDER_URL` | Scans zero-balance SPL/Token-2022 accounts and builds simulated exact-bytes CloseAccount txs returning locked SOL rent to the wallet. |
 | `idle_sol_yield` | Non-Custodial Idle-SOL Yield (LSTs) | Wallet & Desk | `/profile` | User | `ordersPaused` | Surfaces idle native SOL above a 0.05 SOL gas reserve with live Sanctum/LST exchange rates and 1-click best-route staking. |
-| `price_alerts_push` | Web Push Price Alerts | Wallet & Desk | `/t/[symbol]`, `/profile` | User + Admin | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Target-price watch rules delivered via signed Web Push notifications. |
+| `prime_financing_kamino` | Prime Financing & Live Kamino Yield | Wallet & Desk | `/profile`, `/api/v1/account/financing` | User | `SOLANA_RPC_URL` | Live observed Kamino Main Market supply/borrow APYs, non-custodial USDC borrow capacity, and active obligation tracking. |
+| `cross_chain_bridge_deposit` | Cross-Chain Bridge Deposit & Live Status | Wallet & Desk | Deposit modal, `/api/v1/intents/*` | User + Admin | `RELAY_API_KEY`, `LIFI_API_KEY` | Multi-solver EVM-to-Solana quotes (Mayan, deBridge, LI.FI, Relay) with Relay deposit-address generation and live settlement polling. |
+| `price_alerts_push` | Web Push Price Alerts | Wallet & Desk | `/t/[symbol]`, `/profile` | User + Admin | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Target-price & pre-liquidation watch rules evaluated periodically and delivered via `/sw.js` signed Web Push notifications. |
 | `gasless_sponsorship` | Gasless Fee Sponsorship (Privy & Kora) | Security & Infra | `/t/[symbol]` | Admin | `gaslessEnabled`, `privySponsorEnabled`, `koraMaxLamports`, `koraDailyLamports`, `koraPerWalletDailyLamports` | Optional sponsored Solana network fees via Privy native sponsor or Kora paymaster caps. |
 | `sanctum_gateway_failover` | Sanctum Gateway Multi-Rail Failover | Security & Infra | Order submission pipeline | Admin | `SANCTUM_GATEWAY_URL`, `SANCTUM_GATEWAY_API_KEY` | Optional backup broadcast rail triggered automatically if both primary RPC and Helius Sender fail. |
 | `tx_security_core` | Transaction Security & Edge Guardrails | Security & Infra | Global API & Web | System | `GEO_BLOCKED_COUNTRIES`, `TRUSTED_PROXY_HOPS`, `INTERNAL_TOKEN` | Exact-bytes signing, Lighthouse balance guards, zero-approval policy, strict nonce CSP, and rate limits. |
@@ -53,7 +56,7 @@ scope and any server-enforced admin cap.
 | `theme` | Appearance Theme | Header / Profile | `light \| dark \| system` | `system` | `localStorage` | — |
 | `slippage_bps` | Spot Slippage Tolerance | Trade Box (`/t/[symbol]`) | `0.01% – 10.00%` (presets + custom) | `0.50%` (50 bps) | `localStorage` | `maxSlippageBps` |
 | `execution_mode` | Execution Lane | Trade Box (`/t/[symbol]`) | `standard` (SWQOS) \| `mev_protect` (Sender Max) | `standard` | Session state | `SENDER_URL` |
-| `spot_order_mode` | Spot Order Mode | Trade Box (`/t/[symbol]`) | `Swap \| Limit \| Smart Fill` | `Swap` | Session state | `ordersPaused` |
+| `spot_order_mode` | Spot Order Mode | Trade Box (`/t/[symbol]`) | `Swap \| Limit \| DCA \| Smart Fill` | `Swap` | Session state | `ordersPaused` |
 | `spot_limit_params` | Spot Limit Target & Expiry | Trade Box → Limit | Target USD (`-5%..+5%` or custom), Expiry `1d \| 7d \| 30d \| Never` | Market price, `7d` | Per-order | `ordersPaused` |
 | `smart_fill_slices` | Smart Fill Slice Count | Trade Box → Smart Fill | `2x \| 3x \| 4x \| 5x` micro-slices | `3x` (auto-suggested ≥ 1.5% impact) | Per-order | `maxOrderUsd` |
 | `perps_leverage` | Perps Leverage Multiplier | Trade Box (perp-enabled tokens) | `1x` (Spot) up to venue max leverage | `1x` (Spot) | Session / `?leverage=N` | `perpsMaxLeverage` |
@@ -63,7 +66,7 @@ scope and any server-enforced admin cap.
 | `chart_range_overlays` | Chart Timeframe & Overlays | Token Chart (`/t/[symbol]`) | `1H \| 1D \| 1W \| 1M \| 1Y \| All`; Price, Volume, MCap, Holders, Liquidity, Smart Money | `1D`; Price + Volume ON | `localStorage` (overlays) | — |
 | `orderbook_venue_filter` | Orderbook Venue Filter | Token & Perps L2 Orderbook | All or any subset of 9 live L2 venues | All live venues | Session state | `perpsAllowedVenues` |
 | `verified_tokens_filter` | Verified Tokens Only Toggle | Explore & Token Search | Verified only \| All Solana universe | Admin default (`verifiedTokensOnlyDefault`) | Session state | `verifiedTokensOnlyDefault` |
-| `watchlist_bookmarks` | Token Watchlist & Bookmarks | Navbar, Token Header, Profile | Any Solana token mints | Empty (starter suggestions) | `localStorage` | — |
+| `watchlist_bookmarks` | Token Watchlist & Bookmarks | Navbar, Token Header, Profile | Any Solana token mints | Empty (starter suggestions) | `localStorage` + signed sync | — |
 | `price_alerts` | Target Price Alerts | Token Utility Bar & Profile | Above/below USD price threshold per token | None | Server subscription | `VAPID_PUBLIC_KEY` |
 
 ---
@@ -108,7 +111,7 @@ Require process restart or redeploy to change (full variable syntax lives in [RE
 | `GEO_BLOCKED_COUNTRIES` | Geoblocked Countries | Unset (off) | ISO-3166 alpha-2 list returning HTTP `451` on execution routes behind trusted proxies. |
 | `TRUSTED_PROXY_HOPS` | Trusted Proxy Hops & CIDRs | `0` (loopback only) | Controls `X-Forwarded-For` and country header trust (+ `TRUSTED_PROXY_CIDRS`). |
 | `INTERNAL_TOKEN` | Admin Console Bearer Token | Unset (`503` closed) | 32+ char SHA-256 timing-safe token protecting `/internal/admin/*`. |
-| `ORDER_STORE_PATH` | Durable Store Persistence | In-memory | JSONL paths for orders, admin overrides, and rate limits (`RATE_LIMIT_STORE_PATH`). |
+| `ORDER_STORE_PATH` | Durable Store Persistence | In-memory | JSONL/JSON paths for orders, admin overrides, alerts, watchlists, rate limits (`RATE_LIMIT_STORE_PATH`), and Cloudflare SQLite DO sync (`STATE_SYNC_URL`). |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy Auth & Fiat Funding | Unset | Public Privy App ID plus `NEXT_PUBLIC_CARD_TOPUP`, `BANK_DEPOSIT`, and `FUNDING_ENV`. |
 
 ---

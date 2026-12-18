@@ -14,8 +14,9 @@ import type { Rpc } from "@upb/solana/types";
 import { errorOf, json } from "../../http/respond";
 import type { AnyRoute, Route } from "../../http/types";
 import type { RandomFn, SwrCacheFactory } from "../../module";
-import { ordersToCsv } from "./csv";
+import { ordersToCsv, ordersToKoinlyCsv } from "./csv";
 import type { DeliveryTracker } from "./delivery";
+import { createFinancingRoute } from "./kamino-financing";
 import { buildPortfolioView, type MarketPriceQuote } from "./portfolio";
 import { createPortfolioRiskRoute, type PerpHedgeMarketQuote } from "./portfolio-risk";
 import { createReclaimRoutes } from "./reclaim";
@@ -28,6 +29,7 @@ import {
 } from "./schemas";
 import { createWithdrawTicketStore, type WithdrawTicketStore } from "./ticket-store";
 import { createWalletIntelRoute } from "./wallet-intel";
+import { createWatchlistRoutes, WatchlistStore } from "./watchlist";
 import {
   buildWithdrawTicket,
   submitWithdrawTicket,
@@ -75,6 +77,7 @@ export interface AccountDeps {
   readonly cache?: SwrCacheFactory;
   readonly fetch?: FetchFn;
   readonly listPerpMarkets?: (signal: AbortSignal) => Promise<readonly PerpHedgeMarketQuote[]>;
+  readonly watchlistPersistPath?: string | null;
 }
 
 export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
@@ -107,7 +110,7 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
   };
 
   const ordersRoute: Route<
-    { limit: number; offset: number; format: "json" | "csv" },
+    { limit: number; offset: number; format: "json" | "csv" | "koinly" },
     unknown,
     Response
   > = {
@@ -124,12 +127,14 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
       const all = deps.getWalletOrders(owner);
       const { limit, offset, format } = ctx.query;
       const page = all.slice(offset, offset + limit);
-      if (format === "csv") {
-        return new Response(ordersToCsv(page), {
+      if (format === "csv" || format === "koinly") {
+        const csv = format === "koinly" ? ordersToKoinlyCsv(page) : ordersToCsv(page);
+        const name = format === "koinly" ? `pennysia-koinly-${owner}.csv` : `orders-${owner}.csv`;
+        return new Response(csv, {
           status: 200,
           headers: {
             "content-type": "text/csv; charset=utf-8",
-            "content-disposition": `attachment; filename="orders-${owner}.csv"`,
+            "content-disposition": `attachment; filename="${name}"`,
             "cache-control": "no-store",
           },
         });
@@ -210,6 +215,18 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     tokens,
   });
 
+  const loadPortfolio = (owner: Wallet, signal: AbortSignal) =>
+    buildPortfolioView({
+      owner,
+      rpc: deps.rpc,
+      tokens,
+      getMarketPrices: deps.getMarketPrices,
+      getWalletOrders: deps.getWalletOrders,
+      now: deps.clock.now(),
+      maxPriceAgeMs,
+      signal,
+    });
+
   const portfolioRiskRoute = createPortfolioRiskRoute({
     clock: deps.clock,
     tokens,
@@ -217,17 +234,14 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     ...(deps.cache !== undefined ? { cache: deps.cache } : {}),
     ...(deps.fetch !== undefined ? { fetch: deps.fetch } : {}),
     ...(deps.listPerpMarkets !== undefined ? { listPerpMarkets: deps.listPerpMarkets } : {}),
-    loadPortfolio: (owner, signal) =>
-      buildPortfolioView({
-        owner,
-        rpc: deps.rpc,
-        tokens,
-        getMarketPrices: deps.getMarketPrices,
-        getWalletOrders: deps.getWalletOrders,
-        now: deps.clock.now(),
-        maxPriceAgeMs,
-        signal,
-      }),
+    loadPortfolio,
+  });
+
+  const financingRoute = createFinancingRoute({
+    clock: deps.clock,
+    ...(deps.fetch !== undefined ? { fetchFn: deps.fetch } : {}),
+    ...(deps.cache !== undefined ? { cache: deps.cache } : {}),
+    loadPortfolio,
   });
 
   const reclaimRoutes = createReclaimRoutes({
@@ -238,6 +252,11 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     tokens,
   });
 
+  const watchlistRoutes = createWatchlistRoutes({
+    store: new WatchlistStore(deps.watchlistPersistPath),
+    clock: deps.clock,
+  });
+
   return [
     portfolioRoute,
     ordersRoute,
@@ -246,6 +265,8 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     withdrawSubmitRoute,
     walletIntelRoute,
     portfolioRiskRoute,
+    financingRoute,
+    ...watchlistRoutes,
     ...reclaimRoutes,
   ];
 }

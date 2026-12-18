@@ -9,6 +9,7 @@ import { shouldSuggestSmartFill } from "./spot-advanced-math";
 const SPOT_MODES: readonly { readonly id: SpotTradeMode; readonly label: string }[] = [
   { id: "swap", label: "Swap" },
   { id: "limit", label: "Limit" },
+  { id: "dca", label: "DCA" },
   { id: "smart_fill", label: "Smart Fill" },
 ];
 

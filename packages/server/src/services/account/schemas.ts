@@ -35,13 +35,13 @@ export function isOnCurveWallet(value: string): boolean {
 export const ORDERS_QUERY_SCHEMA: Schema<{
   limit: number;
   offset: number;
-  format: "json" | "csv";
+  format: "json" | "csv" | "koinly";
 }> = {
   parse(input) {
     const q = (input ?? {}) as Record<string, string | undefined>;
     let limit = DEFAULT_ORDERS_PAGE;
     let offset = 0;
-    let format: "json" | "csv" = "json";
+    let format: "json" | "csv" | "koinly" = "json";
     if (q["limit"] !== undefined) {
       if (!/^\d+$/.test(q["limit"])) return { ok: false, issues: ["limit must be an integer"] };
       limit = Number(q["limit"]);
@@ -55,8 +55,8 @@ export const ORDERS_QUERY_SCHEMA: Schema<{
       if (!Number.isSafeInteger(offset)) return { ok: false, issues: ["offset out of range"] };
     }
     if (q["format"] !== undefined) {
-      if (q["format"] !== "json" && q["format"] !== "csv") {
-        return { ok: false, issues: ["format must be json or csv"] };
+      if (q["format"] !== "json" && q["format"] !== "csv" && q["format"] !== "koinly") {
+        return { ok: false, issues: ["format must be json, csv, or koinly"] };
       }
       format = q["format"];
     }

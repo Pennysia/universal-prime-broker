@@ -83,6 +83,7 @@ export function parseExtensionsConfig(env: Env, fail: MakeError): ExtensionsConf
     read(env, "RATE_LIMIT_STORE_PATH"),
     fail,
   );
+  const stateSyncUrl = parseUrl("STATE_SYNC_URL", read(env, "STATE_SYNC_URL"), fail);
 
   const ops = {
     ordersPaused: parseBool("OPS_ORDERS_PAUSED", read(env, "OPS_ORDERS_PAUSED"), fail),
@@ -145,7 +146,7 @@ export function parseExtensionsConfig(env: Env, fail: MakeError): ExtensionsConf
   };
 
   return {
-    stores: { orderStorePath, rateLimitStorePath },
+    stores: { orderStorePath, rateLimitStorePath, stateSyncUrl },
     ops,
     alerts: { vapidPublicKey, vapidPrivateKey, vapidSubject },
     launchpad: { tokensXyzApiKey },

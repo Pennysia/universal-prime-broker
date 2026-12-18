@@ -14,6 +14,7 @@ import { LanguageButton } from "../components/shell/LanguageButton";
 import { OpsBanner } from "../components/shell/OpsBanner";
 import { PrimaryNav } from "../components/shell/PrimaryNav";
 import { PublicChrome } from "../components/shell/PublicChrome";
+import { ServiceWorkerRegister } from "../components/shell/ServiceWorkerRegister";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteMenu } from "../components/shell/SiteMenu";
 import { GlobalSearch } from "../components/shell/search/GlobalSearch";
@@ -79,6 +80,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       sidebar={<PrimaryNav variant="sidebar" />}
       footer={
         <>
+          <ServiceWorkerRegister />
           <HapticFeedback />
           <SiteFooter />
           <PrimaryNav variant="bottom" />

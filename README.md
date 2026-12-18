@@ -32,7 +32,7 @@ non-custodial account and one interface**.
 | **Token universe** | **848+** live Solana tokens (**765** verified via CoinGecko + Solana Foundation `tokens.xyz`, including **67** audited core tokens pinned in git) |
 | **Settlement & custody** | **100% non-custodial Solana Mainnet** — Privy embedded Solana wallets (email/Google/Apple, key-exportable); server builds, checks & simulates; wallet signs only |
 | **Execution & delivery** | Market, Trigger Limit & Smart Fill (TWAP) spot; Market/Limit + TP/SL + Basis/Arb perps; Helius Sender (`MEV Protect`) + RPC + Sanctum Gateway multi-rail failover |
-| **Automated verification** | **520** unit test files / **4,601** unit tests (+ **20** keyless live test files; exact-math invariants, attack simulations, feature/README/rule drift checks) |
+| **Automated verification** | **526** unit test files / **4,611** unit tests (+ **20** keyless live test files; exact-math invariants, attack simulations, feature/README/rule drift checks) |
 
 | Home — Market Spotlight | Explore — Tokens & Discovery |
 |---|---|
@@ -117,7 +117,7 @@ Devnet stubs or synthetic quotes:
 | **Market data & token intelligence** | **Mainnet / Production APIs** | 36 CoinGecko Coins + Onchain (GeckoTerminal) REST modules & Pro WS, Jupiter Token API v2 (on-chain liquidity, holders, 24h DEX buy/sell USD flow with `$10K` min-volume guard, and dead-feed fallback), plus Solana Foundation `tokens.xyz` verified registry. Keyless works out of the box; Demo or Pro keys unlock deeper budgets and Analyst endpoints. |
 | **Wallets & funding** | **Mainnet + configurable fiat sandbox** | Production runs Privy embedded Solana wallets (`NEXT_PUBLIC_PRIVY_APP_ID`, non-custodial & key-exportable, zero external wallet extension needed); local keyless dev falls back to browser Wallet Standard (`solana:mainnet`). Fiat on-ramp defaults to `NEXT_PUBLIC_FUNDING_ENV=sandbox` until switched to `production`. |
 | **Gasless sponsorship** | **Mainnet (opt-in)** | Kora fee-payer sponsorship (`GASLESS_ENABLED`) and Privy native Solana gas sponsorship (`PRIVY_SPONSOR_ENABLED`) are implemented for Mainnet and fail closed (disabled) unless configured. |
-| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,601 unit tests (520 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
+| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,611 unit tests (526 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
 
 ## Integrated Protocols & Liquidity Stack
 
@@ -736,6 +736,7 @@ stops the start with a message naming the variable, never its value.
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORDER_STORE_PATH` | unset (in-memory) | Optional file path for durable JSONL order persistence across restarts |
 | `RATE_LIMIT_STORE_PATH` | unset (in-memory) | Optional file path for durable rate-limiter state persistence |
+| `STATE_SYNC_URL` | unset | Optional internal remote state-sync base URL (Cloudflare SQLite Durable Object bridge for orders, admin overrides, alerts, and watchlists) |
 | `OPS_ORDERS_PAUSED` | `false` | Emergency circuit-breaker pausing all new order builds when `true`/`1` |
 | `OPS_PAUSED_SOURCES` | unset | Comma-separated provider IDs temporarily paused from execution |
 | `OPS_MAX_ORDER_USD` | unset | Optional single-order USD notional cap |
@@ -782,7 +783,7 @@ pnpm test:live                             # keyless, read-only calls to the rea
 pnpm smoke                                 # the README path end to end (below)
 ```
 
-- **Unit tests** (Vitest, 520 files / 4,601 tests) run with injected clocks and fake fetch and
+- **Unit tests** (Vitest, 526 files / 4,611 tests) run with injected clocks and fake fetch and
   RPC, never the network: exact-math invariants with fast-check, number-correctness fixtures, the
   security attack tests (each refused), the router's steps in order, every provider parser, and
   README/feature-registry/config/rule drift checks (`scripts/readme.test.ts`,

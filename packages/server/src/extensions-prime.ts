@@ -85,7 +85,12 @@ export function mountPrimeExtensions(params: PrimeExtensionsParams): readonly An
     relayApiKey: config.providers.relay?.key ?? null,
     mayanApiKey: ext.intents.mayanApiKey,
   });
-  const intentRoutes = createIntentRoutes({ router: intentRouter });
+  const intentRoutes = createIntentRoutes({
+    router: intentRouter,
+    fetchFn,
+    clock,
+    relayApiKey: config.providers.relay?.key ?? null,
+  });
 
   const primeAccountRoute = createPrimeAccountRoute({
     clock,

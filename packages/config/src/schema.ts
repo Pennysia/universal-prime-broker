@@ -50,6 +50,7 @@ export const CONFIG_KEYS = [
   "LOG_LEVEL",
   "ORDER_STORE_PATH",
   "RATE_LIMIT_STORE_PATH",
+  "STATE_SYNC_URL",
   "OPS_ORDERS_PAUSED",
   "OPS_PAUSED_SOURCES",
   "OPS_MAX_ORDER_USD",
@@ -172,6 +173,7 @@ export const DEFAULTS: Readonly<Record<ConfigKey, string | null>> = {
   LOG_LEVEL: "info",
   ORDER_STORE_PATH: null,
   RATE_LIMIT_STORE_PATH: null,
+  STATE_SYNC_URL: null,
   OPS_ORDERS_PAUSED: null,
   OPS_PAUSED_SOURCES: null,
   OPS_MAX_ORDER_USD: null,
@@ -209,7 +211,11 @@ export const MAX_SOLANA_RPC_RPS = 500;
 export type CoinGeckoPlanSetting = "auto" | "demo" | "pro";
 
 export interface ExtensionsConfig {
-  stores: { orderStorePath: string | null; rateLimitStorePath: string | null };
+  stores: {
+    orderStorePath: string | null;
+    rateLimitStorePath: string | null;
+    stateSyncUrl?: SecretUrl | null;
+  };
   ops: {
     ordersPaused: boolean;
     pausedSources: readonly string[];

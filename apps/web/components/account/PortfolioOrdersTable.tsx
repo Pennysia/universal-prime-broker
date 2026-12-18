@@ -121,6 +121,7 @@ export function PortfolioOrdersTable({
   }, [initialData, loadOrders]);
 
   const csvHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=csv`;
+  const koinlyHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=koinly`;
   const orders = data?.orders ?? [];
 
   return (
@@ -130,9 +131,18 @@ export function PortfolioOrdersTable({
           <h2 className={styles["cardTitle"]}>Order history</h2>
           {data !== null ? <Badge tone="neutral">{data.total} orders</Badge> : null}
         </div>
-        <a href={csvHref} download={`orders-${wallet}.csv`} className={styles["csvLink"]}>
-          Export CSV
-        </a>
+        <div className={styles["actions"]}>
+          <a
+            href={koinlyHref}
+            download={`pennysia-koinly-${wallet}.csv`}
+            className={styles["csvLink"]}
+          >
+            Tax CSV (Koinly)
+          </a>
+          <a href={csvHref} download={`orders-${wallet}.csv`} className={styles["csvLink"]}>
+            Export CSV
+          </a>
+        </div>
       </div>
 
       {error !== null ? (

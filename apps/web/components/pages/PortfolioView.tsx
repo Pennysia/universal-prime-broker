@@ -11,8 +11,6 @@ import type { WalletState } from "../../lib/wallet/store";
 import { useWallet, useWalletAuth, useWalletStore } from "../../lib/wallet/WalletProvider";
 import { DepositModal } from "../account/DepositModal";
 import { useDeposit } from "../account/DepositProvider";
-import { OpenLimitOrdersCard } from "../account/OpenLimitOrdersCard";
-import { PortfolioOrdersTable } from "../account/PortfolioOrdersTable";
 import { PortfolioPerpsSection } from "../account/PortfolioPerpsSection";
 import { loadPerpsAccount, type PerpsAccountWire } from "../account/perps-account-api";
 import { WithdrawModal } from "../account/WithdrawModal";
@@ -20,6 +18,7 @@ import type { NewsArticleWire } from "../markets/intelligence-types";
 import { usePortfolioIntel } from "../portfolio/use-portfolio-intel";
 import { PortfolioBagBrief } from "./PortfolioBagBrief";
 import { PortfolioInsights } from "./PortfolioInsights";
+import { PortfolioOrdersTab } from "./PortfolioOrdersTab";
 import { UnifiedSummaryStrip } from "./PortfolioOverviewCard";
 import { HoldingsPanel, WatchlistTabPanel } from "./PortfolioPanels";
 import { PortfolioSide } from "./PortfolioSide";
@@ -27,7 +26,12 @@ import { ProfileCredentialsCard } from "./ProfileCredentialsCard";
 import styles from "./pages.module.css";
 import { fetchPortfolioNews } from "./portfolio-bag-intel";
 import { buildPortfolioSummary } from "./portfolio-math";
-import { buildPortfolioTabs, type PortfolioTab, parsePortfolioTab } from "./query-params";
+import {
+  buildPortfolioTabs,
+  type PortfolioTab,
+  parsePortfolioTab,
+  syncPortfolioTabUrl,
+} from "./query-params";
 
 export { type PortfolioTab, parsePortfolioTab };
 
@@ -140,11 +144,7 @@ export function PortfolioView({
 
   const switchTab = (next: PortfolioTab) => {
     setTab(next);
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (next === "holdings") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
-    window.history.replaceState(null, "", url);
+    syncPortfolioTabUrl(next);
   };
 
   const tabs = buildPortfolioTabs(connectedAddress !== null, {
@@ -265,14 +265,11 @@ export function PortfolioView({
             />
           </div>
         ) : activeTab === "orders" && connectedAddress !== null ? (
-          <div id="portfolio-panel-orders" role="tabpanel" aria-labelledby="portfolio-tab-orders">
-            <OpenLimitOrdersCard
-              wallet={connectedAddress}
-              signer={walletStore.signer()}
-              fetchFn={fetchFn}
-            />
-            <PortfolioOrdersTable wallet={connectedAddress} />
-          </div>
+          <PortfolioOrdersTab
+            wallet={connectedAddress}
+            signer={walletStore.signer()}
+            fetchFn={fetchFn}
+          />
         ) : (
           <WatchlistTabPanel
             savedTokens={savedTokens}

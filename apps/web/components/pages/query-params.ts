@@ -69,3 +69,12 @@ export function buildPortfolioTabs(
     { id: "watchlist", label: "Watchlist", count: counts.watchlist },
   ];
 }
+
+/** Updates `?tab=` in the browser URL without triggering a navigation reload. */
+export function syncPortfolioTabUrl(next: PortfolioTab): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (next === "holdings") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", next);
+  window.history.replaceState(null, "", url);
+}

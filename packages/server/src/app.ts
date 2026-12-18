@@ -21,6 +21,7 @@ import { crashFields } from "./infra/log";
 import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
 import { createDurableOrderStore } from "./infra/store/durable-orders";
 import { createDurableRateLimiter } from "./infra/store/durable-rate-limit";
+import { initRemoteStateSync } from "./infra/store/state-sync";
 import { isNotImplemented, unwiredCoinGecko, unwiredProviders, unwiredRpc } from "./infra/unwired";
 import type {
   AppModule,
@@ -84,23 +85,21 @@ function wire<T>(log: Logger, part: string, factory: () => T, fallback: () => T)
   }
 }
 
-function lookup(instances: ReadonlyMap<ModuleId, ModuleInstance<ModuleId>>): {
-  services: ServiceLookup;
-  seal(): void;
-} {
+function lookup(instances: ReadonlyMap<ModuleId, ModuleInstance<ModuleId>>) {
   let sealed = false;
+  const services: ServiceLookup = {
+    get<Id extends ModuleId>(id: Id): ServiceApis[Id] {
+      if (!sealed) throw new Error(`services.get(${id}) during create(): use it lazily`);
+      const instance = instances.get(id);
+      if (instance === undefined) throw new Error(`service ${id} is not registered`);
+      return instance.api as ServiceApis[Id];
+    },
+  };
   return {
     seal: () => {
       sealed = true;
     },
-    services: {
-      get<Id extends ModuleId>(id: Id): ServiceApis[Id] {
-        if (!sealed) throw new Error(`services.get(${id}) during create(): use it lazily`);
-        const instance = instances.get(id);
-        if (instance === undefined) throw new Error(`service ${id} is not registered`);
-        return instance.api as ServiceApis[Id];
-      },
-    },
+    services,
   };
 }
 
@@ -143,7 +142,9 @@ export async function createApp(
       () => createProviderRegistry(config.providers, { clock, timers, rpc }),
       unwiredProviders,
     );
-  const orderStorePath = config.extensions.stores.orderStorePath;
+  const { orderStorePath, rateLimitStorePath } = config.extensions.stores;
+  const stateSync =
+    overrides.orderStore === undefined ? await initRemoteStateSync(config, deps) : null;
   const durableOrders =
     overrides.orderStore === undefined && orderStorePath !== null
       ? createDurableOrderStore(orderStorePath, { clock, log })
@@ -155,7 +156,6 @@ export async function createApp(
     orders: observedOrders.store,
     reports: overrides.reportStore ?? createMemoryReportStore({ clock }),
   };
-  const rateLimitStorePath = config.extensions.stores.rateLimitStorePath;
   const durableLimiter =
     rateLimitStorePath !== null
       ? createDurableRateLimiter(rateLimitStorePath, { clock, timers, log })
@@ -249,25 +249,27 @@ export async function createApp(
   const parts: Part[] = [
     { name: "coingecko", start: () => coingecko.start(), stop: () => coingecko.stop() },
     { name: "caches", start: () => caches.start(), stop: () => caches.stop() },
-    ...(durableLimiter === null
-      ? []
-      : [
+    ...(stateSync
+      ? [{ name: "state-sync", start: () => stateSync.start(), stop: () => stateSync.stop() }]
+      : []),
+    ...(durableLimiter
+      ? [
           {
             name: "durable-rate-limit",
             start: () => durableLimiter.start(),
             stop: () => durableLimiter.stop(),
           },
-        ]),
-    ...(durableOrders === null
-      ? []
-      : [{ name: "durable-orders", stop: () => durableOrders.close() }]),
-    ...(extensions === null ? [] : [{ name: "extensions", stop: () => extensions.stop() }]),
-    ...[...instances].map(([id, instance]): Part => {
-      const part: Part = { name: `module.${id}` };
-      if (instance.start !== undefined) part.start = () => instance.start?.();
-      if (instance.stop !== undefined) part.stop = () => instance.stop?.();
-      return part;
-    }),
+        ]
+      : []),
+    ...(durableOrders ? [{ name: "durable-orders", stop: () => durableOrders.close() }] : []),
+    ...(extensions ? [{ name: "extensions", stop: () => extensions.stop() }] : []),
+    ...[...instances].map(
+      ([id, instance]): Part => ({
+        name: `module.${id}`,
+        start: () => instance.start?.(),
+        stop: () => instance.stop?.(),
+      }),
+    ),
   ];
   const started: Part[] = [];
 

@@ -7,12 +7,13 @@ import { cx } from "../../lib/ui/cx";
 import type { CashProvider, FundingOutcome, WalletFunding } from "../../lib/wallet/privy-funding";
 import { WalletContext } from "../../lib/wallet/WalletProvider";
 import { useSheetDrag } from "../wallet/use-sheet-drag";
+import { DepositBridgeView } from "./DepositBridgeView";
 import { DepositCryptoView } from "./DepositCryptoView";
 import styles from "./DepositModal.module.css";
 import { DepositCashView, DepositIcon, DepositMethodsView, TokenBadgeStack } from "./DepositViews";
 import { useCashProviders } from "./use-cash-providers";
 
-export type DepositView = "methods" | "cash" | "crypto";
+export type DepositView = "methods" | "cash" | "crypto" | "bridge";
 
 /** Same-tab navigation fallback when a popup checkout window is blocked (object for test spying). */
 export const checkoutNav = {
@@ -170,7 +171,13 @@ export function DepositModal({
   };
 
   const heading =
-    view === "methods" ? "Deposit" : view === "cash" ? "Deposit cash" : "Deposit crypto";
+    view === "methods"
+      ? "Deposit"
+      : view === "cash"
+        ? "Deposit cash"
+        : view === "bridge"
+          ? "Bridge to Solana"
+          : "Deposit crypto";
 
   const sheet = (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener and Close button handle keyboard dismissal.
@@ -202,7 +209,7 @@ export function DepositModal({
         >
           <div className={styles["head"]}>
             <div className={styles["headStack"]}>
-              {view !== "methods" && hasFiat ? (
+              {view !== "methods" && (hasFiat || view === "bridge") ? (
                 <button type="button" className={styles["backBtn"]} onClick={() => go("methods")}>
                   <DepositIcon size={14}>
                     <path d="M15 6l-6 6 6 6" />
@@ -256,9 +263,12 @@ export function DepositModal({
               hasCard={hasCard}
               hasBank={hasBank}
               onOpenCrypto={() => go("crypto")}
+              onOpenBridge={() => go("bridge")}
               onOpenCash={() => go("cash")}
               onBankTransfer={() => void runPrivyFlow(funding?.depositByBank)}
             />
+          ) : view === "bridge" ? (
+            <DepositBridgeView solanaAddress={address} />
           ) : view === "cash" ? (
             <DepositCashView
               providers={providers}

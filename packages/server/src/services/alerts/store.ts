@@ -3,8 +3,17 @@
  * ownership checks, per-endpoint alert caps, global caps, and per-alert-target cooldowns.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { toDecimalString } from "@upb/core/decimal";
-import type { Mint, PriceE18, UnixMs } from "@upb/core/model/amount";
+import {
+  type Mint,
+  type PriceE18,
+  priceE18,
+  mint as toMint,
+  type UnixMs,
+  unixMs,
+} from "@upb/core/model/amount";
 
 export type AlertDirection = "above" | "below";
 
@@ -61,6 +70,8 @@ export interface AlertStoreOptions {
   readonly cooldownMs?: number;
   /** Deterministic ID generator hook for tests. */
   readonly generateId?: () => string;
+  /** Optional file path to atomically persist active alerts across restarts (never stores CoinGecko data). */
+  readonly persistPath?: string | null;
 }
 
 export const DEFAULT_MAX_ALERTS_PER_ENDPOINT = 20;
@@ -97,6 +108,7 @@ export class AlertStore {
   private readonly maxTotal: number;
   private readonly cooldownMs: number;
   private readonly generateId: () => string;
+  private readonly persistPath: string | null;
 
   constructor(options: AlertStoreOptions = {}) {
     this.maxPerEndpoint = Math.max(
@@ -106,6 +118,75 @@ export class AlertStore {
     this.maxTotal = Math.max(1, options.maxAlertsTotal ?? DEFAULT_MAX_ALERTS_TOTAL);
     this.cooldownMs = Math.max(0, options.cooldownMs ?? DEFAULT_ALERT_COOLDOWN_MS);
     this.generateId = options.generateId ?? (() => `alrt_${randomBytes(12).toString("hex")}`);
+    this.persistPath =
+      typeof options.persistPath === "string" && options.persistPath.trim() !== ""
+        ? options.persistPath.trim()
+        : null;
+    this.loadFromDisk();
+  }
+
+  private loadFromDisk(): void {
+    if (this.persistPath === null || !existsSync(this.persistPath)) return;
+    try {
+      const parsed = JSON.parse(readFileSync(this.persistPath, "utf8")) as unknown;
+      if (!Array.isArray(parsed)) return;
+      for (const item of parsed) {
+        const r =
+          typeof item === "object" && item !== null ? (item as Record<string, unknown>) : null;
+        if (
+          r === null ||
+          typeof r["id"] !== "string" ||
+          typeof r["mint"] !== "string" ||
+          typeof r["symbol"] !== "string" ||
+          (r["direction"] !== "above" && r["direction"] !== "below") ||
+          typeof r["targetPriceE18"] !== "string" ||
+          typeof r["endpoint"] !== "string" ||
+          typeof r["p256dh"] !== "string" ||
+          typeof r["auth"] !== "string" ||
+          typeof r["createdAt"] !== "number"
+        ) {
+          continue;
+        }
+        const rawE18 = BigInt(r["targetPriceE18"]);
+        if (rawE18 <= 0n) continue;
+        this.alerts.set(r["id"], {
+          id: r["id"],
+          mint: toMint(r["mint"]),
+          symbol: r["symbol"],
+          direction: r["direction"],
+          targetPriceE18: priceE18(rawE18),
+          targetPriceUsd: toDecimalString(rawE18, 18),
+          endpoint: r["endpoint"],
+          endpointHash: hashEndpoint(r["endpoint"]),
+          p256dh: r["p256dh"],
+          auth: r["auth"],
+          createdAt: unixMs(r["createdAt"]),
+          triggeredAt: typeof r["triggeredAt"] === "number" ? unixMs(r["triggeredAt"]) : null,
+          triggeredPriceUsd:
+            typeof r["triggeredPriceUsd"] === "string" ? r["triggeredPriceUsd"] : null,
+        });
+      }
+    } catch {
+      // Corrupt snapshot is ignored cleanly; store starts empty.
+    }
+  }
+
+  private saveToDisk(): void {
+    if (this.persistPath === null) return;
+    try {
+      const rows = [...this.alerts.values()]
+        .filter((a) => a.triggeredAt === null)
+        .map(({ endpointHash: _h, targetPriceUsd: _u, targetPriceE18, ...rest }) => ({
+          ...rest,
+          targetPriceE18: targetPriceE18.toString(),
+        }));
+      mkdirSync(dirname(this.persistPath), { recursive: true });
+      const tmp = `${this.persistPath}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify(rows), { encoding: "utf8", mode: 0o600 });
+      renameSync(tmp, this.persistPath);
+    } catch {
+      // Best-effort local disk mirror.
+    }
   }
 
   private cooldownKey(endpointHash: string, mint: Mint, direction: AlertDirection): string {
@@ -159,6 +240,7 @@ export class AlertStore {
       triggeredPriceUsd: null,
     };
     this.alerts.set(alert.id, alert);
+    this.saveToDisk();
     return { ok: true, alert };
   }
 
@@ -199,6 +281,7 @@ export class AlertStore {
       const key = this.cooldownKey(existing.endpointHash, existing.mint, existing.direction);
       this.cooldowns.set(key, triggeredAt + this.cooldownMs);
     }
+    this.saveToDisk();
     return updated;
   }
 
@@ -208,6 +291,8 @@ export class AlertStore {
     if (existing === undefined) return false;
     const callerHash = hashEndpoint(endpoint);
     if (!hashesEqual(existing.endpointHash, callerHash)) return false;
-    return this.alerts.delete(id);
+    const removed = this.alerts.delete(id);
+    if (removed) this.saveToDisk();
+    return removed;
   }
 }

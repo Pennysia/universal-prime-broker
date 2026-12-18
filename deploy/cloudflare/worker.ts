@@ -10,6 +10,12 @@
  * - A 10-minute Cron Trigger (`scheduled`) keeps the container warm to avoid 30s cold boots.
  */
 import { DurableObject } from "cloudflare:workers";
+import {
+  handleStateStoreFetch,
+  maybeHandleInternalStateRoute,
+  type SqlStorageLike,
+  type StateDoNamespace,
+} from "./state-store";
 
 interface ContainerTcpPort {
   fetch(request: Request | string): Promise<Response>;
@@ -37,6 +43,8 @@ interface WorkerEnv {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(request: Request): Promise<Response> };
   };
+  readonly UPB_STATE?: StateDoNamespace;
+  readonly INTERNAL_TOKEN?: unknown;
   readonly [key: string]: unknown;
 }
 
@@ -133,6 +141,10 @@ function collectContainerEnv(env: WorkerEnv): Record<string, string> {
     PORT: String(APP_PORT),
     TRUSTED_PROXY_HOPS: "1",
     TRUSTED_PROXY_CIDRS: "0.0.0.0/0,::/0",
+    ORDER_STORE_PATH: "/tmp/upb-state/orders.jsonl",
+    ...(typeof env.INTERNAL_TOKEN === "string" && env.INTERNAL_TOKEN.trim().length >= 32
+      ? { STATE_SYNC_URL: "https://upb.pennysia.com/_internal/upb-state" }
+      : {}),
   };
   for (const [key, value] of Object.entries(env)) {
     if (typeof value !== "string" || value.trim() === "") continue;
@@ -224,8 +236,18 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
   }
 }
 
+export class UpbStateStore extends DurableObject<WorkerEnv> {
+  override async fetch(request: Request): Promise<Response> {
+    const sql = (this.ctx as unknown as { readonly storage: { readonly sql: SqlStorageLike } })
+      .storage.sql;
+    return handleStateStoreFetch(sql, request);
+  }
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: WorkerCtx): Promise<Response> {
+    const stateRes = await maybeHandleInternalStateRoute(request, env);
+    if (stateRes !== null) return stateRes;
     const policy = edgeCachePolicy(request);
     const edgeCache = policy !== null ? getEdgeCache() : null;
     const cacheKey = edgeCache !== null ? new Request(request.url, { method: "GET" }) : null;

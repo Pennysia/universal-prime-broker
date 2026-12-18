@@ -2,9 +2,14 @@
 
 import type { WalletBalances } from "@upb/core/contract/balances";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { hydrateWalletWatchlist, syncWalletWatchlist } from "../../lib/market/bookmarks";
 import { type EnrichedToken, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { useWalletSigner } from "../../lib/wallet/WalletProvider";
+import { ActiveAlertsCard } from "../account/ActiveAlertsCard";
 import { IdleYieldCard } from "../account/IdleYieldCard";
+import { PrimeFinancingCard } from "../account/PrimeFinancingCard";
 import { RentReclaimCard } from "../account/RentReclaimCard";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
@@ -15,13 +20,38 @@ import { StarButton } from "./TokenCard";
 
 function SideWatchlistCard({
   savedTokens,
-  connected,
+  connectedAddress,
   onToggleBookmark,
+  fetchFn,
 }: {
   readonly savedTokens: readonly EnrichedToken[];
-  readonly connected: boolean;
+  readonly connectedAddress: string | null;
   readonly onToggleBookmark: (mint: string) => void;
+  readonly fetchFn?: typeof fetch | undefined;
 }) {
+  const connected = connectedAddress !== null;
+  const signer = useWalletSigner();
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (connectedAddress === null) return;
+    const ctrl = new AbortController();
+    void hydrateWalletWatchlist(connectedAddress, fetchFn ?? fetch, ctrl.signal);
+    return () => ctrl.abort();
+  }, [connectedAddress, fetchFn]);
+
+  const handleSync = async () => {
+    if (signer === null) return;
+    setSyncNote("Syncing…");
+    const res = await syncWalletWatchlist(
+      signer,
+      savedTokens.map((t) => t.mint),
+      fetchFn ?? fetch,
+    );
+    setSyncNote(res.ok ? "Synced" : (res.error ?? "Sync failed"));
+    window.setTimeout(() => setSyncNote(null), 2500);
+  };
+
   return (
     <section className={styles["pfWatchCard"]} aria-labelledby="pf-side-watchlist-h">
       <div className={styles["pfWatchHead"]}>
@@ -31,9 +61,20 @@ function SideWatchlistCard({
           </h2>
           <span className={styles["countPill"]}>{savedTokens.length}</span>
         </div>
-        <Link href="/bookmarks" className={styles["pfWatchManage"]}>
-          Manage →
-        </Link>
+        <div className={styles["pfWatchTitleGroup"]}>
+          {connected && signer?.signMessage !== undefined ? (
+            <button
+              type="button"
+              className={styles["pfWatchManage"]}
+              onClick={() => void handleSync()}
+            >
+              {syncNote ?? "Sync"}
+            </button>
+          ) : null}
+          <Link href="/bookmarks" className={styles["pfWatchManage"]}>
+            Manage →
+          </Link>
+        </div>
       </div>
 
       {savedTokens.length === 0 ? (
@@ -180,13 +221,19 @@ export function PortfolioSide({
             {...(fetchFn !== undefined ? { fetchFn } : {})}
           />
           <IdleYieldCard balances={balances} tokens={enrichedTokens} />
+          <PrimeFinancingCard
+            wallet={connectedAddress}
+            {...(fetchFn !== undefined ? { fetchFn } : {})}
+          />
+          <ActiveAlertsCard {...(fetchFn !== undefined ? { fetchFn } : {})} />
         </>
       ) : null}
 
       <SideWatchlistCard
         savedTokens={savedTokens}
-        connected={connectedAddress !== null}
+        connectedAddress={connectedAddress}
         onToggleBookmark={onToggleBookmark}
+        fetchFn={fetchFn}
       />
     </aside>
   );

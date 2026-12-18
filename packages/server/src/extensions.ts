@@ -12,12 +12,10 @@ import { type ObservedOrders, observeOrderStore } from "./extensions-orders";
 import { makeMarketPriceLookup, mountPrimeExtensions } from "./extensions-prime";
 import type { AnyRoute } from "./http/types";
 import { createRuntimeAdminConfig, type RuntimeAdminConfig } from "./infra/ops/runtime-config";
+import { deriveSiblingStatePath } from "./infra/store/state-sync";
 import type { RandomFn, SwrCacheFactory } from "./module";
 import { createAccountRoutes } from "./services/account/routes";
-import { createCoinGeckoWebhookRoutes } from "./services/alerts/coingecko-webhook";
-import { createAlertRoutes } from "./services/alerts/routes";
-import { AlertStore } from "./services/alerts/store";
-import { loadVapidConfig } from "./services/alerts/vapid";
+import { mountAlertsExtension } from "./services/alerts/runner";
 import { createLaunchpadService } from "./services/launchpad/module";
 import { createCoinHistoryRoutes } from "./services/market/coin-history";
 import { createDiscoveryRoutes } from "./services/market/discovery-routes";
@@ -181,25 +179,19 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
     cache,
     fetch: fetchFn,
     listPerpMarkets,
+    watchlistPersistPath: deriveSiblingStatePath(ext.stores.orderStorePath, "watchlists.json"),
   });
 
-  const { vapidPublicKey, vapidPrivateKey, vapidSubject } = ext.alerts;
-  const vapid =
-    vapidPublicKey && vapidPrivateKey && vapidSubject
-      ? loadVapidConfig({
-          publicKey: vapidPublicKey,
-          privateKey: vapidPrivateKey.reveal(),
-          subject: vapidSubject,
-        })
-      : null;
-  const alertStore = new AlertStore();
-  const alertRoutes = createAlertRoutes({ store: alertStore, vapid });
-  const webhookRoutes = createCoinGeckoWebhookRoutes({
-    store: alertStore,
-    vapid,
+  const alertsExt = mountAlertsExtension({
+    ...ext.alerts,
     webhookSecret: config.coingecko.webhookSecret ?? null,
-    fetch: fetchFn,
+    coingecko,
+    clock,
+    timers,
+    fetchFn,
+    log,
     tokens: REVIEWED_TOKENS,
+    persistPath: deriveSiblingStatePath(ext.stores.orderStorePath, "alerts.json"),
   });
   const cgBase = { coingecko: cgExtras, cache, clock, tokens: REVIEWED_TOKENS };
   const coinHistoryRoutes = createCoinHistoryRoutes(cgBase);
@@ -276,8 +268,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...marketProRoutes,
       ...market.routes,
       ...accountRoutes,
-      ...alertRoutes,
-      ...webhookRoutes,
+      ...alertsExt.routes,
       ...coinHistoryRoutes,
       ...institutionalRoutes,
       ...discoveryRoutes,
@@ -287,6 +278,7 @@ export function mountExtensions(input: ExtensionsInput): MountedExtensions {
       ...primeRoutes,
     ],
     stop: () => {
+      alertsExt.stop();
       market.closeStreams();
       launchpad.closeStreams();
       perpsBookStream.closeAll();

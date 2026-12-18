@@ -30,6 +30,7 @@ function evaluateFeature(
         ? { status: "live", detail: "Standard SWQOS + MEV Protect Sender Max active" }
         : { status: "optional", detail: "SENDER_URL=off (RPC-only landing)" };
     case "spot_limit_orders":
+    case "spot_recurring_dca":
     case "spot_smart_fill":
       return rules.ordersPaused
         ? { status: "disabled", detail: "Paused via emergency kill-switch" }
@@ -66,6 +67,12 @@ function evaluateFeature(
       return rules.perpsEnabled || !rules.ordersPaused
         ? { status: "live", detail: "Positions, Liq Health & open orders live" }
         : { status: "disabled", detail: "Orders and perps paused" };
+    case "prime_financing_kamino":
+      return { status: "live", detail: "Keyless Kamino Main Market live" };
+    case "cross_chain_bridge_deposit":
+      return config.providers.relay !== null
+        ? { status: "live", detail: "4 solvers + Relay deposit address active" }
+        : { status: "optional", detail: "4-solver quotes live (RELAY_API_KEY unset)" };
     case "price_alerts_push":
       return config.extensions.alerts.vapidPublicKey !== null
         ? { status: "live", detail: "VAPID Web Push configured" }
