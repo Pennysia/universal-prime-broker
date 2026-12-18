@@ -106,22 +106,40 @@ function fmtExact(rawAmt: bigint, decimals: number | null): string {
 }
 
 /**
- * Serializes settled ("landed") swaps to Koinly Universal Tax CSV format (RFC-4180 + OWASP
- * formula-injection neutralization). Uses exact bigint amounts; skips non-landed attempts.
+ * Serializes settled ("landed") swaps with observed receipts to Koinly Universal Tax CSV format
+ * (RFC-4180 + OWASP formula-injection neutralization). Uses exact bigint amounts and never
+ * synthesizes received amounts from pre-trade quotes when a receipt is missing (Hard Rule 6).
  */
 export function ordersToKoinlyCsv(orders: readonly OrderView[]): string {
   const lines: string[] = [encodeRow(KOINLY_CSV_HEADERS)];
+  const WSOL = "So11111111111111111111111111111111111111112";
   for (const order of orders) {
-    if (order.state !== "landed") continue;
+    if (order.state !== "landed" || order.receipt === null) continue;
     const sell = tokenSymbolAndDec(order.terms.sell.mint);
     const buy = tokenSymbolAndDec(order.terms.expectedOut.mint);
-    const landedOut = order.receipt?.row.stages.landed ?? order.terms.expectedOut.raw;
-    const feeLamports = (order.receipt?.row.fees ?? [])
-      .filter(
-        (f) =>
-          f.payer === "wallet" && f.amount.mint === "So11111111111111111111111111111111111111112",
-      )
+    const landedOut = order.receipt.row.stages.landed;
+    const walletFees = order.receipt.row.fees.filter(
+      (f) => f.payer === "wallet" && f.amount.raw > 0n,
+    );
+    const solFee = walletFees
+      .filter((f) => f.amount.mint === WSOL)
       .reduce((acc, f) => acc + f.amount.raw, 0n);
+    let feeAmount = "";
+    let feeCurrency = "";
+    if (solFee > 0n) {
+      feeAmount = toDecimalString(solFee, 9);
+      feeCurrency = "SOL";
+    } else {
+      const firstOther = walletFees[0];
+      if (firstOther !== undefined) {
+        const feeToken = tokenSymbolAndDec(firstOther.amount.mint);
+        const totalMintFee = walletFees
+          .filter((f) => f.amount.mint === firstOther.amount.mint)
+          .reduce((acc, f) => acc + f.amount.raw, 0n);
+        feeAmount = fmtExact(totalMintFee, feeToken.decimals);
+        feeCurrency = feeToken.symbol;
+      }
+    }
     const timestamp = isoTime(order.settledAt ?? order.submittedAt ?? order.createdAt);
     lines.push(
       encodeRow([
@@ -130,8 +148,8 @@ export function ordersToKoinlyCsv(orders: readonly OrderView[]): string {
         sell.symbol,
         fmtExact(landedOut, buy.decimals),
         buy.symbol,
-        feeLamports > 0n ? toDecimalString(feeLamports, 9) : "",
-        feeLamports > 0n ? "SOL" : "",
+        feeAmount,
+        feeCurrency,
         "",
         "",
         "swap",

@@ -16,6 +16,9 @@ import { AlertStore } from "./store";
 import { loadVapidConfig, type VapidConfig } from "./vapid";
 
 export const DEFAULT_ALERT_POLL_MS = 30_000;
+const PUSH_TIMEOUT_MS = 8_000;
+const PUSH_CONCURRENCY = 4;
+const MAX_CONSECUTIVE_PUSH_FAILURES = 5;
 
 export interface AlertRunnerDeps {
   readonly store: AlertStore;
@@ -40,9 +43,11 @@ export function createAlertRunner(deps: AlertRunnerDeps): AlertRunner {
   let timer: ReturnType<Timers["setTimeout"]> | null = null;
   let running = false;
   let inFlight = false;
+  const consecutiveFailures = new Map<string, number>();
 
   const tick = async () => {
-    if (deps.vapid === null || inFlight) return { checked: 0, triggered: 0, sent: 0 };
+    const vapid = deps.vapid;
+    if (vapid === null || inFlight) return { checked: 0, triggered: 0, sent: 0 };
     const active = deps.store.listActive();
     if (active.length === 0) return { checked: 0, triggered: 0, sent: 0 };
 
@@ -69,7 +74,7 @@ export function createAlertRunner(deps: AlertRunnerDeps): AlertRunner {
       const hits = evaluateAlerts(active, priceMap, now);
       let sent = 0;
 
-      for (const hit of hits) {
+      const deliverOne = async (hit: (typeof hits)[number]) => {
         const { alert } = hit;
         const dirWord = alert.direction === "above" ? "rose above" : "dropped below";
         const res = await sendWebPush(
@@ -82,18 +87,33 @@ export function createAlertRunner(deps: AlertRunnerDeps): AlertRunner {
             tag: `alert-${alert.id}`,
           },
           {
-            vapid: deps.vapid,
+            vapid,
             now,
             urgency: "high",
             fetchFn: deps.fetchFn,
+            signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
           },
         );
         if (res.ok) {
           sent += 1;
+          consecutiveFailures.delete(alert.id);
           deps.store.markTriggered(alert.id, now, hit.observedPriceUsd);
         } else if (res.gone) {
+          consecutiveFailures.delete(alert.id);
           deps.store.deleteById(alert.id, alert.endpoint);
+        } else {
+          const fails = (consecutiveFailures.get(alert.id) ?? 0) + 1;
+          if (!res.retry || fails >= MAX_CONSECUTIVE_PUSH_FAILURES) {
+            consecutiveFailures.delete(alert.id);
+            deps.store.deleteById(alert.id, alert.endpoint);
+          } else {
+            consecutiveFailures.set(alert.id, fails);
+          }
         }
+      };
+
+      for (let i = 0; i < hits.length; i += PUSH_CONCURRENCY) {
+        await Promise.all(hits.slice(i, i + PUSH_CONCURRENCY).map((hit) => deliverOne(hit)));
       }
 
       if (hits.length > 0) {

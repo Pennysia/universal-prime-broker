@@ -6,6 +6,8 @@ import { createDeliveryTracker, type DeliveryTracker } from "./services/account/
 import { viewOf } from "./services/orders/view";
 
 const MAX_ORDERS_PER_WALLET = 200;
+const MAX_TRACKED_WALLETS = 2_000;
+const MAX_SEEN_ORDERS = 20_000;
 
 export interface ObservedOrders {
   readonly store: OrderStore;
@@ -15,22 +17,48 @@ export interface ObservedOrders {
 }
 
 /** Wraps OrderStore to index per-wallet orders and record execution delivery accuracy. */
-export function observeOrderStore(inner: OrderStore): ObservedOrders {
+export function observeOrderStore(
+  inner: OrderStore & { readonly all?: () => readonly StoredOrder[] },
+): ObservedOrders {
   const delivery = createDeliveryTracker();
   const byWallet = new Map<Wallet, Map<string, StoredOrder>>();
   const seenOrderIds = new Set<string>();
   const recorded = new Set<string>();
+  let totalSeen = 0;
 
   const index = (order: StoredOrder) => {
-    seenOrderIds.add(order.id);
-    const bucket = byWallet.get(order.taker) ?? new Map<string, StoredOrder>();
-    byWallet.set(order.taker, bucket);
-    bucket.set(order.id, order);
-    if (bucket.size > MAX_ORDERS_PER_WALLET) {
-      const oldest = bucket.keys().next().value;
-      if (oldest !== undefined) bucket.delete(oldest);
+    if (!seenOrderIds.has(order.id)) {
+      totalSeen += 1;
+      if (seenOrderIds.size >= MAX_SEEN_ORDERS) {
+        const oldestSeen = seenOrderIds.values().next().value;
+        if (oldestSeen !== undefined) seenOrderIds.delete(oldestSeen);
+      }
+      seenOrderIds.add(order.id);
+    }
+    const existingBucket = byWallet.get(order.taker);
+    if (existingBucket !== undefined) {
+      byWallet.delete(order.taker);
+      byWallet.set(order.taker, existingBucket);
+    } else {
+      if (byWallet.size >= MAX_TRACKED_WALLETS) {
+        const oldestWallet = byWallet.keys().next().value;
+        if (oldestWallet !== undefined) byWallet.delete(oldestWallet);
+      }
+      byWallet.set(order.taker, new Map<string, StoredOrder>());
+    }
+    const bucket = byWallet.get(order.taker);
+    if (bucket !== undefined) {
+      bucket.set(order.id, order);
+      if (bucket.size > MAX_ORDERS_PER_WALLET) {
+        const oldest = bucket.keys().next().value;
+        if (oldest !== undefined) bucket.delete(oldest);
+      }
     }
     if (order.state === "landed" && order.receipt !== null && !recorded.has(order.id)) {
+      if (recorded.size >= MAX_SEEN_ORDERS) {
+        const oldestRec = recorded.values().next().value;
+        if (oldestRec !== undefined) recorded.delete(oldestRec);
+      }
       recorded.add(order.id);
       const quoted = order.offer.out.raw;
       const minOut = order.terms.minOut.raw;
@@ -47,6 +75,11 @@ export function observeOrderStore(inner: OrderStore): ObservedOrders {
       });
     }
   };
+
+  // Hydrate persisted orders from DurableOrderStore on boot so restarts keep portfolio history.
+  if (typeof inner.all === "function") {
+    for (const order of inner.all()) index(order);
+  }
 
   const store: OrderStore = {
     put(order) {
@@ -71,7 +104,7 @@ export function observeOrderStore(inner: OrderStore): ObservedOrders {
   return {
     store,
     delivery,
-    totalOrders: () => seenOrderIds.size,
+    totalOrders: () => totalSeen,
     ordersForWallet(wallet, now) {
       return [...(byWallet.get(wallet)?.values() ?? [])]
         .sort((a, b) => b.createdAt - a.createdAt)

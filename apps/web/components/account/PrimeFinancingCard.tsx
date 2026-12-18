@@ -40,6 +40,7 @@ export function PrimeFinancingCard({ wallet, fetchFn = fetch }: PrimeFinancingCa
   const [data, setData] = useState<FinancingWire | null>(null);
 
   useEffect(() => {
+    setData(null);
     const ctrl = new AbortController();
     fetchFn(`/api/v1/account/financing?wallet=${encodeURIComponent(wallet)}`, {
       signal: ctrl.signal,

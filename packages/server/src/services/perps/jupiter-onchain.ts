@@ -5,12 +5,14 @@
  * jump-rate hourly borrow bps directly from mainnet state.
  */
 import { toDecimalString } from "@upb/core/decimal";
-import { lamports as toLamports, type UnixMs } from "@upb/core/model/amount";
+import { lamports as toLamports, type UnixMs, unixMs } from "@upb/core/model/amount";
 import type { FetchFn } from "@upb/core/model/runtime";
 import type { AccountInfo, Address, Rpc } from "@upb/solana/types";
 import type { PerpsMarket } from "./types";
 
 const DOVES_DISC_HEX = "70f98bd9d7d0f936";
+const MAX_ORACLE_AGE_MS = 5 * 60_000;
+const MAX_ORACLE_FUTURE_MS = 60_000;
 const JUP_TRADING_MAX_LEVERAGE = 250;
 const JUP_MAINT_MARGIN_BPS = 20; // 500x protocol liquidation limit => 0.2%
 const HOURS_PER_YEAR = 8_760;
@@ -54,17 +56,27 @@ interface DecodedOracle {
   priceRaw: bigint;
   decimals: number;
   priceUsd: string;
+  observedAt: UnixMs;
 }
 
-function decodeDovesOracle(data: Uint8Array): DecodedOracle | null {
+function decodeDovesOracle(data: Uint8Array, now: UnixMs): DecodedOracle | null {
   if (data.length < 185) return null;
   if (bytesHex(data, 0, 8) !== DOVES_DISC_HEX) return null;
   const priceRaw = readU64LE(data, 168);
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const expo = view.getInt8(176);
+  const tsSec = Number(view.getBigInt64(177, true));
   if (priceRaw <= 0n || expo > 0 || expo < -18) return null;
+  if (!Number.isSafeInteger(tsSec) || tsSec <= 0) return null;
+  const tsMs = tsSec * 1_000;
+  if (now - tsMs > MAX_ORACLE_AGE_MS || tsMs - now > MAX_ORACLE_FUTURE_MS) return null;
   const decimals = -expo;
-  return { priceRaw, decimals, priceUsd: toDecimalString(priceRaw, decimals) };
+  return {
+    priceRaw,
+    decimals,
+    priceUsd: toDecimalString(priceRaw, decimals),
+    observedAt: unixMs(tsMs),
+  };
 }
 
 interface DecodedCustody {
@@ -138,7 +150,7 @@ export function decodeJupiterPerpsAccounts(
     const oracleAcc = accounts[slot.oracleIdx];
     if (custodyAcc == null || oracleAcc == null) continue;
     const custody = decodeCustody(custodyAcc.data);
-    const oracle = decodeDovesOracle(oracleAcc.data);
+    const oracle = decodeDovesOracle(oracleAcc.data, now);
     if (custody === null || oracle === null || !custody.allowIncrease) continue;
 
     // Open interest USD = (locked / 10^custody.decimals) * (priceRaw / 10^oracle.decimals)
@@ -162,7 +174,7 @@ export function decodeJupiterPerpsAccounts(
           ? custody.increaseBps
           : null,
       maintenanceMarginBps: JUP_MAINT_MARGIN_BPS,
-      observedAt: now,
+      observedAt: oracle.observedAt,
       source: { venue: "jupiter_perps", endpoint: "solana on-chain jlp custody + doves oracle" },
     });
   }

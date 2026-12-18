@@ -76,6 +76,24 @@ describe("tx/reclaim", () => {
     const okT22 = screenReclaimableAccount(emptyAtaInfo({ program: TOKEN_2022_PROGRAM }), WALLET);
     expect(okT22?.program).toBe(TOKEN_2022_PROGRAM);
 
+    // Standard 170-byte Token-2022 ATA carrying ONLY ImmutableOwner (AccountType=2, type=7, len=0) is safe.
+    const t22Base = emptyAtaInfo({ program: TOKEN_2022_PROGRAM });
+    const immutableAtaData = Uint8Array.from([...t22Base.data, 2, 7, 0, 0, 0]);
+    expect(
+      screenReclaimableAccount(
+        { ...t22Base, data: immutableAtaData, space: BigInt(immutableAtaData.length) },
+        WALLET,
+      )?.program,
+    ).toBe(TOKEN_2022_PROGRAM);
+    // Any other 5-byte TLV extension (e.g. TransferFeeAmount type=2) must still fail closed.
+    const feeExtData = Uint8Array.from([...t22Base.data, 2, 2, 0, 0, 0]);
+    expect(
+      screenReclaimableAccount(
+        { ...t22Base, data: feeExtData, space: BigInt(feeExtData.length) },
+        WALLET,
+      ),
+    ).toBeNull();
+
     // Self closeAuthority is allowed; foreign closeAuthority is refused (Hard Rule #8).
     expect(
       screenReclaimableAccount(emptyAtaInfo({ closeAuthority: WALLET }), WALLET),

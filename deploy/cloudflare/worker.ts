@@ -212,7 +212,7 @@ export class UpbContainer extends DurableObject<WorkerEnv> {
 
     const headers = new Headers(request.headers);
     const cfIp = request.headers.get("cf-connecting-ip");
-    if (cfIp && !headers.has("x-forwarded-for")) headers.set("x-forwarded-for", cfIp);
+    if (cfIp) headers.set("x-forwarded-for", cfIp);
     if (!headers.has("x-forwarded-proto")) headers.set("x-forwarded-proto", "https");
 
     const incoming = new URL(request.url);

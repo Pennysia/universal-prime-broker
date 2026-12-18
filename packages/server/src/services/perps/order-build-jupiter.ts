@@ -161,7 +161,14 @@ export async function buildJupiterPerpsInstructions(params: {
       }
     }
   }
-  const entirePosition = ratioBps >= 10_000n || partialSizeUsd <= 0n;
+  if (ratioBps < 10_000n && partialSizeUsd <= 0n) {
+    throw new ApiError(
+      "upstream_unavailable",
+      "Unable to verify on-chain Jupiter Perps position size for partial close; refusing to upgrade to 100% close",
+      { reason: "partial_close_position_unreadable" },
+    );
+  }
+  const entirePosition = ratioBps >= 10_000n;
   const ownerUsdcAta = await deriveAta(walletAddr, JUPITER_USDC_MINT, TOKEN_PROGRAM);
   const { ix } = await createDecreasePositionMarketRequestIx({
     owner: walletAddr,

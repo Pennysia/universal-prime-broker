@@ -204,7 +204,7 @@ export function createSpotDcaRoutes(deps: SpotDcaRoutesOptions): readonly AnyRou
     method: "POST",
     path: SPOT_DCA_BUILD_PATH,
     access: "public",
-    limit: { perClient: { perMinute: 20, burst: 8 } },
+    limit: { perClient: { perMinute: 20, burst: 8 }, global: { concurrency: 6 } },
     body: { schema: BuildDcaSchema, maxBytes: 2_048 },
     cache: "no-store",
     deadlineMs: 10_000,
@@ -218,7 +218,7 @@ export function createSpotDcaRoutes(deps: SpotDcaRoutesOptions): readonly AnyRou
     method: "POST",
     path: SPOT_DCA_CANCEL_PATH,
     access: "public",
-    limit: { perClient: { perMinute: 20, burst: 8 } },
+    limit: { perClient: { perMinute: 20, burst: 8 }, global: { concurrency: 6 } },
     body: { schema: CancelDcaSchema, maxBytes: 1_024 },
     cache: "no-store",
     deadlineMs: 10_000,
@@ -235,11 +235,12 @@ export function createSpotDcaRoutes(deps: SpotDcaRoutesOptions): readonly AnyRou
     method: "POST",
     path: SPOT_DCA_SUBMIT_PATH,
     access: "public",
-    limit: { perClient: { perMinute: 20, burst: 8 } },
+    limit: { perClient: { perMinute: 20, burst: 8 }, global: { concurrency: 6 } },
     body: { schema: SubmitDcaSchema, maxBytes: 16_384 },
     cache: "no-store",
     deadlineMs: 12_000,
     async handler(ctx) {
+      checkNotPaused();
       return json(
         await submitSpotDcaOrder(
           deps,

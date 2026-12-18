@@ -78,20 +78,25 @@ export function BuyBoxSpotSection(props: BuyBoxSpotSectionProps) {
       ) : null}
 
       {spotMode !== "swap" ? (
-        <SpotAdvancedPanel
-          mode={spotMode}
-          side={side}
-          baseToken={token}
-          sellToken={inputs.sell ?? payToken}
-          buyToken={inputs.buy ?? getToken}
-          amountText={inputs.amount}
-          slippageBps={inputs.slippageBps}
-          executionMode={props.executionMode ?? "standard"}
-          basePriceUsd={activeMarket.get(token.mint)?.priceUsd ?? null}
-          counterPriceUsd={activeMarket.get(counterToken.mint)?.priceUsd ?? null}
-          connected={connected}
-          onConnect={props.onConnect}
-        />
+        !props.levOpen ? (
+          <>
+            <LowSolGuardBanner connected={connected} balances={balances} />
+            <SpotAdvancedPanel
+              mode={spotMode}
+              side={side}
+              baseToken={token}
+              sellToken={inputs.sell ?? payToken}
+              buyToken={inputs.buy ?? getToken}
+              amountText={inputs.amount}
+              slippageBps={inputs.slippageBps}
+              executionMode={props.executionMode ?? "standard"}
+              basePriceUsd={activeMarket.get(token.mint)?.priceUsd ?? null}
+              counterPriceUsd={activeMarket.get(counterToken.mint)?.priceUsd ?? null}
+              connected={connected}
+              onConnect={props.onConnect}
+            />
+          </>
+        ) : null
       ) : (
         <>
           {props.drift !== null ? (

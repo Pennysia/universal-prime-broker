@@ -61,7 +61,7 @@ export function PerpsScreen({
       setData(null);
       setError(res.message);
     }
-    setLoading(false);
+    if (res.ok || !res.aborted) setLoading(false);
   }, []);
 
   useEffect(() => {

@@ -6,12 +6,9 @@
 import type { PerpsMarket, PerpsVenueId } from "./types";
 
 const HOURS_PER_YEAR = 8_760;
-const EXECUTABLE_OPEN_VENUES = new Set<PerpsVenueId>([
-  "pacifica",
-  "bulk",
-  "gmtrade",
-  "jupiter_perps",
-]);
+/** Pool-based borrow-fee venues where both longs and shorts pay borrow fees (never 2-sided carry). */
+const BORROW_ONLY_VENUES = new Set<PerpsVenueId>(["jupiter_perps"]);
+const EXECUTABLE_OPEN_VENUES = new Set<PerpsVenueId>(["pacifica", "bulk", "gmtrade"]);
 
 export interface FundingCarryOpportunity {
   readonly symbol: string;
@@ -54,6 +51,7 @@ export function computeFundingCarryOpportunities(
         readonly fundingRateHourlyBps: number;
         readonly takerFeeBps: number;
       } =>
+        !BORROW_ONLY_VENUES.has(m.venue) &&
         typeof m.fundingRateHourlyBps === "number" &&
         Number.isFinite(m.fundingRateHourlyBps) &&
         typeof m.takerFeeBps === "number" &&

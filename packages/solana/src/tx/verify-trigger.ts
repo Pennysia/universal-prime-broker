@@ -12,10 +12,14 @@ import {
 } from "@solana/kit";
 import { base58Encode } from "@upb/core/model/base58";
 import { ApiError } from "@upb/core/model/errors";
-import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../constants";
+import { SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../constants";
 import type { Address } from "../types";
 
+// SPL Token / Token-2022: Approve(4), SetAuthority(6), ApproveChecked(13)
 const FORBIDDEN_TOKEN_OPCODES = new Set([4, 6, 13]);
+// SystemProgram: Assign(1), Allocate(8), AllocateWithSeed(9), AssignWithSeed(10)
+const FORBIDDEN_SYSTEM_OPCODES = new Set([1, 8, 9, 10]);
+const TOKEN_CLOSE_ACCOUNT_OPCODE = 9;
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -52,12 +56,38 @@ export function inspectTriggerTransaction(wire: Uint8Array, wallet: Address): In
     if (
       (program === TOKEN_PROGRAM || program === TOKEN_2022_PROGRAM) &&
       ix.data !== undefined &&
-      ix.data.length > 0 &&
-      FORBIDDEN_TOKEN_OPCODES.has(ix.data[0] ?? -1)
+      ix.data.length > 0
     ) {
-      throw new ApiError("policy_refused", "Token approvals are never permitted", {
-        reason: "approval",
-      });
+      const opcode = ix.data[0] ?? -1;
+      if (FORBIDDEN_TOKEN_OPCODES.has(opcode)) {
+        throw new ApiError("policy_refused", "Token approvals are never permitted", {
+          reason: "approval",
+        });
+      }
+      if (opcode === TOKEN_CLOSE_ACCOUNT_OPCODE) {
+        const destIdx = ix.accountIndices?.[1];
+        const dest = destIdx !== undefined ? decoded.staticAccounts[destIdx] : undefined;
+        if (dest !== wallet) {
+          throw new ApiError("policy_refused", "CloseAccount destination must be the wallet", {
+            reason: "close_authority",
+          });
+        }
+      }
+    }
+    if (program === SYSTEM_PROGRAM && ix.data !== undefined && ix.data.length >= 4) {
+      const sysOp =
+        (ix.data[0] ?? 0) |
+        ((ix.data[1] ?? 0) << 8) |
+        ((ix.data[2] ?? 0) << 16) |
+        ((ix.data[3] ?? 0) << 24);
+      if (FORBIDDEN_SYSTEM_OPCODES.has(sysOp)) {
+        const targetIdx = ix.accountIndices?.[0];
+        if (targetIdx !== undefined && decoded.staticAccounts[targetIdx] === wallet) {
+          throw new ApiError("policy_refused", "Wallet account ownership changes are forbidden", {
+            reason: "wallet_assign",
+          });
+        }
+      }
     }
   }
   return { sigCount, extraSignatures, txMessage };

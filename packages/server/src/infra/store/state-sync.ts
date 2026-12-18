@@ -78,6 +78,11 @@ export async function hydrateStateDir(
           headers: { authorization: auth, accept: "text/plain" },
           signal: ctrl.signal,
         });
+        if (res.status === 404) {
+          // Confirmed absent remotely; safe to push once created locally.
+          hashes.set(file, "");
+          return;
+        }
         if (!res.ok) return;
         const text = await res.text();
         if (text.length === 0 || Buffer.byteLength(text, "utf8") > MAX_STATE_BYTES) return;
@@ -104,11 +109,14 @@ export function createStateSyncLoop(
   const auth = `Bearer ${deps.token.reveal()}`;
   const intervalMs = Math.max(2_000, deps.intervalMs ?? DEFAULT_SYNC_INTERVAL_MS);
   const lastHashes = new Map<SyncedStateFile, string>(initialHashes ?? []);
+  const enforceHydrated = initialHashes !== undefined;
   let timer: ReturnType<Timers["setTimeout"]> | null = null;
   let running = false;
   let flushing: Promise<void> | null = null;
 
   const pushOne = async (file: SyncedStateFile): Promise<void> => {
+    // Never clobber remote state if cold-start hydration failed (5xx/timeout) for this file.
+    if (enforceHydrated && !lastHashes.has(file)) return;
     const fullPath = join(deps.stateDir, file);
     if (!existsSync(fullPath)) return;
     let text: string;
@@ -117,7 +125,11 @@ export function createStateSyncLoop(
     } catch {
       return;
     }
-    if (text.length === 0 || Buffer.byteLength(text, "utf8") > MAX_STATE_BYTES) return;
+    if (text.length === 0) return;
+    if (Buffer.byteLength(text, "utf8") > MAX_STATE_BYTES) {
+      deps.log.warn("boot.state_synced", { key: `skip_oversize:${file}` });
+      return;
+    }
     const hash = sha256(text);
     if (lastHashes.get(file) === hash) return;
 
@@ -173,6 +185,8 @@ export function createStateSyncLoop(
         deps.timers.clearTimeout(timer);
         timer = null;
       }
+      // Wait for any in-flight periodic flush, then run one final pass to capture trailing writes.
+      if (flushing !== null) await flushing;
       await flush();
     },
   };

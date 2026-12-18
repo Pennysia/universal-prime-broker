@@ -45,6 +45,13 @@ export interface SpotAdvancedPanelProps {
   readonly onConnect: () => void;
 }
 
+/** Formats a positive finite JS price without scientific notation (e.g. 5e-7 -> "0.0000005"). */
+function toPlainPriceString(n: number | null): string | null {
+  if (n === null || !Number.isFinite(n) || n <= 0) return null;
+  const raw = n >= 1 ? n.toFixed(6) : n.toFixed(12);
+  return raw.replace(/\.?0+$/, "");
+}
+
 /** Spot Limit Order (Jupiter Trigger) & Spot Smart Fill (micro-slicing) controls. */
 export function SpotAdvancedPanel(props: SpotAdvancedPanelProps) {
   const {
@@ -60,14 +67,9 @@ export function SpotAdvancedPanel(props: SpotAdvancedPanelProps) {
     onConnect,
   } = props;
   const signer = useWalletSigner();
-  const basePriceStr =
-    basePriceUsd !== null && Number.isFinite(basePriceUsd) && basePriceUsd > 0
-      ? String(basePriceUsd)
-      : null;
-  const counterPriceStr =
-    counterPriceUsd !== null && Number.isFinite(counterPriceUsd) && counterPriceUsd > 0
-      ? String(counterPriceUsd)
-      : "1";
+  const basePriceStr = toPlainPriceString(basePriceUsd);
+  // Fail closed (Hard Rule 3): never default an unknown counter token price to "$1".
+  const counterPriceStr = toPlainPriceString(counterPriceUsd);
 
   const [limitPrice, setLimitPrice] = useState(() =>
     basePriceStr !== null ? (nudgePriceByBps(basePriceStr, 0n) ?? "") : "",
@@ -106,7 +108,7 @@ export function SpotAdvancedPanel(props: SpotAdvancedPanelProps) {
   }
 
   const takingRaw =
-    sellRaw !== null
+    sellRaw !== null && counterPriceStr !== null
       ? computeLimitTakingAmount({
           side,
           sellRaw,

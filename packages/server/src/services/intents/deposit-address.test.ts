@@ -67,4 +67,57 @@ describe("intents deposit-address & live bridge status", () => {
     expect(status.status).toBe("success");
     expect(status.outTxHash).toBe("5SolTxHash");
   });
+
+  it("refuses unsafe Relay responses lacking explicit depositAddress or returning token/zero address", async () => {
+    const clock = fixedClock();
+    const cases = [
+      // Missing depositAddress with only ERC-20 approve/tx data.to (would burn user USDC)
+      {
+        steps: [
+          {
+            id: "approve",
+            requestId: "0xabc1234567890abcdef",
+            items: [{ data: { to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" } }],
+          },
+        ],
+      },
+      // Zero address
+      {
+        steps: [
+          {
+            id: "deposit",
+            requestId: "0xabc1234567890abcdef",
+            depositAddress: "0x0000000000000000000000000000000000000000",
+          },
+        ],
+      },
+      // Origin Base USDC contract returned as depositAddress
+      {
+        steps: [
+          {
+            id: "deposit",
+            requestId: "0xabc1234567890abcdef",
+            depositAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          },
+        ],
+      },
+    ];
+    for (const body of cases) {
+      await expect(
+        createBridgeDepositAddress(
+          {
+            clock,
+            relayApiKey: secret("test-relay-key"),
+            fetchFn: async () =>
+              new Response(JSON.stringify(body), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              }),
+          },
+          { fromChain: "base", amount: "100000000", recipient: SOL_WALLET, refundTo: EVM_REFUND },
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow(/valid deposit address/i);
+    }
+  });
 });

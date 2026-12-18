@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { perpManageHref } from "../account/perps-account-api";
 import { computeFundingCarryOpportunities, formatBreakEven } from "./funding-carry";
 import { venueLabel } from "./markets-model";
 import styles from "./PerpsFundingCarryPanel.module.css";
@@ -35,7 +36,8 @@ export function PerpsFundingCarryPanel({
         <div>
           <h2 className={styles["title"]}>Delta-Neutral Funding Carry Scanner</h2>
           <p className={styles["sub"]}>
-            Live annualized funding spreads across Solana perp venues net of round-trip taker fees.
+            Live annualized funding spreads across two-sided Solana perp venues (round-trip taker
+            fee break-even shown separately).
           </p>
         </div>
         <span className={styles["pill"]}>{opps.length} live spreads</span>
@@ -86,10 +88,7 @@ export function PerpsFundingCarryPanel({
                   <span className={styles["muted"]}>({o.roundTripFeeBps} bps)</span>
                 </td>
                 <td className={styles["num"]}>
-                  <Link
-                    href={`/t/${encodeURIComponent(o.symbol)}?leverage=2`}
-                    className={styles["tradeLink"]}
-                  >
+                  <Link href={perpManageHref(o.symbol, 2)} className={styles["tradeLink"]}>
                     Trade →
                   </Link>
                 </td>

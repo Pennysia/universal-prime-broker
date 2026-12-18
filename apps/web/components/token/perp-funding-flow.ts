@@ -109,6 +109,7 @@ export async function executeFundAndOpen(
   signer: WalletSigner,
   onState: (state: PerpExecState) => void,
   fetchFn: typeof fetch = fetch,
+  onDepositSucceeded?: () => void,
 ): Promise<PerpsOrderSubmitResponse | null> {
   const step1 = await executePerpAction(
     depositReq,
@@ -123,6 +124,7 @@ export async function executeFundAndOpen(
     fetchFn,
   );
   if (step1 === null) return null;
+  onDepositSucceeded?.();
 
   return executePerpAction(openReq, signer, (s) => onState(prefixStep("2/2", s)), fetchFn);
 }

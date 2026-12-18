@@ -26,6 +26,7 @@ export function WalletExecutionCard({ wallet, fetchFn = fetch }: WalletExecution
   const [stats, setStats] = useState<WalletExecutionScorecard | null>(null);
 
   useEffect(() => {
+    setStats(null);
     const ctrl = new AbortController();
     fetchFn(`/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?limit=100`, {
       signal: ctrl.signal,

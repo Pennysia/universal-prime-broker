@@ -10,7 +10,7 @@ import { formatAmount } from "@upb/core/format";
 import { unixMs } from "@upb/core/model/amount";
 import { useEffect, useState } from "react";
 import { txUrl } from "../../lib/ui/links";
-import { useWalletStore } from "../../lib/wallet/WalletProvider";
+import { useWalletSigner } from "../../lib/wallet/WalletProvider";
 import styles from "./RentReclaimCard.module.css";
 
 interface ReclaimAccountItem {
@@ -52,13 +52,15 @@ export function RentReclaimCard({
   onReclaimed,
   fetchFn = defaultFetch,
 }: RentReclaimCardProps) {
-  const walletStore = useWalletStore();
+  const signer = useWalletSigner();
   const [scan, setScan] = useState<ReclaimScanPayload | null>(null);
   const [phase, setPhase] = useState<ReclaimPhase>({ kind: "idle" });
   const [scanNonce, setScanNonce] = useState(0);
 
   useEffect(() => {
     if (scanNonce < 0) return;
+    setScan(null);
+    setPhase({ kind: "idle" });
     const ctrl = new AbortController();
     void fetchFn(`/api/v1/reclaim/${encodeURIComponent(wallet)}`, {
       signal: ctrl.signal,
@@ -81,7 +83,6 @@ export function RentReclaimCard({
   const batchLamports = batch.reduce((acc, a) => acc + parseBigIntSafe(a.lamports), 0n);
   const solText = formatAmount(batchLamports > 0n ? batchLamports : totalLamports, 9);
   const busy = phase.kind === "busy";
-  const signer = walletStore.signer();
 
   const handleReclaim = async () => {
     if (busy || signer === null || batch.length === 0) return;

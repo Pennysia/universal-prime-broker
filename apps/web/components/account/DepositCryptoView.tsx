@@ -105,10 +105,12 @@ export function DepositCryptoView({
   address,
   copied,
   onCopy,
+  onOpenBridge,
 }: {
   readonly address: string;
   readonly copied: boolean;
   readonly onCopy: () => void;
+  readonly onOpenBridge?: (() => void) | undefined;
 }): ReactNode {
   const layout = useMemo(() => buildSolanaQrDots(address), [address]);
 
@@ -163,6 +165,12 @@ export function DepositCryptoView({
       <button type="button" className={styles["primaryBtn"]} onClick={onCopy}>
         {copied ? "Address copied" : "Copy address"}
       </button>
+
+      {onOpenBridge !== undefined ? (
+        <button type="button" className={styles["backBtn"]} onClick={onOpenBridge}>
+          Bridge USDC from Ethereum, Base, Arbitrum →
+        </button>
+      ) : null}
 
       <SolanaOnlyWarning />
     </>

@@ -61,10 +61,8 @@ export function DepositBridgeView({ solanaAddress, fetchFn = fetch }: DepositBri
   const rawAmt = parsedAmt.ok && parsedAmt.value > 0n ? parsedAmt.value.toString() : null;
 
   useEffect(() => {
-    if (rawAmt === null) {
-      setOffers([]);
-      return;
-    }
+    setOffers([]);
+    if (rawAmt === null) return;
     const ctrl = new AbortController();
     const qs = new URLSearchParams({
       fromChain: chain.id,
@@ -75,18 +73,29 @@ export function DepositBridgeView({ solanaAddress, fetchFn = fetch }: DepositBri
       slippageBps: "100",
       wallet: solanaAddress,
     });
-    fetchFn(`/api/v1/intents/quote?${qs.toString()}`, { signal: ctrl.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<{ offers?: BridgeQuoteOffer[] }>) : null))
-      .then((body) => {
-        if (!ctrl.signal.aborted && body?.offers) setOffers(body.offers.slice(0, 3));
-      })
-      .catch(() => undefined);
-    return () => ctrl.abort();
+    const timer = window.setTimeout(() => {
+      fetchFn(`/api/v1/intents/quote?${qs.toString()}`, { signal: ctrl.signal })
+        .then((res) => (res.ok ? (res.json() as Promise<{ offers?: BridgeQuoteOffer[] }>) : null))
+        .then((body) => {
+          if (!ctrl.signal.aborted) {
+            setOffers(Array.isArray(body?.offers) ? body.offers.slice(0, 3) : []);
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setOffers([]);
+        });
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [chain.id, chain.usdc, rawAmt, solanaAddress, fetchFn]);
 
   useEffect(() => {
     if (session === null) return;
     let active = true;
+    let timer: number | null = null;
+    const terminal = new Set(["success", "failed", "refunded"]);
     const poll = async () => {
       try {
         const res = await fetchFn(
@@ -94,16 +103,22 @@ export function DepositBridgeView({ solanaAddress, fetchFn = fetch }: DepositBri
         );
         if (!res.ok || !active) return;
         const body = (await res.json()) as { status?: string };
-        if (active && typeof body.status === "string") setBridgeStatus(body.status);
+        if (active && typeof body.status === "string") {
+          setBridgeStatus(body.status);
+          if (terminal.has(body.status) && timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+          }
+        }
       } catch {
         // Keep polling quietly.
       }
     };
     void poll();
-    const timer = window.setInterval(() => void poll(), 5_000);
+    timer = window.setInterval(() => void poll(), 5_000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      if (timer !== null) window.clearInterval(timer);
     };
   }, [session, fetchFn]);
 

@@ -3,7 +3,11 @@
 import type { WalletBalances } from "@upb/core/contract/balances";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { hydrateWalletWatchlist, syncWalletWatchlist } from "../../lib/market/bookmarks";
+import {
+  hydrateWalletWatchlist,
+  readBookmarkMints,
+  syncWalletWatchlist,
+} from "../../lib/market/bookmarks";
 import { type EnrichedToken, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
 import { useWalletSigner } from "../../lib/wallet/WalletProvider";
@@ -43,11 +47,8 @@ function SideWatchlistCard({
   const handleSync = async () => {
     if (signer === null) return;
     setSyncNote("Syncing…");
-    const res = await syncWalletWatchlist(
-      signer,
-      savedTokens.map((t) => t.mint),
-      fetchFn ?? fetch,
-    );
+    const allMints = [...new Set([...readBookmarkMints(), ...savedTokens.map((t) => t.mint)])];
+    const res = await syncWalletWatchlist(signer, allMints, fetchFn ?? fetch);
     setSyncNote(res.ok ? "Synced" : (res.error ?? "Sync failed"));
     window.setTimeout(() => setSyncNote(null), 2500);
   };

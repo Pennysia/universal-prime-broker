@@ -62,6 +62,8 @@ export function ActiveAlertsCard({ fetchFn = fetch }: ActiveAlertsCardProps) {
         { method: "DELETE" },
       );
       if (res.ok) setAlerts((prev) => prev.filter((a) => a.id !== id));
+    } catch {
+      // Network error; keep current alert visible so user can retry.
     } finally {
       setBusyId(null);
     }

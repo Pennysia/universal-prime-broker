@@ -77,6 +77,7 @@ export interface AlertStoreOptions {
 export const DEFAULT_MAX_ALERTS_PER_ENDPOINT = 20;
 export const DEFAULT_MAX_ALERTS_TOTAL = 10_000;
 export const DEFAULT_ALERT_COOLDOWN_MS = 60_000;
+const MAX_TRIGGERED_HISTORY = 1_000;
 
 export function hashEndpoint(endpoint: string): string {
   return createHash("sha256").update(endpoint).digest("hex");
@@ -88,17 +89,10 @@ function hashesEqual(a: string, b: string): boolean {
   return bufA.length === bufB.length && bufA.length > 0 && timingSafeEqual(bufA, bufB);
 }
 
-export function toAlertView(alert: PriceAlert): AlertView {
-  return {
-    id: alert.id,
-    mint: alert.mint,
-    symbol: alert.symbol,
-    direction: alert.direction,
-    targetPriceUsd: alert.targetPriceUsd,
-    createdAt: alert.createdAt,
-    triggeredAt: alert.triggeredAt,
-    triggeredPriceUsd: alert.triggeredPriceUsd,
-  };
+export function toAlertView(a: PriceAlert): AlertView {
+  const { id, mint, symbol, direction, targetPriceUsd, createdAt, triggeredAt, triggeredPriceUsd } =
+    a;
+  return { id, mint, symbol, direction, targetPriceUsd, createdAt, triggeredAt, triggeredPriceUsd };
 }
 
 export class AlertStore {
@@ -144,9 +138,8 @@ export class AlertStore {
           typeof r["p256dh"] !== "string" ||
           typeof r["auth"] !== "string" ||
           typeof r["createdAt"] !== "number"
-        ) {
+        )
           continue;
-        }
         const rawE18 = BigInt(r["targetPriceE18"]);
         if (rawE18 <= 0n) continue;
         this.alerts.set(r["id"], {
@@ -167,7 +160,7 @@ export class AlertStore {
         });
       }
     } catch {
-      // Corrupt snapshot is ignored cleanly; store starts empty.
+      /* ignore corrupt snapshot */
     }
   }
 
@@ -217,12 +210,8 @@ export class AlertStore {
       totalActive++;
       if (hashesEqual(existing.endpointHash, endpointHash)) endpointActive++;
     }
-    if (endpointActive >= this.maxPerEndpoint) {
-      return { ok: false, reason: "endpoint_cap" };
-    }
-    if (totalActive >= this.maxTotal) {
-      return { ok: false, reason: "global_cap" };
-    }
+    if (endpointActive >= this.maxPerEndpoint) return { ok: false, reason: "endpoint_cap" };
+    if (totalActive >= this.maxTotal) return { ok: false, reason: "global_cap" };
 
     const alert: PriceAlert = {
       id: this.generateId(),
@@ -268,19 +257,29 @@ export class AlertStore {
     return out;
   }
 
+  private pruneHistory(now: UnixMs): void {
+    for (const [k, until] of this.cooldowns) if (now >= until) this.cooldowns.delete(k);
+    const triggeredIds = [...this.alerts.values()]
+      .filter((a) => a.triggeredAt !== null)
+      .map((a) => a.id);
+    for (let i = 0; i < triggeredIds.length - MAX_TRIGGERED_HISTORY; i += 1) {
+      const id = triggeredIds[i];
+      if (id !== undefined) this.alerts.delete(id);
+    }
+  }
+
   markTriggered(id: string, triggeredAt: UnixMs, triggeredPriceUsd: string): PriceAlert | null {
     const existing = this.alerts.get(id);
     if (existing === undefined || existing.triggeredAt !== null) return null;
-    const updated: PriceAlert = {
-      ...existing,
-      triggeredAt,
-      triggeredPriceUsd,
-    };
+    const updated: PriceAlert = { ...existing, triggeredAt, triggeredPriceUsd };
     this.alerts.set(id, updated);
     if (this.cooldownMs > 0) {
-      const key = this.cooldownKey(existing.endpointHash, existing.mint, existing.direction);
-      this.cooldowns.set(key, triggeredAt + this.cooldownMs);
+      this.cooldowns.set(
+        this.cooldownKey(existing.endpointHash, existing.mint, existing.direction),
+        triggeredAt + this.cooldownMs,
+      );
     }
+    this.pruneHistory(triggeredAt);
     this.saveToDisk();
     return updated;
   }

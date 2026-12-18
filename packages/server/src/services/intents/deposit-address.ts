@@ -16,6 +16,7 @@ export const DEBRIDGE_STATUS_BASE_URL = "https://dln.debridge.finance/v1.0/dln/o
 const SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const SOLANA_RELAY_CHAIN_ID = 792703809;
 const EVM_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+const ZERO_EVM_ADDR = "0x0000000000000000000000000000000000000000";
 const REQ_ID_RE = /^0x[0-9a-fA-F]{16,128}$|^[A-Za-z0-9_-]{8,128}$/;
 
 export interface BridgeDepositRequest {
@@ -73,7 +74,10 @@ function asObj(v: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function extractRelayDeposit(body: unknown): {
+function extractRelayDeposit(
+  body: unknown,
+  originTokenAddress: string,
+): {
   readonly requestId: string;
   readonly depositAddress: string;
   readonly expectedOutRaw: string | null;
@@ -89,6 +93,11 @@ function extractRelayDeposit(body: unknown): {
     const step = asObj(rawStep);
     if (step === null) continue;
     if (typeof step["requestId"] === "string" && requestId === null) requestId = step["requestId"];
+    // Only trust an explicit `depositAddress` from a deposit step (never fall back to
+    // `items[].data.to`, which is an ERC-20 token or router contract that burns plain transfers).
+    const stepId = typeof step["id"] === "string" ? step["id"].toLowerCase() : null;
+    if (stepId !== null && stepId !== "deposit") continue;
+    if (depositAddress !== null) continue;
     const dep = step["depositAddress"];
     if (typeof dep === "string" && EVM_ADDR_RE.test(dep)) {
       depositAddress = dep;
@@ -98,20 +107,10 @@ function extractRelayDeposit(body: unknown): {
         depositAddress = depObj["address"];
       }
     }
-    const items = Array.isArray(step["items"]) ? step["items"] : [];
-    for (const rawItem of items) {
-      const item = asObj(rawItem);
-      const data = asObj(item?.["data"]);
-      if (
-        typeof data?.["to"] === "string" &&
-        EVM_ADDR_RE.test(data["to"]) &&
-        depositAddress === null
-      ) {
-        depositAddress = data["to"];
-      }
-    }
   }
   if (requestId === null || depositAddress === null) return null;
+  const depLower = depositAddress.toLowerCase();
+  if (depLower === ZERO_EVM_ADDR || depLower === originTokenAddress.toLowerCase()) return null;
   const details = asObj(root["details"]);
   const curOut = asObj(details?.["currencyOut"]);
   const outAmt =
@@ -195,7 +194,7 @@ export async function createBridgeDepositAddress(
       msg,
     );
   }
-  const parsed = extractRelayDeposit(body);
+  const parsed = extractRelayDeposit(body, from.usdc);
   if (parsed === null) {
     throw new ApiError("upstream_unavailable", "Relay did not return a valid deposit address");
   }

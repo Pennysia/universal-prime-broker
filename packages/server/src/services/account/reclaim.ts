@@ -16,7 +16,7 @@ import {
 import { base58Encode } from "@upb/core/model/base58";
 import { ApiError } from "@upb/core/model/errors";
 import type { Clock } from "@upb/core/model/runtime";
-import { WSOL_MINT } from "@upb/solana/constants";
+import { SYSTEM_PROGRAM, WSOL_MINT } from "@upb/solana/constants";
 import { broadcast } from "@upb/solana/send/broadcast";
 import type { Sender } from "@upb/solana/send/sender";
 import { deriveAta, tokenProgramOf } from "@upb/solana/tx/ata";
@@ -59,7 +59,7 @@ interface ReclaimTicket {
   readonly wallet: Wallet;
   readonly message: Uint8Array;
   readonly expiresAt: UnixMs;
-  state: "built" | "submitted";
+  state: "built" | "submitting" | "submitted";
   signature: string | null;
 }
 
@@ -170,30 +170,31 @@ export function createReclaimRoutes(deps: ReclaimRoutesDeps): readonly AnyRoute[
         deps.rpc.getMultipleAccounts([walletAddr, ...uniqueAtas]),
       ]);
       const walletInfo = infos[0] ?? null;
-      if (walletInfo === null) {
+      if (walletInfo === null || walletInfo.owner !== SYSTEM_PROGRAM) {
         return errorOf("bad_request", { reason: "wallet_not_found" });
       }
-
       const screened: ReclaimableTokenAccount[] = [];
       for (let i = 0; i < uniqueAtas.length; i += 1) {
         const ok = screenReclaimableAccount(infos[i + 1] ?? null, walletAddr);
-        if (ok === null) {
-          return errorOf("policy_refused", { reason: "account_not_reclaimable" });
-        }
+        if (ok === null) return errorOf("policy_refused", { reason: "account_not_reclaimable" });
         screened.push(ok);
       }
-
       const built = buildReclaimTx({
         wallet: walletAddr,
         blockhash: bh.blockhash,
         accounts: screened,
       });
-
       const sim = await deps.rpc.simulateTransaction(built.unsignedWire, [
         walletAddr,
         ...uniqueAtas,
       ]);
-      verifyReclaimSimulation(sim, walletAddr, uniqueAtas, walletInfo.lamports as Lamports);
+      verifyReclaimSimulation(
+        sim,
+        walletAddr,
+        uniqueAtas,
+        walletInfo.lamports as Lamports,
+        built.netReclaimedLamports,
+      );
 
       const now = deps.clock.now();
       pruneTickets(now);
@@ -247,6 +248,11 @@ export function createReclaimRoutes(deps: ReclaimRoutesDeps): readonly AnyRoute[
       if (ticket.state === "submitted" && ticket.signature !== null) {
         return json({ signature: ticket.signature, status: "submitted" }, 200, "no-store");
       }
+      if (ticket.state === "submitting") {
+        throw new ApiError("order_state", "Reclaim submission already in progress", {
+          reason: "already_submitting",
+        });
+      }
       if (ticket.expiresAt <= now) {
         tickets.delete(ticket.ticketId);
         throw new ApiError("quote_expired", "Reclaim ticket expired", { reason: "ticket_expired" });
@@ -258,14 +264,22 @@ export function createReclaimRoutes(deps: ReclaimRoutesDeps): readonly AnyRoute[
           reason: "invalid_base64",
         });
       }
-      const sigBytes = await verifySigned(
-        signedBytes,
-        ticket.message,
-        ticket.wallet as unknown as Address,
-      );
+      ticket.state = "submitting";
+      let sigBytes: Uint8Array;
+      try {
+        sigBytes = await verifySigned(
+          signedBytes,
+          ticket.message,
+          ticket.wallet as unknown as Address,
+        );
+      } catch (err) {
+        ticket.state = "built";
+        throw err;
+      }
       const wire = signedTransaction(sigBytes, ticket.message);
       const sent = await broadcast({ rpc: deps.rpc, sender: deps.sender ?? null }, wire);
       if (!sent.accepted) {
+        ticket.state = "built";
         throw new ApiError("upstream_unavailable", "Rent reclaim submission failed", {
           reason: "send_failed",
         });

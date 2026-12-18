@@ -142,7 +142,7 @@ export function ProviderDetail({
 
       <p className={styles["footNote"]}>
         <Link href="/explore?tab=providers">All providers</Link> · <Link href="/faq">FAQ</Link> ·{" "}
-        <Link href="/providers#status">Live status</Link>
+        <Link href="/status">Live status</Link>
       </p>
     </article>
   );

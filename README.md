@@ -117,7 +117,7 @@ Devnet stubs or synthetic quotes:
 | **Market data & token intelligence** | **Mainnet / Production APIs** | 36 CoinGecko Coins + Onchain (GeckoTerminal) REST modules & Pro WS, Jupiter Token API v2 (on-chain liquidity, holders, 24h DEX buy/sell USD flow with `$10K` min-volume guard, and dead-feed fallback), plus Solana Foundation `tokens.xyz` verified registry. Keyless works out of the box; Demo or Pro keys unlock deeper budgets and Analyst endpoints. |
 | **Wallets & funding** | **Mainnet + configurable fiat sandbox** | Production runs Privy embedded Solana wallets (`NEXT_PUBLIC_PRIVY_APP_ID`, non-custodial & key-exportable, zero external wallet extension needed); local keyless dev falls back to browser Wallet Standard (`solana:mainnet`). Fiat on-ramp defaults to `NEXT_PUBLIC_FUNDING_ENV=sandbox` until switched to `production`. |
 | **Gasless sponsorship** | **Mainnet (opt-in)** | Kora fee-payer sponsorship (`GASLESS_ENABLED`) and Privy native Solana gas sponsorship (`PRIVY_SPONSOR_ENABLED`) are implemented for Mainnet and fail closed (disabled) unless configured. |
-| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,615 unit tests (529 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
+| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,617 unit tests (529 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
 
 ## Integrated Protocols & Liquidity Stack
 

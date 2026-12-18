@@ -44,7 +44,14 @@ export function nudgePriceByBps(priceUsd: string, deltaBps: bigint): string | nu
   if (next <= 0n) return null;
   const text = toDecimalString(next, PRICE_SCALE);
   const [whole = "0", frac = ""] = text.split(".");
-  const decimals = whole.length >= 4 ? 2 : whole.length >= 2 ? 3 : 4;
+  let decimals: number;
+  if (whole !== "0") {
+    decimals = whole.length >= 4 ? 2 : whole.length >= 2 ? 3 : 4;
+  } else {
+    // Preserve 4 significant digits after leading zeros for sub-$1 / meme tokens (e.g. $0.0000215).
+    const firstNonZero = frac.search(/[1-9]/);
+    decimals = firstNonZero === -1 ? 4 : Math.min(PRICE_SCALE, Math.max(4, firstNonZero + 4));
+  }
   const trimmedFrac = frac.slice(0, decimals).replace(/0+$/, "");
   return trimmedFrac.length > 0 ? `${whole}.${trimmedFrac}` : whole;
 }

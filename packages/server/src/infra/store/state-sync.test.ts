@@ -64,4 +64,42 @@ describe("durable remote state-sync", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("refuses to clobber remote state when cold-start hydration fails with 5xx", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "upb-sync-fail-"));
+    try {
+      const puts: string[] = [];
+      const fetchFn: typeof fetch = async (input, init) => {
+        const key = String(input).split("/").pop() ?? "";
+        const method = init?.method ?? "GET";
+        if (method === "GET") {
+          // Simulate transient outage on admin-overrides.json while alerts.json is cleanly 404.
+          return key === "admin-overrides.json"
+            ? new Response("upstream error", { status: 503 })
+            : new Response("", { status: 404 });
+        }
+        puts.push(key);
+        return new Response(null, { status: 204 });
+      };
+      const baseUrl = secretUrl("https://upb.pennysia.com/_internal/upb-state");
+      const token = secret("a".repeat(32));
+      const log = captureLog();
+
+      const hashes = await hydrateStateDir({ baseUrl, token, stateDir: dir, fetchFn, log });
+      const loop = createStateSyncLoop(
+        { baseUrl, token, stateDir: dir, fetchFn, timers: fakeTimers(), log },
+        hashes,
+      );
+
+      writeFileSync(join(dir, "admin-overrides.json"), '{"ordersPaused":false}', "utf8");
+      writeFileSync(join(dir, "alerts.json"), '[{"id":"a1"}]', "utf8");
+      await loop.flush();
+
+      // alerts.json (confirmed 404 on hydrate) pushes cleanly; admin-overrides.json (503) is never clobbered!
+      expect(puts).toEqual(["alerts.json"]);
+      await loop.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

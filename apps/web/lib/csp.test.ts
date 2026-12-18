@@ -25,6 +25,7 @@ describe("buildCsp", () => {
     expect(csp).not.toContain("ws:");
     expect(directive(csp, "style-src")).toEqual(["'self'", `'nonce-${NONCE}'`]);
     expect(directive(csp, "connect-src")).toEqual(["'self'"]);
+    expect(directive(csp, "worker-src")).toEqual(["'self'"]);
     expect(csp).toContain("upgrade-insecure-requests");
   });
 

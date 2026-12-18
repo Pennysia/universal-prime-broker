@@ -120,8 +120,8 @@ export function PortfolioOrdersTable({
     return () => ctrl.abort();
   }, [initialData, loadOrders]);
 
-  const csvHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=csv`;
-  const koinlyHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=koinly`;
+  const csvHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=csv&limit=100`;
+  const koinlyHref = `/api/v1/portfolio/${encodeURIComponent(wallet)}/orders?format=koinly&limit=100`;
   const orders = data?.orders ?? [];
 
   return (

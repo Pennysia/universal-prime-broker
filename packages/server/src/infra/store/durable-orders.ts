@@ -40,6 +40,7 @@ export interface DurableOrderStoreStats {
 
 export interface DurableOrderStore extends OrderStore {
   readonly filePath: string;
+  all(): readonly StoredOrder[];
   getReferenceEvidence(id: string): ReferenceEvidence | null;
   flush(): Promise<void>;
   compact(): Promise<void>;
@@ -280,6 +281,12 @@ export function createDurableOrderStore(
     inFlight() {
       const now = clock.now();
       return [...orders.values()].filter((o) => isInFlight(o) && !expired(o, now));
+    },
+    all() {
+      const now = clock.now();
+      return [...orders.values()]
+        .filter((o) => !expired(o, now))
+        .sort((a, b) => a.createdAt - b.createdAt);
     },
     getReferenceEvidence(id) {
       return live(id) === null ? null : (evidenceByOrder.get(id) ?? null);

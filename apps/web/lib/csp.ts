@@ -102,7 +102,7 @@ export function buildCsp(nonce: string, dev: boolean, opts: CspOptions = {}): st
     ],
     ["frame-src", ...frameHosts],
     ["child-src", ...frameHosts],
-    ...(privy ? ([["worker-src", "'self'"]] as [string, ...string[]][]) : []),
+    ["worker-src", "'self'"],
     ["object-src", "'none'"],
     ["base-uri", "'none'"],
     ["frame-ancestors", "'none'"],

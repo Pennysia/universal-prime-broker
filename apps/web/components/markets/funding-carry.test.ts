@@ -29,7 +29,7 @@ describe("cross-venue funding carry scanner", () => {
       SOL: [
         mk("pacifica", -0.2, 4), // -17.52% APR
         mk("bulk", 0.5, 3.5), // +43.80% APR -> spread 0.7 bps/hr = +61.32% APR
-        mk("jupiter_perps", null, 6), // borrow-only excluded cleanly
+        mk("jupiter_perps", 1.2, 6), // 1-sided borrow fee must ALWAYS be excluded from 2-sided carry!
       ],
       BTC: [
         mk("pacifica", 0.1, 4),

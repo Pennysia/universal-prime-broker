@@ -81,7 +81,8 @@ describe("Pennysia provider catalog and pages", () => {
     expect(dirHtml).toContain("Manifest");
     expect(dirHtml).toContain("GMTrade");
     expect(dirHtml).toContain("Bulk");
-    expect(dirHtml).toContain("Backpack");
+    expect(dirHtml).toContain("Bullet");
+    expect(dirHtml).not.toContain("Backpack");
     for (const internal of [
       "Keyless",
       "API key",

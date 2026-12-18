@@ -164,9 +164,15 @@ export function computeBorrowPowerUsd(
   }
   let total = 0;
   for (const h of portfolio.holdings) {
-    if (h.valueUsd === null || !Number.isFinite(h.valueUsd) || h.valueUsd <= 0) continue;
     const ltv = ltvByMint.get(h.mint);
-    if (ltv !== undefined) total += h.valueUsd * ltv;
+    if (ltv === undefined) continue;
+    if (h.valueUsd === null) {
+      // Fail closed (Hard Rule 12): an eligible collateral holding with missing price cannot be valued as 0.
+      if (h.raw > 0n) return null;
+      continue;
+    }
+    if (!Number.isFinite(h.valueUsd) || h.valueUsd <= 0) continue;
+    total += h.valueUsd * ltv;
   }
   return round2(total);
 }
@@ -195,26 +201,31 @@ async function fetchJsonBounded(
 export function createFinancingRoute(deps: FinancingRouteDeps): Route<unknown, unknown, Response> {
   const base = (deps.baseUrl ?? KAMINO_API_BASE).replace(/\/+$/, "");
   const fetchFn = deps.fetchFn;
-  const swr = deps.cache?.create<readonly KaminoReserveRate[]>("account.kamino.reserves", {
+  const swr = deps.cache?.create<{
+    readonly reserves: readonly KaminoReserveRate[];
+    readonly observedAt: UnixMs;
+  }>("account.kamino.reserves", {
     freshMs: RESERVES_FRESH_MS,
     staleMs: RESERVES_STALE_MS,
     maxEntries: 4,
   });
 
-  const loadReserves = async (signal: AbortSignal): Promise<readonly KaminoReserveRate[]> => {
-    if (fetchFn === undefined) return [];
+  const loadReserves = async (
+    signal: AbortSignal,
+  ): Promise<{ readonly reserves: readonly KaminoReserveRate[]; readonly observedAt: UnixMs }> => {
+    if (fetchFn === undefined) return { reserves: [], observedAt: deps.clock.now() };
     const loader = async (s: AbortSignal) => {
       const raw = await fetchJsonBounded(
         fetchFn,
         `${base}/kamino-market/${KAMINO_MAIN_MARKET}/reserves/metrics?env=mainnet-beta`,
         s,
       );
-      return parseKaminoReserves(raw);
+      return { reserves: parseKaminoReserves(raw), observedAt: deps.clock.now() };
     };
     if (swr === undefined) return loader(signal);
-    const items = await swr.get(KAMINO_MAIN_MARKET, loader);
-    if (items.length === 0) swr.delete(KAMINO_MAIN_MARKET);
-    return items;
+    const snap = await swr.get(KAMINO_MAIN_MARKET, loader);
+    if (snap.reserves.length === 0) swr.delete(KAMINO_MAIN_MARKET);
+    return snap;
   };
 
   return {
@@ -230,7 +241,7 @@ export function createFinancingRoute(deps: FinancingRouteDeps): Route<unknown, u
       if (rawWallet !== "" && wallet === null) {
         return errorOf("bad_request", { reason: "invalid_wallet" });
       }
-      const [reserves, portfolio, obligationsRaw] = await Promise.all([
+      const [reservesSnap, portfolio, obligationsRaw] = await Promise.all([
         loadReserves(ctx.signal),
         wallet !== null && deps.loadPortfolio !== undefined
           ? deps.loadPortfolio(wallet, ctx.signal).catch(() => null)
@@ -246,11 +257,11 @@ export function createFinancingRoute(deps: FinancingRouteDeps): Route<unknown, u
       const payload: FinancingResponse = {
         source: "kamino",
         market: KAMINO_MAIN_MARKET,
-        observedAt: deps.clock.now(),
-        reserves,
+        observedAt: reservesSnap.observedAt,
+        reserves: reservesSnap.reserves,
         wallet,
         estimatedBorrowPowerUsd:
-          portfolio !== null ? computeBorrowPowerUsd(portfolio, reserves) : null,
+          portfolio !== null ? computeBorrowPowerUsd(portfolio, reservesSnap.reserves) : null,
         kaminoPosition: parseKaminoObligations(obligationsRaw),
       };
       return json(payload, 200, "no-store");

@@ -56,6 +56,8 @@ export function ExecutionLayers({
   const perpsById = new Map((perpsVenues ?? []).map((v) => [v.venue, v]));
   const perps = showPerps
     ? PERPS_VENUE_META.filter((v) => {
+        // Only show Solana-native venues by default plus any omnichain venue explicitly enabled by server.
+        if (!v.kind.startsWith("Solana-native") && !perpsById.has(v.id)) return false;
         if (!matchesVenueQuery(v, query)) return false;
         if (!liveOnly) return true;
         return perpsById.get(v.id)?.ok === true;

@@ -181,9 +181,14 @@ export function usePerpTrade(
         executionMode,
         wallet: signer.address,
       };
-      void executeFundAndOpen(depositReq, openReq, signer, setExecState).then(
-        (res) => res !== null && schedulePositionsRefresh(),
-      );
+      void executeFundAndOpen(
+        depositReq,
+        openReq,
+        signer,
+        setExecState,
+        fetch,
+        schedulePositionsRefresh,
+      ).then((res) => res !== null && schedulePositionsRefresh());
     },
     [buildOpenReq, signer, perpSymbol, executionMode, schedulePositionsRefresh],
   );

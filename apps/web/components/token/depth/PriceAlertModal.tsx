@@ -80,9 +80,11 @@ export function PriceAlertModal({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      dialog.showModal();
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
     } else if (!open && dialog.open) {
-      dialog.close();
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
     }
   }, [open]);
 
@@ -166,7 +168,6 @@ export function PriceAlertModal({
   return (
     <dialog
       ref={dialogRef}
-      open={open}
       className={styles["dialog"]}
       aria-modal="true"
       aria-labelledby={titleId}
@@ -226,7 +227,7 @@ export function PriceAlertModal({
                     type="button"
                     aria-pressed={direction === option}
                     className={cx(styles["dirBtn"], direction === option && styles["dirBtnActive"])}
-                    onClick={() => setDirection((prev) => (prev === "above" ? "below" : "above"))}
+                    onClick={() => setDirection(option)}
                   >
                     {option === "above" ? "Above" : "Below"}
                   </button>

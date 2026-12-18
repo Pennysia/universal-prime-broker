@@ -57,10 +57,27 @@ export interface BuiltReclaimTx {
   readonly netReclaimedLamports: Lamports;
 }
 
+const TOKEN_2022_ACCOUNT_TYPE_ACCOUNT = 2;
+const TOKEN_2022_EXT_IMMUTABLE_OWNER = 7;
+
+/**
+ * Allows plain 165-byte Token-2022 accounts OR standard 170-byte Token-2022 ATAs whose sole
+ * TLV extension is `ImmutableOwner` (type 7, length 0). Fails closed on withheld transfer fees
+ * or any other extension that could block `CloseAccount` or trap tokens.
+ */
+function hasOnlySafeToken2022Extensions(data: Uint8Array): boolean {
+  if (data.length === TOKEN_ACCOUNT_BASE) return true;
+  if (data.length !== TOKEN_ACCOUNT_BASE + 5) return false;
+  if (data[TOKEN_ACCOUNT_BASE] !== TOKEN_2022_ACCOUNT_TYPE_ACCOUNT) return false;
+  const extType = (data[TOKEN_ACCOUNT_BASE + 1] ?? 0) | ((data[TOKEN_ACCOUNT_BASE + 2] ?? 0) << 8);
+  const extLen = (data[TOKEN_ACCOUNT_BASE + 3] ?? 0) | ((data[TOKEN_ACCOUNT_BASE + 4] ?? 0) << 8);
+  return extType === TOKEN_2022_EXT_IMMUTABLE_OWNER && extLen === 0;
+}
+
 /**
  * Strictly screens an on-chain token account for safe rent reclaim.
  * Returns null if the account is missing, non-empty, frozen, foreign-owned, has a foreign
- * closeAuthority, is native wSOL, or carries Token-2022 TLV extensions.
+ * closeAuthority, is native wSOL, or carries unsafe Token-2022 TLV extensions.
  */
 export function screenReclaimableAccount(
   info: AccountInfo | null,
@@ -68,8 +85,7 @@ export function screenReclaimableAccount(
 ): ReclaimableTokenAccount | null {
   if (info === null || info.lamports <= 0n) return null;
   if (info.owner !== TOKEN_PROGRAM && info.owner !== TOKEN_2022_PROGRAM) return null;
-  // Refuse Token-2022 accounts carrying TLV extensions (e.g. withheld transfer fees).
-  if (info.owner === TOKEN_2022_PROGRAM && info.data.length !== TOKEN_ACCOUNT_BASE) return null;
+  if (info.owner === TOKEN_2022_PROGRAM && !hasOnlySafeToken2022Extensions(info.data)) return null;
 
   const decoded = decodeTokenAccount(info);
   if (decoded === null) return null;
@@ -150,16 +166,22 @@ export function verifyReclaimSimulation(
   wallet: Address,
   expectedAtas: readonly Address[],
   preWalletLamports: Lamports,
+  minNetGainLamports: Lamports = lamports(1n),
 ): void {
   if (sim.err !== null) throw refuse("simulation_failed", "sim_err");
   if (sim.accounts.length < 1 + expectedAtas.length) {
     throw refuse("simulation_failed", "missing_sim_accounts");
   }
   const postWallet = sim.accounts[0] ?? null;
-  if (postWallet === null || postWallet.owner !== SYSTEM_PROGRAM || postWallet.address !== wallet) {
+  if (
+    postWallet === null ||
+    postWallet.owner !== SYSTEM_PROGRAM ||
+    postWallet.address !== wallet ||
+    postWallet.data.length !== 0
+  ) {
     throw refuse("simulation_failed", "wallet_state_changed");
   }
-  if (postWallet.lamports <= preWalletLamports) {
+  if (postWallet.lamports < preWalletLamports + minNetGainLamports) {
     throw refuse("simulation_failed", "no_net_rent_gain");
   }
   for (let i = 0; i < expectedAtas.length; i += 1) {

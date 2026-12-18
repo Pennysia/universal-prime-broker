@@ -35,7 +35,7 @@ function MoreMenuSections({ onSelect }: { readonly onSelect: () => void }) {
           <RichLink
             href="/perps"
             label="Perps Analytics"
-            hint="Funding, open interest & L2 depth across 10 venues"
+            hint="Funding carry, open interest & L2 depth across Solana venues"
             icon={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
             onSelect={onSelect}
           />

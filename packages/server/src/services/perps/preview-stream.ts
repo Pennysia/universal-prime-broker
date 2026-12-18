@@ -120,12 +120,13 @@ export async function evaluatePerpsPreview(
       if (m.symbol === input.symbol) matching.push(resolveMarketWithBook(m, input, deps.bookHub));
     }
   }
-  if (venueSuccesses === 0)
+  if (venueSuccesses === 0) {
     return {
       ok: false,
       kind: "upstream_unavailable",
       detail: { reason: "all_perps_venues_unavailable" },
     };
+  }
   if (matching.length === 0)
     return { ok: false, kind: "not_found", detail: { reason: "market_not_found" } };
   const valid: PerpsOrderPreview[] = [];
@@ -137,13 +138,10 @@ export async function evaluatePerpsPreview(
       continue;
     }
     const p = res.preview;
-    const cost =
-      impactBps && impactBps > 0
-        ? Math.round((p.allInCostBps + impactBps) * 100) / 100
-        : p.allInCostBps;
-    valid.push(
-      impactBps && impactBps > 0 ? { ...p, priceImpactBps: impactBps, allInCostBps: cost } : p,
-    );
+    if (impactBps !== null && impactBps >= 0) {
+      const adj = Math.max(0, p.allInCostBps - (p.priceImpactBps ?? 0) + impactBps);
+      valid.push({ ...p, priceImpactBps: impactBps, allInCostBps: Math.round(adj * 100) / 100 });
+    } else valid.push(p);
   }
   const ranked = rankAndAnnotatePreviews(valid);
   const previews =

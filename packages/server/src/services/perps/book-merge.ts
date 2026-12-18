@@ -15,13 +15,13 @@ const MAX_CONSOLIDATED_LEVELS = 40;
 /** Verified Tier-1 taker fees (bps) used only for cross-venue fee-adjusted arb calculations. */
 export const L2_VENUE_TAKER_FEE_BPS: Readonly<Record<L2PerpsVenueId, number>> = {
   pacifica: 4.0,
-  phoenix: 2.0,
+  phoenix: 3.5,
   bulk: 3.5,
   bullet: 0.0,
   imperial: 3.5,
   velocity: 2.0,
   hyperliquid: 4.5,
-  aster: 4.0,
+  aster: 3.5,
   backpack: 5.0,
 };
 
@@ -122,8 +122,12 @@ export function consolidateBooks(
   observedAt: UnixMs,
   extraStats: readonly PerpsBookVenueStat[] = [],
 ): PerpsOrderbookResponse {
-  const bids = buildAttributedSide(books, "bids", true);
-  const asks = buildAttributedSide(books, "asks", false);
+  const freshBooks = books.filter((b) => b.stale !== true);
+  // Exclude stale venues whenever fresh venues exist so stale quotes never cause phantom crossed
+  // spreads; only fall back to stale levels when every requested venue (e.g. single-venue view) is stale.
+  const activeBooks = freshBooks.length > 0 ? freshBooks : books;
+  const bids = buildAttributedSide(activeBooks, "bids", true);
+  const asks = buildAttributedSide(activeBooks, "asks", false);
 
   const venueMids: number[] = [];
   const venueStats: PerpsBookVenueStat[] = [];
@@ -139,7 +143,8 @@ export function consolidateBooks(
     for (const lv of entry.book.asks) {
       if (lv.price > 0 && lv.size > 0 && (vAsk === null || lv.price < vAsk)) vAsk = lv.price;
     }
-    const healthy = vBid !== null && vAsk !== null && vAsk >= vBid;
+    const isFresh = entry.stale !== true;
+    const healthy = isFresh && vBid !== null && vAsk !== null && vAsk >= vBid;
     if (healthy && vBid !== null && vAsk !== null) {
       venueMids.push((vBid + vAsk) / 2);
       const fee = L2_VENUE_TAKER_FEE_BPS[entry.venue] / 10_000;
@@ -171,7 +176,7 @@ export function consolidateBooks(
       : null;
   const crossed = hasTwo && bestBid > bestAsk;
   const arbEdgeBps =
-    books.length >= 2 &&
+    freshBooks.length >= 2 &&
     midPrice !== null &&
     midPrice > 0 &&
     Number.isFinite(bestEffBid) &&
@@ -179,7 +184,7 @@ export function consolidateBooks(
       ? Math.round(((bestEffBid - bestEffAsk) / midPrice) * 1_000_000) / 100
       : null;
 
-  const venues = books.map((b) => b.venue);
+  const venues = activeBooks.map((b) => b.venue);
   const venue = venues.join("+");
   return {
     symbol,
@@ -266,7 +271,7 @@ export function applyLiveL2ToMarket(
       market: {
         ...market,
         markPriceUsd: String(walked.vwapPriceUsd),
-        observedAt: unixMs(Math.max(live.observedAt, market.observedAt)),
+        observedAt: unixMs(Math.min(live.observedAt, market.observedAt)),
       },
       impactBps: walked.impactBps,
     };
@@ -280,7 +285,7 @@ export function applyLiveL2ToMarket(
     market: {
       ...market,
       markPriceUsd: String(mid),
-      observedAt: unixMs(Math.max(live.observedAt, market.observedAt)),
+      observedAt: unixMs(Math.min(live.observedAt, market.observedAt)),
     },
     impactBps: null,
   };

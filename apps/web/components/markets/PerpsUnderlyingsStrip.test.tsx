@@ -102,7 +102,7 @@ describe("PerpsUnderlyingsStrip", () => {
       <PerpsUnderlyingsStrip initialData={SAMPLE_UNDERLYINGS} onPreview={() => undefined} />,
     );
     expect(html).toContain("Global Underlyings Benchmark (SOL · BTC · ETH · JUP)");
-    expect(html).toContain("Pennysia 8/10 venues vs global CEX+DEX");
+    expect(html).toContain("Pennysia 8/8 Solana venues vs global CEX+DEX");
     expect(html).toContain("$3.40B");
     expect(html).toContain("$340M");
     expect(html).toContain("+2.1 bps/24h cheaper");

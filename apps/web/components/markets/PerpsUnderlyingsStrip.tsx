@@ -113,7 +113,7 @@ export function PerpsUnderlyingsStrip({
           </h2>
           <span className={styles["badge"]}>
             {data !== null && data.source !== null
-              ? `Pennysia ${data.pennysiaVenueCount}/10 venues vs global CEX+DEX`
+              ? `Pennysia ${data.pennysiaVenueCount}/8 Solana venues vs global CEX+DEX`
               : "Analyst+ Global OI & Funding"}
           </span>
         </div>

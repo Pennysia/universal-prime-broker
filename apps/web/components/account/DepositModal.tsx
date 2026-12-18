@@ -42,11 +42,7 @@ export interface DepositModalProps {
   readonly initialView?: DepositView;
 }
 
-/**
- * Multi-rail Deposit sheet matching the original Pennysia design: Crypto (dotted Level-H Solana QR
- * + copy + Solana-only warning), Cash (regional Meld/Stripe/MoonPay card grid opening direct
- * verified checkouts or Privy's embedded Stripe window), and Bank transfer (Bridge / Coming soon).
- */
+/** Multi-rail Deposit sheet: Solana QR crypto, EVM->Solana bridge, Cash card checkout, and Bank transfer. */
 export function DepositModal({
   open,
   address,
@@ -210,7 +206,11 @@ export function DepositModal({
           <div className={styles["head"]}>
             <div className={styles["headStack"]}>
               {view !== "methods" && (hasFiat || view === "bridge") ? (
-                <button type="button" className={styles["backBtn"]} onClick={() => go("methods")}>
+                <button
+                  type="button"
+                  className={styles["backBtn"]}
+                  onClick={() => go(hasFiat ? "methods" : "crypto")}
+                >
                   <DepositIcon size={14}>
                     <path d="M15 6l-6 6 6 6" />
                   </DepositIcon>
@@ -233,6 +233,11 @@ export function DepositModal({
                   <span className={styles["destAddr"]}>
                     {address.slice(0, 4)}…{address.slice(-4)}
                   </span>
+                </p>
+              ) : view === "bridge" ? (
+                <p id={aboutId} className={styles["subtitle"]}>
+                  Bridge USDC from Ethereum, Base, Arbitrum, Optimism, or Polygon directly to your
+                  Solana wallet.
                 </p>
               ) : (
                 <p id={aboutId} className={styles["cryptoAbout"]}>
@@ -277,7 +282,12 @@ export function DepositModal({
               onSwitchCrypto={() => go("crypto")}
             />
           ) : (
-            <DepositCryptoView address={address} copied={copied} onCopy={onCopy} />
+            <DepositCryptoView
+              address={address}
+              copied={copied}
+              onCopy={onCopy}
+              onOpenBridge={!hasFiat ? () => go("bridge") : undefined}
+            />
           )}
         </div>
       </dialog>

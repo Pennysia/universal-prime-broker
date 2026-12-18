@@ -33,9 +33,7 @@ export {
   velocityBookSymbol,
 };
 
-const BULLET_DEFAULT_TAKER_BPS = 0;
 const IMPERIAL_TAKER_BPS = 3.5;
-const VELOCITY_DEFAULT_TAKER_BPS = 2.0;
 const IMPERIAL_CORE_SYMBOLS = ["SOL", "BTC", "ETH", "HYPE", "WIF"] as const;
 
 const cleanDec = (n: number, maxFrac = 8): string => {
@@ -49,9 +47,9 @@ const normBase = (raw: string): string => {
     .toUpperCase()
     .replace(/-PERP$/i, "")
     .replace(/-USD$/i, "");
-  if (up === "KBONK" || up === "1000BONK") return "kBONK";
-  if (up === "KPEPE" || up === "1000PEPE") return "kPEPE";
-  if (up === "KSHIB" || up === "1000SHIB") return "kSHIB";
+  if (up === "KBONK" || up === "1000BONK") return "KBONK";
+  if (up === "KPEPE" || up === "1000PEPE") return "KPEPE";
+  if (up === "KSHIB" || up === "1000SHIB") return "KSHIB";
   return up;
 };
 
@@ -112,7 +110,8 @@ export async function loadBulletMarkets(opts: {
     // while Bullet settles hourly (0.00125%/hr = 0.125 bps/hr). Normalize to hourly bps.
     const fundingRaw = toFiniteNum(prem?.["lastFundingRate"]);
     const takerArr = Array.isArray(r["takerFeeBps"]) ? r["takerFeeBps"] : [];
-    const takerFeeBps = toFiniteNum(takerArr[0]) ?? BULLET_DEFAULT_TAKER_BPS;
+    const parsedTaker = toFiniteNum(takerArr[0]);
+    const takerFeeBps = parsedTaker !== null && parsedTaker >= 0 ? parsedTaker : null;
     const filters = Array.isArray(r["filters"]) ? (r["filters"] as Record<string, unknown>[]) : [];
     const lot = filters.find((f) => f["filterType"] === "LOT_SIZE");
     const lotSize = typeof lot?.["stepSize"] === "string" ? lot["stepSize"] : null;
@@ -183,7 +182,7 @@ export async function loadVelocityMarkets(opts: {
     const fees = r["fees"] as { taker?: unknown } | undefined;
     const takerDec = toFiniteNum(fees?.taker);
     const takerFeeBps =
-      takerDec !== null ? Math.round(takerDec * 10_000 * 100) / 100 : VELOCITY_DEFAULT_TAKER_BPS;
+      takerDec !== null && takerDec >= 0 ? Math.round(takerDec * 10_000 * 100) / 100 : null;
     // Velocity `/stats/markets` reports `fundingRate24h` as % per hour (0.001250 = 0.00125%/hr = 0.125 bps/hr).
     const fHourlyPct = toFiniteNum(r["fundingRate24h"]);
     const fundingRateHourlyBps =
@@ -248,7 +247,7 @@ export async function loadImperialMarkets(opts: {
           venue: "imperial",
           markPriceUsd: cleanDec(mark),
           indexPriceUsd: cleanDec(index),
-          fundingRateHourlyBps: f1hPct === null ? null : Math.round(f1hPct * 100 * 100) / 100,
+          fundingRateHourlyBps: f1hPct === null ? null : Math.round(f1hPct * 100 * 10_000) / 10_000,
           openInterestUsd: null,
           maxLeverage: 20,
           minNotionalUsd: "10",

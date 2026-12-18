@@ -34,6 +34,8 @@ export interface PerpsOrderSubmitDeps {
   readonly bulkBaseUrl?: string;
 }
 
+const inFlightOrderIds = new Set<string>();
+
 function decodeSignature64(raw: string): Uint8Array | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;
@@ -63,6 +65,24 @@ export async function submitPerpsOrder(
   if (ticket.status !== "built") {
     throw new ApiError("order_state", `Perps order is already ${ticket.status}`);
   }
+  if (inFlightOrderIds.has(orderId)) {
+    throw new ApiError("order_state", "Perps order submission is already in progress");
+  }
+  inFlightOrderIds.add(orderId);
+  try {
+    return await submitPerpsOrderLocked(deps, orderId, ticket, body, signal);
+  } finally {
+    inFlightOrderIds.delete(orderId);
+  }
+}
+
+async function submitPerpsOrderLocked(
+  deps: PerpsOrderSubmitDeps,
+  orderId: string,
+  ticket: NonNullable<ReturnType<PerpsOrderSubmitDeps["store"]["get"]>>,
+  body: PerpsOrderSubmitRequest,
+  signal: AbortSignal,
+): Promise<PerpsOrderSubmitResponse> {
   if (deps.config !== undefined) {
     const config = resolvePerpsConfig(deps.config);
     if (config.ordersPaused === true) {

@@ -19,10 +19,12 @@ export const WATCHLIST_ROUTE_PATH = "/api/v1/account/watchlist/:wallet";
 export const MAX_WATCHLIST_MINTS = 100;
 const MAX_WALLETS = 5_000;
 const REPLAY_WINDOW_MS = 5 * 60_000;
+const MAX_FUTURE_SKEW_MS = 30_000;
 
 export interface WatchlistEntry {
   readonly mints: readonly string[];
   readonly updatedAt: UnixMs;
+  readonly signedAt?: number;
 }
 
 export interface WatchlistPutBody {
@@ -64,6 +66,7 @@ export class WatchlistStore {
         this.entries.set(w, {
           mints: [...new Set(mints)].slice(0, MAX_WATCHLIST_MINTS),
           updatedAt: unixMs(rec["updatedAt"]),
+          ...(typeof rec["signedAt"] === "number" ? { signedAt: rec["signedAt"] } : {}),
         });
       }
     } catch {
@@ -89,13 +92,19 @@ export class WatchlistStore {
     return this.entries.get(wallet) ?? null;
   }
 
-  set(wallet: string, mints: readonly string[], now: UnixMs): WatchlistEntry {
-    if (!this.entries.has(wallet) && this.entries.size >= MAX_WALLETS) {
+  set(wallet: string, mints: readonly string[], now: UnixMs, signedAt?: number): WatchlistEntry {
+    if (this.entries.has(wallet)) {
+      this.entries.delete(wallet);
+    } else if (this.entries.size >= MAX_WALLETS) {
       const oldest = this.entries.keys().next().value;
       if (oldest !== undefined) this.entries.delete(oldest);
     }
     const clean = [...new Set(mints.filter(isAddress))].slice(0, MAX_WATCHLIST_MINTS);
-    const entry: WatchlistEntry = { mints: clean, updatedAt: now };
+    const entry: WatchlistEntry = {
+      mints: clean,
+      updatedAt: now,
+      ...(signedAt !== undefined ? { signedAt } : {}),
+    };
     this.entries.set(wallet, entry);
     this.save();
     return entry;
@@ -168,8 +177,15 @@ export function createWatchlistRoutes(deps: {
       const rawWallet = ctx.params["wallet"] ?? "";
       if (!isOnCurveWallet(rawWallet)) return errorOf("bad_request", { reason: "invalid_wallet" });
       const now = deps.clock.now();
-      if (Math.abs(now - ctx.body.timestampMs) > REPLAY_WINDOW_MS) {
+      if (
+        ctx.body.timestampMs < now - REPLAY_WINDOW_MS ||
+        ctx.body.timestampMs > now + MAX_FUTURE_SKEW_MS
+      ) {
         return errorOf("bad_request", { reason: "timestamp_out_of_window" });
+      }
+      const prev = deps.store.get(rawWallet);
+      if (prev?.signedAt !== undefined && ctx.body.timestampMs <= prev.signedAt) {
+        return errorOf("bad_request", { reason: "stale_timestamp" });
       }
       const msg = new TextEncoder().encode(
         watchlistSignMessage(rawWallet, ctx.body.timestampMs, ctx.body.mints),
@@ -180,8 +196,12 @@ export function createWatchlistRoutes(deps: {
         ctx.body.signature,
       );
       if (!valid) return errorOf("signature_invalid");
-      const saved = deps.store.set(rawWallet, ctx.body.mints, now);
-      return json({ wallet: rawWallet, ...saved }, 200, "no-store");
+      const saved = deps.store.set(rawWallet, ctx.body.mints, now, ctx.body.timestampMs);
+      return json(
+        { wallet: rawWallet, mints: saved.mints, updatedAt: saved.updatedAt },
+        200,
+        "no-store",
+      );
     },
   };
 

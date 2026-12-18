@@ -19,7 +19,7 @@ export function PortfolioOrdersTab({ wallet, signer, fetchFn }: PortfolioOrdersT
       <WalletExecutionCard wallet={wallet} fetchFn={fetchFn} />
       <OpenLimitOrdersCard wallet={wallet} signer={signer} fetchFn={fetchFn} />
       <OpenDcaOrdersCard wallet={wallet} signer={signer} fetchFn={fetchFn} />
-      <PortfolioOrdersTable wallet={wallet} />
+      <PortfolioOrdersTable wallet={wallet} fetchFn={fetchFn} />
     </div>
   );
 }

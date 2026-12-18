@@ -11,10 +11,11 @@ import type { Clock, FetchFn, Logger, Secret } from "@upb/core/model/runtime";
 import type { Address, Rpc } from "@upb/solana/types";
 import type { RandomFn } from "../../module";
 import {
+  executeSignedTriggerTicket,
   inspectLimitWire,
   LIMIT_TICKET_TTL_MS,
   type LimitTicketStore,
-  verifyAndSerializeLimitTx,
+  simulateTriggerTx,
 } from "./limit-verify";
 
 export const JUPITER_RECURRING_BASE_URL = "https://api.jup.ag/recurring/v1";
@@ -70,7 +71,7 @@ export interface SpotDcaSubmitResponse {
 
 export interface DcaOrderDeps {
   readonly fetchFn: FetchFn;
-  readonly rpc: Pick<Rpc, "sendTransaction">;
+  readonly rpc: Pick<Rpc, "sendTransaction"> & Partial<Pick<Rpc, "simulateTransaction">>;
   readonly clock: Clock;
   readonly log: Logger;
   readonly random: RandomFn;
@@ -132,6 +133,7 @@ export async function buildSpotDcaOrder(
   }
   const wire = new Uint8Array(Buffer.from(json["transaction"], "base64"));
   const inspected = inspectLimitWire(wire, req.wallet as Address);
+  await simulateTriggerTx(deps.rpc, wire, "Jupiter Recurring");
   const ticketId = newTicketId(deps.random);
   const expiresAt = unixMs(deps.clock.now() + LIMIT_TICKET_TTL_MS);
   const orderKey = typeof json["order"] === "string" ? json["order"] : null;
@@ -177,6 +179,7 @@ export async function buildSpotDcaCancel(
   }
   const wire = new Uint8Array(Buffer.from(json["transaction"], "base64"));
   const inspected = inspectLimitWire(wire, req.wallet as Address);
+  await simulateTriggerTx(deps.rpc, wire, "Jupiter Recurring");
   const ticketId = newTicketId(deps.random);
   const expiresAt = unixMs(deps.clock.now() + LIMIT_TICKET_TTL_MS);
   store.put({
@@ -213,42 +216,19 @@ export async function submitSpotDcaOrder(
     throw new ApiError("order_expired", "DCA order ticket expired");
   }
 
-  const { ourWire, signature: sig58 } = await verifyAndSerializeLimitTx(
+  const base = (deps.baseUrl ?? JUPITER_RECURRING_BASE_URL).replace(/\/+$/, "");
+  const out = await executeSignedTriggerTicket({
     ticket,
     signedTransactionB64,
-  );
-  ticket.used = true;
-  const base = (deps.baseUrl ?? JUPITER_RECURRING_BASE_URL).replace(/\/+$/, "");
-
-  try {
-    const res = await deps.fetchFn(`${base}/execute`, {
-      method: "POST",
-      headers: recurringHeaders(deps.apiKey),
-      body: JSON.stringify({
-        requestId: ticket.requestId,
-        signedTransaction: Buffer.from(ourWire).toString("base64"),
-      }),
-      signal,
-    });
-    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    if (res.ok && json?.["status"] !== "Failed") {
-      const txSig = typeof json?.["signature"] === "string" ? json["signature"] : sig58;
-      const confirmed = json?.["status"] === "Success";
-      deps.log.info("order.dca_submitted", { kind: ticket.kind, via: "jupiter" });
-      return {
-        ticketId,
-        orderKey: ticket.orderKey,
-        signature: txSig,
-        status: confirmed ? "confirmed" : "submitted",
-      };
-    }
-  } catch {
-    // Fall back to direct Solana RPC submission of our verified wire bytes.
-  }
-
-  const rpcSig = await deps.rpc.sendTransaction(ourWire);
-  deps.log.info("order.dca_submitted", { kind: ticket.kind, via: "rpc" });
-  return { ticketId, orderKey: ticket.orderKey, signature: rpcSig, status: "submitted" };
+    executeUrl: `${base}/execute`,
+    headers: recurringHeaders(deps.apiKey),
+    fetchFn: deps.fetchFn,
+    rpc: deps.rpc,
+    label: "Jupiter Recurring",
+    signal,
+  });
+  deps.log.info("order.dca_submitted", { kind: ticket.kind, via: out.via });
+  return { ticketId, orderKey: ticket.orderKey, signature: out.signature, status: out.status };
 }
 
 export async function fetchSpotDcaOrders(

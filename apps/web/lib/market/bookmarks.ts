@@ -119,7 +119,12 @@ export function replaceBookmarks(mints: readonly string[]): void {
   window.dispatchEvent(new Event(BOOKMARKS_EVENT));
 }
 
-/** Loads a previously synced cross-device watchlist for a connected wallet if one exists. */
+/** Returns the current localStorage bookmark mint list (including non-reviewed tokens). */
+export function readBookmarkMints(): readonly string[] {
+  return Array.from(getSnapshot());
+}
+
+/** Loads a previously synced cross-device watchlist and merges it without wiping local edits. */
 export async function hydrateWalletWatchlist(
   wallet: string,
   fetchFn: typeof fetch = fetch,
@@ -133,7 +138,8 @@ export async function hydrateWalletWatchlist(
     if (!res.ok) return false;
     const body = (await res.json()) as { mints?: readonly string[] | null };
     if (Array.isArray(body.mints)) {
-      replaceBookmarks(body.mints);
+      const merged = [...new Set([...Array.from(getSnapshot()), ...body.mints])];
+      replaceBookmarks(merged);
       return true;
     }
     return false;

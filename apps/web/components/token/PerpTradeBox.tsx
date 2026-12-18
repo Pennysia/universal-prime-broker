@@ -123,7 +123,7 @@ export function PerpTradeBox(props: PerpTradeBoxProps) {
     props.onWithdraw !== undefined &&
     active !== null &&
     canExecutePerpsAction(active.venue, "withdraw", active);
-  const { fundingNotice, fundShortfallUsd, ctaLabel } = resolvePerpActionModel({
+  const { fundingPlan, fundingNotice, fundShortfallUsd, ctaLabel } = resolvePerpActionModel({
     connected,
     busy,
     busyLabel: busy ? execState.label : "",
@@ -144,7 +144,13 @@ export function PerpTradeBox(props: PerpTradeBoxProps) {
     hasFundAndOpen: props.onFundAndOpen !== undefined,
   });
   const canSubmit =
-    connected && !busy && !loading && canOpenVenue && !perpsPaused && tpslSummary.error === null;
+    connected &&
+    !busy &&
+    !loading &&
+    canOpenVenue &&
+    !perpsPaused &&
+    tpslSummary.error === null &&
+    fundingPlan.kind !== "insufficient_wallet";
   const canSwitchToExec = !busy && active !== null && !canOpenVenue && bestExec !== null;
 
   return (

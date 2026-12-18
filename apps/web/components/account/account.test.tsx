@@ -387,7 +387,7 @@ describe("PortfolioOrdersTable", () => {
     expect(html).toContain("Order history");
     expect(html).toContain("2 orders");
     expect(html).toContain(
-      `href="/api/v1/portfolio/${encodeURIComponent(SENDER.wallet)}/orders?format=csv"`,
+      `href="/api/v1/portfolio/${encodeURIComponent(SENDER.wallet)}/orders?format=csv&amp;limit=100"`,
     );
     expect(html).toContain("Export CSV");
     expect(html).toContain("SOL → USDC");
