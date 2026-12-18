@@ -1,8 +1,11 @@
 "use client";
 
+import type { WalletBalances } from "@upb/core/contract/balances";
 import Link from "next/link";
 import { type EnrichedToken, formatUsd } from "../../lib/market/catalog";
 import { tokenPath } from "../../lib/providers/catalog";
+import { IdleYieldCard } from "../account/IdleYieldCard";
+import { RentReclaimCard } from "../account/RentReclaimCard";
 import { TokenLogo } from "../ui/TokenLogo";
 import { ChangeBadge } from "../visuals/Change";
 import { WalletButton } from "../wallet/WalletButton";
@@ -102,22 +105,30 @@ function ActionIcon({ path }: { readonly path: string }) {
 export interface PortfolioSideProps {
   readonly connectedAddress: string | null;
   readonly summary: PortfolioSummary | null;
+  readonly balances?: WalletBalances | null | undefined;
+  readonly enrichedTokens?: readonly EnrichedToken[] | undefined;
   readonly perpPositionsCount: number | null;
   readonly savedTokens: readonly EnrichedToken[];
   readonly onToggleBookmark: (mint: string) => void;
   readonly onDeposit: () => void;
   readonly onWithdraw: () => void;
+  readonly onRefresh?: (() => void) | undefined;
+  readonly fetchFn?: typeof fetch | undefined;
 }
 
-/** Sticky right-column actions & figures + live Watchlist rail for /portfolio. */
+/** Sticky right-column actions, rent reclaim, idle-SOL yield & Watchlist rail for /portfolio. */
 export function PortfolioSide({
   connectedAddress,
   summary,
+  balances,
+  enrichedTokens = [],
   perpPositionsCount,
   savedTokens,
   onToggleBookmark,
   onDeposit,
   onWithdraw,
+  onRefresh,
+  fetchFn,
 }: PortfolioSideProps) {
   return (
     <aside
@@ -163,6 +174,12 @@ export function PortfolioSide({
               <dd>{perpPositionsCount === null ? "—" : perpPositionsCount}</dd>
             </div>
           </dl>
+          <RentReclaimCard
+            wallet={connectedAddress}
+            onReclaimed={onRefresh}
+            {...(fetchFn !== undefined ? { fetchFn } : {})}
+          />
+          <IdleYieldCard balances={balances} tokens={enrichedTokens} />
         </>
       ) : null}
 

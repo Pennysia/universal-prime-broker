@@ -93,7 +93,7 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     owner: "both",
     controlledBy: ["perpsEnabled", "perpsAllowedVenues", "perpsMaxLeverage", "perpsMaxNotionalUsd"],
     summary:
-      "Live non-custodial perps on Pacifica, Bulk, GMTrade, and Jupiter Perps + 9 quote/L2 venues.",
+      "Live non-custodial perps on Pacifica, Bulk, GMTrade, and Jupiter Perps with guided 1-flow Fund & Open margin orchestration.",
   },
   {
     id: "perps_limit_tpsl",
@@ -142,7 +142,7 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     owner: "user",
     controlledBy: ["COINGECKO_API_KEY", "SOLANA_RPC_URL"],
     summary:
-      "Scores landed Solana swaps against closed pre-fill candles with explicit error bands and guards.",
+      "Scores landed Solana swaps against closed pre-fill candles with explicit error bands, CSV export, and shareable PNG audit cards.",
   },
   {
     id: "privy_embedded_wallet",
@@ -166,7 +166,27 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     owner: "user",
     controlledBy: ["perpsEnabled", "ordersPaused"],
     summary:
-      "SVG distance-to-liquidation health bars, inline TP/SL edits, partial close, and 1-click cancel.",
+      "SVG distance-to-liquidation health bars, inline TP/SL edits, partial close, shareable PNG PnL cards, and 1-click cancel.",
+  },
+  {
+    id: "ata_rent_reclaim",
+    name: "1-Click Empty ATA Rent Reclaim",
+    category: "wallet_portfolio",
+    surface: "/profile, /api/v1/reclaim/*",
+    owner: "user",
+    controlledBy: ["SOLANA_RPC_URL", "SENDER_URL"],
+    summary:
+      "Scans zero-balance SPL/Token-2022 accounts and builds simulated exact-bytes CloseAccount txs returning locked SOL rent to the wallet.",
+  },
+  {
+    id: "idle_sol_yield",
+    name: "Non-Custodial Idle-SOL Yield (LSTs)",
+    category: "wallet_portfolio",
+    surface: "/profile",
+    owner: "user",
+    controlledBy: ["ordersPaused"],
+    summary:
+      "Surfaces idle native SOL above a 0.05 SOL gas reserve with live Sanctum/LST exchange rates and 1-click best-route staking.",
   },
   {
     id: "price_alerts_push",

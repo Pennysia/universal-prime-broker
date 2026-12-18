@@ -19,6 +19,7 @@ import { BuyBoxHead, useBuyBoxLive } from "./BuyBoxLiveBanner";
 import { BuyBoxSpotSection } from "./BuyBoxSpotSection";
 import { LEVERAGE_MIN, LeverageButton, LeverageScale } from "./LeverageControl";
 import { PerpTradeBox } from "./PerpTradeBox";
+import { walletUsdcBalanceRaw } from "./perp-funding-flow";
 import { TokenPickerDialog } from "./TokenPickerDialog";
 import { isKnownPerpSymbol } from "./usePerpData";
 import type { PerpTradeState } from "./usePerpTrade";
@@ -229,6 +230,8 @@ export function BuyBox(props: BuyBoxProps) {
           loading={perp.loading}
           error={perp.error}
           positions={perp.positions}
+          venueCollateral={perp.venueCollateral}
+          walletUsdcRaw={walletUsdcBalanceRaw(balances)}
           connected={connected}
           execState={perp.execState}
           executionMode={props.executionMode}
@@ -247,6 +250,7 @@ export function BuyBox(props: BuyBoxProps) {
           onSelectVenue={perp.setSelectedVenue}
           onConnect={() => (props.onConnect ? props.onConnect() : props.onAction("connect"))}
           onSubmitOrder={perp.submitOrder}
+          onFundAndOpen={perp.fundAndOpenOrder}
           onDeposit={perp.depositMargin}
           onWithdraw={perp.withdrawMargin}
           onClosePosition={perp.closePosition}

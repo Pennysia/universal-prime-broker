@@ -127,6 +127,59 @@ export const WITHDRAW_BUILD_SCHEMA: Schema<WithdrawBuildInput> = {
   },
 };
 
+export interface ReclaimBuildBody {
+  readonly wallet: string;
+  readonly atas: string[];
+}
+
+export interface ReclaimSubmitBody {
+  readonly ticketId: string;
+  readonly signedTransaction: string;
+}
+
+export const RECLAIM_BUILD_SCHEMA: Schema<ReclaimBuildBody> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return { ok: false, issues: ["body must be an object"] };
+    }
+    const obj = input as Record<string, unknown>;
+    const w = obj["wallet"];
+    const atas = obj["atas"];
+    if (typeof w !== "string" || !isAddress(w)) return { ok: false, issues: ["invalid wallet"] };
+    if (!Array.isArray(atas) || atas.length < 1 || atas.length > 16) {
+      return { ok: false, issues: ["atas must have 1..16 items"] };
+    }
+    const clean: string[] = [];
+    for (const a of atas) {
+      if (typeof a !== "string" || !isAddress(a)) return { ok: false, issues: ["invalid ata"] };
+      clean.push(a);
+    }
+    return { ok: true, value: { wallet: w, atas: clean } };
+  },
+};
+
+export const RECLAIM_SUBMIT_SCHEMA: Schema<ReclaimSubmitBody> = {
+  parse(input) {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return { ok: false, issues: ["body must be an object"] };
+    }
+    const obj = input as Record<string, unknown>;
+    const ticketId = obj["ticketId"];
+    const signedTransaction = obj["signedTransaction"];
+    if (typeof ticketId !== "string" || ticketId.length < 8 || ticketId.length > 128) {
+      return { ok: false, issues: ["invalid ticketId"] };
+    }
+    if (
+      typeof signedTransaction !== "string" ||
+      signedTransaction.length < 64 ||
+      signedTransaction.length > 8_192
+    ) {
+      return { ok: false, issues: ["invalid signedTransaction"] };
+    }
+    return { ok: true, value: { ticketId, signedTransaction } };
+  },
+};
+
 export const WITHDRAW_SUBMIT_SCHEMA: Schema<WithdrawSubmitInput> = {
   parse(input) {
     if (typeof input !== "object" || input === null || Array.isArray(input)) {

@@ -181,6 +181,11 @@ export interface PerpsAccountPayload {
   readonly totalCollateralUsd: string;
   readonly totalUnrealizedPnlUsd: string;
   readonly positions: readonly PerpsPositionItem[];
+  readonly venues?: readonly {
+    readonly venue: PerpsVenueId;
+    readonly ok: boolean;
+    readonly collateralUsd?: string;
+  }[];
   readonly observedAt: UnixMs;
 }
 

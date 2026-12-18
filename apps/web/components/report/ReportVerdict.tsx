@@ -15,6 +15,7 @@ import {
 import { buildReportCsv, buildShareSummary } from "../../lib/report/report-export";
 import { cx } from "../../lib/ui/cx";
 import { shortAddress } from "../../lib/ui/links";
+import { buildAuditCardSpec, downloadShareCardPng } from "../../lib/ui/share-card";
 import { Badge } from "../ui/Badge";
 import styles from "./ReportAudit.module.css";
 
@@ -47,6 +48,7 @@ export function ReportVerdict({
   onInspectRow,
 }: ReportVerdictProps) {
   const [copied, setCopied] = useState(false);
+  const [sharedPng, setSharedPng] = useState(false);
   const verdict = useMemo(
     () => (view.summary !== null ? computeExecutionVerdict(view.summary, view.rows) : null),
     [view.summary, view.rows],
@@ -76,6 +78,15 @@ export function ReportVerdict({
     link.download = `pennysia-fill-audit-${shortAddress(view.wallet).replace(/[^a-zA-Z0-9]/g, "")}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleShareCard = () => {
+    const slug = shortAddress(view.wallet).replace(/[^a-zA-Z0-9]/g, "");
+    void downloadShareCardPng(buildAuditCardSpec(view), `pennysia-audit-${slug}.png`).then((ok) => {
+      if (!ok) return;
+      setSharedPng(true);
+      window.setTimeout(() => setSharedPng(false), 2_200);
+    });
   };
 
   return (
@@ -110,6 +121,9 @@ export function ReportVerdict({
         <div className={styles["verdictActions"]}>
           <button type="button" className={styles["actionBtn"]} onClick={handleCopySummary}>
             {copied ? "Copied summary" : "Copy summary"}
+          </button>
+          <button type="button" className={styles["actionBtn"]} onClick={handleShareCard}>
+            {sharedPng ? "Card saved ✓" : "Share Card (PNG)"}
           </button>
           {view.rows.length > 0 ? (
             <button type="button" className={styles["actionBtn"]} onClick={handleDownloadCsv}>

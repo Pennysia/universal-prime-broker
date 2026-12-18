@@ -18,6 +18,7 @@ import { ordersToCsv } from "./csv";
 import type { DeliveryTracker } from "./delivery";
 import { buildPortfolioView, type MarketPriceQuote } from "./portfolio";
 import { createPortfolioRiskRoute, type PerpHedgeMarketQuote } from "./portfolio-risk";
+import { createReclaimRoutes } from "./reclaim";
 import {
   DELIVERY_QUERY_SCHEMA,
   ORDERS_QUERY_SCHEMA,
@@ -229,6 +230,14 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
       }),
   });
 
+  const reclaimRoutes = createReclaimRoutes({
+    rpc: deps.rpc,
+    ...(deps.sender !== undefined ? { sender: deps.sender } : {}),
+    clock: deps.clock,
+    random: deps.random,
+    tokens,
+  });
+
   return [
     portfolioRoute,
     ordersRoute,
@@ -237,5 +246,6 @@ export function createAccountRoutes(deps: AccountDeps): readonly AnyRoute[] {
     withdrawSubmitRoute,
     walletIntelRoute,
     portfolioRiskRoute,
+    ...reclaimRoutes,
   ];
 }

@@ -193,11 +193,15 @@ export function PortfolioView({
       <PortfolioSide
         connectedAddress={connectedAddress}
         summary={summary}
+        balances={activeBalances}
+        enrichedTokens={enriched}
         perpPositionsCount={perpPositionsCount}
         savedTokens={savedTokens}
         onToggleBookmark={(mint) => liveBookmarks.toggle(mint)}
         onDeposit={openDeposit}
         onWithdraw={() => setWithdrawOpen(true)}
+        onRefresh={refreshUnifiedAccount}
+        fetchFn={fetchFn}
       />
 
       <div className={styles["pfTabsArea"]}>

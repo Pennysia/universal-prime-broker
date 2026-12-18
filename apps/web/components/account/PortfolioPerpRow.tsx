@@ -4,6 +4,7 @@ import { DASH } from "@upb/core/format";
 import Link from "next/link";
 import { cx } from "../../lib/ui/cx";
 import { txUrl } from "../../lib/ui/links";
+import { buildPerpPnlCardSpec, downloadShareCardPng } from "../../lib/ui/share-card";
 import { canExecutePerpsAction } from "../token/provider-groups";
 import { Badge } from "../ui/Badge";
 import styles from "./Account.module.css";
@@ -125,6 +126,19 @@ export function PortfolioPerpRow({
                 {alertBusy ? "Setting…" : alertDone ? "Alert set ✓" : "Alert 10% before liq"}
               </button>
             ) : null}
+            <button
+              type="button"
+              className={styles["liqAlertBtn"]}
+              title={`Download & copy shareable ${position.symbol}-PERP PnL card`}
+              onClick={() => {
+                void downloadShareCardPng(
+                  buildPerpPnlCardSpec(position),
+                  `pennysia-${position.symbol.toLowerCase()}-pnl.png`,
+                );
+              }}
+            >
+              Share PnL
+            </button>
             <button
               type="button"
               className={styles["closePosBtn"]}

@@ -19,7 +19,7 @@ non-custodial account and one interface**.
 2. **[Unified Spot + Perps Terminal (`/t/SOL`)](https://upb.pennysia.com/t/SOL)** — Try **1x Spot** (Market Swap across 43 venues, **Jupiter Trigger Limit**, and **Smart Fill** TWAP micro-slicing with Standard vs MEV Protect lanes), then slide the leverage wheel above `1x` to switch seamlessly into **Solana-native Perps** with a real-time multi-venue L2 Orderbook, Limit + TIF (`GTC`/`IOC`/`ALO`), and native TP/SL. Inspect any spot-only token like [`/t/USDC`](https://upb.pennysia.com/t/USDC) to see automatic perp-capability gating.
 3. **[Explore & CoinGecko Intelligence (`/explore`)](https://upb.pennysia.com/explore)** — Browse **848+** Solana tokens, Rankings, Category Bundles, Market Data (sector treemap, Macro/Fear & Greed, DEX Pool Screener, Derivatives, Public Treasuries, RWAs, News/Calendar), and all **56** integrated liquidity venues.
 4. **[Perps Analytics & Basis/Arb Desk (`/perps`)](https://upb.pennysia.com/perps)** — Compare live mark, funding, OI, CEX basis benchmarks (via CoinGecko Derivatives), unified L2 books across Solana CLOBs, and crossed-spread **Basis/Arb Tickets** net of taker fees.
-5. **[Execution Audit Report (`/report`)](https://upb.pennysia.com/report)** — Paste any Solana wallet to score landed swaps against closed pre-fill CoinGecko/GeckoTerminal candles with explicit uncertainty bands and 4 fail-closed statistical guards.
+5. **[Execution Audit Report (`/report`)](https://upb.pennysia.com/report)** — Paste any Solana wallet to score landed swaps against closed pre-fill CoinGecko/GeckoTerminal candles with explicit uncertainty bands, 4 fail-closed statistical guards, RFC-4180 CSV export, and 1-click **Share Card (PNG)**.
 
 **Quick Navigation:** [UX & Onboarding](#ux--onboarding-one-platform-instead-of-three-apps) · [Mainnet Capabilities](#mainnet-vs-devnet--live-capabilities) · [Integrated Protocols (56 Venues)](#integrated-protocols--liquidity-stack) · [Run Locally](#run-it) · [Try It](#try-it) · [Architecture](#architecture) · [CoinGecko API (36 Modules)](#how-coingecko-api-is-used) · [Solana Execution](#how-solana-is-used) · [Math & Guards](#how-the-numbers-are-computed) · [Security Model](#security-model) · [Configuration](#configuration) · [Tests](#tests)
 
@@ -32,7 +32,7 @@ non-custodial account and one interface**.
 | **Token universe** | **848+** live Solana tokens (**765** verified via CoinGecko + Solana Foundation `tokens.xyz`, including **67** audited core tokens pinned in git) |
 | **Settlement & custody** | **100% non-custodial Solana Mainnet** — Privy embedded Solana wallets (email/Google/Apple, key-exportable); server builds, checks & simulates; wallet signs only |
 | **Execution & delivery** | Market, Trigger Limit & Smart Fill (TWAP) spot; Market/Limit + TP/SL + Basis/Arb perps; Helius Sender (`MEV Protect`) + RPC + Sanctum Gateway multi-rail failover |
-| **Automated verification** | **515** unit test files / **4,593** unit tests (+ **20** keyless live test files; exact-math invariants, attack simulations, feature/README/rule drift checks) |
+| **Automated verification** | **520** unit test files / **4,601** unit tests (+ **20** keyless live test files; exact-math invariants, attack simulations, feature/README/rule drift checks) |
 
 | Home — Market Spotlight | Explore — Tokens & Discovery |
 |---|---|
@@ -78,15 +78,18 @@ Trading on-chain today forces every user to juggle **three separate pieces of so
   (zero browser extension required; local keyless dev builds fall back to browser Wallet Standard
   when `NEXT_PUBLIC_PRIVY_APP_ID` is unset). Balances, watchlists, on-chain wallet PnL, spot
   holdings, open limit orders, active perp positions with SVG distance-to-liquidation Risk Desk
-  bars, and an interactive dot-matrix equity chart all live in one `/profile` hub.
+  bars, and an interactive dot-matrix equity chart all live in one `/profile` hub—alongside
+  **1-click Empty ATA Rent Reclaim** (recovering locked `~0.00204 SOL` rent per zero-balance token
+  account via simulated exact-bytes transactions) and non-custodial **Idle-SOL Yield** staking
+  routes into audited Solana LSTs via Sanctum.
 - **One Execution Surface Across 56 Venues:** Every order compares quotes across **43 spot
   liquidity venues** and **13 perpetuals venues** (**8 Solana-native** enabled by default so
   Solana-funded accounts only see Solana-settleable markets, with 5 omnichain adapters gated for
   future multi-chain expansion) plus 4 cross-chain intent solvers. One trade card supports **Market
   Swap**, **Jupiter Trigger Limit**, **Smart Fill** (TWAP 2–5× exact-bigint micro-slicing),
   `Standard` vs `MEV Protect` execution lanes, and an interactive `1x` spot-to-perps leverage
-  wheel with **Limit + TIF (`GTC`/`IOC`/`ALO`)**, **native TP/SL**, **partial close**, and a
-  **Cross-Venue Basis / Arb Ticket**.
+  wheel with **Limit + TIF (`GTC`/`IOC`/`ALO`)**, **native TP/SL**, **partial close**, guided
+  **1-flow Fund & Open** CLOB margin orchestration, and a **Cross-Venue Basis / Arb Ticket**.
 - **Built-in Institutional Analytics & Governance:** CoinGecko-powered multi-series charts (with
   TradingView-standard volume histogram and live browser-tab prices), Solana sector Market Map
   treemap, DEX Pool Screener, macro cycle & Fear/Greed regime charts, public company/government
@@ -114,7 +117,7 @@ Devnet stubs or synthetic quotes:
 | **Market data & token intelligence** | **Mainnet / Production APIs** | 36 CoinGecko Coins + Onchain (GeckoTerminal) REST modules & Pro WS, Jupiter Token API v2 (on-chain liquidity, holders, 24h DEX buy/sell USD flow with `$10K` min-volume guard, and dead-feed fallback), plus Solana Foundation `tokens.xyz` verified registry. Keyless works out of the box; Demo or Pro keys unlock deeper budgets and Analyst endpoints. |
 | **Wallets & funding** | **Mainnet + configurable fiat sandbox** | Production runs Privy embedded Solana wallets (`NEXT_PUBLIC_PRIVY_APP_ID`, non-custodial & key-exportable, zero external wallet extension needed); local keyless dev falls back to browser Wallet Standard (`solana:mainnet`). Fiat on-ramp defaults to `NEXT_PUBLIC_FUNDING_ENV=sandbox` until switched to `production`. |
 | **Gasless sponsorship** | **Mainnet (opt-in)** | Kora fee-payer sponsorship (`GASLESS_ENABLED`) and Privy native Solana gas sponsorship (`PRIVY_SPONSOR_ENABLED`) are implemented for Mainnet and fail closed (disabled) unless configured. |
-| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,593 unit tests (515 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
+| **Devnet / Local Testing** | **Zero Devnet dependency** | All 4,601 unit tests (520 files) run deterministically offline with injected clocks, fake RPC, and fixture fetch (`@upb/testkit`). Keyless live integration tests (`pnpm test:live`, 20 files) run read-only against Mainnet APIs and never sign. |
 
 ## Integrated Protocols & Liquidity Stack
 
@@ -267,10 +270,11 @@ the broader CoinGecko Solana ecosystem and `tokens.xyz` verified registry (`GET 
 and the report reads any token, long tail included.
 
 **Profile, Portfolio & Risk Desk** (`/profile`). Unified Solana account hub with Deposit/Withdraw
-modal (crypto QR + Privy fiat on-ramp), Watchlist, interactive dot-matrix equity chart, live
-SPL/SOL spot holdings + expandable per-token intel, on-chain wallet PnL, open Spot & Perps limit
-orders, and the **Perps Risk Desk** (active positions with SVG distance-to-liquidation health
-bars, inline TP/SL edits, and 25–100% partial closes).
+modal (crypto QR + Privy fiat on-ramp), **1-click Empty ATA Rent Reclaim** (`/api/v1/reclaim/*`),
+non-custodial **Idle-SOL Yield** LST staking via Sanctum, Watchlist, interactive dot-matrix equity
+chart, live SPL/SOL spot holdings + expandable per-token intel, on-chain wallet PnL, open Spot &
+Perps limit orders, and the **Perps Risk Desk** (active positions with SVG distance-to-liquidation
+health bars, inline TP/SL edits, 25–100% partial closes, and 1-click **Share PnL** PNG cards).
 
 **Perps Analytics & Basis/Arb Desk** (`/perps`). Cross-venue perpetual futures analytics comparing
 8 Solana-native venues by default (Pacifica, Phoenix, Jupiter Perps, GMTrade, Bulk, Bullet,
@@ -778,7 +782,7 @@ pnpm test:live                             # keyless, read-only calls to the rea
 pnpm smoke                                 # the README path end to end (below)
 ```
 
-- **Unit tests** (Vitest, 515 files / 4,593 tests) run with injected clocks and fake fetch and
+- **Unit tests** (Vitest, 520 files / 4,601 tests) run with injected clocks and fake fetch and
   RPC, never the network: exact-math invariants with fast-check, number-correctness fixtures, the
   security attack tests (each refused), the router's steps in order, every provider parser, and
   README/feature-registry/config/rule drift checks (`scripts/readme.test.ts`,
