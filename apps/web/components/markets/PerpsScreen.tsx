@@ -6,6 +6,7 @@ import { SkeletonTable } from "../ui/Skeleton";
 import { DerivativesMacroStrip, type DerivativesMacroWire } from "./DerivativesMacroStrip";
 import styles from "./Markets.module.css";
 import { sortPerpsSymbols, venueLabel } from "./markets-model";
+import { PerpsFundingCarryPanel } from "./PerpsFundingCarryPanel";
 import { PerpsMarketTable } from "./PerpsMarketTable";
 import { PerpsOrderbookPanel } from "./PerpsOrderbookPanel";
 import { PerpsPreviewPanel } from "./PerpsPreviewPanel";
@@ -51,7 +52,6 @@ export function PerpsScreen({
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   const [previewSymbol, setPreviewSymbol] = useState("SOL");
   const { data: derivatives } = useDerivativesMacro(initialDerivatives);
-
   const loadMarkets = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
@@ -78,11 +78,10 @@ export function PerpsScreen({
   const activePreviewSymbol =
     symbols.length === 0 || symbols.includes(previewSymbol) ? previewSymbol : (symbols[0] ?? "SOL");
   const filteredSymbols = useMemo(() => {
-    const query = searchText.trim().toUpperCase();
+    const q = searchText.trim().toUpperCase();
     return symbols.filter(
-      (sym) =>
-        (filterSymbol === "ALL" || sym === filterSymbol) &&
-        (query === "" || sym.toUpperCase().includes(query)),
+      (s) =>
+        (filterSymbol === "ALL" || s === filterSymbol) && (q === "" || s.toUpperCase().includes(q)),
     );
   }, [symbols, filterSymbol, searchText]);
   const visibleSymbols =
@@ -100,6 +99,10 @@ export function PerpsScreen({
       indexCexBenchmarks(derivatives?.tickers ?? [], derivatives?.observedAt ?? null, effectiveNow),
     [derivatives, effectiveNow],
   );
+  const venueSummaryText =
+    data !== null && data.venues.length > 0
+      ? data.venues.map((v) => venueLabel(v.venue)).join(" · ")
+      : "Pacifica · Phoenix · Jupiter · GMTrade · Bulk · Bullet · Imperial · Velocity";
 
   return (
     <article className={styles["page"]}>
@@ -112,8 +115,8 @@ export function PerpsScreen({
             </span>
           </div>
           <p className={styles["lede"]}>
-            Compare live mark prices, index prices, hourly funding rates, open interest, L2 depth,
-            and max leverage across 10 Solana-native and omnichain perpetual venues.
+            Compare live mark prices, funding carry, open interest, L2 depth, and max leverage
+            across Solana-native perpetual venues.
           </p>
         </div>
         <div className={styles["headerActions"]}>
@@ -152,9 +155,7 @@ export function PerpsScreen({
           <dd className={styles["statValue"]}>
             {onlineVenues} / {totalVenues}
           </dd>
-          <dd className={styles["statNote"]}>
-            Pacifica · Phoenix · Jupiter · Hyperliquid · Orderly · Lighter · Aster
-          </dd>
+          <dd className={styles["statNote"]}>{venueSummaryText}</dd>
         </div>
         <div className={styles["stat"]}>
           <dt>Tracked symbols</dt>
@@ -182,6 +183,12 @@ export function PerpsScreen({
         onPreview={setPreviewSymbol}
         {...(initialUnderlyings === undefined ? {} : { initialData: initialUnderlyings })}
       />
+      {data !== null ? (
+        <PerpsFundingCarryPanel
+          marketsBySymbol={data.marketsBySymbol}
+          onPreview={setPreviewSymbol}
+        />
+      ) : null}
 
       <div className={styles["perpsGrid"]}>
         <section className={styles["marketsColumn"]} aria-label="Cross-venue perpetual markets">
@@ -285,8 +292,8 @@ export function PerpsScreen({
       </div>
 
       <p className={styles["footNote"]}>
-        Previews and L2 orderbooks use live venue feeds checked against server-side leverage,
-        notional, and freshness guardrails. Missing metrics appear as — and are never synthesized.
+        Previews and L2 orderbooks use live venue feeds checked against server-side guardrails.
+        Missing metrics appear as — and are never synthesized.
       </p>
     </article>
   );

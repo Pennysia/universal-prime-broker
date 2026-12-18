@@ -14,6 +14,7 @@ import { RiskTick } from "../trade/RiskTick";
 import { SwapButton } from "../trade/SwapButton";
 import { BuyBoxDetails } from "./BuyBoxDetails";
 import { BuyBoxDriftBanner, type useBuyBoxLive } from "./BuyBoxLiveBanner";
+import { LowSolGuardBanner } from "./LowSolGuardBanner";
 import { SpotAdvancedPanel, type SpotTradeMode } from "./SpotAdvancedPanel";
 import { SpotAmountWell } from "./SpotAmountWell";
 import { SpotModeBar } from "./SpotModeBar";
@@ -130,6 +131,8 @@ export function BuyBoxSpotSection(props: BuyBoxSpotSectionProps) {
               onChange={props.onTickChange}
             />
           ) : null}
+
+          <LowSolGuardBanner connected={connected} balances={balances} />
 
           <SwapButton state={props.cta} onAction={props.onAction} />
         </>
