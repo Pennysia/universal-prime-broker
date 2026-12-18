@@ -377,7 +377,8 @@
 
 @media (max-width: 760px) {
   .item .bookmark,
-  .bookmarkSlot {
+  .bookmarkSlot,
+  .rank {
     display: none;
   }
 
